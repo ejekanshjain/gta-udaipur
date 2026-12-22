@@ -76,6 +76,8 @@ export const STORY: MissionDef[] = [
     after: [],
     run: async m => {
       const { g } = m
+      // The first job teaches driving. An arrest for a bumped shoulder would only frustrate.
+      g.police.enabled = false
       const kaka = m.actor('retainer', -110.2, -404.6, -2.2)
       kaka.person.play('namaste')
       await m.say(
@@ -94,9 +96,10 @@ export const STORY: MissionDef[] = [
       m.failIf(() => auto.wrecked, 'You wrecked Kaka’s auto.')
       m.tough(auto)
       await m.board(auto, 'Get in Kaka’s auto')
-      const meera = m.actor('meera', 70, -354, -1.8)
+      const spot = m.kerb(75, -352)
+      const meera = m.actor('meera', spot.x, spot.z, spot.heading)
       m.failIf(() => !meera.alive, 'Meera was hurt.')
-      await m.goTo(72, -350, {
+      await m.goTo(75, -352, {
         radius: 9,
         stop: true,
         vehicle: auto,
@@ -250,8 +253,8 @@ export const STORY: MissionDef[] = [
         [-100.4, -262, 1.4],
         [-102.6, -263.9, 1.5],
         [-103.4, -262.2, 1.2],
-        [-109.5, -262.5, -2.6],
-        [-112, -260, 2.4]
+        [-106.5, -264, -2.6],
+        [-114.5, -262, 2.4]
       ]
       const looks = ['enforcer', 'shirt_2', 'tshirt', 'shirt_2', 'tshirt'] as const
       const men = spots.map(([x, z, h], i) =>
@@ -448,7 +451,7 @@ export const STORY: MissionDef[] = [
       const rocky = m.vehicle('fortuner', 1834, -3894, -2.07, { color: 0xf4f4f2 })
       const boss = m.actor('villain', 1834, -3890, 0)
       m.seat(boss, rocky, 0)
-      const end = { x: -3125, z: -1650 }
+      const end = { x: -3121, z: -1654 }
       const stop = { x: 640, z: -1590 }
       let to = stop
       const d = m.chase(rocky, () => to)
@@ -765,29 +768,37 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'Hello, beautiful. You weigh more than my rent.')
       g.sound.play('bell')
       for (const n of guards) g.gang.wake(n)
-      const ride = m.vehicle('thar', 28.8, -231, Math.PI - 0.12)
+      const ride = m.vehicle('thar', 31, -177, -2.3)
       m.tough(ride, 0.6, 0.25)
-      m.objective('Run to the jeep on the street outside the palace gate')
+      m.objective('Run back through the arches to the jeep in the forecourt')
       m.failIf(() => ride.wrecked, 'The jeep is wrecked, and so is the plan.')
-      g.police.set(2)
-      g.police.floor = 2
+      // Only the guards chase on foot. Jeeps in that narrow gate would run you down.
+      g.police.enabled = false
       g.sound.tension(3)
       const mark = m.track(ride, 'objective', 'Jeep')
       await m.until(() => g.player.inVehicle)
       mark()
-      g.police.floor = 0
-      await shake(m, 2, 'Lose the police. Get out of their sight and keep moving.', ride)
-      g.player.health = Math.max(g.player.health, 60)
-      await m.goTo(-348, -469, {
+      // The alarm reaches the police once you are out on the street, so nobody blocks the only gate.
+      m.objective('Drive out through the palace gate')
+      await m.until(() => dist(ride.position, { x: 31, z: -177 }) > 110)
+      g.police.enabled = true
+      await shake(m, 1, 'Lose the police. Get out of their sight and keep moving.', ride)
+      // The hard part is over, so the ride home is calm.
+      g.police.enabled = false
+      g.player.health = Math.max(g.player.health, 80)
+      const kaka = m.actor('retainer', -110.2, -404.6, -2.2)
+      await m.goTo(-111, -412, {
         radius: 10,
-        text: 'Take the sun to the Hanuman Ghat safehouse',
-        label: 'Safehouse',
+        text: 'Take the sun to Kaka at Gangaur Ghat',
+        label: 'Kaka',
         kind: 'home'
       })
       g.police.set(0)
       await m.say(
         'Kaka Bhanwar',
-        'I have not held this since I was a boy. We will give it back when the thief is behind bars.'
+        'I have not held this since I was a boy. We will give it back when the thief is behind bars.',
+        kaka,
+        'happy'
       )
       m.keepVehicle(ride)
     }
@@ -805,6 +816,8 @@ export const STORY: MissionDef[] = [
     after: ['sun'],
     run: async m => {
       const { g } = m
+      // Nobody calls the police about this yard until it burns.
+      g.police.enabled = false
       const kaka = m.actor('retainer', 5144, -647, -0.8)
       await m.say(
         'Kaka Bhanwar',
@@ -868,7 +881,7 @@ export const STORY: MissionDef[] = [
       g.player.health = Math.max(g.player.health, 75)
       g.notify('First Aid', 'You used the bandages Kaka packed.', 'good')
       await m.say('Veer', 'That’s the paperwork done.', null, 'happy')
-      await shake(m, 2, 'Get away from the fire. Stay out of sight until the stars clear.', jeep)
+      await shake(m, 1, 'Get away from the fire. Stay out of sight until the stars clear.', jeep)
       await m.say(
         'Meera',
         'Rocky just booked a charter from Dabok. One passenger, one way. Drive, Veer.'
@@ -961,6 +974,7 @@ export const STORY: MissionDef[] = [
       plane.engineOn = true
       const lost = () => plane.wrecked || plane.health < 0.45
       let roll = 0
+      let next = 0
       m.always(dt => {
         const i = plane.input
         roll += dt
@@ -971,10 +985,16 @@ export const STORY: MissionDef[] = [
           ? 0
           : roll < 10
             ? 0.16
-            : Math.min(0.8, 0.16 + (roll - 10) * 0.035) * hurt
+            : Math.min(0.8, 0.16 + (roll - 10) * 0.024) * hurt
         const now = plane.sim instanceof Plane ? plane.sim.lever : 0
         i.throttle = lost() ? -1 : THREE.MathUtils.clamp((lever - now) * 5, -1, 1)
-        i.pitch = !lost() && plane.speed > 33 && roll > 26 ? 0.5 : 0
+        i.pitch = !lost() && plane.speed > 33 && roll > 40 ? 0.5 : 0
+        // Any solid shove from the car counts, wherever it lands.
+        const shove = Math.abs(car.speed - plane.speed)
+        if (m.clock > next && shove > 3 && car.position.distanceTo(plane.position) < 5.4) {
+          next = m.clock + 1
+          plane.damage(0.16)
+        }
         const want = Math.atan2(b[0] - plane.position.x, b[1] - plane.position.z)
         const off = Math.atan2(Math.sin(want - plane.heading), Math.cos(want - plane.heading))
         i.yaw = THREE.MathUtils.clamp(-off * 3, -1, 1)

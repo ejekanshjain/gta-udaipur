@@ -11,14 +11,14 @@ const STOPS: [string, number, number][] = [
   ['Delhi Gate', 1137, -965],
   ['Surajpole', 1320, -330],
   ['Udaipole Bus Stand', 1690, 60],
-  ['Udaipur City Station', 1570, 985],
+  ['Udaipur City Station', 1594, 987],
   ['Chetak Circle', 646, -1531],
   ['Fateh Sagar Pal', -531, -2341],
   ['Sukhadia Circle', 760, -2700],
-  ['Celebration Mall', 1880, -3930],
-  ['Saheliyon Ki Bari', 230, -2860],
+  ['Celebration Mall', 1871, -3878],
+  ['Saheliyon Ki Bari', 218, -2773],
   ['Dudh Talai', 165, 761],
-  ['Gulab Bagh', 720, 190]
+  ['Gulab Bagh', 684, 165]
 ]
 
 const CHAT = [
