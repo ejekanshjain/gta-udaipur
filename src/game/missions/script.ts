@@ -125,7 +125,7 @@ export class Script {
   }
 
   /** Runs a function every frame until the mission ends. */
-  every(f: (dt: number) => void) {
+  always(f: (dt: number) => void) {
     this.loops.push(f)
   }
 

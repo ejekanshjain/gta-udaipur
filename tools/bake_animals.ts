@@ -7,7 +7,7 @@
  *
  * Usage: bun tools/bake_animals.ts, then python3 tools/bake_animals_textures.py
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import * as THREE from 'three'
@@ -22,7 +22,8 @@ import {
   readGlb,
   type Soup,
   smooth,
-  transform
+  transform,
+  weld
 } from './bake_animals_lib'
 import { SPECS, type Spec, useThinner } from './bake_animals_specs'
 
@@ -32,6 +33,23 @@ const scratch = `${root}/claude-scratchpad/animals`
 mkdirSync(out, { recursive: true })
 mkdirSync(`${scratch}/baked`, { recursive: true })
 await MeshoptSimplifier.ready
+
+/** Works out smooth normals again after a mesh has been bent. */
+function relight(s: Soup) {
+  const { id, count } = weld(s, 1e-5)
+  const sum = new Float64Array(count * 3)
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  for (let t = 0; t < s.index.length; t += 3) {
+    a.fromArray(s.pos, s.index[t] * 3)
+    b.fromArray(s.pos, s.index[t + 1] * 3).sub(a)
+    c.fromArray(s.pos, s.index[t + 2] * 3).sub(a)
+    b.cross(c)
+    for (let k = 0; k < 3; k++) for (let d = 0; d < 3; d++) sum[id[s.index[t + k]] * 3 + d] += b.getComponent(d)
+  }
+  id.forEach((w, i) => {
+    a.fromArray(sum, w * 3).normalize().toArray(s.nor, i * 3)
+  })
+}
 
 /** A mesh with bone weights and paint, ready to pack. */
 export interface Skinned extends Soup {
@@ -306,20 +324,16 @@ interface Sheet {
   sources: (string | null)[]
 }
 
-const files: Buffer[] = []
-const list: Baked[] = []
-const sheets: Record<string, Sheet> = {}
-let at = 0
-const write = (b: ArrayBufferView) => {
-  const buf = Buffer.from(b.buffer, b.byteOffset, b.byteLength)
-  const pad = (4 - (buf.length % 4)) % 4
-  files.push(buf, Buffer.alloc(pad))
-  at += buf.length + pad
-}
-
-const only = process.argv.slice(2)
-for (const spec of SPECS) {
-  if (only.length && !only.includes(spec.kind)) continue
+/** Bakes one animal to its own file, so that all of them can run at once. */
+function bake(spec: Spec) {
+  const files: Buffer[] = []
+  let at = 0
+  const write = (b: ArrayBufferView) => {
+    const buf = Buffer.from(b.buffer, b.byteOffset, b.byteLength)
+    const pad = (4 - (buf.length % 4)) % 4
+    files.push(buf, Buffer.alloc(pad))
+    at += buf.length + pad
+  }
   const { soup, textures } = readGlb(`${root}/assets-src/animals/${spec.file}.glb`)
   textures.forEach((t, i) => {
     if (t) writeFileSync(`${scratch}/baked/${spec.file}_${i}.img`, t)
@@ -331,6 +345,15 @@ for (const spec of SPECS) {
     s = keep(s, (a, b, c) =>
       [a, b, c].every(i => test(s.pos[i * 3], s.pos[i * 3 + 1], s.pos[i * 3 + 2], s.mat[i]))
     )
+  }
+  if (spec.shape) {
+    const p = new THREE.Vector3()
+    for (let i = 0; i < s.mat.length; i++) {
+      p.fromArray(s.pos, i * 3)
+      spec.shape(p)
+      p.toArray(s.pos, i * 3)
+    }
+    relight(s)
   }
   if (spec.blur) {
     const axes = [0, 1, 2].map(d =>
@@ -390,7 +413,7 @@ for (const spec of SPECS) {
   const { charts, scale } = spec.flat
     ? { charts: [] as Chart[], scale: 0 }
     : pack(textured, size, spec.sizes ?? sources.map(() => [1024, 1024]), reserve, spec.joinUv)
-  sheets[spec.kind] = { size, charts, sources }
+  writeFileSync(`${scratch}/baked/${spec.kind}.sheet.json`, JSON.stringify({ size, charts, sources } satisfies Sheet))
 
   // Move to real size, with the feet at the origin of the pelvis and chest line.
   const g = spec.scale
@@ -465,7 +488,7 @@ for (const spec of SPECS) {
   const joints: Baked['joints'] = {}
   for (const [k, p] of Object.entries(to))
     joints[k] = p.toArray().map(x => +x.toFixed(4)) as [number, number, number]
-  list.push({
+  const entry: Baked = {
     kind: spec.kind,
     joints,
     vertices: next,
@@ -476,7 +499,9 @@ for (const spec of SPECS) {
     low: b.min.toArray() as [number, number, number],
     size: span.toArray() as [number, number, number],
     texture: `${spec.kind}.webp`
-  })
+  }
+  writeFileSync(`${scratch}/baked/${spec.kind}.json`, JSON.stringify(entry))
+  writeFileSync(`${scratch}/baked/${spec.kind}.part`, Buffer.concat(files))
   writeFileSync(
     `${scratch}/b_${spec.kind}.json`,
     JSON.stringify({
@@ -491,18 +516,30 @@ for (const spec of SPECS) {
     `${next} vertices, triangles ${lods.map(l => l.length / 3).join(' / ')}, texture scale ${scale.toFixed(2)}, ${charts.length} charts, box ${b.min.toArray().map(x => x.toFixed(2))} to ${b.max.toArray().map(x => x.toFixed(2))}`
   )
 }
-if (!only.length) {
+
+const [first, kind] = process.argv.slice(2)
+if (first === '--one') {
+  const spec = SPECS.find(s => s.kind === kind)
+  if (spec) bake(spec)
+} else {
+  const todo = first ? process.argv.slice(2) : SPECS.map(s => s.kind)
+  const jobs = todo.map(k => Bun.spawn(['bun', import.meta.path, '--one', k], { stdout: 'inherit', stderr: 'inherit' }).exited)
+  if ((await Promise.all(jobs)).some(c => c !== 0)) throw new Error('An animal did not bake, so animals.bin stays as it was.')
+  const list: Baked[] = []
+  const parts: Buffer[] = []
+  let at = 0
+  for (const s of SPECS) {
+    const b = JSON.parse(readFileSync(`${scratch}/baked/${s.kind}.json`, 'utf8')) as Baked
+    const part = readFileSync(`${scratch}/baked/${s.kind}.part`)
+    list.push({ ...b, offset: b.offset + at, indexOffset: b.indexOffset + at })
+    parts.push(part)
+    at += part.length
+  }
   const head = Buffer.from(JSON.stringify(list))
   const pad = Buffer.alloc((4 - (head.length % 4)) % 4, 32)
   const length = Buffer.alloc(4)
   length.writeUInt32LE(head.length + pad.length)
-  const all = gzipSync(Buffer.concat([length, head, pad, ...files]), { level: 9 })
+  const all = gzipSync(Buffer.concat([length, head, pad, ...parts]), { level: 9 })
   writeFileSync(`${out}/animals.bin`, all)
-  console.log(
-    `animals.bin is ${(all.length / 1024).toFixed(0)} KB, ${(at / 1024).toFixed(0)} KB unpacked`
-  )
+  console.log(`animals.bin is ${(all.length / 1024).toFixed(0)} KB, ${(at / 1024).toFixed(0)} KB unpacked`)
 }
-writeFileSync(
-  `${scratch}/baked/sheets${only.length ? `_${only.join('_')}` : ''}.json`,
-  JSON.stringify(sheets)
-)

@@ -763,6 +763,10 @@ for a in aprons:
     r = Raster(FSTEP)
     r.poly(a, 1)
     cover = np.where(r.arr() > 0, 11, cover)
+# Lanes inside the old walls are paved, whatever the land-use map says.
+walled = Raster(FSTEP)
+walled.poly(OLD, 1)
+cover = np.where((walled.arr() > 0) & np.isin(cover, (0, 3, 5, 10)), 1, cover)
 cover = np.where(isw, 7, cover)
 cover = np.where(riv, 12, cover)
 print('cover', collections.Counter(cover.flatten().tolist()))

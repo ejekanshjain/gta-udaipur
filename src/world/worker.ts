@@ -34,7 +34,16 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   }
   const t: TileData = tiler[job.kind](job.tx, job.tz)
   const list = new Set<ArrayBufferLike>([...buffers(t.city), ...buffers(t.terrain)])
-  for (const a of [t.trees, t.lamps, t.parking, t.stalls, t.river, t.solid?.pos, t.solid?.index])
+  for (const a of [
+    t.trees,
+    t.lamps,
+    t.parking,
+    t.stalls,
+    t.river,
+    t.solid?.pos,
+    t.solid?.index,
+    t.city.patches
+  ])
     if (a?.length) list.add(a.buffer)
   self.postMessage({ id: job.id, data: t }, { transfer: [...list] as ArrayBuffer[] })
 }

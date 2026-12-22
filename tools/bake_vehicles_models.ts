@@ -562,7 +562,7 @@ export const MODELS: Record<string, Model> = {
     length: 4.35,
     shift: [0, -0.13, 0],
     level: true,
-    palette: { paint: [0.09, 0.05], sat: 0.45 },
+    palette: { paint: [0.077, 0.04], sat: 0.22 },
     without: /Ground|Rock|RoofRack|Bag|Cube\.002|Plane\.00[34]\//,
     rules: [
       { match: /Glass/, look: LOOK.glass },
@@ -579,7 +579,7 @@ export const MODELS: Record<string, Model> = {
     length: 4.35,
     shift: [0, -0.13, 0],
     level: true,
-    palette: { paint: [0.09, 0.05], sat: 0.45 },
+    palette: { paint: [0.077, 0.04], sat: 0.22 },
     without: /Ground|Rock|RoofRack|Bag|Cube\.002|Plane\.00[34]\//,
     rules: [
       { match: /Glass/, look: LOOK.glass },
@@ -622,7 +622,7 @@ export const MODELS: Record<string, Model> = {
     },
     tris: [22000, 3800, 500],
     wheelTris: [2300, 220, 32],
-    texture: 800
+    texture: 720
   },
   fortuner: {
     source: 'fortuner',
@@ -940,7 +940,7 @@ export const MODELS: Record<string, Model> = {
       { tex: 'd:police', from: 'right', rect: [-1.9, 1.02, 0.4, 1.24], depth: [-2, -0.6] }
     ],
     tris: [22000, 4200, 520],
-    texture: 640,
+    texture: 576,
     images: [
       {
         match: /./,
@@ -968,7 +968,7 @@ export const MODELS: Record<string, Model> = {
     images: [
       {
         match: /^DefaultWhite$/,
-        size: 640,
+        size: 576,
         ops: [
           { op: 'fill', rect: [0.47, 0.67, 0.52, 0.72], color: '#d2d1ce' },
           { op: 'fill', rect: [0.55, 0.825, 0.6, 0.87], color: '#d2d1ce' },

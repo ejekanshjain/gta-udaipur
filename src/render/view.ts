@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { fetchWorld, World } from '../world/data'
 import { Ground } from '../world/ground'
+import { Occupancy } from '../world/occupancy'
 import { Streamer } from '../world/streamer'
 import { loadAtlas } from './atlas'
+import { Clutter } from './clutter'
 import { cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
 import { shared } from './shared'
@@ -75,6 +77,7 @@ export class View {
   /** Objects to leave out of lake reflections. */
   readonly noMirror: THREE.Object3D[] = []
   readonly focus = new THREE.Vector3()
+  readonly clutter: Clutter
   private readonly lampCanvas = document.createElement('canvas')
   private readonly lampTexture: THREE.CanvasTexture
   private readonly lampAt = new THREE.Vector2(1e9, 0)
@@ -95,7 +98,9 @@ export class View {
   ) {
     this.preset = PRESETS[quality]
     this.output = new Output(renderer, this.preset.samples)
-    this.scene.add(streamer.group, water.group, trees.group)
+    this.clutter = new Clutter(world, ground, new Occupancy(world), trees.sheet, trees.cells)
+    this.noMirror.push(this.clutter.group)
+    this.scene.add(this.clutter.group, streamer.group, water.group, trees.group)
     this.noMirror.push(...trees.group.children.slice(0, -1))
     this.lampCanvas.width = this.lampCanvas.height = 512
     this.lampTexture = new THREE.CanvasTexture(this.lampCanvas)
@@ -171,6 +176,7 @@ export class View {
     this.trees.farRange = p.trees
     this.trees.nearRange = q === 'low' ? 60 : 105
     this.trees.dirty = true
+    this.clutter.enabled = q !== 'low'
     this.sky.setShadow(p.shadow, p.reach)
     this.resize()
   }
@@ -198,14 +204,18 @@ export class View {
     c.fillRect(0, 0, 512, 512)
     c.globalCompositeOperation = 'lighter'
     const k = 512 / size
-    for (const t of this.streamer.nearTiles())
-      for (let i = 0; i < t.lamps.length; i += 3) {
-        const x = (t.lamps[i] - x0) * k
-        const y = (t.lamps[i + 2] - z0) * k
+    const sets = [...this.streamer.nearTiles()].map(t => t.lamps)
+    for (const l of this.streamer.landmarks)
+      if (l.lamps?.length && Math.hypot(l.x - this.focus.x, l.z - this.focus.z) < 700)
+        sets.push(l.lamps)
+    for (const lamps of sets)
+      for (let i = 0; i < lamps.length; i += 3) {
+        const x = (lamps[i] - x0) * k
+        const y = (lamps[i + 2] - z0) * k
         const r = 15 * k
         if (x < -r || y < -r || x > 512 + r || y > 512 + r) continue
         const g = c.createRadialGradient(x, y, 0, x, y, r)
-        const cool = (Math.floor(t.lamps[i]) & 3) === 0
+        const cool = (Math.floor(lamps[i]) & 3) === 0
         g.addColorStop(0, cool ? 'rgba(205,215,235,1)' : 'rgba(255,196,120,1)')
         g.addColorStop(0.35, cool ? 'rgba(130,140,160,.75)' : 'rgba(190,130,70,.75)')
         g.addColorStop(1, 'rgba(0,0,0,0)')
@@ -227,6 +237,7 @@ export class View {
     )
     this.streamer.cullLandmarks(cam.position.x, cam.position.z)
     this.trees.update(cam.position, this.streamer.trees())
+    this.clutter.update(cam.position.x, cam.position.z, cam.position.y)
     this.sky.update(this.focus)
     if (
       shared.uNight.value > 0.01 &&

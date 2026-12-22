@@ -34,6 +34,8 @@ export interface Spec {
   height: number
   shift?: P
   keep?(x: number, y: number, z: number, material: number): boolean
+  /** Bends the turned model before anything else, such as levelling raised wings. */
+  shape?(p: THREE.Vector3): void
   /** Rounds of smoothing for noisy scans. */
   blur?: number
   triangles: number
@@ -267,7 +269,7 @@ function drape(o: {
     for (let c = 0; c < across; c++) {
       const z = o.z[0] + ((o.z[1] - o.z[0]) * c) / o.columns
       let w = 0
-      const ridge = height(0.001, z)
+      const ridge = Math.max(height(0.001, z), height(0.02, z), height(-0.02, z))
       while (w < o.half && height((w + 0.01) * side, z) > ridge * 0.6) w += 0.01
       wide.push(w)
     }
@@ -285,7 +287,7 @@ function drape(o: {
           sheet.push(
             new THREE.Vector3(
               (x + (r === over ? o.gap : (o.gap * r) / over)) * side,
-              height(x * side * 0.985, z) + o.gap,
+              Math.max(height(x * side * 0.985, z), 0) + o.gap,
               z
             )
           )
@@ -1602,6 +1604,62 @@ export const SPECS: Spec[] = [
                 : 0.0001,
     paint: (_a, b) => ({ rgb: [1, 1, 1], gloss: near(b, [0, 0.3, 0.17], 0.05) * 0.4, coat: 0 }),
     joinUv: 0.002
+  },
+  {
+    kind: 'pigeon',
+    file: 'pigeon',
+    forward: [0, 0, 1],
+    up: [0, 1, 0],
+    height: 0.2,
+    shift: [0, -0.0265, 0],
+    // The model droops its tail below its feet, so lift it level.
+    shape: p => {
+      const t = THREE.MathUtils.smoothstep(-p.z, 0.02, 0.05) * (1 - THREE.MathUtils.smoothstep(p.y + p.z * 0.35, 0.012, 0.03))
+      if (Math.abs(p.x) < 0.03 && p.y < 0.05) {
+        const a = t * 0.62
+        const [y, z] = [p.y - 0.034, p.z + 0.03]
+        p.y = 0.034 + y * Math.cos(a) - z * Math.sin(a)
+        p.z = -0.03 + y * Math.sin(a) + z * Math.cos(a)
+      }
+    },
+    triangles: 1300,
+    lods: [0.34],
+    joints: { pelvis: [0, 0.07, -0.04], spine: [0, 0.08, 0], chest: [0, 0.09, 0.04], neck: [0, 0.12, 0.07] },
+    stand: {},
+    scale: 1.4,
+    radius: () => 0.05,
+    paint: (_a, b, m) => ({ rgb: m === 0 ? [0.9, 0.55, 0.3] : [1, 1, 1], gloss: m === 0 ? 0.8 : b[2] > 0.1 ? 0.3 : 0, coat: 0 }),
+    atlas: 512,
+    sizes: [[256, 256], [1024, 1024]]
+  },
+  {
+    kind: 'pigeon_wings',
+    file: 'pigeon_wings',
+    forward: [0, 0, 1],
+    up: [0, 1, 0],
+    pitch: 24,
+    height: 0.25,
+    shift: [0, -0.115, 0],
+    // Tuck the legs away and spread the raised wings flat.
+    keep: (x, y, z) => !(y < -0.075 && Math.abs(x) < 0.05 && z > -0.075),
+    shape: p => {
+      const side = Math.sign(p.x)
+      const t = THREE.MathUtils.smoothstep(Math.abs(p.x), 0.022, 0.05)
+      const a = -0.6 * t
+      const [x, y] = [Math.abs(p.x) - 0.026, p.y]
+      if (x > 0) {
+        p.x = side * (0.026 + x * Math.cos(a) - y * Math.sin(a) * t)
+        p.y = x * Math.sin(a) + y * Math.cos(a)
+      }
+    },
+    triangles: 1500,
+    lods: [0.4],
+    joints: { pelvis: [0, 0, -0.04], spine: [0, 0, 0], chest: [0, 0, 0.04], neck: [0, 0, 0.07] },
+    stand: {},
+    scale: 1.55,
+    radius: () => 0.05,
+    paint: () => ({ rgb: [1, 1, 1], coat: 0 }),
+    atlas: 512
   }
 ]
 

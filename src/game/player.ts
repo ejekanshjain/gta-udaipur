@@ -231,7 +231,7 @@ export class Player {
     if (
       this.pos.y < floor - 0.6 &&
       this.state === 'foot' &&
-      !this.g.onDeck(this.pos.x, this.pos.z)
+      this.g.deckY(this.pos.x, this.pos.z) === null
     ) {
       this.pos.y = floor + 0.02
       this.grounded = true

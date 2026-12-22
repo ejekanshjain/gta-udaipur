@@ -11,6 +11,8 @@ export interface MeshData {
   /** Texture layer, glow seed, wind sway, spare. Terrain stores four material weights here instead. */
   meta: Uint8Array
   index: Uint32Array
+  /** Blocks of the index that draw one patch each, as start, count, centre x, y, z, and radius. Lets the renderer skip what is out of view. */
+  patches?: Float32Array
 }
 
 export type Rgb = readonly [number, number, number]
@@ -582,4 +584,57 @@ export function triangulate(p: readonly Point[]): [number, number, number][] {
   }
   if (idx.length === 3) out.push([idx[0], idx[1], idx[2]])
   return out
+}
+
+/** Sorts a mesh's triangles into an n by n grid of patches over a tile. */
+export function intoPatches(d: MeshData, size: number, n: number): MeshData {
+  const { pos, index } = d
+  const cells = n * n
+  const count = new Uint32Array(cells)
+  const box = new Float32Array(cells * 6)
+  for (let i = 0; i < cells; i++) box.set([1e9, 1e9, 1e9, -1e9, -1e9, -1e9], i * 6)
+  const tris = index.length / 3
+  const cell = new Uint8Array(tris)
+  for (let t = 0; t < tris; t++) {
+    const a = index[t * 3] * 3
+    const b = index[t * 3 + 1] * 3
+    const c = index[t * 3 + 2] * 3
+    const i = Math.max(0, Math.min(n - 1, Math.floor(((pos[a] + pos[b] + pos[c]) / 3 / size) * n)))
+    const j = Math.max(
+      0,
+      Math.min(n - 1, Math.floor(((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3 / size) * n))
+    )
+    const k = j * n + i
+    cell[t] = k
+    count[k] += 3
+    for (const v of [a, b, c])
+      for (let q = 0; q < 3; q++) {
+        if (pos[v + q] < box[k * 6 + q]) box[k * 6 + q] = pos[v + q]
+        if (pos[v + q] > box[k * 6 + 3 + q]) box[k * 6 + 3 + q] = pos[v + q]
+      }
+  }
+  const start = new Uint32Array(cells)
+  for (let k = 1; k < cells; k++) start[k] = start[k - 1] + count[k - 1]
+  const patches: number[] = []
+  for (let k = 0; k < cells; k++) {
+    if (!count[k]) continue
+    const o = k * 6
+    patches.push(
+      start[k],
+      count[k],
+      (box[o] + box[o + 3]) / 2,
+      (box[o + 1] + box[o + 4]) / 2,
+      (box[o + 2] + box[o + 5]) / 2,
+      Math.hypot(box[o + 3] - box[o], box[o + 4] - box[o + 1], box[o + 5] - box[o + 2]) / 2
+    )
+  }
+  const out = new Uint32Array(index.length)
+  const at = start.slice()
+  for (let t = 0; t < tris; t++) {
+    const k = cell[t]
+    out[at[k]++] = index[t * 3]
+    out[at[k]++] = index[t * 3 + 1]
+    out[at[k]++] = index[t * 3 + 2]
+  }
+  return { ...d, index: out, patches: new Float32Array(patches) }
 }

@@ -48,12 +48,12 @@ export const STORY: MissionDef[] = [
     hero: 'veer',
     reward: 400,
     x: -112,
-    z: -442,
+    z: -406,
     hour: 8.2,
     after: [],
     run: async m => {
       const { g } = m
-      const kaka = m.actor('retainer', -110.5, -444, -0.6)
+      const kaka = m.actor('retainer', -110.2, -404.6, -2.2)
       kaka.person.play('namaste')
       await m.say(
         'Kaka Bhanwar',
@@ -66,7 +66,7 @@ export const STORY: MissionDef[] = [
         'Take my auto. A girl is waiting at Jagdish Chowk. She pays well and asks little. Do the same.',
         kaka
       )
-      const auto = m.vehicle('auto', -92, -455, 2.2)
+      const auto = m.vehicle('auto', -103, -421, 1.55)
       m.failIf(() => auto.wrecked, 'You wrecked Kaka’s auto.')
       await m.board(auto, 'Get in Kaka’s auto')
       const meera = m.actor('meera', 70, -352, -1.8)
@@ -172,13 +172,13 @@ export const STORY: MissionDef[] = [
     brief: 'Rocky’s men are leaning on a widow who won’t sell her haveli. Lean back.',
     hero: 'veer',
     reward: 700,
-    x: -95,
-    z: -300,
+    x: -113,
+    z: -288,
     hour: 17.6,
     after: ['khamma'],
     run: async m => {
       const { g } = m
-      const kaka = m.actor('retainer', -93, -301, -1.2)
+      const kaka = m.actor('retainer', -111, -288.6, -1.5)
       await m.say(
         'Kaka Bhanwar',
         'Five men, one old woman, and a paper she did not read. Take this lathi. Swing it like you mean it.',
@@ -186,21 +186,21 @@ export const STORY: MissionDef[] = [
       )
       g.combat.give('lathi', 0)
       g.combat.select('lathi')
-      const aunty = m.actor('saree_1', -112, -268, 2.4)
+      const aunty = m.actor('saree_1', -97.5, -262, -1.6)
       m.failIf(() => !aunty.alive, 'The widow was hurt.')
       const looks = ['enforcer', 'shirt_2', 'tshirt', 'shirt_2', 'tshirt'] as const
       const men = looks.map((l, i) =>
         m.enemy(
           l,
-          -114 + (i % 3) * 2.4,
-          -272 - Math.floor(i / 3) * 2.6,
+          -107 + (i % 3) * 2.6,
+          -261 - Math.floor(i / 3) * 2.6,
           0.2 + i,
           i > 2 ? 'lathi' : 'fists',
           i === 0 ? 130 : 65
         )
       )
       men[0].person.play('argue', { loop: true })
-      await m.goTo(-108, -280, { radius: 9, text: 'Go to the haveli on Lal Ghat', label: 'Haveli' })
+      await m.goTo(-108, -266, { radius: 9, text: 'Go to the haveli on Lal Ghat', label: 'Haveli' })
       await m.say('Enforcer', 'Sign it, or the lake can have you.', men[0])
       await m.say('Veer', 'She said no. I heard it from the street.')
       g.sound.tension(3)
@@ -339,7 +339,7 @@ export const STORY: MissionDef[] = [
       let near = 0
       let far = 0
       m.failIf(() => rocky.wrecked, 'Rocky’s car is wrecked. He won’t be meeting anyone.')
-      m.every(dt => {
+      m.always(dt => {
         if (d.arrived || !g.player.inVehicle) return
         const k = dist(rocky.position, g.player.pos)
         near = Math.max(0, near + (k < 13 ? dt : -dt * 0.6))
@@ -497,7 +497,7 @@ export const STORY: MissionDef[] = [
       const at = { x: 18, z: 38 }
       sun.position.set(at.x, g.surface(at.x, at.z) + 1.3, at.z)
       m.prop(sun)
-      m.every(dt => {
+      m.always(dt => {
         sun.rotation.y += dt
       })
       const guards = (
@@ -510,7 +510,7 @@ export const STORY: MissionDef[] = [
       ).map(([x, z, r], i) => {
         const n = m.enemy('inspector', x, z, 0, 'pistol', 80)
         let to = 1
-        m.every(dt => {
+        m.always(dt => {
           if (g.gang.isAwake(n) || !n.alive || n.downFor) return
           const k = z + to * r * 0.5
           if (n.moveTo(x + Math.sin(k * 0.2 + i) * 4, k, 1.25, dt) < 1) to = -to
@@ -519,7 +519,7 @@ export const STORY: MissionDef[] = [
       })
       let seen = 0
       const watch = m.failIf(() => seen > 1, 'The guards saw you.')
-      m.every(dt => {
+      m.always(dt => {
         let worst = 0
         for (const n of guards) {
           if (!n.alive || n.downFor) continue
@@ -699,7 +699,7 @@ export const STORY: MissionDef[] = [
       plane.mode = 'driven'
       plane.engineOn = true
       let roll = 0
-      m.every(dt => {
+      m.always(dt => {
         if (plane.wrecked || plane.health < 0.45) {
           plane.input.throttle = 0
           return

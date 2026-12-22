@@ -221,9 +221,9 @@ export class World {
       for (let cx = Math.floor((Math.min(ax, bx) - pad) / SEG_CELL); cx <= x1; cx++)
         for (let cz = Math.floor((Math.min(az, bz) - pad) / SEG_CELL); cz <= z1; cz++) {
           const key = cx * 4096 + cz
-          let a = this.segHead.get(key)
-          if (!a) this.segHead.set(key, (a = []))
-          a.push(i, p)
+          const a = this.segHead.get(key)
+          if (a) a.push(i, p)
+          else this.segHead.set(key, [i, p])
         }
     }
     this.edgeLen[i] = total

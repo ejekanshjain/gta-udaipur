@@ -29,6 +29,8 @@ export class Crowd {
   private readonly fled = new Map<Npc, THREE.Vector3>()
   target = 26
   enabled = true
+  /** True while the world is hidden, so people may appear close by and in view. */
+  private hidden = false
   private spawnAt = 0
   private stallAt = 0
 
@@ -85,7 +87,7 @@ export class Crowd {
     if (people.group.children.length > 110) return
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2
-      const r = 22 + Math.random() * 62
+      const r = (this.hidden ? 5 : 22) + Math.random() * 62
       const hit = w.nearestRoad(
         player.pos.x + Math.cos(a) * r,
         player.pos.z + Math.sin(a) * r,
@@ -98,7 +100,12 @@ export class Crowd {
       P.set(hit.x - hit.dz * off, 0, hit.z + hit.dx * off)
       P.y = this.g.ground.at(P.x, P.z) + 1
       const d = P.distanceTo(player.pos)
-      if (d < 14 || (d < 60 && this.inView(P)) || this.g.solidAt(P.x, P.z, P.y - 1)) continue
+      if (
+        d < (this.hidden ? 5 : 14) ||
+        (!this.hidden && d < 60 && this.inView(P)) ||
+        this.g.solidAt(P.x, P.z, P.y - 1)
+      )
+        continue
       const list = people.crowdFor(this.areaKind(P.x, P.z))
       const hour = this.g.view.sky.hour
       const look = pick(
@@ -119,6 +126,14 @@ export class Crowd {
       } else this.loiter(n, hit.dx, hit.dz, side)
       return
     }
+  }
+
+  /** Fills the pavements at once, behind the loading screen. */
+  populate() {
+    this.hidden = true
+    const want = this.target * this.density()
+    for (let i = 0; i < 80 && this.all.length < want; i++) this.spawn()
+    this.hidden = false
   }
 
   /** Someone standing about, often with a friend to talk to. */

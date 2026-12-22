@@ -41,7 +41,11 @@ export interface StreamOptions {
 export class Streamer {
   readonly group = new THREE.Group()
   readonly landmarks: LandmarkData[] = []
-  private readonly landmarkMeshes: { mesh: THREE.Mesh; d: LandmarkData }[] = []
+  private readonly landmarkMeshes: {
+    mesh: THREE.Mesh
+    coarse: THREE.Mesh | null
+    d: LandmarkData
+  }[] = []
   private readonly blocks: Block[] = []
   private readonly workers: Worker[] = []
   private readonly busy: number[] = []
@@ -109,15 +113,22 @@ export class Streamer {
   loadLandmarks() {
     return new Promise<void>(res => {
       this.send(0, { id: this.nextId++, kind: 'landmarks' }, ((list: LandmarkData[]) => {
-        for (const d of list) {
-          const mesh = new THREE.Mesh(toGeometry(d.mesh), this.city)
+        const place = (m: LandmarkData['mesh'], d: LandmarkData, cast: boolean) => {
+          const mesh = new THREE.Mesh(toGeometry(m), this.city)
           mesh.position.set(d.x, 0, d.z)
-          mesh.castShadow = mesh.receiveShadow = true
+          mesh.castShadow = mesh.receiveShadow = cast
           mesh.matrixAutoUpdate = false
           mesh.updateMatrix()
           this.group.add(mesh)
+          return mesh
+        }
+        for (const d of list) {
           this.landmarks.push(d)
-          this.landmarkMeshes.push({ mesh, d })
+          this.landmarkMeshes.push({
+            mesh: place(d.mesh, d, true),
+            coarse: d.lod ? place(d.lod, d, false) : null,
+            d
+          })
         }
         res()
       }) as never)
@@ -141,7 +152,24 @@ export class Streamer {
       mesh.matrixAutoUpdate = false
       g.add(mesh)
     }
-    if (t.city.index.length) add(toGeometry(t.city), this.city, true)
+    if (t.city.index.length) {
+      const geo = toGeometry(t.city)
+      const p = t.city.patches
+      if (!p) add(geo, this.city, true)
+      else
+        for (let i = 0; i < p.length; i += 6) {
+          // Patches share the vertex buffers and differ only in the range they draw.
+          const part = new THREE.BufferGeometry()
+          for (const k in geo.attributes) part.setAttribute(k, geo.attributes[k])
+          part.setIndex(geo.index)
+          part.setDrawRange(p[i], p[i + 1])
+          part.boundingSphere = new THREE.Sphere(
+            new THREE.Vector3(p[i + 2], p[i + 3], p[i + 4]),
+            p[i + 5]
+          )
+          add(part, this.city, true)
+        }
+    }
     add(toGeometry(t.terrain), this.land, false)
     if (t.river) {
       const geo = new THREE.BufferGeometry()
@@ -288,12 +316,18 @@ export class Streamer {
     }
   }
 
+  /** Picks the full or coarse model of each landmark by distance. */
   cullLandmarks(x: number, z: number) {
-    for (const { mesh, d } of this.landmarkMeshes)
-      mesh.visible = Math.hypot(d.x - x, d.z - z) < d.range
+    for (const { mesh, coarse, d } of this.landmarkMeshes) {
+      const r = Math.hypot(d.x - x, d.z - z)
+      const full = !coarse || r < (d.near ?? 400)
+      mesh.visible = full && r < d.range
+      if (coarse) coarse.visible = !full && r < d.range
+    }
   }
 
   *trees() {
+    for (const d of this.landmarks) if (d.trees?.length) yield d.trees
     for (const b of this.blocks)
       for (const s of b.slots) {
         const p = s.mid ?? s.near

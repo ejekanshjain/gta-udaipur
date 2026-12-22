@@ -1,8 +1,18 @@
 import { addBuilding, baseHeight, buildingHeight, facadeLayer, flag, wallColor } from './buildings'
 import { BUILDING, type Building, COVER, type Point, ROAD, type World } from './data'
 import { Ground, SIDE, STEP, sample } from './ground'
+import { onLandmark } from './landmarks/clear'
 import { L } from './layers'
-import { hex, MeshBuilder, type MeshData, type Rgb, shade, triangulate, WHITE } from './mesh'
+import {
+  hex,
+  intoPatches,
+  MeshBuilder,
+  type MeshData,
+  type Rgb,
+  shade,
+  triangulate,
+  WHITE
+} from './mesh'
 import { Occupancy } from './occupancy'
 import { hash, noise, pick, random } from './rand'
 
@@ -179,7 +189,7 @@ export class Tiler {
     return {
       tx,
       tz,
-      city: m.build(),
+      city: intoPatches(m.build(), 256, 4),
       terrain: this.terrain(ox, oz, 256, STEP, (x, z) => this.ground.at(x, z)).build(),
       river: this.river(ox, oz, 256),
       trees,
@@ -867,7 +877,7 @@ export class Tiler {
         w.along(e, s, o)
         const x = o.x - o.dz * out * side
         const z = o.z + o.dx * out * side
-        if (this.built.at(x, z) || this.roadGap(x, z) < 0.05) {
+        if (this.built.at(x, z) || this.roadGap(x, z) < 0.05 || onLandmark(x, z)) {
           prev = null
           continue
         }
@@ -971,7 +981,7 @@ export class Tiler {
       w.along(e, s, o)
       const cover = w.coverAt(o.x, o.z)
       const busy = cover === COVER.urban || cover === COVER.suburb
-      if (!busy) continue
+      if (!busy || onLandmark(o.x, o.z)) continue
       const px = (d: number): Point => [o.x - o.dz * d * side, o.z + o.dx * d * side]
       if (roll < 0.34) {
         const small = roll < 0.22
@@ -1110,6 +1120,7 @@ export class Tiler {
     const out: number[] = []
     const put = (k: number, x: number, z: number, s: number) => {
       if (
+        onLandmark(x, z) ||
         w.shoreAt(x, z) < 2.5 ||
         this.roadGap(x, z) < (k === TREE.bush || k === TREE.dry ? 0.8 : 1.5)
       )

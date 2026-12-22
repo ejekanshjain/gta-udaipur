@@ -116,7 +116,7 @@ export class GameCamera {
       far + 0.35,
       true,
       undefined,
-      GROUP.rayWorld,
+      GROUP.rayShot,
       undefined,
       ignore ?? undefined
     )

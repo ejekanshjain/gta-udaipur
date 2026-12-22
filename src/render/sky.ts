@@ -29,9 +29,9 @@ const PHASES = [
   phase(-16, 0, 0.02, '#9db4e8', 0.22, 0.00009, 2.6),
   phase(-7, 0, 0.16, '#9db4e8', 0.12, 0.00011, 1.7),
   phase(1.5, 1, 0.62, '#ff8d4a', 1.4, 0.00013, 0.82),
-  phase(15, 2, 1.0, '#ffc58c', 6.2, 0.00012, 0.54),
-  phase(42, 3, 1.05, '#fff0dc', 8.6, 0.00009, 0.44),
-  phase(90, 3, 1.1, '#fff5e8', 9.2, 0.00008, 0.42)
+  phase(15, 2, 1.0, '#ffc58c', 5.8, 0.00012, 0.54),
+  phase(42, 3, 1.05, '#fff0dc', 7.8, 0.00009, 0.44),
+  phase(90, 3, 1.1, '#fff5e8', 8.4, 0.00008, 0.42)
 ]
 
 const VERT = /* glsl */ `
@@ -208,7 +208,7 @@ export class Sky {
     const old = this.env
     this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000)
     this.scene.environment = this.env.texture
-    this.scene.environmentIntensity = 1.25
+    this.scene.environmentIntensity = 1.75
     this.disc.value = 1
     old?.dispose()
   }

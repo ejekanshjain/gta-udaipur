@@ -7,18 +7,21 @@ export const FLOOR = 3.15
 
 /** Old-city walls: limewash whites and creams, with the odd pastel. */
 const OLD = [
+  '#ffffff',
+  '#fbf8f0',
+  '#fdfcf8',
   '#f6f1e4',
-  '#f3e9d2',
-  '#efe6d2',
   '#f8f5ee',
+  '#ffffff',
+  '#f1e7d3',
   '#eadfc8',
-  '#f4efe6',
-  '#e6d9bc',
-  '#dfe8ea',
-  '#eedfd2',
-  '#e3d5b6',
+  '#f9f6ef',
+  '#e4eaec',
+  '#f0e2d4',
+  '#fcfaf4',
+  '#e9dcc0',
   '#f7f3ea',
-  '#d9e3dd'
+  '#ffffff'
 ].map(hex)
 /** Newer suburbs: bright distemper colours. */
 const NEW = [
@@ -260,8 +263,8 @@ function walls(c: BuildContext, s: Shape) {
     }
     if (!isFront) {
       // Side walls: plain bays with some windows.
-      const plain = s.r() < 0.5 ? L.PLASTER : old ? L.HV_BLANK : L.MD_BLANK
-      const layer = b.type >= BUILDING.apartment || s.r() < 0.55 ? main : plain
+      const plain = s.r() < 0.72 ? L.PLASTER : old ? L.HV_BLANK : L.MD_BLANK
+      const layer = b.type >= BUILDING.apartment || s.r() < 0.78 ? main : plain
       m.wall(
         a[0],
         a[1],

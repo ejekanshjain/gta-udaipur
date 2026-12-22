@@ -66,6 +66,33 @@ def frond():
     return im.resize((C, C), Image.LANCZOS)
 
 
+def tuft(palette, spread, count):
+    """A clump of grass blades, rooted at the bottom centre."""
+    S = C * 3
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for i in range(count):
+        k = i / count
+        x0 = S * (0.5 + random.uniform(-0.2, 0.2))
+        a = random.gauss(0, spread)
+        ln = S * random.uniform(0.35, 0.92) * (1 - 0.35 * abs(a))
+        bend = a * random.uniform(0.4, 1.3)
+        w = S * random.uniform(0.004, 0.009)
+        c = np.array(random.choice(palette)) * random.uniform(0.75, 1.1) * (0.62 + 0.38 * k)
+        prev = None
+        for j in range(9):
+            t = j / 8
+            x = x0 + math.sin(a * t + bend * t * t) * ln * t
+            y = S - math.cos(a * t * 0.6 + bend * t * t * 0.6) * ln * t
+            ww = w * (1 - t) ** 0.7 + 0.5
+            if prev:
+                px, py, pw = prev
+                shade = 0.55 + 0.45 * t
+                d.polygon([(px - pw, py), (px + pw, py), (x + ww, y), (x - ww, y)], fill=tuple(int(v * shade) for v in c) + (255,))
+            prev = (x, y, ww)
+    return im.resize((C, C), Image.LANCZOS)
+
+
 trees = json.load(open(SRC / 'trees.json'))
 LOOK = {'tree_small_02': (1.35, (1.12, 1.0, 0.82)), 'jacaranda_tree': (1.35, (0.92, 1.06, 0.72)), 'island_tree_01': (1.35, (1.0, 1.06, 0.95)),
         'island_tree_02': (1.4, (1.1, 1.0, 1.05)), 'searsia_lucida': (1.1, (1.0, 1.0, 0.9))}
@@ -100,6 +127,9 @@ n += 1
 palm = Image.open('assets-src/materials/palm_bark_d.jpg').convert('RGB').resize((C, C))
 sheet.paste(Image.eval(palm, lambda v: min(255, int(v * 1.5))), (n % 4 * C, n // 4 * C))
 cells['palm'] = n
+n += 1
+put('grassDry', tuft([(196, 172, 112), (176, 150, 92), (150, 138, 80), (208, 190, 138)], 0.62, 150))
+put('grassGreen', tuft([(98, 120, 54), (120, 136, 66), (84, 104, 46), (150, 150, 84)], 0.5, 190))
 OUT.mkdir(parents=True, exist_ok=True)
 sheet.save(OUT / 'leaves.webp', quality=88, method=6, exact=True)
 r = lambda v, k=3: round(v, k)

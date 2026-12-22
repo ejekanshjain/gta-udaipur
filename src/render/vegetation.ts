@@ -292,6 +292,9 @@ export class Vegetation {
   nearRange = 105
   farRange = 1500
   dirty = true
+  /** The leaf texture sheet and where each plant sits in it, shared with the ground clutter. */
+  readonly sheet: THREE.Texture
+  readonly cells: Record<string, number>
 
   static async load(renderer: THREE.WebGLRenderer) {
     const [file, leaf] = await Promise.all([
@@ -309,6 +312,8 @@ export class Vegetation {
     leaf: THREE.Texture,
     private readonly farCap = 26000
   ) {
+    this.sheet = leaf
+    this.cells = file.cells
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })
     patch(mat, 'leaf', {
       uniforms: { uLeaf: { value: leaf } },

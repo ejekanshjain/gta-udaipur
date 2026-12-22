@@ -105,6 +105,8 @@ export class Traffic {
   private spawnAt = 0
   private parkAt = 0
   enabled = true
+  /** True while the world is hidden, so vehicles may appear close by and in view. */
+  hidden = false
 
   constructor(private readonly g: Game) {}
 
@@ -265,7 +267,7 @@ export class Traffic {
     const { world: w, player, crowd } = this.g
     for (let tries = 0; tries < 12; tries++) {
       const a = Math.random() * Math.PI * 2
-      const r = 70 + Math.random() * 130
+      const r = (this.hidden ? 15 : 70) + Math.random() * 130
       const x = player.pos.x + Math.cos(a) * r
       const z = player.pos.z + Math.sin(a) * r
       const hit = w.nearestRoad(
@@ -277,7 +279,7 @@ export class Traffic {
       if (!hit) continue
       P.set(hit.x, this.g.ground.at(hit.x, hit.z) + 1, hit.z)
       const d = P.distanceTo(player.pos)
-      if (d < 55 || (d < 150 && this.inView(P))) continue
+      if (d < (this.hidden ? 12 : 55) || (!this.hidden && d < 150 && this.inView(P))) continue
       if (this.cars.some(c => c.v.position.distanceToSquared(P) < 200)) continue
       const kind = this.kindFor(hit.edge)
       const start =
@@ -531,6 +533,15 @@ export class Traffic {
     }
   }
 
+  /** Fills the streets at once, behind the loading screen. */
+  populate() {
+    this.hidden = true
+    const want = this.target * this.density()
+    for (let i = 0; i < 60 && this.cars.length < want; i++) this.spawn()
+    for (let i = 0; i < 8; i++) this.park()
+    this.hidden = false
+  }
+
   /** Quieter at night and in open country. */
   private density() {
     const h = this.g.view.sky.hour
@@ -608,7 +619,7 @@ export class Traffic {
         const key = `${t.tx}:${t.tz}:${i}`
         if (this.parked.has(key) || this.taken.has(key)) continue
         P.set(a[i], a[i + 1] + 0.5, a[i + 2])
-        if (d < 40 && this.inView(P)) continue
+        if (!this.hidden && d < 40 && this.inView(P)) continue
         const r = hash(t.tx * 977 + i, t.tz, 5)
         const size = a[i + 4]
         const kind: VehicleKind =

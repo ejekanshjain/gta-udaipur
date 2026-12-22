@@ -503,7 +503,7 @@ async function bake(name: string, list = false): Promise<Baked> {
   })
   for (const list of faces.values()) {
     let [front, back] = [0, 0]
-    const skip = Math.max(1, Math.floor(list.length / 60))
+    const skip = Math.max(1, Math.floor(list.length / 30))
     for (let i = 0; i < list.length; i += skip) {
       const o = list[i] * 24
       const at = [0, 1, 2].map(a => (all[o + a] + all[o + 8 + a] + all[o + 16 + a]) / 3)
@@ -563,8 +563,10 @@ async function bake(name: string, list = false): Promise<Baked> {
   const lod0: number[] = []
   const lod1: number[] = []
   for (let t = 0; t < n; t++) {
-    if (m.keepInside?.test(looks[t].part) || seen(open, t, 40)) lod0.push(t)
-    if (seen(shut, t, 24)) lod1.push(t)
+    // Closed windows only hide more, so anything already hidden needs no second test.
+    const plain = seen(open, t, 28)
+    if (plain || m.keepInside?.test(looks[t].part)) lod0.push(t)
+    if (plain && seen(shut, t, 20)) lod1.push(t)
   }
 
   /** Merges triangles into shared vertices. */
@@ -674,11 +676,17 @@ async function bake(name: string, list = false): Promise<Baked> {
           () => MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, goal * 3, 1)[0]
         ]
         let best = idx
+        let off = 1e9
         for (const f of tries) {
           const r = f()
           const n = r.length / 3
-          if (n > goal * 0.5 && n < best.length / 3) best = r
-          if (n > goal * 0.5 && n < goal * 1.35) break
+          if (n < goal * 0.25) continue
+          const miss = Math.abs(Math.log(n / goal))
+          if (miss < off) {
+            off = miss
+            best = r
+          }
+          if (off < 0.3) break
         }
         idx = best
       }
@@ -713,7 +721,13 @@ async function bake(name: string, list = false): Promise<Baked> {
   }
 
   /** Bakes occlusion, then splits long edges where it changes, so big panels don't smear shadow across themselves. */
-  const finish = (source: Float32Array, index: Uint32Array, tree: RayTree, rounds: number) => {
+  const finish = (
+    source: Float32Array,
+    index: Uint32Array,
+    tree: RayTree,
+    rounds: number,
+    step = 0.14
+  ) => {
     const v = Array.from(source)
     let idx = Array.from(index)
     const used = new Set(idx)
@@ -741,7 +755,7 @@ async function bake(name: string, list = false): Promise<Baked> {
             v[a * W + 1] - v[b * W + 1],
             v[a * W + 2] - v[b * W + 2]
           )
-          if (long > 0.3 * (m.reach ? 1.3 : 1) && Math.abs(v[a * W + 11] - v[b * W + 11]) > 0.14)
+          if (long > 0.3 * (m.reach ? 1.3 : 1) && Math.abs(v[a * W + 11] - v[b * W + 11]) > step)
             split.add(key(a, b))
         }
       if (!split.size) break
@@ -803,7 +817,7 @@ async function bake(name: string, list = false): Promise<Baked> {
   const budget = m.tris
   const lods = [
     finish(near.v, cut(near, budget[0], 0), open, 3),
-    finish(far.v, cut(far, budget[1], 1), shut, 1),
+    finish(far.v, cut(far, budget[1], 1), shut, 1, 0.3),
     finish(far.v, cut(far, budget[2], 2), shut, 0)
   ]
   const box = emptyBox()

@@ -8,6 +8,7 @@ import { View } from '../render/view'
 import { Fleet, type Vehicle } from '../vehicles'
 import type { World } from '../world/data'
 import type { Ground } from '../world/ground'
+import { onLandmark } from '../world/landmarks/clear'
 import { Occupancy } from '../world/occupancy'
 import type { Streamer } from '../world/streamer'
 import { Ambience } from './ambience'
@@ -36,7 +37,7 @@ export interface Goal {
 }
 
 /** Where a new game begins: the steps of Gangaur Ghat. */
-const START = { x: -118, z: -432, heading: -1.4 }
+const START = { x: -122, z: -416, heading: -1.45 }
 const HOSPITAL = { x: 905, z: -1320, heading: 0 }
 const STATION = { x: 420, z: -1120, heading: 0 }
 
@@ -183,6 +184,8 @@ export class Game {
     }
     this.loading = false
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
+    this.traffic.populate()
+    this.crowd.populate()
     this.last = performance.now()
   }
 
@@ -260,11 +263,12 @@ export class Game {
   /** Walkable height at a point: terrain, bridge decks, and landmark floors. */
   surface(x: number, z: number, from?: number) {
     const g = this.ground.at(x, z)
-    if (!this.special(x, z)) return g
+    const deck = this.deckY(x, z)
+    if (deck !== null) return Math.max(deck, g)
+    if (!onLandmark(x, z)) return g
     const { ray } = this
-    const top = (from ?? this.player?.pos.y ?? g) + 1.6
     ray.origin.x = x
-    ray.origin.y = Math.max(top, g + 1)
+    ray.origin.y = Math.max((from ?? this.player?.pos.y ?? g) + 1.6, g + 1)
     ray.origin.z = z
     ray.dir.x = 0
     ray.dir.y = -1
@@ -273,31 +277,16 @@ export class Game {
     return hit ? Math.max(ray.origin.y - hit.timeOfImpact, g - 0.5) : g
   }
 
-  private special(x: number, z: number) {
-    for (const l of this.streamer.landmarks)
-      if (Math.abs(l.x - x) < 330 && Math.abs(l.z - z) < 330) return true
-    return this.onDeck(x, z)
-  }
-
-  /** Whether a point lies on a bridge or causeway. */
-  onDeck(x: number, z: number) {
+  /** Height of the bridge or causeway at a point, or null when there is none. */
+  deckY(x: number, z: number) {
     const s = this.world.segmentsNear(x, z)
     for (let i = 0; i < s.length; i += 2)
       if (this.world.deck[s[i]]) {
-        const p = s[i + 1] * 2
-        const ax = this.world.pts[p]
-        const az = this.world.pts[p + 1]
-        const dx = this.world.pts[p + 2] - ax
-        const dz = this.world.pts[p + 3] - az
-        const t = THREE.MathUtils.clamp(
-          ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9),
-          0,
-          1
-        )
-        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < this.world.edgeWidth[s[i]] / 2 + 0.6)
-          return true
+        const hit = this.world.nearestRoad(x, z, 12, e => !!this.world.deck[e])
+        if (!hit || hit.d > this.world.edgeWidth[hit.edge] / 2 + 0.6) return null
+        return this.ground.roadY(hit.edge, hit.x, hit.z, hit.s) + 0.05
       }
-    return false
+    return null
   }
 
   /** Whether a person at a point would be inside something solid. */

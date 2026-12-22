@@ -3,6 +3,7 @@
 import json
 import math
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -181,73 +182,70 @@ def grade(kind, i, im):
     return Image.fromarray(np.concatenate([np.clip(rgb, 0, 255).astype(np.uint8), alpha], -1), 'RGBA')
 
 
-def main():
-    only = sys.argv[1:]
-    sheets = json.loads((WORK / 'sheets.json').read_text())
-    total = 0
-    for kind, sheet in sheets.items():
-        if only and kind not in only:
+def compose(kind):
+    """Copies every used island of the source textures into the atlas of one animal."""
+    sheet = json.loads((WORK / f'{kind}.sheet.json').read_text())
+    size = sheet['size']
+    sources = [Image.open(WORK / s) if s else None for s in sheet['sources']]
+    graded = [grade(kind, i, s) if s else None for i, s in enumerate(sources)]
+    rgb = np.zeros((size, size, 3), np.float32)
+    alpha = np.ones((size, size), np.float32)
+    mask = np.zeros((size, size), np.float32)
+    for c in sheet['charts']:
+        src = graded[c['material']]
+        x0, y0, x1, y1 = c['dst']
+        if x1 <= x0 or y1 <= y0:
             continue
-        size = sheet['size']
-        sources = [Image.open(WORK / s) if s else None for s in sheet['sources']]
-        graded = [grade(kind, i, s) if s else None for i, s in enumerate(sources)]
-        rgb = np.zeros((size, size, 3), np.float32)
-        alpha = np.ones((size, size), np.float32)
-        mask = np.zeros((size, size), np.float32)
-        for c in sheet['charts']:
-            src = graded[c['material']]
-            x0, y0, x1, y1 = c['dst']
-            if x1 <= x0 or y1 <= y0:
-                continue
-            w, h = src.size
-            u0, v0, u1, v1 = c['src']
-            pad = 3
-            kx, ky = (u1 - u0) * w / (x1 - x0), (v1 - v0) * h / (y1 - y0)
-            box = (u0 * w - pad * kx, v0 * h - pad * ky, u1 * w + pad * kx, v1 * h + pad * ky)
-            W, H = x1 - x0 + pad * 2, y1 - y0 + pad * 2
-            # Transform keeps coordinates outside the image, which repeated textures need.
-            tiled = src
-            if box[0] < 0 or box[1] < 0 or box[2] > w or box[3] > h:
-                a = np.pad(np.asarray(src), ((8, 8), (8, 8 + (w if u1 > 1.02 else 0)), (0, 0)), 'wrap')
-                tiled = Image.fromarray(a, 'RGBA')
-                box = (box[0] + 8, box[1] + 8, box[2] + 8, box[3] + 8)
-            part = tiled.resize((W, H), Image.LANCZOS, box=(max(0, box[0]), max(0, box[1]), min(tiled.width, box[2]), min(tiled.height, box[3])))
-            m = Image.new('L', (W * 2, H * 2))
-            d = ImageDraw.Draw(m)
-            t = np.array(c['tris'], np.float64).reshape(-1, 3, 2)
-            t[..., 0] = ((t[..., 0] - u0) / max(u1 - u0, 1e-9) * (x1 - x0) + pad) * 2
-            t[..., 1] = ((t[..., 1] - v0) / max(v1 - v0, 1e-9) * (y1 - y0) + pad) * 2
-            for p in t:
-                d.polygon([tuple(q) for q in p], fill=255, outline=255)
-            m = np.asarray(m.resize((W, H), Image.BOX)).astype(np.float32) / 255
-            a = np.asarray(part).astype(np.float32)
-            ys, xs = slice(y0 - pad, y0 - pad + H), slice(x0 - pad, x0 - pad + W)
-            H2, W2 = rgb[ys, xs].shape[:2]
-            m = m[:H2, :W2]
-            on = m > mask[ys, xs]
-            rgb[ys, xs] = np.where(on[..., None], a[:H2, :W2, :3], rgb[ys, xs])
-            alpha[ys, xs] = np.where(on, a[:H2, :W2, 3] / 255, alpha[ys, xs])
-            mask[ys, xs] = np.maximum(mask[ys, xs], m)
-        solid = np.where(alpha > 0.35, mask, 0) if kind in ('horse', 'peacock') else mask
-        rgb = fill(rgb, solid)
-        if kind in ('elephant', 'horse'):
-            w, h = (516, 332) if kind == 'elephant' else (384, 252)
-            look = ((122, 12, 30), (22, 52, 104), 0.07) if kind == 'elephant' else ((150, 16, 34), (108, 18, 70), 0.08)
-            x, y = size - w - 28 - 4, size - h - 4
-            rgb[y - 4 : y + h + 4, x - 4 : x + w + 4] = np.pad(np.asarray(cloth(w, h, *look)).astype(np.float32), ((4, 4), (4, 4), (0, 0)), 'edge')
-            alpha[y - 4 :, x - 4 :] = 1
-        rgb[size - 24 :, size - 24 :] = 255
-        alpha[size - 24 :, size - 24 :] = 1
-        rgb = np.clip(rgb, 0, 255).astype(np.uint8)
-        im = Image.fromarray(rgb)
-        if kind in ('horse', 'peacock'):
-            im.putalpha(Image.fromarray((np.clip(alpha, 0, 1) * 255).astype(np.uint8)))
-        path = OUT / f'{kind}.webp'
-        im.save(path, quality=80, method=6, alpha_quality=70)
-        total += path.stat().st_size
-        print(f'{kind}.webp {path.stat().st_size / 1024:.0f} KB')
-    print(f'{total / 1024:.0f} KB of textures')
+        w, h = src.size
+        u0, v0, u1, v1 = c['src']
+        pad = 3
+        kx, ky = (u1 - u0) * w / (x1 - x0), (v1 - v0) * h / (y1 - y0)
+        box = (u0 * w - pad * kx, v0 * h - pad * ky, u1 * w + pad * kx, v1 * h + pad * ky)
+        W, H = x1 - x0 + pad * 2, y1 - y0 + pad * 2
+        # Transform keeps coordinates outside the image, which repeated textures need.
+        tiled = src
+        if box[0] < 0 or box[1] < 0 or box[2] > w or box[3] > h:
+            a = np.pad(np.asarray(src), ((8, 8), (8, 8 + (w if u1 > 1.02 else 0)), (0, 0)), 'wrap')
+            tiled = Image.fromarray(a, 'RGBA')
+            box = (box[0] + 8, box[1] + 8, box[2] + 8, box[3] + 8)
+        part = tiled.resize((W, H), Image.LANCZOS, box=(max(0, box[0]), max(0, box[1]), min(tiled.width, box[2]), min(tiled.height, box[3])))
+        m = Image.new('L', (W * 2, H * 2))
+        d = ImageDraw.Draw(m)
+        t = np.array(c['tris'], np.float64).reshape(-1, 3, 2)
+        t[..., 0] = ((t[..., 0] - u0) / max(u1 - u0, 1e-9) * (x1 - x0) + pad) * 2
+        t[..., 1] = ((t[..., 1] - v0) / max(v1 - v0, 1e-9) * (y1 - y0) + pad) * 2
+        for p in t:
+            d.polygon([tuple(q) for q in p], fill=255, outline=255)
+        m = np.asarray(m.resize((W, H), Image.BOX)).astype(np.float32) / 255
+        a = np.asarray(part).astype(np.float32)
+        ys, xs = slice(y0 - pad, y0 - pad + H), slice(x0 - pad, x0 - pad + W)
+        H2, W2 = rgb[ys, xs].shape[:2]
+        m = m[:H2, :W2]
+        on = m > mask[ys, xs]
+        rgb[ys, xs] = np.where(on[..., None], a[:H2, :W2, :3], rgb[ys, xs])
+        alpha[ys, xs] = np.where(on, a[:H2, :W2, 3] / 255, alpha[ys, xs])
+        mask[ys, xs] = np.maximum(mask[ys, xs], m)
+    solid = np.where(alpha > 0.35, mask, 0) if kind in ('horse', 'peacock') else mask
+    rgb = fill(rgb, solid)
+    if kind in ('elephant', 'horse'):
+        w, h = (516, 332) if kind == 'elephant' else (384, 252)
+        look = ((122, 12, 30), (22, 52, 104), 0.07) if kind == 'elephant' else ((150, 16, 34), (108, 18, 70), 0.08)
+        x, y = size - w - 28 - 4, size - h - 4
+        rgb[y - 4 : y + h + 4, x - 4 : x + w + 4] = np.pad(np.asarray(cloth(w, h, *look)).astype(np.float32), ((4, 4), (4, 4), (0, 0)), 'edge')
+        alpha[y - 4 :, x - 4 :] = 1
+    rgb[size - 24 :, size - 24 :] = 255
+    alpha[size - 24 :, size - 24 :] = 1
+    rgb = np.clip(rgb, 0, 255).astype(np.uint8)
+    im = Image.fromarray(rgb)
+    if kind in ('horse', 'peacock'):
+        im.putalpha(Image.fromarray((np.clip(alpha, 0, 1) * 255).astype(np.uint8)))
+    path = OUT / f'{kind}.webp'
+    im.save(path, quality=80, method=6, alpha_quality=70)
+    return f'{kind}.webp {path.stat().st_size / 1024:.0f} KB'
 
 
 if __name__ == '__main__':
-    main()
+    kinds = sys.argv[1:] or sorted(p.name.split('.')[0] for p in WORK.glob('*.sheet.json'))
+    with ProcessPoolExecutor(6) as pool:
+        for line in pool.map(compose, kinds):
+            print(line)
