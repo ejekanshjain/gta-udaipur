@@ -24,6 +24,8 @@ interface Step {
   fx: number
   fy: number
   fz: number
+  /** Height of the ground where the foot will land. */
+  ty: number
   t: number
   time: number
   phase: number
@@ -84,6 +86,8 @@ export class Animal {
   private flickLeft = 3
   private flick = 0
   private pushX = 0
+  /** Seconds since the last knock. A car touches an animal for many frames, but it is one knock. */
+  private struck = 9
   private pushZ = 0
   private rock = 0
   private rockV = 0
@@ -128,6 +132,7 @@ export class Animal {
         fx: 0,
         fy: 0,
         fz: 0,
+        ty: 0,
         t: 1,
         time: 0.4,
         phase: 0
@@ -157,6 +162,11 @@ export class Animal {
     if (this.perch !== null) return this.perch
     const g = this.env.ground(x, z)
     return this.kind === 'duck' ? Math.max(g, this.env.water(x, z) - 0.1) : g
+  }
+
+  /** Half of all dogs lie flat on their side. */
+  private get dozes() {
+    return this.kind === 'dog' && this.coatSeed > 30
   }
 
   private get afloat() {
@@ -235,7 +245,7 @@ export class Animal {
       // An animal that has not been seen yet takes up its pose at once.
       this.down = mode === 'lie' && this.spec.lie ? 1 : 0
       this.seat = mode === 'lie' && !this.spec.lie && this.spec.sit ? 1 : 0
-      this.side = 0
+      this.side = mode === 'lie' && this.dozes ? 1 : 0
       if (mode === 'idle' || mode === 'wander') this.settleIn()
     }
     if (mode === 'flee') {
@@ -265,10 +275,14 @@ export class Animal {
       this.pushZ *= 5 / m
     }
     // Sideways part of the blow rocks the body.
-    this.rockV += clamp((vx * c - vz * s) * (firm ? 0.12 : 0.3), -1.6, 1.6)
-    if (this.kind === 'cow' || this.kind === 'buffalo') this.say('moo')
-    if (this.kind === 'dog') this.say('bark')
-    if (this.kind === 'peacock') this.say('peacock')
+    if (this.struck > 0.2) this.rockV += clamp((vx * c - vz * s) * (firm ? 0.12 : 0.3), -1.6, 1.6)
+    const first = this.struck > 0.6
+    this.struck = 0
+    if (first) {
+      if (this.kind === 'cow' || this.kind === 'buffalo') this.say('moo')
+      if (this.kind === 'dog') this.say('bark')
+      if (this.kind === 'peacock') this.say('peacock')
+    }
     if (firm) {
       this.lookAt = clamp(wrap(Math.atan2(-vx, -vz) - this.heading), -1.1, 1.1)
       this.lookLeft = 2
@@ -403,7 +417,7 @@ export class Animal {
       return this.heading
     }
     if (this.mode === 'lie' && this.scared <= 0) {
-      this.act = this.spec.lie ? 'lie' : this.spec.sit ? 'sit' : 'stand'
+      this.act = this.dozes ? 'sleep' : this.spec.lie ? 'lie' : this.spec.sit ? 'sit' : 'stand'
       this.want = 0
       return this.heading
     }
@@ -502,6 +516,7 @@ export class Animal {
   /** Moves the animal. Runs every frame, even out of sight. */
   move(dt: number, threats: Float32Array, count: number) {
     this.clock += dt
+    this.struck += dt
     this.watch(threats, count)
     const wish = this.steer(dt)
     const { spec } = this
@@ -665,6 +680,7 @@ export class Animal {
           f.fx = f.x
           f.fy = f.y
           f.fz = f.z
+          f.ty = Number.NaN
         }
       }
       const foot = pose.feet[i]
@@ -676,13 +692,16 @@ export class Animal {
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / f.time)
         const t = f.t
+        const sample = Number.isNaN(f.ty) || (t > 0.55 && t - dt / f.time <= 0.55) || t >= 1
         const left = (1 - t) * f.time
         // Land ahead of the resting spot, so the foot passes under the hip halfway through its stance.
         const lead = left + (v > 0.12 ? duty / rate / 2 : shoved ? 0.12 : 0)
         const yaw = this.turning * lead
         const tx = p.x + hx + hz * yaw + vx * lead
         const tz = p.z + hz - hx * yaw + vz * lead
-        const ty = this.heightAt(tx, tz)
+        // Two or three height look-ups a step are enough.
+        if (sample) f.ty = this.heightAt(tx, tz)
+        const ty = f.ty
         const k = ease(t)
         wx = lerp(f.fx, tx, k)
         wz = lerp(f.fz, tz, k)
@@ -808,19 +827,11 @@ export class Animal {
         (this.kind === 'elephant' ? 0.03 : 0.055) *
         go
     const slump = this.down * (spec.paws ? 0.5 : 0.12)
+    pose.dip = this.grazing * graze[0] * peck
+    pose.front -= this.grazing * graze[1] * hip * (waterfowl ? peck : 1)
     pose.neck =
-      spec.carry[0] +
-      fast * 0.3 +
-      nod +
-      this.grazing * graze[0] * peck +
-      slump +
-      (this.act === 'bark' ? -0.15 - this.jaw * 0.3 : 0)
-    pose.head =
-      spec.carry[1] -
-      fast * 0.18 -
-      nod * 0.4 +
-      this.grazing * graze[1] * peck -
-      (this.act === 'bark' ? 0.25 : 0)
+      spec.carry[0] + fast * 0.3 + nod + slump + (this.act === 'bark' ? -0.15 - this.jaw * 0.3 : 0)
+    pose.head = spec.carry[1] - fast * 0.18 - nod * 0.4 + -(this.act === 'bark' ? 0.25 : 0)
 
     // Mouth: cattle chew sideways in bouts, and barks snap shut.
     this.jaw = near(this.jaw, 0, 9, dt)
@@ -880,10 +891,13 @@ export class Animal {
     F[2].fold = F[3].fold = Math.max(dropR, seat) * (1 - this.side * 0.75)
     if (this.act === 'scratch' && this.seat > 0.8) {
       // One hind foot rakes at the neck.
-      F[2].fold = 0.35
-      F[2].x = rig.legs[2].a.x * 1.7
-      F[2].z = rig.legs[0].a.z * 0.55
-      F[2].y = rig.legs[0].a.y * (0.7 + 0.08 * Math.sin(this.clock * 34))
+      F[2].fold = 0
+      F[2].x = rig.legs[2].a.x * 2.1
+      F[2].z = rig.at[CHEST].z * 0.62
+      F[2].y = rig.at[CHEST].y * (0.4 + 0.07 * Math.sin(this.clock * 34))
+      F[2].pitch = 0.6
+      F[2].shin = -0.5
+      F[2].yaw = 0
       pose.head += 0.25
       pose.look = -0.75
     }

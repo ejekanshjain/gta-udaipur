@@ -67,7 +67,6 @@ export interface Spec {
   reserve?: [number, number]
   sizes?: number[][]
   joinUv?: number
-  flat?: boolean
 }
 
 type Leg = [P, P, P, P, P]

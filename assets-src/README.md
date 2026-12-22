@@ -15,6 +15,7 @@ These files are the inputs to the build scripts in `tools/`. The game loads only
 | `people/bodies/`, `people/tex/` | 28 character models with colour and normal maps | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation | `tools/bake_people_*` |
 | `people/clips/` | Walks, idles, talking, and dancing (`m_*`, `f_*`) | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation | `tools/bake_people_clips.mjs` |
 | `people/clips/` | Combat, driving, and swimming (`u_*`) | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), CC0 | `tools/bake_people_clips.mjs` |
+| `animals/` | Animal models and their textures | Sketchfab authors, all CC BY 4.0, credited under Animals | `tools/bake_animals.ts` |
 
 The `.overpassql` files hold the queries that produced the OpenStreetMap extracts. Send them to an Overpass server to refresh the map.
 
@@ -89,6 +90,39 @@ Every model below was changed: we removed maker's marks, recoloured the paint, s
 | Diesel locomotive         | [Train](https://sketchfab.com/3d-models/e3307e04504f4e90a39c326212f5eeba)                               | MakerGamesStudios | CC BY 4.0 |
 
 Open `dev/vehicles.html` to check the result.
+
+## Animals
+
+`animals/` holds the source models, taken from the [Objaverse](https://huggingface.co/datasets/allenai/objaverse) copy of Sketchfab. Run both scripts after you change a model. Add animal names to limit the work, as in `cow dog`.
+
+```sh
+bun tools/bake_animals.ts
+python3 tools/bake_animals_textures.py
+```
+
+- `bake_animals_specs.ts` lists the joints, pose, paint, horns, cloth, and tack of each animal.
+- `bake_animals.ts` binds every model to one skeleton, stands it up straight, and writes three detail levels.
+- `bake_animals_textures.py` packs the textures, paints the elephant, and embroiders the ceremonial cloths.
+
+Every model below was changed: we re-posed and simplified the mesh, recoloured the coat, and added parts such as horns, tails, and tack.
+
+| Used For | File | Source Model | Author | Licence |
+| --- | --- | --- | --- | --- |
+| Street cow | `zebu.glb` | [Boi Zebu/ bull Zebu](https://sketchfab.com/3d-models/edcd0d2bd8ba4294b49cb9092c21a30e) | plinioranhel | CC BY 4.0 |
+| Water buffalo | `cow.glb` | [Cow](https://sketchfab.com/3d-models/dc8185e4e21747fb8b394e40d3ec125a) | hendrikReyneke | CC BY 4.0 |
+| Street dog | `dog.glb` | [Lowpoly Dog Walk](https://sketchfab.com/3d-models/66843ae01ed74b50bb1613cc05758037) | timesen | CC BY 4.0 |
+| Goat | `goat.glb` | [Goat](https://sketchfab.com/3d-models/2624ac2ce2364930ba2d5f70eb7aa1ea) | hendrikReyneke | CC BY 4.0 |
+| Langur body | `lemur.glb` | [Lemur](https://sketchfab.com/3d-models/08306520d01d4f41aaf5537067e525b0) | wirtualnemuzeawroclawia | CC BY 4.0 |
+| Langur head and fur | `macaque.glb` | [Realsitic Monkey](https://sketchfab.com/3d-models/50e4b1da03494429b1265fc095f2c530) | TdoubleU8 | CC BY 4.0 |
+| Camel | `camel.glb` | [camel](https://sketchfab.com/3d-models/44ef2ea4b50a49e395e5e3ebbdc99f98) | omarme37 | CC BY 4.0 |
+| Elephant | `elephant.glb` | [Elephant](https://sketchfab.com/3d-models/e0755e38063b4de0b152be78c6da99b5) | sdpm | CC BY 4.0 |
+| Wedding horse | `horse.glb` | [Horse](https://sketchfab.com/3d-models/29a679df4a014b55a9476b520b430895) | tungpv90 | CC BY 4.0 |
+| Peacock | `peacock.glb` | [Peacock](https://sketchfab.com/3d-models/77ebfe2aa4084e239bebb760bc848363) | cesarvonc | CC BY 4.0 |
+| Duck | `duck.glb` | [Duck](https://sketchfab.com/3d-models/278d7637c0da43058ae6bc06b0b99bf2) | chaitanyak | CC BY 4.0 |
+| Pigeon on the ground | `pigeon.glb` | [Pigeon 3](https://sketchfab.com/3d-models/4383b3f88d9646c7b2f336266eaad947) | tomkranis | CC BY 4.0 |
+| Pigeon in flight | `pigeon_wings.glb` | [Pigeon](https://sketchfab.com/3d-models/8cdbd8890ed84c228191cbe6241b420d) | hendrikReyneke | CC BY 4.0 |
+
+Open `dev/animals.html` to check the result.
 
 ## Photographs
 

@@ -433,9 +433,13 @@ function bake(spec: Spec) {
     ...body,
     index: body.index.filter((_, i) => body.mat[body.index[i - (i % 3)]] >= 0)
   }
-  const { charts, scale } = spec.flat
-    ? { charts: [] as Chart[], scale: 0 }
-    : pack(textured, size, spec.sizes ?? sources.map(() => [1024, 1024]), reserve, spec.joinUv)
+  const { charts, scale } = pack(
+    textured,
+    size,
+    spec.sizes ?? sources.map(() => [1024, 1024]),
+    reserve,
+    spec.joinUv
+  )
   writeFileSync(
     `${scratch}/baked/${spec.kind}.sheet.json`,
     JSON.stringify({ size, charts, sources } satisfies Sheet)

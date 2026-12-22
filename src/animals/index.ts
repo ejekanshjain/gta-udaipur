@@ -9,7 +9,7 @@ export type { AnimalKind, Env, Sound }
 export { Animal, Flock }
 
 /** Distances in metres at which animals switch to coarser meshes, and at which they vanish. */
-const LEVELS = [16, 48]
+const LEVELS = [13, 36]
 const FAR = 230
 const FAR_BIRDS = 160
 /** Animals this close keep casting shadows when they are off screen. */

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { patch } from '../render/shared'
 import type { Env, Sound } from './animal'
-import { buffers, type Pack } from './render'
+import { buffers, LAMP_GLSL, type Pack } from './render'
 
 /** Most pigeons alive at once, over all flocks. */
 export const BIRDS = 512
@@ -69,7 +69,8 @@ const material = (skin: THREE.Texture, key: string, pose: string) => {
       float gloss = smoothstep(0.02, 0.12, tex.b - tex.r) * vShade.z;
       col *= mix(vec3(1.0), mix(vec3(0.7, 1.5, 1.0), vec3(1.25, 0.85, 1.4), abs(dot(normalize(vNormal), normalize(vViewPosition)))), gloss * 0.7);
       diffuseColor.rgb = mix(col, tex, feet) * mix(0.55, 1.0, vShade.x);`,
-    normal: '#include <normal_fragment_maps>'
+    emissive: `float openSky = vShade.x;\n${LAMP_GLSL}`,
+    lamps: false
   })
   const bend = `
     vec3 at0 = pose(position);
@@ -176,17 +177,17 @@ const FLYING = 1
 const LANDING = 2
 const TAU = Math.PI * 2
 /** Numbers kept for each bird. */
-const N = 18
-const [X, Y, Z, VX, VY, VZ, H, MODE, WAIT, CLOCK, DIP, PACE, GX, GZ, OWN, WING, BANK, PITCH] =
+const N = 19
+const [X, Y, Z, VX, VY, VZ, H, MODE, WAIT, CLOCK, DIP, PACE, GX, GZ, OWN, WING, BANK, PITCH, GY] =
   Array.from({ length: N }, (_, i) => i)
 
 const TINTS = [
-  [0.62, 0.68, 0.78, 0],
-  [0.62, 0.68, 0.78, 0],
-  [0.5, 0.55, 0.64, 0],
-  [0.34, 0.36, 0.42, 0.4],
-  [1.15, 1.12, 1.08, 0.85],
-  [0.75, 0.56, 0.44, 0.7]
+  [0.42, 0.47, 0.56, 0],
+  [0.44, 0.48, 0.56, 0],
+  [0.36, 0.4, 0.48, 0],
+  [0.24, 0.25, 0.3, 0.4],
+  [0.78, 0.76, 0.73, 0.85],
+  [0.5, 0.37, 0.29, 0.7]
 ]
 
 export class Flock {
@@ -217,7 +218,7 @@ export class Flock {
       this.spot(o)
       this.s[o + X] = this.s[o + GX]
       this.s[o + Z] = this.s[o + GZ]
-      this.s[o + Y] = env.ground(this.s[o + X], this.s[o + Z])
+      this.s[o + Y] = this.s[o + GY]
       this.s[o + H] = Math.random() * TAU
       this.s[o + CLOCK] = Math.random() * 20
       this.s[o + OWN] = Math.random()
@@ -239,6 +240,7 @@ export class Flock {
         continue
       this.s[o + GX] = x
       this.s[o + GZ] = z
+      this.s[o + GY] = this.env.ground(x, z)
       return
     }
   }
@@ -363,7 +365,8 @@ export class Flock {
         const z = s[o + Z] + Math.cos(s[o + H]) * v * dt
         s[o + X] = x
         s[o + Z] = z
-        s[o + Y] = this.env.ground(x, z)
+        // Ground height is costly to look up, so ease towards the height at the end of the walk.
+        s[o + Y] += (s[o + GY] - s[o + Y]) * Math.min(1, (v * dt) / Math.max(d, 0.01))
         // One full step cycle covers 11 cm.
         s[o + CLOCK] = (s[o + CLOCK] + ((v * dt) / 0.11) * TAU) % (TAU * 64)
       }
@@ -380,6 +383,7 @@ export class Flock {
         s[o + GZ] = s[o + Z] + Math.cos(a) * (0.12 + Math.random() * 0.4)
         if (Math.hypot(s[o + GX] - this.position.x, s[o + GZ] - this.position.z) > this.spread)
           this.spot(o)
+        else s[o + GY] = this.env.ground(s[o + GX], s[o + GZ])
       }
     }
     // Two or three quick pecks, then a look around.
@@ -408,7 +412,7 @@ export class Flock {
       const dx = s[o + GX] - x
       const dz = s[o + GZ] - z
       const flat = Math.hypot(dx, dz)
-      const ground = this.env.ground(s[o + GX], s[o + GZ])
+      const ground = s[o + GY]
       const high = y - ground
       if (flat < 0.35 && high < 0.12) {
         s[o + MODE] = GROUND
@@ -451,7 +455,7 @@ export class Flock {
     s[o + VY] += (wy - s[o + VY]) * k
     s[o + VZ] += (wz - s[o + VZ]) * k
     s[o + X] = x + s[o + VX] * dt
-    s[o + Y] = Math.max(y + s[o + VY] * dt, this.env.ground(x, z) + 0.03)
+    s[o + Y] = Math.max(y + s[o + VY] * dt, (s[o + MODE] === LANDING ? s[o + GY] : c.y) + 0.03)
     s[o + Z] = z + s[o + VZ] * dt
     const flat = Math.hypot(s[o + VX], s[o + VZ])
     if (flat > 0.25) {

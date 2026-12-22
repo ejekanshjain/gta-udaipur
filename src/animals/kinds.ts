@@ -46,7 +46,7 @@ export interface Kind {
   settle: number
   /** Dogs and langurs stretch the forearm out in front. Hoofed animals tuck it under. */
   paws: boolean
-  /** Neck and head angles for feeding from the ground. */
+  /** Neck angle for feeding from the ground, and how far the shoulders sink as a share of hip height. */
   graze: [number, number] | null
   /** Neck angle when walking and running. */
   carry: [number, number]
@@ -94,7 +94,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     sit: null,
     settle: 3.6,
     paws: false,
-    graze: [1.25, 0.25],
+    graze: [1.2, 0.17],
     carry: [0.05, -0.05],
     chew: 1,
     shy: 1.6,
@@ -107,7 +107,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
       {
         share: 3,
         base: '#e9e2d6',
-        patch: '#8f532c',
+        patch: '#8a5532',
         cover: 0.54,
         scale: 2.4,
         keep: 0.12,
@@ -125,7 +125,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
       },
       {
         share: 2,
-        base: '#99683f',
+        base: '#946a45',
         patch: '#7c4c2c',
         cover: 0.4,
         scale: 1.2,
@@ -156,7 +156,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     sit: null,
     settle: 3.8,
     paws: false,
-    graze: [1.05, 0.2],
+    graze: [1.0, 0.12],
     carry: [0, 0],
     chew: 1,
     shy: 1.6,
@@ -181,7 +181,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     sit: 0.13,
     settle: 1.1,
     paws: true,
-    graze: [1.15, 0.2],
+    graze: [1.3, 0.16],
     carry: [0.12, -0.05],
     chew: 0,
     shy: 6,
@@ -218,7 +218,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     sit: null,
     settle: 1.6,
     paws: false,
-    graze: [1.4, 0.3],
+    graze: [1.42, 0.14],
     carry: [0, 0],
     chew: 1.6,
     shy: 5,
@@ -346,7 +346,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     sit: null,
     settle: 1,
     paws: false,
-    graze: [1.7, 0.5],
+    graze: [1.75, 0.12],
     carry: [0.05, 0],
     chew: 0,
     shy: 5,
@@ -369,7 +369,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     sit: null,
     settle: 1,
     paws: false,
-    graze: [1.5, 0.6],
+    graze: [1.5, 0.1],
     carry: [0, 0],
     chew: 0,
     shy: 5,

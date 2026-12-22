@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { patch, shared } from '../render/shared'
+import { patch } from '../render/shared'
 import { COAT, ROW } from './pose'
 import type { Baked } from './rig'
 
@@ -110,6 +110,17 @@ const NORMAL = /* glsl */ `
   normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2) * fade);
 }`
 
+/** Street lamps hang overhead, so backs catch more of their light than bellies. */
+export const LAMP_GLSL = /* glsl */ `
+if (uNight > 0.01) {
+  vec2 luv = (vWorld.xz - uLampRect.xy) * uLampRect.z;
+  if (all(greaterThan(luv, vec2(0.0))) && all(lessThan(luv, vec2(1.0)))) {
+    vec3 pool = texture2D(uLamps, luv).rgb;
+    float up = inverseTransformDirection(normal, viewMatrix).y * 0.5 + 0.5;
+    totalEmissiveRadiance += diffuseColor.rgb * pool * pool * uNight * mix(0.16, 1.15, up * up) * openSky;
+  }
+}`
+
 /** Lit skin and its shadow twin for one kind of animal. */
 export function skinMaterials(texture: THREE.Texture, look: THREE.Vector4, cards: boolean) {
   const uniforms = {
@@ -128,7 +139,9 @@ export function skinMaterials(texture: THREE.Texture, look: THREE.Vector4, cards
     vertexHead: `attribute vec4 aInk;\n${SKIN}\n${HEAD}`,
     fragmentHead: FRAG,
     map: MAP,
-    normal: `#include <normal_fragment_maps>\n${NORMAL}`
+    normal: `#include <normal_fragment_maps>\n${NORMAL}`,
+    emissive: `float openSky = vAo;\n${LAMP_GLSL}`,
+    lamps: false
   })
   const inner = m.onBeforeCompile
   m.onBeforeCompile = (s: Shader, r) => {
@@ -308,5 +321,3 @@ export const loadSkin = async (loader: THREE.TextureLoader, url: string) => {
   t.anisotropy = 4
   return t
 }
-
-export { shared }

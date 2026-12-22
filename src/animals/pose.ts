@@ -110,6 +110,8 @@ export interface Pose {
   roll: number
   breath: number
   neck: number
+  /** Reaches the head down to the ground from the shoulders. */
+  dip: number
   head: number
   look: number
   jaw: number
@@ -135,6 +137,7 @@ export const makePose = (): Pose => ({
   roll: 0,
   breath: 0,
   neck: 0,
+  dip: 0,
   head: 0,
   look: 0,
   jaw: 0,
@@ -290,9 +293,9 @@ export function solve(
   hang(rig, CHEST, SPINE, -p.flex, 0, -p.twist)
   // A pitched body keeps its head level.
   const level = tip * 0.42 + p.flex * 0.5
-  hang(rig, NECK, CHEST, p.neck * 0.5 + level, p.look * 0.35, 0)
-  hang(rig, NECK2, NECK, p.neck * 0.5 + level, p.look * 0.35, 0)
-  hang(rig, HEAD, NECK2, p.head + level * 0.35, p.look * 0.3, 0)
+  hang(rig, NECK, CHEST, p.neck * 0.5 + p.dip + level, p.look * 0.35, 0)
+  hang(rig, NECK2, NECK, p.neck * 0.5 + p.dip * 0.3 + level, p.look * 0.35, 0)
+  hang(rig, HEAD, NECK2, p.head - p.dip * 0.22 + level * 0.35, p.look * 0.3, 0)
   if (rig.has[JAW]) hang(rig, JAW, HEAD, Math.abs(p.jaw), p.jaw * 0.6, 0)
   if (rig.has[EAR]) {
     hang(rig, EAR, HEAD, p.ears[0] * 0.5, p.ears[0], 0)
