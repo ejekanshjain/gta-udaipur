@@ -65,10 +65,11 @@ void main() {
     vec3 id = floor(q);
     float st = h21(id.xy + id.z * 17.3);
     float r = length(fract(q) - 0.5);
-    c += vec3(0.75, 0.85, 1.0) * step(0.9965, st) * smoothstep(0.32, 0.0, r) * (uNight - 0.3) * 0.35 * smoothstep(0.02, 0.35, d.y) * (0.3 + 0.7 * h21(id.yz));
+    c += vec3(0.75, 0.85, 1.0) * step(0.9965, st) * smoothstep(0.32, 0.0, r) * (uNight - 0.3) * 0.35 * smoothstep(0.02, 0.35, d.y) * (1.0 - uCloudy) * (0.3 + 0.7 * h21(id.yz));
   }
   float m = dot(d, uSunDir);
   float disc = smoothstep(0.99988, 0.99996, m);
+  disc *= 1.0 - uCloudy;
   c += uSunColor * (disc * mix(9.0, 5.0, uNight) + pow(max(m, 0.0), 900.0) * 0.12) * uDisc;
   // Only light probes see below the horizon: sunlit dust and walls glow back into the shade.
   if (d.y < 0.0) c = mix(c, uBounce, smoothstep(0.0, -0.08, d.y));
@@ -96,9 +97,12 @@ export class Sky {
   private readonly domeScene = new THREE.Scene()
   private env: THREE.WebGLRenderTarget | null = null
   private envAt = 1e9
+  private envRain = 0
   /** Local time in hours. */
   hour = 16.5
   haze = 1
+  /** 0 is a clear day, and 1 is a monsoon downpour. */
+  rain = 0
   exposure = 0.5
 
   constructor(
@@ -167,6 +171,11 @@ export class Sky {
     shared.uSkyMix.value = t
     shared.uSkyGain.value.set(p.gain, q.gain)
     shared.uSkyTurn.value = az
+    const wet = this.rain
+    const day = THREE.MathUtils.clamp((h + 6) / 16, 0.02, 1)
+    shared.uSkyC.value = this.photos[4]
+    shared.uCloudy.value = wet
+    shared.uCloudyGain.value = day * 0.5
     if (h > -3) dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el))
     // After dark a high moon takes over.
     else dir.set(-0.45, 0.72, 0.52)
@@ -174,9 +183,9 @@ export class Sky {
     // Fade through zero while the light swaps from sun to moon.
     const swap = THREE.MathUtils.clamp(Math.abs(h + 3) / 3, 0, 1)
     this.sun.color.lerpColors(p.sun, q.sun, t)
-    this.sun.intensity = mix(p.power, q.power) * swap
+    this.sun.intensity = mix(p.power, q.power) * swap * (1 - wet * 0.9)
     shared.uSunColor.value.copy(this.sun.color).multiplyScalar(this.sun.intensity)
-    this.exposure = mix(p.exposure, q.exposure)
+    this.exposure = mix(p.exposure, q.exposure) * (1 + wet * 0.12)
     const A = SKIES[p.sky]
     const B = SKIES[q.sky]
     for (const [u, k] of [
@@ -188,15 +197,20 @@ export class Sky {
         mix(A[k][1] * p.gain, B[k][1] * q.gain),
         mix(A[k][2] * p.gain, B[k][2] * q.gain)
       )
+    const grey = SKIES[4].away
+    TMP.setRGB(grey[0], grey[1], grey[2]).multiplyScalar(day * 0.47)
+    shared.uHaze.value.lerp(TMP, wet)
+    shared.uHazeSun.value.lerp(TMP, wet)
     this.fog.color.copy(shared.uHaze.value)
-    this.fog.density = mix(p.fog, q.fog) * this.haze
+    this.fog.density = mix(p.fog, q.fog) * this.haze * (1 + wet * 7)
     this.placeShadow(center, dir)
   }
 
   /** Re-renders reflections for cars and glass when the light has clearly changed. */
   refreshReflections() {
-    if (Math.abs(this.hour - this.envAt) < 0.25) return
+    if (Math.abs(this.hour - this.envAt) < 0.25 && Math.abs(this.rain - this.envRain) < 0.12) return
     this.envAt = this.hour
+    this.envRain = this.rain
     this.disc.value = 0.12
     const sun = shared.uSunColor.value
     const up = Math.max(0.15, shared.uSunDir.value.y)

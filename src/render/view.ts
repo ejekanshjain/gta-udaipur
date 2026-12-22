@@ -7,6 +7,7 @@ import { loadAtlas } from './atlas'
 import { Clutter } from './clutter'
 import { cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
+import { Rain } from './rain'
 import { shared } from './shared'
 import { Sky } from './sky'
 import { Vegetation } from './vegetation'
@@ -78,6 +79,9 @@ export class View {
   readonly noMirror: THREE.Object3D[] = []
   readonly focus = new THREE.Vector3()
   readonly clutter: Clutter
+  readonly rain = new Rain()
+  /** Lightning brightness, 0 to 1. */
+  flash = 0
   private readonly lampCanvas = document.createElement('canvas')
   private readonly lampTexture: THREE.CanvasTexture
   private readonly lampAt = new THREE.Vector2(1e9, 0)
@@ -102,7 +106,7 @@ export class View {
     this.output = new Output(renderer, this.preset.samples)
     this.clutter = new Clutter(world, ground, new Occupancy(world), trees.sheet, trees.cells)
     this.noMirror.push(this.clutter.group)
-    this.scene.add(this.clutter.group, streamer.group, water.group, trees.group)
+    this.scene.add(this.rain.mesh, this.clutter.group, streamer.group, water.group, trees.group)
     this.noMirror.push(...trees.group.children.slice(0, -1))
     this.lampCanvas.width = this.lampCanvas.height = 512
     this.lampTexture = new THREE.CanvasTexture(this.lampCanvas)
@@ -254,7 +258,7 @@ export class View {
     }
     cam.updateMatrixWorld()
     if (this.frame++ % 2 === 0) this.water.reflect(this.renderer, this.scene, cam, this.noMirror)
-    this.output.exposure = this.sky.exposure
+    this.output.exposure = this.sky.exposure * (1 + this.flash * 1.6)
     this.sky.refreshReflections()
     this.output.render(this.scene, cam)
   }

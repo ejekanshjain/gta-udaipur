@@ -13,6 +13,12 @@ export const shared = {
   uSkyB: { value: null as THREE.Texture | null },
   uSkyMix: { value: 0 },
   uSkyGain: { value: new THREE.Vector2(1, 1) },
+  /** Overcast sky and how much of it has moved in, 0 to 1. */
+  uSkyC: { value: null as THREE.Texture | null },
+  uCloudy: { value: 0 },
+  uCloudyGain: { value: 1 },
+  /** How wet the ground is, 0 to 1. */
+  uWet: { value: 0 },
   /** Compass direction of the sun, which the sky photos are turned to match. */
   uSkyTurn: { value: 0 },
   /** Haze colour away from and towards the sun. */
@@ -27,13 +33,19 @@ export const shared = {
 /** GLSL that reads the sky photo in any direction. Include after declaring the shared uniforms. */
 export const SKY_GLSL = /* glsl */ `
 uniform sampler2D uSkyA; uniform sampler2D uSkyB; uniform float uSkyMix; uniform vec2 uSkyGain; uniform float uSkyTurn;
+uniform sampler2D uSkyC; uniform float uCloudy; uniform float uCloudyGain;
 vec3 skyPhoto(vec3 d) {
   float u = fract((atan(d.z, d.x) - uSkyTurn) / 6.2831853 + 0.5);
   float v = 1.0 - clamp(0.5 - asin(clamp(d.y, 0.0, 1.0)) / 3.14159265, 0.0, 0.5) * (1024.0 / 528.0);
   // Explicit gradients stop a seam where the angle wraps.
   vec2 q = vec2(u, v), gx = dFdx(d.xz) * 0.16, gy = dFdy(d.xz) * 0.16;
   vec3 a = textureGrad(uSkyA, q, gx, gy).rgb, b = textureGrad(uSkyB, q, gx, gy).rgb;
-  return mix(a * a * uSkyGain.x, b * b * uSkyGain.y, uSkyMix) * 4.0;
+  vec3 c = mix(a * a * uSkyGain.x, b * b * uSkyGain.y, uSkyMix) * 4.0;
+  if (uCloudy > 0.01) {
+    vec3 o = textureGrad(uSkyC, q, gx, gy).rgb;
+    c = mix(c, o * o * 4.0 * uCloudyGain, uCloudy);
+  }
+  return c;
 }`
 
 /** GLSL haze: blue light scatters first, and the air glows towards the sun. */
@@ -84,7 +96,7 @@ export function patch(
         '#include <common>',
         `#include <common>
         varying vec3 vWorld;
-        uniform float uNight; uniform float uTime;
+        uniform float uNight; uniform float uTime; uniform float uWet;
         uniform vec3 uSunDir; uniform vec3 uSunColor;
         uniform sampler2D uLamps; uniform vec3 uLampRect;
         ${SKY_GLSL}

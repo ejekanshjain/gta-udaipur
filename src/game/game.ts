@@ -29,6 +29,7 @@ import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store } from './store'
 import { Traffic } from './traffic'
+import { Weather } from './weather'
 
 export interface Goal {
   x: number
@@ -64,6 +65,7 @@ export class Game {
   readonly missions: Missions
   readonly fauna: Fauna
   readonly ambience: Ambience
+  readonly weather: Weather
   private readonly cables: Ropeway
   settings: Settings
   /** Seconds of play, which stop while paused. */
@@ -122,6 +124,7 @@ export class Game {
     this.missions = new Missions(this)
     this.fauna = new Fauna(this)
     this.ambience = new Ambience(this)
+    this.weather = new Weather(this)
     this.cables = new Ropeway(this)
     const at = save ?? { ...START, hero: 'veer' as HeroId }
     this.player = new Player(this, at.hero, at.x, at.z, at.heading)
@@ -708,6 +711,7 @@ export class Game {
       this.fauna.update(dt)
       this.combat.update(dt)
       this.markers.update(dt)
+      this.weather.update(dt)
       this.cables.update()
       this.people.update(dt, view.camera)
       this.track(dt)

@@ -78,8 +78,8 @@ export class Ambience {
     g.sound.ambience({
       traffic: live ? (road ? Math.max(0.15, 1 - road.d / 60) : 0) * town * awake : 0,
       crowd: live ? Math.min(1, g.crowd.all.length / 26) * town * awake : 0,
-      water: live ? Math.max(0, 1 - Math.max(0, shore) / 45) : 0,
-      birds: live ? (1 - g.night) * (1.1 - town * 0.7) : 0,
+      water: live ? Math.max(g.weather.rain * 0.9, 1 - Math.max(0, shore) / 45, 0) : 0,
+      birds: live ? (1 - g.weather.rain) * (1 - g.night) * (1.1 - town * 0.7) : 0,
       night: live ? g.night * (1.2 - town * 0.6) : 0,
       temple: live ? temple : 0,
       wild: live ? Math.max(0, 0.8 - town) : 0,
@@ -88,7 +88,12 @@ export class Ambience {
     // Tall walls on both sides of a narrow street throw sound back.
     const lane = w.nearestRoad(x, z, 8, e => w.edgeWidth[e] < 5.5)
     g.sound.space(lane && town > 0.6 ? 'lane' : 'open')
-    g.sound.wind(g.player.vehicle ? Math.min(1, Math.abs(g.player.vehicle.speed) / 45) : 0)
+    g.sound.wind(
+      Math.max(
+        g.weather.rain * 0.35,
+        g.player.vehicle ? Math.min(1, Math.abs(g.player.vehicle.speed) / 45) : 0
+      )
+    )
   }
 
   /** Gives the few closest vehicles a voice each. */

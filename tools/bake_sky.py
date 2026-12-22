@@ -20,7 +20,8 @@ SKIES = [
     ('dusk', 'qwantani_dusk_2_puresky', -7, 0.55),
     ('sunset', 'qwantani_sunset_puresky', 2, 0.8),
     ('golden', 'qwantani_late_afternoon_puresky', 17, 0.9),
-    ('day', 'kloofendal_48d_partly_cloudy_puresky', 50, 0.9)]
+    ('day', 'kloofendal_48d_partly_cloudy_puresky', 50, 0.9),
+    ('rain', 'kloofendal_overcast_puresky', 40, 0.9)]
 
 
 def read_hdr(path):

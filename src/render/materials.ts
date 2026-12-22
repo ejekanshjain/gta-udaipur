@@ -26,6 +26,32 @@ vec3 bump(vec3 n, vec2 uv, vec2 xy) {
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 `
 
+/** Rain darkens flat ground, fills its dips with water, drops rings into the puddles, and mirrors street lamps. */
+const WET = /* glsl */ `
+      vec3 ripple = vec3(0.0);
+      if (uWet > 0.01) {
+        float flatness = smoothstep(0.75, 0.97, inverseTransformDirection(normalize(vNormal), viewMatrix).y);
+        float dip = texture(uAlbedo, vec3(vWorld.xz / 13.0, ${L.GRASS}.0)).g * 0.6 + texture(uAlbedo, vec3(vWorld.xz / 3.7, ${L.DIRT}.0)).g * 0.4;
+        float pool = smoothstep(0.36, 0.27, dip) * uWet;
+        diffuseColor.rgb *= mix(1.0, mix(0.62, 0.38, pool), uWet * max(flatness, 0.35));
+        gloss = max(gloss, flatness * uWet * (0.22 + 0.7 * pool));
+        if (pool > 0.05 && flatness > 0.5) {
+          vec2 cell = floor(vWorld.xz * 3.0), f = fract(vWorld.xz * 3.0) - 0.5;
+          float h = hash21(cell), age = fract(uTime * 1.3 + h * 7.0);
+          float ring = sin((length(f) - age * 0.5) * 42.0) * smoothstep(0.09, 0.0, abs(length(f) - age * 0.5)) * (1.0 - age);
+          ripple = vec3(f.x, 0.0, f.y) * ring * 0.5 * pool;
+        }
+        if (uNight > 0.01 && flatness > 0.5) {
+          // Street lamps hang about 5.5 m up, so follow the mirrored view ray to that height and read the lamp map there.
+          vec3 look = normalize(vWorld - cameraPosition);
+          vec2 at = (vWorld.xz + ripple.xz * 6.0 + look.xz / max(-look.y, 0.07) * 5.5 - uLampRect.xy) * uLampRect.z;
+          if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)))) {
+            vec3 lamp = texture2D(uLamps, at).rgb;
+            totalEmissiveRadiance += lamp * lamp * lamp * gloss * pow(1.0 + look.y, 2.0) * 1.3 * uNight;
+          }
+        }
+      }`
+
 /** Marches the view ray into the wall, so arches, shutters, and shops have real depth up close. */
 const RELIEF = /* glsl */ `
 vec2 relief(vec2 uv, vec2 gx, vec2 gy, float layer) {
@@ -98,9 +124,11 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
       : '',
     emissive: /* glsl */ `
       float gloss = clamp(1.0 - surf.b * 1.6, 0.0, 1.0);
+      ${WET}
       if (gloss > 0.01) {
         vec3 toEye = normalize(cameraPosition - vWorld);
         vec3 nw = inverseTransformDirection(normalize(vNormal), viewMatrix);
+        nw = normalize(nw + ripple);
         vec3 r = reflect(-toEye, nw);
         float f = 0.12 + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 4.0);
         vec3 sky = skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
@@ -144,6 +172,16 @@ export function terrainMaterial(atlas: Atlas, detail: boolean) {
       float macro = dot(mat(gp.yx / 61.0 + 0.37, ${L.GRASS}.0), vec3(0.333));
       c *= mix(1.0, 0.55 + macro * 1.4, 0.6);
       diffuseColor.rgb = c * pow(vTint.rgb, vec3(2.2)) * 1.2;`,
+    emissive: /* glsl */ `
+      float gloss = 0.0;
+      ${WET}
+      if (gloss > 0.01) {
+        vec3 toEye = normalize(cameraPosition - vWorld);
+        vec3 nw = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix) + ripple);
+        vec3 r = reflect(-toEye, nw);
+        float f = 0.05 + 0.95 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 5.0);
+        totalEmissiveRadiance += skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z)) * f * gloss * 0.8;
+      }`,
     normal: detail
       ? /* glsl */ `if (far < 0.35) {
           float lay = w.y > 0.5 ? ${L.GRASS}.0 : w.w > 0.5 ? ${L.CONCRETE}.0 : w.z > 0.45 ? ${L.ROCK}.0 : ${L.DIRT}.0;
