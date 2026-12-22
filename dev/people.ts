@@ -1,13 +1,18 @@
 /**
  * Test gallery for src/people. Query parameters:
- * view=gallery|close|walk|act|strip|dolls|seats, look=id,id, action=name, upper=1, speed=1.4, from=degrees, face=1, dist=metres, hour=night.
+ * view=gallery|close|walk|act|strip|dolls|seats|portrait, look=id,id, action=name, upper=1, speed=1.4, from=degrees, face=1, dist=metres.
+ *
+ * view=portrait frames faces like the game's dialogue shots, with its sky and colour grade. Rows are looks and columns are
+ * angles: angles=0,40,90, hours=13,17.6,21, dist=1.7, fov=34, w and h for the cell size, mood=happy, talk=1, y=height of the shot.
  */
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { ACTIONS, type Action, People, type Person } from '../src/people'
+import { portraits } from './people.portrait'
 import type { Seat } from '../src/people/seats'
 
 const q = new URLSearchParams(location.search)
+if (q.get('view') === 'portrait') await portraits(q)
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const renderer = new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: true })
 renderer.setSize(innerWidth, innerHeight)
@@ -233,7 +238,7 @@ const fill = (id: string, list: string[], value: string | null, key: string) => 
     location.search = q.toString()
   }
 }
-fill('view', ['gallery', 'close', 'act', 'strip', 'walk', 'seats', 'dolls'], view, 'view')
+fill('view', ['gallery', 'close', 'portrait', 'act', 'strip', 'walk', 'seats', 'dolls'], view, 'view')
 fill('look', all, q.get('look'), 'look')
 const pick = el<HTMLSelectElement>('action')
 pick.append(new Option('No action', ''), ...Object.keys(ACTIONS).map(a => new Option(a, a)))

@@ -7,10 +7,12 @@ const VERT =
 const RING = /* glsl */ `
 varying vec2 vUv; uniform vec3 color; uniform float time;
 void main() {
-  // A soft column of light with leheriya stripes that rise.
-  float fade = pow(1.0 - vUv.y, 2.2);
-  float wave = 0.65 + 0.35 * sin(vUv.y * 26.0 - time * 3.5 + sin(vUv.x * 50.0) * 1.2);
-  gl_FragColor = vec4(color * (0.9 + wave), fade * wave * 0.5);
+  // Leheriya chevrons climb a short column of light above a bright ring.
+  float fade = pow(1.0 - vUv.y, 1.8);
+  float zig = abs(fract(vUv.x * 12.0) - 0.5) * 1.1;
+  float s = fract(vUv.y * 3.6 - time * 0.45 - zig);
+  float band = smoothstep(0.0, 0.12, s) * smoothstep(0.52, 0.4, s);
+  gl_FragColor = vec4(color, fade * (0.05 + 0.34 * band) + 0.8 * exp(-vUv.y * 26.0));
 }`
 
 interface Follow {
@@ -57,7 +59,7 @@ export class Markers {
     const wet = this.g.world.shoreAt(x, z) < 0
     const y = wet ? this.g.world.waterLevel(x, z) : this.g.surface(x, z)
     m.position.set(x, y - 0.1, z)
-    m.scale.set(radius * 0.85, 3 + radius * 0.35, radius * 0.85)
+    m.scale.set(radius * 0.85, 1.7 + radius * 0.2, radius * 0.85)
     m.renderOrder = 5
     m.layers.set(1)
     this.beacons.add(m)
@@ -82,6 +84,12 @@ export class Markers {
       this.group.remove(arrow)
       ;(arrow.material as THREE.Material).dispose()
     }
+  }
+
+  /** Whether a mission arrow points at this vehicle as the one to get in. */
+  wants(at: THREE.Vector3) {
+    for (const f of this.follows) if (f.at === at && f.kind === 'objective') return true
+    return false
   }
 
   update(dt: number) {

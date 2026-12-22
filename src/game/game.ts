@@ -344,6 +344,8 @@ export class Game {
     for (const v of this.fleet.all) {
       if (v.wrecked || v.kind === 'airliner' || Math.abs(v.speed) > 8) continue
       const d = v.position.distanceTo(at) - Math.max(v.spec.size.x, v.spec.size.z * 0.6) / 2
+      // The vehicle a mission asks for wins over traffic that happens to pass.
+      if (d < range - 1.6 && this.markers.wants(v.position)) return { v, d }
       if (d < range - 1.6 && (!best || d < best.d)) best = { v, d }
     }
     return best
@@ -937,7 +939,12 @@ export class Game {
     this.routeAt = this.time + 1.6
     this.routeFrom.set(x, z)
     this.routeTo.set(to.x, to.z)
-    store.set({ route: this.nav.line(x, z, to.x, to.z) })
+    // Boats and aircraft go straight there. The road route would only mislead.
+    const cls = this.player.inVehicle ? this.player.vehicle?.spec.class : null
+    const free = cls === 'air' || cls === 'boat'
+    store.set({
+      route: free ? new Float32Array([x, z, to.x, to.z]) : this.nav.line(x, z, to.x, to.z)
+    })
   }
 
   private prompt() {
