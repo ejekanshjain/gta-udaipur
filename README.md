@@ -12,6 +12,8 @@ This is a fan project. It is not affiliated with or endorsed by Rockstar Games o
 - **Drive anything:** autos, scooters, Bullets, hatchbacks, jeeps, buses, trucks, boats, a helicopter, and a light plane.
 - **Follow the story:** ten missions with chases, races, a stealth heist in Manek Chowk, a boat escape, and a showdown on the runway.
 - **Work:** get in an auto or a taxi and press **E** to pick up passengers.
+- **Brawl:** lock on, chain punches into a kick, swing a lathi, or shove past the crowd. Some people hit back.
+- **Wait out the monsoon:** showers roll in, soak the streets, and mirror the lamps.
 - **Get in trouble:** five wanted stars, patrol jeeps, arrests, and hospital bills.
 - **Listen:** five radio stations of original music, from Maand to bhangra.
 - **Find the views:** twelve photo spots pay out when you photograph them with your phone.
@@ -24,18 +26,19 @@ This is a fan project. It is not affiliated with or endorsed by Rockstar Games o
 | Mouse                  | Look               | Look                       | Look                |
 | Shift                  | Sprint             | Boost                      | Climb               |
 | Ctrl                   | Walk               |                            | Descend             |
-| Space                  | Jump               | Handbrake                  |                     |
+| Space                  | Jump, climb a wall | Handbrake                  |                     |
 | F                      | Get in             | Get out                    | Get out             |
 | E                      | Talk, buy, start   | Look for passengers        | Turn right          |
-| Left and right mouse   | Attack and aim     |                            |                     |
+| Left and right mouse   | Attack and aim     | Fire and aim a pistol      |                     |
 | R                      | Reload             |                            |                     |
 | Tab                    | Weapon wheel       |                            |                     |
 | Q                      |                    | Change station             | Turn left           |
 | H                      |                    | Horn                       |                     |
+| V, C                   | Camera, look back  | Camera, look back          | Camera, look back   |
 | X                      | Switch hero        |                            |                     |
 | M, T, Esc              | Map, phone, pause  | Map, phone, pause          | Map, phone, pause   |
 
-Xbox and PlayStation controllers work too. The pause menu lists every button.
+PS5, PS4, and Xbox controllers work too, with vibration, aim assist, and matching button symbols. Connect one by USB or Bluetooth and press any button. **Controls** in the pause menu lists every button.
 
 ## Run It Locally
 

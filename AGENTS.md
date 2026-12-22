@@ -18,6 +18,8 @@ bun tools/shoot.mjs my_script.mjs   # headless screenshots on the real GPU
 
 Look at your work. After any visual change, take screenshots with `tools/shoot.mjs` and view them. Fix what looks wrong before you call it done.
 
+Judge motion in strips, not single shots. Slow the game down, take a frame every 60 ms, and lay the frames side by side. A test that says a punch connected does not show that it looks right.
+
 ## Layout
 
 | Path            | Contents                                                                 |

@@ -196,6 +196,8 @@ export class Crowd {
     for (const n of this.all) {
       const d = n.pos.distanceTo(at)
       if (d > range || !n.alive || n.team !== 'civilian' || n.keep || n.downFor > 0) continue
+      // Someone already in the fight doesn't scare.
+      if (n.mood === 'hunt' && n.health > 22) continue
       near = Math.min(near, d)
       this.panic(n, at)
     }
