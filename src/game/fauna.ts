@@ -153,7 +153,9 @@ export class Fauna {
     for (const a of this.g.animals.all) {
       const dx = a.position.x - v.position.x
       const dz = a.position.z - v.position.z
-      if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue
+      // A plane that flies over a cow must not hit it.
+      if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || Math.abs(a.position.y - v.position.y) > 3)
+        continue
       const f = dx * s + dz * c
       const q = dx * c - dz * s
       if (
