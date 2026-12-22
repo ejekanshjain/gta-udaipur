@@ -74,6 +74,7 @@ def decals():
     im, d = board(64, 32, '#1b3f94')
     d.rectangle((0, 20, 63, 31), fill='#b0201b')
     out['d:stripe'] = im
+    out['d:blue'] = board(32, 32, '#17478f')[0]
     im, d = board(512, 80, '#eceae4')
     text(d, (256, 40), 'राजस्थान पुलिस', font(HINDI, 52), '#b0201b', width=480)
     out['d:policeHindi'] = im

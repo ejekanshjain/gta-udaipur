@@ -441,3 +441,63 @@ export function pack(
     return { charts: list, scale }
   }
 }
+
+/** Splits every triangle in four and rounds the result with Loop's rules. Texture seams stay sharp. */
+export function subdivide(s: Soup): Soup {
+  const { id, count } = weld(s, 1e-5)
+  const at = new Float64Array(count * 3)
+  id.forEach((w, i) => {
+    for (let d = 0; d < 3; d++) at[w * 3 + d] = s.pos[i * 3 + d]
+  })
+  const key = (a: number, b: number) => (a < b ? a * count + b : b * count + a)
+  const across = new Map<number, number[]>()
+  const links: Set<number>[] = Array.from({ length: count }, () => new Set())
+  for (let t = 0; t < s.index.length; t += 3)
+    for (let k = 0; k < 3; k++) {
+      const [a, b, c] = [0, 1, 2].map(q => id[s.index[t + ((k + q) % 3)]])
+      const e = across.get(key(a, b)) ?? []
+      e.push(c)
+      across.set(key(a, b), e)
+      links[a].add(b)
+      links[b].add(a)
+    }
+  const old = at.slice()
+  links.forEach((l, w) => {
+    const n = l.size
+    const k = n === 3 ? 3 / 16 : 3 / (8 * n)
+    for (let d = 0; d < 3; d++) {
+      let sum = 0
+      for (const o of l) sum += old[o * 3 + d]
+      at[w * 3 + d] = old[w * 3 + d] * (1 - n * k) + sum * k
+    }
+  })
+  const out: Soup = { pos: [], nor: s.nor.slice(), uv: s.uv.slice(), mat: s.mat.slice(), index: [] }
+  id.forEach(w => {
+    out.pos.push(at[w * 3], at[w * 3 + 1], at[w * 3 + 2])
+  })
+  const made = new Map<number, number>()
+  const middle = (a: number, b: number) => {
+    const n = s.mat.length
+    const k = a < b ? a * n + b : b * n + a
+    let v = made.get(k)
+    if (v !== undefined) return v
+    v = out.mat.length
+    made.set(k, v)
+    const [p, q] = [id[a], id[b]]
+    const far = across.get(key(p, q)) ?? []
+    for (let d = 0; d < 3; d++) {
+      const mid = old[p * 3 + d] + old[q * 3 + d]
+      out.pos.push(far.length === 2 ? mid * 0.375 + (old[far[0] * 3 + d] + old[far[1] * 3 + d]) * 0.125 : mid / 2)
+      out.nor.push(s.nor[a * 3 + d] + s.nor[b * 3 + d])
+    }
+    for (let d = 0; d < 2; d++) out.uv.push((s.uv[a * 2 + d] + s.uv[b * 2 + d]) / 2)
+    out.mat.push(s.mat[a])
+    return v
+  }
+  for (let t = 0; t < s.index.length; t += 3) {
+    const [a, b, c] = s.index.slice(t, t + 3)
+    const [x, y, z] = [middle(a, b), middle(b, c), middle(c, a)]
+    out.index.push(a, x, z, x, b, y, z, y, c, x, y, z)
+  }
+  return out
+}

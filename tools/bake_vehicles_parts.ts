@@ -44,6 +44,8 @@ export const LOOK = {
   glass: look('#20282a', 0.05, 0, { glass: true }),
   wood: look('#6d4326', 0.55),
   lens: look('#f4f6f8', 0.12, 0, { code: 'head' }),
+  /** Clear lamp cover. */
+  cover: look('#8d979c', 0.08, 0, { code: 'head', glass: true }),
   tail: look('#8f0c08', 0.2, 0, { code: 'tail' }),
   white: look('#e9e7e0', 0.4),
   yellow: look('#e0a11a', 0.42)

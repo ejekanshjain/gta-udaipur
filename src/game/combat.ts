@@ -166,15 +166,6 @@ export class Combat {
   private readonly tracers: Tracer[] = []
   private readonly flash: THREE.PointLight
   private flashFor = 0
-  private readonly puffs: THREE.InstancedMesh
-  private readonly puff: {
-    p: THREE.Vector3
-    v: THREE.Vector3
-    t: number
-    size: number
-    tone: number
-  }[] = []
-  private puffAt = 0
   private readonly aimAt = new THREE.Vector3()
 
   constructor(private readonly g: Game) {
@@ -195,19 +186,6 @@ export class Combat {
     }
     this.flash = new THREE.PointLight('#ffb45e', 0, 9, 1.6)
     this.group.add(this.flash)
-    const dust = new THREE.MeshLambertMaterial({
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false
-    })
-    this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), dust, 60)
-    this.puffs.frustumCulled = false
-    this.puffs.setColorAt(0, new THREE.Color())
-    for (let i = 0; i < 60; i++) {
-      this.puff.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, size: 0, tone: 0 })
-      this.puffs.setMatrixAt(i, ZERO)
-    }
-    this.group.add(this.puffs)
   }
 
   /** Hands a weapon to someone, sharing one model per holder. */
@@ -466,7 +444,7 @@ export class Combat {
         F.copy(d).multiplyScalar(130),
         head ? 'head' : 'spine'
       )
-      this.dust(P, 0.09, 0.22)
+      this.dust(P, 0.16)
       if (by === 'player') {
         store.set({ hit: { id: performance.now(), kill: !person.alive } })
         g.police.crime(
@@ -479,9 +457,9 @@ export class Combat {
       if (v) {
         v.damage(damage / 420, P)
         if (v === g.player.vehicle && by !== 'player') g.player.hurt(damage * 0.35, by.pos)
-        this.dust(P, 0.05, 0.9)
+        this.g.fleet.effects.sparks(P.x, P.y, P.z, 5, 3)
       } else {
-        this.dust(P, 0.13, 0.6)
+        this.dust(P, 0.34)
         if (Math.random() < 0.3) g.sound.play('ricochet', { at: P })
       }
     }
@@ -497,16 +475,9 @@ export class Combat {
     t.mesh.scale.z = a.distanceTo(b)
   }
 
-  /** A small burst of dust. tone runs from dark (0) to pale (1). */
-  dust(at: THREE.Vector3, size: number, tone: number, count = 3) {
-    for (let i = 0; i < count; i++) {
-      const q = this.puff[this.puffAt++ % this.puff.length]
-      q.p.copy(at)
-      q.v.set((Math.random() - 0.5) * 1.6, 0.5 + Math.random(), (Math.random() - 0.5) * 1.6)
-      q.t = 0
-      q.size = size * (0.7 + Math.random() * 0.8)
-      q.tone = tone
-    }
+  /** A small burst of dust off a wall, the ground, or cloth. */
+  private dust(at: THREE.Vector3, size: number) {
+    for (let i = 0; i < 4; i++) this.g.fleet.effects.puff('dust', at.x, at.y, at.z, size, 0, 0.7, 0, 1.1)
   }
 
   private effects(dt: number) {
@@ -517,25 +488,6 @@ export class Combat {
         t.life -= dt
         if (t.life <= 0) t.mesh.visible = false
       }
-    let live = false
-    this.puff.forEach((q, i) => {
-      if (q.t >= 1) return
-      live = true
-      q.t = Math.min(1, q.t + dt * 1.9)
-      q.p.addScaledVector(q.v, dt)
-      q.v.multiplyScalar(Math.exp(-dt * 3))
-      const s = q.t >= 1 ? 0 : q.size * (1 + q.t * 3.5) * (1 - q.t ** 3)
-      this.puffs.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(q.p))
-      this.puffs.setColorAt(
-        i,
-        COL.setRGB(0.32 + q.tone * 0.4, 0.27 + q.tone * 0.36, 0.2 + q.tone * 0.3)
-      )
-    })
-    this.puffs.visible = live
-    if (live) {
-      this.puffs.instanceMatrix.needsUpdate = true
-      if (this.puffs.instanceColor) this.puffs.instanceColor.needsUpdate = true
-    }
   }
 
   /** A vehicle blowing up, or a blast in a mission. */
@@ -544,15 +496,6 @@ export class Combat {
     g.sound.play('explosion', { at })
     const d = g.player.pos.distanceTo(at)
     g.camera.jolt(Math.max(0, 1.6 - d / 45))
-    for (let i = 0; i < 6; i++)
-      this.dust(
-        P.copy(at).add(
-          Q.set((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)
-        ),
-        0.9,
-        0.1,
-        4
-      )
     this.flash.position.copy(at)
     this.flash.position.y += 1.5
     this.flash.intensity = 900
@@ -592,6 +535,3 @@ function capsule(o: THREE.Vector3, d: THREE.Vector3, feet: THREE.Vector3, height
   return y > 0.02 && y < height ? t : null
 }
 
-const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
-const M4 = new THREE.Matrix4()
-const COL = new THREE.Color()

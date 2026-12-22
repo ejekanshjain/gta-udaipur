@@ -486,7 +486,7 @@ export function buildTrolley(b: Build) {
 /** The covered wooden launch that carries visitors around Lake Pichola. */
 export function buildTourBoat(b: Build) {
   const L = 4.5
-  const wood: Look = { ...LOOK.wood, color: [1, 1, 1], tex: 'd:wood', rough: 0.55 }
+  const wood: Look = { ...LOOK.wood, color: [1, 1, 1], tex: 'd:wood', rough: 0.78 }
   const white = tinted(LOOK.white, '#e8e4d8', { rough: 0.38 })
   const blue = tinted(LOOK.white, '#1b6d8c', { rough: 0.38 })
   const red = tinted(LOOK.white, '#8d2a1f', { rough: 0.5 })

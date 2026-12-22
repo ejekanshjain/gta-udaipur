@@ -26,12 +26,14 @@ export interface Pick {
   count?: [number, number]
   /** Largest dimension of the connected piece in metres. */
   size?: number
-  /** Picks triangles whose middle falls in this part of the texture: left, top, right, bottom. */
+  /** Picks loose pieces that lie wholly inside this part of the texture: left, top, right, bottom. */
   uv?: [number, number, number, number]
 }
 
 export interface Rule extends Pick {
   drop?: boolean
+  /** Turns the piece about an upright axis at x and z. */
+  swing?: { at: [number, number]; angle: number }
   /** Pushes the surface outwards, in metres. */
   inflate?: number
   /** Shifts the piece, in metres. */
@@ -81,6 +83,8 @@ export interface Model {
   pivots?: Record<string, [number, number, number]>
   /** Parts whose hidden faces must stay, such as doors that open. */
   keepInside?: RegExp
+  /** Share of the triangle budget kept for paint and glass, for models with heavy cabins. */
+  skin?: number
   /** Longest occlusion ray in metres. */
   reach?: number
   /** Pictures laid over the body. rect is [left, bottom, right, top] in metres, read from outside. */
@@ -164,6 +168,7 @@ const straighten = (dz: number) => (m: Mesh) => {
 /** Rules that remove anything textured from these areas of the source picture. */
 const patches = (...list: [number, number, number, number][]): Rule[] =>
   list.map(uv => ({ uv, drop: true }))
+const DOOR = { at: [-0.575, 1.86] as [number, number], angle: -0.93 }
 const orange: Partial<Look> = { color: [0.75, 0.2, 0.01], rough: 0.2, metal: 0 }
 const steering = (b: Build, x: number, y: number, z: number, r: number, tilt: number) => {
   const l: Look = { ...LOOK.plastic, part: 'steer' }
@@ -270,8 +275,8 @@ export const MODELS: Record<string, Model> = {
       ...bikeWheels(0.72, -0.7, 0.345, 0.09)
     ],
     build: b => {
-      b.plate(0, 0.62, -1.02, 0.2, 0.16, -1, 'plate2', 'body', -0.2)
-      b.plate(0, 0.75, 0.84, 0.24, 0.065, 1, 'plate', 'fork', 0.3)
+      b.plate(0, 0.545, -1.055, 0.2, 0.15, -1, 'plate2', 'body', -0.2)
+      b.plate(0, 0.765, 0.7, 0.24, 0.06, 1, 'plate', 'fork', 0.25)
     },
     tris: [15000, 3200, 420],
     wheelTris: [2600, 500, 60],
@@ -286,12 +291,13 @@ export const MODELS: Record<string, Model> = {
     without: /\|ground\|/,
     rules: [
       { match: /Cylinder\.028/, drop: true },
+      { box: [_, _, _, 0.2, -0.3, 0.25], size: 0.35, drop: true },
       { part: 'fork', box: [_, _, 0.3, _, 0.36, _] },
       { part: 'fork', box: [_, _, 0.92, _, 0.2, _] },
       ...bikeWheels(0.7, -0.55, 0.3, 0.11)
     ],
     build: b => {
-      b.plate(0, 0.5, -0.98, 0.2, 0.15, -1, 'plate2', 'body', -0.2)
+      b.plate(0, 0.53, -0.93, 0.19, 0.14, -1, 'plate2', 'body', -0.25)
     },
     tris: [15000, 3200, 420],
     wheelTris: [2200, 420, 60],
@@ -355,7 +361,7 @@ export const MODELS: Record<string, Model> = {
       ...bikeWheels(0.655, -0.56, 0.21, 0.12)
     ],
     build: b => {
-      b.plate(0, 0.33, -0.905, 0.19, 0.15, -1, 'plate2', 'body', -0.15)
+      b.plate(0, 0.345, -0.94, 0.19, 0.15, -1, 'plate2', 'body', -0.28)
     },
     tris: [15000, 3000, 420],
     wheelTris: [1900, 360, 60]
@@ -407,6 +413,7 @@ export const MODELS: Record<string, Model> = {
     mirror: true,
     rules: [
       { match: /carpaint/, look: { ...paint } },
+      { match: /carpaint/, box: [-0.65, 0.65, 0.36, 0.6, _, -1.4], count: [5000, 99999], drop: true },
       { match: /carpaint/, box: [-0.65, 0.65, 0.36, 0.6, _, -1.4], look: LOOK.plastic },
       { match: /Architectural_Glass|Transparent_Glass/, look: LOOK.glass },
       {
@@ -425,6 +432,7 @@ export const MODELS: Record<string, Model> = {
       b.plate(0, 0.36, 1.56, 0.5, 0.11, 1, 'plate')
       b.plate(0, 0.73, -1.55, 0.5, 0.11, -1, 'plate')
     },
+    skin: 0.62,
     tris: [20000, 3600, 480],
     texture: 128,
     images: [{ match: /pneu/, size: 256 }]
@@ -436,7 +444,7 @@ export const MODELS: Record<string, Model> = {
     mirror: true,
     rules: [
       { match: /GLASS/, look: LOOK.glass },
-      { match: /headlights_GLASS/, look: { ...LOOK.lens, glass: true } },
+      { match: /headlights_GLASS/, look: LOOK.cover },
       { match: /door_f[lr]/, part: 'doorF*' },
       { match: /door_r[lr]/, part: 'doorR*' },
       { match: /door_rear/, part: 'boot' },
@@ -465,7 +473,7 @@ export const MODELS: Record<string, Model> = {
     rules: [
       { match: /back_(light|side)|trunk_light/, code: 'tail' },
       { match: /front_light_(cover|bulbs)|front_light_main/, code: 'head' },
-      { match: /front_light_cover/, look: { ...LOOK.lens, glass: true } },
+      { match: /front_light_cover/, look: LOOK.cover },
       { match: /back_light_cover/, look: { ...LOOK.tail } },
       { match: /front_side_light/, code: 'signal' },
       { match: /plastic_trans/, box: [_, _, _, _, _, -1.7], look: { ...LOOK.tail } },
@@ -499,7 +507,7 @@ export const MODELS: Record<string, Model> = {
     without: /Nomer_low|Lable_low/,
     rules: [
       { match: /Glass_low/, look: LOOK.glass },
-      { match: /Fara_1/, look: { ...LOOK.lens, glass: true } },
+      { match: /Fara_1/, look: LOOK.cover },
       { match: /Fonar_low/, look: LOOK.tail },
       { match: /Povorotnik/, code: 'signal' },
       { match: /Fara_lamp|Fara_2/, code: 'head' },
@@ -570,6 +578,7 @@ export const MODELS: Record<string, Model> = {
       ...wheels(1.525, -0.82, 0.355, 0.47, 0.88)
     ],
     build: boleroExtras,
+    wheelTris: [1900, 220, 30],
     tris: [20000, 3800, 500]
   },
   police: {
@@ -599,6 +608,7 @@ export const MODELS: Record<string, Model> = {
       { tex: 'd:stripe', from: 'right', rect: [-1.78, 0.875, 2.02, 0.94] },
       { tex: 'd:police', from: 'top', rect: [-0.42, 1.62, 0.42, 1.36], depth: [0.8, 1.35] }
     ],
+    wheelTris: [1900, 220, 30],
     tris: [20000, 3800, 500]
   },
   thar: {
@@ -607,7 +617,7 @@ export const MODELS: Record<string, Model> = {
     mirror: true,
     rules: [
       { match: /GLASS/, look: LOOK.glass },
-      { match: /1_low|2_low|4_low_|4_low\.00[0-4]|5_low_/, code: 'paint' },
+      { match: /1_low|2_low|3_low\.001|4_low_|4_low\.00[0-4]|5_low_/, code: 'paint' },
       { match: /2_low_Plane\.050/, box: [_, _, 0.95, _, -1.85, -0.5], look: LOOK.dark },
       { cut: true, box: [0.3, 0.62, 0.98, 1.3, 1.5, _], code: 'head' },
       { cut: true, box: [-0.62, -0.3, 0.98, 1.3, 1.5, _], code: 'head' },
@@ -615,7 +625,7 @@ export const MODELS: Record<string, Model> = {
       { cut: true, box: [-0.8, -0.58, 0.95, 1.2, _, -1.86], code: 'tail' },
       ...wheels(1.27, -1.33, 0.505, 0.45, 1.12)
     ],
-    fix: smallerWheels(0.78),
+    fix: m => smallerWheels(0.78)(straighten(2.6)(m)),
     build: b => {
       b.plate(0, 0.72, 1.98, 0.5, 0.11, 1, 'plate')
       b.plate(0.35, 0.72, -1.99, 0.34, 0.2, -1, 'plate2')
@@ -685,8 +695,8 @@ export const MODELS: Record<string, Model> = {
     without: /1616862037160/,
     rules: [
       { match: /\|glass\|/, look: LOOK.glass },
-      { match: /\|standard\|/, look: { color: [0.78, 0.76, 0.7], rough: 0.4, metal: 0 } },
-      { match: /\|standard21\|/, look: { color: [0.7, 0.69, 0.64], rough: 0.5, metal: 0 } },
+      { match: /\|standard\|/, look: { color: [0.62, 0.6, 0.55], rough: 0.4, metal: 0 } },
+      { match: /\|standard21\|/, look: { color: [0.55, 0.54, 0.5], rough: 0.5, metal: 0 } },
       {
         match: /\|standard(111|1111)\|/,
         look: { color: [0.015, 0.07, 0.27], rough: 0.4, metal: 0 }
@@ -716,6 +726,8 @@ export const MODELS: Record<string, Model> = {
       b.plate(0, 0.9, -5.33, 0.42, 0.24, -1, 'yellowPlate2')
     },
     decals: [
+      { tex: 'd:blue', from: 'left', rect: [5.2, 0.24, -5.3, 0.6] },
+      { tex: 'd:blue', from: 'right', rect: [-5.3, 0.24, 5.2, 0.6] },
       { tex: 'd:roadways', from: 'left', rect: [2.1, 0.62, -1.3, 1.08] },
       { tex: 'd:roadways', from: 'right', rect: [-1.3, 0.62, 2.1, 1.08] }
     ],
@@ -740,6 +752,7 @@ export const MODELS: Record<string, Model> = {
         look: { color: [0.38, 0.03, 0.02], rough: 0.4, metal: 0 }
       },
       { match: /Metall/, look: LOOK.steel },
+      { match: /\|Material\|/, look: { color: [0.3, 0.31, 0.32], rough: 0.5, metal: 0.3 } },
       { match: /\|material\|/, look: LOOK.tail },
       { match: /\|(None|wight)\|/, box: [_, _, _, _, 3, _], look: LOOK.lens },
       ...wheels(2.065, -1.565, 0.46, 0.9, 1.4)
@@ -899,7 +912,6 @@ export const MODELS: Record<string, Model> = {
   speedBoat: {
     source: 'speedBoat',
     length: 7,
-    mirror: true,
     without: /Alphas/,
     rules: [
       { match: /\|Glass\|/, look: LOOK.glass },
@@ -955,6 +967,8 @@ export const MODELS: Record<string, Model> = {
     without: /fuse\.png/,
     rules: [
       { match: /transparent/, look: LOOK.glass },
+      // The cabin door was modelled open, so it swings shut about its front hinge.
+      ...['DefaultWhite\\|', 'interior', 'transparentExt'].map(n => ({ match: new RegExp(n), cut: true, box: [-1.5, -0.585, 0.98, 2.1, 1.1, 1.9], swing: DOOR })),
       { match: /GreenTrs/, look: { color: [0.01, 0.4, 0.05], rough: 0.2 } },
       { match: /RedTrs/, look: { color: [0.5, 0.01, 0.01], rough: 0.2 }, code: 'red' },
       { part: 'wheelF', box: [-0.13, 0.13, -0.1, 0.5, 2.55, 3.15] },

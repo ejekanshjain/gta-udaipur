@@ -368,7 +368,7 @@ export class Player {
     this.state = 'driving'
     this.body.setEnabled(false)
     this.person.stop()
-    this.person.pose(v.spec.seats[seat].pose, seat === 0 ? v.spec.hands : undefined)
+    this.g.settle(this.person, v, seat)
     v.openDoor(seat, false)
     v.engineOn = true
     if (seat === 0) v.mode = 'driven'

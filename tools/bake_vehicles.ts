@@ -254,6 +254,20 @@ async function bake(name: string, list = false): Promise<Baked> {
       }
       process.exit()
     }
+    // Where each loose piece sits in its picture, for picking out stickers.
+    const marks = new Map<number, number[]>()
+    if (m.rules.some(r => r.uv))
+      for (let t = 0; t < n; t++) {
+        const w = marks.get(p.id[t]) ?? [9, 9, -9, -9]
+        for (let k = t * 24; k < t * 24 + 24; k += 8) {
+          const [u, v] = [s.corner[k + 6], s.corner[k + 7]]
+          w[0] = Math.min(w[0], u)
+          w[1] = Math.min(w[1], v)
+          w[2] = Math.max(w[2], u)
+          w[3] = Math.max(w[3], v)
+        }
+        marks.set(p.id[t], w)
+      }
     const tb = emptyBox()
     for (let t = 0; t < n; t++) {
       if (!keep[t]) continue
@@ -302,13 +316,20 @@ async function bake(name: string, list = false): Promise<Baked> {
         )
           continue
         if (r.uv) {
-          const [u, v] = [6, 7].map(a => {
-            const e = (src.corner[o + a] + src.corner[o + 8 + a] + src.corner[o + 16 + a]) / 3
-            return e - Math.floor(e)
-          })
-          if (u < r.uv[0] || u > r.uv[2] || v < r.uv[1] || v > r.uv[3]) continue
+          const w = marks.get(p.id[t])
+          if (!w || w[0] < r.uv[0] || w[1] < r.uv[1] || w[2] > r.uv[2] || w[3] > r.uv[3]) continue
         }
         if (r.drop !== undefined) drop = r.drop
+        if (r.swing) {
+          const { at, angle } = r.swing
+          const [cs, sn] = [Math.cos(angle), Math.sin(angle)]
+          for (let k = o; k < o + 24; k += 8)
+            for (const [e, x0, z0] of [[k, at[0], at[1]], [k + 3, 0, 0]]) {
+              const [x, z] = [src.corner[e] - x0, src.corner[e + 2] - z0]
+              src.corner[e] = x * cs + z * sn + x0
+              src.corner[e + 2] = z * cs - x * sn + z0
+            }
+        }
         for (let k = o; k < o + 24; k += 8)
           for (let a = 0; a < 3; a++)
             src.corner[k + a] += (r.move?.[a] ?? 0) + src.corner[k + 3 + a] * (r.inflate ?? 0)
@@ -632,16 +653,19 @@ async function bake(name: string, list = false): Promise<Baked> {
     for (let i = 0; i < g.index.length; i += 3) {
       const p = g.v[g.index[i] * W + 15]
       const isWheel = parts[p].startsWith('wheel')
-      const key = isWheel ? p : -1
+      const code = g.v[g.index[i] * W + 14]
+      const skin = m.skin && (code === CODE.paint || g.v[g.index[i] * W + 16])
+      const key = isWheel ? p : skin ? -2 : -1
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key)!.push(g.index[i], g.index[i + 1], g.index[i + 2])
     }
-    const wheel = m.wheelTris?.[level] ?? [700, 150, 28][level]
+    const wheel = m.wheelTris?.[level] ?? [1100, 170, 28][level]
     let rest = target
     for (const [k, l] of groups) if (k >= 0) rest -= Math.min(wheel, l.length / 3)
     const out: number[] = []
     for (const [k, l] of groups) {
-      const goal = Math.max(8, k >= 0 ? wheel : rest)
+      const share = m.skin ? (k === -2 ? m.skin : 1 - m.skin) : 1
+      const goal = Math.max(8, Math.floor(k >= 0 ? wheel : rest * share))
       let idx: Uint32Array = Uint32Array.from(l)
       if (l.length / 3 > goal) {
         // Tries careful cuts first, and settles for the closest one that keeps the shape.
@@ -673,7 +697,8 @@ async function bake(name: string, list = false): Promise<Baked> {
               0.5,
               ['Permissive', 'Prune']
             )[0],
-          () => MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, goal * 3, 1)[0]
+// Sloppy cutting tears holes, so only the farthest level may use it.
+          ...(level === 2 ? [() => MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, goal * 3, 1)[0]] : [])
         ]
         let best = idx
         let off = 1e9
@@ -924,7 +949,7 @@ if (!isMainThread) {
           const v = l.vertex
           const q = i * 24
           for (let a = 0; a < 3; a++)
-            d.setUint16(q + a * 2, Math.round(((v[o + a] - b.box[a]) / size[a]) * 65535), true)
+            d.setUint16(q + a * 2, Math.round(Math.min(1, Math.max(0, (v[o + a] - b.box[a]) / size[a])) * 65535), true)
           for (let a = 0; a < 3; a++)
             d.setInt8(q + 8 + a, Math.round(Math.min(1, Math.max(-1, v[o + 3 + a])) * 127))
           const t = v[o + 17] >= 0 ? rects[b.textures[v[o + 17]].key] : null

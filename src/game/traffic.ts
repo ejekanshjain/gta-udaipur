@@ -341,7 +341,7 @@ export class Traffic {
     for (const s of seats) {
       const look: LookId = pick(s === 0 && men.length ? men : looks, Math.random())
       const p = people.create(spec.kind === 'auto' && s === 0 ? 'driver' : look)
-      p.pose(spec.seats[s].pose, s === 0 ? spec.hands : undefined)
+      this.g.settle(p, c.v, s)
       c.riders.push(p)
     }
   }

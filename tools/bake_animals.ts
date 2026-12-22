@@ -22,6 +22,7 @@ import {
   readGlb,
   type Soup,
   smooth,
+  subdivide,
   transform,
   weld
 } from './bake_animals_lib'
@@ -205,7 +206,15 @@ function repose(spec: Spec) {
       for (let r = 0; r < 3; r++)
         e[c * 4 + r] = (r === c ? fat : 0) + (along - fat) * axis[c] * axis[r]
     const turn = new THREE.Quaternion().setFromUnitVectors(dir, d1.normalize())
-    if (spec.twist?.[k]) turn.multiply(new THREE.Quaternion().setFromAxisAngle(dir, spec.twist[k]))
+    const left = spec.left?.[k]
+    if (left) {
+      // A turned head also rolls, so line up its left side as well as its length.
+      const frame = (f: THREE.Vector3, l: THREE.Vector3) => {
+        const x = l.clone().addScaledVector(f, -l.dot(f)).normalize()
+        return new THREE.Matrix4().makeBasis(x, f.clone().cross(x), f)
+      }
+      turn.setFromRotationMatrix(frame(d1, new THREE.Vector3(1, 0, 0)).multiply(frame(dir, v(left)).transpose()))
+    }
     mats.push(
       new THREE.Matrix4()
         .makeTranslation(to[a])
@@ -346,11 +355,12 @@ function bake(spec: Spec) {
       [a, b, c].every(i => test(s.pos[i * 3], s.pos[i * 3 + 1], s.pos[i * 3 + 2], s.mat[i]))
     )
   }
-  if (spec.shape) {
+  if (spec.round) s = subdivide(s)
+  if (spec.shape || spec.round) {
     const p = new THREE.Vector3()
     for (let i = 0; i < s.mat.length; i++) {
       p.fromArray(s.pos, i * 3)
-      spec.shape(p)
+      spec.shape?.(p)
       p.toArray(s.pos, i * 3)
     }
     relight(s)
@@ -403,7 +413,7 @@ function bake(spec: Spec) {
   const reserve: [number, number] = spec.reserve ?? [24, 24]
   const skinCount = body.mat.length
   const extras =
-    spec.extras?.({ body, joints: to, size, solid: new Bvh(body), sources, scratch }) ?? []
+    spec.extras?.({ body, joints: to, onHead: q => v(q).applyMatrix4(mats[HEAD]), size, solid: new Bvh(body), sources, scratch }) ?? []
   // Parts with a texture of their own share the atlas. Built parts already point into the reserved corner.
   for (const e of extras) join(body, e, skinCount)
   const textured: Soup = {

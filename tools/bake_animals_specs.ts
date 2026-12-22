@@ -1,6 +1,6 @@
 /** How each source model becomes a game animal. Lengths are metres in the turned source model, before the final scale. */
 import * as THREE from 'three'
-import { EAR, HEAD, JAW, LEG, NECK, TAIL, TRUNK } from '../src/animals/rig'
+import { EAR, HEAD, JAW, LEG, NECK, NECK2, TAIL, TRUNK } from '../src/animals/rig'
 import type { Extra, Skinned } from './bake_animals'
 import { type Bvh, empty, keep, readGlb, type Soup, transform } from './bake_animals_lib'
 
@@ -18,6 +18,8 @@ export interface Paint {
 export interface Context {
   body: Skinned
   joints: Record<string, THREE.Vector3>
+  /** Carries a point on the head of the source model to the baked pose. */
+  onHead(p: P): THREE.Vector3
   size: number
   solid: Bvh
   sources: (string | null)[]
@@ -36,6 +38,8 @@ export interface Spec {
   keep?(x: number, y: number, z: number, material: number): boolean
   /** Bends the turned model before anything else, such as levelling raised wings. */
   shape?(p: THREE.Vector3): void
+  /** Splits and rounds a coarse model. */
+  round?: boolean
   /** Rounds of smoothing for noisy scans. */
   blur?: number
   triangles: number
@@ -51,7 +55,8 @@ export interface Spec {
   soft?: number
   /** Thickens or thins the flesh around a bone. */
   fat?(bone: number): number
-  twist?: Record<number, number>
+  /** Which way the animal's left points at a bone, for models that turn their head. */
+  left?: Record<number, P>
   /** Pins vertices to one bone, such as horns to the head. */
   own?(x: number, y: number, z: number, material: number): number | undefined
   /** Paint from the source position and the baked position. */
@@ -120,6 +125,8 @@ type Shape = {
   accessory?: number
   coat?: number
   closed?: boolean
+  /** Rings along the path. Defaults to one for each point. */
+  steps?: number
   swatch: number
 }
 
@@ -133,18 +140,20 @@ function tube(o: Shape): Extra {
     coat: o.coat
   }
   const curve = new THREE.CatmullRomCurve3(o.at, o.closed)
-  const rings = o.at.length
-  const side = new THREE.Vector3(1, 0, 0)
+  const rings = o.steps ?? (o.closed ? o.at.length : o.at.length - 1)
+  const side = new THREE.Vector3()
   const d = new THREE.Vector3()
   const up = new THREE.Vector3()
   const q = new THREE.Vector3()
-  for (let i = 0; i <= (o.closed ? rings : rings - 1); i++) {
-    const t = o.closed ? i / rings : i / (rings - 1)
-    curve.getTangent(t % 1, d)
-    if (Math.abs(d.dot(side)) > 0.95) side.set(0, 0, 1)
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings
+    const on = o.closed ? t % 1 : t
+    curve.getTangent(on, d)
+    // Carry the last ring's direction along the path, so the skin never twists.
+    if (!i) side.set(Math.abs(d.x) > 0.8 ? 0 : 1, 0, Math.abs(d.x) > 0.8 ? 1 : 0)
     up.crossVectors(d, side).normalize()
     side.crossVectors(up, d).normalize()
-    const c = curve.getPoint(t % 1)
+    const c = curve.getPoint(on)
     for (let k = 0; k <= o.sides; k++) {
       const a = (k / o.sides) * Math.PI * 2
       q.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a))
@@ -155,10 +164,10 @@ function tube(o: Shape): Extra {
       e.mat.push(-1)
       e.color.push(...o.color(t), o.gloss ?? 0)
       e.bones?.push(o.bones?.(t) ?? [])
-      if (i < (o.closed ? rings : rings - 1) && k < o.sides) {
+      if (i < rings && k < o.sides) {
         const p = i * (o.sides + 1) + k
         const n = p + o.sides + 1
-        e.index.push(p, n, p + 1, p + 1, n, n + 1)
+        e.index.push(p, p + 1, n, p + 1, n + 1, n)
       }
     }
   }
@@ -181,7 +190,8 @@ function hoop(
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2
     const d = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a))
-    const t = solid.cast(centre, d, max, true)
+    // Small hoops grip the outermost skin. Large ones take the first, which skips a loose mane.
+    const t = solid.cast(centre, d, max, max < 0.2)
     out.push(centre.clone().addScaledVector(d, (t < 0 ? max * 0.5 : t) + gap))
   }
   return out
@@ -252,15 +262,22 @@ function drape(o: {
   /** Atlas rectangle: left, top, right, bottom in 0 to 1. */
   uv: [number, number, number, number]
   gloss?: number
+  /** Hips, middle, and shoulders. The cloth follows the back and never the legs. */
+  spine: [number, number, number]
 }): Extra {
-  const e: Extra = { ...empty(), color: [], coat: 0 }
+  const e: Extra = { ...empty(), color: [], coat: 0, bones: [] }
   const over = 9
   const down = 7
   const rows = over + down
   const ray = new THREE.Vector3(0, -1, 0)
   const height = (x: number, z: number) => {
-    const t = o.solid.cast(new THREE.Vector3(x, o.top, z), ray, 9)
-    return t < 0 ? -1 : o.top - t
+    // A ray can slip through a seam between triangles, so take the best of three.
+    let y = -1
+    for (const d of [-0.004, 0, 0.004]) {
+      const t = o.solid.cast(new THREE.Vector3(x + d, o.top, z + d * 0.7), ray, 9)
+      if (t >= 0) y = Math.max(y, o.top - t)
+    }
+    return y
   }
   const across = o.columns + 1
   const grid: THREE.Vector3[][] = []
@@ -276,6 +293,7 @@ function drape(o: {
     for (let k = 0; k < 3; k++)
       for (let c = 1; c < across - 1; c++)
         wide[c] = Math.max(wide[c], (wide[c - 1] + wide[c + 1]) / 2)
+    for (let k = 0; k < 2; k++) for (let c = 1; c < across - 1; c++) wide[c] = (wide[c - 1] + wide[c] * 2 + wide[c + 1]) / 4
     const sheet: THREE.Vector3[] = []
     for (let r = 0; r <= rows; r++)
       for (let c = 0; c < across; c++) {
@@ -283,7 +301,9 @@ function drape(o: {
         const z = o.z[0] + (o.z[1] - o.z[0]) * t
         const w = wide[c]
         if (r <= over) {
-          const x = w * Math.sin(((r / over) * Math.PI) / 2)
+          let x = w * Math.sin(((r / over) * Math.PI) / 2)
+          // Widening can carry an edge past the ribs, so step back until there is a back to lie on.
+          while (x > 0.02 && height(x * side * 0.985, z) < o.hem(t) + 0.05) x -= 0.01
           sheet.push(
             new THREE.Vector3(
               (x + (r === over ? o.gap : (o.gap * r) / over)) * side,
@@ -292,6 +312,12 @@ function drape(o: {
             )
           )
         } else {
+          if (r === over + 1 && !c)
+            // Pull the shoulder line of the cloth tight, over any dip in the ribs.
+            for (let k = 1; k < across - 1; k++) {
+              const [a, b, n] = [k - 1, k, k + 1].map(i => sheet[over * across + i])
+              b.y = Math.max(b.y, (a.y + n.y) / 2)
+            }
           const y0 = sheet[over * across + c].y
           const f = (r - over) / down
           // Folds grow towards the hem.
@@ -320,8 +346,8 @@ function drape(o: {
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < o.columns; c++) {
         const a = r * across + c
-        if (s) index.push(a, a + 1, a + across, a + 1, a + across + 1, a + across)
-        else index.push(a, a + across, a + 1, a + 1, a + across, a + across + 1)
+        if (s) index.push(a, a + across, a + 1, a + 1, a + across, a + across + 1)
+        else index.push(a, a + 1, a + across, a + 1, a + across + 1, a + across)
       }
     g.setAttribute(
       'position',
@@ -344,6 +370,12 @@ function drape(o: {
       e.uv.push(o.uv[0] + ((o.uv[2] - o.uv[0]) * c) / o.columns, o.uv[1] + (o.uv[3] - o.uv[1]) * w)
       e.mat.push(-1)
       e.color.push(1, 1, 1, o.gloss ?? 0.1)
+      const k = THREE.MathUtils.clamp(p.z < o.spine[1] ? (p.z - o.spine[0]) / (o.spine[1] - o.spine[0]) : 1 + (p.z - o.spine[1]) / (o.spine[2] - o.spine[1]), 0, 2)
+      const f = Math.min(1, Math.floor(k))
+      e.bones?.push([
+        [f, 1 - (k - f)],
+        [f + 1, k - f]
+      ])
     })
     for (const i of index) e.index.push(i + base)
   })
@@ -375,12 +407,21 @@ function ball(
   return e
 }
 
+/** Wet eyeballs set where a line from inside the skull leaves it. The line points out to the left. */
+const eyes = (solid: Bvh, from: P, out: P, r: number, w: number, color: P = [0.2, 0.11, 0.06], sink = 0.55) =>
+  [1, -1].map(s => {
+    const d = V(out[0] * s, out[1], out[2]).normalize()
+    const o = V(from[0] * s, from[1], from[2])
+    const t = solid.cast(o, d, 1)
+    return ball(o.addScaledVector(d, t - r * sink), r, color, 1, w, ON_HEAD)
+  })
+
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const swatch = (size: number) => 1 - 10 / size
 const ON_HEAD: [number, number][] = [[HEAD, 1]]
 
 /** Marigolds strung close together: orange and yellow by turns. */
-const marigold = (t: number): P => (Math.floor(t * 24) % 4 < 2 ? [1, 0.5, 0.03] : [1, 0.76, 0.08])
+const marigold = (t: number): P => (Math.floor(t * 36) % 6 < 3 ? [0.96, 0.42, 0.03] : [0.97, 0.7, 0.07])
 
 export const SPECS: Spec[] = [
   {
@@ -469,11 +510,12 @@ export const SPECS: Spec[] = [
         ]
       )
     },
+    left: { [HEAD]: [0.95, -0.05, 0.3] },
     scale: 1.16,
     radius: flesh(0.32, 0.22, 0.13, 0.14, 0.05),
     own: (_x, y, z) => (y > 1.3 && z > 0.45 ? HEAD : undefined),
     paint: (a, b) => {
-      if (a[1] > 1.305 && a[2] > 0.45)
+      if (a[1] > 1.318 && a[2] > 0.45)
         return {
           rgb: mix(
             [0.62, 0.55, 0.47],
@@ -486,7 +528,7 @@ export const SPECS: Spec[] = [
       const hoof = 1 - THREE.MathUtils.smoothstep(b[1], 0.035, 0.055)
       const nose = near(b, [0, 0.88, 1.02], 0.09)
       return {
-        rgb: mix([1, 1, 1], [0.42, 0.36, 0.34], Math.max(hoof, nose)),
+        rgb: mix([1, 1, 1], [0.42, 0.36, 0.34], Math.max(hoof, nose, near([Math.abs(b[0]), b[1], b[2]], [0.105, 1.045, 0.82], 0.055) * 0.8)),
         gloss: Math.max(hoof * 0.25, nose * 0.65),
         coat: 1 - Math.max(hoof, nose)
       }
@@ -539,6 +581,7 @@ export const SPECS: Spec[] = [
           bones: at,
           swatch: w
         }),
+        ...eyes(solid, [0, 1.045, 0.8], [1, 0.05, 0.25], 0.021, w, [0.13, 0.08, 0.05], 0.5),
         // A rope halter, worn by some cows.
         tube({
           at: hoop(solid, head, down, 16, 0.006, 0.3),
@@ -624,7 +667,7 @@ export const SPECS: Spec[] = [
       neck2: [0, 1.0, 0.9],
       head: [0, 1.06, 1.09],
       nose: [0, 0.81, 1.39],
-      chin: [0, 0.755, 1.33],
+      chin: [0, 0.778, 1.335],
       t0: [0, 1.13, -0.74],
       t1: [0, 0.98, -0.82],
       t2: [0, 0.74, -0.86],
@@ -661,7 +704,7 @@ export const SPECS: Spec[] = [
         coat: nose > 0.5 ? 0.6 : 1
       }
     },
-    extras: ({ body, joints: j, size }) => {
+    extras: ({ body, joints: j, size, solid, onHead }) => {
       // Flatten the cow's own horns and grow swept-back ones in their place.
       for (let i = 0; i < body.mat.length; i++) {
         const [x, y, z] = body.pos.slice(i * 3, i * 3 + 3)
@@ -670,32 +713,35 @@ export const SPECS: Spec[] = [
           body.pos[i * 3 + 1] = j.earL0.y + 0.02
         }
       }
-      return [1, -1].map(s => {
+      const lid = onHead([0, 1.118, 1.245])
+      const horns = [1, -1].map(s => {
         const o = V(s * 0.1, j.head.y + 0.1, j.head.z + 0.03)
         const p = [
           [0, 0, 0],
-          [0.09, 0.015, -0.035],
-          [0.18, 0.0, -0.11],
-          [0.25, -0.01, -0.22],
-          [0.27, 0.02, -0.34],
-          [0.23, 0.09, -0.43],
-          [0.16, 0.17, -0.46],
-          [0.1, 0.23, -0.44]
+          [0.08, 0.0, -0.03],
+          [0.16, -0.025, -0.1],
+          [0.22, -0.035, -0.2],
+          [0.245, -0.01, -0.31],
+          [0.225, 0.05, -0.4],
+          [0.175, 0.115, -0.44],
+          [0.12, 0.16, -0.43]
         ]
         return tube({
           at: p.map(([x, y, z]) => V(o.x + s * x, o.y + y, o.z + z)),
+          steps: 34,
           radius: (t, a) =>
-            (0.062 * (1 - t) ** 0.75 + 0.006) *
-            (1 + 0.32 * Math.cos(a) ** 2) *
-            (1 + 0.05 * Math.sin(t * 75) * (1 - t)),
-          sides: 9,
-          color: t => mix([0.42, 0.39, 0.36], [0.24, 0.22, 0.21], t),
-          gloss: 0.3,
+            (0.048 * (1 - t) ** 0.7 + 0.004) *
+            (1 + 0.3 * Math.cos(a) ** 2) *
+            (1 + 0.05 * Math.sin(t * 110) * (1 - t)),
+          sides: 10,
+          color: t => mix([0.27, 0.255, 0.245], [0.17, 0.16, 0.16], t),
+          gloss: 0.25,
           coat: 0,
           bones: () => ON_HEAD,
           swatch: swatch(size)
         })
       })
+      return [...horns, ...eyes(solid, [0, lid.y, lid.z], [1, 0.05, 0.3], 0.021, swatch(size), [0.1, 0.07, 0.05], 0.5)]
     }
   },
   {
@@ -742,10 +788,12 @@ export const SPECS: Spec[] = [
       )
     },
     stand: {
-      t1: [0, 0.465, -0.2],
-      t2: [0, 0.54, -0.215],
-      t3: [0, 0.6, -0.165],
-      t4: [0, 0.605, -0.085],
+      earL1: [0.068, 0.597, 0.352],
+      earR1: [-0.068, 0.597, 0.352],
+      t1: [0, 0.47, -0.198],
+      t2: [0, 0.545, -0.212],
+      t3: [0, 0.6, -0.16],
+      t4: [0, 0.592, -0.08],
       ...legs(
         [
           [0.052, 0.36, 0.26],
@@ -765,11 +813,23 @@ export const SPECS: Spec[] = [
     },
     scale: 1.17,
     radius: flesh(0.085, 0.06, 0.055, 0.045, 0.02, 0.012, 0.03),
-    fat: k => (k >= TAIL && k < LEG[0] ? 1.9 : k >= LEG[0] && (k - LEG[0]) % 4 > 1 ? 1.12 : 1),
+    fat: k =>
+      k === EAR || k === EAR + 1 ? 1.9 : k === TAIL + 3 ? 1.7 : k >= TAIL && k < LEG[0] ? 2.4 : k >= LEG[0] && (k - LEG[0]) % 4 > 1 ? 1.2 : 1.03,
+    round: true,
     paint: (_a, b) => {
-      const nose = near(b, [0, 0.497, 0.482], 0.024)
-      return { rgb: mix([1, 1, 1], [0.09, 0.08, 0.08], nose), gloss: nose * 0.7, coat: 1 - nose }
-    }
+      const nose = near(b, [0, 0.494, 0.476], 0.022)
+      // Dark lips, a smoky muzzle, and a dark rim around each eye.
+      const lip = b[2] > 0.41 ? Math.max(0, 1 - Math.abs(b[1] - 0.472) / 0.007) : 0
+      const muzzle = THREE.MathUtils.smoothstep(b[2], 0.42, 0.475) * 0.4
+      const rim = near([Math.abs(b[0]), b[1], b[2]], [0.026, 0.519, 0.407], 0.021)
+      const inner = Math.abs(b[0]) > 0.036 && b[1] > 0.54 && b[2] > 0.352 ? 0.35 : 0
+      return {
+        rgb: mix([1, 1, 1], [0.1, 0.085, 0.08], Math.max(nose, lip * 0.75, muzzle, rim * 0.85, inner)),
+        gloss: nose * 0.7,
+        coat: 1 - nose
+      }
+    },
+    extras: ({ solid, size }) => eyes(solid, [0.004, 0.517, 0.39], [0.8, 0.1, 0.62], 0.0088, swatch(size), [0.17, 0.095, 0.05], 0.72)
   },
   {
     kind: 'goat',
@@ -867,6 +927,10 @@ export const SPECS: Spec[] = [
         gloss: Math.max(nose * 0.6, hoof * 0.25),
         coat: 1 - Math.max(hoof, nose)
       }
+    },
+    extras: ({ solid, size, onHead }) => {
+      const e = onHead([0, 0.653, 0.482])
+      return eyes(solid, [0, e.y, e.z], [1, 0.05, 0.3], 0.0098, swatch(size), [0.34, 0.22, 0.09], 0.62)
     }
   },
   {
@@ -965,7 +1029,9 @@ export const SPECS: Spec[] = [
               ? 0.9
               : 0.72,
     soft: 14,
-    flat: false,
+    // Fingers belong to the nearest hand, however close another limb is.
+    own: (x, y, z) =>
+      y < 0.05 ? LEG[z > 0.1 ? (x > 0.03 ? 0 : 1) : x > 0 ? 2 : 3] + (z > 0.29 || (z < 0.1 && y < 0.02 && z > 0.03) ? 3 : 2) : undefined,
     paint: (_a, b) => {
       const dark = Math.max(
         1 - THREE.MathUtils.smoothstep(b[1], 0.03, 0.07),
@@ -1013,7 +1079,13 @@ export const SPECS: Spec[] = [
           THREE.MathUtils.smoothstep(d.z, 0.045, 0.075) *
           (1 - THREE.MathUtils.smoothstep(Math.abs(d.x), 0.036, 0.05)) *
           (1 - THREE.MathUtils.smoothstep(d.y, 0.022, 0.034))
-        const ear = Math.abs(d.x) > 0.056 && d.y > -0.005 && d.z < 0.05 ? 1 : 0
+        const ear = Math.abs(d.x) > 0.049 && d.y > 0.026 && d.z < 0.03 ? 1 : 0
+        // The cut edge of the borrowed head tucks into the neck, so the ruff lies over the shoulders.
+        const rim = 1 - THREE.MathUtils.smoothstep(d.y + d.z * 0.62 + 0.066, 0, 0.055)
+        if (rim > 0) {
+          const mid = j.neck2.clone().lerp(j.neck, 0.35)
+          p.lerp(mid, rim * 0.6).toArray(e.pos, i * 3)
+        }
         const c = mix([1.0, 1.0, 1.0], [0.17, 0.16, 0.17], Math.max(face, ear))
         e.color.push(...c, face * 0.25)
         const low = THREE.MathUtils.smoothstep(-d.y - d.z * 0.5, 0.0, 0.07)
@@ -1216,6 +1288,13 @@ export const SPECS: Spec[] = [
         (size - 4) / size
       ]
       const gold: P = [0.92, 0.66, 0.2]
+      // A rope of brass bells hangs across the chest from the front corners of the cloth.
+      const rope = Array.from({ length: 13 }, (_, i) => {
+        const a = (i - 6) / 6
+        const [x, y] = [a * 0.56, 1.62 - 0.36 * (1 - a * a)]
+        const t = solid.cast(V(x, y, -0.4), V(0, 0, 1), 2)
+        return V(x, y, -0.4 + Math.max(t, 0.2) + 0.03)
+      })
       const parts = [
         drape({
           solid,
@@ -1226,30 +1305,21 @@ export const SPECS: Spec[] = [
           half: 0.95,
           columns: 22,
           uv: r,
-          gloss: 0.12
+          gloss: 0.12,
+          spine: [j.pelvis.z, j.spine.z, j.chest.z]
         }),
-        strap({
-          solid,
-          centre: j.neck.clone().add(V(0, -0.15, 0.02)),
-          normal: V(0, 0.45, 1),
-          width: 0.1,
-          gap: 0.03,
-          max: 1.1,
-          color: t => (Math.floor(t * 56) % 2 ? gold : [0.75, 0.08, 0.1]),
-          gloss: 0.4,
-          swatch: w,
-          count: 56
+        tube({
+          at: rope,
+          steps: 60,
+          radius: (t, a) => 0.032 * (1 + 0.12 * Math.sin(a * 2 + t * 160)),
+          sides: 7,
+          color: t => (Math.floor(t * 30) % 2 ? gold : [0.72, 0.07, 0.1]),
+          gloss: 0.3,
+          coat: 0,
+          swatch: w
         }),
-        // Bells hang from a rope across the chest.
-        ...[-0.5, -0.25, 0, 0.25, 0.5].map(a =>
-          ball(
-            V(Math.sin(a) * 0.62, 1.23 + Math.abs(a) * 0.18, 0.33 - Math.abs(a) * 0.12),
-            0.05,
-            gold,
-            0.75,
-            w,
-            [[2, 1]] as [number, number][]
-          )
+        ...[1, 3, 5, 7, 9, 11].map(i =>
+          ball(rope[i].clone().add(V(0, -0.075, 0.02)), 0.05, gold, 0.75, w)
         )
       ]
       for (const k of ['fl', 'fr', 'hl', 'hr'])
@@ -1351,8 +1421,10 @@ export const SPECS: Spec[] = [
         ]
       )
     },
+    left: { [NECK]: [0.97, 0, -0.25], [NECK2]: [0.8, 0, -0.6], [HEAD]: [0.5, 0, -0.86] },
     scale: 1.0,
     radius: flesh(0.29, 0.16, 0.12, 0.14, 0.05, 0.09, 0.035),
+    own: (x, y, z, m) => (m === 0 && y > 1.69 ? (x > 0.35 || z < 0.9 ? EAR : EAR + 1) : undefined),
     soft: 8,
     paint: (_a, b, m) => {
       if (m === 1) return { rgb: [1, 1, 1], coat: 0 }
@@ -1391,7 +1463,8 @@ export const SPECS: Spec[] = [
           top: 2,
           half: 0.36,
           columns: 14,
-          uv: r
+          uv: r,
+          spine: [j.pelvis.z, j.spine.z, j.chest.z]
         }),
         strap({
           solid,
@@ -1399,18 +1472,18 @@ export const SPECS: Spec[] = [
           normal: face,
           width: 0.035,
           gap: 0.008,
-          max: 0.25,
+          max: 0.15,
           color: band,
           gloss: 0.4,
           swatch: w
         }),
         strap({
           solid,
-          centre: at(0.22),
-          normal: face.clone().add(V(0, 0.05, 0.1)),
+          centre: at(0.14),
+          normal: face.clone().add(V(0, 0.12, 0.2)),
           width: 0.035,
           gap: 0.008,
-          max: 0.28,
+          max: 0.185,
           color: band,
           gloss: 0.4,
           swatch: w
@@ -1430,33 +1503,29 @@ export const SPECS: Spec[] = [
         // Marigold garlands.
         tube({
           at: hoop(solid, j.neck.clone().lerp(j.neck2, 0.25), V(0, 1.1, 1), 30, 0.03, 0.5),
-          radius: (t, a) => 0.034 * (1 + 0.16 * Math.sin(a * 4 + t * 200)),
-          sides: 7,
+          steps: 144,
+          radius: (t, a) => 0.026 * (1 + 0.42 * Math.abs(Math.sin(t * 36 * Math.PI)) + 0.12 * Math.sin(a * 5 + t * 90)),
+          sides: 8,
           color: marigold,
           closed: true,
           coat: 0,
           swatch: w
         }),
-        // A red and gold plume between the ears.
-        tube({
-          at: [
-            V(0, 1.73, 0.93),
-            V(0, 1.8, 0.945),
-            V(0, 1.9, 0.94),
-            V(0, 2.0, 0.9),
-            V(0, 2.07, 0.82),
-            V(0, 2.08, 0.74)
-          ],
-          radius: (t, a) =>
-            t < 0.12
-              ? 0.016
-              : 0.05 * Math.sin(Math.min(1, t * 1.1) * 2.9) * (1 + 0.2 * Math.sin(a * 3)) + 0.004,
-          sides: 8,
-          color: t => (t < 0.2 ? gold : t > 0.75 ? [0.95, 0.5, 0.1] : [0.85, 0.07, 0.12]),
-          coat: 0,
-          bones: () => ON_HEAD,
-          swatch: w
-        }),
+        // A spray of red and gold plumes between the ears.
+        ...[-0.55, -0.28, 0, 0.28, 0.55].map((a, i) =>
+          tube({
+            at: [0, 0.06, 0.13, 0.2, 0.25, 0.27].map((h, k) =>
+              V(Math.sin(a) * h * 0.7, 1.72 + Math.cos(a) * h * (1 - k * 0.012), 0.935 - (h * h) * (1.5 + (i % 2) * 0.5))
+            ),
+            steps: 14,
+            radius: (t, b) => (0.006 + 0.021 * Math.sin(Math.min(1, t * 1.02) * 3) ** 1.3) * (0.55 + 0.45 * Math.abs(Math.cos(b))) * (1 + 0.18 * Math.sin(t * 90)),
+            sides: 6,
+            color: t => (t > 0.8 ? gold : i % 2 ? [0.95, 0.78, 0.5] : [0.8, 0.05, 0.1]),
+            coat: 0,
+            bones: () => ON_HEAD,
+            swatch: w
+          })
+        ),
         ball(at(0.12).add(V(0, 0.02, 0.1)), 0.022, gold, 0.8, w, ON_HEAD)
       ]
     }

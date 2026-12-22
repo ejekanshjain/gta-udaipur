@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { Animals } from '../animals'
 import { Sound } from '../audio'
-import { People } from '../people'
+import { People, type Person } from '../people'
 import { shared } from '../render/shared'
 import { View } from '../render/view'
 import { Fleet, type Vehicle } from '../vehicles'
@@ -109,6 +109,7 @@ export class Game {
     this.nav = new Navigator(view.world)
     this.occupancy = new Occupancy(view.world)
     this.input = new Input(canvas)
+    people.ground = (x, z) => this.surface(x, z)
     this.camera = new GameCamera(view.camera, physics)
     this.crowd = new Crowd(this)
     this.traffic = new Traffic(this)
@@ -164,15 +165,18 @@ export class Game {
     g.sound.volume({ master: settings.master, music: settings.music, effects: settings.effects })
     g.last = performance.now()
     requestAnimationFrame(g.frame)
-    await g.settle((label, done) => step(label, 0.8 + done * 0.2))
+    await g.ready((label, done) => step(label, 0.8 + done * 0.2))
     store.set({ screen: 'title' })
     return g
   }
 
   /** Waits until the streets around the player are built and solid. */
-  private async settle(step?: (label: string, done: number) => void) {
+  private async ready(step?: (label: string, done: number) => void) {
     this.loading = true
     const t0 = performance.now()
+    const { people } = this
+    // Load the looks this area needs now, so nobody pops in later.
+    void people.preload([...new Set((['old', 'modern'] as const).flatMap(a => people.crowdFor(a)))])
     for (;;) {
       await new Promise(r => setTimeout(r, 60))
       const { x, z } = this.player.pos
@@ -199,7 +203,7 @@ export class Game {
     this.fauna.clear()
     this.player.place(x, z, heading)
     this.camera.snap({ ...this.player.focus, heading })
-    await this.settle((label, done) => store.set({ loading: { label, done } }))
+    await this.ready((label, done) => store.set({ loading: { label, done } }))
     store.set({ screen: back === 'loading' ? 'play' : back })
     this.input.active = store.state.screen === 'play'
   }
@@ -382,6 +386,24 @@ export class Game {
     this.combat.arm(this.player.person, 'hero', this.combat.current)
     store.set({ vehicle: null })
   }
+
+  /** Seats someone in a vehicle, with their hands on the controls when they drive. */
+  settle(p: Person, v: Vehicle, seat: number) {
+    const s = v.spec.seats[seat]
+    if (seat) {
+      p.pose(s.pose)
+      return
+    }
+    // Hand points are given from the vehicle's origin, and people count from their own seat.
+    let h = this.grips.get(v.kind)
+    if (!h) {
+      h = { l: v.spec.hands.l.clone().sub(s.pos), r: v.spec.hands.r.clone().sub(s.pos) }
+      this.grips.set(v.kind, h)
+    }
+    p.pose(s.pose, h)
+  }
+
+  private readonly grips = new Map<string, { l: THREE.Vector3; r: THREE.Vector3 }>()
 
   unseat(n: Npc) {
     const s = this.seats.get(n)
@@ -786,7 +808,7 @@ export class Game {
         this.seats.delete(n)
         continue
       }
-      n.person.pose(s.v.spec.seats[s.seat].pose, s.seat === 0 ? s.v.spec.hands : undefined)
+      this.settle(n.person, s.v, s.seat)
       s.v.seatMatrix(s.seat, M)
       M.decompose(n.person.root.position, n.person.root.quaternion, S)
       n.pos.copy(s.v.position)

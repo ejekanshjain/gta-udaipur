@@ -7,11 +7,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const TREES = [
-  ['tree_small_02', { cards: 52, radius: 0.3, trunk: 220, boughs: 420 }],
-  ['jacaranda_tree', { cards: 78, radius: 0.22, trunk: 260, boughs: 520 }],
-  ['island_tree_01', { cards: 60, radius: 0.28, trunk: 300, boughs: 420 }],
-  ['island_tree_02', { cards: 50, radius: 0.3, trunk: 260, boughs: 380 }],
-  ['searsia_lucida', { cards: 16, radius: 0.42, trunk: 60, boughs: 60, range: [1.2, 9] }]
+  ['tree_small_02', { cards: 52, radius: 0.3, trunk: 900, boughs: 1300 }],
+  ['jacaranda_tree', { cards: 78, radius: 0.22, trunk: 900, boughs: 1300 }],
+  ['island_tree_01', { cards: 60, radius: 0.28, trunk: 900, boughs: 1300 }],
+  ['island_tree_02', { cards: 50, radius: 0.3, trunk: 900, boughs: 1300 }],
+  ['searsia_lucida', { cards: 16, radius: 0.42, trunk: 90, boughs: 90, range: [1.2, 9] }]
 ]
 
 export default async ({ page, base }) => {

@@ -202,9 +202,9 @@ function buildTree(kind: number, f: TreeFile) {
       const top = v3(0.25, 9.6, 0.1)
       t.tube(v3(0, -0.2, 0), v3(0.1, 4.2, 0.02), 0.24, 0.28, cells.palm)
       t.tube(v3(0.1, 4.2, 0.02), top, 0.28, 0.15, cells.palm)
-      for (let i = 0; i < 17; i++) {
+      for (let i = 0; i < 24; i++) {
         const a = i * 2.39996
-        const lift = 0.85 - (i / 17) * 1.35
+        const lift = 0.95 - (i / 24) * 1.5
         const d = v3(Math.cos(a), lift, Math.sin(a)).normalize()
         const n = v3(-d.x * d.y, 1 - d.y * d.y, -d.z * d.y).normalize()
         const c = top.clone().addScaledVector(d, 1.75)
@@ -213,8 +213,8 @@ function buildTree(kind: number, f: TreeFile) {
           c,
           n,
           side,
-          1.75,
-          1.5,
+          1.8,
+          0.95,
           cells.frond,
           new THREE.Color('#ffffff'),
           v3(d.x * 0.45, 0.85, d.z * 0.45).normalize(),

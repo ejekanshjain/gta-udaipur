@@ -132,21 +132,26 @@ def chalk(base, src):
             d.ellipse((x - r, y * k - r, x + r, y * k + r), fill=col)
         if i % 4 == 3:
             d.arc((cx - half, (y - 12) * k, cx + half, (y + 12) * k), 0, 180, fill=white, width=int(2.4 * k))
-    # A lotus on the forehead with vines to each side.
-    y0 = 668
-    for r, n, col in ((58, 16, pink), (43, 12, yellow), (28, 10, white), (15, 8, blue)):
-        flower(d, cx, y0 * k, r * k, n, col, yellow)
+    # A lotus on the forehead inside rings of dots, with vines to each side.
+    y0 = 662
+    for r, n, dot, col in ((66, 34, 2.6, white), (58, 30, 2.0, yellow), (50, 16, 5.2, pink)):
+        for i in range(n):
+            a = i / n * 2 * math.pi
+            x, y = cx + math.cos(a) * r * k, (y0 + math.sin(a) * r * 0.92) * k
+            d.ellipse((x - dot * k, y - dot * k, x + dot * k, y + dot * k), fill=col)
+    for r, n, col in ((38, 10, pink), (27, 10, white), (18, 8, yellow), (9, 6, green)):
+        flower(d, cx, y0 * k, r * k, n, col, col)
     for s in (-1, 1):
         last = None
-        for i in range(30):
-            t = i / 29
-            x = cx + s * (66 + 62 * t) * k
+        for i in range(40):
+            t = i / 39
+            x = cx + s * (74 + 62 * t) * k
             y = (y0 - 14 + math.sin(t * 9) * 13 + t * 26) * k
             if last:
-                d.line((*last, x, y), fill=green, width=int(3 * k))
+                d.line((*last, x, y), fill=green, width=int(2.4 * k))
             last = (x, y)
             if i % 6 == 3:
-                flower(d, x, y - 9 * k, 9 * k, 6, (white, pink, yellow)[i // 6 % 3], yellow)
+                flower(d, x, y - 7 * k, 7.5 * k, 6, (white, pink, yellow)[i // 6 % 3], yellow)
     layer = layer.resize((w, h), Image.LANCZOS)
     a = np.asarray(layer).astype(np.float32)
     # Chalk wears off along skin folds.
@@ -167,7 +172,7 @@ def grade(kind, i, im):
         # A bay horse becomes the white mare of a wedding procession. The eyes keep their own colour.
         soft = np.asarray(Image.fromarray(grey.astype(np.uint8)).filter(ImageFilter.GaussianBlur(30))).astype(np.float32)
         fine = np.clip(grey / np.maximum(soft, 6), 0.55, 1.4)
-        white = np.stack([232 * fine ** 0.55, 226 * fine ** 0.6, 216 * fine ** 0.68], -1)
+        white = np.stack([214 * fine ** 0.7, 208 * fine ** 0.75, 197 * fine ** 0.82], -1)
         eye = np.zeros(grey.shape, bool)
         eye[: int(0.17 * eye.shape[0]), int(0.17 * eye.shape[1]) : int(0.32 * eye.shape[1])] = True
         rgb = np.where(eye[..., None], rgb, white)
