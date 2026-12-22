@@ -1216,17 +1216,18 @@ LAYERS = [
     ('TIN', lambda: flat('corrugated_iron_02', tint='#a9adae')), ('WOOD', lambda: flat('rough_wood', tint='#8a6545')), ('BARK', lambda: flat('bark_brown_02', tint='#7d6a55')),
     ('PALM', lambda: flat('palm_bark', tint='#8f8372')), ('ROOF_TILE', lambda: flat('clay_roof_tiles_02', mean=0.36)), ('WHITE', lambda: paint('#efeeea')), ('PAINT', lambda: paint('#e8e6dc')),
     ('STRIPE', lambda: cloth('stripe')), ('BANDHANI', lambda: cloth('dots')),
+    # Layers from HV_WIN to the first sign get a costly depth effect up close. These cover whole walls and are nearly flat, so they stay out of it.
+    ('OLD_SIDE', lambda: old_side(41)), ('MD_SIDE', lambda: md_side(42)), ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
     ('HV_WIN', lambda: hv_win(3, 0, '#5e3222')), ('HV_WIN_SHUT', lambda: hv_win(4, 1, '#3f6f68', 0.7)), ('HV_PAIR', lambda: hv_pair(5)), ('HV_JALI', lambda: hv_jali(6)),
     ('HV_ARCADE', lambda: hv_arcade(7)), ('HV_MURAL', lambda: hv_mural(8, '93914049', (0.04, 0.10, 0.97, 0.93))), ('HV_DOOR', lambda: hv_door(9)), ('HV_BLANK', lambda: hv_blank(10)),
     ('MD_WIN', lambda: md_win(12)), ('MD_WIN_B', lambda: md_win(13, '#54706b', 0.65)), ('MD_SLIDE', lambda: md_slide(14)), ('MD_BALC', lambda: md_balc(15)), ('MD_DOOR', lambda: md_door(16)),
-    ('MD_BLANK', lambda: md_blank(17)), ('OLD_SIDE', lambda: old_side(41)), ('MD_SIDE', lambda: md_side(42)), ('AP_WIN', lambda: ap_win(18)), ('OF_GLASS', lambda: of_glass(19)), ('OF_STRIP', lambda: of_strip(20)), ('IND_WIN', lambda: ind_win(21)),
+    ('MD_BLANK', lambda: md_blank(17)), ('AP_WIN', lambda: ap_win(18)), ('OF_GLASS', lambda: of_glass(19)), ('OF_STRIP', lambda: of_strip(20)), ('IND_WIN', lambda: ind_win(21)),
     ('SH_SHUT_A', lambda: sh_shut(22, '#7d8f9b')), ('SH_SHUT_B', lambda: sh_shut(23, '#4c6f5d')), ('SH_SPICE', lambda: sh_open(24, '22927343', (0, 0, 1, 0.94))),
     ('SH_KIRANA', lambda: sh_open(25, '205174553', (0.05, 0.03, 0.95, 0.88), 1.05)), ('SH_SHOWROOM', lambda: sh_open(26, '6373743', (0.33, 0.02, 0.80, 0.42), 1.0)),
     ('SH_GLASS', lambda: sh_glass(43)), ('SH_CRAFT', lambda: sh_open(27, '87571368', (0, 0, 0.72, 0.98), 1.15)), ('SH_BAGS', lambda: sh_open(28, '87571347', (0.02, 0, 0.98, 0.98), 0.95)),
     ('SH_SHOES', lambda: sh_open(29, '75315007', (0.03, 0.36, 0.86, 0.98), 1.15)), ('SH_BANGLES', lambda: sh_open(30, '64188533', (0, 0, 1, 0.98), 0.9)),
     ('SH_CLOTH', lambda: sh_open(31, '87571338', (0.05, 0.05, 0.95, 0.95), 1.3)), ('SH_PUPPETS', lambda: sh_open(32, '26162802', (0.02, 0.02, 0.72, 0.98), 1.0)),
     ('HV_MURAL_B', lambda: hv_mural(33, '93914050', (0.08, 0.08, 0.80, 0.90))), ('HV_MURAL_C', lambda: hv_mural(34, '93914061', (0.10, 0.08, 0.90, 0.92))),
-    ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
     *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(6)],
     ('POSTER', posters), ('GOODS', goods), ('BANDS', bands), ('BOARD', boards), ('HOARD', hoarding)]
 
