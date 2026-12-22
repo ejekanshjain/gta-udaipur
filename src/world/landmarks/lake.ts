@@ -193,7 +193,7 @@ export function lakePalace(k: Kit, w: World) {
   const pool = p.rect(12, 44, 24, 55)
   k.m.prism(grow(pool, 0.4), y, y + 0.25, L.MARBLE, marble)
   k.m.cap(grow(pool, 0.4), y + 0.25, L.MARBLE, marble)
-  k.m.cap(pool, y + 0.27, L.PAINT, hex('#3fa5b8'))
+  k.m.cap(pool, y + 0.27, L.POOL, hex('#3fa5b8'))
   k.s.prism(grow(pool, 0.4), y, y + 0.25)
   for (const [u, v, r] of [
     [-24, 34, 8],
@@ -318,7 +318,7 @@ function garden(k: Kit, p: Plan, u0: number, v0: number, u1: number, v1: number,
   )
   k.m.prism(grow(pond, 0.35), y, y + 0.42, L.MARBLE, marble)
   k.m.cap(grow(pond, 0.35), y + 0.42, L.MARBLE, marble)
-  k.m.cap(pond, y + 0.44, L.PAINT, hex('#54887c'))
+  k.m.cap(pond, y + 0.44, L.POOL, hex('#54887c'))
   k.s.prism(grow(pond, 0.35), y, y + 0.42)
   for (const [u, v, a, b] of [
     [cu, v0 + 0.4, (u1 - u0) / 2 - 0.4, 0.3],
@@ -541,7 +541,7 @@ function basin(k: Kit, x: number, z: number, r: number, y: number) {
     L.MARBLE,
     marble
   )
-  k.m.cap(ring(x, z, r - 0.15, 16), y + 0.3, L.PAINT, hex('#5a9ea0'))
+  k.m.cap(ring(x, z, r - 0.15, 16), y + 0.3, L.POOL, hex('#5a9ea0'))
   k.m.lathe(
     x,
     y,

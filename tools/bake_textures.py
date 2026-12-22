@@ -858,6 +858,13 @@ def stained(seed):
     return weather(l, 0.5)
 
 
+def pool():
+    """Still water in a tank or fountain: pale so that a tint can colour it, and smooth enough to mirror the sky."""
+    f = sum(noise((c, c), 900 + c) for c in (5, 9, 17)) / 3
+    l = Layer(np.ones((S, S, 3)) * rgb('#e4eeec') * (0.8 + 0.4 * f[..., None]), h=(f - 0.5) * 0.09, r=np.full((S, S), 0.1, np.float32))
+    return l
+
+
 def md_side(seed):
     """The unplastered flank of a newer building: brick between concrete beams and columns."""
     b = tex('red_brick', scale=2)
@@ -1235,7 +1242,7 @@ LAYERS = [
     ('PALM', lambda: flat('palm_bark', tint='#8f8372')), ('ROOF_TILE', lambda: flat('clay_roof_tiles_02', mean=0.36)), ('WHITE', lambda: paint('#efeeea')), ('PAINT', lambda: paint('#e8e6dc')),
     ('STRIPE', lambda: cloth('stripe')), ('BANDHANI', lambda: cloth('dots')),
     # Layers from HV_WIN to the first sign get a costly depth effect up close. These cover whole walls and are nearly flat, so they stay out of it.
-    ('OLD_SIDE', lambda: old_side(41)), ('MD_SIDE', lambda: md_side(42)), ('STAINED', lambda: stained(44)), ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
+    ('OLD_SIDE', lambda: old_side(41)), ('MD_SIDE', lambda: md_side(42)), ('STAINED', lambda: stained(44)), ('POOL', pool), ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
     ('HV_WIN', lambda: hv_win(3, 0, '#5e3222')), ('HV_WIN_SHUT', lambda: hv_win(4, 1, '#3f6f68', 0.7)), ('HV_PAIR', lambda: hv_pair(5)), ('HV_JALI', lambda: hv_jali(6)),
     ('HV_ARCADE', lambda: hv_arcade(7)), ('HV_MURAL', lambda: hv_mural(8, '93914049', (0.04, 0.10, 0.97, 0.93))), ('HV_DOOR', lambda: hv_door(9)), ('HV_BLANK', lambda: hv_blank(10)),
     ('MD_WIN', lambda: md_win(12)), ('MD_WIN_B', lambda: md_win(13, '#54706b', 0.65)), ('MD_SLIDE', lambda: md_slide(14)), ('MD_BALC', lambda: md_balc(15)), ('MD_DOOR', lambda: md_door(16)),

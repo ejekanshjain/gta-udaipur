@@ -10,14 +10,30 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t)
 }
 
+const AT = { x: 0, z: 0, dx: 0, dz: 0 }
+const NONE: readonly number[] = []
+
 /**
  * The walkable ground. Meshes, physics, traffic, and people all read heights from here, so they always agree.
  * It cuts lake beds, banks, and flat road shelves into the raw elevation.
  */
 export class Ground {
   private readonly cache = new Map<number, Float32Array>()
+  private readonly profiles = new Map<number, Float32Array>()
+  /** Nodes where a road runs onto a bridge, by 64 m cell. */
+  private readonly bridgeheads = new Map<number, number[]>()
 
-  constructor(private readonly w: World) {}
+  constructor(private readonly w: World) {
+    for (let n = 0; n < w.nodeCount; n++) {
+      const near = w.edgesAt(n)
+      if (!near.some(e => w.deck[e] && w.edgeClass[e] !== ROAD.foot)) continue
+      if (!near.some(e => !w.deck[e] && w.edgeClass[e] < ROAD.foot)) continue
+      const key = Math.floor(w.nodes[n * 2] / 64) * 4096 + Math.floor(w.nodes[n * 2 + 1] / 64)
+      const cell = this.bridgeheads.get(key)
+      if (cell) cell.push(n)
+      else this.bridgeheads.set(key, [n])
+    }
+  }
 
   /** Land height with shores applied, but before roads are levelled. */
   base(x: number, z: number) {
@@ -63,16 +79,69 @@ export class Ground {
     return y
   }
 
+  /** How much approach roads rise or fall near a bridge so that they meet its deck. */
+  private lift(x: number, z: number) {
+    let sum = 0
+    let wt = 0
+    let most = 0
+    const cx = Math.floor(x / 64)
+    const cz = Math.floor(z / 64)
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (const n of this.bridgeheads.get((cx + i) * 4096 + cz + j) ?? NONE) {
+          const nx = this.w.nodes[n * 2]
+          const nz = this.w.nodes[n * 2 + 1]
+          const d = Math.hypot(x - nx, z - nz)
+          const k = 1 - smooth(9, 42, d)
+          if (k <= 0) continue
+          const g = k / (d * d + 0.01)
+          sum += (this.nodeY(n) - this.base(nx, nz)) * g
+          wt += g
+          most = Math.max(most, k)
+        }
+    return wt ? (sum / wt) * most : 0
+  }
+
+  /**
+   * Heights along a road every few metres: the land under it, evened out so that wheels don't feel each bump.
+   * Its ends stay on the shared junction height.
+   */
+  private profile(e: number) {
+    let h = this.profiles.get(e)
+    if (h) return h
+    const { w } = this
+    const len = w.edgeLen[e]
+    const n = Math.max(1, Math.round(len / 5))
+    h = new Float32Array(n + 1)
+    for (let i = 0; i <= n; i++) {
+      w.along(e, (len * i) / n, AT)
+      h[i] = this.base(AT.x, AT.z) + this.lift(AT.x, AT.z)
+    }
+    for (let pass = 0; pass < 10; pass++)
+      for (let i = 1; i < n; i++) h[i] = (h[i - 1] + h[i] * 2 + h[i + 1]) / 4
+    this.profiles.set(e, h)
+    return h
+  }
+
   /** Final height at one grid vertex, with nearby roads levelled across their width. */
   private vertex(x: number, z: number) {
     const { w } = this
     const h = this.base(x, z)
     const segs = w.segmentsNear(x, z)
-    const inland = w.shoreAt(x, z) > 40
+    // Hillsides need a wider bench, or the slope shows through between grid points.
+    const grade =
+      Math.hypot(
+        w.rawHeight(x + 8, z) - w.rawHeight(x - 8, z),
+        w.rawHeight(x, z + 8) - w.rawHeight(x, z - 8)
+      ) / 16
+    const steep = smooth(0.1, 0.28, grade)
     let sum = 0
     let wt = 0
     let most = 0
     let cap = Number.POSITIVE_INFINITY
+    let deckD = 1e9
+    let deckY = 0
+    let roadD = 1e9
     for (let i = 0; i < segs.length; i += 2) {
       const e = segs[i]
       if (w.edgeClass[e] === ROAD.foot) continue
@@ -85,27 +154,35 @@ export class Ground {
         0,
         Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9))
       )
-      const qx = ax + dx * t
-      const qz = az + dz * t
-      const d = Math.hypot(x - qx, z - qz)
+      const d = Math.hypot(x - ax - dx * t, z - az - dz * t)
       const hw = w.edgeWidth[e] / 2
-      if (d > hw + 10) continue
-      const road = this.base(qx, qz)
-      // On steep hillsides the shelf reaches a whole grid cell further, or the slope would poke through the road.
-      const steep = inland ? smooth(0.1, 0.3, Math.abs(h - road) / Math.max(1, d)) * 7 : 0
-      const k = 1 - smooth(hw + 1.5 + steep, hw + 8 + steep * 0.3, d)
+      const inner = hw + 1.5 + steep * 5
+      const k = 1 - smooth(inner, inner + 6.5 + steep * 3, d)
       if (k <= 0) continue
+      const s = w.lengthTo(e, segs[i + 1]) + t * Math.hypot(dx, dz)
       if (w.deck[e]) {
-        if (d < hw + 6)
+        if (d < hw + 6) {
           cap = Math.min(cap, Math.max(this.nodeY(w.edgeA[e]), this.nodeY(w.edgeB[e])) - 0.5)
+          if (d < deckD) {
+            deckD = d
+            deckY = this.roadY(e, 0, 0, s)
+          }
+        }
         continue
       }
-      const g = (k * k) / (d + 1)
-      sum += road * g
+      roadD = Math.min(roadD, d)
+      const q = this.profile(e)
+      const f = (s / Math.max(0.01, w.edgeLen[e])) * (q.length - 1)
+      const j = Math.max(0, Math.min(q.length - 2, Math.floor(f)))
+      const y = q[j] + (q[j + 1] - q[j]) * Math.max(0, Math.min(1, f - j))
+      const g = (k * k) / (d + 0.7) ** 2.5
+      sum += y * g
       wt += g
       if (k > most) most = k
     }
     const out = wt > 0 ? h + (sum / wt - h) * most : h
+    // The first grid points under a deck form its abutment, level with the road that arrives there.
+    if (deckD < 1e9 && roadD < 11) return deckD <= roadD ? deckY - 0.06 : out
     return cap < out && w.shoreAt(x, z) < 6 ? cap : out
   }
 

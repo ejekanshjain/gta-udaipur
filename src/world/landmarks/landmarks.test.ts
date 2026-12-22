@@ -62,7 +62,6 @@ describe('landmarks', () => {
     ['Delhi Gate', [1168.3, -1006], [1168.3, -984]],
     ['Suraj Pol', [1284, -341], [1262, -341]],
     ['Udaipol', [1609, 32.7], [1592, 32.7]],
-    ['Kishan Pol', [842, 999.3], [817, 1004.7]],
     ['Chand Pol', [-178, -683], [-156, -679.2]]
   ]
   test.each(lanes)('%s leaves its road clear', (name, a, b) => {

@@ -80,7 +80,7 @@ function bowls(
       tone,
       k.fine ? 0.04 : 0
     )
-    k.m.cap(ring(x, z, r * 0.92, 20), y + h + r * 0.09, L.PAINT, water)
+    k.m.cap(ring(x, z, r * 0.92, 20), y + h + r * 0.09, L.POOL, water)
     last = h
   }
 }
@@ -207,7 +207,7 @@ export function saheliyon(k: Kit) {
     k.m.cap([rim[i], rim[j], pool[j], pool[i]], y + 0.55, L.MARBLE, marble)
     k.s.prism([rim[i], rim[j], pool[j], pool[i]], y, y + 0.55)
   }
-  k.m.cap(pool, y + 0.3, L.PAINT, hex('#6fa07c'))
+  k.m.cap(pool, y + 0.3, L.POOL, hex('#3a9ea4'))
   k.m.lathe(
     171.5,
     y,
@@ -272,7 +272,7 @@ export function saheliyon(k: Kit) {
   const lz = -3008
   const ly = k.g(lx, lz)
   collar(k, lx, lz, 10, 11.4, ly - 1.5, ly + 0.55, k.fine ? 32 : 14, L.MARBLE, marble)
-  k.m.cap(ring(lx, lz, 10.1, 28), ly + 0.32, L.PAINT, hex('#4c7a58'))
+  k.m.cap(ring(lx, lz, 10.1, 28), ly + 0.32, L.POOL, hex('#4c7a58'))
   k.m.lathe(
     lx,
     ly,
@@ -352,7 +352,7 @@ export function saheliyon(k: Kit) {
   const sz = -2892.5
   const sy = k.g(sx, sz)
   collar(k, sx, sz, 8.4, 9.6, sy - 1.5, sy + 0.5, k.fine ? 28 : 12, L.MARBLE, marble)
-  k.m.cap(ring(sx, sz, 8.5, 24), sy + 0.3, L.PAINT, hex('#7ba884'))
+  k.m.cap(ring(sx, sz, 8.5, 24), sy + 0.3, L.POOL, hex('#4c9c96'))
   bowls(
     k,
     sx,
@@ -439,7 +439,7 @@ export function motiMagri(k: Kit) {
     k.crown(f, 0, f.len, y, 'rail', hex('#e3d3b1'))
   }
   collar(k, x, z, 8.6, 9.4, y, y + 0.45, 28, L.MARBLE, marble)
-  k.m.cap(ring(x, z, 8.6, 28), y + 0.3, L.PAINT, water)
+  k.m.cap(ring(x, z, 8.6, 28), y + 0.3, L.POOL, water)
   const base = (h: number, d: number) => turned(x, z, h, d, 0)
   k.loft(
     base(4.6, 3),
@@ -452,8 +452,8 @@ export function motiMagri(k: Kit) {
       [1, 0.8],
       [1, 1.2]
     ],
-    L.RUBBLE,
-    hex('#cbbd9f')
+    L.MARBLE,
+    hex('#e9e4d8')
   )
   k.loft(
     base(3.2, 1.8),
@@ -468,9 +468,27 @@ export function motiMagri(k: Kit) {
       [1.04, 3.3],
       [1.04, 3.6]
     ],
-    L.ASHLAR,
-    hex('#cdbd9d')
+    L.WHITE,
+    hex('#f7f4ec')
   )
+  // The golden sun of Mewar on the end that faces the visitor.
+  for (const e of [-1, 1]) {
+    const f =
+      e > 0
+        ? new Line(x + 2.98, z - 1.2, x + 2.98, z + 1.2)
+        : new Line(x - 2.98, z + 1.2, x - 2.98, z - 1.2)
+    k.bar(f, 0.35, 2.05, y + 1.9, y + 4.1, 0, 0.07, L.PAINT, hex('#22201e'))
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      k.m.bar(
+        f.at(1.2 + Math.cos(a) * 0.3, y + 3 + Math.sin(a) * 0.3, 0.12),
+        f.at(1.2 + Math.cos(a) * 0.58, y + 3 + Math.sin(a) * 0.58, 0.1),
+        0.05,
+        TONE.brass
+      )
+    }
+    k.bar(f, 0.88, 1.52, y + 2.68, y + 3.32, 0, 0.14, L.PAINT, TONE.brass)
+  }
   k.s.prism(base(4.6, 3), y, y + 1.2)
   k.s.prism(base(3.2, 1.8), y + 1.2, y + 8)
   for (const f of [
@@ -723,7 +741,7 @@ export function nehruPark(k: Kit, w: World) {
     }
   }
   collar(k, -1026, -2197, 12, 13, y, y + 0.5, k.fine ? 32 : 14, L.MARBLE, marble)
-  k.m.cap(ring(-1026, -2197, 12, 28), y + 0.3, L.PAINT, water)
+  k.m.cap(ring(-1026, -2197, 12, 28), y + 0.3, L.POOL, water)
   bowls(
     k,
     -1026,

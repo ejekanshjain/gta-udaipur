@@ -561,7 +561,13 @@ function flank(
     if (len > 5 && floors > 1 && road < 60 && r() < 0.6) advert(m, a, d, len, nx, nz, y, top, r)
   } else {
     const low =
-      b.type >= BUILDING.apartment ? main : r() < 0.5 ? (old ? L.HV_BLANK : L.MD_BLANK) : plain
+      b.type >= BUILDING.apartment || (road < 16 && r() < 0.7)
+        ? main
+        : r() < 0.5
+          ? old
+            ? L.HV_BLANK
+            : L.MD_BLANK
+          : plain
     quad(y, y + fh, 0, 0, 1, low, s.low, 170)
     if (floors > 1) {
       const windows = b.type >= BUILDING.apartment || r() < 0.8
@@ -2120,7 +2126,11 @@ function mosque(c: BuildContext, s: Shape) {
     )
   }
   m.box(x, y + 4.6, z, w + 0.3, 0.5, v * 0.9 + 0.3, dx, dz, L.WHITE, green, 1 / 3, true, true)
-  m.dome(x, y + 5, z, Math.min(w, v) * 0.55, [96, 168, 118], 16)
+  // A white dome on a drum with a green rim, as most mosques here have.
+  const q = Math.min(w, v) * 0.52
+  m.tube(x, y + 5, z, q * 1.04, q * 1.04, 1.1, 16, L.WHITE, white)
+  m.tube(x, y + 6, z, q * 1.12, q * 1.06, 0.3, 16, L.WHITE, green)
+  m.dome(x, y + 6.2, z, q, [244, 246, 240], 16)
   for (const u of [-1, 1]) {
     const mx = x + dx * w * 0.95 * u
     const mz = z + dz * w * 0.95 * u

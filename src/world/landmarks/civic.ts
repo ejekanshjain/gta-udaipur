@@ -382,7 +382,7 @@ export function udaivilas(k: Kit) {
   k.m.cap(
     [f.flat(1.6, -5.6), f.flat(20.4, -5.6), f.flat(20.4, -10.4), f.flat(1.6, -10.4)],
     y + 0.34,
-    L.PAINT,
+    L.POOL,
     hex('#1f6f86')
   )
   const [cx, cz] = f.flat(11, -8)

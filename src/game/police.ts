@@ -164,8 +164,8 @@ export class Police {
     v.siren = true
     v.lights = night > 0.3
     const d = new Driver(this.g, v)
-    d.nerve = Math.min(0.98, 0.7 + this.stars * 0.07)
-    d.pace = 1.6 + this.stars * 0.22
+    d.nerve = Math.min(1, 0.82 + this.stars * 0.05)
+    d.pace = 2.3 + this.stars * 0.3
     const u: Unit = {
       driver: d,
       crew: this.stars >= 3 ? 3 : 2,
@@ -389,7 +389,10 @@ export class Police {
       if (v.mode !== 'rest' && Math.abs(v.speed) < 0.4) v.mode = 'rest'
       const near = Math.min(...u.out.map(k => k.far), 999)
       // The player drove off, so everyone runs back to the jeep.
-      if (time - u.since > 1.5 && ((run > 6 && near > 14) || near > 55)) u.state = 'board'
+      if (time - u.since > 1 && ((run > 5 && near > 7) || near > 45)) {
+        u.state = 'board'
+        u.since = time
+      }
     }
     if (u.state === 'board') {
       let left = 0

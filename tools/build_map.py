@@ -348,11 +348,44 @@ def flatten(mask_pts, level=None, margin=60, line=None):
     return level
 
 
-# Smooth the surface model: buildings and trees otherwise leave bumps in the streets.
-urban = blur((np.isin(lc.arr(), (1, 10, 11))).astype(float), 6)[::2, ::2][:base.shape[0], :base.shape[1]]
+def read_buildings():
+    """Outlines from tools/fetch_buildings.py as (ring, confidence 0..1, height in metres, presence 0..1)."""
+    d = gzip.open(RAW / 'map/buildings.bin.gz').read()
+    n, o = struct.unpack_from('<I', d)[0], 4
+    for _ in range(n):
+        lon, lat, k, conf, high, there = struct.unpack_from('<iiBBBB', d, o)
+        rest = struct.unpack_from(f'<{(k - 1) * 2}h', d, o + 12)
+        o += 12 + (k - 1) * 4
+        ring = [(lon, lat)] + [(lon + rest[i], lat + rest[i + 1]) for i in range(0, len(rest), 2)]
+        yield [xy(a / 1e7, b / 1e7) for a, b in ring], conf / 250, high / 4, there / 250
+
+
+# The radar model sees roofs and treetops, so built-up ground is smoothed. Open hills keep their true shape.
+built = np.zeros((H // 128 + 1, W // 128 + 1))
+for ring_, *_ in read_buildings():
+    i, j = int((ring_[0][1] - Z0) // 128), int((ring_[0][0] - X0) // 128)
+    if 0 <= i < built.shape[0] and 0 <= j < built.shape[1]:
+        built[i, j] += 1
+built = np.kron(blur(built, 0.8), np.ones((4, 4)))[:base.shape[0], :base.shape[1]]
 slope = np.hypot(*np.gradient(blur(base, 3), HSTEP))
+smooth = blur(base, 3.2)
 soft = np.clip(1.25 - slope / 0.16, 0, 1)
-base = base * (1 - soft) + blur(base, 3.2) * soft
+gentle = base * (1 - soft) + smooth * soft
+town = np.clip((built - 6) / 24, 0, 1)
+hills = blur(base, 0.6)
+hills = hills * (1 - town) + smooth * town
+# The game reads this grid through a smoothing spline. Overshoot by what the spline will take away.
+for _ in range(2):
+    pad_ = np.pad(hills, 1, mode='edge')
+    seen = (pad_[:-2, 1:-1] + 4 * pad_[1:-1, 1:-1] + pad_[2:, 1:-1]) / 6
+    pad_ = np.pad(seen, 1, mode='edge')
+    seen = (pad_[1:-1, :-2] + 4 * pad_[1:-1, 1:-1] + pad_[1:-1, 2:]) / 6
+    hills = hills + (hills - seen) * 0.8
+# The walled city keeps the levels that its gates and palaces were built on.
+gx_, gz_ = X0 + np.arange(base.shape[1]) * HSTEP, Z0 + np.arange(base.shape[0]) * HSTEP
+away = np.maximum(np.maximum(-420 - gx_, gx_ - 1700)[None, :], np.maximum(-1260 - gz_, gz_ - 1130)[:, None])
+k = np.clip(away / 260, 0, 1)
+base = gentle * (1 - k) + hills * k
 field = [p for g in aprons for p in g] + list(rw)
 alevel = None
 ax0, ax1 = min(p[0] for p in rw) - 120, max(p[0] for p in rw) + 120
@@ -368,18 +401,6 @@ alevel = flatten(pad)
 print('airport level', alevel)
 
 # ---------------------------------------------------------------- buildings
-def read_buildings():
-    """Outlines from tools/fetch_buildings.py as (ring, confidence 0..1, height in metres, presence 0..1)."""
-    d = gzip.open(RAW / 'map/buildings.bin.gz').read()
-    n, o = struct.unpack_from('<I', d)[0], 4
-    for _ in range(n):
-        lon, lat, k, conf, high, there = struct.unpack_from('<iiBBBB', d, o)
-        rest = struct.unpack_from(f'<{(k - 1) * 2}h', d, o + 12)
-        o += 12 + (k - 1) * 4
-        ring = [(lon, lat)] + [(lon + rest[i], lat + rest[i + 1]) for i in range(0, len(rest), 2)]
-        yield [xy(a / 1e7, b / 1e7) for a, b in ring], conf / 250, high / 4, there / 250
-
-
 def seg_dist(p, a, b):
     dx, dz = b[0] - a[0], b[1] - a[1]
     L = dx * dx + dz * dz

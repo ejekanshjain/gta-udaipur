@@ -254,7 +254,7 @@ export class World {
           if (this.shoreAt(x, z) < 0.5 || this.coverAt(x, z) === COVER.river) this.deck[i] = 1
         }
       }
-      const pad = this.edgeWidth[i] / 2 + 10
+      const pad = this.edgeWidth[i] / 2 + 17
       const x1 = Math.floor((Math.max(ax, bx) + pad) / SEG_CELL)
       const z1 = Math.floor((Math.max(az, bz) + pad) / SEG_CELL)
       for (let cx = Math.floor((Math.min(ax, bx) - pad) / SEG_CELL); cx <= x1; cx++)
@@ -339,7 +339,8 @@ export class World {
     return hit
   }
 
-  private lengthTo(edge: number, point: number) {
+  /** Metres from node A to one of an edge's points. */
+  lengthTo(edge: number, point: number) {
     let s = 0
     for (let p = this.edgeStart[edge]; p < point; p++)
       s += Math.hypot(

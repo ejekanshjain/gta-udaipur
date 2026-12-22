@@ -616,7 +616,7 @@ function shivNiwas(k: Kit) {
     L.MARBLE,
     TONE.marble
   )
-  k.m.cap(ring(cx, cz + 2, 8, 20), yard + 0.2, L.PAINT, hex('#3f9fb0'))
+  k.m.cap(ring(cx, cz + 2, 8, 20), yard + 0.2, L.POOL, hex('#3f9fb0'))
   k.s.prism(ring(cx, cz + 2, 8.6, 20), yard, yard + 0.3)
   for (const x of [cx - r - 12, cx + r]) {
     const p = rect(x, 208, x + 12, cz)
@@ -787,7 +787,7 @@ export function fountain(k: Kit, x: number, z: number, r: number, tone: Rgb = TO
     L.MARBLE,
     tone
   )
-  k.m.cap(ring(x, z, r - 0.2, 20), y + 0.32, L.PAINT, hex('#5aa3a6'))
+  k.m.cap(ring(x, z, r - 0.2, 20), y + 0.32, L.POOL, hex('#5aa3a6'))
   k.m.lathe(
     x,
     y,

@@ -550,7 +550,16 @@ export class Tiler {
         look[2] += rock
         look[0] *= 1 - steep * 0.75
         look[1] *= 1 - steep * 0.75
-        m.ground(x, y, z, nx / l, (2 * e) / l, nz / l, [r * v, gr * v, b * v], look)
+        m.ground(
+          x,
+          y,
+          z,
+          nx / l,
+          (2 * e) / l,
+          nz / l,
+          [Math.min(255, r * v), Math.min(255, gr * v), Math.min(255, b * v)],
+          look
+        )
       }
     const row = n + 1
     for (let j = 0; j < n; j++)
