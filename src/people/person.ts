@@ -7,7 +7,7 @@ import { Footwork } from './footwork'
 import type { Look, LookId } from './look'
 import { type Blow, Ragdoll } from './ragdoll'
 import { qaxis, qbetween, qmul, qrot, type Rest, Rig } from './rig'
-import { Rise } from './rise'
+import { mix, Rise } from './rise'
 import { type Seat, SIDE_SADDLE, seatPose } from './seats'
 import { BONE, FACE, FACE_AT, NB, PANELS, panelAngle, SLOTS } from './skeleton'
 import { Stagger, type Zone } from './stagger'
@@ -239,6 +239,8 @@ export class Person {
   private doll: Ragdoll | null = null
   private readonly rise = new Rise()
   private readonly reeling = new Stagger()
+  /** The pose when the last blow landed, so a second blow does not snap the body upright first. */
+  private readonly struck = { local: new Float32Array(NB * 4), hips: [0, 0, 0] }
   private readonly footwork = new Footwork()
   /** How far the body has settled into its fighting stance. */
   private guarding = 0
@@ -443,6 +445,8 @@ export class Person {
   ) {
     if (this.doll || this.isChild || this.seat) return 0
     this.stop(undefined, 0.09)
+    this.struck.local.set(this.rig.local)
+    for (let k = 0; k < 3; k++) this.struck.hips[k] = this.rig.hips[k]
     this.flinch.fill(0)
     this.blinkAt = 0
     this.pain = 0.5 + 0.5 * power
@@ -1282,6 +1286,8 @@ export class Person {
     const { rig, reeling, host } = this
     host.clips.sample(host.clips.list.guard, 0, rig.local, rig.hips, reeling.arms, true, 1)
     reeling.apply(rig, reeling.x * e[0] + reeling.z * e[2], reeling.x * e[8] + reeling.z * e[10])
+    const old = 1 - ease(clamp(reeling.time / 0.11, 0, 1))
+    if (old > 0) mix(rig, this.struck.local, this.struck.hips, old)
     // Turn from the old heading over the first moments.
     const d = this.struckYaw - Math.atan2(e[8], e[10])
     const yaw =
