@@ -852,7 +852,7 @@ export const LOOKS = [
       }
     },
     wear: [
-      ['mala', { drop: 0.28, bead: 0.008 }],
+      ['mala', { drop: 0.28, bead: 0.008, n: 56, front: true }],
       ['turban', { wraps: 7, bulk: 0.018, twist: 1.5 }],
       [
         'sash',

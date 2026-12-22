@@ -24,14 +24,14 @@ interface Shape {
 const SHAPES: Record<Seat | typeof SIDE_SADDLE, Shape> = {
   car: {
     hips: [0.1, 0],
-    foot: [0.13, -0.24, 0.72],
+    foot: [0.13, -0.16, 0.7],
     knee: [0.12, 1, 0.3],
     lean: -0.22,
     hand: [0.2, 0.3, 0.42]
   },
   passenger: {
     hips: [0.1, 0],
-    foot: [0.12, -0.27, 0.62],
+    foot: [0.12, -0.19, 0.61],
     knee: [0.08, 1, 0.3],
     lean: -0.2,
     hand: [0.13, 0.16, 0.36]

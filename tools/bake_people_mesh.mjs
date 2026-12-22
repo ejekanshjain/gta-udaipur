@@ -1293,10 +1293,12 @@ const WEAR = {
   },
 
   /** String of beads around the neck, or a necklace. */
-  mala(w, { drop = 0.2, bead: r = 0.0065, n = 40, wide = 1 }) {
+  mala(w, { drop = 0.2, bead: r = 0.0065, n = 40, wide = 1, front = false }) {
     const neck = w.joint('Neck', false)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
+      // Beads behind the neck hide under a shawl.
+      if (front && Math.cos(a) > -0.1) continue
       const y = neck[1] + 0.0 - drop * (0.5 - 0.5 * Math.cos(a)) ** 1.1
       const back = Math.cos(a) > 0
       const px = Math.sin(a) * (back ? 0.07 : 0.085) * wide
@@ -1638,9 +1640,7 @@ function compose(w, look) {
         joint &&
         /head/.test(kind) &&
         vs.every(
-          v =>
-            p(head, v)[1] < joint + 0.012 &&
-            (head.uv[v * 2 + 1] < 0.76 || Math.abs(head.uv[v * 2] - 0.5) < 0.12)
+          v => p(head, v)[1] < joint + 0.012 && (head.uv[v * 2 + 1] < 0.76 || p(head, v)[2] > -0.02)
         )
       )
         return false
@@ -1722,48 +1722,6 @@ function openness(pos, nrm, tri) {
     ao[v] = s / dirs.length
   }
   return ao
-}
-
-/** Caps small holes in the chest, which some avatars hide under straps that we leave out. */
-function mend(w) {
-  const { pos, uv, tri } = w.b
-  const spot = v => [0, 1, 2].map(k => Math.round(pos[v * 3 + k] * 4000)).join()
-  const next = new Map()
-  const seen = new Set()
-  for (let t = 0; t < tri.length; t += 3)
-    for (let k = 0; k < 3; k++) seen.add(`${spot(tri[t + k])}|${spot(tri[t + ((k + 1) % 3)])}`)
-  for (let t = 0; t < tri.length; t += 3)
-    for (let k = 0; k < 3; k++) {
-      const [a, b] = [tri[t + k], tri[t + ((k + 1) % 3)]]
-      if (pos[a * 3 + 1] > 1.1 && pos[a * 3 + 1] < 1.5 && !seen.has(`${spot(b)}|${spot(a)}`))
-        next.set(spot(b), [spot(a), b])
-    }
-  for (const first of [...next.keys()]) {
-    const loop = []
-    let at = first
-    while (next.has(at) && loop.length < 7) {
-      const [to, v] = next.get(at)
-      loop.push(v)
-      at = to
-      if (at === first) break
-    }
-    if (at !== first || loop.length < 3 || loop.length > 6) continue
-    for (const v of loop) next.delete(spot(v))
-    // Points on both sides of a texture seam would smear the patch, so it takes one point's colour.
-    const [si, sw] = [
-      w.b.si.slice(loop[0] * 4, loop[0] * 4 + 4),
-      w.b.sw.slice(loop[0] * 4, loop[0] * 4 + 4)
-    ]
-    const ids = loop.map(v => {
-      const id = pos.length / 3
-      pos.push(...pos.slice(v * 3, v * 3 + 3))
-      uv.push(uv[loop[0] * 2], uv[loop[0] * 2 + 1])
-      w.b.si.push(...si)
-      w.b.sw.push(...sw)
-      return id
-    })
-    for (let i = 1; i < ids.length - 1; i++) tri.push(ids[0], ids[i], ids[i + 1])
-  }
 }
 
 /**
@@ -1914,7 +1872,6 @@ function cards(w) {
 function build(look) {
   const w = new Wearer(look)
   compose(w, look)
-  mend(w)
   if (look.sculpt) sculpt(w, look)
   if (look.bun !== undefined) {
     // Close the skull where the bun was, or where a smaller one no longer covers it. The patch borrows a dark spot of the head texture, so hair grows on it too.

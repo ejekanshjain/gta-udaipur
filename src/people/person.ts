@@ -69,24 +69,24 @@ const [JAW, WIDE, SMILE, UPPER_LIP, LOWER_LIP, BROW_IN, BROW_OUT, PINCH, CHEEK, 
 const MOODS: Record<Mood, Float32Array> = {
   neutral: mien({ lid: 0.08 }),
   happy: mien({
-    wide: 3,
-    smile: 3.4,
-    upper: 0.6,
-    cheek: 2.6,
-    browOut: 1.2,
-    browIn: 0.6,
+    wide: 3.8,
+    smile: 4.4,
+    upper: 0.7,
+    cheek: 3.2,
+    browOut: 1.3,
+    browIn: 0.7,
     lid: 0.16,
-    squint: 0.5
+    squint: 0.55
   }),
   angry: mien({
     wide: -0.6,
-    smile: -1.8,
-    upper: 0.7,
-    browIn: -3.6,
-    browOut: 0.8,
-    pinch: 1.8,
-    lid: 0.24,
-    squint: 0.45,
+    smile: -2.2,
+    upper: 0.8,
+    browIn: -4.6,
+    browOut: 1,
+    pinch: 2.2,
+    lid: 0.26,
+    squint: 0.5,
     cheek: 0.8
   }),
   worried: mien({
@@ -103,9 +103,9 @@ const MOODS: Record<Mood, Float32Array> = {
 
 /** Mouth shapes of speech: open, spread, rounded, closed, and teeth on the lip. */
 const VISEMES = [
-  mien({ jaw: 0.17, wide: 0.4, upper: 1, lower: 1.2 }),
-  mien({ jaw: 0.09, wide: 2.4, upper: 1, lower: 1 }),
-  mien({ jaw: 0.12, wide: -2.8, upper: 0.4, lower: 0.8 }),
+  mien({ jaw: 0.13, wide: 0.4, upper: 1, lower: 1.2 }),
+  mien({ jaw: 0.075, wide: 2.4, upper: 1, lower: 1 }),
+  mien({ jaw: 0.1, wide: -2.8, upper: 0.4, lower: 0.8 }),
   mien({ jaw: 0.05, wide: -3.6, upper: 0.9, lower: 0.4 }),
   mien({ jaw: -0.01, wide: -0.2, upper: -0.7, lower: -0.7 }),
   mien({ jaw: 0.02, wide: 0.6, upper: 0.7, lower: -1.1 })
@@ -124,6 +124,8 @@ const PAIRS = [
 
 /** Closer than this, heads get rounder and hair gets soft edges. */
 const LOD_CLOSE = 5.5
+/** How far a planted foot may stay behind or ahead of its clip, in metres. */
+const REACH = 0.16
 const LOD_NEAR = 11
 const LOD_FAR = 34
 
@@ -223,6 +225,11 @@ export class Person {
   private readonly lastAt = new THREE.Vector3()
   private readonly drift = [0, 0]
   private readonly plant = [0, 0, 0]
+  /** For each foot: whether it bears weight, where it landed, its offset from the clip, and its tilt on a slope. */
+  private readonly steps = [
+    { down: false, x: 0, z: 0, dx: 0, dz: 0, tilt: 0 },
+    { down: false, x: 0, z: 0, dx: 0, dz: 0, tilt: 0 }
+  ]
 
   /** Time waiting to be animated, and the frame slot for far people. */
   owed = 0
@@ -944,7 +951,7 @@ export class Person {
     const near = this.distance < 14
     for (let i = 0; i < FACE.length; i++) m.copyWithin((FACE_AT + i) * 16, head, head + 16)
     if (!near) return
-    const { rig, scale, mien, eyes } = this
+    const { rig, mien, eyes } = this
     const jaw = BONE.MJaw * 16
     m.copyWithin(LIPS.low * 16, jaw, jaw + 16)
     for (const c of PAIRS[0])
@@ -969,21 +976,39 @@ export class Person {
       const h = BONE.Head * 3
       for (let k = 0; k < 3; k++) V[k] = e[k] - rig.rest.pos[h + k]
       qrot(V, 0, Q, 0, V, 0)
-      const [px, py, pz] = [V[0] + rig.pos[h], V[1] + rig.pos[h + 1], V[2] + rig.pos[h + 2]]
-      const k = scale / STEPS
-      const turn = (slot: number, pitch: number, yaw: number) => {
-        qaxis(Q2, 0, 1, 0, yaw)
-        qaxis(TILT, 1, 0, 0, pitch)
-        qmul(Q2, 0, Q2, 0, TILT, 0)
-        qmul(Q2, 0, Q, 0, Q2, 0)
-        put(m, slot, Q2[0], Q2[1], Q2[2], Q2[3], e[0], e[1], e[2], px, py, pz, scale, k)
-      }
+      for (let k = 0; k < 3; k++) V[k] += rig.pos[h + k]
       const blink = clamp(1 - Math.abs(this.blinkAt + 0.08) / 0.085, 0, 1)
       const shut = clamp(mien[LID] + blink - eyes[1] * 0.7, -0.15, 1)
-      turn(i ? BONE.REye : BONE.LEye, -eyes[1], eyes[0])
-      turn(i ? BONE.REyeBlinkTop : BONE.LEyeBlinkTop, shut * 0.62, eyes[0] * 0.06)
-      turn(LIDS[i], -(mien[SQUINT] * 0.16 + blink * 0.1) - eyes[1] * 0.25, 0)
+      this.roll(i ? BONE.REye : BONE.LEye, e, -eyes[1], eyes[0])
+      this.roll(i ? BONE.REyeBlinkTop : BONE.LEyeBlinkTop, e, shut * 0.62, eyes[0] * 0.06)
+      this.roll(LIDS[i], e, -(mien[SQUINT] * 0.16 + blink * 0.1) - eyes[1] * 0.25, 0)
     }
+  }
+
+  /** Turns an eye or a lid about the middle of the eyeball. Q holds the head's turn and V the eyeball's place. */
+  private roll(slot: number, e: number[], pitch: number, yaw: number) {
+    const { scale } = this
+    qaxis(Q2, 0, 1, 0, yaw)
+    qaxis(TILT, 1, 0, 0, pitch)
+    qmul(Q2, 0, Q2, 0, TILT, 0)
+    qmul(Q2, 0, Q, 0, Q2, 0)
+    const m = this.bones.boneMatrices as Float32Array
+    put(
+      m,
+      slot,
+      Q2[0],
+      Q2[1],
+      Q2[2],
+      Q2[3],
+      e[0],
+      e[1],
+      e[2],
+      V[0],
+      V[1],
+      V[2],
+      scale,
+      scale / STEPS
+    )
   }
 
   /** Moves one face slot by millimetres in the head's own frame. */
@@ -996,7 +1021,10 @@ export class Person {
       m[o + 12 + i] += (m[h + i] * x + m[h + 4 + i] * y + m[h + 8 + i] * z) * k
   }
 
-  /** Plants the feet on slopes and steps. */
+  /**
+   * Plants the feet. A foot that touches the ground stays where it landed until it lifts, so steps do not slide.
+   * Both feet follow the ground under them, and the hips drop to reach the lower one.
+   */
   private stand(dt: number) {
     const { ground } = this.host
     if (!ground) return
@@ -1004,37 +1032,94 @@ export class Person {
       if (
         !t.upper &&
         (t.action === 'jump' || t.action === 'fall' || t.action === 'swim' || t.action === 'roll')
-      )
+      ) {
+        this.steps[0].down = this.steps[1].down = false
         return
-    const { rig, plant, scale } = this
+      }
+    const { rig, plant, scale, steps } = this
+    const { pos, rest } = rig
     const e = this.root.matrixWorld.elements
+    // Kicks and lunges move their own feet.
+    let own = 0
+    for (const t of this.tracks)
+      if (!t.upper && ACTIONS[t.action].contact) own = Math.max(own, t.weight)
     let low = 0
     for (let i = 0; i < 2; i++) {
-      const f = (i ? BONE.R_Foot : BONE.L_Foot) * 3
-      const x = rig.pos[f] * scale
-      const z = (rig.pos[f + 2] + 0.05) * scale
-      const d =
-        clamp(
-          ground(e[12] + x * e[0] + z * e[8], e[14] + x * e[2] + z * e[10]) - e[13],
-          -0.35,
-          0.35
-        ) / scale
-      plant[i] += (d - plant[i]) * Math.min(1, dt * 14)
+      const s = steps[i]
+      const toe = (i ? BONE.R_Toe0 : BONE.L_Toe0) * 3
+      const foot = (i ? BONE.R_Foot : BONE.L_Foot) * 3
+      const x = pos[toe] * scale
+      const z = pos[toe + 2] * scale
+      const wx = e[12] + x * e[0] + z * e[8]
+      const wz = e[14] + x * e[2] + z * e[10]
+      const rise = pos[toe + 1] - rest.pos[toe + 1]
+      const touch = rise < (s.down ? 0.045 : 0.022) && own < 0.3
+      if (touch && !s.down) {
+        s.x = wx - s.dx
+        s.z = wz - s.dz
+      }
+      s.down = touch
+      if (touch) {
+        s.dx = s.x - wx
+        s.dz = s.z - wz
+        // A foot that falls too far behind has to let go, as when the body turns on the spot.
+        const d = Math.hypot(s.dx, s.dz)
+        if (d > REACH) {
+          s.x -= s.dx * (1 - REACH / d)
+          s.z -= s.dz * (1 - REACH / d)
+          s.dx *= REACH / d
+          s.dz *= REACH / d
+        }
+      } else {
+        const k = Math.exp(-dt * 16)
+        s.dx *= k
+        s.dz *= k
+      }
+      const tx = wx + s.dx
+      const tz = wz + s.dz
+      const front = ground(tx, tz)
+      const hx = e[12] + pos[foot] * scale * e[0] + pos[foot + 2] * scale * e[8] + s.dx
+      const hz = e[14] + pos[foot] * scale * e[2] + pos[foot + 2] * scale * e[10] + s.dz
+      const heel = ground(hx, hz)
+      // Over a step the sole rests on the higher edge. On a slope it tilts to match.
+      const tilt = Math.abs(front - heel) < 0.09 ? clamp((front - heel) / 0.15, -0.45, 0.45) : 0
+      let level = Math.abs(tilt) > 0.02 ? heel : Math.max(front, heel - 0.1)
+      // A swinging foot rises early enough to clear the edge of the next step.
+      if (!touch && this.speed > 0.3)
+        level = Math.max(level, ground(tx + e[8] * 0.16, tz + e[10] * 0.16) - 0.02)
+      const want = clamp(level - e[13], -0.4, 0.4) / scale
+      plant[i] += (want - plant[i]) * Math.min(1, dt * (touch ? 22 : 13))
+      s.tilt += (tilt * clamp(1 - rise * 9, 0, 1) - s.tilt) * Math.min(1, dt * 14)
       low = Math.min(low, plant[i])
     }
     plant[2] += (low - plant[2]) * Math.min(1, dt * 12)
-    if (Math.abs(plant[0]) + Math.abs(plant[1]) < 0.006) return
+    if (own > 0.9) return
     rig.hips[1] += plant[2]
-    const { pos } = rig
     for (let b = 0; b < NB; b++) pos[b * 3 + 1] += plant[2]
     for (let i = 0; i < 2; i++) {
+      const s = steps[i]
       const top = i ? BONE.R_Thigh : BONE.L_Thigh
       const f = (top + 2) * 3
       const o = (top + 2) * 4
+      // World offset back into root space.
+      const dx = (s.dx * e[0] + s.dz * e[2]) / scale
+      const dz = (s.dx * e[8] + s.dz * e[10]) / scale
+      const dy = plant[i] - plant[2]
+      if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) + Math.abs(s.tilt) < 0.004) continue
       const q = FOOT
       for (let k = 0; k < 4; k++) q[k] = rig.rot[o + k]
-      rig.reach(top, pos[f], pos[f + 1] + plant[i] - plant[2], pos[f + 2], i ? -0.12 : 0.12, 0, 1)
-      for (let k = 0; k < 4; k++) rig.rot[o + k] = q[k]
+      const w = 1 - own
+      rig.reach(
+        top,
+        pos[f] + dx * w,
+        pos[f + 1] + dy * w,
+        pos[f + 2] + dz * w,
+        i ? -0.12 : 0.12,
+        0,
+        1
+      )
+      qaxis(Q2, 1, 0, 0, -s.tilt * w)
+      qmul(rig.rot, o, Q2, 0, q, 0)
       rig.relocal(top + 2)
       rig.fk(top + 2, top + 4)
     }

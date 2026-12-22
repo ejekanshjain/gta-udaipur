@@ -47,13 +47,15 @@ interface ActionInfo {
   violent?: boolean
   /** Keeps the last frame until stopped. */
   holds?: boolean
+  /** Seconds from the start until a blow meets its target. */
+  contact?: number
 }
 
 export const ACTIONS: Record<Action, ActionInfo> = {
-  punchL: { clips: ['punchL'], rate: 1.25, fade: 0.08, violent: true },
-  punchR: { clips: ['punchR'], rate: 1.3, fade: 0.08, violent: true },
-  kick: { clips: ['kick'], fade: 0.1, violent: true },
-  swing: { clips: ['swing'], rate: 1.35, fade: 0.1, violent: true },
+  punchL: { clips: ['punchL'], fade: 0.05, contact: 0.17, violent: true },
+  punchR: { clips: ['punchR'], fade: 0.05, contact: 0.18, violent: true },
+  kick: { clips: ['kick'], fade: 0.06, contact: 0.22, violent: true },
+  swing: { clips: ['swing'], fade: 0.06, contact: 0.21, violent: true },
   aim: { clips: ['aim'], loop: true, fade: 0.14, violent: true },
   shoot: { clips: ['shoot'], rate: 1.6, fade: 0.03, violent: true },
   reload: { clips: ['reload'], fade: 0.15, violent: true },

@@ -238,9 +238,6 @@ put('photo', thin(m('take_picture'), 2), { loop: false })
 put('knock', thin(m('knock_door'), 2), { loop: false })
 
 const once = { loop: false }
-put('punchL', cut(u('Punch_Jab'), 0, 0.87), once)
-put('punchR', cut(u('Punch_Cross'), 0, 1), once)
-put('swing', u('Sword_Attack'), once)
 put('aim', hold(u('Pistol_Aim_Neutral'), 0, 2))
 put('shoot', u('Pistol_Shoot'), once)
 put('reload', u('Pistol_Reload'), once)
@@ -268,30 +265,149 @@ put('jump', grounded(cut(u('Jump_Start'), 0.35, 1.33)), once)
 put('fall', thin(grounded(u('Jump_Loop')), 2))
 put('land', grounded(cut(u('Jump_Land'), 0, 0.9)), once)
 
-const guard = hold(u('Punch_Jab'), 0, 28, 30)
+/** The boxing stance that every blow starts from and returns to. */
+const guard = seconds => hold(u('Punch_Jab'), 0, Math.round(seconds * 30) + 1, 30)
+/** Turns a bone about the upright axis. Positive turns to the wearer's left. */
+const twist = (r, b, a) => r.turn(b, [0, Math.sin(a / 2), 0, Math.cos(a / 2)], 1, NB)
+
+/**
+ * Builds a blow from keyed poses. Each key holds the time in seconds, then hips forward, hips down, hip turn, chest turn,
+ * lean, right hand x y z, left hand x y z, and the right foot x y z. Hands are relative to the neck of the stance and feet to the ground.
+ * The big hip and shoulder turns make a blow readable from behind.
+ */
+function blow(seconds, rows, { stick = null, foot = false } = {}) {
+  return author(guard(seconds), 'm', (g, t) => {
+    const neck = g.pos.slice(BONE.Neck * 3, BONE.Neck * 3 + 3)
+    const [fwd, down, hips, chest, lean, rx, ry, rz, lx, ly, lz, fx, fy, fz] = keys(
+      rows,
+      t * seconds
+    )
+    const feet = ['L', 'R'].map(s => [
+      ...g.pos.slice(BONE[`${s}_Foot`] * 3, BONE[`${s}_Foot`] * 3 + 3)
+    ])
+    const turn = ['L', 'R'].map(s => [
+      ...g.rot.slice(BONE[`${s}_Foot`] * 4, BONE[`${s}_Foot`] * 4 + 4)
+    ])
+    g.hips[2] += fwd
+    g.hips[1] -= down
+    g.fk()
+    twist(g, BONE.Pelvis, hips)
+    pitch(g, BONE.Spine, lean * 0.6)
+    twist(g, BONE.Spine1, chest * 0.5)
+    twist(g, BONE.Spine2, chest * 0.5)
+    pitch(g, BONE.Spine1, lean * 0.4)
+    // The eyes stay on the target.
+    pitch(g, BONE.Neck, -lean * 0.75)
+    twist(g, BONE.Neck, -(hips + chest) * 0.5)
+    twist(g, BONE.Head, -(hips + chest) * 0.4)
+    ;['L', 'R'].forEach((s, i) => {
+      const at = foot && s === 'R' ? [fx, fy, fz] : feet[i]
+      g.reach(BONE[`${s}_Thigh`], ...at, i ? -0.15 : 0.15, 0.1, 1)
+      if (foot && s === 'R') return
+      const f = BONE[`${s}_Foot`]
+      for (let k = 0; k < 4; k++) g.rot[f * 4 + k] = turn[i][k]
+      g.relocal(f)
+      g.fk(f, f + 2)
+    })
+    g.reach(BONE.R_UpperArm, rx, neck[1] + ry, neck[2] + rz, -0.4, -1, -0.15)
+    g.reach(BONE.L_UpperArm, lx, neck[1] + ly, neck[2] + lz, 0.4, -1, -0.15)
+    if (stick) {
+      const [dx, dy, dz] = keys(stick, t * seconds)
+      g.aimHand('R', [dx, dy, dz], [1, 0.1, 0.1])
+    } else {
+      // Fists stay in line with the forearm and turn over as they land.
+      for (const [s, x] of [
+        ['R', 1],
+        ['L', -1]
+      ]) {
+        const [e, h] = [BONE[`${s}_Forearm`] * 3, BONE[`${s}_Hand`] * 3]
+        const d = [0, 1, 2].map(k => (g.pos[h + k] - g.pos[e + k]) * 4)
+        const out = Math.min(1, Math.max(0, d[2]))
+        g.aimHand(s, [d[0], d[1], d[2] + 0.3], [x * (1.1 - out), -out, 0])
+      }
+    }
+    for (const s of ['L', 'R']) fist(g, s)
+  })
+}
+
+/** Closes a hand into a fist. */
+function fist(g, s) {
+  const h = BONE[`${s}_Hand`]
+  for (let f = 0; f < 5; f++)
+    for (let j = 0; j < 2; j++) {
+      const b = h + 1 + f * 2 + j
+      const a = f ? 1.25 : 0.45
+      qmul(g.local, b * 4, rest.m.local, b * 4, [0, 0, Math.sin(a / 2), Math.cos(a / 2)], 0)
+    }
+  g.fk(h + 1, h + 11)
+}
+
+const R0 = [-0.12, -0.12, 0.3]
+const L0 = [0.12, -0.08, 0.36]
+const F0 = [0, 0, 0]
+put(
+  'punchL',
+  blow(0.52, [
+    [0, 0, 0.02, 0, 0, 0.05, ...R0, ...L0, ...F0],
+    [0.07, -0.05, 0.05, 0.25, 0.45, 0.02, ...R0, 0.24, -0.12, 0.08, ...F0],
+    [0.17, 0.14, 0.06, -0.35, -0.75, 0.2, -0.14, -0.1, 0.24, 0.02, -0.04, 0.98, ...F0],
+    [0.25, 0.14, 0.06, -0.35, -0.75, 0.2, -0.14, -0.1, 0.24, 0, -0.05, 0.96, ...F0],
+    [0.52, 0, 0.02, 0, 0, 0.05, ...R0, ...L0, ...F0]
+  ]),
+  once
+)
+put(
+  'punchR',
+  blow(0.6, [
+    [0, 0, 0.02, 0, 0, 0.05, ...R0, ...L0, ...F0],
+    [0.08, -0.07, 0.06, -0.35, -0.7, 0, -0.34, -0.16, -0.02, ...L0, ...F0],
+    [0.18, 0.2, 0.09, 0.5, 0.95, 0.28, 0.02, -0.06, 1.04, 0.2, -0.2, 0.16, ...F0],
+    [0.27, 0.2, 0.09, 0.55, 1, 0.3, 0.07, -0.09, 1.02, 0.22, -0.22, 0.14, ...F0],
+    [0.6, 0, 0.02, 0, 0, 0.05, ...R0, ...L0, ...F0]
+  ]),
+  once
+)
 put(
   'kick',
-  author(guard, 'm', (g, t) => {
-    const [y, z, lean] = keys(
-      [
-        [0, 0.1, -0.12, 0],
-        [0.32, 0.62, 0.12, -0.1],
-        [0.5, 0.98, 0.86, -0.42],
-        [0.6, 0.94, 0.8, -0.4],
-        [0.78, 0.55, 0.15, -0.12],
-        [1, 0.1, -0.12, 0]
-      ],
-      t
-    )
-    const foot = [0, 1, 2].map(k => g.pos[BONE.L_Foot * 3 + k])
-    g.hips[2] += -lean * 0.12
-    g.fk()
-    pitch(g, BONE.Pelvis, lean * 0.6)
-    pitch(g, BONE.Spine, lean * 0.3)
-    pitch(g, BONE.Neck, -lean * 0.7)
-    g.reach(BONE.L_Thigh, ...foot, 0.1, 0, 1)
-    g.reach(BONE.R_Thigh, -0.07, y, z, -0.15, 0.3, 1)
-  }),
+  blow(
+    0.78,
+    [
+      [0, 0, 0.02, 0, 0, 0.05, ...R0, ...L0, -0.12, 0.1, -0.14],
+      [0.1, -0.02, 0.05, -0.15, -0.2, -0.05, -0.2, -0.2, 0.24, 0.22, -0.1, 0.3, -0.1, 0.62, 0.2],
+      [0.22, 0.16, 0, 0.2, 0.25, -0.5, -0.42, -0.3, 0.02, 0.4, -0.12, 0.2, -0.06, 1.02, 0.92],
+      [0.32, 0.16, 0, 0.2, 0.25, -0.48, -0.44, -0.32, 0, 0.4, -0.14, 0.2, -0.06, 0.98, 0.9],
+      [0.5, 0.05, 0.05, 0, 0, -0.1, -0.24, -0.2, 0.2, 0.24, -0.12, 0.28, -0.1, 0.5, 0.18],
+      [0.78, 0, 0.02, 0, 0, 0.05, ...R0, ...L0, -0.12, 0.1, -0.14]
+    ],
+    { foot: true }
+  ),
+  once
+)
+// Overhead and across with a stick: up behind the head, down on the shoulder, through to the left hip.
+put(
+  'swing',
+  blow(
+    0.8,
+    [
+      [0, 0, 0.02, 0, 0, 0.05, -0.26, -0.3, 0.26, ...L0, ...F0],
+      [0.11, -0.08, 0, -0.35, -0.6, -0.2, -0.3, 0.24, -0.08, 0.26, 0.02, 0.4, ...F0],
+      [0.21, 0.16, 0.08, 0.3, 0.55, 0.3, -0.06, -0.02, 0.86, 0.32, -0.3, 0.1, ...F0],
+      [0.31, 0.2, 0.14, 0.55, 0.95, 0.45, 0.24, -0.42, 0.42, 0.36, -0.36, -0.04, ...F0],
+      [0.46, 0.17, 0.12, 0.5, 0.9, 0.38, 0.26, -0.44, 0.34, 0.34, -0.34, 0, ...F0],
+      [0.8, 0, 0.02, 0, 0, 0.05, -0.26, -0.3, 0.26, ...L0, ...F0]
+    ],
+    {
+      stick: [
+        [0, 0.1, 0.5, 0.85],
+        [0.11, 0.1, 0.5, -0.85],
+        [0.16, 0, 0.98, 0.2],
+        [0.21, 0.05, 0.16, 1],
+        [0.31, 0.62, -0.62, 0.5],
+        [0.46, 0.66, -0.6, 0.45],
+        [0.8, 0.1, 0.5, 0.85]
+      ]
+    }
+  ),
   once
 )
 for (const s of ['m', 'f']) {

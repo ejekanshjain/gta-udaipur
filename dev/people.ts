@@ -1,6 +1,6 @@
 /**
  * Test gallery for src/people. Query parameters:
- * view=gallery|close|walk|act|strip|dolls|seats|arms|portrait, look=id,id, action=name, upper=1, speed=1.4, from=degrees, face=1, dist=metres.
+ * view=gallery|close|walk|act|strip|dolls|seats|arms|portrait, look=id,id, action=name, upper=1, speed=1.4, stairs=1, from=degrees, face=1, dist=metres.
  *
  * view=portrait frames faces like the game's dialogue shots, with its sky and colour grade. Rows are looks and columns are
  * angles: angles=0,40,90, hours=13,17.6,21, dist=1.7, fov=34, w and h for the cell size, mood=happy, talk=1, y=height of the shot.
@@ -158,6 +158,26 @@ if (view === 'gallery') {
 } else if (view === 'walk') {
   const n = Number(q.get('n') ?? 40)
   await people.preload(ids)
+  if (q.has('stairs')) {
+    // Ghat steps along the way, with a ramp back down.
+    const height = (z: number) => {
+      const t = (((z + 8) % 14) + 14) % 14
+      return t < 4 ? Math.floor(t / 0.4) * 0.16 : t < 9 ? 1.6 : Math.max(0, 1.6 - (t - 9) * 0.32)
+    }
+    people.ground = (_, z) => height(z)
+    const mat = new THREE.MeshStandardMaterial({ color: 0xb9aa92, roughness: 1 })
+    for (let z = -22; z < 8; z += 0.1) {
+      const h = height(z + 0.05)
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(14, h + 0.02, 0.1), mat)
+      slab.position.set(0, h / 2 - 0.01, z + 0.05)
+      slab.receiveShadow = true
+      scene.add(slab)
+    }
+    tick.push(() => {
+      for (const p of cast)
+        p.root.position.y += (height(p.root.position.z) - p.root.position.y) * 0.25
+    })
+  }
   for (let i = 0; i < n; i++) {
     const p = add(ids[i % ids.length], (i % 8) * 1.4 - 5, -Math.floor(i / 8) * 2.4, i * 0.37)
     const v = Number(q.get('speed') ?? 0.7 + ((i * 0.37) % 1) * 1.1)
