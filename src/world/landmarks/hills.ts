@@ -196,6 +196,8 @@ export function monsoonPalace(k: Kit) {
     k.slab(ring(x, z, 1.4, 8), T, T + 0.5, L.MARBLE, pale)
     k.tree(TREE.flower, x, z, s + 0.4, T + 0.4)
   }
+  k.flood(new Line(-4447, -1884, -4447, -1838), 11, 2)
+  k.flood(new Line(-4476, -1890, -4431, -1890), 11, 2)
   for (const z of [-1880, -1870, -1860]) k.lamp(-4428, z, 3.2, T)
 }
 

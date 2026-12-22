@@ -57,7 +57,7 @@ describe('landmarks', () => {
   // Each lane runs through a gate that players drive or ride through.
   const lanes: [string, [number, number], [number, number]][] = [
     ['City Palace', [23.4, -206], [23.4, -188]],
-    ['City Palace', [17.6, -164], [17.6, -144]],
+    ['City Palace', [18.9, -164], [18.9, -144]],
     ['Hathi Pol', [415, -1160], [415, -1130]],
     ['Delhi Gate', [1168.3, -1006], [1168.3, -984]],
     ['Suraj Pol', [1284, -341], [1262, -341]],

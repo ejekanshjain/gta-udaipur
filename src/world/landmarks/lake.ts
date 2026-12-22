@@ -257,6 +257,14 @@ export function lakePalace(k: Kit, w: World) {
     [2, 52, 3.5, 4, y + 8.4]
   ])
     k.mass(p.rect(u - a, v - b, u + a, v + b), h, [{ h: 3, win: pair, band: true }], o)
+  for (const f of [
+    p.line(41, -31, 41, 71),
+    p.line(41, 71, 8, 71),
+    p.line(-6, 63, -6, 41),
+    p.line(-44, -1, -44, -41),
+    p.line(-44, -41, 24, -41)
+  ])
+    k.flood(f, 12)
   // Landing steps and jetty on the north side.
   const f = p.line(4, -47, 16, -47)
   const reach = landing(k, w, f, y, level)

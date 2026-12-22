@@ -56,6 +56,14 @@ export function cityPalace(k: Kit, w: World) {
   forecourt(k)
   gates(k)
   slope(k, w)
+  for (const f of [
+    new Line(14, -128, 14, 0),
+    new Line(-35, 0, -35, -128),
+    new Line(-57, 58, -57, 2),
+    new Line(-30, 59, -56, 59),
+    new Line(44, -158, -6, -158).flip()
+  ])
+    k.flood(f)
 }
 
 /** The two palace hotels above the lake road, with the battlemented lake wall and Bansi Ghat. */
@@ -63,6 +71,12 @@ export function palaceHotels(k: Kit, w: World) {
   fatehPrakash(k)
   shivNiwas(k)
   bastion(k, w)
+  k.flood(new Line(-20, 210, -20, 138))
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) / 12) * Math.PI
+    const [x, z] = [41 + Math.cos(a) * 45, 236 + Math.sin(a) * 45]
+    k.lamps.push(x, k.g(x, z) + 0.4, z)
+  }
 }
 
 /** The oldest part: a fortress wall on the forecourt with four rising blocks and domed corner towers. */
@@ -732,9 +746,9 @@ function gates(k: Kit) {
     y,
     9,
     [
-      [14.6, 4.4, 6.2],
-      [23.6, 6.6, 7.4],
-      [32.6, 4.4, 6.2]
+      [15.8, 4.4, 6.2],
+      [24.8, 6.6, 7.4],
+      [33.8, 4.4, 6.2]
     ],
     9.4,
     cream,

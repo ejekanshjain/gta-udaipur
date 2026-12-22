@@ -246,6 +246,15 @@ export class Kit {
   /** Light heads at this site: x, y, z, as in TileData.lamps. */
   readonly lamps: number[] = []
 
+  /** Floodlights on the ground in front of a facade, for the golden evening glow of the palaces. */
+  flood(f: Line, gap = 11, o = 2.5) {
+    const n = Math.max(1, Math.round(f.len / gap))
+    for (let i = 0; i < n; i++) {
+      const [x, z] = f.flat((f.len * (i + 0.5)) / n, o)
+      this.lamps.push(x, this.g(x, z) + 0.4, z)
+    }
+  }
+
   /** Plants a tree from the shared tree set, on the ground unless y is given. */
   tree(kind: number, x: number, z: number, scale = 1, y = this.g(x, z)) {
     this.trees.push(kind, x, y - 0.15, z, scale, (x * 1.7 + z * 2.3) % 6.28)

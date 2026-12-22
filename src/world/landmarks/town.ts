@@ -32,6 +32,7 @@ export function gangaur(k: Kit, t: Tiler) {
       level + 1.5
     ) + 0.1
   k.ghat(outward(pave), y, level - 1.6, L.PAVER, paving)
+  k.flood(f.part(2, 92), 11, 3)
   gate(k, f, y)
   bastion(k, f, y)
   bagore(k, f, y)
