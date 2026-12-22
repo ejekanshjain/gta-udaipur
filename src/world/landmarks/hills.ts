@@ -337,7 +337,8 @@ function temple(
 
 const LOWER: Point = [318, 990]
 const UPPER: Point = [556, 1120]
-const DOCK = 6.4
+/** Rope height above a station's ground. Cabin floors stop level with the platform. */
+const DOCK = 5.05
 
 export interface Cabin {
   x: number
@@ -362,10 +363,44 @@ export function ropeway(g: (x: number, z: number) => number) {
   const h = Math.atan2(dx, dz)
   const RIDE = 95
   const REST = 14
+  // The rope rests on pylons that keep it clear of the hill. Heights come from the upper hull of the ground.
+  const N = 60
+  const need = Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N
+    if (i === 0) return ya
+    if (i === N) return yb
+    const [x, z] = [ax + dx * len * t, az + dz * len * t]
+    const side = [-3.6, 0, 3.6].map(o => g(x - dz * o, z + dx * o))
+    return Math.max(...side) + Math.min(8.6, 5.6 + Math.min(t, 1 - t) * 40)
+  })
+  const hull: number[] = []
+  for (let i = 0; i <= N; i++) {
+    while (hull.length > 1) {
+      const a = hull[hull.length - 2]
+      const b = hull[hull.length - 1]
+      if ((need[b] - need[a]) * (i - a) > (need[i] - need[a]) * (b - a)) break
+      hull.pop()
+    }
+    hull.push(i)
+  }
+  // One pylon per 27 m of rope is enough, so drop hull points that crowd the last one kept.
+  const spaced = [0]
+  for (const i of hull) if (i - spaced[spaced.length - 1] >= 6 && N - i >= 6) spaced.push(i)
+  spaced.push(N)
+  const rope = (t: number) => {
+    const s = Math.min(N - 1e-6, Math.max(0, t * N))
+    let k = 0
+    while (k < spaced.length - 2 && spaced[k + 1] <= s) k++
+    const a = spaced[k]
+    const b = spaced[k + 1]
+    const u = (s - a) / (b - a)
+    return need[a] + (need[b] - need[a]) * u - Math.sin(u * Math.PI) * ((b - a) / N) * 1.6
+  }
+  const pylons = spaced.slice(1, -1).map(i => i / N)
   const cable = (t: number, side: number, out: Cabin) => {
     out.x = ax + dx * len * t - dz * 2.6 * side
     out.z = az + dz * len * t + dx * 2.6 * side
-    out.y = ya + (yb - ya) * t - Math.sin(t * Math.PI) * 5.5
+    out.y = rope(t)
     out.h = h
     return out
   }
@@ -387,7 +422,7 @@ export function ropeway(g: (x: number, z: number) => number) {
     }
     return out
   }
-  return { at, cable, len, dx, dz, h }
+  return { at, cable, pylons, len, dx, dz, h }
 }
 
 /** One ropeway cabin at the origin, facing +z, with its hanger rising to the rope 3.4 m above its floor centre. */
@@ -424,7 +459,7 @@ export function cabinMesh(tone: Rgb = hex('#7cc242')): MeshData {
 
 /** Ropeway stations, pylons, and cables. The moving cabins are drawn by the game. */
 export function ropewayLine(k: Kit) {
-  const { cable, dx, dz, h } = ropeway(k.g)
+  const { cable, pylons, dx, dz, h } = ropeway(k.g)
   const steel = hex('#c9ced1')
   const angle = Math.atan2(dz, dx)
   for (const [p, end] of [
@@ -491,12 +526,12 @@ export function ropewayLine(k: Kit) {
   const a = { x: 0, y: 0, z: 0, h: 0 }
   const b = { x: 0, y: 0, z: 0, h: 0 }
   for (const s of [-1, 1])
-    for (let i = 0; i < 16; i++) {
-      cable(i / 16, s, a)
-      cable((i + 1) / 16, s, b)
+    for (let i = 0; i < 30; i++) {
+      cable(i / 30, s, a)
+      cable((i + 1) / 30, s, b)
       k.m.bar([a.x, a.y, a.z], [b.x, b.y, b.z], 0.045, TONE.iron)
     }
-  for (const t of [0.36, 0.72]) {
+  for (const t of pylons) {
     cable(t, 1, a)
     cable(t, -1, b)
     const x = (a.x + b.x) / 2
