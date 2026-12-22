@@ -100,8 +100,8 @@ function shapes(kind: VehicleKind, spec: VehicleSpec, m: Model): Shape[] {
   if (spec.class === 'bike')
     return [
       [
-        [0.17, 0.3, l * 0.43],
-        [0, 0.62, 0]
+        [0.24, 0.24, l * 0.45],
+        [0, 0.54, 0]
       ]
     ]
   if (spec.class === 'boat')
@@ -186,6 +186,7 @@ export class Vehicle {
   /** Trolley angle behind a tractor. */
   hitch = 0
   hitchSpin = 0
+  private hitched = 0
   /** How far braking or pulling away pitches a traffic vehicle, and how far it rolls or leans. */
   dip = 0
   sway = 0
@@ -252,7 +253,7 @@ export class Vehicle {
       y: ((m * (span * span + l * l)) / 12) * bulk,
       z: ((m * (span * span + h * h)) / 12) * (spec.class === 'bike' ? 1.2 : 1.25)
     }
-    desc.setAdditionalMassProperties(m, { x: 0, y: tuning.mass, z: 0 }, inertia, {
+    desc.setAdditionalMassProperties(m, { x: 0, y: tuning.mass, z: tuning.ahead }, inertia, {
       x: 0,
       y: 0,
       z: 0,
@@ -261,8 +262,17 @@ export class Vehicle {
     this.body = world.createRigidBody(desc)
     for (const [half, at] of shapes(kind, spec, model)) {
       const r = Math.min(0.07, half[1] * 0.4)
+      // A bike is a lying capsule, so it can't balance on its own underside once it falls.
       const c = world.createCollider(
-        RAPIER.ColliderDesc.roundCuboid(half[0] - r, half[1] - r, half[2] - r, r)
+        (spec.class === 'bike'
+          ? RAPIER.ColliderDesc.capsule(half[2] - half[0], half[0]).setRotation({
+              x: Math.SQRT1_2,
+              y: 0,
+              z: 0,
+              w: Math.SQRT1_2
+            })
+          : RAPIER.ColliderDesc.roundCuboid(half[0] - r, half[1] - r, half[2] - r, r)
+        )
           .setTranslation(at[0], at[1], at[2])
           .setDensity(0)
           .setFriction(spec.class === 'bike' ? 0.6 : 0.3)
@@ -462,7 +472,8 @@ export class Vehicle {
     this.crash()
     f.push.x = f.push.y = f.push.z = 0
     const boost = this.input.boost && !parked ? 1 : 0
-    if (sim instanceof Copter) sim.step(h, this.input, parked, boost, this.touching(h))
+    if (sim instanceof Copter)
+      sim.step(h, this.input, parked, boost, this.touching(), f.p.y - this.env.ground(f.p.x, f.p.z))
     else sim.step(h, this.input, parked, boost)
     if (!(sim instanceof Copter)) this.braking = sim.braking
     // Remember where our own forces and gravity should leave the velocity. Anything else is a crash.
@@ -487,7 +498,7 @@ export class Vehicle {
   }
 
   /** True when the skids rest on something. */
-  private touching(_h: number) {
+  private touching() {
     let hit = false
     const c = this.world.getCollider(this.handles[2])
     this.world.contactPairsWith(c, () => {
@@ -528,7 +539,10 @@ export class Vehicle {
       const tough = this.spec.class === 'heavy' ? 60 : this.spec.class === 'bike' ? 34 : 38
       this.hurt(((hit - 2.6) / tough) ** 1.15)
     }
-    if (this.sim instanceof Bike && hit > 5.2) this.sim.fallen = true
+    if (this.sim instanceof Bike && hit > 5.2 && !this.sim.fallen) {
+      this.sim.fallen = true
+      this.frame.spin(0, 0, V.x > 0 ? 3.4 : -3.4)
+    }
     this.crashAt.set(0, 0, 0).copy(V).applyQuaternion(this.turnBefore).add(this.before)
     this.crashed = hit
     this.onCrash?.(hit, other)
@@ -575,8 +589,11 @@ export class Vehicle {
       1.25
     )
     this.hitchSpin += (speed / 0.44) * h
-    const c = this.world.getCollider(this.handles[2])
     const a = this.hitch
+    // Moving a collider wakes the body, so only do it when the trolley has swung.
+    if (Math.abs(a - this.hitched) < 1e-3) return
+    this.hitched = a
+    const c = this.world.getCollider(this.handles[2])
     PULL.x = Math.sin(a) * -2.22
     PULL.y = 1.14
     PULL.z = -1.78 + Math.cos(a) * -2.22

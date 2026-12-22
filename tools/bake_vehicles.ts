@@ -324,7 +324,10 @@ async function bake(name: string, list = false): Promise<Baked> {
           const { at, angle } = r.swing
           const [cs, sn] = [Math.cos(angle), Math.sin(angle)]
           for (let k = o; k < o + 24; k += 8)
-            for (const [e, x0, z0] of [[k, at[0], at[1]], [k + 3, 0, 0]]) {
+            for (const [e, x0, z0] of [
+              [k, at[0], at[1]],
+              [k + 3, 0, 0]
+            ]) {
               const [x, z] = [src.corner[e] - x0, src.corner[e + 2] - z0]
               src.corner[e] = x * cs + z * sn + x0
               src.corner[e + 2] = z * cs - x * sn + z0
@@ -670,48 +673,31 @@ async function bake(name: string, list = false): Promise<Baked> {
       if (l.length / 3 > goal) {
         // Tries careful cuts first, and settles for the closest one that keeps the shape.
         const soft = [0.2, 0.2, 0.2, 0.05, 0.05]
-        const tries = [
-          () =>
-            MeshoptSimplifier.simplifyWithAttributes(
-              idx,
-              pos,
-              3,
-              att,
-              5,
-              level === 2 ? soft : [0.6, 0.6, 0.6, 0.4, 0.4],
-              null,
-              goal * 3,
-              1,
-              []
-            )[0],
-          () =>
-            MeshoptSimplifier.simplifyWithAttributes(
-              idx,
-              pos,
-              3,
-              att,
-              5,
-              soft,
-              null,
-              goal * 3,
-              0.5,
-              ['Permissive', 'Prune']
-            )[0],
-// Sloppy cutting tears holes, so only the farthest level may use it.
-          ...(level === 2 ? [() => MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, goal * 3, 1)[0]] : [])
-        ]
-        let best = idx
-        let off = 1e9
-        for (const f of tries) {
-          const r = f()
-          const n = r.length / 3
-          if (n < goal * 0.25) continue
-          const miss = Math.abs(Math.log(n / goal))
-          if (miss < off) {
-            off = miss
-            best = r
-          }
-          if (off < 0.3) break
+        const cut = (from: Uint32Array, weights: number[], flags: ('Permissive' | 'Prune')[]) =>
+          MeshoptSimplifier.simplifyWithAttributes(
+            from,
+            pos,
+            3,
+            att,
+            5,
+            weights,
+            null,
+            goal * 3,
+            1,
+            flags
+          )[0]
+        const far = level === 2
+        // Permissive cuts may cross texture seams. Without it, seams lock up and the free parts collapse instead.
+        let best = cut(
+          idx,
+          far ? soft : [0.4, 0.4, 0.4, 0.1, 0.1],
+          level ? ['Permissive', 'Prune'] : ['Permissive']
+        )
+        const miss = (r: Uint32Array) => Math.abs(Math.log(Math.max(1, r.length / 3) / goal))
+        // Sloppy cutting tears holes, so only the farthest level may use it.
+        if (far && best.length / 3 > goal * 1.35) {
+          const next = MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, goal * 3, 1)[0]
+          if (next.length / 3 > goal * 0.25 && miss(next) < miss(best)) best = next
         }
         idx = best
       }
@@ -949,7 +935,11 @@ if (!isMainThread) {
           const v = l.vertex
           const q = i * 24
           for (let a = 0; a < 3; a++)
-            d.setUint16(q + a * 2, Math.round(Math.min(1, Math.max(0, (v[o + a] - b.box[a]) / size[a])) * 65535), true)
+            d.setUint16(
+              q + a * 2,
+              Math.round(Math.min(1, Math.max(0, (v[o + a] - b.box[a]) / size[a])) * 65535),
+              true
+            )
           for (let a = 0; a < 3; a++)
             d.setInt8(q + 8 + a, Math.round(Math.min(1, Math.max(-1, v[o + 3 + a])) * 127))
           const t = v[o + 17] >= 0 ? rects[b.textures[v[o + 17]].key] : null

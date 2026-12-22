@@ -50,11 +50,11 @@ float dent(inout vec3 p, int part) {
 const ROW = 'vehicleRow = int(getIndirectIndex(gl_DrawID)); int part = int(surf.w + 0.5);'
 
 const VERTEX_HEAD = /* glsl */ `${STATE}
-varying vec4 vTint; varying vec3 vSurf; varying vec2 vUv2; varying vec4 vLocal;
+varying vec4 vTint; varying vec4 vSurf; varying vec2 vUv2; varying vec4 vLocal;
 flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken;`
 
 const FRAGMENT_HEAD = /* glsl */ `
-varying vec4 vTint; varying vec3 vSurf; varying vec2 vUv2; varying vec4 vLocal;
+varying vec4 vTint; varying vec4 vSurf; varying vec2 vUv2; varying vec4 vLocal;
 flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken;
 uniform sampler2D uColor; uniform sampler2D uSurface; uniform vec4 uGlyphs;
 float n31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -104,20 +104,21 @@ vec4 tex = texture2D(uColor, vUv2);
 vec4 sur = texture2D(uSurface, vUv2);
 vec3 base = tex.rgb * pow(vTint.rgb, vec3(2.2));
 float paint = code == 1 ? 1.0 : tex.a;
-base *= mix(vec3(1.0), vPaint.rgb, paint);
+// Even white car paint reflects only about three quarters of the light.
+base *= mix(vec3(1.0), vPaint.rgb * 0.76, paint);
 float lampGone = 0.0;
 if (code >= 9 && code <= 12) {
   base = plateColor(vUv2, code == 10 || code == 12, code >= 11);
   paint = 0.0;
 }
 // Road dust climbs from the sills and settles on flat tops.
-float grime = vnoise(vLocal.xyz * 3.1) * 0.6 + vnoise(vLocal.xyz * 11.0) * 0.4;
-float low = 1.0 - smoothstep(0.1, 1.05, vLocal.y);
-float dust = vPaint.a * clamp(low * 1.15 + 0.16 + (grime - 0.5) * 0.7, 0.0, 1.0);
-dust *= code >= 2 && code <= 8 ? 0.4 : 1.0;
+float grime = vnoise(vLocal.xyz * 1.7) * 0.6 + (vViewPosition.z < 22.0 ? vnoise(vLocal.xyz * vec3(9.0, 5.0, 9.0)) * 0.4 : 0.2);
+float low = 1.0 - smoothstep(0.12, 0.78, vLocal.y);
+float dust = vPaint.a * clamp(low * low * 1.5 + 0.1 + (grime - 0.5) * (0.25 + low * 0.7), 0.0, 1.0);
+dust *= (code >= 2 && code <= 8 ? 0.4 : 1.0) * (vSurf.w > 0.5 ? 0.42 : 1.0);
 base = mix(base, vec3(0.30, 0.215, 0.135) * (0.75 + 0.5 * grime), dust * 0.62);
 // Crashes scrape paint to metal, and fire blackens everything.
-float scrape = clamp(vLocal.w * 1.3 * smoothstep(0.35, 0.75, vnoise(vLocal.xyz * vec3(7.0, 26.0, 7.0)) + vLocal.w * 0.25), 0.0, 1.0) * paint;
+float scrape = vLocal.w < 0.01 ? 0.0 : clamp(vLocal.w * 1.3 * smoothstep(0.35, 0.75, vnoise(vLocal.xyz * vec3(7.0, 26.0, 7.0)) + vLocal.w * 0.25), 0.0, 1.0) * paint;
 base = mix(base, vec3(0.32, 0.31, 0.3), scrape * 0.8);
 float soot = clamp(vMood.y * (0.55 + grime * 0.8), 0.0, 1.0);
 base = mix(base, vec3(0.012, 0.011, 0.01), soot);
@@ -148,7 +149,7 @@ if (vLocal.w > 0.02) {
 const EMISSIVE = /* glsl */ `
 vec3 eye = normalize(cameraPosition - vWorld);
 vec3 nw = inverseTransformDirection(normal, viewMatrix);
-if (paint > 0.4 || code == 14) {
+if ((paint > 0.4 || code == 14) && vViewPosition.z < 90.0) {
   // A clear coat mirrors the sky crisply over the softer paint below.
   vec3 r = reflect(-eye, nw);
   float f = (0.04 + 0.96 * pow(1.0 - clamp(dot(nw, eye), 0.0, 1.0), 5.0)) * (1.0 - dust * 0.8) * (1.0 - scrape) * (1.0 - soot) * (0.35 + 0.65 * vTint.a);
@@ -196,7 +197,8 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
       uniforms,
       vertexHead: VERTEX_HEAD,
       fragmentHead: FRAGMENT_HEAD,
-      map: MAP,
+      // Wipers and rain keep glass cleaner than the body around it.
+      map: glass ? MAP.replace('float dust = vPaint.a', 'float dust = 0.3 * vPaint.a') : MAP,
       normal: NORMAL,
       emissive: EMISSIVE
     })
@@ -219,7 +221,7 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
           `#include <begin_vertex>
           if (part > 0) transformed = partMove(transformed, part);
           vLocal.w = dent(transformed, part);
-          vLocal.xyz = transformed; vTint = tint; vSurf = vec3(surf.xy / 255.0, surf.z); vUv2 = uv;`
+          vLocal.xyz = transformed; vTint = tint; vSurf = vec4(surf.xy / 255.0, surf.z, float(part) >= vWear.x ? 1.0 : 0.0); vUv2 = uv;`
         )
         .replace(
           '#include <project_vertex>',

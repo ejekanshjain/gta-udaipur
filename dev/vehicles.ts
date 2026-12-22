@@ -181,7 +181,7 @@ if (view === 'yard') {
 if (q.has('train')) fleet.addTrain(OX + 8, OY, 20, 0, 3)
 if (q.has('lights'))
   for (const v of fleet.all) Object.assign(v, { lights: true, engineOn: true, siren: true })
-if (q.has('doors')) me.spec.seats.forEach((_, i) => me.openDoor(i, true))
+if (q.has('doors')) for (let i = 0; i < me.spec.seats.length; i++) me.openDoor(i, true)
 const crew: { p: import('../src/people').Person; seat: number }[] = []
 let people: import('../src/people').People | null = null
 if (q.has('crew')) {
@@ -192,7 +192,9 @@ if (q.has('crew')) {
       (people as import('../src/people').People).all[seat % 6],
       seat
     )
-    p.pose(s.pose, seat ? undefined : me.spec.hands)
+    // People measure hands from the cushion, and specs give them in body space.
+    const { l, r } = me.spec.hands
+    p.pose(s.pose, seat ? undefined : { l: l.clone().sub(s.pos), r: r.clone().sub(s.pos) })
     crew.push({ p, seat })
   })
 }
@@ -317,6 +319,7 @@ function tick(now: number) {
 Object.assign(window, {
   api: {
     fleet,
+    people,
     physics,
     THREE,
     SPECS,

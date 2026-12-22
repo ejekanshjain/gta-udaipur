@@ -5,8 +5,8 @@ import type { Drive } from './wheels'
 
 /** Small swell that boats ride. t is seconds. */
 export const swell = (x: number, z: number, t: number) =>
-  Math.sin(x * 0.42 + t * 1.25) * 0.032 +
-  Math.sin(z * 0.31 - t * 0.95 + x * 0.12) * 0.038 +
+  Math.sin(x * 0.42 + t * 1.25) * 0.02 +
+  Math.sin(z * 0.31 - t * 0.95 + x * 0.12) * 0.024 +
   Math.sin((x + z) * 0.9 + t * 2.1) * 0.011
 
 /** Boats: five floats hold the hull up, a propeller pushes the stern, and speed lifts the bow. */
@@ -76,7 +76,7 @@ export class Hull implements Drive {
       const across = v.x * lx + v.z * lz
       const drag =
         Math.sign(along) * (this.tuning.pull / this.top ** 2) * along * along * b.mass +
-        along * b.mass * 0.05
+        along * b.mass * 0.02
       const side = across * b.mass * (parked ? 0.6 : 1.5)
       const force = (push - drag * share) * h
       b.centre(fx * force - lx * side * h, 0, fz * force - lz * side * h)
@@ -84,7 +84,8 @@ export class Hull implements Drive {
       const flow = Math.min(1, Math.abs(along) / 5 + Math.max(0, throttle) * 0.45)
       const rate = this.kind === 'tourBoat' ? 0.42 : 0.95
       this.steer += (-input.steer * 0.5 * (parked ? 0 : 1) - this.steer) * Math.min(1, h * 4)
-      const turn = this.steer * 2 * rate * flow * (along < -0.3 ? -1 : 1)
+      const most = Math.min(rate, 8.5 / Math.max(1, Math.abs(along)))
+      const turn = this.steer * 2 * most * flow * (along < -0.3 ? -1 : 1)
       b.spin(0, (turn - b.about(u)) * Math.min(1, h * 2.2), 0)
       const plane = Math.min(1, Math.max(0, along / this.top - 0.12) * 2.2)
       const nose = Math.asin(Math.max(-1, Math.min(1, f.y)))

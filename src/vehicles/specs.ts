@@ -15,8 +15,9 @@ export interface Tuning {
   lock: number
   spring: number
   damp: number
-  /** Height of the centre of mass. */
+  /** Height of the centre of mass, and how far ahead of the middle it sits. */
   mass: number
+  ahead: number
   /** 0 lets corners tip the body fully, 1 keeps it flat. */
   level: number
   drive: 'front' | 'rear' | 'all'
@@ -35,6 +36,7 @@ const tune = (t: Partial<Tuning>): Tuning => ({
   spring: 1.55,
   damp: 0.42,
   mass: 0.5,
+  ahead: 0,
   level: 0.72,
   drive: 'front',
   gears: 5,
@@ -83,7 +85,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     gears: 4
   }),
   auto: tune({
-    pull: 2.5,
+    pull: 2.9,
     power: 17,
     brake: 6.6,
     grip: 0.92,
@@ -93,7 +95,8 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     mass: 0.56,
     level: 0.55,
     drive: 'rear',
-    gears: 4
+    gears: 4,
+    slide: 0.62
   }),
   alto: tune({ pull: 3.3, power: 40, lock: 0.7, spring: 1.6 }),
   hatch: tune({ pull: 3.9, power: 56, grip: 1.06 }),
@@ -167,8 +170,8 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     slide: 0.5
   }),
   bus: tune({
-    pull: 1.7,
-    power: 13.5,
+    pull: 2.9,
+    power: 14.5,
     brake: 6,
     grip: 0.86,
     lock: 0.8,
@@ -181,7 +184,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     slide: 0.6
   }),
   minibus: tune({
-    pull: 2.1,
+    pull: 3,
     power: 18,
     brake: 6.6,
     grip: 0.9,
@@ -192,8 +195,8 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     drive: 'rear'
   }),
   truck: tune({
-    pull: 1.6,
-    power: 11.5,
+    pull: 2.9,
+    power: 12.5,
     brake: 5.6,
     grip: 0.86,
     lock: 0.8,
@@ -206,7 +209,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     slide: 0.62
   }),
   tractor: tune({
-    pull: 2,
+    pull: 3.3,
     power: 11,
     brake: 5,
     grip: 0.95,
@@ -220,7 +223,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     slide: 0.7
   }),
   tempo: tune({
-    pull: 2.5,
+    pull: 3,
     power: 24,
     brake: 7,
     grip: 0.92,
@@ -243,8 +246,17 @@ export const TUNING: Record<VehicleKind, Tuning> = {
   tourBoat: tune({ pull: 0.55, mass: 0.25 }),
   speedBoat: tune({ pull: 3.6, mass: 0.6 }),
   policeBoat: tune({ pull: 3.1, mass: 0.75 }),
-  plane: tune({ pull: 3.4, brake: 3.4, lock: 0.5, spring: 2, damp: 0.5, mass: 1.05, level: 0.8 }),
-  heli: tune({ mass: 1.3 }),
+  plane: tune({
+    pull: 4.4,
+    brake: 3.4,
+    lock: 0.5,
+    spring: 2,
+    damp: 0.5,
+    mass: 1.05,
+    level: 0.8,
+    ahead: 1.22
+  }),
+  heli: tune({ mass: 1.3, ahead: 1.3 }),
   airliner: tune({ spring: 1.2, mass: 3, level: 1 })
 }
 
@@ -267,15 +279,23 @@ const rider = (y: number, z: number, back: number): Row[6] => [
   [[0, y + 0.015, z - back], 'pillion', 1]
 ]
 /** Driver on the right, one passenger beside, and rear seats. India drives right-hand cars. */
-const cabin = (x: number, y: number, z: number, rear?: number, third = false): Row[6] => [
+const cabin = (
+  x: number,
+  y: number,
+  z: number,
+  rear?: number,
+  third = false,
+  /** How much lower the rear roof makes people sit. */
+  dip = 0.04
+): Row[6] => [
   [[-x, y, z], 'car', -1],
   [[x, y, z], 'passenger', 1],
   ...(rear === undefined
     ? []
     : ([
-        [[x, y + 0.03, rear], 'passenger', 1],
-        [[-x, y + 0.03, rear], 'passenger', -1],
-        ...(third ? [[[0, y + 0.03, rear], 'passenger', 1]] : [])
+        [[x, y - dip, rear], 'passenger', 1],
+        [[-x, y - dip, rear], 'passenger', -1],
+        ...(third ? [[[0, y - dip, rear], 'passenger', 1]] : [])
       ] as Row[6]))
 ]
 
@@ -342,7 +362,7 @@ const ROWS: Record<VehicleKind, Row> = {
     640,
     128,
     [5, 1.75],
-    cabin(0.36, 0.62, -0.02, -0.78),
+    cabin(0.36, 0.55, 0.04, -0.78),
     [[-0.4, 1.02, 0.45], 0.14]
   ],
   hatch: [
@@ -352,7 +372,7 @@ const ROWS: Record<VehicleKind, Row> = {
     920,
     165,
     [5.3, 1.7],
-    cabin(0.36, 0.52, -0.02, -0.86),
+    cabin(0.36, 0.37, 0.02, -0.84),
     [[-0.35, 0.95, 0.36], 0.15]
   ],
   sedan: [
@@ -362,8 +382,8 @@ const ROWS: Record<VehicleKind, Row> = {
     980,
     168,
     [5.7, 1.7],
-    cabin(0.36, 0.48, -0.08, -0.88, true),
-    [[-0.39, 0.77, 0.5], 0.16]
+    cabin(0.36, 0.37, 0.08, -0.82, true, 0.06),
+    [[-0.39, 0.76, 0.48], 0.16]
   ],
   taxi: [
     'Fateh Tour',
@@ -372,7 +392,7 @@ const ROWS: Record<VehicleKind, Row> = {
     1020,
     155,
     [5.7, 1.8],
-    cabin(0.4, 0.58, 0.05, -0.75, true),
+    cabin(0.4, 0.51, 0.1, -0.75, true),
     [[-0.4, 1, 0.5], 0.15]
   ],
   ambassador: [
@@ -382,7 +402,7 @@ const ROWS: Record<VehicleKind, Row> = {
     1180,
     130,
     [5.8, 1.85],
-    cabin(0.36, 0.72, 0.12, -0.74, true),
+    cabin(0.36, 0.6, 0.17, -0.66, true, 0.07),
     [[-0.36, 1, 0.52], 0.17]
   ],
   bolero: [
@@ -392,7 +412,7 @@ const ROWS: Record<VehicleKind, Row> = {
     1620,
     130,
     [6, 2],
-    cabin(0.4, 0.78, 0.18, -0.95, true),
+    cabin(0.4, 0.64, 0.24, -0.95, true, 0.03),
     [[-0.38, 1.08, 0.62], 0.16]
   ],
   police: [
@@ -402,7 +422,7 @@ const ROWS: Record<VehicleKind, Row> = {
     1650,
     160,
     [6, 2],
-    cabin(0.4, 0.78, 0.18, -0.95, true),
+    cabin(0.4, 0.64, 0.24, -0.95, true, 0.03),
     [[-0.38, 1.08, 0.62], 0.16]
   ],
   thar: [
@@ -422,7 +442,7 @@ const ROWS: Record<VehicleKind, Row> = {
     2100,
     180,
     [6.3, 2],
-    cabin(0.45, 0.7, 0.05, -0.85, true),
+    cabin(0.45, 0.56, 0.05, -0.85, true, 0.03),
     [[-0.45, 1.06, 0.45], 0.16]
   ],
   sports: [
@@ -432,8 +452,8 @@ const ROWS: Record<VehicleKind, Row> = {
     1380,
     265,
     [5.6, 1.45],
-    cabin(0.38, 0.36, -0.1),
-    [[-0.38, 0.7, 0.42], 0.14]
+    cabin(0.38, 0.08, 0.02),
+    [[-0.38, 0.44, 0.45], 0.14]
   ],
   bus: [
     'Rajasthan Transport',
@@ -443,7 +463,7 @@ const ROWS: Record<VehicleKind, Row> = {
     92,
     [12.5, 3.9],
     [
-      [[-0.61, 1.17, 3.88], 'car', -1],
+      [[-0.61, 1.13, 4.12], 'car', -1],
       ...[1.15, 0.05, -0.7, 2.9].flatMap(
         z =>
           [
@@ -452,7 +472,7 @@ const ROWS: Record<VehicleKind, Row> = {
           ] as Row[6]
       )
     ],
-    [[-0.61, 1.42, 4.6], 0.2]
+    [[-0.61, 1.4, 4.52], 0.2]
   ],
   minibus: [
     'Aravalli Yatra',
@@ -481,10 +501,10 @@ const ROWS: Record<VehicleKind, Row> = {
     82,
     [11.2, 3.9],
     [
-      [[-0.57, 1.5, 2.95], 'car', -1],
-      [[0.57, 1.5, 2.95], 'passenger', 1]
+      [[-0.57, 1.5, 3.02], 'car', -1],
+      [[0.57, 1.5, 3.02], 'passenger', 1]
     ],
-    [[-0.55, 1.62, 3.32], 0.21]
+    [[-0.55, 1.64, 3.3], 0.21]
   ],
   tractor: [
     'Kisan 45',
@@ -493,8 +513,8 @@ const ROWS: Record<VehicleKind, Row> = {
     2400,
     36,
     [8.4, 2.9],
-    [[[0, 1.12, -0.32], 'car', 1]],
-    [[0, 1.35, 0.17], 0.16]
+    [[[0, 1.12, -0.24], 'car', 1]],
+    [[0, 1.38, 0.13], 0.16]
   ],
   tempo: [
     'Gilehri Load',
@@ -503,7 +523,7 @@ const ROWS: Record<VehicleKind, Row> = {
     1050,
     95,
     [5.9, 2.1],
-    cabin(0.39, 0.98, 0.62),
+    cabin(0.39, 0.91, 0.72),
     [[-0.38, 1.18, 1.06], 0.16]
   ],
   ambulance: [
@@ -513,7 +533,7 @@ const ROWS: Record<VehicleKind, Row> = {
     1020,
     130,
     [5.7, 2],
-    cabin(0.29, 0.88, 0.82),
+    cabin(0.29, 0.85, 0.84),
     [[-0.27, 1.12, 1.2], 0.16]
   ],
   tourBoat: [
@@ -539,10 +559,10 @@ const ROWS: Record<VehicleKind, Row> = {
     76,
     [9, 2.9],
     [
-      [[-0.8, 0.95, -0.2], 'boat', -1],
-      [[0.8, 0.95, -0.2], 'boat', 1],
-      [[0.75, 0.95, 2.2], 'boat', 1],
-      [[-0.75, 0.95, 2.2], 'boat', -1]
+      [[-0.8, 0.9, -0.05], 'boat', -1],
+      [[0.8, 0.9, -0.2], 'boat', 1],
+      [[0.62, 0.9, 1.75], 'boat', 1],
+      [[-0.62, 0.9, 1.75], 'boat', -1]
     ],
     [[-0.81, 1.02, 0.45], 0.15]
   ],
@@ -554,10 +574,10 @@ const ROWS: Record<VehicleKind, Row> = {
     70,
     [10.5, 3.6],
     [
-      [[-0.45, 1.25, 0.1], 'boat', -1],
-      [[0.45, 1.25, 0.1], 'boat', 1]
+      [[-0.45, 1, 0.1], 'boat', -1],
+      [[0.45, 1, 0.1], 'boat', 1]
     ],
-    [[-0.45, 1.6, 0.6], 0.16]
+    [[-0.45, 1.32, 0.54], 0.16]
   ],
   plane: [
     'Garuda Trainer',
@@ -567,8 +587,8 @@ const ROWS: Record<VehicleKind, Row> = {
     225,
     [11, 3],
     [
-      [[0.27, 1.06, 1.32], 'car', 1],
-      [[-0.27, 1.06, 1.32], 'passenger', -1]
+      [[0.27, 0.89, 1.42], 'car', 1],
+      [[-0.27, 0.89, 1.42], 'passenger', -1]
     ],
     [[0.29, 1.34, 1.82], 0.1]
   ],
@@ -580,13 +600,13 @@ const ROWS: Record<VehicleKind, Row> = {
     215,
     [13, 3.6],
     [
-      [[-0.57, 1.14, 2.88], 'car', -1],
-      [[0, 1.14, 2.88], 'passenger', 1],
-      [[0.57, 1.14, 2.88], 'passenger', 1],
-      [[-0.57, 1.14, 2.04], 'passenger', -1],
-      [[0.57, 1.14, 2.04], 'passenger', 1]
+      [[-0.57, 0.93, 2.96], 'car', -1],
+      [[0, 0.93, 2.96], 'passenger', 1],
+      [[0.57, 0.93, 2.96], 'passenger', 1],
+      [[-0.57, 0.93, 2.06], 'passenger', -1],
+      [[0.57, 0.93, 2.06], 'passenger', 1]
     ],
-    [[-0.57, 1.4, 3.35], 0.1]
+    [[-0.57, 1.22, 3.4], 0.1]
   ],
   airliner: [
     'Mewar Air',

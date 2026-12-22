@@ -515,7 +515,7 @@ export class Fleet {
 
   private spotlight(v: Vehicle | null, night: number) {
     const { spot } = this.lamps
-    const lit = v && v.lights && !v.wrecked && !(v.broken[0] && v.broken[1]) && night > 0.03
+    const lit = v?.lights && !v.wrecked && !(v.broken[0] && v.broken[1]) && night > 0.03
     spot.intensity = lit ? 150 * night : 0
     if (!v || !lit) return
     F.set(0, 0, 1).applyQuaternion(v.quaternion)
@@ -609,7 +609,8 @@ export class Fleet {
     }
     L.set(1, 0, 0).applyQuaternion(v.quaternion)
     sim.wheels.forEach((w, i) => {
-      const t = (v.trail[i] ??= { x: 0, y: 0, z: 0, dark: 0 })
+      v.trail[i] ??= { x: 0, y: 0, z: 0, dark: 0 }
+      const t = v.trail[i]
       if (!w.touching) {
         t.dark = 0
         return

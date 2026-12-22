@@ -165,9 +165,9 @@ const straighten = (dz: number) => (m: Mesh) => {
   })
   return { corner, looks }
 }
-/** Rules that remove anything textured from these areas of the source picture. */
+/** Rules that remove flat stickers cut from these areas of the source picture. */
 const patches = (...list: [number, number, number, number][]): Rule[] =>
-  list.map(uv => ({ uv, drop: true }))
+  list.map(uv => ({ uv, count: [1, 12], drop: true }))
 const DOOR = { at: [-0.575, 1.86] as [number, number], angle: -0.93 }
 const orange: Partial<Look> = { color: [0.75, 0.2, 0.01], rough: 0.2, metal: 0 }
 const steering = (b: Build, x: number, y: number, z: number, r: number, tilt: number) => {
@@ -297,7 +297,7 @@ export const MODELS: Record<string, Model> = {
       ...bikeWheels(0.7, -0.55, 0.3, 0.11)
     ],
     build: b => {
-      b.plate(0, 0.53, -0.93, 0.19, 0.14, -1, 'plate2', 'body', -0.25)
+      b.plate(0, 0.48, -0.965, 0.19, 0.14, -1, 'plate2', 'body', -0.25)
     },
     tris: [15000, 3200, 420],
     wheelTris: [2200, 420, 60],
@@ -413,7 +413,12 @@ export const MODELS: Record<string, Model> = {
     mirror: true,
     rules: [
       { match: /carpaint/, look: { ...paint } },
-      { match: /carpaint/, box: [-0.65, 0.65, 0.36, 0.6, _, -1.4], count: [5000, 99999], drop: true },
+      {
+        match: /carpaint/,
+        box: [-0.65, 0.65, 0.36, 0.6, _, -1.4],
+        count: [5000, 99999],
+        drop: true
+      },
       { match: /carpaint/, box: [-0.65, 0.65, 0.36, 0.6, _, -1.4], look: LOOK.plastic },
       { match: /Architectural_Glass|Transparent_Glass/, look: LOOK.glass },
       {
@@ -623,7 +628,7 @@ export const MODELS: Record<string, Model> = {
       { cut: true, box: [-0.62, -0.3, 0.98, 1.3, 1.5, _], code: 'head' },
       { cut: true, box: [0.58, 0.8, 0.95, 1.2, _, -1.86], code: 'tail' },
       { cut: true, box: [-0.8, -0.58, 0.95, 1.2, _, -1.86], code: 'tail' },
-      ...wheels(1.27, -1.33, 0.505, 0.45, 1.12)
+      ...wheels(1.27, -1.33, 0.53, 0.45, 1.12)
     ],
     fix: m => smallerWheels(0.78)(straighten(2.6)(m)),
     build: b => {
@@ -922,7 +927,7 @@ export const MODELS: Record<string, Model> = {
         [0.39, 0.24, 0.66, 0.35],
         [0.35, 0.36, 0.72, 0.48]
       ),
-      { match: /Yamaha_Base/, count: [9000, 99999], drop: true }
+      { match: /Yamaha_Base/, count: [1500, 99999], size: 0.35, drop: true }
     ],
     tris: [22000, 4200, 520],
     texture: 512,
@@ -968,7 +973,12 @@ export const MODELS: Record<string, Model> = {
     rules: [
       { match: /transparent/, look: LOOK.glass },
       // The cabin door was modelled open, so it swings shut about its front hinge.
-      ...['DefaultWhite\\|', 'interior', 'transparentExt'].map(n => ({ match: new RegExp(n), cut: true, box: [-1.5, -0.585, 0.98, 2.1, 1.1, 1.9], swing: DOOR })),
+      ...['DefaultWhite\\|', 'interior', 'transparentExt'].map(n => ({
+        match: new RegExp(n),
+        cut: true,
+        box: [-1.5, -0.585, 0.98, 2.1, 1.1, 1.9],
+        swing: DOOR
+      })),
       { match: /GreenTrs/, look: { color: [0.01, 0.4, 0.05], rough: 0.2 } },
       { match: /RedTrs/, look: { color: [0.5, 0.01, 0.01], rough: 0.2 }, code: 'red' },
       { part: 'wheelF', box: [-0.13, 0.13, -0.1, 0.5, 2.55, 3.15] },

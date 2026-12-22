@@ -15,6 +15,8 @@ const ONE = new THREE.Vector3(1, 1, 1)
 const SPHERE = new THREE.Sphere()
 const FRUSTUM = new THREE.Frustum()
 
+const indexOf = (g: THREE.BufferGeometry) => (g.index as THREE.BufferAttribute).array as Uint32Array
+
 /** Draws every vehicle with one call for solid parts and one for glass, whatever mix is on screen. */
 export class Renderer {
   readonly group = new THREE.Group()
@@ -67,7 +69,7 @@ export class Renderer {
     if (!any) throw new Error('The vehicle file holds no models, so nothing can be drawn.')
     for (let i = 0; i < CAPACITY; i++) {
       this.solid.addInstance(any.solid[0])
-      this.glass.addInstance(any.glass < 0 ? 0 : any.glass)
+      this.glass.addInstance(Math.max(0, any.glass))
       this.solid.setVisibleAt(i, false)
       this.glass.setVisibleAt(i, false)
       this.free.push(CAPACITY - 1 - i)
@@ -90,13 +92,11 @@ export class Renderer {
   private upload(m: Model) {
     const solid = m.lods.map(l => {
       const g = l.geometry.clone()
-      g.setIndex(
-        new THREE.BufferAttribute((l.geometry.index?.array as Uint32Array).slice(0, l.solid), 1)
-      )
+      g.setIndex(new THREE.BufferAttribute(indexOf(l.geometry).slice(0, l.solid), 1))
       return this.solid.addGeometry(g)
     })
     const near = m.lods[0]
-    const index = near.geometry.index?.array as Uint32Array
+    const index = indexOf(near.geometry)
     let glass = -1
     if (index.length > near.solid) {
       // Only the vertices that glass uses go into the glass batch.

@@ -100,7 +100,7 @@ export class Wheels implements Drive {
     const r = this.wheels.filter(w => !w.front)
     const zf = f.reduce((s, w) => s + w.z, 0) / f.length
     const zr = r.reduce((s, w) => s + w.z, 0) / r.length
-    const onFront = Math.min(0.75, Math.max(0.25, -zr / (zf - zr)))
+    const onFront = Math.min(0.75, Math.max(0.12, (tuning.ahead - zr) / (zf - zr)))
     for (const w of f) w.share = onFront / f.length
     for (const w of r) w.share = (1 - onFront) / r.length
     const roll = 0.12
@@ -189,12 +189,12 @@ export class Wheels implements Drive {
     } else if (input.throttle < 0) {
       if (speed > 0.6) brake = -input.throttle
       else drive = input.throttle * 0.55
-    } else if (idle) brake = 0.35
+    } else if (idle) brake = 1
     this.braking = brake > 0.05 && !parked
     this.reversing = !parked && (drive < 0 || speed < -0.6)
     const cap = drive < 0 ? 8.5 : this.top * (1 + boost * 0.12)
     const pull = Math.min(t.pull, (t.power * (1 + boost * 0.5)) / Math.max(1, Math.abs(speed)))
-    const fade = Math.min(1, Math.max(0, (cap - Math.abs(speed)) / (cap * 0.04)))
+    const fade = Math.min(1, Math.max(0, (cap * 1.03 - Math.abs(speed)) / (cap * 0.04)))
     const engine = drive * pull * fade * b.mass
 
     // Steering follows the slide a little, which makes drifts catchable.
@@ -390,27 +390,30 @@ export class Bike extends Wheels {
     const { u, l, f, v, com } = b
     if (this.fallen) {
       this.grounded = 0
+      this.slip = 0
       this.rpm *= 1 - Math.min(1, h * 3)
-      if (!parked) this.fallen = false
-      else {
-        super.balance(h, input, true)
-        return
-      }
+      super.balance(h, input, true)
+      this.settle(h, true)
+      return
     }
     const speed = b.speed
     this.springs(h)
     let drive = 0
     let brake = 0
     if (parked) brake = 1
-    else if (input.throttle > 0) speed < -0.6 ? (brake = input.throttle) : (drive = input.throttle)
-    else if (input.throttle < 0)
-      speed > 0.5 ? (brake = -input.throttle) : (drive = input.throttle * 0.28)
+    else if (input.throttle > 0) {
+      if (speed < -0.6) brake = input.throttle
+      else drive = input.throttle
+    } else if (input.throttle < 0) {
+      if (speed > 0.5) brake = -input.throttle
+      else drive = input.throttle * 0.28
+    }
     const idle = parked || (Math.abs(input.throttle) < 0.03 && Math.abs(speed) < 0.7)
-    if (idle) brake = Math.max(brake, 0.4)
+    if (idle) brake = 1
     this.braking = brake > 0.05 && !parked
     this.reversing = drive < 0 || speed < -0.6
     const cap = drive < 0 ? 2.2 : this.top * (1 + boost * 0.1)
-    const fade = Math.min(1, Math.max(0, (cap - Math.abs(speed)) / (cap * 0.05)))
+    const fade = Math.min(1, Math.max(0, (cap * 1.03 - Math.abs(speed)) / (cap * 0.05)))
     const pull = Math.min(
       t.pull * (1 + boost * 0.3),
       (t.power * (1 + boost * 0.4)) / Math.max(1, Math.abs(speed))
@@ -439,7 +442,9 @@ export class Bike extends Wheels {
       const slide = v.x * lx + v.z * lz
       const hold = grip * (input.handbrake && !parked ? 0.45 : 1) * b.mass * h
       const across = clamp(-slide * b.mass * 0.7, hold)
-      b.centre(lx * across, 0, lz * across)
+      // Pushing at the tyres is what balances the lean, as on a real bike.
+      const g = this.high
+      b.impulse(lx * across, 0, lz * across, com.x - u.x * g, com.y - u.y * g, com.z - u.z * g)
       const long = Math.hypot(f.x, f.z) || 1
       const [fx, fz] = [f.x / long, f.z / long]
       const slope = f.y / long
@@ -483,16 +488,16 @@ export class Bike extends Wheels {
       ? 0.14
       : clamp(
           Math.atan((speed * turn) / GRAVITY) + (Math.abs(speed) < 1 ? -input.steer * 0.05 : 0),
-          0.82
+          0.78
         )
     if (wheelOn || b.u.y > 0.3) {
       const rate = b.about(f)
-      b.spin(0, 0, -((target - this.lean) * 95 + rate * 17) * h)
+      b.spin(0, 0, -((target - this.lean) * 95 + rate * 20) * h)
     }
     // Hold a pop wheelie near 17 degrees while boosting from low speed.
     const nose = Math.asin(clamp(f.y, 1))
     if (boost > 0 && drive > 0.6 && rearOn && speed > 1.5 && speed < 17)
-      b.spin(-((0.3 - nose) * 26 + b.about(l) * 5) * h, 0, 0)
+      b.spin(-((0.3 - nose) * 70 + b.about(l) * 5) * h, 0, 0)
     else if (!frontOn && rearOn) b.spin(3.2 * h, 0, 0)
     if (!wheelOn) {
       const k = Math.min(1, 1.6 * h)

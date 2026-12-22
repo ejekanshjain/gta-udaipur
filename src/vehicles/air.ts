@@ -92,11 +92,11 @@ export class Plane extends Wheels {
       const roll = clamp(input.roll || input.steer, -1, 1)
       const bank = Math.asin(clamp(-l.y, -1, 1))
       // Left alone, the nose holds the path that keeps the plane level in the turn.
-      const need = clamp(
-        (b.mass * GRAVITY) / Math.max(0.35, Math.cos(bank)) / Math.max(1, dynamic * WING),
-        0,
-        1.5
-      )
+      // A dive with the stick released pulls out gently.
+      const path = Math.asin(clamp(v.y / Math.max(1, air), -1, 1))
+      const load = 1 + clamp(-path * 1.6 - 0.12, 0, 1.6)
+      const weight = (load * b.mass * GRAVITY) / Math.max(0.35, Math.cos(bank))
+      const need = clamp(weight / Math.max(1, dynamic * WING), 0, 1.5)
       const trim = clamp((need - 0.32) / 5, -0.08, 0.2)
       const pitchRate =
         input.pitch * 0.95 +
@@ -134,7 +134,7 @@ export class Copter implements Drive {
     readonly top: number
   ) {}
 
-  step(h: number, input: Input, parked: boolean, boost: number, touching: boolean) {
+  step(h: number, input: Input, parked: boolean, boost: number, touching: boolean, height: number) {
     const b = this.frame
     const { v, f, u, l } = b
     this.spool = clamp(this.spool + (parked ? -0.16 : 0.24) * h, 0, 1)
@@ -150,7 +150,9 @@ export class Copter implements Drive {
     const fast = this.top * (boost ? 1 : 0.72)
     const ahead = clamp(input.throttle - input.pitch, -0.45, 1) * fast
     const across = -clamp(input.roll, -1, 1) * fast * 0.4
-    const climb = clamp(input.up, -1, 1) * (input.up < 0 ? 8 : 11)
+    // Descents ease off near the ground, so holding the key ends in a soft landing.
+    const climb =
+      input.up < 0 ? Math.max(input.up * 8, -Math.max(1, height * 0.6)) : Math.min(1, input.up) * 11
     const [ex, ez] = [fx * ahead + lx * across - v.x, fz * ahead + lz * across - v.z]
     const most = 6.2
     const gain = Math.min(1, most / Math.max(1e-3, Math.hypot(ex, ez) * 0.75)) * 0.75
