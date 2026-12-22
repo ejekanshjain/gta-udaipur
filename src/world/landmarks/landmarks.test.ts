@@ -46,9 +46,9 @@ function cast(d: LandmarkData, o: number[], v: number[], max: number) {
 describe('landmarks', () => {
   test('stay inside the triangle budget with finite vertices', () => {
     const count = (d: LandmarkData) => d.mesh.index.length / 3
-    expect(count(find('City Palace'))).toBeLessThanOrEqual(150_000)
-    expect(all.reduce((n, d) => n + count(d), 0)).toBeLessThan(700_000)
+    expect(all.reduce((n, d) => n + count(d), 0)).toBeLessThan(1_000_000)
     for (const d of all) {
+      expect(count(d)).toBeLessThanOrEqual(150_000)
       expect(d.mesh.pos.every(Number.isFinite)).toBe(true)
       expect(d.solid.pos.every(Number.isFinite)).toBe(true)
     }

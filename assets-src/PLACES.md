@@ -27,9 +27,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A sheer, rain-stained wall almost 40 m above the lake with trees on top. South of it, the long Zenana with ribbed towers, a cream hotel range at the water, then Fateh Prakash with five arcaded floors and the round Shiv Niwas.
 
-**In the game:** Plan and heights follow the measured outline. Badi Mahal, the Zenana, the lake range, and Fateh Prakash stand in their real positions.
+**In the game:** Plan and heights follow the measured outline. Badi Mahal has its five ledges, two rows of balconies, bare masonry patches, and the arcaded boat houses at its foot. The Zenana has a sheer foot, buttress towers, and three crowded upper floors. The lake range is pale yellow with round-shouldered bays. Stains are painted into the mesh, so they never repeat.
 
-**Still wrong:** Balconies are fewer and simpler than the real ones. The low ghat buildings at the foot of the big wall are missing.
+**Still wrong:** The Zenana's upper floors lack their carved lattice and the drainpipes. Fateh Prakash still has the older, plainer front.
 
 **Viewpoints:** `citypalace_lake`, `citypalace_ambrai`, `citypalace_boat`, `citypalace_north`, `shivniwas`
 

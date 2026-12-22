@@ -1,6 +1,7 @@
 import type { Point } from '../data'
 import { L } from '../layers'
 import { GOLD, hex, MeshBuilder, type Rgb, shade } from '../mesh'
+import { noise } from '../rand'
 import { Solid } from '../tile'
 
 export type V3 = [number, number, number]
@@ -127,8 +128,29 @@ export interface TowerOptions {
   domeScale?: number
 }
 
-/** Texture repeats per metre. Rain stains span whole walls, so theirs is a much larger sheet. */
-const grain = (layer: number) => (layer === L.STAINED ? 1 / 15 : 1 / 3)
+/** Texture repeats per metre. */
+const grain = (layer: number) => (layer === L.STAINED ? 1 / 5 : 1 / 3)
+
+/** Blends two colours. */
+const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
+  a[0] + (b[0] - a[0]) * k,
+  a[1] + (b[1] - a[1]) * k,
+  a[2] + (b[2] - a[2]) * k
+]
+
+const SOOT = hex('#77694f')
+const BLUSH = hex('#dcb58c')
+
+/** Colour of old plaster at a point: soft vertical rain runs over broad warm patches. It never repeats. */
+function aged(x: number, y: number, z: number, tone: Rgb): Rgb {
+  const u = x * 0.93 + z * 1.07
+  const damp = noise(u * 0.045, y * 0.06, 5)
+  const run =
+    noise(u * 1.15, y * 0.045, 6) * 0.65 + noise(u * 0.36, y * 0.03, 7) * 0.35 - 0.62 + damp * 0.3
+  const soot = Math.max(0, Math.min(0.62, run * 2.1))
+  const warm = Math.max(0, noise(u * 0.07, y * 0.11, 8) - 0.35) * 0.75
+  return mix(mix(tone, BLUSH, warm), SOOT, soot)
+}
 
 /** Counter-clockwise ring that matches the outline winding of Building.pts. */
 export const ring = (x: number, z: number, r: number, n: number, turn = 0, squash = 1): Point[] =>
@@ -315,6 +337,58 @@ export class Kit {
     return y
   }
 
+  /** A wall of old plaster, cut into a grid so that its corners can carry the stains. */
+  private weathered(f: Line, s0: number, s1: number, y0: number, y1: number, o: number, tone: Rgb) {
+    const nx = Math.max(1, Math.round((s1 - s0) / (this.fine ? 1 : 1.5)))
+    const ny = Math.max(1, Math.round((y1 - y0) / (this.fine ? 2 : 3)))
+    const uv = grain(L.STAINED)
+    const first = this.m.n
+    for (let j = 0; j <= ny; j++)
+      for (let i = 0; i <= nx; i++) {
+        const s = s0 + ((s1 - s0) * i) / nx
+        const y = y0 + ((y1 - y0) * j) / ny
+        const [x, z] = f.flat(s, o)
+        this.m.vert(x, y, z, f.dz, 0, -f.dx, -s * uv, y * uv, L.STAINED, aged(x, y, z, tone))
+      }
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const a = first + j * (nx + 1) + i
+        this.m.tri(a, a + nx + 1, a + 1)
+        this.m.tri(a + 1, a + nx + 1, a + nx + 2)
+      }
+  }
+
+  /** A ragged patch of bare masonry where the plaster has fallen off a wall. */
+  scar(f: Line, s: number, y: number, w: number, h: number, seed: number, o = 0) {
+    const n = this.fine ? 40 : 20
+    const tone = hex('#c3ab8c')
+    const point = (a: number, k: number) => {
+      const c = Math.cos(a)
+      const q = Math.sin(a)
+      // Between an ellipse and a box, with a broken edge.
+      const r = 0.92 / Math.max(Math.abs(c), Math.abs(q)) ** 0.72
+      const edge = r * k * (0.62 + 0.55 * noise(c * 5 + 9, q * 5 + 9, seed))
+      const ds = s + (c * edge * w) / 2
+      const py = y + (q * edge * h) / 2
+      const [x, z] = f.flat(ds, o + 0.07)
+      const v = shade(aged(x * 1.7, py, z * 1.7, tone), 0.62 + 0.55 * noise(ds * 1.1, py * 1.3, 3))
+      return this.m.vert(x, py, z, f.dz, 0, -f.dx, -ds / 3, py / 3, L.RUBBLE, v)
+    }
+    const mid = point(0, 0)
+    const inner: number[] = []
+    const outer: number[] = []
+    for (let i = 0; i < n; i++) {
+      inner.push(point((i / n) * Math.PI * 2, 0.55))
+      outer.push(point((i / n) * Math.PI * 2, 1))
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n
+      this.m.tri(mid, inner[j], inner[i])
+      this.m.tri(inner[i], inner[j], outer[j])
+      this.m.tri(inner[i], outer[j], outer[i])
+    }
+  }
+
   /** A four-cornered face whose texture is laid out in world space, turned to face the hint direction. */
   face(
     a: V3,
@@ -368,7 +442,7 @@ export class Kit {
         (flat ? rx : rx * tx + rz * tz) * uv,
         (flat ? -rz : q[1] / Math.max(0.5, h)) * uv,
         layer,
-        tone,
+        layer === L.STAINED ? aged(q[0], q[1], q[2], tone) : tone,
         ao[k]
       )
     }
@@ -393,6 +467,10 @@ export class Kit {
     ao: readonly number[] = FULL
   ) {
     if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return
+    if (layer === L.STAINED) {
+      this.weathered(f, s0, s1, y0, y1, o, tone)
+      return
+    }
     this.face(
       f.at(s1, y0, o),
       f.at(s0, y0, o),
@@ -876,7 +954,7 @@ export class Kit {
           [d.dz, 0, -d.dx],
           storeys[0].layer ?? o.layer ?? L.WHITE,
           storeys[0].tone ?? o.tone ?? TONE.buff,
-          storeys[0].layer === L.STAINED ? grain(L.STAINED) : 1 / 4,
+          1 / 4,
           FOOT
         )
         if (storeys[0].band) this.band(d, 0, d.len, first - 0.24, first, 0.14, o.trim ?? TONE.cream)

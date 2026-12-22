@@ -845,17 +845,13 @@ def old_side(seed):
 
 
 def stained(seed):
-    """Palace and fort walls: old lime plaster streaked black by monsoon rain, with stone showing where it has gone."""
-    l = plaster(seed, 1.0, '#ead9b8')
-    fallen(l, np.clip((fbm(seed + 3, 3) * 0.7 + fbm(seed + 4, 14) * 0.3 - 0.63) * 22, 0, 0.8), tex('rustic_stone_wall') * 0.75 + 0.1)
-    # Rain runs start under ledges and thin out on the way down.
-    run = np.zeros((S, S), np.float32)
-    for cells, cut, k in (((64, 3), 0.58, 0.75), ((22, 2), 0.6, 0.55), ((150, 4), 0.62, 0.4)):
-        run = np.maximum(run, np.clip((noise(cells, seed + cells[0]) - cut) * 5, 0, 1) * k)
-    damp = np.clip((fbm(seed + 9, 2) - 0.42) * 3.2, 0, 1)
-    soot = (run * (0.35 + 0.65 * damp) + 0.3 * damp * np.clip(fbm(seed + 12, 9) * 1.6 - 0.5, 0, 1)).clip(0, 0.78)[..., None]
-    l.c = l.c * (1 - soot) + rgb('#4b463c') * soot
-    return weather(l, 0.5)
+    """Old lime plaster on palace walls. It holds only fine grain, because the mesher paints the large stains and rain runs."""
+    l = plaster(seed, 0.6, '#efe6d2')
+    hair = (noise((60, 6), seed) * 0.5 + noise((34, 9), seed + 1) * 0.5 - 0.5)[..., None]
+    l.c = l.c * (1 - 0.07 * hair)
+    # Any large blotch would repeat across the wall, so the sheet is evened out.
+    l.c = (l.c / blur(l.c.mean(-1), 26)[..., None].clip(0.05) * l.c.mean()).clip(0, 1)
+    return l
 
 
 def pool():
