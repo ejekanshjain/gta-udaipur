@@ -10,7 +10,7 @@ import path from 'node:path'
 import * as THREE from 'three'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { BONE, BONES, load, SRC, save } from './bake_people_lib.mjs'
+import { BONE, BONES, FACE, FACE_AT, load, SRC, save } from './bake_people_lib.mjs'
 
 // FBXLoader asks for image elements. Nothing here needs the pixels.
 globalThis.document = {
@@ -21,14 +21,38 @@ const FPS = 30
 const MAX_SECONDS = 16
 const short = n => n.replace(/^Bip0\d_/, '')
 
-/** Facial and fingertip bones fold into the nearest canonical bone. */
+/** Source bones behind each face bone. The middle of the brow moves with both sides. */
+const FACIAL = {
+  MUpperLip: ['UpperLip'],
+  LUpperlip: ['UpperLip'],
+  RUpperlip: ['UpperLip'],
+  MBottomLip: ['LowerLip'],
+  LMouthBottom: ['LowerLip'],
+  RMouthBottom: ['LowerLip'],
+  LMouthCorner: ['L_Corner'],
+  RMouthCorner: ['R_Corner'],
+  LInnerEyebrow: ['L_BrowIn'],
+  RInnerEyebrow: ['R_BrowIn'],
+  MMiddleEyebrow: ['L_BrowIn', 'R_BrowIn'],
+  LOuterEyebrow: ['L_BrowOut'],
+  ROuterEyebrow: ['R_BrowOut'],
+  LEyeBlinkBottom: ['L_LidLow'],
+  REyeBlinkBottom: ['R_LidLow'],
+  LCheek: ['L_Cheek'],
+  RCheek: ['R_Cheek'],
+  LCaninus: ['L_Cheek'],
+  RCaninus: ['R_Cheek']
+}
+
+/** Slots that take over a source bone. Fingertips and minor facial bones fold into the nearest kept bone. */
 function canon(bone) {
   for (let b = bone; b; b = b.parent) {
     const n = short(b.name)
-    if (n in BONE) return BONE[n]
-    if (/^Bip0\d$/.test(n)) return 0
+    if (n in FACIAL) return FACIAL[n].map(f => FACE_AT + FACE.indexOf(f))
+    if (n in BONE) return [BONE[n]]
+    if (/^Bip0\d$/.test(n)) return [0]
   }
-  return 0
+  return [0]
 }
 
 function body(name, g) {
@@ -68,15 +92,16 @@ function body(name, g) {
         const w = new Map()
         for (let k = 0; k < 4; k++) {
           const s = skinWeight.getComponent(i, k)
-          const b = map[skinIndex.getComponent(i, k)]
-          if (s > 0) w.set(b, (w.get(b) ?? 0) + s)
+          const to = map[skinIndex.getComponent(i, k)]
+          if (s > 0) for (const b of to) w.set(b, (w.get(b) ?? 0) + s / to.length)
         }
-        const top = [...w].sort((a, b) => b[1] - a[1])
+        const top = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4)
         const sum = top.reduce((a, b) => a + b[1], 0) || 1
-        for (let k = 0; k < 4; k++) {
-          out.si.push(top[k]?.[0] ?? 0)
-          out.sw.push(Math.round(((top[k]?.[1] ?? 0) / sum) * 255))
-        }
+        const share = [0, 1, 2, 3].map(k => Math.round(((top[k]?.[1] ?? 0) / sum) * 255))
+        // Weights that fall short of 255 would pull the point towards the origin.
+        share[0] += 255 - share.reduce((a, b) => a + b, 0)
+        out.si.push(...[0, 1, 2, 3].map(k => top[k]?.[0] ?? 0))
+        out.sw.push(...share)
       }
       out.tri.push(v)
       if (out.tri.length % 3 === 1) out.mat.push(gr.materialIndex)

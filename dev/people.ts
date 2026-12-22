@@ -1,15 +1,17 @@
 /**
  * Test gallery for src/people. Query parameters:
- * view=gallery|close|walk|act|strip|dolls|seats|portrait, look=id,id, action=name, upper=1, speed=1.4, from=degrees, face=1, dist=metres.
+ * view=gallery|close|walk|act|strip|dolls|seats|arms|portrait, look=id,id, action=name, upper=1, speed=1.4, from=degrees, face=1, dist=metres.
  *
  * view=portrait frames faces like the game's dialogue shots, with its sky and colour grade. Rows are looks and columns are
  * angles: angles=0,40,90, hours=13,17.6,21, dist=1.7, fov=34, w and h for the cell size, mood=happy, talk=1, y=height of the shot.
  */
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { Combat } from '../src/game/combat'
+import type { WeaponId } from '../src/game/store'
 import { ACTIONS, type Action, People, type Person } from '../src/people'
-import { portraits } from './people.portrait'
 import type { Seat } from '../src/people/seats'
+import { portraits } from './people.portrait'
 
 const q = new URLSearchParams(location.search)
 if (q.get('view') === 'portrait') await portraits(q)
@@ -187,6 +189,31 @@ if (view === 'gallery') {
     )
   })
   orbit(new THREE.Vector3(0, 0.9, 0), 8)
+} else if (view === 'arms') {
+  // One row per weapon. The first half of a row carries it, and the rest aim at target=x,y,z.
+  const guns = (q.get('gun') ?? 'pistol,smg,shotgun,lathi').split(',') as WeaponId[]
+  const armoury = { models: new Map() } as unknown as Combat
+  const cols = Number(q.get('cols') ?? 4)
+  const at = (q.get('target') ?? '0,1.5,20').split(',').map(Number)
+  guns.forEach((gun, row) => {
+    for (let i = 0; i < cols; i++) {
+      const p = add(ids[(row * cols + i) % ids.length], (i - (cols - 1) / 2) * 1.3, -row * 1.9, 0.3)
+      p.root.rotation.y = THREE.MathUtils.degToRad(Number(q.get('turn') ?? 0))
+      Combat.prototype.arm.call(armoury, p, `${row}-${i}`, gun)
+      p.locomote(i % 2 ? Number(q.get('speed') ?? 1.4) : 0)
+      if (i >= cols / 2) {
+        const aim = new THREE.Vector3(at[0], at[1], at[2]).applyAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          p.root.rotation.y
+        )
+        p.lookAt(aim.add(p.root.position))
+        if (gun !== 'lathi') p.play('aim', { upper: true })
+        else p.play('swing')
+        if (q.has('fire')) setInterval(() => p.play('shoot', { upper: true }), 400)
+      }
+    }
+  })
+  orbit(new THREE.Vector3(0, 1.1, (-(guns.length - 1) * 1.9) / 2), 7)
 } else if (view === 'dolls') {
   await RAPIER.init()
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
@@ -238,7 +265,12 @@ const fill = (id: string, list: string[], value: string | null, key: string) => 
     location.search = q.toString()
   }
 }
-fill('view', ['gallery', 'close', 'portrait', 'act', 'strip', 'walk', 'seats', 'dolls'], view, 'view')
+fill(
+  'view',
+  ['gallery', 'close', 'portrait', 'act', 'strip', 'walk', 'arms', 'seats', 'dolls'],
+  view,
+  'view'
+)
 fill('look', all, q.get('look'), 'look')
 const pick = el<HTMLSelectElement>('action')
 pick.append(new Option('No action', ''), ...Object.keys(ACTIONS).map(a => new Option(a, a)))

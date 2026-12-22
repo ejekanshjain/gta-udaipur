@@ -84,7 +84,13 @@ export async function portraits(q: URLSearchParams) {
           camera.lookAt(0, BASE + top, 0)
           camera.updateMatrixWorld()
           p.lookAt(
-            q.has('gaze') ? eye : eye.set(Math.sin(p.root.rotation.y) * 4, BASE + top, Math.cos(p.root.rotation.y) * 4)
+            q.has('gaze')
+              ? eye
+              : eye.set(
+                  Math.sin(p.root.rotation.y) * 4,
+                  BASE + top,
+                  Math.cos(p.root.rotation.y) * 4
+                )
           )
           const time = num('time', 0.6)
           for (let t = 0; t < time; t += 1 / 60) people.update(1 / 60, camera)

@@ -10,7 +10,21 @@ import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.mo
 import { Rest, Rig } from '../src/people/rig.ts'
 import { SLOTS } from '../src/people/skeleton.ts'
 import { drape, Field, gridTris } from './bake_people_cloth.mjs'
-import { BONE, BONES, load, NB, OUT, PANELS, pack, ROOT, SRC, unpack } from './bake_people_lib.mjs'
+import { Hair, tones } from './bake_people_hair.mjs'
+import {
+  BONE,
+  BONES,
+  FACE_AT,
+  FACE as FACIAL,
+  load,
+  NB,
+  OUT,
+  PANELS,
+  pack,
+  ROOT,
+  SRC,
+  unpack
+} from './bake_people_lib.mjs'
 import { LOOKS } from './bake_people_looks.mjs'
 
 const CACHE = path.join(ROOT, 'node_modules/.cache/people')
@@ -37,9 +51,9 @@ export function layout(look) {
     face: [624, 0, 400, 400],
     head: [624, 400, 400, 400],
     opacity: [800, 800, 224, 224],
-    neck: [624, 800, 176, 60],
-    hair: [624, 860, 88, 164],
-    gear: [712, 860, 88, 164]
+    neck: [624, 800, 176, 100],
+    hair: [624, 900, 88, 124],
+    gear: [712, 900, 88, 124]
   }
   const tiles = Object.entries(look.tiles ?? {})
   const total = tiles.reduce((a, [, t]) => a + (t.size ?? 1), 0)
@@ -53,7 +67,7 @@ export function layout(look) {
 }
 const FACE = [0.3, 0.12, 0.4, 0.4]
 /** Neck and chest skin that a body keeps when it borrows a head. */
-const NECK = [0, 0.42, 1, 0.34]
+const NECK = [0, 0.42, 1, 0.42]
 
 class Builder {
   pos = []
@@ -87,7 +101,7 @@ function skinning(rig) {
   const { rest } = rig
   const m = []
   for (let b = 0; b < SLOTS; b++) {
-    const s = b < NB ? b : 0
+    const s = b < NB ? b : b < FACE_AT ? 0 : BONE.Head
     const q = rig.rot.slice(s * 4, s * 4 + 4)
     const r = rest.rot.slice(s * 4, s * 4 + 4)
     const [ax, ay, az, aw] = q
@@ -187,6 +201,18 @@ class Wearer {
     return out
   }
 
+  /** Coordinate of a head vertex in the source head texture, or null for other parts. */
+  headUv(v) {
+    for (const r of ['face', 'head']) {
+      const [x, y, w, h] = this.b.rects[r]
+      const [s, t] = [this.b.uv[v * 2] * 1024 - x - 1.5, this.b.uv[v * 2 + 1] * 1024 - y - 1.5]
+      if (s < -0.1 || t < -0.1 || s > w - 2.9 || t > h - 2.9) continue
+      const q = [s / (w - 3), t / (h - 3)]
+      return r === 'face' ? [FACE[0] + q[0] * FACE[2], FACE[1] + q[1] * FACE[3]] : q
+    }
+    return null
+  }
+
   /** Freezes the current mesh as the surface that later clothes rest on. */
   snapshot() {
     const pos = this.posed()
@@ -194,7 +220,8 @@ class Wearer {
     const main = v => {
       let k = 0
       for (let i = 1; i < 4; i++) if (sw[v * 4 + i] > sw[v * 4 + k]) k = i
-      return BONES[si[v * 4 + k]]?.[0] ?? 'Panel'
+      const b = si[v * 4 + k]
+      return b < NB ? BONES[b][0] : b < FACE_AT ? 'Panel' : `Head.${FACIAL[b - FACE_AT]}`
     }
     const names = Array.from({ length: pos.length / 3 }, (_, v) => main(v))
     const pick = re => {
@@ -395,6 +422,7 @@ class Wearer {
   sink(test, by = 0.014, lid) {
     const { pos, si } = this.b
     const c = [0, this.joint('Head', false)[1] + 0.1, this.joint('Head', false)[2] + 0.02]
+    this.lid = test
     for (let v = 0; v < this.base; v++) {
       const p = pos.slice(v * 3, v * 3 + 3)
       if (si[v * 4] !== BONE.Head || !test(p)) continue
@@ -410,6 +438,46 @@ class Wearer {
 }
 
 const HEAD = new Map([[BONE.Head, 1]])
+
+/** A small eight-sided bead. */
+function bead(w, p, r, uv, weights) {
+  const [si, sw] = top4(weights)
+  const id = [
+    [0, 1, 0],
+    [0, -1, 0],
+    [1, 0, 0],
+    [0, 0, 1],
+    [-1, 0, 0],
+    [0, 0, -1]
+  ].map(d => w.b.vertex(sum(p, d, r), uv, 'gear', si, sw))
+  for (const [q, a, b] of [
+    [0, 3, 2],
+    [0, 4, 3],
+    [0, 5, 4],
+    [0, 2, 5],
+    [1, 2, 3],
+    [1, 3, 4],
+    [1, 4, 5],
+    [1, 5, 2]
+  ])
+    w.b.tri.push(id[q], id[a], id[b])
+}
+
+/** A thin ring of radius r around c, in the plane of the directions e and f. */
+function ring(w, c, r, thick, uv, weight, e = [1, 0, 0], f = [0, 0, 1]) {
+  const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]
+  const x = []
+  for (let j = 0; j < 5; j++)
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2
+      const b = (j / 5) * Math.PI * 2
+      const q = r + Math.cos(b) * thick
+      x.push(...sum(sum(sum(c, e, Math.cos(a) * q), f, Math.sin(a) * q), n, Math.sin(b) * thick))
+    }
+  // Close the tube by repeating its first row.
+  x.push(...x.slice(0, 54))
+  w.gridBind(x, 18, 6, { closed: true, tile: 'gear', uv: () => uv, weight, core: 'row' })
+}
 /** Weights for a skirt point: the waist follows the hips and the rest follows the two nearest panels. */
 const panels = (p, c, waist, knee) => {
   const a = Math.atan2(p[0] - c[0], p[2] - c[2])
@@ -531,7 +599,8 @@ const WEAR = {
       const s = (i / (nu - 1)) * 2 - 1
       const p = [0, 1, 2].map(k => r[k] + r[4 + k] * s * r[3])
       // Small ruffle so extra width turns into folds instead of a flat sheet.
-      const ruffle = Math.max(0, r[7] / 2 - r[3]) * 0.3 * Math.cos(i * 2.6)
+      const ruffle =
+        Math.max(0, r[7] / 2 - r[3]) * 0.3 * Math.cos(i * 2.6) * Math.sin((i / (nu - 1)) * Math.PI)
       const q = f.near(...p)
       const n = q < 0 ? [0, 0, 0] : f.s.slice(q + 3, q + 6)
       const d = f.dist(...p)
@@ -716,11 +785,13 @@ const WEAR = {
         const a = (k / 30) * Math.PI * 2
         const q = (j / 6) * (Math.PI / 2)
         const h = -0.006 + Math.sin(q) * (height + 0.012)
+        // Puffed out as far as the wraps, or dark gaps would open between them.
+        const under = roll * 0.5 * Math.cos(q)
         cap.push(
           ...point(
             a,
             h,
-            R(a, 0.03) * Math.cos(q) * 0.99 + 0.0025 * Math.sin(a * 9 + 1) * Math.sin(q * 2)
+            R(a, 0.03) * Math.cos(q) * 0.99 + under + 0.0025 * Math.sin(a * 9 + 1) * Math.sin(q * 2)
           )
         )
       }
@@ -855,162 +926,255 @@ const WEAR = {
     )
   },
 
-  /** Moustache modelled as two tapered curls that follow the lip. */
-  moustache(w, { size = 1, curl = 1, droop = 0, long = 1 }) {
+  /** A plait of three woven strands from the nape down the back, tied near the end. */
+  braid(w, { long = 0.42, size = 1, tie = 0.9 }) {
     const head = w.joint('Head', false)
-    const y0 = head[1] + 0.0445
-    for (const s of [-1, 1]) {
-      const n = 12
-      const sides = 7
-      const x = []
-      const line = t => {
-        const px = 0.0015 + t * 0.047 * long
-        const py =
-          y0 -
-          0.0075 * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) * (1 + droop) +
-          curl * 0.024 * Math.max(0, t - 0.5) ** 1.4 * 2.4 -
-          droop * 0.02 * t * t
-        const at = q => w.reachBind([s * q, py, 0], [0, 0, 1], /Hand|Finger|Arm/, 0.25)
-        const free = at(Math.min(px, 0.031)) - Math.max(0, px - 0.031) * 0.5
-        return [s * px, py, Math.max(free, at(px) + 0.002 * size) + 0.0014]
-      }
-      for (let k = 0; k < sides; k++)
-        for (let i = 0; i < n; i++) {
-          const t = i / (n - 1)
-          const p = line(t)
-          const r =
-            size *
-            (0.0021 + 0.0052 * Math.sin(Math.min(1, t * 1.25 + 0.16) * Math.PI) ** 0.8) *
-            (1 - 0.55 * t)
-          const a = (k / (sides - 1)) * Math.PI * 2
-          x.push(p[0], p[1] + Math.sin(a) * r * 1.25, p[2] + Math.cos(a) * r * 0.8)
-        }
-      w.gridBind(x, n, sides, {
-        tile: 'hair',
-        uv: (u, v) => [0.1 + v * 0.8, 0.02 + u * 0.44],
-        weight: () => HEAD,
-        core: 'column'
-      })
-    }
-  },
-
-  /** Full beard that starts on the jaw and hangs. long is its length below the chin in metres. */
-  beard(w, { long = 0.1, bulge = 0.018 }) {
-    const head = w.joint('Head', false)
-    const c = [0, head[1] + 0.045, head[2] + 0.02]
-    for (const layer of [0, 1]) {
-      const nu = 23
-      const nv = 9
-      const x = []
-      for (let j = 0; j < nv; j++)
-        for (let i = 0; i < nu; i++) {
-          const s = (i / (nu - 1)) * 2 - 1
-          const v = j / (nv - 1)
-          const a = s * 1.5
-          const edge = Math.abs(s) ** 2.4
-          // Upper edge: under the lip in the middle, up to the ears at the sides.
-          const pitch = lerp(-0.16, -1.05, Math.min(1, v * 2.2)) + edge * 0.62 * (1 - v)
-          const d = [Math.sin(a) * Math.cos(pitch), Math.sin(pitch), Math.cos(a) * Math.cos(pitch)]
-          const r = Math.max(0.055, w.reachBind(c, d, /Hand|Finger|Arm|Clav|Spine/, 0.14))
-          const p = sum(
-            c,
-            d,
-            r +
-              0.0015 +
-              layer * 0.004 +
-              bulge * Math.sin(Math.min(1, v * 1.6) * Math.PI * 0.8) * (1 - edge * 0.8)
-          )
-          const fall = Math.max(0, v - 0.35) / 0.65
-          p[1] -= fall * long * (1 - 0.75 * edge) * (layer ? 0.86 : 1)
-          p[0] *= 1 - fall * 0.35
-          p[2] = lerp(p[2], Math.max(p[2], c[2] + 0.075 * Math.cos(a)), fall)
-          x.push(...p)
-        }
-      w.gridBind(x, nu, nv, {
-        tile: 'hair',
-        uv: (u, v) => [u, 0.5 + v * 0.5],
-        weight: p => {
-          const h = smooth(head[1] - 0.16, head[1] - 0.02, p[1])
-          return new Map([
-            [BONE.MJaw, 0.6 * h + 0.1],
-            [BONE.Head, 0.4 * h + 0.2],
-            [BONE.Spine2, 0.7 * (1 - h)]
-          ])
-        }
-      })
-    }
-  },
-
-  /** A plait from the nape down the back. */
-  braid(w, { long = 0.42, size = 1, tie = 0.93 }) {
-    const head = w.joint('Head', false)
-    const top = head[1] + 0.055
-    const sides = 9
-    const n = 40
-    const x = []
-    let prev = 0
+    const top = head[1] + 0.062
+    const n = 78
+    // The spine of the plait: down the skull and neck, then along the back.
+    const spine = []
     for (let i = 0; i < n; i++) {
-      const v = i / (n - 1)
-      const y = top - v * long
-      const z0 = w.reachBind([0, y, 0], [0, 0, -1], /Hand|Finger|Arm/)
-      prev = i ? Math.max(z0, prev * 0.985) : z0
-      const beat = Math.sin(v * long * 95)
-      const r =
-        size *
-        (v > tie ? 0.0075 + (v - tie) * 0.05 : lerp(0.021, 0.0105, v)) *
-        (1 + 0.13 * Math.abs(beat))
-      for (let k = 0; k < sides; k++) {
-        const a = (k / sides) * Math.PI * 2
-        x.push(
-          Math.sin(a) * r * (1.12 + 0.12 * beat) + 0.004 * beat,
-          y,
-          -prev - r * 0.5 + Math.cos(a) * r * 0.82
-        )
-      }
+      const y = top - (i / (n - 1)) * long
+      const back = w.reachBind([0, y, 0], [0, 0, -1], /Hand|Finger|Arm/)
+      spine.push(i ? Math.max(back, spine[i - 1] - 0.0022) : back - 0.012)
     }
-    w.gridBind(x, sides, n, {
-      closed: true,
-      tile: 'hair',
-      uv: (u, v) => [Math.abs(u * 2 - 1), v * 0.48],
-      weight: p => {
-        const h = smooth(head[1] - 0.09, head[1] + 0.02, p[1])
-        const l = smooth(
-          w.joint('Spine2', false)[1] + 0.06,
-          w.joint('Spine1', false)[1] - 0.04,
-          p[1]
-        )
-        return new Map([
-          [BONE.Head, h],
-          [BONE.Spine2, (1 - h) * (1 - l)],
-          [BONE.Spine1, (1 - h) * l]
-        ])
+    const spread = v => size * lerp(0.0108, 0.0068, v) * smooth(0, 0.04, v) * (v > tie ? 0.55 : 1)
+    const weight = p => {
+      const h = smooth(head[1] - 0.09, head[1] + 0.02, p[1])
+      const l = smooth(w.joint('Spine2', false)[1] + 0.06, w.joint('Spine1', false)[1] - 0.04, p[1])
+      return new Map([
+        [BONE.Head, h],
+        [BONE.Spine2, (1 - h) * (1 - l)],
+        [BONE.Spine1, (1 - h) * l]
+      ])
+    }
+    const sides = 6
+    for (let k = 0; k < 3; k++) {
+      const x = []
+      for (let i = 0; i < n; i++) {
+        const v = i / (n - 1)
+        const t = v * long * 88 + (k * Math.PI * 2) / 3
+        const s = spread(v)
+        const r = size * lerp(0.0122, 0.0066, v) * (v > tie ? 1.25 - (v - tie) * 9 : 1)
+        const c = [
+          Math.sin(t) * s,
+          top - v * long,
+          -spine[i] - r * 0.9 - Math.sin(t * 2) * s * 0.42
+        ]
+        for (let j = 0; j < sides; j++) {
+          const a = (j / sides) * Math.PI * 2
+          // Each strand leans the way it runs, which gives the plait its herringbone.
+          const lean = Math.cos(t) * s * 22
+          x.push(
+            c[0] + Math.sin(a) * r,
+            c[1] - Math.sin(a) * r * lean * 0.8,
+            c[2] + Math.cos(a) * r * 0.8
+          )
+        }
       }
+      w.gridBind(x, sides, n, {
+        closed: true,
+        tile: 'hair',
+        uv: (u, v) => [Math.abs(u * 2 - 1), ((v * 5) % 1) * 0.9],
+        weight
+      })
+    }
+    const y = top - tie * long
+    ring(
+      w,
+      [0, y, -spine[Math.round(tie * (n - 1))] - 0.008],
+      0.0105 * size,
+      0.0032,
+      [0.6, 0.1],
+      weight
+    )
+  },
+
+  /** Two rows of jasmine wound around the bun of the head model. */
+  garland(w, { r = 0.047, n = 26 }) {
+    const [, hy, hz] = w.joint('Head', false)
+    for (let row = 0; row < 2; row++)
+      for (let i = 0; i < n; i++) {
+        const a = ((i + row / 2) / n) * Math.PI * 2
+        const p = [Math.cos(a) * r, hy + 0.12 + Math.sin(a) * r * 1.05, hz - 0.112 - row * 0.009]
+        bead(w, p, 0.0062, [0.2, 0.75], HEAD)
+      }
+  },
+
+  /** An edging sewn along the painted neckline, so the cloth ends in a clean raised rim. */
+  trim(w, { wide = 0.0085, lift = 0.0028 }) {
+    const n = w.look.neckline
+    const nu = 72
+    const rows = [
+      [0.9, 0.0002],
+      [0.45, lift],
+      [-0.45, lift],
+      [-0.9, 0.0002]
+    ]
+    const x = []
+    for (const [across, up] of rows)
+      for (let i = 0; i < nu; i++) {
+        const a = (i / nu) * Math.PI * 2
+        const s = Math.abs(Math.sin(a)) ** (n.square ?? 2.2)
+        const pitch = (Math.cos(a) > 0 ? n.front : n.back) * (1 - s) + n.side * s
+        const at = p => {
+          const d = [Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)]
+          return [d, w.reachBind(n.at, d, /Hand|Finger|Forearm|Head|Jaw/, 0.3)]
+        }
+        const [, r] = at(pitch)
+        const [d, q] = at(pitch + (across * wide) / Math.max(0.05, r) / 2)
+        x.push(...sum(n.at, d, q + up))
+      }
+    w.gridBind(x, nu, rows.length, {
+      closed: true,
+      tile: 'gear',
+      uv: () => [0.895, 0.3],
+      weight: p => w.weighBind(p)
     })
   },
 
-  /** Hair gathered at the back of the head. */
-  bun(w, { size = 0.043, y = 0.075, out = 0.02 }) {
+  /** Gold studs with a bell and a drop below. drop is the length under the lobe in metres. */
+  earrings(w, { drop = 0.018 }) {
+    const { pos, sw, si } = w.b
     const head = w.joint('Head', false)
-    const c = [0, head[1] + y, 0]
-    c[2] = -w.reachBind([0, c[1], 0], [0, 0, -1]) - out + 0.012
-    const x = []
-    for (let j = 0; j < 9; j++)
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2
-        const b = (j / 8) * Math.PI
-        const r = size * (1 + 0.05 * Math.sin(a * 3 + b * 5))
-        x.push(
-          c[0] + Math.sin(b) * Math.cos(a) * r * 1.1,
-          c[1] + Math.sin(b) * Math.sin(a) * r,
-          c[2] - Math.cos(b) * r * 0.72
+    for (const s of [1, -1]) {
+      // The lobe is the lowest point of whatever stands out furthest from the head at ear height.
+      const ear = []
+      for (let v = 0; v < w.base; v++) {
+        const p = [pos[v * 3] * s, pos[v * 3 + 1], pos[v * 3 + 2]]
+        if (
+          w.headUv(v)?.[1] < 0.6 &&
+          sw[v * 4] > 120 &&
+          si[v * 4] === BONE.Head &&
+          p[1] > head[1] &&
+          p[1] < head[1] + 0.09
         )
+          ear.push(p)
       }
-    w.gridBind(x, 16, 9, {
-      closed: true,
-      tile: 'hair',
-      uv: (u, v) => [Math.abs(u * 2 - 1), v * 0.45],
-      weight: () => HEAD
-    })
+      const wide = Math.max(...ear.map(p => p[0]))
+      const lobe = ear.filter(p => p[0] > wide - 0.011).sort((a, b) => a[1] - b[1])[0]
+      const c = [lobe[0] * s, lobe[1] + 0.004, lobe[2] + 0.004]
+      bead(w, sum(c, [s, 0, 0.3], 0.002), 0.0032, [0.895, 0.2], HEAD)
+      if (drop < 0.01) continue
+      const x = []
+      const profile = [
+        [0.001, 0],
+        [0.0012, 0.3],
+        [0.0042, 0.42],
+        [0.0068, 0.72],
+        [0.0078, 0.86],
+        [0.0062, 0.88],
+        [0.0008, 0.84]
+      ]
+      for (const [r, t] of profile)
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2
+          const k = Math.min(1.25, drop / 0.02)
+          x.push(
+            c[0] + s * 0.003 + Math.sin(a) * r * k,
+            c[1] - 0.003 - t * drop,
+            c[2] + Math.cos(a) * r * k
+          )
+        }
+      w.gridBind(x, 10, profile.length, {
+        closed: true,
+        tile: 'gear',
+        uv: () => [0.895, 0.3],
+        weight: () => HEAD
+      })
+      bead(w, [c[0] + s * 0.003, c[1] - 0.003 - drop, c[2]], 0.0022, [0.6, 0.2], HEAD)
+    }
+  },
+
+  /** A stud, or the ring called a nath, in the left nostril. */
+  nosepin(w, { ring: hoop = false }) {
+    const face = new Hair(w, w.look, null)
+    const { at } = face
+    const y = at.nose - 0.0035
+    // The nostril wing is where the nose turns to the cheek.
+    let x = 0.011
+    while (x < 0.02 && face.z(x, y, 0) > face.z(0, at.nose, 1) - 0.021) x += 0.0005
+    const p = [x, y, face.z(x, y, 0) + 0.0008]
+    if (!hoop) bead(w, p, 0.0017, [0.895, 0.2], HEAD)
+    else
+      ring(
+        w,
+        [p[0] + 0.002, p[1] - 0.0085, p[2] + 0.002],
+        0.0088,
+        0.0007,
+        [0.895, 0.3],
+        () => HEAD,
+        [0, 1, 0],
+        [0.75, 0, 0.66]
+      )
+  },
+
+  /** Thin-rimmed spectacles that rest on the nose and the ears. */
+  glasses(w, { wide = 0.0245, high = 0.0195 }) {
+    const face = new Hair(w, w.look, null)
+    const [ex, ey] = face.eye(1)
+    const y = ey - 0.0015
+    const z =
+      Math.max(face.z(ex, y + 0.017, 2), face.z(ex - wide, y, 2), face.z(0, y + 0.004, 2) - 0.004) +
+      0.006
+    const uv = [0.97, 0.3]
+    const tube = (pts, r) => {
+      const x = []
+      for (const q of pts)
+        for (const [a, b] of [
+          [r, 0],
+          [0, r],
+          [-r, 0],
+          [0, -r]
+        ])
+          x.push(q[0] + a * (q[3] ?? 0), q[1] + b + a * (q[4] ?? 1), q[2] + a * (q[5] ?? 0))
+      w.gridBind(x, 4, pts.length, { closed: true, tile: 'gear', uv: () => uv, weight: () => HEAD })
+    }
+    for (const s of [1, -1]) {
+      const cx = s * Math.max(ex, wide + 0.0085)
+      const x = []
+      // Rims curve back a little at the outer side.
+      for (const [r, d] of [
+        [1, 0.0011],
+        [1.05, 0],
+        [1, -0.0011],
+        [0.95, 0]
+      ])
+        for (let i = 0; i < 26; i++) {
+          const a = (i / 26) * Math.PI * 2
+          const px = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.8 * wide * r
+          x.push(
+            cx + px,
+            y + Math.sin(a) * high * r - 0.001,
+            z + d - (Math.max(0, px * s) / wide) ** 2 * 0.004
+          )
+        }
+      w.gridBind(x, 26, 4, {
+        closed: true,
+        tile: 'gear',
+        uv: () => uv,
+        weight: () => HEAD,
+        core: 'row'
+      })
+      const side = w.joint('Head', false)
+      const ear = [s * 0.079, y + 0.004, side[2] + 0.004]
+      tube(
+        [
+          [cx + s * wide, y + 0.004, z - 0.004, 1, 0, 0],
+          [s * 0.074, y + 0.005, z - 0.03, 1, 0, 0],
+          [...ear, 1, 0, 0]
+        ],
+        0.0011
+      )
+    }
+    tube(
+      [
+        [-0.009, y + 0.004, z, 0, 0, 1],
+        [0, y + 0.0065, z + 0.0015, 0, 0, 1],
+        [0.009, y + 0.004, z, 0, 0, 1]
+      ],
+      0.0011
+    )
   },
 
   /** Loose pleated cloth around each leg, tucked at the waist and gathered below the knee. */
@@ -1129,39 +1293,18 @@ const WEAR = {
   },
 
   /** String of beads around the neck, or a necklace. */
-  mala(w, { drop = 0.2, bead = 0.0065, n = 40, tile = 'gear' }) {
+  mala(w, { drop = 0.2, bead: r = 0.0065, n = 40, wide = 1 }) {
     const neck = w.joint('Neck', false)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
       const y = neck[1] + 0.0 - drop * (0.5 - 0.5 * Math.cos(a)) ** 1.1
       const back = Math.cos(a) > 0
-      const px = Math.sin(a) * (back ? 0.07 : 0.085)
+      const px = Math.sin(a) * (back ? 0.07 : 0.085) * wide
       const z = back
         ? -w.reachBind([px, y, 0], [0, 0, -1], /Hand|Finger|Arm|Head/)
         : w.reachBind([px, y - 0.0, 0], [0, 0, 1], /Hand|Finger|Arm|Head|Jaw/)
-      const p = [px, y, z + (back ? -bead : bead * 0.8)]
-      const [si, sw] = top4(w.weighBind(p))
-      const id = [
-        [0, 1, 0],
-        [0, -1, 0],
-        [1, 0, 0],
-        [0, 0, 1],
-        [-1, 0, 0],
-        [0, 0, -1]
-      ].map((d, k) =>
-        w.b.vertex(sum(p, d, bead), [0.1 + 0.15 * (k % 3), 0.02 + 0.04 * (k % 2)], tile, si, sw)
-      )
-      for (const [q, r, s] of [
-        [0, 3, 2],
-        [0, 4, 3],
-        [0, 5, 4],
-        [0, 2, 5],
-        [1, 2, 3],
-        [1, 3, 4],
-        [1, 4, 5],
-        [1, 5, 2]
-      ])
-        w.b.tri.push(id[q], id[r], id[s])
+      const p = [px, y, z + (back ? -r : r * 0.8)]
+      bead(w, p, r, [0.2, 0.1], w.weighBind(p))
     }
   },
 
@@ -1198,82 +1341,6 @@ const WEAR = {
         })
       }
     }
-  },
-
-  /** Closed front and stand-up collar that turn an open suit into a bandhgala. */
-  bandhgala(w, { tile = 'jacket' }) {
-    const neck = w.joint('Neck', false)
-    const low = 0.95
-    const high = neck[1] - 0.008
-    const nu = 17
-    const nv = 18
-    const front = []
-    for (let j = 0; j < nv; j++)
-      for (let i = 0; i < nu; i++) {
-        const px = ((i / (nu - 1)) * 2 - 1) * 0.135
-        const y = lerp(low, high, j / (nv - 1))
-        front.push(w.reachBind([px, y, 0], [0, 0, 1], /Hand|Finger|Arm|Head|Jaw/, 0.3))
-      }
-    // Bridge the open lapels: take the highest point nearby, then smooth.
-    let z = front.map((_, k) => {
-      const [i, j] = [k % nu, Math.floor(k / nu)]
-      let b = 0
-      for (let a = -3; a <= 3; a++)
-        if (i + a >= 0 && i + a < nu) b = Math.max(b, front[j * nu + i + a] - Math.abs(a) * 0.002)
-      return b
-    })
-    for (let pass = 0; pass < 4; pass++)
-      z = z.map((v, k) => {
-        const [i, j] = [k % nu, Math.floor(k / nu)]
-        const at = (a, b) =>
-          z[Math.min(nv - 1, Math.max(0, b)) * nu + Math.min(nu - 1, Math.max(0, a))]
-        return v * 0.4 + (at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1)) * 0.15
-      })
-    const x = []
-    for (let j = 0; j < nv; j++)
-      for (let i = 0; i < nu; i++) {
-        const s = (i / (nu - 1)) * 2 - 1
-        const edge = smooth(1, 0.8, Math.abs(s)) * smooth(0, 0.06, j / (nv - 1))
-        x.push(s * 0.135, lerp(low, high, j / (nv - 1)), z[j * nu + i] - 0.006 + 0.013 * edge)
-      }
-    w.gridBind(x, nu, nv, {
-      tile,
-      uv: (u, v) => [u, 0.96 - v * 0.8],
-      weight: p => w.weighBind(p, /Spine|Neck|Pelvis|Clav/)
-    })
-    const collar = []
-    const ring = 28
-    for (let j = 0; j < 5; j++)
-      for (let i = 0; i < ring; i++) {
-        const a = (i / ring) * Math.PI * 2
-        const v = j / 4
-        const back = 0.5 - 0.5 * Math.cos(a)
-        const y = neck[1] - 0.045 + back * 0.045 + v * 0.045
-        const c = [0, y, neck[2] + 0.016]
-        const r =
-          Math.min(
-            0.1,
-            Math.max(
-              0.062,
-              w.reachBind(c, [Math.sin(a), 0, Math.cos(a)], /Hand|Finger|Arm|Head|Jaw/, 0.1)
-            )
-          ) +
-          0.006 +
-          (1 - v) * 0.006
-        collar.push(Math.sin(a) * r, y, c[2] + Math.cos(a) * r)
-      }
-    w.gridBind(collar, ring, 5, {
-      closed: true,
-      tile,
-      uv: (u, v) => [0.55 + Math.abs(u - 0.5) * 0.8, 0.02 + v * 0.1],
-      weight: p => {
-        const h = smooth(neck[1] - 0.05, neck[1] + 0.05, p[1]) * 0.6
-        return new Map([
-          [BONE.Spine2, 1 - h],
-          [BONE.Neck, h]
-        ])
-      }
-    })
   },
 
   /** Stiff load vest for armed police. */
@@ -1397,6 +1464,30 @@ function compose(w, look) {
     }
     return s ? o.map(v => v / s) : o
   }
+  // Eyeballs and teeth use other layouts in some avatars, so they move as whole pieces with the lids and lips.
+  const middle = (a, bones) => {
+    const s = [0, 0, 0, 0]
+    for (let v = 0; v < a.pos.length / 3; v++) {
+      if (!bones.includes(a.si[v * 4]) || a.sw[v * 4] < 128) continue
+      for (let k = 0; k < 3; k++) s[k] += a.pos[v * 3 + k]
+      s[3]++
+    }
+    return s.slice(0, 3).map(v => v / s[3])
+  }
+  const follow = (names, a = head, b = face) => {
+    const ids = names.map(n => BONE[n] ?? FACE_AT + FACIAL.indexOf(n))
+    return moves.length ? sum(middle(b, ids), middle(a, ids), -1) : [0, 0, 0]
+  }
+  const inner = [
+    [BONE.LEye, follow(['LEye'])],
+    [BONE.REye, follow(['REye'])]
+  ]
+  const lips = follow(['UpperLip', 'LowerLip'])
+  /** Whether a point belongs to the bun at the back of a woman's head model. */
+  const knot = (a, v) =>
+    a.uv[v * 2] > 0.12 &&
+    a.uv[v * 2 + 1] > 0.62 &&
+    a.pos[v * 3 + 2] < a.bind[BONE.Head * 7 + 2] - 0.06
   const shift = [0, 1, 2].map(k => w.rest.pos[BONE.Head * 3 + k] - head.bind[BONE.Head * 7 + k])
   const add = (a, test, isHead) => {
     const ids = new Map()
@@ -1423,10 +1514,21 @@ function compose(w, look) {
         if (!ids.has(id)) {
           let p = [0, 1, 2].map(k => a.pos[v * 3 + k] + (isHead ? shift[k] : 0))
           let q = uv(v)
+          if (isHead && look.bun && knot(a, v)) {
+            const c = [
+              0,
+              w.rest.pos[BONE.Head * 3 + 1] + 0.125,
+              w.rest.pos[BONE.Head * 3 + 2] - 0.09
+            ]
+            p = c.map((n, k) => n + (p[k] - n) * look.bun)
+          }
           if (isHead && moves.length && /head/.test(kind)) {
             const e = Math.hypot((q[0] - 0.5) / 0.2, (q[1] - 0.3) / 0.2)
             const f = (q[1] > 0.6 ? 1 : 1 - smooth(0.6, 1, e)) * (look.shape ?? 1)
-            if (f > 0) p = sum(p, reshape(q, p[0]), f)
+            const eye = inner.find(([b]) => b === a.si[v * 4])
+            if (q[1] > 0.6 && a.pos[v * 3 + 1] > a.bind[BONE.Head * 7 + 1] - 0.05 && q[0] < 0.4)
+              p = sum(p, eye ? eye[1] : lips, look.shape ?? 1)
+            else if (f > 0) p = sum(p, reshape(q, p[0]), f)
           }
           if (rect === 'face' && look.smile !== 0) {
             // The source faces frown a little. Lift the corners of the mouth.
@@ -1515,7 +1617,7 @@ function compose(w, look) {
           inside(
             body.uv[v * 2],
             body.uv[v * 2 + 1],
-            /head|opacity/.test(kind) ? look.dropHead : look.dropBody
+            /head|opacity/.test(kind) ? (swap ? [] : look.dropHead) : look.dropBody
           )
         )
       )
@@ -1543,6 +1645,7 @@ function compose(w, look) {
       )
         return false
       if (look.cards === false && /opacity/.test(kind)) return false
+      if (look.bun === 0 && vs.every(v => knot(head, v))) return false
       if (vs.every(v => inside(head.uv[v * 2], head.uv[v * 2 + 1], look.dropHead))) return false
       return !look.hideHead || !vs.every(v => look.hideHead(...p(head, v)))
     },
@@ -1621,9 +1724,220 @@ function openness(pos, nrm, tri) {
   return ao
 }
 
+/** Caps small holes in the chest, which some avatars hide under straps that we leave out. */
+function mend(w) {
+  const { pos, uv, tri } = w.b
+  const spot = v => [0, 1, 2].map(k => Math.round(pos[v * 3 + k] * 4000)).join()
+  const next = new Map()
+  const seen = new Set()
+  for (let t = 0; t < tri.length; t += 3)
+    for (let k = 0; k < 3; k++) seen.add(`${spot(tri[t + k])}|${spot(tri[t + ((k + 1) % 3)])}`)
+  for (let t = 0; t < tri.length; t += 3)
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [tri[t + k], tri[t + ((k + 1) % 3)]]
+      if (pos[a * 3 + 1] > 1.1 && pos[a * 3 + 1] < 1.5 && !seen.has(`${spot(b)}|${spot(a)}`))
+        next.set(spot(b), [spot(a), b])
+    }
+  for (const first of [...next.keys()]) {
+    const loop = []
+    let at = first
+    while (next.has(at) && loop.length < 7) {
+      const [to, v] = next.get(at)
+      loop.push(v)
+      at = to
+      if (at === first) break
+    }
+    if (at !== first || loop.length < 3 || loop.length > 6) continue
+    for (const v of loop) next.delete(spot(v))
+    // Points on both sides of a texture seam would smear the patch, so it takes one point's colour.
+    const [si, sw] = [
+      w.b.si.slice(loop[0] * 4, loop[0] * 4 + 4),
+      w.b.sw.slice(loop[0] * 4, loop[0] * 4 + 4)
+    ]
+    const ids = loop.map(v => {
+      const id = pos.length / 3
+      pos.push(...pos.slice(v * 3, v * 3 + 3))
+      uv.push(uv[loop[0] * 2], uv[loop[0] * 2 + 1])
+      w.b.si.push(...si)
+      w.b.sw.push(...sw)
+      return id
+    })
+    for (let i = 1; i < ids.length - 1; i++) tri.push(ids[0], ids[i], ids[i + 1])
+  }
+}
+
+/**
+ * Reshapes a face around its own nose, eyes, and mouth. Sizes are millimetres, and wide, eyes, and nostrils are shares.
+ * A story character gets a face that belongs to nobody else in the crowd.
+ */
+function sculpt(w, look) {
+  const s = { ...look.sculpt }
+  w.base = w.b.pos.length / 3
+  const { at, head } = new Hair(w, look, null)
+  const probe = new Hair(w, look, null)
+  const eyes = [1, -1].map(q => probe.eye(q))
+  const [, ey, ez] = eyes[0]
+  const [, cy, cz] = at.corner
+  const z = y => probe.z(0, y, 1)
+  const mm = v => (v ?? 0) / 1000
+  const { pos, si } = w.b
+  // Each bump is a centre, a reach, and a push. Bumps off the middle line repeat on the other side.
+  const bumps = [
+    [
+      [0, at.nose, z(at.nose)],
+      [0.013, 0.015, 0.022],
+      [0, -mm(s.noseLong) * 0.7, mm(s.noseLong)]
+    ],
+    [
+      [0, at.nose, z(at.nose)],
+      [0.012, 0.012, 0.02],
+      [0, mm(s.noseTip), 0]
+    ],
+    [
+      [0, at.nose + 0.019, z(at.nose + 0.019)],
+      [0.009, 0.01, 0.018],
+      [0, 0, mm(s.noseHook)]
+    ],
+    [
+      [0, at.chin, z(at.chin)],
+      [0.022, 0.018, 0.03],
+      [0, -mm(s.chin), mm(s.chin) * 0.7]
+    ],
+    [
+      [0.047, ey - 0.02, ez - 0.004],
+      [0.018, 0.014, 0.026],
+      [mm(s.cheekbone), mm(s.cheekbone) * 0.2, mm(s.cheekbone) * 0.5]
+    ],
+    [
+      [0.043, cy + 0.008, cz - 0.02],
+      [0.018, 0.018, 0.026],
+      [-mm(s.hollow), 0, -mm(s.hollow) * 0.4]
+    ],
+    [
+      [0.036, cy + 0.004, cz - 0.01],
+      [0.022, 0.022, 0.03],
+      [mm(s.full), -mm(s.full) * 0.25, mm(s.full) * 0.5]
+    ],
+    [
+      [0.055, cy - 0.012, cz - 0.05],
+      [0.026, 0.024, 0.04],
+      [mm(s.jaw), 0, 0]
+    ],
+    [
+      [0.02, ey + 0.019, ez + 0.012],
+      [0.022, 0.009, 0.025],
+      [0, -mm(s.brow) * 0.3, mm(s.brow)]
+    ],
+    [
+      [0, at.lip, z(at.lip)],
+      [0.022, 0.005, 0.016],
+      [0, mm(s.lips) * 0.5, mm(s.lips)]
+    ],
+    [
+      [0, cy - 0.006, z(cy - 0.006)],
+      [0.02, 0.006, 0.016],
+      [0, -mm(s.lips) * 0.6, mm(s.lips)]
+    ],
+    [
+      [0.034, cy - 0.022, cz - 0.02],
+      [0.022, 0.018, 0.034],
+      [mm(s.jowl), -mm(s.jowl), 0]
+    ]
+  ].filter(b => b[2].some(Boolean))
+  const bell = (p, c, r) =>
+    Math.exp(
+      -(((p[0] - c[0]) / r[0]) ** 2 + ((p[1] - c[1]) / r[1]) ** 2 + ((p[2] - c[2]) / r[2]) ** 2)
+    )
+  for (let v = 0; v < w.base; v++) {
+    const b = si[v * 4]
+    if (!(b >= BONE.Neck && b <= BONE.REyeBlinkTop) && b < FACE_AT) continue
+    const ball = b === BONE.LEye || b === BONE.REye
+    const p = pos.slice(v * 3, v * 3 + 3)
+    const o = [...p]
+    for (const [c, r, d] of ball ? [] : bumps)
+      for (const q of c[0] ? [1, -1] : [1]) {
+        const k = bell(p, [c[0] * q, c[1], c[2]], r)
+        o[0] += d[0] * q * k
+        o[1] += d[1] * k
+        o[2] += d[2] * k
+      }
+    if (s.nostrils)
+      o[0] +=
+        p[0] * s.nostrils * bell(p, [0, at.nose - 0.005, z(at.nose) - 0.012], [0.022, 0.011, 0.02])
+    if (s.mouth) o[0] += p[0] * s.mouth * bell(p, [0, cy, cz], [0.045, 0.014, 0.03])
+    if (s.eyes && !ball)
+      for (const e of eyes) {
+        const k =
+          s.eyes *
+          Math.exp(-((Math.hypot(p[0] - e[0], (p[1] - e[1]) * 1.2) / 0.019) ** 4)) *
+          smooth(ez, ez + 0.008, p[2])
+        o[1] += (p[1] - e[1]) * k
+        o[0] += (p[0] - e[0]) * k * 0.5
+      }
+    // The whole face gets longer or wider. Both changes fade out at the neck and the crown.
+    const face = smooth(head[1] - 0.05, head[1] - 0.005, p[1])
+    if (s.long) o[1] -= mm(s.long) * smooth(ey + 0.01, at.chin, p[1]) * face
+    if (s.wide) o[0] += p[0] * s.wide * face * smooth(ey + 0.09, ey + 0.02, p[1])
+    for (let k = 0; k < 3; k++) pos[v * 3 + k] = o[k]
+  }
+  w.base = undefined
+}
+
+/** Drops the inner copy of loose hair cards, which the source stores once for each side. */
+function cards(w) {
+  const { pos, tri } = w.b
+  const [x, y, a, b] = w.b.rects.opacity
+  const c = [0, w.joint('Head', false)[1] + 0.06, w.joint('Head', false)[2]]
+  const seen = new Map()
+  const out = []
+  for (let t = 0; t < tri.length; t += 3) {
+    const v = tri.slice(t, t + 3)
+    const [s, q] = [w.b.uv[v[0] * 2] * 1024, w.b.uv[v[0] * 2 + 1] * 1024]
+    if (s < x || q < y || s > x + a || q > y + b) {
+      out.push(...v)
+      continue
+    }
+    const p = v.map(i => pos.slice(i * 3, i * 3 + 3))
+    const key = p
+      .map(i => i.map(k => Math.round(k * 5000)).join())
+      .sort()
+      .join('|')
+    const [e, f] = [1, 2].map(k => p[k].map((n, i) => n - p[0][i]))
+    const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]
+    const out2 = n[0] * (p[0][0] - c[0]) + n[1] * (p[0][1] - c[1]) + n[2] * (p[0][2] - c[2]) > 0
+    if (!seen.has(key) || out2) seen.set(key, out2 ? v : [v[0], v[2], v[1]])
+  }
+  for (const v of seen.values()) out.push(...v)
+  return out
+}
+
 function build(look) {
   const w = new Wearer(look)
   compose(w, look)
+  mend(w)
+  if (look.sculpt) sculpt(w, look)
+  if (look.bun !== undefined) {
+    // Close the skull where the bun was, or where a smaller one no longer covers it. The patch borrows a dark spot of the head texture, so hair grows on it too.
+    w.base = w.b.pos.length / 3
+    const h = new Hair(w, look, null)
+    const x = []
+    for (let j = 0; j < 9; j++)
+      for (let i = 0; i < 11; i++) {
+        const a = Math.PI + (i / 10 - 0.5) * 1.5
+        const e = lerp(1.15, -0.15, j / 8)
+        const d = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]
+        x.push(...h.settle(sum(h.c, d, 0.1), 0.0008))
+      }
+    const mats = w.mats
+    w.mats = IDENTITY
+    w.grid(x, 11, 9, {
+      tile: 'head',
+      uv: (u, v) => [0.09 + u * 0.05, 0.16 + v * 0.1],
+      weight: () => HEAD
+    })
+    w.mats = mats
+    w.base = undefined
+  }
   const layers = look.wear ?? []
   const refresh = () => {
     w.rays = undefined
@@ -1645,10 +1959,39 @@ function build(look) {
     WEAR[kind](w, o)
     if (o.solid !== false) refresh()
   }
-  const { pos, uv, si, sw, tri } = w.b
+  const hair =
+    look.strands &&
+    new Hair(w, look, new Uint8Array(readFileSync(path.join(CACHE, `${look.id}.hair.bin`))))
+  w.core = [w.b.pos.length / 3, 0]
+  hair?.all(look.strands)
+  w.core[1] = w.b.pos.length / 3
+  const { pos, uv, si, sw } = w.b
+  const tri = cards(w)
+  const where = (v, rect) => {
+    const [x, y, w, h] = layout(look)[rect].map(q => q / 1024)
+    return [(uv[v * 2] - x) / w, (uv[v * 2 + 1] - y) / h]
+  }
   const posed = w.posed()
   const ao = openness(posed, normals(posed, tri), tri)
   const nrm = normals(pos, tri)
+  // Loose hair takes the shape of the head, or each flat card would catch the light on its own.
+  const loose = v => {
+    const [s, t] = where(v, 'opacity')
+    return s >= 0 && t >= 0 && s <= 1 && t <= 1
+  }
+  const skull = [0, w.rest.pos[BONE.Head * 3 + 1] + 0.06, w.rest.pos[BONE.Head * 3 + 2]]
+  for (let v = 0; v < uv.length / 2; v++) {
+    if (!loose(v)) continue
+    const d = [0, 1, 2].map(k => pos[v * 3 + k] - skull[k])
+    const l = Math.hypot(...d) || 1
+    for (let k = 0; k < 3; k++) nrm[v * 3 + k] = d[k] / l
+  }
+  const joint = look.head && look.head !== look.body
+  const skinJoin = v => {
+    const drop = w.rest.pos[BONE.Head * 3 + 1] - pos[v * 3 + 1]
+    if (!joint || drop < 0.03 || drop > 0.11) return false
+    return ['neck', 'head'].some(r => where(v, r).every(q => q >= 0 && q <= 1))
+  }
   // Moustaches and beards sit on the face, so the volume test calls them buried.
   const [hx, hy, hw, hh] = layout(look).hair.map(v => v / 1024)
   const [jx, jy, jw, jh] = (layout(look).jacket ?? [2, 2, 0, 0]).map(v => v / 1024)
@@ -1656,6 +1999,8 @@ function build(look) {
     if (uv[v * 2] >= jx && uv[v * 2 + 1] >= jy && uv[v * 2] <= jx + jw && uv[v * 2 + 1] <= jy + jh)
       ao[v] = Math.max(ao[v], 0.85)
     const [s, t] = [uv[v * 2], uv[v * 2 + 1]]
+    // Two necks overlap where a head joins another body, and each would shade the other.
+    if (skinJoin(v)) ao[v] = Math.max(ao[v], 0.92)
     if (s >= hx && s <= hx + hw && t >= hy && t <= hy + hh) ao[v] = Math.max(ao[v], 0.88)
   }
   const n = pos.length / 3
@@ -1666,10 +2011,6 @@ function build(look) {
   const P = Float32Array.from(pos)
   // From mid distance the inside of the mouth only shows through the lips as a smudge, so low detail leaves it out.
   // Eyes, nose, and lips keep every point at the middle level, because a face tells people apart.
-  const where = (v, rect) => {
-    const [x, y, w, h] = layout(look)[rect].map(q => q / 1024)
-    return [(uv[v * 2] - x) / w, (uv[v * 2 + 1] - y) / h]
-  }
   const mouth = v => {
     const [s, t] = where(v, 'head')
     return s >= 0 && s < 0.2 && t > 0.58 && t <= 1
@@ -1693,7 +2034,14 @@ function build(look) {
       ['Prune']
     )[0]
   const budget = look.hero ? 15000 : 9500
-  const l0 = tri.length / 3 > budget ? cut(idx, budget, 0.004) : idx
+  // Up close, soft-edged cards replace the hard-edged ones.
+  const soft = Uint32Array.from(idx.filter((_, i) => loose(idx[i - (i % 3)])))
+  const solid = v => v >= w.core[0] && v < w.core[1]
+  const core = Uint32Array.from(idx.filter((_, i) => solid(idx[i - (i % 3)])))
+  const hard = Uint32Array.from(
+    idx.filter((_, i) => !loose(idx[i - (i % 3)]) && !solid(idx[i - (i % 3)]))
+  )
+  const l0 = hard.length / 3 > budget ? cut(hard, budget, 0.004) : hard
   const l1 = cut(closed, 3400, 0.03, features)
   let l2 = cut(closed, 1400, 0.06)
   if (l2.length > 1700 * 3)
@@ -1702,7 +2050,7 @@ function build(look) {
   const order = new Int32Array(n).fill(-1)
   let used = 0
   const index = []
-  for (const l of [l2, l1, l0])
+  for (const l of [l2, l1, l0, soft, core])
     for (const v of l) {
       if (order[v] < 0) order[v] = used++
       index.push(order[v])
@@ -1731,8 +2079,16 @@ function build(look) {
   if (used > 65535) throw new Error(`${look.id} has too many vertices for 16-bit indices.`)
   const lods = [l2.length, l1.length, l0.length]
   const bin = pack(
-    { id: look.id, lods, height: +high.toFixed(3) },
-    { pos: qp, nrm: qn, uv: qu, si: qs, sw: qw, index: Uint16Array.from(index) }
+    {
+      id: look.id,
+      lods,
+      soft: soft.length,
+      core: core.length,
+      height: +high.toFixed(3),
+      eyes: [1, -1].map(s => (hair ?? new Hair(w, look, null)).eye(s).map(v => +v.toFixed(4))),
+      ...(hair && { tones: tones(look).map(t => [t.dark, t.pale]) })
+    },
+    { pos: qp, nrm: qn, uv: qu, si: qs, sw: qw, index: Uint16Array.from(index), ...hair?.pack() }
   )
   writeFileSync(path.join(OUT, `${look.id}.bin`), bin)
   // The texture painter needs positions per texel for the clothes it paints on skin.
@@ -1749,13 +2105,34 @@ function build(look) {
       }
     )
   )
-  return `${look.id} verts ${used} tris ${lods
+  return `${look.id} hair ${hair?.cards.length ?? 0} verts ${used} tris ${lods
     .map(l => l / 3)
     .reverse()
     .join('/')} ${(bin.length / 1024).toFixed(0)} KB`
 }
 
+const plain = LOOKS.map(({ hide, hideHead, shapeBody, wear, sculpt, ...l }) => ({
+  ...l,
+  rects: layout(l)
+}))
+if (!process.env.PEOPLE_CHILD)
+  writeFileSync(
+    path.join(CACHE, 'looks.json'),
+    JSON.stringify({ face: FACE, neck: NECK, bones: BONES.map(b => b[0]), looks: plain })
+  )
+
 const want = process.argv.slice(2)
+// Hair grows where the painted head shows it, so the painter goes first.
+if (!process.env.PEOPLE_CHILD) {
+  const p = Bun.spawnSync(
+    ['python3', path.join(import.meta.dirname, 'bake_people_textures.py'), '--hair', ...want],
+    {
+      stdout: 'inherit',
+      stderr: 'inherit'
+    }
+  )
+  if (p.exitCode) process.exit(1)
+}
 const list = LOOKS.filter(l => !want.length || want.includes(l.id))
 if (list.length > 1) {
   // One process per look, on most of the cores.
@@ -1777,13 +2154,6 @@ if (list.length > 1) {
     const line = build(look)
     console.log(line, `${((performance.now() - t) / 1000).toFixed(1)}s`)
   }
-const plain = LOOKS.map(({ hide, hideHead, shapeBody, wear, ...l }) => ({ ...l, rects: layout(l) }))
-if (!process.env.PEOPLE_CHILD)
-  writeFileSync(
-    path.join(CACHE, 'looks.json'),
-    JSON.stringify({ face: FACE, neck: NECK, bones: BONES.map(b => b[0]), looks: plain })
-  )
-
 /** Painted colour of each recolourable slot, which the game needs to repaint it. */
 const base = l => {
   const o = {}
@@ -1801,6 +2171,7 @@ if (!process.env.PEOPLE_CHILD) {
       ...(l.wear?.some(([k]) => k === 'skirt' || k === 'dhoti') && { skirt: true }),
       ...(l.normal && { normal: true }),
       ...(l.variants && { variants: l.variants, base: base(l) }),
+      ...(l.eyes && { eyes: l.eyes }),
       ...(l.gait && { gait: l.gait }),
       ...(l.idle && { idle: l.idle }),
       ...(l.size && { size: l.size })

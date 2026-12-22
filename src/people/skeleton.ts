@@ -35,8 +35,25 @@ export const PARENT = Int8Array.from(BONES, ([, p]) => (p === null ? -1 : BONE[p
 
 /** Bones that hang skirts, robes, and dhotis. Six panels around the hips, each with a knee joint. */
 export const PANELS = 6
-/** Matrices per character: the skeleton, then upper and lower panel bones. */
-export const SLOTS = NB + PANELS * 2
+/** Extra bones that shape the face. They ride on the head or jaw, and clips never move them. */
+export const FACE = [
+  'UpperLip',
+  'LowerLip',
+  'L_Corner',
+  'R_Corner',
+  'L_BrowIn',
+  'R_BrowIn',
+  'L_BrowOut',
+  'R_BrowOut',
+  'L_LidLow',
+  'R_LidLow',
+  'L_Cheek',
+  'R_Cheek'
+]
+/** Matrix slot of the first face bone. */
+export const FACE_AT = NB + PANELS * 2
+/** Matrices per character: the skeleton, upper and lower panel bones, then the face. */
+export const SLOTS = FACE_AT + FACE.length
 /** Heading of a panel around the hips. Panel 0 faces forward, then they run towards the left hand (+x). */
 export const panelAngle = (i: number) => (i / PANELS) * Math.PI * 2
 

@@ -3,7 +3,14 @@
  * then says how to paint them and which garments to add. Slots a, b, and c can change colour per person.
  */
 
-const SKIN = { fair: '#ae7c56', wheat: '#9f6e49', brown: '#8a5d3a', deep: '#6f482c' }
+const SKIN = {
+  fair: '#b0836a',
+  wheat: '#a0735a',
+  olive: '#96705a',
+  brown: '#875d46',
+  dusk: '#775039',
+  deep: '#64422f'
+}
 const BLACK = '#15110f'
 const GREY = '#5d5853'
 const WHITE = '#d9d4cb'
@@ -15,22 +22,38 @@ const legs =
     y > lo && y < hi
 const mojari = { on: 'shoes', color: '#5a3520', contrast: 0.7 }
 
-/** Cloth over the shoulders with a scooped neck, for painting tops onto bare skin. */
-const scoop = (hem, front, sleeve) =>
-  `(K != 4) * smooth(${hem - 0.005}, ${hem + 0.005}, y) * np.maximum(smooth(0.082, 0.09, ax), smooth(${front} + 0.004, ${front} - 0.004, y - 2.4 * ax * ax - (z < -0.05) * 0.03)) * (arm < ${sleeve})`
+/**
+ * A neckline as angles above the horizon, seen from the middle of the upper chest: at the front, the shoulders, and the back.
+ * Cloth is painted below it, and the trim garment sews an edging along it.
+ */
+const NECKLINE = { at: [0, 1.37, -0.01], front: -0.3, side: 0.86, back: 0.02, square: 4 }
+/** Cloth from a hem up to the neckline, for painting tops onto bare skin. */
+const top = (hem, sleeve) =>
+  `(K != 4) * smooth(${hem - 0.005}, ${hem + 0.005}, y) * neckline() * (arm < ${sleeve})`
 const sleeves = (_, n) => (n.includes('UpperArm') ? 0.004 : 0)
 
+/** Paints out the gold hairband of the avatar behind most women. bun scales its knot of hair, and 0 removes it for plaits. */
+const knot = (bun, color = BLACK) => ({
+  bun,
+  paintHead: [
+    { box: [0, 0, 0.14, 0.12], color, contrast: 0 },
+    { box: [0.4, 0, 0.6, 0.1], color, contrast: 0 },
+    { box: [0.86, 0, 1, 0.1], color, contrast: 0 }
+  ]
+})
+
 /** Bare-armed body with a painted blouse and midriff, for sarees and ghagras. */
-const blouse = (skin, color, { hem = 1.1, front = 1.335, sleeve = 0.6, ...o } = {}) => ({
+const blouse = (skin, color, { hem = 1.1, sleeve = 0.6, ...o } = {}) => ({
   body: 'Female_Party_01',
   skin,
   allBare: ['sleeves', 'legs'],
   bare: ['torso'],
   hide: legs(0.9),
+  neckline: NECKLINE,
   paint: [
     { on: 'all', color: skin, contrast: 0.12, where: '(K == 1)' },
     { on: 'shoes', color: '#6b3b22', contrast: 0.6 },
-    { on: 'all', color, slot: 'b', contrast: 0.15, where: scoop(hem, front, sleeve), ...o }
+    { on: 'all', color, slot: 'b', contrast: 0.15, where: top(hem, sleeve), ...o }
   ],
   shapeBody: sleeves
 })
@@ -81,9 +104,9 @@ const PALLU = {
     [-0.17, 0.99, 0.02, 0.09, 0, 1, 0, 0.3],
     [-0.12, 1.07, 0.13, 0.12, 0.35, 0.94, 0, 0.42],
     [0, 1.2, 0.16, 0.12, 0.55, 0.8, 0, 0.5],
-    [0.09, 1.36, 0.08, 0.075, 0.9, 0.4, 0, 0.4],
-    [0.12, 1.42, -0.05, 0.06, 1, 0, 0, 0.36],
-    [0.11, 1.3, -0.17, 0.09, 1, 0, 0, 0.42],
+    [0.105, 1.35, 0.08, 0.066, 0.9, 0.4, 0, 0.36],
+    [0.137, 1.41, -0.04, 0.046, 1, 0, 0, 0.3],
+    [0.125, 1.3, -0.17, 0.075, 1, 0, 0, 0.38],
     [0.1, 1.0, -0.22, 0.13, 1, 0, 0, 0.5],
     [0.1, 0.68, -0.24, 0.16, 1, 0, 0, 0.5]
   ],
@@ -100,6 +123,7 @@ const man = o => ({
   size: 0.955,
   skin: SKIN.wheat,
   areas: [],
+  strands: {},
   ...o
 })
 const woman = o => ({
@@ -110,9 +134,12 @@ const woman = o => ({
   skin: SKIN.fair,
   kajal: 0.35,
   areas: [],
+  strands: { lashes: { long: 0.009 } },
   ...o
 })
 const CITY = ['old', 'modern']
+/** Centimetres of a turban tile. The widths repeat each print a whole number of times, so no seam shows. */
+const TURBAN = [40.95, 34]
 const JEANS = { on: 'bottom', color: '#33475f', denim: 1, slot: 'b', contrast: 0.9 }
 
 /** White kurta and pyjama that other outfits start from. */
@@ -171,6 +198,9 @@ export const LOOKS = [
   // Heroes
   man({
     id: 'veer',
+    sculpt: { noseHook: 1.5, jaw: 2, cheekbone: 1.5, chin: 2, eyes: -0.1 },
+    strands: { scalp: { comb: 'crop', long: 0.034, puff: 0.007, per: 2 } },
+    cards: false,
     hero: true,
     atlas: 2048,
     normal: 1024,
@@ -178,7 +208,7 @@ export const LOOKS = [
     body: 'Male_Adult_08',
     head: 'Male_Adult_07',
     face: 'Male_Adult_17',
-    stubble: 0.3,
+    stubble: 0.2,
     bare: ['sleeves', 'torso'],
     paint: [
       { on: 'top', color: '#a8482a', contrast: 0.9 },
@@ -188,14 +218,19 @@ export const LOOKS = [
   }),
   woman({
     id: 'meera',
+    ...knot(0),
+    sculpt: { eyes: 0.03, noseLong: -1, lips: 0.8, cheekbone: 1.5, wide: -0.02 },
+    strands: { lashes: { long: 0.0095 }, scalp: { comb: 'part', long: 0.06, puff: 0.003 } },
+    cards: false,
     hero: true,
     atlas: 2048,
     normal: 1024,
     size: 0.965,
     body: 'Female_Adult_03',
-    head: 'Female_Adult_07',
+    head: 'Female_Adult_11',
     face: 'Female_Adult_14',
-    brow: 0.215,
+    paintFace: 'Female_Adult_10',
+    neckline: { ...NECKLINE, front: -0.12 },
     bindi: '#8a1420',
     allBare: ['sleeves'],
     bare: ['torso'],
@@ -208,12 +243,15 @@ export const LOOKS = [
         print: 'block',
         colors: ['#2f5d73', '#e2c78f', '#c8693a'],
         contrast: 0.5,
-        where: `${scoop(1.2, 1.345, 0.95)} * (K != 2)`
+        where: `${top(1.2, 0.95)} * (K != 2)`
       }
     ],
     shapeBody: sleeves,
     wear: [
-      ['braid', { long: 0.46 }],
+      ['trim'],
+      ['braid', { long: 0.5 }],
+      ['earrings', { drop: 0.022 }],
+      ['nosepin'],
       ['bangles', { count: 2, arms: ['L'] }]
     ]
   }),
@@ -221,6 +259,24 @@ export const LOOKS = [
   // Story
   man({
     id: 'retainer',
+    skin: SKIN.brown,
+    sculpt: {
+      noseLong: 4,
+      noseHook: 3,
+      brow: 2,
+      hollow: 3,
+      cheekbone: 3,
+      long: 3,
+      nostrils: 0.1,
+      eyes: -0.1
+    },
+    strands: {
+      scalp: { comb: 'back', long: 0.03 },
+      beard: { long: 0.026, side: 0.024, part: 0.5 },
+      moustache: { style: 'rajput', size: 1.15, dense: 1.3 }
+    },
+    greying: { pale: '#e4e0d8', share: 0.85 },
+    beardGrey: { dark: '#8d877e', share: 0.8 },
     ...kurta({ color: '#e2d6bd', slot: undefined }),
     head: 'Male_Adult_05',
     elder: true,
@@ -234,40 +290,79 @@ export const LOOKS = [
       turban: {
         print: 'bandhani',
         colors: ['#a3151c', '#f0dcae', '#e8a93a'],
-        cm: [38, 34],
+        cm: TURBAN,
         gold: '#d8a645'
       }
     },
     wear: [
-      ['moustache', { size: 2, curl: 1.25, long: 1.2 }],
       ['turban', { wraps: 9, bulk: 0.026, tail: 0.5, fan: 0.09 }],
       ['mala', { drop: 0.24, bead: 0.0055 }]
     ]
   }),
   man({
     id: 'villain',
-    body: 'Business_Male_01',
-    head: 'Male_Adult_20',
-    face: 'Male_Adult_21',
-    dropBody: [[0.33, 0.84, 0.62, 1]],
-    normal: 512,
-    size: 0.99,
-    skin: SKIN.fair,
-    stubble: 0.1,
-    paint: [
-      { on: 'all', color: '#1b2233', contrast: 0.55, where: '(K != 4) * (K != 3)' },
-      { on: 'shoes', color: '#1c1512' },
+    sculpt: {
+      noseLong: 3.5,
+      noseHook: 4,
+      hollow: 4,
+      cheekbone: 4,
+      chin: 3,
+      brow: 2,
+      wide: -0.03,
+      long: 4,
+      eyes: -0.12,
+      lips: -0.6
+    },
+    strands: {
+      scalp: { comb: 'back', long: 0.05, puff: 0.005, messy: 0.12, temples: 0.75 },
+      moustache: { style: 'chevron', size: 0.75, lift: -3 }
+    },
+    greying: { pale: '#a19c95', share: 0.45 },
+    beardGrey: { share: 0 },
+    browGrey: { share: 0 },
+    ...kurta({ color: '#1a2136', slot: undefined, contrast: 0.6 }, '#d9d2c4', [
+      {
+        on: 'all',
+        color: '#0d111d',
+        alpha: 0.7,
+        where: '(K == 1) * (z > 0) * (np.abs(x) < 0.0016) * (y < 1.5)'
+      },
+      {
+        on: 'all',
+        color: '#d9ab4c',
+        where:
+          '(K == 1) * (z > 0) * (np.hypot(x + 0.012, (y - 0.8) % 0.082 - 0.041) < 0.0075) * (y > 0.88) * (y < 1.46)'
+      },
       {
         on: 'all',
         color: '#a3202c',
-        where: '(K == 1) * (z > 0.02) * (x > 0.142) * (x < 0.185) * (y > 1.272) * (y < 1.297)'
+        where:
+          '(K == 1) * (z > 0.02) * (x > 0.088) * (x < 0.135) * (np.abs(y - 1.3 - 0.12 * (x - 0.11)) < 0.012)'
       }
-    ],
-    tiles: { jacket: { color: '#1b2233', cm: [27, 53], buttons: '#d3a548' } },
-    wear: [['bandhgala'], ['moustache', { size: 0.8, curl: 0 }]]
+    ]),
+    head: 'Male_Adult_20',
+    face: 'Male_Adult_21',
+    normal: 512,
+    size: 0.99,
+    skin: SKIN.olive,
+    stubble: 0.1
   }),
   man({
     id: 'enforcer',
+    browGrey: { share: 0 },
+    sculpt: {
+      jaw: 7,
+      jowl: 3,
+      brow: 4,
+      noseHook: -1.5,
+      nostrils: 0.22,
+      wide: 0.05,
+      chin: 2,
+      lips: 1,
+      eyes: -0.2,
+      mouth: 0.08
+    },
+    strands: { moustache: { style: 'horseshoe', size: 1.1, dense: 1.2 } },
     body: 'Male_Adult_14',
     head: 'Business_Male_04',
     face: 'Male_Adult_17',
@@ -283,17 +378,30 @@ export const LOOKS = [
       { on: 'bottom', color: '#2e3138', denim: 1 },
       { on: 'shoes', color: '#1b1614' }
     ],
-    wear: [
-      ['moustache', { size: 1.3, curl: 0.2, long: 1 }],
-      ['mala', { drop: 0.09, bead: 0.0032, n: 60 }]
-    ]
+    wear: [['mala', { drop: 0.1, bead: 0.0028, n: 72, wide: 0.72 }]]
   }),
   man({
     id: 'driver',
+    sculpt: {
+      full: 6,
+      jowl: 3,
+      nostrils: 0.18,
+      noseTip: 1.5,
+      wide: 0.05,
+      lips: 1.2,
+      long: -3,
+      mouth: 0.06,
+      eyes: -0.08
+    },
+    strands: {
+      scalp: { comb: 'side', long: 0.045, puff: 0.009 },
+      moustache: { style: 'chevron', size: 1.2, lift: -2.5 }
+    },
+    cards: false,
     body: 'Wood_Male_01',
     head: 'Male_Adult_07',
     face: 'Wood_Male_01',
-    skin: SKIN.brown,
+    skin: SKIN.dusk,
     stubble: 0.25,
     paint: [
       { on: 'top', color: '#9d8455' },
@@ -303,26 +411,38 @@ export const LOOKS = [
     tiles: {
       gamcha: { print: 'check', colors: ['#c43b2c', '#efe4d0'], cm: [150, 45], kind: 'cloth' }
     },
-    wear: [
-      ['moustache', { size: 1, curl: 0.1 }],
-      ['sash', { tile: 'gamcha', ...GAMCHA }]
-    ]
+    wear: [['sash', { tile: 'gamcha', ...GAMCHA }]]
   }),
   woman({
     ...blouse(SKIN.wheat, '#20384a', { hem: 1.09, sleeve: 0.85 }),
     id: 'curator',
-    head: 'Female_Adult_07',
-    face: 'Female_Adult_14',
-    brow: 0.22,
+    ...knot(0.72),
+    sculpt: {
+      noseLong: 2.5,
+      noseHook: 2,
+      long: 4,
+      cheekbone: 3,
+      hollow: 1.5,
+      wide: -0.03,
+      chin: 1.5,
+      eyes: -0.08
+    },
+    strands: { scalp: { comb: 'part', long: 0.06, puff: 0.003, temples: 0.7 } },
+    greying: { pale: '#aaa59d', share: 0.55 },
+    head: 'Female_Adult_11',
+    face: 'Female_Adult_07',
+    paintFace: 'Female_Adult_06',
     skin: SKIN.wheat,
     normal: 512,
     cards: false,
     bindi: '#5d1020',
     tiles: saree(['#7d8f6a', '#e9dcb4', '#20384a']),
     wear: [
+      ['trim'],
+      ['glasses'],
+      ['earrings', { drop: 0.004 }],
       ['skirt', SAREE_SKIRT],
       ['sash', { tile: 'pallu', ...PALLU }],
-      ['bun'],
       ['bangles', { count: 2 }]
     ],
     bangles: ['#d3a03c', '#20384a', '#d3a03c']
@@ -331,10 +451,12 @@ export const LOOKS = [
   // Police
   man({
     id: 'constable',
+    sculpt: { full: 3, jowl: 2, nostrils: 0.1, brow: 1.5, eyes: -0.08 },
+    strands: { scalp: { comb: 'crop', long: 0.026 }, moustache: { style: 'handlebar' } },
     body: 'Police_Male_01',
     head: 'Male_Adult_20',
     face: 'Police_Male_01',
-    skin: SKIN.brown,
+    skin: SKIN.wheat,
     gearFrom: 'Police_Male_01',
     gearColor: '#3a2416',
     erase: [
@@ -350,13 +472,11 @@ export const LOOKS = [
       { on: 'all', color: '#40261a', where: '(K == 1) * (y > 0.985) * (y < 1.03)' }
     ],
     tiles: { cap: { color: '#8c7143', cm: [60, 30] } },
-    wear: [
-      ['moustache', { size: 1, curl: 0.4 }],
-      ['cap', { kind: 'beret' }]
-    ]
+    wear: [['cap', { kind: 'beret' }]]
   }),
   man({
     id: 'inspector',
+    strands: { moustache: { style: 'handlebar', size: 0.9 } },
     body: 'Police_Male_05',
     face: 'Male_Adult_15',
     // The source is a naval officer. Drop the emblem and paint out every insignia.
@@ -379,11 +499,12 @@ export const LOOKS = [
       { box: [0.33, 0.63, 0.67, 0.78], color: '#14110f', contrast: 0, dark: true },
       { box: [0.31, 0.79, 0.79, 0.915], color: '#5a3018', contrast: 0.3, dark: true },
       { box: [0.19, 0.58, 1, 0.93], color: '#a08452', white: true, contrast: 1 }
-    ],
-    wear: [['moustache', { size: 1.05, curl: 0.5 }]]
+    ]
   }),
   man({
     id: 'armed',
+    sculpt: { jaw: 5, chin: 3, brow: 2, nostrils: 0.08, eyes: -0.12 },
+    strands: { scalp: { comb: 'crop', long: 0.026 }, moustache: { style: 'chevron' } },
     body: 'Police_Male_01',
     head: 'Male_Adult_20',
     face: 'Male_Adult_17',
@@ -404,12 +525,15 @@ export const LOOKS = [
       cap: { color: '#4b4a36', cm: [60, 30] },
       vest: { color: '#23262a', cm: [110, 40] }
     },
-    wear: [['moustache', { size: 0.9, curl: 0.1 }], ['vest'], ['cap', { kind: 'helmet' }]]
+    wear: [['vest'], ['cap', { kind: 'helmet' }]]
   }),
 
   // Men of the city
   man({
     id: 'shirt_1',
+    sculpt: { long: 3, noseLong: 2, wide: -0.03, eyes: -0.08 },
+    strands: { scalp: { comb: 'side', long: 0.05, puff: 0.006 } },
+    cards: false,
     areas: ['old', 'modern', 'tourist'],
     body: 'Male_Adult_08',
     head: 'Medical_Male_01',
@@ -437,6 +561,8 @@ export const LOOKS = [
   }),
   man({
     id: 'shirt_2',
+    sculpt: { full: 4, noseLong: 2, nostrils: 0.12, jowl: 3, eyes: -0.08 },
+    strands: { scalp: { comb: 'crop', long: 0.026 }, moustache: { style: 'chevron' } },
     areas: CITY,
     body: 'Male_Adult_14',
     face: 'Police_Male_01',
@@ -453,11 +579,15 @@ export const LOOKS = [
       { a: '#9fb6cf', b: '#2d3340' },
       { a: '#c8a7a0', b: '#4a4036' },
       { a: '#e6e2d6', b: '#6b5b43' }
-    ],
-    wear: [['moustache', { size: 1.05, curl: 0 }]]
+    ]
   }),
   man({
     id: 'shirt_3',
+    sculpt: { jaw: 3, noseHook: 2, hollow: 2, eyes: -0.06 },
+    strands: {
+      scalp: { comb: 'side', long: 0.04, puff: 0.006 },
+      moustache: { style: 'chevron', size: 0.85 }
+    },
     areas: ['old', 'modern', 'village'],
     body: 'Wood_Male_01',
     head: 'Male_Adult_20',
@@ -475,13 +605,16 @@ export const LOOKS = [
   }),
   man({
     id: 'student_m',
+    sculpt: { noseLong: 1.5, wide: -0.03, lips: 0.8, chin: -1 },
+    strands: { scalp: { comb: 'side', long: 0.055, puff: 0.01 } },
+    cards: false,
     areas: ['modern', 'tourist'],
     body: 'Male_Adult_06',
     head: 'Male_Adult_10',
     face: 'Male_Adult_21',
     bare: ['sleeves'],
     gait: 'm_cool',
-    skin: SKIN.fair,
+    skin: SKIN.wheat,
     paint: [
       { on: 'top', color: '#5c7f63', slot: 'a' },
       { ...JEANS, slot: undefined },
@@ -498,6 +631,9 @@ export const LOOKS = [
   }),
   man({
     id: 'tshirt',
+    sculpt: { wide: 0.03, nostrils: 0.15, lips: 1.2, cheekbone: 2, eyes: -0.1 },
+    strands: { scalp: { comb: 'crop', long: 0.03, puff: 0.008 } },
+    cards: false,
     areas: CITY,
     body: 'Male_Adult_09',
     head: 'Male_Adult_08',
@@ -524,10 +660,12 @@ export const LOOKS = [
   }),
   man({
     id: 'shopkeeper',
+    sculpt: { full: 6, jowl: 5, nostrils: 0.12, noseLong: 1 },
+    strands: { scalp: { comb: 'crop', long: 0.026 }, moustache: { style: 'chevron', size: 0.95 } },
     areas: ['old', 'tourist'],
     body: 'Business_Male_04',
     head: 'Male_Adult_14',
-    skin: SKIN.wheat,
+    skin: SKIN.olive,
     hair: '#2a2522',
     size: 0.94,
     gait: 'm_stroll',
@@ -539,14 +677,16 @@ export const LOOKS = [
         color: '#5a2f2b',
         slot: 'c',
         contrast: 0.25,
+        fades: true,
         where: '(K == 1) * np.maximum(smooth(0.32, 0.27, src), z < 0) * (y > 0.8) * (y < 1.535)'
       }
     ],
-    variants: [{}, { c: '#2f3f4f' }, { c: '#5b5a3a' }, { c: '#6e5a48' }],
-    wear: [['moustache', { size: 1.1, curl: 0 }]]
+    variants: [{}, { c: '#2f3f4f' }, { c: '#5b5a3a' }, { c: '#6e5a48' }]
   }),
   man({
     id: 'kurta_1',
+    sculpt: { long: 4, hollow: 3, noseHook: 3, noseLong: 2, eyes: -0.12 },
+    strands: { scalp: { comb: 'back', long: 0.045, puff: 0.008 } },
     areas: ['old', 'tourist', 'modern'],
     ...kurta({ color: '#c7d3cf' }),
     head: 'Male_Adult_07',
@@ -563,13 +703,19 @@ export const LOOKS = [
   }),
   man({
     id: 'kurta_2',
+    strands: { scalp: { comb: 'crop', long: 0.03 }, beard: { long: 0.03, side: 0.014 } },
     areas: ['old'],
     ...kurta({ color: '#e4e2dc' }),
-    skin: SKIN.fair,
+    skin: SKIN.wheat,
+    paintHead: [{ box: [0, 0, 1, 0.2], color: '#e4dfd2', white: true, contrast: 1 }],
     variants: [{}, { a: '#bcd0de', b: '#dfe5e8' }, { a: '#d9d0b4' }, { a: '#a8b49c', b: '#d6d8cc' }]
   }),
   man({
     id: 'nehru',
+    skin: SKIN.olive,
+    sculpt: { full: 3, jowl: 3, noseLong: 1, eyes: -0.1 },
+    strands: { scalp: { comb: 'back', long: 0.028 }, moustache: { style: 'chevron', size: 1.05 } },
+    greying: { share: 0.6 },
     areas: ['old', 'modern'],
     ...kurta({ color: '#e8e3d6' }, '#e8e3d6', waistcoat('#4a3b2e')),
     head: 'Male_Adult_14',
@@ -581,39 +727,42 @@ export const LOOKS = [
     shapeBody: raised,
     tiles: { cap: { color: '#e9e6de', cm: [60, 30] } },
     variants: [{}, { c: '#2f3f50' }, { c: '#6b2f2c' }, { c: '#5a6048' }],
-    wear: [
-      ['moustache', { size: 1.1, curl: 0 }],
-      ['cap', { kind: 'topi' }]
-    ]
+    wear: [['cap', { kind: 'topi' }]]
   }),
   man({
     id: 'turban_1',
+    sculpt: { noseLong: 3, noseHook: 2, cheekbone: 4, hollow: 3, brow: 2, eyes: -0.12 },
+    strands: { scalp: { comb: 'crop', long: 0.026 }, moustache: { style: 'handlebar', size: 1.1 } },
     areas: ['old', 'village', 'tourist'],
     ...kurta({ color: '#dcd6c8' }, '#e3ddcf'),
     head: 'Male_Adult_07',
     face: 'Police_Male_01',
     cards: false,
-    skin: SKIN.brown,
+    skin: SKIN.dusk,
     stubble: 0.35,
     hide: (_, y) => y > 0.1 && y < 0.6,
     tiles: {
       turban: {
         print: 'leheriya',
         colors: ['#d3392b', '#f0b429', '#d3392b', '#1f7a55'],
-        cm: [38, 34],
+        cm: [36.27, 34],
         slot: 'c'
       },
       dhoti: { color: '#e6dfd0', cm: [70, 60] }
     },
     variants: [{}, { c: '#d32f7a' }, { c: '#e0701c' }, { c: '#7a3fa0' }],
-    wear: [
-      ['dhoti'],
-      ['moustache', { size: 1.15, curl: 1, long: 1.05 }],
-      ['turban', { wraps: 9, bulk: 0.034, roll: 0.018 }]
-    ]
+    wear: [['dhoti'], ['turban', { wraps: 9, bulk: 0.034, roll: 0.018 }]]
   }),
   man({
     id: 'turban_2',
+    sculpt: { noseLong: 2, nostrils: 0.15, cheekbone: 4, hollow: 5, brow: 3, eyes: -0.15 },
+    strands: {
+      scalp: { comb: 'back', long: 0.03 },
+      beard: { long: 0.055, side: 0.022 },
+      moustache: { style: 'rajput', size: 1 }
+    },
+    greying: { share: 0.85 },
+    beardGrey: { dark: '#7d776e', share: 0.8 },
     areas: ['village', 'old'],
     ...kurta({ color: '#d9d0ba' }, '#e0d8c6'),
     head: 'Male_Adult_05',
@@ -628,7 +777,7 @@ export const LOOKS = [
       turban: {
         print: 'bandhani',
         colors: ['#c2202c', '#f6e7bd', '#f0b429'],
-        cm: [38, 34],
+        cm: TURBAN,
         slot: 'c'
       },
       dhoti: { color: '#ddd4c0', cm: [70, 60] },
@@ -637,14 +786,14 @@ export const LOOKS = [
     variants: [{}, { c: '#d9a01c' }, { c: '#c9441f' }, { c: '#a81f5e' }],
     wear: [
       ['dhoti'],
-      ['beard', { long: 0.035, bulge: 0.01 }],
-      ['moustache', { size: 1.9, curl: 0.9, long: 1.15 }],
       ['sash', { tile: 'gamcha', ...GAMCHA }],
       ['turban', { wraps: 10, bulk: 0.04, roll: 0.019, twist: 1.6 }]
     ]
   }),
   man({
     id: 'boatman',
+    sculpt: { nostrils: 0.18, lips: 1.4, jaw: 4, brow: 2, wide: 0.02, eyes: -0.1 },
+    strands: { scalp: { comb: 'crop', long: 0.03 }, moustache: { style: 'handlebar', size: 0.9 } },
     areas: ['tourist'],
     body: 'Male_Adult_09',
     head: 'Male_Adult_20',
@@ -664,13 +813,18 @@ export const LOOKS = [
     tiles: {
       gamcha: { print: 'check', colors: ['#2f6b7a', '#e6dcc4'], cm: [150, 45], kind: 'cloth' }
     },
-    wear: [
-      ['moustache', { size: 1, curl: 0.2 }],
-      ['sash', { tile: 'gamcha', ...GAMCHA }]
-    ]
+    wear: [['sash', { tile: 'gamcha', ...GAMCHA }]]
   }),
   man({
     id: 'sadhu',
+    sculpt: { noseLong: 3, hollow: 5, cheekbone: 3, brow: 3, long: 3, eyes: -0.08 },
+    strands: {
+      scalp: { comb: 'back', long: 0.04 },
+      beard: { long: 0.2, side: 0.05, per: 3, wide: 0.009 },
+      moustache: { style: 'droop', size: 1.05 }
+    },
+    greying: { share: 0.8 },
+    beardGrey: { dark: '#8a8378', share: 0.75 },
     areas: ['old', 'tourist'],
     body: 'Male_Adult_21',
     head: 'Male_Adult_05',
@@ -689,7 +843,7 @@ export const LOOKS = [
       { on: 'shoes', color: '#4a2c1a' }
     ],
     tiles: {
-      turban: { color: '#d8641a', cm: [38, 34] },
+      turban: { color: '#d8641a', cm: TURBAN },
       shawl: {
         color: '#b9481a',
         cm: [190, 50],
@@ -698,8 +852,7 @@ export const LOOKS = [
       }
     },
     wear: [
-      ['beard', { long: 0.17 }],
-      ['moustache', { size: 1.4, curl: -0.4, droop: 0.8 }],
+      ['mala', { drop: 0.28, bead: 0.008 }],
       ['turban', { wraps: 7, bulk: 0.018, twist: 1.5 }],
       [
         'sash',
@@ -716,8 +869,7 @@ export const LOOKS = [
             p[7] * 1.4
           ])
         }
-      ],
-      ['mala', { drop: 0.28, bead: 0.008 }]
+      ]
     ]
   }),
 
@@ -725,9 +877,14 @@ export const LOOKS = [
   woman({
     ...blouse(SKIN.fair, '#7d1a35'),
     id: 'saree_1',
+    ...knot(0.72),
+    sculpt: { full: 2, lips: 0.8, noseLong: 1 },
+    strands: { lashes: { long: 0.009 }, scalp: { comb: 'part', long: 0.055, puff: 0.003 } },
     areas: ['old', 'modern', 'tourist'],
     head: 'Female_Adult_11',
-    face: 'Female_Adult_10',
+    cards: false,
+    face: 'Female_Adult_06',
+    paintFace: 'Female_Adult_10',
     bindi: '#a01020',
     sindoor: true,
     tiles: saree(['#b3202f', '#e6b34d', '#7d1a35']),
@@ -739,6 +896,10 @@ export const LOOKS = [
       { a: '#3f7a45', b: '#a02a3a' }
     ],
     wear: [
+      ['trim'],
+      ['garland'],
+      ['earrings', { drop: 0.02 }],
+      ['nosepin'],
       ['skirt', SAREE_SKIRT],
       ['sash', { tile: 'pallu', ...PALLU }],
       ['bangles', { count: 4 }]
@@ -747,6 +908,11 @@ export const LOOKS = [
   woman({
     ...blouse(SKIN.brown, '#5a4a7a', { hem: 1.08 }),
     id: 'saree_2',
+    ...knot(0.85, GREY),
+    elder: true,
+    sculpt: { hollow: 3, cheekbone: 2, noseLong: 3, noseHook: 1.5, lips: -0.6, eyes: -0.12 },
+    strands: { scalp: { comb: 'part', long: 0.05, puff: 0.002 } },
+    greying: { dark: '#3b3733', share: 0.6 },
     areas: ['old', 'village'],
     head: 'Female_Adult_11',
     face: 'Female_Adult_06',
@@ -778,6 +944,9 @@ export const LOOKS = [
       { a: '#d9b9b9', b: '#7a2a3a' }
     ],
     wear: [
+      ['trim'],
+      ['earrings', { drop: 0.012 }],
+      ['nosepin', { ring: false }],
       ['skirt', { ...SAREE_SKIRT, flare: 1.9 }],
       ['odhni', { wide: 1.35, long: 1.0 }],
       ['bangles', { count: 3 }]
@@ -786,6 +955,9 @@ export const LOOKS = [
   woman({
     ...blouse(SKIN.brown, '#c2361f', { hem: 1.05 }),
     id: 'ghagra_1',
+    ...knot(0.85),
+    sculpt: { cheekbone: 3, noseLong: 1.5, long: 2, lips: 1 },
+    strands: { lashes: { long: 0.0095 }, scalp: { comb: 'part', long: 0.05, puff: 0.002 } },
     areas: ['old', 'village', 'tourist'],
     head: 'Female_Adult_11',
     face: 'Female_Adult_10',
@@ -821,6 +993,9 @@ export const LOOKS = [
       { a: '#d0641a', c: '#1f8a7a', b: '#7a1a2a' }
     ],
     wear: [
+      ['trim'],
+      ['earrings', { drop: 0.026 }],
+      ['nosepin', { ring: true }],
       ['skirt', { waist: 0.095, flare: 4.2, hem: 0.04, folds: 16 }],
       ['odhni'],
       ['bangles', { count: 5 }]
@@ -829,6 +1004,9 @@ export const LOOKS = [
   woman({
     ...blouse(SKIN.brown, '#1e1a1c', { hem: 1.05, sleeve: 0.95 }),
     id: 'ghagra_2',
+    ...knot(0.85),
+    sculpt: { jaw: 2, nostrils: 0.12, wide: 0.03, cheekbone: 3, noseLong: 1, eyes: -0.05 },
+    strands: { lashes: { long: 0.009 }, scalp: { comb: 'part', long: 0.05, puff: 0.002 } },
     areas: ['village', 'old'],
     head: 'Female_Adult_11',
     face: 'Female_Adult_06',
@@ -857,6 +1035,9 @@ export const LOOKS = [
     },
     variants: [{}, { c: '#d06a1a' }, { c: '#b01a6a' }, { c: '#d8a81a' }],
     wear: [
+      ['trim'],
+      ['earrings', { drop: 0.026 }],
+      ['nosepin', { ring: true }],
       ['skirt', { waist: 0.095, flare: 3.8, hem: 0.05, folds: 15 }],
       ['odhni', { wide: 1.6 }],
       ['bangles', { count: 8, at: 0.45 }]
@@ -864,9 +1045,13 @@ export const LOOKS = [
   }),
   woman({
     id: 'salwar_1',
+    ...knot(0),
+    sculpt: { wide: -0.02, noseLong: 1.5, noseHook: 1.2, long: 2, eyes: -0.06 },
+    strands: { lashes: { long: 0.009 }, scalp: { comb: 'part', long: 0.055, puff: 0.003 } },
     areas: ['old', 'modern', 'tourist'],
     body: 'Medical_Female_01',
-    head: 'Female_Adult_07',
+    head: 'Female_Adult_11',
+    cards: false,
     face: 'Female_Adult_06',
     bare: ['torso', 'sleeves'],
     paint: [
@@ -891,7 +1076,8 @@ export const LOOKS = [
       { a: '#6a4a9a', b: '#e9e2ee', c: '#d99ab0' }
     ],
     wear: [
-      ['braid', { long: 0.4 }],
+      ['braid', { long: 0.42 }],
+      ['earrings', { drop: 0.018 }],
       ['sash', { tile: 'dupatta', ...DUPATTA }]
     ]
   }),
@@ -915,6 +1101,9 @@ export const LOOKS = [
   }),
   woman({
     id: 'kurti_1',
+    ...knot(0.72),
+    sculpt: { noseHook: 2.5, noseLong: 2, wide: -0.03, eyes: 0.04 },
+    strands: { lashes: { long: 0.009 }, scalp: { comb: 'part', long: 0.055, puff: 0.003 } },
     areas: ['modern', 'tourist'],
     body: 'Female_Adult_03',
     head: 'Female_Adult_11',
@@ -931,10 +1120,13 @@ export const LOOKS = [
         colors: ['#c9502f', '#f4e2b8', '#7a1f2c'],
         slot: 'a',
         contrast: 0.5,
-        where: `${scoop(1.2, 1.345, 0.5)} * (K != 2)`
+        where: `${top(1.2, 0.5)} * (K != 2)`
       }
     ],
+    neckline: { ...NECKLINE, front: -0.12 },
     shapeBody: sleeves,
+    wear: [['trim'], ['earrings', { drop: 0.016 }]],
+    cards: false,
     variants: [
       {},
       { a: '#2f8a8a', b: '#d9d3dc' },
@@ -944,6 +1136,8 @@ export const LOOKS = [
   }),
   woman({
     id: 'student_f',
+    sculpt: { full: 2, long: -2, lips: 0.8 },
+    strands: { lashes: { long: 0.009 }, scalp: { comb: 'crop', long: 0.05 } },
     areas: ['modern', 'tourist'],
     body: 'Female_Adult_14',
     head: 'Female_Adult_03',
@@ -983,6 +1177,9 @@ export const LOOKS = [
   // Visitors
   man({
     id: 'tourist_m',
+    strands: { scalp: { comb: 'side', long: 0.035, puff: 0.006 } },
+    greying: { dark: '#3a332d', share: 0.4 },
+    cards: false,
     areas: ['tourist'],
     body: 'Male_Adult_05',
     hair: undefined,
@@ -1007,6 +1204,7 @@ export const LOOKS = [
   }),
   woman({
     id: 'tourist_f',
+    strands: { brows: null },
     areas: ['tourist'],
     body: 'Female_Adult_12',
     hair: undefined,

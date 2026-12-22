@@ -15,7 +15,7 @@ from multiprocessing import Pool
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEX = os.path.join(ROOT, 'assets-src/people/tex')
@@ -210,6 +210,8 @@ class Atlas:
         self.col = np.zeros((self.S, self.S, 3), np.float32)
         self.a = np.ones((self.S, self.S), np.float32)
         self.mask = np.zeros((self.S, self.S, 3), np.float32)
+        # How much each texel is bare skin, which shines and glows differently from cloth.
+        self.skin = np.zeros((self.S, self.S), np.float32)
         self.nrm = np.ones((self.S, self.S, 3), np.float32) * np.array([0.5, 0.5, 1], np.float32)
         self.used = np.zeros((self.S, self.S), bool)
         self.mesh = unpack(os.path.join(CACHE, f'{look["id"]}.mesh.bin'))
@@ -218,7 +220,7 @@ class Atlas:
         x, y, w, h = (round(v * self.k) for v in self.look['rects'][name])
         return slice(y, y + h), slice(x, x + w)
 
-    def put(self, name, col, alpha=None, mask=None, nrm=None):
+    def put(self, name, col, alpha=None, mask=None, nrm=None, skin=None):
         s = self.box(name)
         self.col[s] = np.clip(col, 0, 1)
         self.used[s] = True
@@ -228,6 +230,38 @@ class Atlas:
             self.mask[s] = mask
         if nrm is not None:
             self.nrm[s] = nrm
+        if skin is not None:
+            self.skin[s] = skin
+
+    def places(self, name):
+        """Bind-pose position of each texel in a rectangle."""
+        s = self.box(name)
+        h, w = s[0].stop - s[0].start, s[1].stop - s[1].start
+        m = self.mesh
+        x0, y0, rw, rh = (v / 1024 for v in self.look['rects'][name])
+        uv = (m['uv'].reshape(-1, 2) - [x0, y0]) / [rw, rh]
+        tri = m['tri'].reshape(-1, 3)
+        tri = tri[np.all((uv[tri] > -0.001) & (uv[tri] < 1.001), axis=(1, 2))]
+        pos = m['pos'].reshape(-1, 3)
+        P = np.zeros((h, w, 3), np.float32)
+        px = uv * [w, h] - 0.5
+        for t in tri:
+            a, b, c = px[t]
+            d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            if abs(d) < 1e-9:
+                continue
+            lo = np.maximum(np.floor(np.min([a, b, c], 0)) - 1, 0).astype(int)
+            hi = np.minimum(np.ceil(np.max([a, b, c], 0)) + 2, [w, h]).astype(int)
+            yy, xx = np.mgrid[lo[1] : hi[1], lo[0] : hi[0]]
+            u = ((xx - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (yy - a[1])) / d
+            v = ((b[0] - a[0]) * (yy - a[1]) - (xx - a[0]) * (b[1] - a[1])) / d
+            q = (u >= -0.6) & (v >= -0.6) & (u + v <= 1.6)
+            p = pos[t[0]] + u[..., None] * (pos[t[1]] - pos[t[0]]) + v[..., None] * (pos[t[2]] - pos[t[0]])
+            inside = (u >= -0.05) & (v >= -0.05) & (u + v <= 1.05)
+            z = P[lo[1] : hi[1], lo[0] : hi[0]]
+            k = q & (inside | (np.abs(z).sum(2) == 0))
+            z[k] = p[k]
+        return P
 
     def body_maps(self, size):
         """Rasterises the body rectangle: position, island kind, and bone per texel."""
@@ -301,8 +335,10 @@ class Atlas:
         Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8)).save(
             name + '.webp', quality=look.get('quality', 84), alpha_quality=80, exact=True, method=5
         )
-        m = Image.fromarray((np.clip(self.mask, 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.BOX)
-        m.save(name + '.mask.webp', quality=70, method=5)
+        # Alpha stays above a half, because browsers may drop the colour of clear texels.
+        m = np.dstack([self.mask, 1 - 0.5 * self.skin])
+        m = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.BOX)
+        m.save(name + '.mask.webp', quality=70, alpha_quality=60, method=5)
         if look.get('normal'):
             n = Image.fromarray((np.clip(self.nrm, 0, 1) * 255).astype(np.uint8))
             n.resize((look['normal'],) * 2, Image.LANCZOS).save(name + '.normal.webp', quality=88, method=5)
@@ -364,15 +400,23 @@ def head_part(look, avatar, size, hair=True):
     sat = (c.max(2) - c.min(2)) / np.maximum(c.max(2), 0.02)
     grey = smooth(0.24, 0.12, sat) * smooth(0.3, 0.45, lum(c)) * (yy > 0.02) * (yy < 0.6)
     # Neck and chest drift from the face in the source, so pull them to the same average.
-    neck_c = median(c, neck)
+    # A bearded source has a dark throat. Lifting it all the way to the face would make it glow.
+    neck_c = np.maximum(median(c, neck), have * 0.85)
     fix = smooth(0.42, 0.5, yy)[..., None] * (yy < 0.75)[..., None]
     c = np.where((yy < 0.75)[..., None], c * (1 - fix) + c * (have / neck_c) * fix, c)
     skin = tone(c, have, want)
     if look.get('skin'):
-        k = smooth(0.49, 0.54, yy)[..., None]
-        skin = skin * (1 - k) + level(skin, want * np.float32(0.93), 30 * s / 1024, 0.85, lum(skin) > 0.55 * lum(want)) * k
+        k = smooth(0.43, 0.485, yy)[..., None]
+        even = level(skin, want * np.float32(0.93), 30 * s / 1024, 1, lum(skin) > 0.55 * lum(want))
+        # Bearded sources have dark necks, which would turn yellow and bright here.
+        even = np.where((yy < 0.6)[..., None], np.minimum(even, want * np.float32(1.12)), even)
+        skin = skin * (1 - k) + even * k
     if look.get('elder'):
         g = lum(c)[..., None] * np.array([1.0, 0.98, 0.95], np.float32) * 1.12
+        # Nostrils, eye rims, and ears shine grey too, but they are skin.
+        grey *= smooth(0.8, 1.2, np.hypot((xx - 0.5) / 0.062, (yy - 0.33) / 0.034))
+        grey *= smooth(0.9, 1.1, np.hypot((xx - 0.5) / 0.15, (yy - 0.26) / 0.05))
+        grey *= smooth(0.85, 1.1, np.hypot((np.abs(xx - 0.5) - 0.245) / 0.05, (yy - 0.36) / 0.065))
         skin = skin * (1 - grey[..., None]) + g * grey[..., None]
     # The neck reaches lower than the rest, in a V between the eye and any hair or cap pieces.
     chest = (yy < 0.77) & (np.abs(xx - 0.5) < 0.45 - (yy - 0.6) * 2.2) & (skin_like(c) > 0.3)
@@ -380,6 +424,7 @@ def head_part(look, avatar, size, hair=True):
     tail = (xx > 0.52) & (yy > 0.63) & (np.abs(xx - 0.5) > 0.45 - (yy - 0.6) * 2.2)
     if look.get('blond'):
         top |= tail
+    cover = smooth(0.62, 0.36, l) * top
     if hair and look.get('hair'):
         h = rgb(look['hair'])
         # Hair is what is clearly darker than skin and outside the features.
@@ -392,12 +437,16 @@ def head_part(look, avatar, size, hair=True):
         eyes = np.exp(-(((np.abs(xx - 0.5) - 0.062) / 0.035) ** 2 + ((yy - 0.275) / 0.016) ** 2))
         mouth = np.exp(-(((xx - 0.5) / 0.05) ** 2 + ((yy - 0.392) / 0.022) ** 2))
         k = k * (1 - np.clip(mouth * 1.3, 0, 1)) * (1 - 0.5 * eyes)
+        # The dark insides of nostrils and ears are not hair.
+        k = k * smooth(0.8, 1.1, np.hypot((xx - 0.5) / 0.04, (yy - 0.346) / 0.016))
+        k = k * smooth(0.75, 1.0, np.hypot((np.abs(xx - 0.5) - 0.25) / 0.042, (yy - 0.36) / 0.055))
         ref = np.percentile(lum(c)[k > 0.5], 60) if (k > 0.5).sum() > 200 else 0.15
         strand = np.clip(lum(c) / max(ref, 0.02), 0, 2.6)[..., None] ** 0.75
         if look.get('elder'):
             brow = smooth(0.17, 0.2, yy) * smooth(0.36, 0.32, yy) * smooth(0.17, 0.14, np.abs(xx - 0.5))
             h = h * (1 - 0.72 * brow[..., None])
         skin = skin * (1 - k[..., None]) + h * strand * k[..., None]
+        cover = k
     # Mouth, gums, and teeth live in the lower left. Eyes sit beside them.
     low = (~top)[..., None]
     skin = np.where(low, c, skin)
@@ -409,26 +458,107 @@ def head_part(look, avatar, size, hair=True):
         g = np.clip(lum(c)[..., None] * 1.9, 0.1, 1.3) * e
         skin = skin * (1 - iris[..., None]) + g * iris[..., None]
     white = smooth(0.06, 0.05, r) * smooth(0.02, 0.026, r)
-    skin = skin * (1 - white[..., None] * np.array([0.1, 0.13, 0.17]))
-    return skin, have, want
+    skin = skin * (1 - white[..., None] * np.array([0.2, 0.25, 0.3]))
+    return skin, cover, want
 
 
-def heads(at, look):
-    big = 2048 if look.get('hero') else 1024
-    base, _, want = head_part(look, look.get('head', look['body']), big)
+def jaw_area(xx, yy, full=0.0):
+    """Where a beard grows. tools/bake_people_hair.mjs uses the same outline for its cards."""
+    a = np.abs(xx - 0.5)
+    top = np.interp(a / 0.176, np.linspace(0, 1, 9), [0.414, 0.425, 0.415, 0.387, 0.378, 0.368, 0.352, 0.325, 0.29])
+    low = 0.505 - 0.065 * smooth(0.05, 0.18, a) + 0.02 * full
+    lip = smooth(1, 1.25, np.hypot((xx - 0.5) / 0.047, (yy - 0.394) / 0.02))
+    return smooth(top - 0.014, top + 0.034, yy) * smooth(low, low - 0.035, yy) * smooth(0.19, 0.165, a) * lip
+
+
+def lip_area(xx, yy):
+    """The upper lip, where a moustache grows."""
+    a = np.abs(xx - 0.5)
+    mid = 0.3685 + 5.5 * a * a
+    return smooth(0.0135, 0.007, np.abs(yy - mid)) * smooth(0.06, 0.045, a) * (0.55 + 0.45 * smooth(0.0015, 0.005, a))
+
+
+def bristles(area, count, long, seed, spread=0.5):
+    """Cover of short hairs that grow down and outwards over an area of the head texture."""
+    size, up = area.shape[0], 2
+    rng = np.random.default_rng(seed)
+    x0, x1, y0, y1 = 0.29, 0.71, 0.27, 0.54
+    im = Image.new('L', (int((x1 - x0) * size * up), int((y1 - y0) * size * up)), 0)
+    d = ImageDraw.Draw(im)
+    u, v = rng.uniform(x0, x1, count * 3), rng.uniform(y0, y1, count * 3)
+    keep = rng.random(count * 3) < area[(v * size).astype(int), (u * size).astype(int)]
+    for x, y in zip(u[keep], v[keep]):
+        t = (x - 0.5) * 5 * spread + rng.normal(0, 0.28)
+        n = long * size * up * rng.uniform(0.5, 1.2)
+        a, b = (x - x0) * size * up, (y - y0) * size * up
+        d.line([a, b, a + np.sin(t) * n, b + np.cos(t) * n], fill=int(rng.uniform(110, 255)), width=max(1, round(size * up / 1100)))
+    out = np.zeros((size, size), np.float32)
+    c = np.asarray(im.resize((im.width // up, im.height // up), Image.BOX), np.float32) / 255
+    a, b = int(y0 * size), int(x0 * size)
+    out[a : a + c.shape[0], b : b + c.shape[1]] = c
+    return out
+
+
+def facial_hair(look, base, xx, yy):
+    """Stubble, and the shaded roots under beards and moustaches that stand off the skin as cards."""
+    k = look.get('strands') or {}
+    s = look.get('stubble', 0)
+    jaw, lip = jaw_area(xx, yy), lip_area(xx, yy)
+    layers = []
+    if s:
+        a = np.maximum(jaw * (0.75 + 0.25 * smooth(0.14, 0.05, np.abs(xx - 0.5))), lip)
+        layers.append((a, s * 0.9, int(52000 * s + 3000), 0.0042))
+    if k.get('beard'):
+        layers.append((jaw_area(xx, yy, 1), 0.75, 42000, 0.009))
+    if k.get('moustache'):
+        layers.append((lip, 0.7, 9000, 0.008))
+    want = rgb(look['skin'])
+    for a, dark, count, long in layers:
+        grey = look.get('beardGrey', look.get('greying', {}))
+        ink = rgb(grey.get('dark', look.get('beard') or look.get('hair') or '#17110e'))
+        if grey.get('share', 0) > 0.5:
+            ink = ink * 0.5 + rgb(grey.get('pale', '#d8d3ca')) * 0.5
+        # Hair under the skin cools and darkens it, then single hairs lie on top.
+        tint = want * np.array([0.62, 0.64, 0.68]) if grey.get('share', 0) < 0.5 else ink * 0.8
+        k2 = (blur(a, 5 * xx.shape[0] / 1024) * dark * 0.6)[..., None]
+        base = base * (1 - k2) + tint * (lum(base) / max(lum(want), 0.05))[..., None] ** 0.6 * k2
+        h = (bristles(a, count, long, 5 + len(layers)) * min(1, 0.45 + dark))[..., None]
+        base = base * (1 - h) + ink * h
+    return base
+
+
+def hair_mask(look):
+    """Where the painted head shows hair, for tools/bake_people_mesh.mjs to grow cards from."""
+    _, _, k = head_base(look, 1024)
+    im = Image.fromarray(np.uint8(np.clip(k, 0, 1) * 255)).resize((512, 512), Image.BOX)
+    open(os.path.join(CACHE, f'{look["id"]}.hair.bin'), 'wb').write(im.tobytes())
+
+
+def head_base(look, big):
+    """The head texture with its donor face mixed in, the wanted skin colour, and the hair cover."""
+    base, cover, want = head_part(look, look.get('head', look['body']), big)
     yy, xx = grid(big, big)
-    if look.get('face'):
-        d, _, _ = head_part(look, look['face'], big)
+    donor = look.get('paintFace', look.get('face'))
+    if donor:
+        d, theirs, _ = head_part(look, donor, big)
         e = np.hypot((xx - 0.5) / 0.172, (yy - 0.3) / 0.185)
         k = 1 - smooth(0.62, 1.0, e)
         # A donor's fringe must not come along with the face.
-        top = look.get('brow', 0.2 if look['face'] in ('Male_Adult_17', 'Wood_Male_01', 'Police_Male_01', 'Male_Adult_21') else 0)
+        top = look.get('brow', 0.2 if donor in ('Male_Adult_17', 'Wood_Male_01', 'Police_Male_01', 'Male_Adult_21') else 0)
         k = k * smooth(top - 0.02, top + 0.02, yy) if top else k
         # Low frequencies cross over a wide band and detail over a narrow one, so there is no visible patch.
         r = 26 * big / 1024
         lo = blur(base, r) * (1 - blur(k, r)[..., None]) + blur(d, r) * blur(k, r)[..., None]
         hi = (base - blur(base, r)) * (1 - k[..., None]) + (d - blur(d, r)) * k[..., None]
         base = np.where((yy < 0.6)[..., None], np.clip(lo + hi, 0, 1), base)
+        cover = cover * (1 - k) + theirs * k
+    return base, want, cover
+
+
+def heads(at, look):
+    big = 2048 if look.get('hero') else 1024
+    base, want, cover = head_base(look, big)
+    yy, xx = grid(big, big)
     n1 = noise(big, big, 6 * big // 1024, 3)
     n2 = noise(big, big, 40 * big // 1024, 4)
     face = np.exp(-(((xx - 0.5) / 0.16) ** 4 + ((yy - 0.31) / 0.2) ** 4))
@@ -437,22 +567,12 @@ def heads(at, look):
         # Deeper brown lips and darker eye sockets, as on South Asian skin.
         lips = np.exp(-(((xx - 0.5) / 0.036) ** 4 + ((yy - 0.394) / 0.0135) ** 4))
         f = look.get('lips', '#8a4a40' if look['sex'] == 'm' else '#a34a48')
-        lc = rgb(f) * (lum(base) / max(lum(want), 0.05))[..., None] * 1.05
+        lc = rgb(f) * (lum(base) / max(lum(want), 0.05))[..., None] ** 0.8
         base = base * (1 - 0.55 * lips[..., None]) + lc * 0.55 * lips[..., None]
         sock = np.exp(-(((np.abs(xx - 0.5) - 0.06) / 0.04) ** 2 + ((yy - 0.287) / 0.022) ** 2))
         base *= 1 - 0.13 * sock[..., None] * np.array([0.8, 1.0, 1.1])
-    if look.get('stubble'):
-        s = look['stubble']
-        jaw = smooth(0.335, 0.4, yy + 0.16 * smooth(0.05, 0.13, np.abs(xx - 0.5)) - 0.02) * smooth(0.505, 0.465, yy)
-        jaw = jaw * smooth(0.165, 0.095, np.abs(xx - 0.5))
-        lip = np.exp(-(((xx - 0.5) / 0.043) ** 4 + ((yy - 0.394) / 0.016) ** 4))
-        tash = np.exp(-(((xx - 0.5) / 0.05) ** 4 + ((yy - 0.368) / 0.012) ** 4))
-        cheek = smooth(0.03, 0.09, np.hypot((np.abs(xx - 0.5) - 0.075) / 1.1, yy - 0.345))
-        fine = np.random.default_rng(5).random((big, big), np.float32)
-        fine = blur(fine, 0.7 * big / 1024)
-        fine = (fine - fine.mean()) / fine.std()
-        k = np.clip(np.maximum(jaw * cheek, tash) * (1 - lip), 0, 1) * np.clip(s + 0.16 * fine, 0, 0.95)
-        base = base * (1 - k[..., None]) + rgb(look.get('beard', '#17110e')) * k[..., None]
+    if look.get('skin') and 'strands' in look:
+        base = facial_hair(look, base, xx, yy)
     if look.get('kajal'):
         k = np.exp(-(((np.abs(xx - 0.5) - 0.06) / 0.034) ** 4 + ((yy - 0.281) / 0.0105) ** 4)) * look['kajal']
         base *= 1 - k[..., None] * 0.75
@@ -487,6 +607,7 @@ def heads(at, look):
             m[..., 'abc'.index(q['slot'])] = k
     base = fill_black(np.clip(base, 0, 1))
     full = Image.fromarray((base * 255).astype(np.uint8))
+    bare = (1 - np.clip(cover, 0, 1)) * (yy < 0.6) * (1 - np.clip(m.sum(2), 0, 1))
     x, y, w, h = FACE
     crop = full.crop([round(v * big) for v in (x, y, x + w, y + h)])
     for name, im in (('face', crop), ('head', full)):
@@ -495,11 +616,17 @@ def heads(at, look):
         src = Image.fromarray((m * 255).astype(np.uint8))
         if name == 'face':
             src = src.crop([round(v * big) for v in (x, y, x + w, y + h)])
-        at.put(name, np.asarray(im.resize(size, Image.LANCZOS), np.float32) / 255, mask=np.asarray(src.resize(size, Image.BOX), np.float32) / 255)
+        at.put(
+            name,
+            np.asarray(im.resize(size, Image.LANCZOS), np.float32) / 255,
+            mask=np.asarray(src.resize(size, Image.BOX), np.float32) / 255,
+            skin=resize(bare[round(y * big) : round((y + h) * big), round(x * big) : round((x + w) * big)] if name == 'face' else bare, *size)
+        )
     if look.get('normal'):
         n = load_tex(look.get('head', look['body']), 'head_normal', 1024)[..., :3]
-        if look.get('face'):
-            nd = load_tex(look['face'], 'head_normal', 1024)[..., :3]
+        donor = look.get('paintFace', look.get('face'))
+        if donor and os.path.exists(os.path.join(TEX, f'{donor}__head_normal.webp')):
+            nd = load_tex(donor, 'head_normal', 1024)[..., :3]
             y1, x1 = grid(1024, 1024)
             k = 1 - smooth(0.62, 1.0, np.hypot((x1 - 0.5) / 0.172, (y1 - 0.3) / 0.185))
             n = n * (1 - k[..., None]) + nd * k[..., None]
@@ -507,6 +634,19 @@ def heads(at, look):
         for name, q in (('face', im.crop([round(v * 1024) for v in (x, y, x + w, y + h)])), ('head', im)):
             s = at.box(name)
             at.nrm[s] = np.asarray(q.resize((s[1].stop - s[1].start, s[0].stop - s[0].start), Image.LANCZOS), np.float32) / 255
+
+
+def neckline(x, y, z, n):
+    """1 where a top covers the chest and 0 above its neckline. tools/bake_people_mesh.mjs sews the edging on the same curve."""
+    dx, dy, dz = x, y - n['at'][1], z - n['at'][2]
+    a = np.arctan2(dx, dz)
+    edge = neck_pitch(a, n)
+    return smooth(edge + 0.012, edge - 0.012, np.arctan2(dy, np.hypot(dx, dz)))
+
+
+def neck_pitch(a, n):
+    s = np.abs(np.sin(a)) ** n.get('square', 2.2)
+    return np.where(np.cos(a) > 0, n['front'], n['back']) * (1 - s) + n['side'] * s
 
 
 def neck(at, look):
@@ -517,10 +657,23 @@ def neck(at, look):
         # Keep only soft shading. Hair, necklaces, and dark edges of the source would show as patches.
         l = lum(c)
         near = blur(l, 14)
-        c = rgb(look['skin']) * np.float32(0.95) * np.clip(l / np.maximum(near, 0.05), 0.94, 1.05)[..., None]
+        c = rgb(look['skin']) * np.float32(0.93) * np.clip(l / np.maximum(near, 0.05), 0.94, 1.05)[..., None]
     x, y, w, h = (round(v * 1024) for v in NECK)
     s = at.box('neck')
-    at.put('neck', resize(c[y : y + h, x : x + w], s[1].stop - s[1].start, s[0].stop - s[0].start, Image.LANCZOS))
+    col = resize(c[y : y + h, x : x + w], s[1].stop - s[1].start, s[0].stop - s[0].start, Image.LANCZOS)
+    m, skin = np.zeros_like(col), np.ones(col.shape[:2], np.float32)
+    n = look.get('neckline')
+    if n:
+        # Tops with a painted neckline also cover part of the chest skin.
+        P = at.places('neck')
+        q = [q for q in look['paint'] if 'neckline' in q.get('where', '')][-1]
+        k = neckline(P[..., 0], P[..., 1], P[..., 2], n) * (np.abs(P).sum(2) > 0)
+        cloth_col = cloth(np.abs(P[..., 0]) * 100 + 40, P[..., 1] * -100 + 200, q)
+        col = col * (1 - k[..., None]) + cloth_col * k[..., None]
+        skin = skin - k
+        if q.get('slot'):
+            m[..., 'abc'.index(q['slot'])] = smooth(0, 0.5, k)
+    at.put('neck', col, mask=m, skin=skin)
 
 
 def skin_like(c):
@@ -566,7 +719,7 @@ def regions(look, c, P, K, B, scale):
     el = (0.35, 1.21) if f else (0.416, 1.23)
     d = np.array([el[0] - sh[0], el[1] - sh[1]])
     arm = ((ax - sh[0]) * d[0] + (y - sh[1]) * d[1]) / (d @ d)
-    isarm = np.isin(B, [i for i, n in enumerate(BONES) if 'UpperArm' in n or 'Forearm' in n or 'Clavicle' in n])
+    isarm = np.isin(B, [i for i, n in enumerate(BONES) if 'UpperArm' in n or 'Forearm' in n])
     R['arm'] = np.where(isarm, arm, -1)
     R['armband'] = isarm
     return R
@@ -607,7 +760,7 @@ def body(at, look):
     R = regions(look, c, P, K, B, size)
     out = c.copy()
     m = np.zeros((size, size, 3), np.float32)
-    cm = 226 / size
+    painted = np.zeros((size, size), np.float32)
     yy, xx = grid(size, size) * np.float32(226)
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
     hands = K == 4
@@ -617,7 +770,7 @@ def body(at, look):
         sk = level(tone(c, have, want), want, size / 22, 0.65, R['skin'] > 0.5)
         k = R['skin'][..., None]
         out = out * (1 - k) + sk * k
-    env = {'x': x, 'y': y, 'z': z, 'ax': np.abs(x), 'arm': R['arm'], 'np': np, 'smooth': smooth, 'skin': R['skin'], 'src': blur(lum(c), 1), 'u': xx / 226, 'v': yy / 226, 'K': K}
+    env = {'x': x, 'y': y, 'z': z, 'ax': np.abs(x), 'arm': R['arm'], 'np': np, 'smooth': smooth, 'skin': R['skin'], 'src': blur(lum(c), 1), 'u': xx / 226, 'v': yy / 226, 'K': K, 'neckline': lambda: neckline(x, y, z, look['neckline'])}
     for q in look.get('paint', []):
         k = R[q['on']].astype(np.float32) if isinstance(q['on'], str) and q['on'] in R else np.ones((size, size), np.float32) * (K > 0)
         if 'where' in q:
@@ -648,9 +801,11 @@ def body(at, look):
         o = q.get('alpha', 1)
         out = out * (1 - (k * o)[..., None]) + col * (k * o)[..., None]
         m *= 1 - k[..., None]
+        painted = np.maximum(painted, k) if lum(rgb(q.get('color', '#000000'))) != lum(rgb(look.get('skin') or '#000001')) else painted
         if q.get('slot'):
             # Reach past the painted edge, or a rim of the first colour survives recolouring.
-            m[..., 'abc'.index(q['slot'])] += smooth(0, 0.5, k)
+            # A print that fades into another cloth keeps to its own side, or the blend takes a wild colour.
+            m[..., 'abc'.index(q['slot'])] += smooth(0.45, 1, k) if q.get('fades') else smooth(0, 0.5, k)
     # Spread the mask past island edges, or seams keep the old colour.
     inside = (K > 0).astype(np.float32)
     m = np.where((K > 0)[..., None], m, blur(m, 2.2) / np.maximum(blur(inside, 2.2), 1e-3)[..., None])
@@ -660,7 +815,7 @@ def body(at, look):
     if look.get('normal'):
         n = load_tex(look['body'], 'body_normal', 1024)[..., :3]
         n = np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS), np.float32) / 255
-    at.put('body', out, mask=m, nrm=n)
+    at.put('body', out, mask=m, nrm=n, skin=np.clip(R['skin'] * (1 - painted), 0, 1))
 
 
 def opacity(at, look):
@@ -721,6 +876,10 @@ def gear(at, look):
         c[xx < 0.55] = rgb(look.get('beads', '#5a3420'))
         for i, q in enumerate(look.get('bangles', ['#b3202a', '#d8a53a', '#1f7a4a'])):
             c[(xx >= 0.55 + i * 0.1) & (xx < 0.65 + i * 0.1)] = rgb(q)
+        c[(xx >= 0.85) & (xx < 0.94)] = rgb('#b98832')
+        c[xx >= 0.94] = rgb(look.get('frame', '#2a1a12'))
+        # Jasmine for hair garlands.
+        c[(xx < 0.55) & (yy > h / 2)] = rgb('#ece6d8')
     at.put('gear', c)
 
 
@@ -740,7 +899,7 @@ def tiles(at, look):
         if kind == 'turban':
             r = (v * 5) % 1
             i = np.floor(v * 5)
-            pleat = 0.5 + 0.5 * np.sin(r * 22 + np.sin(u * 9 + i) * 1.3 + i)
+            pleat = 0.5 + 0.5 * np.sin(r * 22 + np.sin(u * 4 * np.pi + i) * 1.3 + i)
             weave *= (0.8 + 0.2 * pleat) * (0.42 + 0.58 * np.sqrt(np.clip(np.sin(np.pi * np.clip(r, 0.03, 0.97)), 0, 1)))
             if t.get('gold'):
                 g, k = gota(np.abs(r - 0.5) * 6, x, t['gold'], 0.7)
@@ -799,9 +958,12 @@ def bake(look):
 
 
 if __name__ == '__main__':
-    want = sys.argv[1:]
+    masks = '--hair' in sys.argv
+    want = [a for a in sys.argv[1:] if a != '--hair']
     # Big atlases first, so they do not hold up the end.
     jobs = sorted((l for l in SPEC['looks'] if not want or l['id'] in want), key=lambda l: -l.get('atlas', 0))
     with Pool(max(2, (os.cpu_count() or 8) - 2)) as p:
-        for line in p.imap_unordered(bake, jobs):
+        for line in p.imap_unordered(hair_mask if masks else bake, [j for j in jobs if 'strands' in j] if masks else jobs):
+            if masks:
+                continue
             print(line, flush=True)

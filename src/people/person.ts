@@ -1,12 +1,14 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { ACTIONS, type Action, clipFor } from './actions'
+import { carry, type Grip, gripOf } from './arms'
 import type { Clip, Clips } from './clips'
 import type { Look, LookId } from './look'
 import { Ragdoll } from './ragdoll'
 import { qaxis, qbetween, qmul, qrot, type Rest, Rig } from './rig'
 import { type Seat, SIDE_SADDLE, seatPose } from './seats'
-import { BONE, NB, PANELS, panelAngle } from './skeleton'
+import { BONE, FACE, FACE_AT, NB, PANELS, panelAngle, SLOTS } from './skeleton'
+import { STEPS } from './strands'
 
 /** What a person needs from the crowd that owns them. */
 export interface Host {
@@ -43,8 +45,85 @@ const ANCHORS: Record<BoneName, number> = {
   hips: BONE.Pelvis
 }
 
-/** Vertex positions are 16-bit integers with this many steps per metre. */
-const STEPS = 14000
+export type Mood = 'neutral' | 'happy' | 'angry' | 'worried'
+
+/** Ways the face can move. The jaw is in radians, lids are shares of a full blink, and the rest are millimetres. */
+const FACES = [
+  'jaw',
+  'wide',
+  'smile',
+  'upper',
+  'lower',
+  'browIn',
+  'browOut',
+  'pinch',
+  'cheek',
+  'lid',
+  'squint'
+] as const
+type Mien = Record<(typeof FACES)[number], number>
+const mien = (m: Partial<Mien> = {}) => Float32Array.from(FACES, k => m[k] ?? 0)
+const [JAW, WIDE, SMILE, UPPER_LIP, LOWER_LIP, BROW_IN, BROW_OUT, PINCH, CHEEK, LID, SQUINT] =
+  FACES.keys()
+
+const MOODS: Record<Mood, Float32Array> = {
+  neutral: mien({ lid: 0.08 }),
+  happy: mien({
+    wide: 3,
+    smile: 3.4,
+    upper: 0.6,
+    cheek: 2.6,
+    browOut: 1.2,
+    browIn: 0.6,
+    lid: 0.16,
+    squint: 0.5
+  }),
+  angry: mien({
+    wide: -0.6,
+    smile: -1.8,
+    upper: 0.7,
+    browIn: -3.6,
+    browOut: 0.8,
+    pinch: 1.8,
+    lid: 0.24,
+    squint: 0.45,
+    cheek: 0.8
+  }),
+  worried: mien({
+    wide: -0.8,
+    smile: -2,
+    lower: 0.5,
+    browIn: 3.4,
+    browOut: -1.4,
+    pinch: 1.5,
+    lid: 0.04,
+    squint: 0.12
+  })
+}
+
+/** Mouth shapes of speech: open, spread, rounded, closed, and teeth on the lip. */
+const VISEMES = [
+  mien({ jaw: 0.17, wide: 0.4, upper: 1, lower: 1.2 }),
+  mien({ jaw: 0.09, wide: 2.4, upper: 1, lower: 1 }),
+  mien({ jaw: 0.12, wide: -2.8, upper: 0.4, lower: 0.8 }),
+  mien({ jaw: 0.05, wide: -3.6, upper: 0.9, lower: 0.4 }),
+  mien({ jaw: -0.01, wide: -0.2, upper: -0.7, lower: -0.7 }),
+  mien({ jaw: 0.02, wide: 0.6, upper: 0.7, lower: -1.1 })
+]
+/** The closed mouth between phrases. */
+const SHUT = 4
+const face = (n: string) => FACE_AT + FACE.indexOf(n)
+const LIPS = { up: face('UpperLip'), low: face('LowerLip') }
+/** Paired face slots, left first. */
+const PAIRS = [
+  [face('L_Corner'), face('R_Corner')],
+  [face('L_BrowIn'), face('R_BrowIn')],
+  [face('L_BrowOut'), face('R_BrowOut')],
+  [face('L_Cheek'), face('R_Cheek')]
+]
+
+/** Closer than this, heads get rounder and hair gets soft edges. */
+const LOD_CLOSE = 5.5
 const LOD_NEAR = 11
 const LOD_FAR = 34
 
@@ -61,11 +140,12 @@ const ease = (t: number) => t * t * (3 - 2 * t)
 class DirectSkeleton extends THREE.Skeleton {
   constructor() {
     super([], [])
-    this.boneMatrices = new Float32Array(64 * 16)
+    const rows = Math.ceil(SLOTS / 4)
+    this.boneMatrices = new Float32Array(rows * 64)
     this.boneTexture = new THREE.DataTexture(
       this.boneMatrices,
       16,
-      16,
+      rows,
       THREE.RGBAFormat,
       THREE.FloatType
     )
@@ -78,6 +158,8 @@ class DirectSkeleton extends THREE.Skeleton {
 export class Person {
   readonly root = new THREE.Object3D()
   readonly mesh: THREE.SkinnedMesh
+  /** Soft-edged hair, drawn only up close. */
+  private readonly hair: THREE.SkinnedMesh
   readonly seed: number
   /** Body scale. Heights vary by about 4 percent. */
   readonly scale: number
@@ -98,10 +180,26 @@ export class Person {
   private life: number
   private blinkAt: number
 
+  private mood: Mood = 'neutral'
+  /** How the face is held now, and the mouth shape that speech asks for. */
+  private readonly mien = mien()
+  private viseme = VISEMES[SHUT]
+  private syllable = 0
+  private phrase = 0
+  /** Head nod on stressed words, as an angle and its speed. */
+  private readonly nod = [0, 0]
+  private stress = 0
+  /** Where the eyes look from the head: yaw, pitch, then the next glance and its time. */
+  private readonly eyes = [0, 0, 0, 0, 0]
+
   private target: THREE.Vector3 | null = null
   private readonly targetAt = new THREE.Vector3()
   private gaze = 0
   private readonly gazeDir = [0, 0, 1]
+  /** From the right shoulder to the target, in root space. */
+  private readonly aimLine = [0, 0, 1]
+  /** From the eyes to the target, in root space. */
+  private readonly eyeline = [0, 0, 1]
   private aiming = 0
 
   private seat: Seat | null = null
@@ -109,6 +207,11 @@ export class Person {
   private seatFrom: Seat | null = null
   private hands: { l: THREE.Vector3; r: THREE.Vector3 } | null = null
   private held: [THREE.Object3D | null, THREE.Object3D | null] = [null, null]
+  private grips: ({ kind: Grip; fore: number[] } | null)[] = [null, null]
+  /** Recoil in metres and its speed. */
+  private readonly kick = [0, 0]
+  /** Flinch angles forward and sideways, then their speeds. */
+  private readonly flinch = [0, 0, 0, 0]
 
   private doll: Ragdoll | null = null
   private rising = 0
@@ -147,7 +250,13 @@ export class Person {
     this.mesh.visible = false
     this.mesh.receiveShadow = true
     this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3)
-    this.root.add(this.mesh)
+    this.hair = new THREE.SkinnedMesh(EMPTY, HIDDEN)
+    this.hair.bindMode = THREE.DetachedBindMode
+    this.hair.bind(this.bones, new THREE.Matrix4())
+    this.hair.visible = false
+    this.hair.receiveShadow = true
+    this.hair.boundingSphere = this.mesh.boundingSphere
+    this.root.add(this.mesh, this.hair)
     this.lookId = look
     this.scale = this.wear(look, r(5), r(6), r(7))
   }
@@ -179,7 +288,7 @@ export class Person {
     this.hipScale =
       rest.hipHeight /
       this.host.rest(look.info.sex === 'f' || look.info.sex === 'g' ? 'f' : 'm').hipHeight
-    this.mesh.visible = false
+    this.mesh.visible = this.hair.visible = false
     look
       .load()
       .then(() => {
@@ -187,6 +296,10 @@ export class Person {
         this.mesh.geometry = look.lods[0]
         this.mesh.material = look.material(Math.floor(variant * look.variants), tone)
         this.mesh.visible = true
+        if (look.hair && look.hairMaterial) {
+          this.hair.geometry = look.hair
+          this.hair.material = look.hairMaterial
+        }
         this.owed = Math.max(this.owed, 1e-3)
       })
       .catch(e => console.error(e))
@@ -208,6 +321,13 @@ export class Person {
       info.clips[Math.floor(this.seed * 7 + this.life) % info.clips.length],
       this.asset.info.sex
     )
+    if (a === 'shoot') this.kick[1] += 1.1
+    if (a === 'hit') {
+      // The blow whips the head and chest first, then the clip takes over.
+      this.flinch[2] -= 5 + Math.random() * 2
+      this.flinch[3] += (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3)
+      this.blinkAt = 0
+    }
     const upper = o.upper ?? false
     const fade = 1 / Math.max(0.01, o.fade ?? info.fade ?? 0.2)
     // The same looping action again only changes its rate.
@@ -254,6 +374,11 @@ export class Person {
     return this.tracks.some(t => t.action === a && !t.leaving)
   }
 
+  /** Sets the expression. It eases in, and speech plays on top of it. */
+  feel(mood: Mood) {
+    this.mood = mood
+  }
+
   lookAt(p: THREE.Vector3 | null) {
     if (p) this.target = this.targetAt.copy(p)
     else this.target = null
@@ -291,6 +416,7 @@ export class Person {
     const i = hand === 'r' ? 0 : 1
     this.held[i]?.removeFromParent()
     this.held[i] = o
+    this.grips[i] = o && gripOf(o)
     if (o) this.bone(hand === 'r' ? 'handR' : 'handL').add(o)
   }
 
@@ -364,7 +490,9 @@ export class Person {
     this.distance = distance
     if (!this.asset.ready) return
     const k = distance < LOD_NEAR ? 0 : distance < LOD_FAR ? 1 : 2
-    const g = this.asset.lods[k]
+    const close = distance < LOD_CLOSE
+    const g = close ? this.asset.close : this.asset.lods[k]
+    this.hair.visible = close && !!this.asset.hair
     if (this.mesh.geometry !== g) this.mesh.geometry = g
     this.mesh.castShadow = shadow
   }
@@ -419,10 +547,11 @@ export class Person {
     rig.fk()
     if (this.seatMix > 0 && this.hands) this.steer(ease(this.seatMix))
     const near = this.distance < 25
+    this.recoil(dt)
     this.lookTowards(dt)
     if (near) {
-      this.face(speaks)
-      this.grip()
+      this.handle()
+      if (this.distance < 14) this.face(dt, speaks)
       if (this.host.ground && this.distance < 14 && !this.seat && !this.rising) this.stand(dt)
     }
     this.write(dt)
@@ -557,19 +686,71 @@ export class Person {
     }
   }
 
-  /** Closes a fist around a held object. */
-  private grip() {
-    if (this.held[0]) this.curl('R', 1.15)
-    if (this.held[1]) this.curl('L', 1.15)
+  /** Runs the springs behind recoil and flinches, and bends the spine by the flinch. */
+  private recoil(dt: number) {
+    const { kick, flinch, rig } = this
+    const h = Math.min(dt, 0.033)
+    kick[1] += (-kick[0] * 420 - kick[1] * 30) * h
+    kick[0] += kick[1] * h
+    if (
+      Math.abs(flinch[0]) + Math.abs(flinch[1]) + Math.abs(flinch[2]) + Math.abs(flinch[3]) <
+      0.01
+    )
+      return
+    for (let k = 0; k < 2; k++) {
+      flinch[k + 2] += (-flinch[k] * 130 - flinch[k + 2] * 13) * h
+      flinch[k] += flinch[k + 2] * h
+    }
+    qaxis(Q2, 1, 0, 0, flinch[0] * 0.5)
+    rig.turn(BONE.Spine1, Q2, 1, NB)
+    qaxis(Q2, 0, 1, 0, flinch[1] * 0.7)
+    rig.turn(BONE.Spine2, Q2, 1, NB)
+    qaxis(Q2, 1, 0, 0, flinch[0] * 0.9)
+    rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
   }
 
-  private curl(s: 'L' | 'R', amount: number) {
+  /** Brings the hands to whatever is held and closes the fingers around it. */
+  private handle() {
+    const [right, left] = this.grips
+    if (right && !this.seat) {
+      let busy = 0
+      for (const t of this.tracks)
+        if (
+          t.action !== 'aim' &&
+          t.action !== 'shoot' &&
+          t.action !== 'talk' &&
+          t.action !== 'land'
+        )
+          busy = Math.max(busy, ease(t.weight))
+      const { rig } = this
+      if (right.kind === 'long' && this.aiming > 0.02) {
+        // Stand side on, with the left shoulder towards the target.
+        qaxis(Q2, 0, 1, 0, -0.42 * this.aiming)
+        rig.turn(BONE.Spine1, Q2, 1, NB)
+        this.faceTarget(this.aiming)
+      }
+      carry(rig, right, this.aimLine, this.aiming * (1 - busy), this.kick[0], 1 - busy)
+    }
+    if (right) this.curl('R', right.kind === 'stick' ? 1.3 : 1.15, right.kind !== 'stick')
+    if (left) this.curl('L', 1.2)
+    else if (right?.kind === 'long') this.curl('L', 0.85)
+    else if (right?.kind === 'pistol' && this.aiming > 0.5) this.curl('L', 1.1)
+  }
+
+  /** Bends the fingers of a hand. trigger keeps the first finger almost straight along the guard. */
+  private curl(s: 'L' | 'R', amount: number, trigger = false) {
     const { local, rest } = this.rig
     const h = BONE[`${s}_Hand`]
     for (let f = 0; f < 5; f++)
       for (let j = 0; j < 2; j++) {
         const b = h + 1 + f * 2 + j
-        const a = f === 0 ? amount * 0.35 : amount * (j ? 1.15 : 0.9)
+        // Little fingers close further than the first, as in a real fist.
+        const a =
+          f === 0
+            ? amount * 0.35
+            : f === 1 && trigger
+              ? amount * (j ? 0.55 : 0.4)
+              : amount * (j ? 1.15 : 0.82 + f * 0.05)
         qaxis(Q, 0, 0, 1, a)
         qmul(local, b * 4, rest.local, b * 4, Q, 0)
       }
@@ -595,11 +776,16 @@ export class Person {
       V[0] = (x * e[0] + y * e[1] + z * e[2]) / scale
       V[1] = (x * e[4] + y * e[5] + z * e[6]) / scale
       V[2] = (x * e[8] + y * e[9] + z * e[10]) / scale
+      const r = BONE.R_UpperArm * 3
+      for (let k = 0; k < 3; k++) this.aimLine[k] = V[k] - rig.pos[r + k]
+      const far = Math.hypot(this.aimLine[0], this.aimLine[1], this.aimLine[2]) || 1
+      for (let k = 0; k < 3; k++) this.aimLine[k] /= far
       if (this.aiming > 0.02) this.aimAt(V[0], V[1], V[2], this.aiming)
       const h = BONE.Head * 3
       let dx = V[0] - rig.pos[h]
       let dy = V[1] - rig.pos[h + 1] - 0.08
       let dz = V[2] - rig.pos[h + 2]
+      for (let k = 0; k < 3; k++) this.eyeline[k] = k === 0 ? dx : k === 1 ? dy : dz
       const flat = Math.hypot(dx, dz) || 1
       // Heads turn about 70 degrees to each side, then the eyes give up.
       const yaw = clamp(Math.atan2(dx, dz), -1.2, 1.2)
@@ -612,6 +798,12 @@ export class Person {
       this.gazeDir[1] += (dy - this.gazeDir[1]) * k
       this.gazeDir[2] += (dz - this.gazeDir[2]) * k
     }
+    this.faceTarget(this.gaze)
+  }
+
+  /** Turns the neck and head towards the smoothed gaze. */
+  private faceTarget(w: number) {
+    const { rig } = this
     const g = this.gazeDir
     // Where the head points now, from its rest pose.
     const rot = rig.rest.rot
@@ -626,7 +818,6 @@ export class Person {
     V[2] = 1
     qrot(V, 0, Q, 0, V, 0)
     qbetween(Q2, V[0], V[1], V[2], g[0], g[1], g[2])
-    const w = this.gaze
     rig.turn(BONE.Neck, Q2, 0.4 * w, BONE.REyeBlinkTop + 1)
     qmul(Q, 0, rig.rot, h, NEG(rot, h), 0)
     V[0] = 0
@@ -664,38 +855,145 @@ export class Person {
     }
   }
 
-  /** Blinks, glances, and moves the jaw while speaking. */
-  private face(speaks: number) {
-    const { rig } = this
-    this.blinkAt -= 1 / 60
-    const t = this.life % 1000
-    const blink = Math.max(0, 1 - Math.abs(((t * 0.31 + this.seed) % 1) - 0.5) * 26)
-    const eyesX = Math.sin(t * 0.7 + this.seed) * Math.sin(t * 0.43) * 0.12
-    const h = BONE.Head
-    // The head's own left-right axis in root space.
-    qmul(Q, 0, rig.rot, h * 4, NEG(rig.rest.rot, h * 4), 0)
-    V[0] = 1
-    V[1] = 0
-    V[2] = 0
-    qrot(V, 0, Q, 0, V, 0)
-    if (blink > 0.01) {
-      qaxis(Q2, V[0], V[1], V[2], blink * 0.42)
-      rig.turn(BONE.LEyeBlinkTop, Q2, 1, BONE.LEyeBlinkTop + 1)
-      rig.turn(BONE.REyeBlinkTop, Q2, 1, BONE.REyeBlinkTop + 1)
+  /** Moves the mouth, brows, and eyes: speech, mood, blinks, and glances. */
+  private face(dt: number, speaks: number) {
+    const { rig, mien, nod, eyes } = this
+    if (speaks > 0.1) this.speak(dt)
+    else {
+      this.viseme = VISEMES[SHUT]
+      this.stress *= Math.exp(-dt * 6)
     }
-    if (speaks > 0.05) {
-      const open =
-        Math.max(0, Math.sin(t * 17) * 0.5 + Math.sin(t * 11.3) * 0.4 + 0.15) *
-        Math.max(0, Math.sin(t * 1.3 + this.seed) + 0.45)
-      qaxis(Q2, V[0], V[1], V[2], open * 0.13 * speaks)
-      rig.turn(BONE.MJaw, Q2, 1, BONE.MJaw + 1)
+    const mood = MOODS[this.mood]
+    const slow = 1 - Math.exp(-dt * 6)
+    const quick = 1 - Math.exp(-dt * 22)
+    for (let k = 0; k < mien.length; k++) {
+      let want = mood[k]
+      if (k <= LOWER_LIP && k !== SMILE) want += this.viseme[k] * speaks
+      if (k === BROW_IN || k === BROW_OUT) want += this.stress * 1.9
+      mien[k] += (want - mien[k]) * (k <= LOWER_LIP ? quick : slow)
     }
-    V[0] = 0
-    V[1] = 1
-    qrot(V, 0, Q, 0, V, 0)
-    qaxis(Q2, V[0], V[1], V[2], eyesX)
-    rig.turn(BONE.LEye, Q2, 1, BONE.LEye + 1)
-    rig.turn(BONE.REye, Q2, 1, BONE.REye + 1)
+    // Nods and small tilts ride on the head that already faces its target.
+    nod[1] += (-nod[0] * 90 - nod[1] * 13) * dt
+    nod[0] += nod[1] * dt
+    const t = this.life
+    headAxis(rig, 1, 0, 0)
+    qaxis(Q2, V[0], V[1], V[2], nod[0] + speaks * 0.018 * Math.sin(t * 2.3 + this.seed))
+    rig.turn(BONE.Head, Q2, 1, BONE.REyeBlinkTop + 1)
+    headAxis(rig, 0, 0, 1)
+    qaxis(Q2, V[0], V[1], V[2], speaks * 0.03 * Math.sin(t * 1.1 + this.seed * 9))
+    rig.turn(BONE.Head, Q2, 1, BONE.REyeBlinkTop + 1)
+    headAxis(rig, 1, 0, 0)
+    qaxis(Q2, V[0], V[1], V[2], mien[JAW])
+    rig.turn(BONE.MJaw, Q2, 1, BONE.MJaw + 1)
+
+    this.blinkAt -= dt
+    if (this.blinkAt < -0.17) this.blinkAt = 1.4 + Math.random() * (speaks > 0.1 ? 2.6 : 4.2)
+    // Eyes hold the target and only flick around it. With nothing to watch they wander.
+    eyes[4] -= dt
+    const held = this.target ? this.gaze : 0
+    if (eyes[4] < 0) {
+      eyes[4] = 0.5 + Math.random() * 2.2
+      eyes[2] = (Math.random() - 0.5) * (held > 0.5 ? 0.05 : 0.5)
+      eyes[3] = (Math.random() - 0.5) * (held > 0.5 ? 0.03 : 0.16)
+    }
+    let yaw = eyes[2]
+    let pitch = eyes[3]
+    if (held > 0.01) {
+      // The part of the gaze that the neck left over, in the head's own frame.
+      headTurn(rig)
+      Q[0] = -Q[0]
+      Q[1] = -Q[1]
+      Q[2] = -Q[2]
+      qrot(V, 0, Q, 0, this.eyeline, 0)
+      yaw += clamp(Math.atan2(V[0], V[2]), -0.6, 0.6) * held
+      pitch += clamp(Math.atan2(V[1], Math.hypot(V[0], V[2])), -0.4, 0.35) * held
+    }
+    const k = 1 - Math.exp(-dt * 30)
+    eyes[0] += (yaw - eyes[0]) * k
+    eyes[1] += (pitch - eyes[1]) * k
+  }
+
+  /** Picks the next mouth shape. Syllables come in phrases, with pauses, nods, and raised brows on stressed words. */
+  private speak(dt: number) {
+    this.syllable -= dt
+    this.stress *= Math.exp(-dt * 3.5)
+    if (this.syllable > 0) return
+    if (this.phrase <= 0) {
+      this.phrase = 6 + Math.floor(Math.random() * 16)
+      this.viseme = VISEMES[SHUT]
+      this.syllable = 0.22 + Math.random() * 0.38
+      return
+    }
+    this.phrase--
+    // Vowels and consonants alternate, about nine shapes a second.
+    this.viseme =
+      this.phrase % 2
+        ? VISEMES[Math.floor(Math.random() * 4)]
+        : VISEMES[Math.random() < 0.45 ? 4 : 5]
+    this.syllable = this.phrase % 2 ? 0.1 + Math.random() * 0.09 : 0.06 + Math.random() * 0.03
+    if (this.phrase % 2 && Math.random() < 0.24) {
+      this.nod[1] += 0.55 + Math.random() * 0.5
+      this.stress = 0.5 + Math.random() * 0.5
+    }
+  }
+
+  /** Writes the matrices of the face bones, eyelids, and eyes from the posed head. */
+  private features() {
+    const m = this.bones.boneMatrices as Float32Array
+    const head = BONE.Head * 16
+    const near = this.distance < 14
+    for (let i = 0; i < FACE.length; i++) m.copyWithin((FACE_AT + i) * 16, head, head + 16)
+    if (!near) return
+    const { rig, scale, mien, eyes } = this
+    const jaw = BONE.MJaw * 16
+    m.copyWithin(LIPS.low * 16, jaw, jaw + 16)
+    for (const c of PAIRS[0])
+      for (let k = 0; k < 16; k++) m[c * 16 + k] = m[head + k] * 0.55 + m[jaw + k] * 0.45
+    const smile = Math.max(0, mien[SMILE])
+    this.shift(LIPS.up, 0, mien[UPPER_LIP] + smile * 0.15, -smile * 0.25)
+    this.shift(LIPS.low, 0, -mien[LOWER_LIP], -smile * 0.2)
+    for (let i = 0; i < 2; i++) {
+      const s = i ? -1 : 1
+      this.shift(
+        PAIRS[0][i],
+        s * mien[WIDE],
+        mien[SMILE],
+        -Math.abs(mien[WIDE]) * 0.45 - smile * 0.35
+      )
+      this.shift(PAIRS[1][i], -s * mien[PINCH], mien[BROW_IN], mien[PINCH] * 0.3)
+      this.shift(PAIRS[2][i], 0, mien[BROW_OUT], 0)
+      this.shift(PAIRS[3][i], s * mien[CHEEK] * 0.25, mien[CHEEK], mien[CHEEK] * 0.5)
+      const e = this.asset.eyes[i]
+      if (!e) continue
+      headTurn(rig)
+      const h = BONE.Head * 3
+      for (let k = 0; k < 3; k++) V[k] = e[k] - rig.rest.pos[h + k]
+      qrot(V, 0, Q, 0, V, 0)
+      const [px, py, pz] = [V[0] + rig.pos[h], V[1] + rig.pos[h + 1], V[2] + rig.pos[h + 2]]
+      const k = scale / STEPS
+      const turn = (slot: number, pitch: number, yaw: number) => {
+        qaxis(Q2, 0, 1, 0, yaw)
+        qaxis(TILT, 1, 0, 0, pitch)
+        qmul(Q2, 0, Q2, 0, TILT, 0)
+        qmul(Q2, 0, Q, 0, Q2, 0)
+        put(m, slot, Q2[0], Q2[1], Q2[2], Q2[3], e[0], e[1], e[2], px, py, pz, scale, k)
+      }
+      const blink = clamp(1 - Math.abs(this.blinkAt + 0.08) / 0.085, 0, 1)
+      const shut = clamp(mien[LID] + blink - eyes[1] * 0.7, -0.15, 1)
+      turn(i ? BONE.REye : BONE.LEye, -eyes[1], eyes[0])
+      turn(i ? BONE.REyeBlinkTop : BONE.LEyeBlinkTop, shut * 0.62, eyes[0] * 0.06)
+      turn(LIDS[i], -(mien[SQUINT] * 0.16 + blink * 0.1) - eyes[1] * 0.25, 0)
+    }
+  }
+
+  /** Moves one face slot by millimetres in the head's own frame. */
+  private shift(slot: number, x: number, y: number, z: number) {
+    const m = this.bones.boneMatrices as Float32Array
+    const h = BONE.Head * 16
+    const o = slot * 16
+    const k = STEPS / 1000
+    for (let i = 0; i < 3; i++)
+      m[o + 12 + i] += (m[h + i] * x + m[h + 4 + i] * y + m[h + 8 + i] * z) * k
   }
 
   /** Plants the feet on slopes and steps. */
@@ -815,6 +1113,7 @@ export class Person {
         k
       )
     }
+    this.features()
     if (this.asset.info.skirt) this.hang(dt, k)
     if (this.bones.boneTexture) this.bones.boneTexture.needsUpdate = true
     for (const [n, o] of this.anchors) this.placeAnchor(n, o)
@@ -967,6 +1266,8 @@ export class Person {
 }
 
 const SIDES = ['L', 'R'] as const
+const LIDS = [face('L_LidLow'), face('R_LidLow')]
+const TILT = [0, 0, 0, 1]
 const PALM = [0, -1, 0]
 const FOOT = [0, 0, 0, 1]
 /** Both knees, then both ankles, relative to the hips. */
@@ -984,6 +1285,20 @@ function NEG(a: Float32Array | number[], i: number) {
   N[2] = -a[i + 2]
   N[3] = a[i + 3]
   return N
+}
+
+/** Puts the head's turn away from its rest pose into Q. */
+function headTurn(rig: Rig) {
+  qmul(Q, 0, rig.rot, BONE.Head * 4, NEG(rig.rest.rot, BONE.Head * 4), 0)
+}
+
+/** Puts one of the head's own axes into V, in root space. */
+function headAxis(rig: Rig, x: number, y: number, z: number) {
+  headTurn(rig)
+  V[0] = x
+  V[1] = y
+  V[2] = z
+  qrot(V, 0, Q, 0, V, 0)
 }
 
 /** Writes a column-major matrix that turns about a rest point and moves it to a posed point. */

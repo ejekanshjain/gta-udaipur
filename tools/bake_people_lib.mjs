@@ -7,7 +7,7 @@ export const ROOT = path.resolve(import.meta.dirname, '..')
 export const SRC = path.join(ROOT, 'assets-src/people')
 export const OUT = path.join(ROOT, 'public/people')
 
-export { BONE, BONES, NB, PANELS, PARENT, SLOTS } from '../src/people/skeleton.ts'
+export { BONE, BONES, FACE, FACE_AT, NB, PANELS, PARENT, SLOTS } from '../src/people/skeleton.ts'
 
 const TYPES = {
   f32: Float32Array,
