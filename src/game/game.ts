@@ -249,6 +249,8 @@ export class Game {
     this.crowd.clear()
     this.fauna.clear()
     this.debris.clear()
+    // Streets load around the camera, so a film shot left on would load the old place.
+    this.camera.shot = null
     this.player.place(x, z, heading)
     this.camera.snap({ ...this.player.focus, heading })
     await this.ready((label, done) => store.set({ loading: { label, done } }))
