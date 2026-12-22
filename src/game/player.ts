@@ -5,6 +5,7 @@ import type { Vehicle } from '../vehicles'
 import { ROAD } from '../world/data'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
+import { padInUse } from './gamepad'
 import { GROUP } from './physics'
 import { type HeroId, store } from './store'
 
@@ -18,7 +19,7 @@ const V = new THREE.Vector3()
 const M = new THREE.Matrix4()
 const S = new THREE.Vector3()
 
-type State = 'foot' | 'boarding' | 'driving' | 'swim' | 'down' | 'dead'
+type State = 'foot' | 'boarding' | 'driving' | 'swim' | 'down' | 'dead' | 'climb'
 
 /** The hero you control: walking, climbing, swimming, driving, fighting, and getting hurt. */
 export class Player {
@@ -55,6 +56,8 @@ export class Player {
   private wantZ = 0
   private wantSpeed = 0
   private jumpAt = -9
+  /** A wall being climbed: the ledge, the way over it, and progress in seconds. */
+  private readonly ledge = { x: 0, y: 0, z: 0, fromX: 0, fromY: 0, fromZ: 0, t: 0, time: 0 }
   private readonly target: CameraTarget = {
     x: 0,
     y: 0,
@@ -162,7 +165,7 @@ export class Player {
       if (input.hit('enter') && !this.frozen) this.exit()
       return
     }
-    if (this.state === 'boarding' || this.state === 'down') return
+    if (this.state === 'boarding' || this.state === 'down' || this.state === 'climb') return
     this.aiming = !this.frozen && input.held('aim') && this.state === 'foot'
     let mx = this.frozen ? 0 : input.moveX
     let my = this.frozen ? 0 : input.moveY
@@ -182,12 +185,101 @@ export class Player {
       push *
       (this.aiming || input.held('crouch') ? WALK : sprint ? SPRINT : push < 0.6 ? WALK : JOG)
     if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7)
-    if (input.hit('jump') && !this.frozen) this.jumpAt = this.g.time
+    if (input.hit('jump') && !this.frozen && !this.climb()) this.jumpAt = this.g.time
     if (input.hit('enter') && !this.frozen) this.tryBoard()
+  }
+
+  /** Grabs a wall or parapet in front that is up to 2.4 m high. Returns false when there is nothing to climb. */
+  private climb() {
+    if (this.state !== 'foot' && this.state !== 'swim') return false
+    const { ray, physics } = this.g
+    const a = this.wantSpeed > 0.1 ? Math.atan2(this.wantX, this.wantZ) : this.heading
+    const [sx, sz] = [Math.sin(a), Math.cos(a)]
+    const { x, y, z } = this.pos
+    const cast = (dx: number, dy: number, dz: number, reach: number) => {
+      ray.dir.x = dx
+      ray.dir.y = dy
+      ray.dir.z = dz
+      return (
+        physics.world.castRay(ray, reach, true, undefined, GROUP.rayWorld)?.timeOfImpact ?? null
+      )
+    }
+    ray.origin.x = x
+    ray.origin.z = z
+    ray.origin.y = y + 0.5
+    let wall = cast(sx, 0, sz, 1.15)
+    if (wall === null) {
+      ray.origin.y = y + 1.2
+      wall = cast(sx, 0, sz, 1.15)
+    }
+    if (wall === null) return false
+    // Feel upward for the height where the wall ends. Thin parapets have no top surface to find from above.
+    let top = 0
+    for (let up = 0.6; up <= 2.5 && !top; up += 0.1) {
+      ray.origin.y = y + up
+      if (cast(sx, 0, sz, wall + 0.2) === null) top = y + up
+    }
+    if (!top) return false
+    const reach = wall + 0.34
+    // There must be room to stand up there.
+    for (const up of [0.3, 1, 1.6]) {
+      ray.origin.y = top + up
+      if (cast(sx, 0, sz, reach + 0.25) !== null) return false
+    }
+    ray.origin.x = x + sx * reach
+    ray.origin.z = z + sz * reach
+    ray.origin.y = top + 0.5
+    const drop = cast(0, -1, 0, 0.75)
+    if (drop !== null) top += 0.5 - drop
+    Object.assign(this.ledge, {
+      x: x + sx * reach,
+      y: top,
+      z: z + sz * reach,
+      fromX: x,
+      fromY: y,
+      fromZ: z,
+      t: 0,
+      time: 0.3 + (top - y) * 0.26
+    })
+    this.state = 'climb'
+    this.heading = a
+    this.aiming = false
+    this.person.play('jump', { rate: 0.9 })
+    this.g.sound.play('jump', { at: this.pos })
+    return true
+  }
+
+  /** Pulls the hero up the wall first, then over the edge. */
+  private pull(h: number) {
+    const l = this.ledge
+    l.t += h
+    const k = Math.min(1, l.t / l.time)
+    const up = Math.min(1, k / 0.72)
+    const over = Math.max(0, (k - 0.45) / 0.55)
+    this.last.copy(this.pos)
+    this.pos.set(
+      l.fromX + (l.x - l.fromX) * over * over,
+      l.fromY + (l.y + 0.03 - l.fromY) * (1 - (1 - up) ** 2),
+      l.fromZ + (l.z - l.fromZ) * over * over
+    )
+    this.speed = 0
+    this.syncBody()
+    if (k < 1) return
+    this.state = 'foot'
+    this.person.stop('jump')
+    this.vy = 0
+    this.vel.set(Math.sin(this.heading) * 1.6, 0, Math.cos(this.heading) * 1.6)
+    this.grounded = true
+    this.airFrom = this.pos.y
+    this.g.sound.play('step', { at: this.pos })
   }
 
   /** Moves the capsule. Runs before every fixed physics step. */
   step(h: number) {
+    if (this.state === 'climb') {
+      this.pull(h)
+      return
+    }
     if (
       this.state === 'boarding' ||
       this.state === 'driving' ||
@@ -403,6 +495,12 @@ export class Player {
     if (!v || this.seat !== 0) return
     const { input } = this.g
     const i = v.input
+    // The left trigger brakes, so controllers aim from a vehicle with the left bumper.
+    this.aiming =
+      !this.frozen &&
+      this.g.combat.oneHanded &&
+      v.spec.class !== 'air' &&
+      input.held(padInUse() ? 'wheel' : 'aim')
     if (this.frozen) {
       i.throttle = 0
       i.steer = 0

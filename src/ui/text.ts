@@ -190,6 +190,7 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Brake or reverse', 'S', 'LT'],
       ['Handbrake', 'Space', 'RB'],
       ['Horn', 'H', 'L3'],
+      ['Aim a pistol or SMG', 'Right Mouse', 'LB'],
       ['Change station', 'Q', 'D-Left']
     ]
   },

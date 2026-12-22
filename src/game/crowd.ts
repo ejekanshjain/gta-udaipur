@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Area, LookId } from '../people'
+import { ACTIONS } from '../people/actions'
 import { COVER, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import type { Game } from './game'
@@ -312,7 +313,13 @@ export class Crowd {
         return
       }
       // Some people look up later than others, so not everyone gets clear.
-      if (f > 0 && f < 1.5 + sp * (0.22 + (n.person.seed % 1) * 0.5) && Math.abs(side) < hx + 0.5 && n.mood === 'calm' && sp > 4) {
+      if (
+        f > 0 &&
+        f < 1.5 + sp * (0.22 + (n.person.seed % 1) * 0.5) &&
+        Math.abs(side) < hx + 0.5 &&
+        n.mood === 'calm' &&
+        sp > 4
+      ) {
         // Hop to the near side.
         const k = side > 0 ? 1 : -1
         n.heading = Math.atan2(-c * k, s * k)
@@ -440,7 +447,7 @@ export class Crowd {
     this.swings.set(n, time + 0.85 + Math.random() * 0.7)
     n.person.play(action)
     sound.play('whoosh', { at: n.pos })
-    this.g.later(0.22, () => {
+    this.g.later(ACTIONS[action].contact ?? 0.18, () => {
       if (!n.alive || n.downFor || n.pos.distanceTo(player.pos) > 1.95 || player.inVehicle) return
       player.hurt(damage, n.pos)
       sound.play(action === 'swing' ? 'lathi' : 'punch', { at: player.pos })

@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { SoundId } from '../audio'
+import { ACTIONS } from '../people/actions'
 import { patch } from '../render/shared'
 import type { Game } from './game'
 import { padInUse } from './gamepad'
@@ -85,6 +86,7 @@ const O = new THREE.Vector3()
 const D = new THREE.Vector3()
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
+const TURN = new THREE.Quaternion()
 const F = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -287,8 +289,53 @@ export class Combat {
           this.g.sound.play('dryFire', { at: player.pos })
         } else this.shoot()
       }
-    } else if (player.person.playing('aim')) player.person.stop('aim')
+    } else if (player.state === 'driving') this.driveBy()
+    else if (player.person.playing('aim')) player.person.stop('aim')
     this.effects(dt)
+  }
+
+  /** Guns you can fire with one hand on the wheel. */
+  get oneHanded() {
+    return this.current === 'pistol' || this.current === 'smg'
+  }
+  private leaning = false
+  private readonly grip = { l: new THREE.Vector3(), r: new THREE.Vector3() }
+
+  /** Fires out of the window while the other hand steers. */
+  private driveBy() {
+    const { player, input, time, camera } = this.g
+    const v = player.vehicle
+    if (!v) return
+    const p = player.person
+    if (player.aiming !== this.leaning) {
+      this.leaning = player.aiming
+      this.arm(p, 'hero', this.leaning ? this.current : 'fists')
+      if (!this.leaning) {
+        this.g.settle(p, v, player.seat)
+        p.lookAt(null)
+      }
+    }
+    if (!player.aiming) return
+    camera.camera.getWorldDirection(D)
+    p.lookAt(this.aimAt.copy(p.position).addScaledVector(D, 30))
+    const seat = v.spec.seats[player.seat]
+    this.grip.l.copy(v.spec.hands.l).sub(seat.pos)
+    // The arm points along the view, from the shoulder on the window side.
+    F.copy(D).applyQuaternion(TURN.copy(v.quaternion).invert())
+    this.grip.r.set(-0.2, 0.5, 0.05).addScaledVector(F, 0.58)
+    p.pose(seat.pose, this.grip)
+    const w = WEAPONS[this.current]
+    const a = this.ammo[this.current]
+    const auto = padInUse()
+    if (time < this.next) return
+    if (a.clip === 0) {
+      if (a.spare > 0) {
+        this.next = time + 1.5
+        this.fill(this.current)
+        this.publish()
+        this.g.sound.play('reload', { at: player.pos })
+      } else if (input.hit('fire')) this.g.sound.play('dryFire', { at: player.pos })
+    } else if (auto || input.hit('fire') || (w.auto && input.held('fire'))) this.shoot()
   }
 
   /** Helps controller players aim: snaps to an attacker near the crosshair and follows until you push the stick. */
@@ -335,19 +382,18 @@ export class Combat {
       n => n.alive && n.downFor === 0 && !n.person.isChild && this.facing(n, 1.3)
     )
     if (t) player.heading = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z)
-    player.person.play(
+    const blow =
       this.current === 'lathi'
         ? 'swing'
         : this.combo === 2
           ? 'kick'
           : this.combo === 1
             ? 'punchR'
-            : 'punchL',
-      { upper: player.speed > 1.2 }
-    )
+            : 'punchL'
+    player.person.play(blow, { upper: player.speed > 1.2 })
     this.g.sound.play('whoosh', { at: player.pos })
-    this.g.later(0.17, () => {
-      const n = t && t.alive ? t : null
+    this.g.later(ACTIONS[blow].contact ?? 0.18, () => {
+      const n = t?.alive ? t : null
       if (!n || n.pos.distanceTo(player.pos) > w.range + 0.4) return
       F.set(Math.sin(player.heading), 0.35, Math.cos(player.heading)).multiplyScalar(
         this.current === 'lathi' || this.combo === 2 ? 170 : 90
@@ -374,8 +420,10 @@ export class Combat {
     this.next = time + w.gap
     this.ammo[this.current].clip--
     this.publish()
-    if (!player.aiming) player.heading = camera.yaw
-    player.person.play('shoot', { upper: true })
+    if (!player.inVehicle) {
+      if (!player.aiming) player.heading = camera.yaw
+      player.person.play('shoot', { upper: true })
+    }
     sound.play(w.sound, { at: player.pos })
     camera.pitch += w.kick * 0.09
     camera.jolt(w.kick)
@@ -498,7 +546,7 @@ export class Combat {
         v.damage(damage / 420, P)
         if (v === g.player.vehicle && by !== 'player') g.player.hurt(damage * 0.35, by.pos)
         this.g.fleet.effects.sparks(P.x, P.y, P.z, 5, 3)
-      } else {
+      } else if (!g.debris.shove(hit.collider.parent(), d, P, damage * 0.12)) {
         this.dust(P, 0.34)
         if (Math.random() < 0.3) g.sound.play('ricochet', { at: P })
       }
@@ -555,6 +603,7 @@ export class Combat {
       g.player.hurt(110 * (1 - d / radius), at)
       if (g.player.health > 0) g.player.knock(F)
     }
+    g.debris.blast(at, radius)
     g.crowd.scare(at, 80)
   }
 }

@@ -16,8 +16,9 @@ import { GameCamera } from './camera'
 import { Combat } from './combat'
 import { Contacts } from './contact'
 import { Crowd } from './crowd'
+import { Debris } from './debris'
 import { Fauna } from './fauna'
-import { brandOf, setVibration } from './gamepad'
+import { brandOf, padInUse, setVibration } from './gamepad'
 import { Gang } from './gang'
 import { Hints } from './hints'
 import { Input } from './input'
@@ -71,6 +72,7 @@ export class Game {
   readonly weather: Weather
   private readonly hints: Hints
   private readonly contacts: Contacts
+  readonly debris: Debris
   private readonly cables: Ropeway
   settings: Settings
   /** Seconds of play, which stop while paused. */
@@ -146,6 +148,9 @@ export class Game {
     })
     this.hints = new Hints(this)
     this.contacts = new Contacts(this)
+    this.debris = new Debris(this)
+    view.scene.add(this.debris.group)
+    view.noMirror.push(this.debris.group)
     this.cables = new Ropeway(this)
     const at = save ?? { ...START, hero: 'veer' as HeroId }
     this.player = new Player(this, at.hero, at.x, at.z, at.heading)
@@ -225,6 +230,7 @@ export class Game {
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
     this.traffic.populate()
     this.crowd.populate()
+    this.debris.populate()
     this.last = performance.now()
   }
 
@@ -236,6 +242,7 @@ export class Game {
     this.traffic.clear()
     this.crowd.clear()
     this.fauna.clear()
+    this.debris.clear()
     this.player.place(x, z, heading)
     this.camera.snap({ ...this.player.focus, heading })
     await this.ready((label, done) => store.set({ loading: { label, done } }))
@@ -731,6 +738,7 @@ export class Game {
       player.update(dt, alpha)
       this.crowd.update(dt)
       this.contacts.update()
+      this.debris.update(dt)
       this.traffic.update(dt)
       this.rideAlong()
       this.fauna.update(dt)
@@ -751,7 +759,7 @@ export class Game {
         player.focus,
         input,
         this.settings,
-        player.aiming,
+        player.aiming && !player.inVehicle,
         player.vehicle?.body ?? null
       )
     else this.camera.update(0.016, player.focus, input, this.settings, false, null)
@@ -792,7 +800,7 @@ export class Game {
     else if (input.hit('map')) this.pause('map')
     else if (input.hit('phone')) this.pause('phone')
     if (input.hit('camera')) this.camera.cycle()
-    const wheel = input.held('wheel') && this.player.vehicle?.spec.class !== 'air'
+    const wheel = input.held('wheel') && !(this.player.inVehicle && padInUse())
     if (wheel !== store.state.wheelOpen) store.set({ wheelOpen: wheel })
     const hero = input.held('hero') && !this.missions.active
     if (hero !== store.state.heroOpen) store.set({ heroOpen: hero })
