@@ -190,6 +190,8 @@ const pitch = (r, b, a) => {
   qbetween(q, 0, 1, 0, 0, Math.cos(a), Math.sin(a))
   r.turn(b, q, 1, NB)
 }
+/** Turns a bone about the upright axis. Positive turns to the wearer's left. */
+const twist = (r, b, a) => r.turn(b, [0, Math.sin(a / 2), 0, Math.cos(a / 2)], 1, NB)
 const hold = (c, frame, frames, fps = 10) =>
   make(
     Array.from({ length: frames }, () => at(c, frame)),
@@ -256,19 +258,92 @@ put('push', thin(u('Push_Loop'), 2))
 put('crouch', thin(u('Crouch_Idle_Loop'), 3))
 put('sneak', { ...thin(u('Crouch_Fwd_Loop'), 1), stride: 1.3 })
 
-// The game moves the body up and down, so airborne clips must not lift the hips themselves.
-const grounded = c => ({
+// A deep landing for real drops. Small hops only dip the knees, which the game does by itself.
+const low = c => ({
   ...c,
   hips: c.hips.map((v, i) => (i % 3 === 1 ? Math.min(v, rest.m.hipHeight) : v))
 })
-put('jump', grounded(cut(u('Jump_Start'), 0.35, 1.33)), once)
-put('fall', thin(grounded(u('Jump_Loop')), 2))
-put('land', grounded(cut(u('Jump_Land'), 0, 0.9)), once)
+put('land', low(cut(u('Jump_Land'), 0, 0.9)), once)
+
+/**
+ * Builds a move from keyed poses over a standing body. Each key holds the time in seconds, then hips down, lean, chest turn,
+ * right hand x y z, left hand x y z, right ankle x y z, and left ankle x y z. Hands are relative to the neck and ankles to
+ * the ground under the body. side -1 swaps left and right.
+ */
+function act(seconds, rows, side = 1) {
+  const still = hold(clips.m_breathe, 0, Math.round(seconds * 30) + 1, 30)
+  const neck = rest.m.pos.slice(BONE.Neck * 3, BONE.Neck * 3 + 3)
+  return author(still, 'm', (g, t) => {
+    const [down, lean, turn, ...p] = keys(rows, t * seconds)
+    g.hips[0] = 0
+    g.hips[1] = rest.m.hipHeight - down
+    g.hips[2] = 0
+    g.fk()
+    pitch(g, BONE.Pelvis, lean * 0.4)
+    pitch(g, BONE.Spine1, lean * 0.6)
+    twist(g, BONE.Spine1, turn * side)
+    pitch(g, BONE.Neck, -lean * 0.7)
+    twist(g, BONE.Neck, -turn * side * 0.8)
+    ;['R', 'L'].forEach((s, i) => {
+      const at = (side > 0 ? i : 1 - i) * 3
+      const [x, y, z] = [p[at] * side, p[at + 1], p[at + 2]]
+      g.reach(BONE[`${s}_UpperArm`], x, neck[1] + y, neck[2] + z, i ? 0.7 : -0.7, -0.6, -0.7)
+      const f = p.slice(at + 6, at + 9)
+      g.reach(BONE[`${s}_Thigh`], f[0] * side, f[1], f[2], i ? 0.12 : -0.12, 0.15, 1)
+    })
+  })
+}
+// One knee drives up, the other leg trails, and the arms keep running.
+const LEAP = [
+  [0, 0, 0.12, 0.1, -0.3, -0.5, -0.1, 0.2, -0.34, 0.28, -0.11, 0.26, 0.02, 0.11, 0.12, -0.34],
+  [0.13, 0, 0.14, 0.3, -0.33, -0.46, -0.24, 0.14, -0.18, 0.4, -0.1, 0.55, 0.26, 0.11, 0.24, -0.52],
+  [0.34, 0, 0.12, 0.26, -0.34, -0.47, -0.2, 0.17, -0.22, 0.38, -0.1, 0.5, 0.36, 0.11, 0.36, -0.5],
+  [0.6, 0, 0.1, 0, -0.31, -0.46, 0.02, 0.27, -0.42, 0.18, -0.1, 0.16, 0.3, 0.11, 0.34, -0.3]
+]
+put('leapR', act(0.62, LEAP), once)
+put('leapL', act(0.62, LEAP, -1), once)
+// Straight up from standing: the arms swing up with the body and the knees follow.
+put(
+  'jump',
+  act(0.62, [
+    [0, 0.05, 0.1, 0, -0.27, -0.62, 0.02, 0.27, -0.62, 0.02, -0.12, 0.13, -0.05, 0.12, 0.13, -0.05],
+    [0.13, 0, 0, 0, -0.25, -0.2, 0.36, 0.25, -0.2, 0.36, -0.12, 0.17, -0.1, 0.12, 0.2, -0.12],
+    [0.34, 0, 0.16, 0, -0.28, -0.26, 0.36, 0.28, -0.26, 0.36, -0.13, 0.38, 0.02, 0.13, 0.32, -0.04],
+    [0.6, 0, 0.12, 0, -0.33, -0.44, 0.24, 0.33, -0.44, 0.24, -0.14, 0.15, 0.08, 0.14, 0.17, 0.02]
+  ]),
+  once
+)
+// A long drop: legs search for the ground and the hands stay ready.
+put(
+  'fall',
+  act(0.9, [
+    [0, 0, 0.12, 0.08, -0.42, -0.14, 0.24, 0.44, -0.04, 0.2, -0.15, 0.26, 0.2, 0.14, 0.34, -0.16],
+    [
+      0.45, 0, 0.18, -0.08, -0.44, -0.04, 0.2, 0.42, -0.14, 0.24, -0.15, 0.34, -0.14, 0.14, 0.26,
+      0.18
+    ],
+    [0.9, 0, 0.12, 0.08, -0.42, -0.14, 0.24, 0.44, -0.04, 0.2, -0.15, 0.26, 0.2, 0.14, 0.34, -0.16]
+  ])
+)
+// Over a wall in one second at rate 1: reach, pull up with the feet on the wall, push down, and bring a knee over.
+put(
+  'climb',
+  act(1, [
+    [0, 0.08, 0.05, 0, -0.24, 0.1, 0.36, 0.24, 0.1, 0.36, -0.12, 0.1, -0.02, 0.12, 0.1, -0.02],
+    [0.12, 0, -0.06, 0, -0.22, 0.3, 0.34, 0.22, 0.3, 0.34, -0.12, 0.14, -0.08, 0.12, 0.2, 0.06],
+    [0.3, 0, 0.1, 0.1, -0.24, -0.22, 0.38, 0.24, -0.22, 0.38, -0.13, 0.42, 0.24, 0.12, 0.2, 0.1],
+    [0.5, 0, 0.5, 0.1, -0.26, -0.68, 0.34, 0.26, -0.68, 0.34, -0.17, 0.62, 0.22, 0.12, 0.16, -0.12],
+    [
+      0.7, 0.16, 0.75, 0, -0.28, -0.86, 0.42, 0.24, -0.88, 0.42, -0.15, 0.16, 0.26, 0.12, 0.2, -0.38
+    ],
+    [0.86, 0.1, 0.4, 0, -0.28, -0.7, 0.24, 0.26, -0.72, 0.2, -0.13, 0.1, 0.1, 0.12, 0.24, -0.16],
+    [1, 0, 0.05, 0, -0.26, -0.68, 0.06, 0.26, -0.68, 0.06, -0.12, 0.1, 0, 0.12, 0.1, 0]
+  ]),
+  once
+)
 
 /** The boxing stance that every blow starts from and returns to. */
 const guard = seconds => hold(u('Punch_Jab'), 0, Math.round(seconds * 30) + 1, 30)
-/** Turns a bone about the upright axis. Positive turns to the wearer's left. */
-const twist = (r, b, a) => r.turn(b, [0, Math.sin(a / 2), 0, Math.cos(a / 2)], 1, NB)
 
 /**
  * Builds a blow from keyed poses. Each key holds the time in seconds, then hips forward, hips down, hip turn, chest turn,
@@ -301,7 +376,9 @@ function blow(seconds, rows, { stick = null, foot = false } = {}) {
     twist(g, BONE.Neck, -(hips + chest) * 0.5)
     twist(g, BONE.Head, -(hips + chest) * 0.4)
     ;['L', 'R'].forEach((s, i) => {
-      const at = foot && s === 'R' ? [fx, fy, fz] : feet[i]
+      // The kicking foot leaves the stance and comes back to it.
+      const w = ease(Math.min(1, (t * seconds) / 0.1, ((1 - t) * seconds) / 0.26))
+      const at = foot && s === 'R' ? [fx, fy, fz].map((v, k) => lerp(feet[1][k], v, w)) : feet[i]
       g.reach(BONE[`${s}_Thigh`], ...at, i ? -0.15 : 0.15, 0.1, 1)
       if (foot && s === 'R') return
       const f = BONE[`${s}_Foot`]
@@ -345,6 +422,14 @@ function fist(g, s) {
 const R0 = [-0.12, -0.12, 0.3]
 const L0 = [0.12, -0.08, 0.36]
 const F0 = [0, 0, 0]
+const STANCE = [0, 0.02, 0, 0, 0.05, ...R0, ...L0, ...F0]
+put(
+  'guard',
+  blow(0.1, [
+    [0, ...STANCE],
+    [0.1, ...STANCE]
+  ])
+)
 put(
   'punchL',
   blow(0.52, [

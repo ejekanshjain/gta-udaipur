@@ -3,10 +3,10 @@ import { ACTIONS, type Action, type Move } from './actions'
 import { Clips, type Sex } from './clips'
 import { Look, type LookId, type LookInfo } from './look'
 import { type Host, type Mood, Person } from './person'
-import { FACING, type Ragdoll } from './ragdoll'
+import type { Ragdoll } from './ragdoll'
 import { Rest } from './rig'
-import { BONE } from './skeleton'
 
+export type { Zone } from './stagger'
 export type { Action, LookId, Mood, Move }
 export { ACTIONS, Person }
 export type Area = 'old' | 'modern' | 'village' | 'tourist'
@@ -61,7 +61,6 @@ export class People {
         if (i >= 0) this.people.splice(i, 1)
       }
     }
-    FACING.fromArray(this.host.rest('m').rot, BONE.Spine1 * 4).invert()
   }
 
   /** Loads the clips and the two heroes. Other looks load when they are first created or preloaded. */
@@ -111,7 +110,7 @@ export class People {
   update(dt: number, camera: THREE.Camera) {
     const start = performance.now()
     this.frame++
-    for (const d of this.host.ragdolls) d.limit()
+    for (const d of this.host.ragdolls) d.update(dt)
     const eye = V.setFromMatrixPosition(camera.matrixWorld)
     let casters = 0
     const ahead = F.set(0, 0, -1).transformDirection(camera.matrixWorld)

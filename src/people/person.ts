@@ -3,11 +3,14 @@ import * as THREE from 'three'
 import { ACTIONS, type Action, clipFor } from './actions'
 import { carry, type Grip, gripOf, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
+import { Footwork } from './footwork'
 import type { Look, LookId } from './look'
-import { Ragdoll } from './ragdoll'
+import { type Blow, Ragdoll } from './ragdoll'
 import { qaxis, qbetween, qmul, qrot, type Rest, Rig } from './rig'
+import { Rise } from './rise'
 import { type Seat, SIDE_SADDLE, seatPose } from './seats'
 import { BONE, FACE, FACE_AT, NB, PANELS, panelAngle, SLOTS } from './skeleton'
+import { Stagger, type Zone } from './stagger'
 import { STEPS } from './strands'
 
 /** What a person needs from the crowd that owns them. */
@@ -101,6 +104,21 @@ const MOODS: Record<Mood, Float32Array> = {
   })
 }
 
+/** A face in pain, and the slack one of someone who died. */
+const HURT = mien({
+  jaw: 0.07,
+  wide: 1.4,
+  upper: 1.2,
+  lower: 0.8,
+  browIn: -2.4,
+  browOut: -0.6,
+  pinch: 1.6,
+  cheek: 1.6,
+  lid: 0.42,
+  squint: 0.6
+})
+const LIFELESS = mien({ jaw: 0.06, lid: 0.72 })
+
 /** Mouth shapes of speech: open, spread, rounded, closed, and teeth on the lip. */
 const VISEMES = [
   mien({ jaw: 0.13, wide: 0.4, upper: 1, lower: 1.2 }),
@@ -133,7 +151,6 @@ const Q = [0, 0, 0, 1]
 const Q2 = [0, 0, 0, 1]
 const V = [0, 0, 0]
 const P = new THREE.Vector3()
-const M = new THREE.Matrix4()
 const TQ = new THREE.Quaternion()
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const ease = (t: number) => t * t * (3 - 2 * t)
@@ -214,18 +231,28 @@ export class Person {
   private grips: ({ kind: Grip; fore: number[] } | null)[] = [null, null]
   /** Recoil in metres and its speed. */
   private readonly kick = [0, 0]
+  /** How far the knees give after a small landing, in metres, and its speed. */
+  private readonly dip = [0, 0]
   /** Flinch angles forward and sideways, then their speeds. */
   private readonly flinch = [0, 0, 0, 0]
 
   private doll: Ragdoll | null = null
-  private rising = 0
-  private fallen: Float32Array | null = null
-  private readonly fallenHips = new Float32Array(3)
+  private readonly rise = new Rise()
+  private readonly reeling = new Stagger()
+  private readonly footwork = new Footwork()
+  /** How far the body has settled into its fighting stance. */
+  private guarding = 0
+  /** Heading when the last blow landed. The body turns from it slowly, even if the game turns the root at once. */
+  private struckYaw = 0
+  /** Pain in the face, from 0 to 1. */
+  private pain = 0
 
   /** Skirt panel angles, speeds, and knee angles. */
   private readonly sway = new Float32Array(PANELS * 4)
   private readonly lastAt = new THREE.Vector3()
   private readonly drift = [0, 0]
+  /** Speed of the root over the ground and where it was, for footwork. */
+  private readonly pacing = [0, 0, 0, 0]
   private readonly plant = [0, 0, 0]
   /** For each foot: whether it bears weight, where it landed, its offset from the clip, and its tilt on a slope. */
   private readonly steps = [
@@ -331,10 +358,19 @@ export class Person {
   ) {
     const info = ACTIONS[a]
     if (this.doll || (info.violent && this.isChild)) return
-    const pick = clipFor(
+    if (a === 'land' && !this.tracks.some(t => t.action === 'fall' && t.time > 2)) {
+      // A hop only dips the knees, so a runner keeps running.
+      this.stop('jump', 0.12)
+      this.stop('fall', 0.12)
+      this.dip[1] += this.speed > 1.5 ? 1.5 : 2.3
+      return
+    }
+    let pick = clipFor(
       info.clips[Math.floor(this.seed * 7 + this.life) % info.clips.length],
       this.asset.info.sex
     )
+    // Runners leap off whichever foot is down.
+    if (a === 'jump' && this.speed > 2) pick = this.phase < 0.5 ? 'leapR' : 'leapL'
     if (a === 'shoot') this.kick[1] += 1.1
     if (a === 'hit') {
       // The blow whips the head and chest first, then the clip takes over.
@@ -393,13 +429,34 @@ export class Person {
     this.mood = mood
   }
 
-  /** Fists up, ready to fight. */
+  /** Fists up and knees bent, ready to fight. Works while standing and at walking speed in any direction. */
   guard = false
 
-  /** Reels from a blow that travels along dir. power is 0 to 1. Returns its length in seconds. */
-  stagger(_dir: THREE.Vector3, power: number) {
-    this.play('hit')
-    return 0.4 + 0.5 * power
+  /**
+   * Reels from a blow that travels along dir in the world, without falling. power is 0 to 1. Move the root back by about
+   * 0.25 to 0.8 m meanwhile, and the feet step along. Returns its length in seconds.
+   */
+  stagger(
+    dir: THREE.Vector3,
+    power: number,
+    zone: Zone = power > 0.85 || Math.random() < 0.3 ? 'gut' : 'head'
+  ) {
+    if (this.doll || this.isChild || this.seat) return 0
+    this.stop(undefined, 0.09)
+    this.flinch.fill(0)
+    this.blinkAt = 0
+    this.pain = 0.5 + 0.5 * power
+    const l = Math.hypot(dir.x, dir.z) || 1
+    this.root.updateWorldMatrix(true, false)
+    const e = this.root.matrixWorld.elements
+    this.struckYaw = Math.atan2(e[8], e[10])
+    const [x, z] = [dir.x / l, dir.z / l]
+    // The foot on the far side catches a push from the side. From the front or back, the near foot crosses behind.
+    const [a, b] = this.footwork.feet
+    const ahead = (a.x - b.x) * x + (a.z - b.z) * z
+    const across = Math.abs(x * e[0] + z * e[2])
+    this.footwork.start((across > 0.6 ? ahead > 0 : ahead < 0) ? 0 : 1)
+    return this.reeling.start(x, z, power, zone)
   }
 
   lookAt(p: THREE.Vector3 | null) {
@@ -443,47 +500,68 @@ export class Person {
     if (o) this.bone(hand === 'r' ? 'handR' : 'handL').add(o)
   }
 
-  ragdoll(
-    world: RAPIER.World,
-    velocity: THREE.Vector3,
-    impulse?: { bone: string; force: THREE.Vector3 }
-  ) {
+  /**
+   * Goes limp under physics. velocity is how the person moves now, and impulse is a blow in newton seconds. Above 240 it
+   * counts as a vehicle or a blast and throws them. dead drops them at once instead of letting them fight the fall.
+   */
+  ragdoll(world: RAPIER.World, velocity: THREE.Vector3, impulse?: Blow, dead = false) {
     if (this.doll || this.isChild) return
     this.root.updateWorldMatrix(true, false)
-    this.doll = new Ragdoll(world, this.rig, this.root.matrixWorld, this.scale, velocity, impulse)
+    this.doll = new Ragdoll(
+      world,
+      this.rig,
+      this.root.matrixWorld,
+      this.scale,
+      velocity,
+      impulse,
+      dead
+    )
     this.host.ragdolls.push(this.doll)
     if (this.host.ragdolls.length > 6) this.host.ragdolls.shift()?.freeze()
     this.tracks.length = 0
-    this.rising = 0
+    this.rise.length = this.reeling.length = 0
+    this.guarding = 0
+    this.pain = 1
   }
 
+  /**
+   * Gets up from where the body lies. The root moves to where the person will stand, so read its position and heading
+   * afterwards. Returns the seconds until they are on their feet.
+   */
   recover() {
     const d = this.doll
-    if (!d) return
+    if (!d) return 0
     this.syncDoll(d)
-    // Stand the root where the hips lie, facing the way the head points if face down, or away if face up.
     const at = d.hips(P)
     const y = d.floor() ?? at.y - 0.12
     const yaw = d.heading()
-    M.copy(this.root.matrixWorld).invert()
+    // The feet end up ahead of the hips.
+    at.x += Math.sin(yaw) * LYING
+    at.z += Math.cos(yaw) * LYING
+    const floor = this.host.ground?.(at.x, at.z) ?? y
     const parent = this.root.parent
-    this.root.position.set(at.x, y, at.z)
+    this.root.position.set(at.x, Math.abs(floor - y) < 0.4 ? floor : y, at.z)
     this.root.rotation.set(0, yaw, 0)
+    const world = P.copy(this.root.position)
     if (parent) {
       parent.updateWorldMatrix(true, false)
       parent.worldToLocal(this.root.position)
     }
     this.root.updateWorldMatrix(true, false)
-    // The lying pose, expressed from the new root.
+    // The lying pose, seen from the new root.
     d.write(this.rig, this.root.matrixWorld, this.scale)
-    this.fallen = this.rig.local.slice()
-    this.fallenHips.set(this.rig.hips)
-    this.rising = 1
+    const time = this.rise.start(this.rig, d.faceUp, world.x, world.y, world.z, yaw)
     d.remove()
     const i = this.host.ragdolls.indexOf(d)
     if (i >= 0) this.host.ragdolls.splice(i, 1)
     this.doll = null
     this.speed = this.wanted = 0
+    return time
+  }
+
+  /** Seconds left until someone who is getting up stands. */
+  get getUpTime() {
+    return this.rise.active ? this.rise.length - this.rise.time : 0
   }
 
   get ragdolling() {
@@ -523,16 +601,18 @@ export class Person {
   /** Advances the animation and writes the bone matrices. */
   animate(dt: number) {
     const { rig } = this
+    this.life += dt
     if (this.doll) {
       this.syncDoll(this.doll)
+      this.slacken(dt)
       this.write()
       return
     }
-    this.life += dt
     // Sharp speed changes ease in over a few steps.
     const gap = this.wanted - this.speed
     this.speed += clamp(gap, -dt * 14, dt * 9)
     this.locomotion(dt)
+    this.square(dt)
     let speaks = 0
     for (let i = 0; i < this.tracks.length; i++) {
       const t = this.tracks[i]
@@ -566,7 +646,11 @@ export class Person {
     }
     this.seatMix = clamp(this.seatMix + (dt / this.seatTime) * (this.seat ? 1 : -1), 0, 1)
     if (this.seatMix > 0 && this.seatFrom) this.sitDown(ease(this.seatMix))
-    if (this.rising > 0) this.rise(dt)
+    const e = this.root.matrixWorld.elements
+    const up = this.rise.active
+    if (up) this.rise.apply(rig, dt, e, this.scale, this.host.ground)
+    const reeling = !up && this.reeling.active && this.reeling.tick(dt)
+    if (reeling) this.reel(e)
     rig.fk()
     if (this.seatMix > 0 && this.hands) this.steer(ease(this.seatMix))
     const near = this.distance < 25
@@ -575,7 +659,12 @@ export class Person {
     if (near) {
       this.handle()
       if (this.distance < 14) this.face(dt, speaks)
-      if (this.host.ground && this.distance < 14 && !this.seat && !this.rising) this.stand(dt)
+      if (reeling || (this.guarding > 0.3 && this.onFeet)) this.step(dt, e)
+      else {
+        if (this.footwork.active) this.release(e)
+        if (this.host.ground && this.distance < 14 && !this.seat && !up) this.stand(dt)
+        this.footwork.follow(rig, e, this.scale)
+      }
     }
     this.write(dt)
   }
@@ -711,8 +800,10 @@ export class Person {
 
   /** Runs the springs behind recoil and flinches, and bends the spine by the flinch. */
   private recoil(dt: number) {
-    const { kick, flinch, rig } = this
+    const { kick, dip, flinch, rig } = this
     const h = Math.min(dt, 0.033)
+    dip[1] += (-dip[0] * 190 - dip[1] * 21) * h
+    dip[0] = Math.max(0, dip[0] + dip[1] * h)
     kick[1] += (-kick[0] * 420 - kick[1] * 30) * h
     kick[0] += kick[1] * h
     if (
@@ -887,10 +978,12 @@ export class Person {
       this.stress *= Math.exp(-dt * 6)
     }
     const mood = MOODS[this.mood]
+    this.pain = Math.max(0, this.pain - dt * 0.9)
     const slow = 1 - Math.exp(-dt * 6)
     const quick = 1 - Math.exp(-dt * 22)
     for (let k = 0; k < mien.length; k++) {
       let want = mood[k]
+      want += HURT[k] * this.pain
       if (k <= LOWER_LIP && k !== SMILE) want += this.viseme[k] * speaks
       if (k === BROW_IN || k === BROW_OUT) want += this.stress * 1.9
       mien[k] += (want - mien[k]) * (k <= LOWER_LIP ? quick : slow)
@@ -1047,7 +1140,12 @@ export class Person {
     for (const t of this.tracks)
       if (
         !t.upper &&
-        (t.action === 'jump' || t.action === 'fall' || t.action === 'swim' || t.action === 'roll')
+        (t.action === 'jump' ||
+          t.action === 'fall' ||
+          t.action === 'climb' ||
+          t.action === 'swim' ||
+          t.action === 'roll') &&
+        !t.leaving
       ) {
         this.steps[0].down = this.steps[1].down = false
         return
@@ -1111,7 +1209,10 @@ export class Person {
     plant[2] += (low - plant[2]) * Math.min(1, dt * 12)
     if (own > 0.9) return
     rig.hips[1] += plant[2]
-    for (let b = 0; b < NB; b++) pos[b * 3 + 1] += plant[2]
+    // The hips drop alone when the knees give.
+    const sink = plant[2] - this.dip[0]
+    rig.hips[1] -= this.dip[0]
+    for (let b = 0; b < NB; b++) pos[b * 3 + 1] += sink
     for (let i = 0; i < 2; i++) {
       const s = steps[i]
       const top = i ? BONE.R_Thigh : BONE.L_Thigh
@@ -1120,7 +1221,7 @@ export class Person {
       // World offset back into root space.
       const dx = (s.dx * e[0] + s.dz * e[2]) / scale
       const dz = (s.dx * e[8] + s.dz * e[10]) / scale
-      const dy = plant[i] - plant[2]
+      const dy = plant[i] - sink
       if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) + Math.abs(s.tilt) < 0.004) continue
       const q = FOOT
       for (let k = 0; k < 4; k++) q[k] = rig.rot[o + k]
@@ -1141,33 +1242,133 @@ export class Person {
     }
   }
 
-  /** Gets up: from the lying pose to a crouch, then to standing. */
-  private rise(dt: number) {
-    if (!this.fallen) return
-    this.rising = Math.max(0, this.rising - dt / 1.5)
-    const { rig } = this
-    const t = 1 - this.rising
-    const crouch = this.host.clips.list.crouch
-    const up = ease(clamp((t - 0.5) / 0.5, 0, 1))
-    if (up < 1) this.host.clips.sample(crouch, 0, rig.local, rig.hips, 1 - up, false, this.hipScale)
-    const lie = 1 - ease(clamp(t / 0.55, 0, 1))
-    if (lie > 0) {
-      for (let b = 0; b < NB; b++) {
-        const o = b * 4
-        let d = 0
-        for (let k = 0; k < 4; k++) d += rig.local[o + k] * this.fallen[o + k]
-        const g = d < 0 ? -lie : lie
-        let n = 0
-        for (let k = 0; k < 4; k++) {
-          rig.local[o + k] = rig.local[o + k] * (1 - lie) + this.fallen[o + k] * g
-          n += rig.local[o + k] ** 2
-        }
-        n = 1 / Math.sqrt(n)
-        for (let k = 0; k < 4; k++) rig.local[o + k] *= n
-      }
-      for (let k = 0; k < 3; k++) rig.hips[k] += (this.fallenHips[k] - rig.hips[k]) * lie
+  /** Settles into the fighting stance, or out of it. A run drops the fists. */
+  private square(dt: number) {
+    const want =
+      this.guard && !this.seat ? 1 - ease(clamp((Math.abs(this.speed) - 2.2) / 1.2, 0, 1)) : 0
+    this.guarding += clamp(want - this.guarding, -dt * 4.5, dt * 5.5)
+    if (this.guarding <= 0) return
+    const { rig, life } = this
+    const w = ease(this.guarding)
+    this.host.clips.sample(
+      this.host.clips.list.guard,
+      0,
+      rig.local,
+      rig.hips,
+      w,
+      false,
+      this.hipScale
+    )
+    // Light on the feet: a small bounce, and shoulders that never hold still.
+    const beat = life * 7.4 + this.seed * 9
+    rig.hips[1] += Math.sin(beat) * 0.009 * w
+    rig.hips[0] += Math.sin(beat * 0.5) * 0.012 * w
+    qaxis(Q, 0, 0, 1, Math.sin(beat * 0.5 + 0.6) * 0.03 * w)
+    qmul(rig.local, BONE.Spine1 * 4, rig.local, BONE.Spine1 * 4, Q, 0)
+    qaxis(Q, 0, 0, 1, Math.sin(beat + 1) * 0.045 * w)
+    for (const b of [BONE.L_Forearm, BONE.R_Forearm]) qmul(rig.local, b * 4, rig.local, b * 4, Q, 0)
+  }
+
+  /** Whether nothing else moves the legs, such as a jump or a swim. */
+  private get onFeet() {
+    for (const t of this.tracks)
+      if (!t.upper && t.weight > 0.3 && !ACTIONS[t.action].contact && t.action !== 'hit')
+        return false
+    return true
+  }
+
+  /** Bends the body to a blow that it stays up from. */
+  private reel(e: ArrayLike<number>) {
+    const { rig, reeling, host } = this
+    host.clips.sample(host.clips.list.guard, 0, rig.local, rig.hips, reeling.arms, true, 1)
+    reeling.apply(rig, reeling.x * e[0] + reeling.z * e[2], reeling.x * e[8] + reeling.z * e[10])
+    // Turn from the old heading over the first moments.
+    const d = this.struckYaw - Math.atan2(e[8], e[10])
+    const yaw =
+      Math.atan2(Math.sin(d), Math.cos(d)) * (1 - ease(reeling.time / (reeling.length * 0.75)))
+    if (Math.abs(yaw) < 0.01) return
+    const [x, z] = [rig.hips[0], rig.hips[2]]
+    rig.hips[0] = x * Math.cos(yaw) + z * Math.sin(yaw)
+    rig.hips[2] = z * Math.cos(yaw) - x * Math.sin(yaw)
+    qaxis(Q, 0, 1, 0, yaw)
+    qmul(rig.local, 0, Q, 0, rig.local, 0)
+  }
+
+  /** Steps the feet after the body in a fight. */
+  private step(dt: number, e: ArrayLike<number>) {
+    const { footwork: f, reeling: r, pacing: drift } = this
+    if (dt > 0) {
+      const k = Math.min(1, dt * 20)
+      drift[0] += ((e[12] - drift[2]) / dt - drift[0]) * k
+      drift[1] += ((e[14] - drift[3]) / dt - drift[1]) * k
     }
-    if (this.rising === 0) this.fallen = null
+    drift[2] = e[12]
+    drift[3] = e[14]
+    const speed = Math.hypot(drift[0], drift[1])
+    // A jump of the root is no movement.
+    const lead = speed > 7 ? 0 : 1
+    if (r.active) {
+      f.pace = 0.24 - 0.05 * r.power
+      f.lift = 0.05 + 0.05 * r.power
+      f.slack = 0.09
+      // Stumbling steps reach past the body to catch it.
+      const reach = 0.13 * r.power * (1 - r.time / r.length)
+      const t = f.pace * 0.55
+      f.apply(
+        this.rig,
+        e,
+        this.scale,
+        dt,
+        drift[0] * t * lead + r.x * reach,
+        drift[1] * t * lead + r.z * reach,
+        this.host.ground
+      )
+      return
+    }
+    f.pace = clamp(0.24 - speed * 0.05, 0.14, 0.24)
+    f.lift = 0.05
+    f.slack = clamp(0.07 + speed * 0.05, 0.07, 0.2)
+    const t = (f.pace * 0.9 + 0.05) * lead
+    f.apply(this.rig, e, this.scale, dt, drift[0] * t, drift[1] * t, this.host.ground)
+  }
+
+  /** Hands the feet back to the walk without a jump. */
+  private release(e: ArrayLike<number>) {
+    const { rig, scale, steps } = this
+    for (let i = 0; i < 2; i++) {
+      const a = (i ? BONE.R_Foot : BONE.L_Foot) * 3
+      const f = this.footwork.feet[i]
+      const x = rig.pos[a] * scale
+      const z = rig.pos[a + 2] * scale
+      steps[i].dx = f.x - (e[12] + x * e[0] + z * e[8])
+      steps[i].dz = f.z - (e[14] + x * e[2] + z * e[10])
+      steps[i].down = false
+    }
+  }
+
+  /** Opens fists, loosens the neck and wrists, and shows pain or death in the face of a falling body. */
+  private slacken(dt: number) {
+    const { rig, mien } = this
+    const k = Math.min(1, dt * 7)
+    for (let b = 0; b < NB; b++) {
+      if (!LOOSE[b]) continue
+      const o = b * 4
+      let d = 0
+      for (let i = 0; i < 4; i++) d += rig.local[o + i] * rig.rest.local[o + i]
+      const g = d < 0 ? -k : k
+      let n = 0
+      for (let i = 0; i < 4; i++) {
+        rig.local[o + i] = rig.local[o + i] * (1 - k) + rig.rest.local[o + i] * g
+        n += rig.local[o + i] ** 2
+      }
+      n = 1 / Math.sqrt(n || 1)
+      for (let i = 0; i < 4; i++) rig.local[o + i] *= n
+    }
+    rig.fk()
+    const dead = this.doll?.dead
+    for (let i = 0; i < mien.length; i++)
+      mien[i] += ((dead ? LIFELESS[i] : HURT[i]) - mien[i]) * Math.min(1, dt * (dead ? 4 : 14))
+    this.blinkAt = 1
   }
 
   private syncDoll(d: Ragdoll) {
@@ -1367,6 +1568,11 @@ export class Person {
 }
 
 const SIDES = ['L', 'R'] as const
+/** Metres from the hips of someone lying down to where their feet will stand. */
+const LYING = 0.3
+/** Bones that a fall leaves limp: hands, fingers, neck, and collarbones. */
+const LOOSE = new Uint8Array(NB)
+for (const [n, b] of Object.entries(BONE)) if (/Hand|Finger|Neck|Clavicle|Toe/.test(n)) LOOSE[b] = 1
 const LIDS = [face('L_LidLow'), face('R_LidLow')]
 const TILT = [0, 0, 0, 1]
 const PALM = [0, -1, 0]

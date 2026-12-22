@@ -1,6 +1,6 @@
 /**
  * Test gallery for src/people. Query parameters:
- * view=gallery|close|walk|act|strip|dolls|seats|arms|portrait, look=id,id, action=name, upper=1, speed=1.4, stairs=1, from=degrees, face=1, dist=metres.
+ * view=gallery|close|walk|act|strip|dolls|seats|arms|portrait|falls, look=id,id, action=name, upper=1, speed=1.4, stairs=1, from=degrees, face=1, dist=metres.
  *
  * view=portrait frames faces like the game's dialogue shots, with its sky and colour grade. Rows are looks and columns are
  * angles: angles=0,40,90, hours=13,17.6,21, dist=1.7, fov=34, w and h for the cell size, mood=happy, talk=1, y=height of the shot.
@@ -11,10 +11,12 @@ import { Combat } from '../src/game/combat'
 import type { WeaponId } from '../src/game/store'
 import { ACTIONS, type Action, People, type Person } from '../src/people'
 import type { Seat } from '../src/people/seats'
+import { falls } from './people.falls'
 import { portraits } from './people.portrait'
 
 const q = new URLSearchParams(location.search)
 if (q.get('view') === 'portrait') await portraits(q)
+if (q.get('view') === 'falls') await falls(q)
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const renderer = new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: true })
 renderer.setSize(innerWidth, innerHeight)
@@ -287,7 +289,7 @@ const fill = (id: string, list: string[], value: string | null, key: string) => 
 }
 fill(
   'view',
-  ['gallery', 'close', 'portrait', 'act', 'strip', 'walk', 'arms', 'seats', 'dolls'],
+  ['gallery', 'close', 'portrait', 'falls', 'act', 'strip', 'walk', 'arms', 'seats', 'dolls'],
   view,
   'view'
 )
