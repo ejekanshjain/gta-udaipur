@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { Person } from '../people'
 import type { Vehicle } from '../vehicles'
 import { ROAD } from '../world/data'
+import { Boarding } from './boarding'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { padInUse } from './gamepad'
@@ -47,8 +48,7 @@ export class Player {
   private readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
   private readonly mover: RAPIER.KinematicCharacterController
-  private boardT = 0
-  private boarding: { v: Vehicle; seat: number; from: THREE.Vector3 } | null = null
+  private boarding: Boarding | null = null
   private down = 0
   private hurtAt = -99
   private stepAt = 0
@@ -423,42 +423,31 @@ export class Player {
     })
   }
 
-  /** Steps towards the nearest door within reach and gets in. */
+  /** Walks to the nearest door within reach and gets in. */
   private tryBoard() {
     const near = this.g.vehicleNear(this.pos, 4.2)
     if (!near) return
-    const { v } = near
-    this.boarding = { v, seat: 0, from: this.pos.clone() }
-    this.boardT = 0
+    this.g.traffic.release(near.v, true)
+    this.boarding = new Boarding(this.g, this, near.v)
     this.state = 'boarding'
     this.aiming = false
-    this.g.traffic.release(v, true)
-    v.openDoor(0, true)
-    this.g.sound.play('doorOpen', { at: this.pos })
-    this.person.play('enterCar', { rate: v.spec.class === 'bike' ? 1.6 : 1.2 })
+    this.speed = 0
+    this.vel.set(0, 0, 0)
+    this.body.setEnabled(false)
+    this.person.stop()
   }
 
   private board(dt: number) {
     const b = this.boarding
     if (!b) return
-    this.boardT += dt
-    const door = V.copy(b.v.spec.seats[b.seat].door)
-      .applyQuaternion(b.v.quaternion)
-      .add(b.v.position)
-    const t = Math.min(1, this.boardT / 0.45)
-    this.pos.set(
-      b.from.x + (door.x - b.from.x) * t,
-      b.from.y + (Math.max(door.y, this.g.surface(door.x, door.z) - 0.1) - b.from.y) * t,
-      b.from.z + (door.z - b.from.z) * t
-    )
-    this.person.root.position.copy(this.pos)
-    const want = Math.atan2(b.v.position.x - door.x, b.v.position.z - door.z)
-    this.heading +=
-      Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) *
-      Math.min(1, dt * 10)
-    this.person.root.rotation.set(0, this.heading, 0)
-    this.person.locomote(t < 1 ? 2 : 0)
-    if (this.boardT > 0.95) this.sit(b.v, b.seat)
+    const done = b.update(dt)
+    if (done === 'in') this.sit(b.vehicle)
+    else if (done) this.place(this.pos.x, this.pos.z, this.heading)
+  }
+
+  /** The vehicle the hero is in, getting into, or getting out of. */
+  get ridden() {
+    return this.vehicle ?? this.boarding?.vehicle ?? null
   }
 
   /** Puts the hero straight into a seat. */
@@ -469,6 +458,7 @@ export class Player {
     this.state = 'driving'
     this.body.setEnabled(false)
     this.person.stop()
+    this.person.seatTime = 0.22
     this.g.settle(this.person, v, seat)
     v.openDoor(seat, false)
     v.engineOn = true
@@ -533,10 +523,11 @@ export class Player {
     v.lights = this.g.night > 0.35
   }
 
-  /** Steps out beside the vehicle, on whichever side is clear. */
-  exit() {
+  /** Steps out beside the vehicle, on whichever side is clear. now skips the climb out, for crashes and blasts. */
+  exit(now = false) {
     const v = this.vehicle
     if (!v) return
+    const seat = this.seat
     const fast = Math.abs(v.speed) > 7
     const door = v.spec.seats[this.seat].door
     let best: THREE.Vector3 | null = null
@@ -567,8 +558,14 @@ export class Player {
             this.g.surface(at.x, at.z),
             this.g.world.shoreAt(at.x, at.z) < 0 ? this.g.world.waterLevel(at.x, at.z) - 1 : -1e9
           )
+    if (!now && !fast && y - v.position.y < 1.5 && v.position.y - y < 1.5) {
+      this.state = 'boarding'
+      this.body.setEnabled(false)
+      this.heading = h
+      this.boarding = new Boarding(this.g, this, v, { at: V.set(at.x, y, at.z), seat })
+      return
+    }
     this.place(at.x, at.z, h, y)
-    this.g.sound.play('doorClose', { at: this.pos })
     if (fast) {
       this.hurt(Math.abs(v.speed) * 0.9, null)
       if (this.health > 0) this.knock(vel.multiplyScalar(12), vel)

@@ -167,7 +167,7 @@ export class Game {
       blocked: (x, z) => this.occupancy.blocked(x, z)
     })
     fleet.onExplode = (v, at) => {
-      if (v === this.player.vehicle) this.player.exit()
+      if (v === this.player.vehicle) this.player.exit(true)
       this.combat.explode(at)
     }
     if (save) this.restore(save)
@@ -403,7 +403,7 @@ export class Game {
           Math.cos(v.heading)
         ).multiplyScalar(260 + Math.abs(v.speed) * 14)
         const vel = new THREE.Vector3().copy(v.body.linvel() as THREE.Vector3)
-        this.player.exit()
+        this.player.exit(true)
         if (this.player.health > 0) this.player.knock(push, vel)
       }
     }
@@ -769,7 +769,7 @@ export class Game {
         input,
         this.settings,
         player.aiming && !player.inVehicle,
-        player.vehicle?.body ?? null
+        player.ridden?.body ?? null
       )
     else this.camera.update(0.016, player.focus, input, this.settings, false, null)
     view.focus.set(

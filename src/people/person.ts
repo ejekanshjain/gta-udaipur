@@ -206,6 +206,8 @@ export class Person {
 
   private seat: Seat | null = null
   private seatMix = 0
+  /** Seconds it takes to sit down or stand up. */
+  seatTime = 0.22
   private seatFrom: Seat | null = null
   private hands: { l: THREE.Vector3; r: THREE.Vector3 } | null = null
   private held: [THREE.Object3D | null, THREE.Object3D | null] = [null, null]
@@ -562,7 +564,7 @@ export class Person {
       )
       if (t.speaks) speaks = Math.max(speaks, t.weight)
     }
-    this.seatMix = clamp(this.seatMix + dt * (this.seat ? 5 : -4), 0, 1)
+    this.seatMix = clamp(this.seatMix + (dt / this.seatTime) * (this.seat ? 1 : -1), 0, 1)
     if (this.seatMix > 0 && this.seatFrom) this.sitDown(ease(this.seatMix))
     if (this.rising > 0) this.rise(dt)
     rig.fk()

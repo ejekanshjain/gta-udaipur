@@ -9,7 +9,7 @@ import { Effects } from './effects'
 import { Lamps } from './lamps'
 import { type Library, loadLibrary, type Part } from './models'
 import { CAPACITY, Renderer } from './render'
-import { pickColor } from './specs'
+import { pickColor, SPECS } from './specs'
 import type { Mode, VehicleKind } from './types'
 import { Vehicle } from './vehicle'
 import { Hull, swell } from './water'
@@ -129,6 +129,11 @@ export class Fleet {
     const model = ready?.models.get(kind)
     if (!model) throw new Error(`No vehicle model is called ${kind}.`)
     const color = o.color ?? pickColor(kind, hash(seed, 3, 11))
+    // Parked vehicles sleep from the start, so they must begin with their wheels on the ground.
+    if ((o.mode ?? 'rest') === 'rest' && SPECS[kind].class !== 'boat') {
+      const ground = this.env.ground(x, z)
+      if (Math.abs(ground - y) < 1) y = ground
+    }
     const v = new Vehicle(
       this.world,
       this.env,
