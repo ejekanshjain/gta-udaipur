@@ -539,7 +539,7 @@ export const LOOKS = [
         color: '#5a2f2b',
         slot: 'c',
         contrast: 0.25,
-        where: '(K == 1) * np.maximum(smooth(0.24, 0.17, src), z < 0) * (y > 0.8) * (y < 1.49)'
+        where: '(K == 1) * np.maximum(smooth(0.32, 0.27, src), z < 0) * (y > 0.8) * (y < 1.535)'
       }
     ],
     variants: [{}, { c: '#2f3f4f' }, { c: '#5b5a3a' }, { c: '#6e5a48' }],
@@ -1035,12 +1035,12 @@ export const LOOKS = [
     erase: [[0.4, 0.5, 0.6, 0.74]],
     paint: [
       { on: 'top', color: '#e6e8ea', contrast: 0.6 },
-      { on: 'bottom', color: '#3b4a6a', contrast: 0.7 },
+      { on: 'bottom', color: '#4a4f5a', contrast: 0.3 },
       { on: 'shoes', color: '#1c1a1a', contrast: 0.6 },
       {
         on: 'all',
         color: '#7a1f2c',
-        where: '(K == 1) * (z > 0) * (ax < 0.013 + 0.05 * (1.17 - y)) * (y > 0.93) * (y < 1.17)'
+        where: '(K == 1) * (z > 0) * (ax < 0.009 + 0.035 * (1.17 - y)) * (y > 0.93) * (y < 1.17)'
       }
     ],
     tiles: { bag: { color: '#2f4a7a', cm: [70, 45], slot: 'c' } },
@@ -1049,6 +1049,8 @@ export const LOOKS = [
   },
   {
     id: 'school_g',
+    blond: true,
+    erase: [[0.55, 0.76, 0.66, 0.84]],
     sex: 'g',
     child: true,
     areas: ['old', 'modern'],

@@ -330,9 +330,10 @@ def median(c, m):
 
 def tone(c, have, want, keep=0.0):
     """Shifts skin from its own average colour to the wanted one and keeps pores, wrinkles, and shading."""
-    ratio = want / have
     l = (lum(c) / lum(have))[..., None]
-    out = c * ratio
+    # Bright skin gets less extra light than midtones, so faces keep their form.
+    rel = c / have
+    out = np.where(rel > 1, 1 + (rel - 1) * 0.6, rel) * want
     # Warm the shadows and keep highlights from going chalky.
     out *= 1 - 0.1 * smooth(1.0, 1.6, l)
     dark = smooth(0.75, 0.3, l)
@@ -369,17 +370,25 @@ def head_part(look, avatar, size, hair=True):
     skin = tone(c, have, want)
     if look.get('skin'):
         k = smooth(0.49, 0.54, yy)[..., None]
-        skin = skin * (1 - k) + level(skin, want * np.float32(0.93), 30 * s / 1024, 0.85, lum(skin) > 0.12) * k
+        skin = skin * (1 - k) + level(skin, want * np.float32(0.93), 30 * s / 1024, 0.85, lum(skin) > 0.55 * lum(want)) * k
     if look.get('elder'):
         g = lum(c)[..., None] * np.array([1.0, 0.98, 0.95], np.float32) * 1.12
         skin = skin * (1 - grey[..., None]) + g * grey[..., None]
     # The neck reaches lower than the rest, in a V between the eye and any hair or cap pieces.
     chest = (yy < 0.77) & (np.abs(xx - 0.5) < 0.45 - (yy - 0.6) * 2.2) & (skin_like(c) > 0.3)
     top = (yy < 0.6) | chest
+    tail = (xx > 0.52) & (yy > 0.63) & (np.abs(xx - 0.5) > 0.45 - (yy - 0.6) * 2.2)
+    if look.get('blond'):
+        top |= tail
     if hair and look.get('hair'):
         h = rgb(look['hair'])
         # Hair is what is clearly darker than skin and outside the features.
         k = smooth(0.62, 0.36, l) * top
+        if look.get('blond'):
+            # Fair hair is as light as skin, so take everything outside the face instead.
+            e = np.hypot((xx - 0.5) / 0.19, (yy - 0.32) / 0.21)
+            k = np.maximum(k, smooth(0.96, 1.06, e) * smooth(0.4, 0.33, yy))
+            k = np.maximum(k, tail * (lum(c) > 0.03))
         eyes = np.exp(-(((np.abs(xx - 0.5) - 0.062) / 0.035) ** 2 + ((yy - 0.275) / 0.016) ** 2))
         mouth = np.exp(-(((xx - 0.5) / 0.05) ** 2 + ((yy - 0.392) / 0.022) ** 2))
         k = k * (1 - np.clip(mouth * 1.3, 0, 1)) * (1 - 0.5 * eyes)

@@ -1,0 +1,89 @@
+import type { Sex } from './clips'
+
+export type Move = 'walk' | 'run' | 'sprint'
+export type Action =
+  | 'punchL'
+  | 'punchR'
+  | 'kick'
+  | 'swing'
+  | 'aim'
+  | 'shoot'
+  | 'reload'
+  | 'hit'
+  | 'jump'
+  | 'fall'
+  | 'land'
+  | 'roll'
+  | 'talk'
+  | 'argue'
+  | 'laugh'
+  | 'phone'
+  | 'text'
+  | 'wave'
+  | 'clap'
+  | 'cheer'
+  | 'dance'
+  | 'sit'
+  | 'drive'
+  | 'ride'
+  | 'enterCar'
+  | 'cower'
+  | 'handsUp'
+  | 'swim'
+  | 'namaste'
+  | 'work'
+  | 'photo'
+  | 'die'
+
+interface ActionInfo {
+  /** Clip choices. A name that starts with _ takes the person's sex as a prefix. */
+  clips: string[]
+  loop?: boolean
+  rate?: number
+  fade?: number
+  /** Moves the mouth. */
+  speaks?: boolean
+  /** Children ignore it. */
+  violent?: boolean
+  /** Keeps the last frame until stopped. */
+  holds?: boolean
+}
+
+export const ACTIONS: Record<Action, ActionInfo> = {
+  punchL: { clips: ['punchL'], rate: 1.25, fade: 0.08, violent: true },
+  punchR: { clips: ['punchR'], rate: 1.3, fade: 0.08, violent: true },
+  kick: { clips: ['kick'], fade: 0.1, violent: true },
+  swing: { clips: ['swing'], rate: 1.35, fade: 0.1, violent: true },
+  aim: { clips: ['aim'], loop: true, fade: 0.14, violent: true },
+  shoot: { clips: ['shoot'], rate: 1.6, fade: 0.03, violent: true },
+  reload: { clips: ['reload'], fade: 0.15, violent: true },
+  hit: { clips: ['hit', 'hit2'], fade: 0.05, violent: true },
+  jump: { clips: ['jump'], rate: 1.6, fade: 0.08, holds: true },
+  fall: { clips: ['fall'], loop: true, fade: 0.25 },
+  land: { clips: ['land'], rate: 1.5, fade: 0.07 },
+  roll: { clips: ['roll'], rate: 1.35, fade: 0.08, violent: true },
+  talk: { clips: ['_talk', '_talk2', '_listen'], loop: true, fade: 0.4, speaks: true },
+  argue: { clips: ['argue'], loop: true, fade: 0.35, speaks: true },
+  laugh: { clips: ['laugh'], loop: true, fade: 0.35, speaks: true },
+  phone: { clips: ['_phone'], loop: true, fade: 0.4, speaks: true },
+  text: { clips: ['_text'], loop: true, fade: 0.4 },
+  wave: { clips: ['wave'], fade: 0.25 },
+  clap: { clips: ['_clap'], loop: true, fade: 0.3 },
+  cheer: { clips: ['cheer'], loop: true, fade: 0.3 },
+  dance: { clips: ['_dance', 'dance2'], loop: true, fade: 0.4 },
+  sit: { clips: ['_sit'], loop: true, fade: 0.35 },
+  drive: { clips: ['drive'], loop: true, fade: 0.3 },
+  ride: { clips: ['drive'], loop: true, fade: 0.3 },
+  enterCar: { clips: ['enter'], rate: 1.3, fade: 0.15, holds: true },
+  cower: { clips: ['_cower'], loop: true, fade: 0.25, violent: true },
+  handsUp: { clips: ['_handsUp'], loop: true, fade: 0.25, violent: true },
+  swim: { clips: ['swim'], loop: true, fade: 0.3 },
+  namaste: { clips: ['_namaste'], fade: 0.25 },
+  work: { clips: ['work'], loop: true, fade: 0.35 },
+  photo: { clips: ['photo'], fade: 0.3 },
+  die: { clips: ['die'], fade: 0.12, violent: true, holds: true }
+}
+
+/** Resolves a clip name for a body. Children borrow the adult clips. */
+export const clipFor = (name: string, sex: Sex) =>
+  name[0] === '_' ? (sex === 'm' || sex === 'b' ? 'm' : 'f') + name : name

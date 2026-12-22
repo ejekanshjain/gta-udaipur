@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js'
 import { Rest, Rig } from '../src/people/rig.ts'
-import { panelAngle, SLOTS } from '../src/people/skeleton.ts'
+import { SLOTS } from '../src/people/skeleton.ts'
 import { drape, Field, gridTris } from './bake_people_cloth.mjs'
 import { BONE, BONES, load, NB, OUT, PANELS, pack, ROOT, SRC, unpack } from './bake_people_lib.mjs'
 import { LOOKS } from './bake_people_looks.mjs'
@@ -207,6 +207,7 @@ class Wearer {
     }
     this.skin = pos
     this.names = names
+    this.base ??= names.length
     this.pick = pick
     this.count = names.length
     this.fields = {}
@@ -297,10 +298,48 @@ class Wearer {
   }
 
   /**
+   * Whether a grid's natural winding faces away from its core, so shadows and light treat it as an outer surface.
+   * The core is the body's axis, or the middle of each row or column for tubes.
+   */
+  outward(x, nu, nv, closed, core) {
+    const p = v => [x[v * 3], x[v * 3 + 1], x[v * 3 + 2]]
+    const mean = ids => ids.reduce((a, v) => sum(a, p(v)), [0, 0, 0]).map(q => q / ids.length)
+    const rows = Array.from({ length: nv }, (_, j) =>
+      mean(Array.from({ length: nu }, (_, i) => j * nu + i))
+    )
+    const cols = Array.from({ length: nu }, (_, i) =>
+      mean(Array.from({ length: nv }, (_, j) => j * nu + i))
+    )
+    let score = 0
+    for (const [j, i] of Array.from({ length: (nv - 1) * nu }, (_, k) => [
+      Math.floor(k / nu),
+      k % nu
+    ])) {
+      if (!closed && i === nu - 1) continue
+      const [a, b, c] = [p(j * nu + i), p(j * nu + ((i + 1) % nu)), p((j + 1) * nu + i)]
+      const u = b.map((q, k) => q - a[k])
+      const v = c.map((q, k) => q - a[k])
+      const from = core === 'row' ? rows[j] : core === 'column' ? cols[i] : [0, a[1], 0]
+      const d = a.map((q, k) => q - from[k])
+      score +=
+        (u[1] * v[2] - u[2] * v[1]) * d[0] +
+        (u[2] * v[0] - u[0] * v[2]) * d[1] +
+        (u[0] * v[1] - u[1] * v[0]) * d[2]
+    }
+    return score > 0
+  }
+
+  /**
    * Adds a grid of posed points as cloth. uv maps grid coordinates to the tile and weight gives bone weights.
    * repeat splits the grid so the tile runs around it several times.
    */
-  grid(x, nu, nv, { closed = false, tile, uv, weight, repeat = 1, flip = false, blur = 0 }) {
+  grid(
+    x,
+    nu,
+    nv,
+    { closed = false, tile, uv, weight, repeat = 1, blur = 0, core = closed ? 'row' : 'axis' }
+  ) {
+    const flip = this.outward(x, nu, nv, closed, core)
     const cols = closed ? nu + 1 : nu
     let w = []
     for (let v = 0; v < nu * nv; v++)
@@ -349,16 +388,23 @@ class Wearer {
     }
   }
 
-  /** Sinks hair and scalp under headwear so nothing pokes through. test gets bind-pose points. */
-  sink(test, by = 0.014) {
+  /**
+   * Sinks hair and scalp under headwear so nothing pokes through. test gets bind-pose points.
+   * lid is a plane as { o, up, max }: nothing stays more than max above it.
+   */
+  sink(test, by = 0.014, lid) {
     const { pos, si } = this.b
     const c = [0, this.joint('Head', false)[1] + 0.1, this.joint('Head', false)[2] + 0.02]
-    for (let v = 0; v < pos.length / 3; v++) {
+    for (let v = 0; v < this.base; v++) {
       const p = pos.slice(v * 3, v * 3 + 3)
       if (si[v * 4] !== BONE.Head || !test(p)) continue
       const d = p.map((q, k) => q - c[k])
       const l = Math.hypot(...d)
       for (let k = 0; k < 3; k++) pos[v * 3 + k] = c[k] + (d[k] / l) * Math.max(0.03, l - by)
+      if (!lid) continue
+      const high =
+        [0, 1, 2].reduce((a, k) => a + (pos[v * 3 + k] - lid.o[k]) * lid.up[k], 0) - lid.max
+      if (high > 0) for (let k = 0; k < 3; k++) pos[v * 3 + k] -= lid.up[k] * high
     }
   }
 }
@@ -459,7 +505,6 @@ const WEAR = {
       repeat = 1,
       on = 'torso',
       weights = /Spine|Neck|Clav|UpperArm|Pelvis/,
-      turn = false,
       inner = 0,
       release = 1
     }
@@ -517,7 +562,6 @@ const WEAR = {
       tile,
       repeat,
       blur: 3,
-      flip: turn,
       uv: (s, t) => [t, s * (1 - inner) + inner / 2],
       weight: p => w.weigh(p, weights)
     })
@@ -577,7 +621,6 @@ const WEAR = {
     w.grid(x, nu, nv, {
       tile,
       blur: 3,
-      flip: true,
       weight: p => {
         const m = w.weigh(p, /Spine|Neck|Head|Clav|UpperArm/)
         const h = smooth(head[1] - 0.12, head[1] + 0.03, p[1])
@@ -663,8 +706,7 @@ const WEAR = {
         tile,
         repeat: 2,
         uv: (u, v) => [u, (Math.floor(i % rows) + 0.04 + v * 0.92) / (rows + 1)],
-        weight: () => HEAD,
-        flip: true
+        weight: () => HEAD
       })
     }
     // Crown under the wraps.
@@ -687,8 +729,7 @@ const WEAR = {
       tile,
       repeat: 2,
       uv: (u, v) => [u, (rows + 0.04 + v * 0.92) / (rows + 1)],
-      weight: () => HEAD,
-      flip: true
+      weight: () => HEAD
     })
     if (tail) {
       const x = []
@@ -737,7 +778,11 @@ const WEAR = {
         }
       w.gridBind(x, 19, 6, { tile, uv: (u, v) => [u, (4 + v) / (rows + 1)], weight: () => HEAD })
     }
-    w.sink(p => p[1] - o[1] + (p[2] - o[2]) * Math.tan(-tilt) > -0.004, 0.012)
+    w.sink(p => p[1] - o[1] + (p[2] - o[2]) * Math.tan(-tilt) > -0.004, 0.012, {
+      o,
+      up,
+      max: height - 0.025
+    })
   },
 
   /** Boat-shaped cotton cap, police beret, or helmet, by profile. */
@@ -801,12 +846,12 @@ const WEAR = {
       closed: true,
       tile,
       repeat: 1,
-      weight: () => HEAD,
-      flip: true
+      weight: () => HEAD
     })
     w.sink(
       p => p[1] - o[1] + (p[2] - o[2]) * Math.tan(-tilt) > (kind === 'helmet' ? -0.03 : -0.002),
-      kind === 'beret' ? 0.05 : 0.014
+      0.014,
+      kind === 'helmet' ? undefined : { o, up, max: kind === 'beret' ? 0.03 : 0.05 }
     )
   },
 
@@ -844,7 +889,7 @@ const WEAR = {
         tile: 'hair',
         uv: (u, v) => [0.1 + v * 0.8, 0.02 + u * 0.44],
         weight: () => HEAD,
-        flip: s < 0
+        core: 'column'
       })
     }
   },
@@ -891,8 +936,7 @@ const WEAR = {
             [BONE.Head, 0.4 * h + 0.2],
             [BONE.Spine2, 0.7 * (1 - h)]
           ])
-        },
-        flip: true
+        }
       })
     }
   },
@@ -928,7 +972,6 @@ const WEAR = {
       closed: true,
       tile: 'hair',
       uv: (u, v) => [Math.abs(u * 2 - 1), v * 0.48],
-      flip: true,
       weight: p => {
         const h = smooth(head[1] - 0.09, head[1] + 0.02, p[1])
         const l = smooth(
@@ -966,8 +1009,7 @@ const WEAR = {
       closed: true,
       tile: 'hair',
       uv: (u, v) => [Math.abs(u * 2 - 1), v * 0.45],
-      weight: () => HEAD,
-      flip: false
+      weight: () => HEAD
     })
   },
 
@@ -1064,8 +1106,7 @@ const WEAR = {
       closed: true,
       tile,
       weight: () => chest,
-      uv: (u, v) => [((u + 0.5) % 1) * 0.86, v],
-      flip: false
+      uv: (u, v) => [((u + 0.5) % 1) * 0.86, v]
     })
     for (const sx of [-1, 1]) {
       const p = []
@@ -1225,7 +1266,6 @@ const WEAR = {
       closed: true,
       tile,
       uv: (u, v) => [0.55 + Math.abs(u - 0.5) * 0.8, 0.02 + v * 0.1],
-      flip: true,
       weight: p => {
         const h = smooth(neck[1] - 0.05, neck[1] + 0.05, p[1]) * 0.6
         return new Map([
@@ -1430,18 +1470,33 @@ function compose(w, look) {
   const p = (a, v) => a.pos.slice(v * 3, v * 3 + 3)
   // Women's necklines show the chest, so the body keeps its own skin up to this height.
   const joint = swap && look.sex === 'f' ? 1.462 : 0
-  const chest = vs =>
-    joint > 0 &&
-    vs.some(v => p(body, v)[1] < joint - 0.01) &&
-    vs.every(v => {
-      const [s, t] = [body.uv[v * 2], body.uv[v * 2 + 1]]
-      return (
-        p(body, v)[1] < joint + 0.035 &&
-        t > 0.43 &&
-        t < 0.755 &&
-        Math.abs(s - 0.5) < 0.505 - Math.max(0, t - 0.52) * 1.6
-      )
+  // Chest skin is everything below the neck that connects to the lowest point of the head mesh.
+  // Earrings and loose hair float free, so they stay out.
+  const skin = new Set()
+  if (joint) {
+    const spot = v => [...p(body, v)].map(q => Math.round(q * 4000)).join()
+    const near = new Map()
+    let start = null
+    body.mat.forEach((m, t) => {
+      if (!/head/.test(body.mats[m])) return
+      const vs = [0, 1, 2].map(k => body.tri[t * 3 + k])
+      if (vs.some(v => p(body, v)[1] > joint + 0.06)) return
+      for (const v of vs) {
+        const s = spot(v)
+        if (!near.has(s)) near.set(s, [])
+        near.get(s).push(vs)
+        if (start === null || p(body, v)[1] < p(body, start)[1]) start = v
+      }
     })
+    const todo = [spot(start)]
+    for (let s = todo.pop(); s; s = todo.pop()) {
+      if (skin.has(s)) continue
+      skin.add(s)
+      for (const vs of near.get(s) ?? []) todo.push(...vs.map(spot))
+    }
+    skin.spot = spot
+  }
+  const chest = vs => joint > 0 && vs.every(v => skin.has(skin.spot(v)))
   add(
     body,
     (vs, kind) => {
@@ -1471,7 +1526,7 @@ function compose(w, look) {
       if (
         joint &&
         /head/.test(kind) &&
-        vs.every(v => p(head, v)[1] < joint - 0.012 && head.uv[v * 2 + 1] < 0.76)
+        vs.every(v => p(head, v)[1] < joint + 0.012 && head.uv[v * 2 + 1] < 0.76)
       )
         return false
       if (look.cards === false && /opacity/.test(kind)) return false
