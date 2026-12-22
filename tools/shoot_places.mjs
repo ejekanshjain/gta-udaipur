@@ -31,11 +31,16 @@ export default async ({ page, shot, sleep, base }) => {
         : g.ground.at(x, z)
     g.camera.update = (...a) => {
       follow(...a)
-      const v = window.view
+      const v = window.placeView
       if (!v) return
       const c = g.view.camera
       c.position.set(v.from[0], top(v.from[0], v.from[1]) + v.from[2], v.from[1])
       c.lookAt(v.to[0], top(v.to[0], v.to[1]) + v.to[2], v.to[1])
+      const fov = v.fov ?? 60
+      if (c.fov !== fov) {
+        c.fov = fov
+        c.updateProjectionMatrix()
+      }
       c.updateMatrixWorld()
     }
     document.querySelector('#root').style.opacity = 0
@@ -44,10 +49,13 @@ export default async ({ page, shot, sleep, base }) => {
     if (only && !only.includes(name)) continue
     await page.evaluate(async v => {
       const g = window.game
-      window.view = null
-      await g.travel(v.from[0], v.from[1], 0)
+      window.placeView = null
+      // The hero waits behind the camera, out of the picture.
+      const d = Math.hypot(v.to[0] - v.from[0], v.to[1] - v.from[1])
+      const back = k => v.from[k] - ((v.to[k] - v.from[k]) / d) * 9
+      await g.travel(back(0), back(1), 0)
       g.view.sky.hour = v.hour
-      window.view = v
+      window.placeView = v
     }, v)
     await sleep(2500)
     await shot(`${prefix}_${name}`)

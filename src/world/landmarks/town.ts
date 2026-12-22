@@ -106,7 +106,7 @@ function gate(k: Kit, f: Line, y: number) {
     { h: 3.2, win: { ...maroon, w: 0.9, h: 1.4, gap: 4.4, fill: 'jali' }, band: true, eave: 0.7 }
   ]
   const deck: Point[] = [g.flat(0), g.flat(18), g.flat(18, -7), g.flat(0, -7)]
-  k.mass(deck, y + h - 0.02, up, { crown: 'rail', tone: hex('#e8d3a4') })
+  k.mass(deck, y + h - 0.02, up, { crown: 'rail', tone: hex('#efe3c6') })
   k.eave(g, 0, 18, y + h + 0.3, 1.5, cream, 1.5, 0, [0.6, 0.6])
   k.jharokha(g, 9, y + h + 0.5, 4.4, 2.7, 1.2, cream, { bays: 3, roof: 'flat', back: 'shutter' })
   for (const s of [3.4, 14.6])
@@ -154,7 +154,7 @@ function bastion(k: Kit, f: Line, y: number) {
 
 /** The haveli around its court: a balconied lake front, an entrance passage, and arcades inside. */
 function bagore(k: Kit, f: Line, y: number) {
-  const tone = hex('#e8cd97')
+  const tone = hex('#f0e2bf')
   const front = f.part(24.3, 53.5)
   const n = front.len
   const court =
@@ -194,7 +194,7 @@ function bagore(k: Kit, f: Line, y: number) {
   k.eave(g, 0, g.len, y + 8, 2, cream, 0, 0, [0.5, 0.5])
   k.block(g, 0, g.len, y + 4.3, y + 5.5, 0, 1.4)
   // Red signboard over the roof line.
-  k.bar(front, 5, 14, y + 14.6, y + 16.4, -0.6, -0.4, L.PAINT, hex('#b8323a'))
+  k.bar(front, 7, 12, y + 14.7, y + 15.9, -0.6, -0.4, L.PAINT, hex('#a8323a'))
   // Court and the ranges around it.
   k.slab(quad(n - 4.1, 1.2, n - 0.9, -5.5), y - 3, y + 0.01, L.PAVER, paving, L.RUBBLE)
   // Steps climb from the passage to the court, which sits on higher ground.

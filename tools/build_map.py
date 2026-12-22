@@ -493,7 +493,7 @@ LANDMARK_CIRCLES = [
     (1167, -996, 20), (1275, -341, 22), (1599, 30, 16), (832, 995, 20), (-187, -534, 14), (808, -2737, 60),
     (-953, -3098, 40), (-112, -385, 34), (-302, -2638, 30), (582, 1148, 26), (-766, -4063, 26), (174, -2950, 26), (1060, -740, 8),
     (415, -1144, 24), (-505, 1017, 9), (145, -2950, 30), (-148, -414, 14), (-130, -352, 20), (-133, -283, 8),
-    (1633, 835, 26), (1618, 1075, 20), (512, -1845, 22), (512, -1800, 22), (508, -1768, 14), (560, -1900, 25),
+    (-1099, -91, 34), (846, -1984, 32), (1027, 598, 30), (1633, 835, 26), (1618, 1075, 20), (512, -1845, 22), (512, -1800, 22), (508, -1768, 14), (560, -1900, 25),
     (560, -1712, 25), (318, 992, 14), (556, 1118, 14), (-225, -299, 16)]
 CHUNK, PAD, REACH = 1024, 32, 14
 OFFS = np.arange(-5, 5.01, 0.5)
@@ -695,6 +695,9 @@ def facing(p, segs):
 WEST = [(-760, -860), (-240, -860), (-150, -760), (-215, -560), (-225, -130), (-440, -130), (-620, -420)]
 VILLAS = [[(-100, -4300), (1500, -4300), (1700, -2950), (700, -2450), (-150, -2500)], [(-1700, -1700), (-500, -1900), (-400, -1000), (-1500, -700)]]
 SECTORS = [[(2300, 300), (4600, 300), (4900, 4200), (1200, 4600), (1500, 1500)], [(5200, -2400), (8200, -2600), (8200, -900), (5200, -700)]]
+# The royal cenotaphs at Ahar, and the lakeside hotel whose wings copy a Mewar palace.
+AHAR = [(3594, -1330), (3640, -1348), (3694, -1345), (3700, -1172), (3600, -1172)]
+UDAIVILAS = [(-1275, -225), (-1150, -225), (-1050, -70), (-1070, 105), (-1220, 105), (-1275, 20)]
 ZONE = {'city': 0, 'old': 1, 'lakefront': 2, 'sector': 3, 'villas': 4, 'industry': 5, 'village': 6}
 BAZAAR = re.compile('bazaar|bazar|market|mandi|chowk|chohatta|ghanta|jagdish|bohrwadi|mochi', re.I)
 
@@ -820,8 +823,13 @@ for i, (p, c, A, high, there, dn, segs) in enumerate(keep):
     zone = 'old' if old else 'lakefront' if west else None
     if zone and sdf[ci, cj] < 90 and c[0] < 200:
         zone = 'lakefront'
+    grave, resort = inside(c, AHAR), inside(c, UDAIVILAS)
     ww = [m for x, z, m in worship if abs(x - c[0]) < 14 and abs(z - c[1]) < 14]
-    if ww and A < 420 and A > 24:
+    if grave:
+        ty_ = 12
+    elif resort:
+        ty_, zone, h = 2, 'lakefront', max(h, 5)
+    elif ww and A < 420 and A > 24:
         ty_ = 11 if ww[0] else 10
         worship = [q for q in worship if math.hypot(q[0] - c[0], q[1] - c[1]) > 25]
     elif zone:
@@ -971,6 +979,9 @@ for e in els:
     if e['type'] == 'way' and nm in ('City Palace', 'Jagmandir Island', 'jagmandir palace', 'Jagniwas Island', 'Nerhu Island Park', 'Celebration Mall', 'Jagdish Mandir', 'Sajjan Garh - Monsoon Palace', 'Saheliyon-Ki-Bari', 'Maharana Bhupal Stadium', 'Solar Observatory', 'Sukhadia Circle', 'Dudh Talai', 'Hathi Pol (Elephant Gate)', 'Delhi Gate', 'Suraj Pol (Sun Gate)', 'Kishan Pol', 'Udaipol', 'Clock Tower', 'Chand Pol', 'Daiji Bridge Pol', 'Arsi Vikas'):
         head['landmarks'][nm] = r1(geom(e))
 head['landmarks']['station'] = [r1(s) for s in stationb]
+head['lines'] = [r1(geom(e)) for e in els if e['type'] == 'way' and e.get('tags', {}).get('power') == 'line']
+head['tanks'] = [[round(v, 1) for v in (sum(p[0] for p in g_) / len(g_), sum(p[1] for p in g_) / len(g_))] for e in els
+                 if e.get('tags', {}).get('man_made') == 'water_tower' for g_ in [geom(e) or [xy(e['lon'], e['lat'])]]]
 head['walls'] = [r1(geom(e)) for e in els if e['type'] == 'way' and e.get('tags', {}).get('barrier') == 'city_wall']
 head['piers'] = [r1(geom(e)) for e in els if e['type'] == 'way' and e.get('tags', {}).get('man_made') == 'pier']
 hj = json.dumps(head, ensure_ascii=False, separators=(',', ':')).encode()

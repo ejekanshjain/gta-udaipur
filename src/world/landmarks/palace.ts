@@ -50,18 +50,23 @@ function stack(
 }
 
 /** The ridge-top complex: old palace, zenana, hotels, gates, forecourts, and the lake bastion. */
-export function cityPalace(k: Kit, w: World) {
+export function cityPalace(k: Kit) {
   mardana(k, 607.6)
-  zenana(k)
   forecourt(k)
   gates(k)
+  for (const f of [new Line(14, -128, 14, 0), new Line(44, -158, -6, -158).flip()]) k.flood(f)
+}
+
+/** The lake side: the garden palace on its cliff, the queens' palace, and the hotel range at the water. */
+export function lakeSide(k: Kit, w: World) {
+  badiMahal(k)
+  zenana(k)
+  lakeRange(k)
   slope(k, w)
   for (const f of [
-    new Line(14, -128, 14, 0),
-    new Line(-35, 0, -35, -128),
-    new Line(-57, 58, -57, 2),
-    new Line(-30, 59, -56, 59),
-    new Line(44, -158, -6, -158).flip()
+    new Line(-89, -34, -89, -104),
+    new Line(-33, 92, -33, 8),
+    new Line(-82, 64, -82, 20)
   ])
     k.flood(f)
 }
@@ -89,9 +94,9 @@ function mardana(k: Kit, court: number) {
       eave: i === n - 1 ? eave : undefined
     }))
   const blocks: [Point[], number, Storey[]][] = [
-    [rect(-34, -128, 14, -98), 11, up(3, pane)],
+    [rect(-30, -128, 14, -98), 11, up(3, pane)],
     [rect(-30, -98, 11, -52), 12.5, up(4, pane)],
-    [rect(-34, -52, 14, -22), 11, up(3, close)],
+    [rect(-30, -52, 14, -22), 11, up(3, close)],
     [rect(-28, -22, 10, 0), 9, up(3, pane)]
   ]
   for (const [i, [p, rise, floors]] of blocks.entries()) {
@@ -114,11 +119,11 @@ function mardana(k: Kit, court: number) {
     [122, 9, 3, 10]
   ] as const)
     stack(k, front.part(0, 128, x - 14), s, court + y, n, s === 53 ? 5.6 : 3, cream, gold)
-  const west = new Line(-34, 0, -34, -128)
+  const west = new Line(-30, 0, -30, -128)
   for (const [s, y, n, o] of [
-    [14, 9, 2, -6],
+    [14, 9, 2, -2],
     [38, 11, 3, 0],
-    [76, 12.5, 4, -4]
+    [76, 12.5, 4, 0]
   ] as const)
     stack(k, west.part(0, 128, o), s, court + y, n, 3.2, cream)
   // Corner towers rise a storey above the roofs.
@@ -130,9 +135,9 @@ function mardana(k: Kit, court: number) {
   ]
   for (const [x, z, r, n] of [
     [13, -127, 3.6, 4],
-    [-33, -127, 3.4, 4],
+    [-29, -127, 3.4, 4],
     [13, -99, 2.8, 4],
-    [-33, -52, 3.6, 4],
+    [-29, -52, 3.6, 4],
     [13, -22, 3.4, 4],
     [-28, 0, 3.2, 3]
   ] as const) {
@@ -200,27 +205,103 @@ function portal(k: Kit, f: Line, y: number, w: number, h: number) {
   k.block(f, s - half, s + half, y - 1, y + h, 0, 0.6)
 }
 
-/** The queens' palace: a cliff of plain wall above the lake and an arcaded court players can enter. */
+/**
+ * Badi Mahal, the garden palace on top of the rock: a sheer, stained wall nearly 40 m above the lake,
+ * with a tree-filled court hidden behind it.
+ */
+function badiMahal(k: Kit) {
+  const top = 630.5
+  const stained = hex('#fff3dc')
+  const sheer = (p: Point[], y1: number, blank: number[], rows: Storey[]) => {
+    const y0 = k.low(grow(p, 1)) - 1
+    const h = rows.reduce((t, f) => t + f.h, 0)
+    k.mass(p, y0, [{ h: y1 - y0 - h, layer: L.STAINED, tone: stained }, ...rows], {
+      batter: 1.4,
+      crown: 'merlon',
+      tone: stained,
+      blank
+    })
+  }
+  const slits: Win = { w: 0.7, h: 1, sill: 1.6, gap: 5.2, kind: 'rect', fill: 'dark', depth: 0.4 }
+  const loft: Storey[] = [
+    { h: 4.4, win: slits, layer: L.STAINED },
+    { h: 3.6, win: { ...slits, w: 0.9, h: 1.3, gap: 3.4 }, band: true, layer: L.STAINED }
+  ]
+  sheer(rect(-88, -104, -74, -34), top, [1], loft)
+  sheer(rect(-74, -104, -46, -96), top - 2, [1, 3], loft)
+  sheer(rect(-74, -46, -46, -34), top - 7, [3], loft.slice(1))
+  sheer(rect(-56, -96, -46, -46), top - 10, [0, 2], loft.slice(1))
+  // Small balconies break the corner that faces the ghats.
+  const west = new Line(-88, -34, -88, -104)
+  for (const s of [8, 24, 58]) k.jharokha(west, s, top - 6.2, 2.4, 2.4, 1.2, cream)
+  const north = new Line(-88, -104, -46, -104)
+  for (const s of [6, 20, 34]) k.jharokha(north, s, top - 6.4, 2.4, 2.4, 1.2, cream)
+  // The hanging garden: earth fills the court almost to the roof, and big trees show from the lake.
+  const garden = rect(-74, -96, -56, -46)
+  k.slab(garden, 600, top - 5.5, L.LUSH, hex('#cfe0a0'), L.WHITE)
+  for (const [kind, x, z, g] of [
+    [TREE.neem, -68, -88, 1.3],
+    [TREE.banyan, -63, -76, 1.1],
+    [TREE.neem, -69, -64, 1.35],
+    [TREE.neem, -62, -53, 1.2]
+  ])
+    k.tree(kind, x, z, g, top - 5.5)
+  for (const [x, z] of [
+    [-86, -102],
+    [-48, -100],
+    [-48, -37]
+  ])
+    k.chhatri(x, z > -40 ? top - 6 : top - 1.4, z, 1.8, 2.5, cream, { dome: pale, tip: gold })
+}
+
+/** The queens' palace: a tall lake range with ribbed towers, and an arcaded court players can enter. */
 function zenana(k: Kit) {
   const y0 = 595
-  const cliff = rect(-56, 2, -30, 58)
-  const low = k.low(grow(cliff, 1)) - 1
-  k.mass(
-    cliff,
-    low,
-    [
-      base(low, 614, small),
-      { h: 7, win: { ...small, gap: 6 }, layer: L.WHITE },
-      { h: 4, win: pane, band: true },
-      { h: 3.8, win: pane, band: true, eave: 0.8 }
-    ],
-    { batter: 1.6, crown: 'merlon', blank: [0, 1] }
-  )
-  const lake = new Line(-56, 58, -56, 2)
-  for (const s of [9, 19, 28, 37, 47]) stack(k, lake, s, 621, 2, s === 28 ? 5 : 2.8, cream)
-  const south = new Line(-30, 58, -56, 58)
-  stack(k, south, 13, 621, 2, 4, cream)
-  // Four wings around Laxmi Chowk. The east wing has a gateway to the forecourt side.
+  const lake = rect(-32, 8, -18, 92)
+  const low = k.low(grow(lake, 1)) - 1
+  const lofty: Storey[] = [
+    base(low, 612, small),
+    { h: 4, win: { ...bare, gap: 3.4 }, band: true },
+    { h: 4, win: pane, band: true },
+    { h: 3.9, win: { ...close, w: 1.2, h: 2, fill: 'shutter' }, band: true },
+    { h: 3.8, win: { ...bare, gap: 3 }, band: true, eave: 0.8 }
+  ]
+  const high = 612 + 15.7
+  k.mass(lake, low, lofty, { batter: 1, crown: 'rail', tone: hex('#ead3a4') })
+  // Ribbed towers divide the front. The tallest rises two storeys over the roof.
+  const face = new Line(-32, 92, -32, 8)
+  for (const [t, w, up] of [
+    [5, 5, 0],
+    [18, 3.4, 0],
+    [30, 3.4, 0],
+    [42, 3.4, 0],
+    [53, 6, 1],
+    [66, 3.4, 0],
+    [79, 5, 0]
+  ]) {
+    const [a, b] = [face.flat(t - w / 2, 1.7), face.flat(t + w / 2, 1.7)]
+    const p: Point[] = [a, b, face.flat(t + w / 2, -0.5), face.flat(t - w / 2, -0.5)]
+    const y = k.low(grow(p, 0.6)) - 1
+    k.mass(
+      p,
+      y,
+      [
+        base(y, 612),
+        ...Array.from(
+          { length: 4 + up },
+          (_, i): Storey => ({
+            h: 3.95,
+            win: { ...(i % 2 ? close : bare), gap: 2.4, w: 1.1, h: 2, hood: false },
+            band: true,
+            eave: i === 3 + up ? 0.9 : undefined
+          })
+        )
+      ],
+      { crown: 'rail', tone: hex('#f0dcb2'), blank: [2] }
+    )
+    if (up) k.chhatri(-33, high + 3.6, face.flat(t)[1], 1.9, 2.2, cream, { dome: pale, tip: gold })
+  }
+  // Wings around Laxmi Chowk. The east wing has a gateway to the forecourt side.
   const court = 606.9
   const y = 603
   const wings: Storey[] = [
@@ -229,21 +310,22 @@ function zenana(k: Kit) {
     { h: 3.8, win: close, band: true },
     { h: 3.6, win: pane, band: true, eave: 0.8 }
   ]
-  k.mass(rect(-30, 2, 22, 13), y, wings, { crown: 'rail', blank: [0, 3] })
-  k.mass(rect(-30, 62, 22, 76), y0 + 5, [base(y0 + 5, court + 0.2), ...wings.slice(1)], {
-    crown: 'rail'
+  k.mass(rect(-18, 2, 22, 13), y, wings, { crown: 'rail', blank: [0, 3] })
+  k.mass(rect(-18, 82, 22, 92), y0 + 5, [base(y0 + 5, court + 0.2), ...wings.slice(1)], {
+    crown: 'rail',
+    blank: [3]
   })
-  k.mass(rect(12, 13, 22, 34), y, wings, { crown: 'rail', blank: [0, 2] })
-  k.mass(rect(12, 41, 22, 62), y, wings, { crown: 'rail', blank: [0, 2] })
-  const inner = rect(-30, 13, 12, 62)
+  k.mass(rect(12, 13, 22, 34), y, wings.slice(0, 3), { crown: 'rail', blank: [0, 2] })
+  k.mass(rect(12, 41, 22, 82), y, wings.slice(0, 3), { crown: 'rail', blank: [0, 2] })
+  const inner = rect(-18, 13, 12, 82)
   k.slab(inner, 602, court + 0.2, L.PAVER, hex('#fff3dc'), L.PAVER)
-  passage(k, 12, 34, 22, 41, court + 0.2, 5, 11.8)
+  passage(k, 12, 34, 22, 41, court + 0.2, 5, 8.2)
   // A colonnade lines the court on three sides.
   const cy = court + 0.2
   for (const [f, n] of [
-    [new Line(12, 15.6, -30, 15.6), 12],
-    [new Line(-30, 59.4, 12, 59.4), 12],
-    [new Line(-27.4, 15.6, -27.4, 59.4).flip(), 12]
+    [new Line(12, 15.6, -18, 15.6), 9],
+    [new Line(-18, 79.4, 12, 79.4), 9],
+    [new Line(-15.4, 15.6, -15.4, 79.4).flip(), 18]
   ] as const) {
     const q = f.flip()
     k.arcade(q, 0, q.len, cy, cy + 3.7, n, 0, 0.4, cream, { r: 0.17 })
@@ -252,22 +334,25 @@ function zenana(k: Kit) {
     k.eave(q, 0, q.len, cy + 3.95, 0.8, cream, 3)
     k.crown(q, 0, q.len, cy + 3.95, 'rail', pale)
   }
-  k.slab(ring(-8, 37.5, 4.2, 8, Math.PI / 8), cy - 0.2, cy + 0.45, L.MARBLE, TONE.marble)
-  k.chhatri(-8, cy + 0.45, 37.5, 1.9, 2.7, pale, { sides: 8 })
-  for (const [x, z] of [
-    [21, 3],
-    [21, 75],
-    [-29, 75]
+  // The painted pavilion and the shade trees in the middle of Laxmi Chowk.
+  k.slab(ring(-3, 47, 4.2, 8, Math.PI / 8), cy - 0.2, cy + 0.45, L.MARBLE, TONE.marble)
+  k.chhatri(-3, cy + 0.45, 47, 1.9, 2.7, pale, { sides: 8 })
+  k.tree(TREE.neem, 6, 26, 1, cy)
+  k.tree(TREE.neem, 5, 68, 1.1, cy)
+  for (const [x, z, h] of [
+    [21, 3, 0],
+    [21, 91, 0],
+    [-31, 9, high - 0.5],
+    [-31, 91, high - 0.5]
   ]) {
-    const b = k.g(x, z) - 1.5
+    const b = h || k.g(x, z) - 1.5
     k.tower(
       x,
       z,
       3,
       b,
       [
-        base(b, court + 4.4),
-        { h: 3.8, win: pane, band: true },
+        ...(h ? [] : [base(b, court + 4.4), { h: 3.8, win: pane, band: true }]),
         { h: 3.6, win: pane, band: true, eave: 0.7 },
         { h: 3.2, win: close, band: true, eave: 0.9 }
       ],
@@ -275,22 +360,14 @@ function zenana(k: Kit) {
     )
   }
   // The private residence south of the zenana, in a plainer European style.
-  const res = rect(-20, 82, 24, 104)
+  const res = rect(-16, 95, 24, 108)
   const r0 = k.low(res) - 1
   const eu: Win = { w: 1.2, h: 2.2, sill: 0.8, gap: 3, kind: 'round', fill: 'green' }
-  k.mass(
-    res,
-    r0,
-    [
-      base(r0, 606.6),
-      { h: 4.4, win: eu, band: true },
-      { h: 4.2, win: eu, band: true },
-      { h: 4, win: { ...eu, fill: 'glass' }, band: true, eave: 0.8 }
-    ],
-    { crown: 'rail', tone: cream, batter: 0.4, blank: [0] }
-  )
-  for (const x of [-19, 23])
-    for (const z of [83, 103]) k.chhatri(x, 619.2, z, 1.7, 2.4, cream, { sides: 8, dome: pale })
+  k.mass(res, r0, [base(r0, 603.6), { h: 4.4, win: eu, band: true, eave: 0.8 }], {
+    crown: 'rail',
+    tone: cream,
+    batter: 0.4
+  })
 }
 
 /** A roofed gateway through a wing that runs along x. Its floor is level at y and its opening is clear. */
@@ -349,7 +426,7 @@ function passage(
 /** The lake-facing hotel wing with five arcaded floors between domed octagonal towers. */
 function fatehPrakash(k: Kit) {
   const lv = 599.4
-  const hall = rect(-19, 138, 14, 172)
+  const hall = rect(-20, 134, 6, 182)
   const y0 = k.low(grow(hall, 1)) - 1.2
   const arcaded: Storey[] = Array.from({ length: 5 }, (_, i) => ({
     h: 3.7,
@@ -367,19 +444,19 @@ function fatehPrakash(k: Kit) {
     { h: 3.9, win: { ...close, w: 1.25, h: 2.4 }, band: true, eave: 0.8, tone }
   ]
   for (const [x, z] of [
-    [-19, 138],
-    [-19, 172],
-    [14, 138],
-    [14, 172]
+    [-20, 134],
+    [-20, 182],
+    [6, 134],
+    [6, 182]
   ]) {
     const b = k.g(x, z) - 1.5
     k.tower(x, z, 3.5, b, [base(b, lv), ...tall], { dome: pale, tone })
   }
-  const west = new Line(-19, 172, -19, 138)
-  stack(k, west, 17, lv + 3.7, 5, 4.4, cream)
-  k.chhatri(-17.6, lv + 18.5, 155, 2, 2.6, cream, { dome: pale, hz: 2.4 })
+  const west = new Line(-20, 182, -20, 134)
+  stack(k, west, 24, lv + 3.7, 5, 4.4, cream)
+  k.chhatri(-18.6, lv + 18.5, 158, 2, 2.6, cream, { dome: pale, hz: 2.4 })
   // The lower range runs on to the round tower.
-  const range = rect(-17, 175, 10, 208)
+  const range = rect(-15, 186, 4, 208)
   const r0 = k.low(grow(range, 1)) - 1.2
   k.mass(
     range,
@@ -393,22 +470,22 @@ function fatehPrakash(k: Kit) {
     { crown: 'rail', batter: 0.7, tone }
   )
   // An entrance with a pediment, as seen from the lake road.
-  const f = new Line(-17, 208, -17, 175)
+  const f = new Line(-15, 208, -15, 186)
   k.wall(
-    f.part(12, 20, 1.6),
+    f.part(7, 15, 1.6),
     0,
     8,
     r0,
     597.4,
-    [{ s: 4, w: 2.2, y: k.g(-19, 191), top: 596.6, kind: 'round', fill: 'door', depth: 0.8 }],
+    [{ s: 4, w: 2.2, y: k.g(-17, 197), top: 596.6, kind: 'round', fill: 'door', depth: 0.8 }],
     L.WHITE,
     pale
   )
-  k.block(f, 12, 20, r0, 597.4, 0, 1.6)
-  k.bar(f, 11.8, 20.2, 597.2, 597.5, 0, 1.8, L.WHITE, pale)
-  for (const s of [12, 20]) k.bar(f, s - 0.02, s + 0.02, r0, 597.3, 0, 1.6, L.WHITE, pale, false)
+  k.block(f, 7, 15, r0, 597.4, 0, 1.6)
+  k.bar(f, 6.8, 15.2, 597.2, 597.5, 0, 1.8, L.WHITE, pale)
+  for (const s of [7, 15]) k.bar(f, s - 0.02, s + 0.02, r0, 597.3, 0, 1.6, L.WHITE, pale, false)
   // Terrace restaurant on the roof.
-  for (const z of [180, 187, 194, 201]) parasol(k, -11, 608.2, z)
+  for (const z of [190, 196, 202]) parasol(k, -9, 608.2, z)
   const b = k.g(-13, 212) - 1.5
   k.tower(
     -13,
@@ -958,6 +1035,23 @@ function bastion(k: Kit, w: World) {
     k.band(f, 0, f.len, top - 0.3, top, 0.14, cream)
     k.crown(f, 0, f.len, top, 'merlon', hex('#e2d3b0'))
   }
+  // Old banyans and mangoes shade the lake road all the way to the round palace.
+  for (const [kind, x, z, s] of [
+    [TREE.banyan, -45, 136, 1.2],
+    [TREE.neem, -41.5, 146, 1.35],
+    [TREE.banyan, -37.5, 158, 1.2],
+    [TREE.neem, -37, 170, 1.4],
+    [TREE.banyan, -36, 182, 1.2],
+    [TREE.neem, -12, 226, 1.4],
+    [TREE.banyan, -10, 242, 1.5],
+    [TREE.neem, -6, 258, 1.4],
+    [TREE.banyan, 4, 272, 1.5],
+    [TREE.neem, 16, 283, 1.4],
+    [TREE.banyan, 32, 290, 1.5],
+    [TREE.neem, 50, 291, 1.4],
+    [TREE.banyan, 68, 286, 1.4]
+  ])
+    if (w.shoreAt(x, z) > 0.5) k.tree(kind, x, z, s)
   // Bansi Ghat: broad steps from the lake road down to the boats.
   const g = new Line(-51.2, 126.8, -57, 97)
   const road = k.g(-50, 112) + 0.05
@@ -1019,50 +1113,23 @@ function slope(k: Kit, w: World) {
     k.slab(ring(x, z, 2.5, 8), level - 5, level + 1, L.MARBLE, cream, L.WHITE)
     k.chhatri(x, level + 1, z, 1.6, 2.4, hex('#cdbf9f'), { sides: 6, dome: hex('#b9ad93') })
   }
-  // Two garden terraces hold the hill back.
-  terrace(k, new Line(-72, -4, -74, -93), 9)
-  terrace(k, new Line(-46, -20, -46, -126), 5)
-  const annex: [Point[], number, number][] = [
-    [rect(-68, -92, -54, -62), 602, 2],
-    [rect(-66, -40, -52, -12), 602, 2],
-    [rect(-92, -30, -80, -8), 596, 1],
-    [rect(-104, -92, -90, -70), 596, 2]
-  ]
-  for (const [p, lv, n] of annex) {
-    const y0 = k.low(grow(p, 1)) - 1
-    k.mass(
-      p,
-      y0,
-      [
-        base(y0, lv),
-        ...Array.from(
-          { length: n },
-          (_, i): Storey => ({ h: 3.7, win: bare, band: true, eave: i === n - 1 ? 0.7 : undefined })
-        )
-      ],
-      { tone: ochre, crown: 'rail', blank: [1] }
-    )
-  }
-  k.chhatri(-59, 609.4, -26, 2, 2.4, cream, { roof: 'bangla', hz: 1.6, dome: pale })
-  for (const [kind, x, z, s] of [
-    [TREE.banyan, -84, -52, 1.5],
-    [TREE.neem, -94, -46, 1.5],
-    [TREE.banyan, -98, -12, 1.4],
-    [TREE.neem, -80, -76, 1.4],
-    [TREE.neem, -84, 10, 1.5],
-    [TREE.banyan, -72, 22, 1.5],
-    [TREE.neem, -70, 42, 1.3],
-    [TREE.neem, -96, -60, 1.3],
-    [TREE.neem, -52, -52, 1.3],
-    [TREE.banyan, -56, -108, 1.4],
-    [TREE.neem, -40, -72, 1.1],
-    [TREE.neem, -41, -34, 1.1],
-    [TREE.palm, -101, 6, 1.1],
-    [TREE.palm, -88, 40, 1.1],
-    [TREE.palm, -76, 58, 1]
+  // A garden wall holds the hill back below Badi Mahal.
+  terrace(k, new Line(-94, -34, -96, -100), 5)
+  for (const [kind, x, z, g] of [
+    [TREE.banyan, -98, -30, 1.4],
+    [TREE.neem, -92, -26, 1.5],
+    [TREE.neem, -100, -58, 1.3],
+    [TREE.neem, -99, -84, 1.3],
+    [TREE.banyan, -96, -8, 1.5],
+    [TREE.neem, -88, 12, 1.4],
+    [TREE.palm, -101, 8, 1.1],
+    [TREE.palm, -98, -44, 1.1],
+    [TREE.neem, -38, 70, 1.4],
+    [TREE.banyan, -40, 40, 1.2],
+    [TREE.palm, -84, 48, 1]
   ])
-    k.tree(kind, x, z, s)
-  // Trees of the hanging garden on the palace roof and in the forecourt.
+    k.tree(kind, x, z, g)
+  // Trees of the roof garden and the forecourt.
   for (const [x, z, y] of [
     [-24, -58, 634.8],
     [6, -58, 634.8],
@@ -1071,6 +1138,65 @@ function slope(k: Kit, w: World) {
     k.tree(TREE.neem, x, z, 1, y)
   for (const z of [-102, -69, -36]) k.tree(TREE.ashoka, 34, z + 8, 0.9)
   k.tree(TREE.neem, 53, -41, 1.1)
+}
+
+/** The cream hotel range at the water: three floors of arched windows over a white arcaded terrace. */
+function lakeRange(k: Kit) {
+  const tone = hex('#f0dcae')
+  const arched: Win = {
+    w: 1.1,
+    h: 2.1,
+    sill: 0.8,
+    gap: 2.5,
+    kind: 'round',
+    fill: 'shutter',
+    depth: 0.35
+  }
+  const body = (p: Point[], level: number, n: number, blank: number[] = []) => {
+    const y0 = k.low(grow(p, 1)) - 1
+    k.mass(
+      p,
+      y0,
+      [
+        base(y0, level),
+        ...Array.from(
+          { length: n },
+          (_, i): Storey => ({ h: 3.6, win: arched, band: true, eave: i === n - 1 ? 0.7 : 0.45 })
+        )
+      ],
+      { crown: 'rail', tone, trim: TONE.white, blank }
+    )
+    return level + n * 3.6
+  }
+  // It steps forward and up from the old wall towards Bansi Ghat.
+  const steps: [Point[], number, number, number[]][] = [
+    [rect(-78, -32, -52, 16), 598.4, 2, [2]],
+    [rect(-80, 16, -44, 40), 598.4, 3, [0, 2]],
+    [rect(-82, 40, -44, 60), 598.4, 4, [0]],
+    [rect(-66, 60, -48, 78), 598.4, 4, [0]]
+  ]
+  for (const [p, level, n, blank] of steps) {
+    const top = body(p, level, n, blank)
+    const front = new Line(...p[3], ...p[0])
+    for (let t = 6; t < front.len - 3; t += 11)
+      k.jharokha(front, t, level + (n - 2) * 3.6 + 0.2, 2.8, 2.4, 1.1, TONE.white, {
+        bays: 2,
+        roof: 'dome'
+      })
+    for (const e of [1.8, front.len - 1.8]) {
+      const [x, z] = front.flat(e, -1.8)
+      k.chhatri(x, top - 0.1, z, 1.2, 1.9, TONE.white, { dome: TONE.white })
+    }
+  }
+  // The white terrace arcade that stands on the lake wall.
+  const deck = 595.6
+  const f = new Line(-88.5, 53, -88.5, 22)
+  k.slab(rect(-89, 21.5, -80, 53.5), 588, deck, L.MARBLE, TONE.white, L.WHITE, tone)
+  k.arcade(f, 0.4, f.len - 0.4, deck, deck + 3.4, 10, 0, 0.35, TONE.white, { r: 0.13, rail: 0.8 })
+  k.bar(f, 0, f.len, deck + 3.4, deck + 3.65, -8, 0.05, L.WHITE, TONE.white)
+  k.block(f, 0, f.len, deck + 3.4, deck + 3.65, -8, 0.05)
+  k.eave(f, 0, f.len, deck + 3.6, 0.8, TONE.white, 1)
+  k.crown(f, 0, f.len, deck + 3.65, 'rail', TONE.white)
 }
 
 /** A garden wall that follows the slope and shows h metres of stone at most on its outer side. */

@@ -213,6 +213,7 @@ export function buildingHeight(b: Building) {
   if (b.type === BUILDING.village) return 2.9 * b.floors
   if (b.type === BUILDING.temple) return 4
   if (b.type === BUILDING.mosque) return 6
+  if (b.type === BUILDING.cenotaph) return 1.4
   return b.floors * floorHeight(b)
 }
 
@@ -310,6 +311,7 @@ export function addBuilding(c: BuildContext, b: Building) {
   }
   if (b.type === BUILDING.temple) return temple(c, s)
   if (b.type === BUILDING.mosque) return mosque(c, s)
+  if (b.type === BUILDING.cenotaph) return cenotaph(c.m, b, c.ground, 12)
   if (b.type === BUILDING.industrial) return shed(c, s)
   if (b.type === BUILDING.village) return hut(c, s)
   walls(c, s)
@@ -1993,6 +1995,87 @@ function temple(c: BuildContext, s: Shape) {
   ]
   toran(m, e(1), e(-1), 5, 0.1)
   glow(c.lamps, hx, y + 2.4, hz)
+}
+
+/** One of the royal cenotaphs at Ahar: a carved plinth, open pillars, and a ribbed dome dark with age. */
+export function cenotaph(
+  m: MeshBuilder,
+  b: Building,
+  ground: (x: number, z: number) => number,
+  seg: number
+) {
+  const p = b.pts
+  const [x, z] = centroid(p)
+  const i = longest(p)
+  const d = p[(i + 1) % p.length]
+  const l = Math.hypot(d[0] - p[i][0], d[1] - p[i][1])
+  const dx = (d[0] - p[i][0]) / l
+  const dz = (d[1] - p[i][1]) / l
+  const half = Math.min(7.5, Math.max(1.1, Math.sqrt(areaOf(p)) / 2 - 0.3))
+  const y = ground(x, z)
+  const tone = pick(
+    [hex('#d8d0be'), hex('#c4bba8'), hex('#e6dfcf'), hex('#b3aa98')],
+    hash(b.seed, 2)
+  )
+  const rise = Math.min(3.2, 0.7 + half * 0.35)
+  m.box(x, y - 0.6, z, half + 0.45, 0.6 + rise * 0.45, half + 0.45, dx, dz, L.ASHLAR, tone, 1 / 3)
+  m.box(
+    x,
+    y - 0.6,
+    z,
+    half + 0.1,
+    0.6 + rise,
+    half + 0.1,
+    dx,
+    dz,
+    L.ASHLAR,
+    shade(tone, 1.05),
+    1 / 3
+  )
+  const at = (u: number, v: number): Point => [x + dx * u - dz * v, z + dz * u + dx * v]
+  if (half < 3.4) {
+    m.chhatri(
+      x,
+      y + rise,
+      z,
+      half * 0.72,
+      1.7 + half * 0.5,
+      dx,
+      dz,
+      tone,
+      hash(b.seed, 4) < 0.45 ? 8 : 4,
+      seg
+    )
+    return
+  }
+  // The great ones carry a tall dome on a pillared hall, with a small pavilion on each corner.
+  const h = 3.4
+  const n = 4
+  for (let q = 0; q < n * 4; q++) {
+    const t = ((q % n) / n) * 2 - 1
+    const s = Math.floor(q / n)
+    const [u, v] = [
+      [t, -1],
+      [1, t],
+      [-t, 1],
+      [-1, -t]
+    ][s]
+    const [px, pz] = at(u * half * 0.88, v * half * 0.88)
+    m.box(px, y + rise, pz, 0.2, h, 0.2, dx, dz, L.ASHLAR, tone, 1, false)
+  }
+  const top = y + rise + h
+  m.box(x, top, z, half + 0.7, 0.28, half + 0.7, dx, dz, L.ASHLAR, tone, 1 / 3, true, true)
+  m.box(x, top + 0.28, z, half * 0.62, 1.5, half * 0.62, dx, dz, L.ASHLAR, tone, 1 / 3)
+  m.dome(x, top + 1.7, z, half * 0.6, tone, seg)
+  for (const [u, v] of [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1]
+  ]) {
+    const [px, pz] = at(u * half * 0.76, v * half * 0.76)
+    m.chhatri(px, top + 0.28, pz, half * 0.17, 1.3, dx, dz, tone, 4, seg)
+  }
 }
 
 function mosque(c: BuildContext, s: Shape) {

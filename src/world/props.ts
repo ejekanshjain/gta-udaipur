@@ -962,8 +962,16 @@ export function hoarding(
   }
 }
 
-/** A lattice mast with panel antennas. detail 0 keeps its outline for the middle distance. */
-export function mast(m: MeshBuilder, x: number, y: number, z: number, h: number, detail: number) {
+/** A lattice mast with panel antennas, or a bare steel pylon. detail 0 keeps its outline for the middle distance. */
+export function mast(
+  m: MeshBuilder,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  detail: number,
+  power = false
+) {
   const w0 = h * 0.055 + 0.3
   const at4 = (i: number, t: number): V3 => {
     const w = w0 * (1 - t * 0.72)
@@ -971,16 +979,17 @@ export function mast(m: MeshBuilder, x: number, y: number, z: number, h: number,
   }
   const n = detail ? Math.round(h / 2.6) : 3
   for (let i = 0; i < 4; i++) {
-    m.bar(at4(i, 0), at4(i, 1), 0.06, [196, 70, 52])
+    m.bar(at4(i, 0), at4(i, 1), 0.06, power ? STEEL : [196, 70, 52])
     for (let k = 0; k < n; k++) {
       const t0 = k / n
       const t1 = (k + 1) / n
-      const c: Rgb = k % 2 ? [222, 220, 214] : [196, 70, 52]
+      const c: Rgb = power ? STEEL : k % 2 ? [222, 220, 214] : [196, 70, 52]
       const j = (i + 1) % 4
       wire(m, k % 2 ? at4(i, t0) : at4(j, t0), k % 2 ? at4(j, t1) : at4(i, t1), 0, c, 0.035, 1)
       if (detail) wire(m, at4(i, t1), at4(j, t1), 0, c, 0.035, 1)
     }
   }
+  if (power) return
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2
     const q = w0 * 0.3 + 0.35

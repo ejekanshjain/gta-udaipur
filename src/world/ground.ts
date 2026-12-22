@@ -48,7 +48,7 @@ export class Ground {
     return (
       ya +
       (yb - ya) * t +
-      Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * Math.min(1.2, w.edgeLen[edge] * 0.008)
+      Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * Math.min(2.4, w.edgeLen[edge] * 0.03)
     )
   }
 

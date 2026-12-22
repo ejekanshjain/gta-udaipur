@@ -127,6 +127,9 @@ export interface TowerOptions {
   domeScale?: number
 }
 
+/** Texture repeats per metre. Rain stains span whole walls, so theirs is a much larger sheet. */
+const grain = (layer: number) => (layer === L.STAINED ? 1 / 15 : 1 / 3)
+
 /** Counter-clockwise ring that matches the outline winding of Building.pts. */
 export const ring = (x: number, z: number, r: number, n: number, turn = 0, squash = 1): Point[] =>
   Array.from({ length: n }, (_, i): Point => {
@@ -321,7 +324,7 @@ export class Kit {
     hint: readonly [number, number, number],
     layer: number,
     tone: Rgb,
-    uv = 1 / 3,
+    uv = grain(layer),
     ao: readonly number[] = FULL
   ) {
     const ux = c[0] - a[0]
@@ -386,7 +389,7 @@ export class Kit {
     o: number,
     layer: number,
     tone: Rgb,
-    uv = 1 / 3,
+    uv = grain(layer),
     ao: readonly number[] = FULL
   ) {
     if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return
@@ -434,7 +437,7 @@ export class Kit {
     layer: number,
     tone: Rgb,
     bottom = true,
-    uv = 1 / 3
+    uv = grain(layer)
   ) {
     const [x, z] = f.flat((s0 + s1) / 2, (o0 + o1) / 2)
     this.m.box(
@@ -495,7 +498,7 @@ export class Kit {
     tone: Rgb,
     trim: Rgb = tone,
     o = 0,
-    uv = 1 / 3
+    uv = grain(layer)
   ) {
     let s = s0
     for (const w of openings) {
@@ -873,7 +876,7 @@ export class Kit {
           [d.dz, 0, -d.dx],
           storeys[0].layer ?? o.layer ?? L.WHITE,
           storeys[0].tone ?? o.tone ?? TONE.buff,
-          1 / 4,
+          storeys[0].layer === L.STAINED ? grain(L.STAINED) : 1 / 4,
           FOOT
         )
         if (storeys[0].band) this.band(d, 0, d.len, first - 0.24, first, 0.14, o.trim ?? TONE.cream)

@@ -1,9 +1,10 @@
 import type { MeshData } from '../mesh'
 import type { Collision, Tiler } from '../tile'
+import { lokKala, saraswati, udaivilas } from './civic'
 import { karniMata, monsoonPalace, neemachMata, ropewayLine } from './hills'
 import { Kit } from './kit'
 import { arsiVilas, jagMandir, lakePalace, mohanMandir } from './lake'
-import { cityPalace, palaceHotels } from './palace'
+import { cityPalace, lakeSide, palaceHotels } from './palace'
 import {
   bund,
   mall,
@@ -60,8 +61,16 @@ const SITES: Site[] = [
     x: 0,
     z: -40,
     range: 9000,
-    near: 420,
-    build: (k, t) => cityPalace(k, t.w)
+    near: 300,
+    build: cityPalace
+  },
+  {
+    name: 'City Palace Lake Side',
+    x: -56,
+    z: 0,
+    range: 9000,
+    near: 280,
+    build: (k, t) => lakeSide(k, t.w)
   },
   {
     name: 'Fateh Prakash and Shiv Niwas',
@@ -164,6 +173,9 @@ const SITES: Site[] = [
     build: (k, t) => mall(k, t.w)
   },
   { name: 'Bhupal Stadium', x: 575, z: -1801, range: 2500, near: 280, build: stadium },
+  { name: 'Lok Kala Mandal', x: 846, z: -1984, range: 2200, near: 200, build: lokKala },
+  { name: 'Saraswati Library', x: 1027, z: 599, range: 1800, near: 180, build: saraswati },
+  { name: 'Udaivilas', x: -1099, z: -91, range: 5000, near: 260, build: udaivilas },
   { name: 'Airport', x: 21000, z: -4700, range: 16000, near: 1500, build: airport },
   { name: 'Udaipur City Station', x: 1620, z: 948, range: 2500, near: 260, build: station }
 ]

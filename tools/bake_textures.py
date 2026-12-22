@@ -844,6 +844,20 @@ def old_side(seed):
     return weather(l, 1.0)
 
 
+def stained(seed):
+    """Palace and fort walls: old lime plaster streaked black by monsoon rain, with stone showing where it has gone."""
+    l = plaster(seed, 1.0, '#ead9b8')
+    fallen(l, np.clip((fbm(seed + 3, 3) * 0.7 + fbm(seed + 4, 14) * 0.3 - 0.63) * 22, 0, 0.8), tex('rustic_stone_wall') * 0.75 + 0.1)
+    # Rain runs start under ledges and thin out on the way down.
+    run = np.zeros((S, S), np.float32)
+    for cells, cut, k in (((64, 3), 0.58, 0.75), ((22, 2), 0.6, 0.55), ((150, 4), 0.62, 0.4)):
+        run = np.maximum(run, np.clip((noise(cells, seed + cells[0]) - cut) * 5, 0, 1) * k)
+    damp = np.clip((fbm(seed + 9, 2) - 0.42) * 3.2, 0, 1)
+    soot = (run * (0.35 + 0.65 * damp) + 0.3 * damp * np.clip(fbm(seed + 12, 9) * 1.6 - 0.5, 0, 1)).clip(0, 0.78)[..., None]
+    l.c = l.c * (1 - soot) + rgb('#4b463c') * soot
+    return weather(l, 0.5)
+
+
 def md_side(seed):
     """The unplastered flank of a newer building: brick between concrete beams and columns."""
     b = tex('red_brick', scale=2)
@@ -1221,7 +1235,7 @@ LAYERS = [
     ('PALM', lambda: flat('palm_bark', tint='#8f8372')), ('ROOF_TILE', lambda: flat('clay_roof_tiles_02', mean=0.36)), ('WHITE', lambda: paint('#efeeea')), ('PAINT', lambda: paint('#e8e6dc')),
     ('STRIPE', lambda: cloth('stripe')), ('BANDHANI', lambda: cloth('dots')),
     # Layers from HV_WIN to the first sign get a costly depth effect up close. These cover whole walls and are nearly flat, so they stay out of it.
-    ('OLD_SIDE', lambda: old_side(41)), ('MD_SIDE', lambda: md_side(42)), ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
+    ('OLD_SIDE', lambda: old_side(41)), ('MD_SIDE', lambda: md_side(42)), ('STAINED', lambda: stained(44)), ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
     ('HV_WIN', lambda: hv_win(3, 0, '#5e3222')), ('HV_WIN_SHUT', lambda: hv_win(4, 1, '#3f6f68', 0.7)), ('HV_PAIR', lambda: hv_pair(5)), ('HV_JALI', lambda: hv_jali(6)),
     ('HV_ARCADE', lambda: hv_arcade(7)), ('HV_MURAL', lambda: hv_mural(8, '93914049', (0.04, 0.10, 0.97, 0.93))), ('HV_DOOR', lambda: hv_door(9)), ('HV_BLANK', lambda: hv_blank(10)),
     ('MD_WIN', lambda: md_win(12)), ('MD_WIN_B', lambda: md_win(13, '#54706b', 0.65)), ('MD_SLIDE', lambda: md_slide(14)), ('MD_BALC', lambda: md_balc(15)), ('MD_DOOR', lambda: md_door(16)),

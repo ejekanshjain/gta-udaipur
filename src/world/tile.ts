@@ -3,6 +3,7 @@ import {
   baseColor,
   baseHeight,
   buildingHeight,
+  cenotaph,
   facadeLayer,
   hasHoarding,
   hasMast,
@@ -26,7 +27,7 @@ import {
 import { Occupancy } from './occupancy'
 import { cart, cellUv, mast, panel } from './props'
 import { hash, noise, pick, random } from './rand'
-import { Street } from './street'
+import { Street, utilities } from './street'
 
 export const TREE = {
   neem: 0,
@@ -258,6 +259,7 @@ export class Tiler {
     this.roads(m, ox, oz, 256, grid, side, 0, null)
     const g = (x: number, z: number) => sample(grid, side, (x - ox) / step, (z - oz) / step)
     for (const b of this.built.list(tx, tz)) this.simple(m, b, g, true)
+    utilities(this.w, m, g, (x, z) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256, 0)
     return {
       tx,
       tz,
@@ -318,6 +320,10 @@ export class Tiler {
     clutter: boolean
   ) {
     m.seed = b.seed & 255
+    if (b.type === BUILDING.cenotaph) {
+      cenotaph(m, b, g, 6)
+      return
+    }
     const p = b.pts
     let low = 1e9
     let cx = 0
@@ -991,6 +997,10 @@ export class Tiler {
         y,
         az + (bz - az) * t + (A[1] + (B[1] - A[1]) * t) * o
       ]
+      const flat = (t: number, o: number): Point => {
+        const q = at(t, o, 0)
+        return [q[0], q[2]]
+      }
       const y0 = this.ground.roadY(e, 0, 0, s + l * t0)
       const y1 = this.ground.roadY(e, 0, 0, s + l * t1)
       const v0 = (s + l * t0) / vlen
@@ -1020,6 +1030,14 @@ export class Tiler {
         // Leave the wall out where another road joins or runs alongside.
         if (this.meets(e, a) || this.meets(e, b) || this.meets(e, at((t0 + t1) / 2, o * w, 0)))
           continue
+        const wet = this.w.waterLevel(...flat((t0 + t1) / 2, 0))
+        if (detail > 0 && wet > -1e6 && this.w.shoreAt(...flat((t0 + t1) / 2, 0)) < 0) {
+          this.arches(m, flat, t0, t1, o, w, y0, y1, wet, this.w.edgeClass[e] === ROAD.foot)
+          const c = at(t0, o * hw, y0)
+          const d = at(t1, o * hw, y1)
+          solid?.quad(c, d, [d[0], y1 + 1, d[2]], [c[0], y0 + 1, c[2]])
+          continue
+        }
         const q: [number, number, number][] =
           o > 0
             ? [b, a, [a[0], y0 + 0.9, a[2]], [b[0], y1 + 0.9, b[2]]]
@@ -1076,21 +1094,131 @@ export class Tiler {
         solid.quad(at(t0, -hw, y0), at(t0, hw, y0), at(t1, hw, y1), at(t1, -hw, y1))
         const [x, , z] = at((t0 + t1) / 2, 0, 0)
         const wl = this.w.waterLevel(x, z)
-        if (wl > -1e6 && this.w.shoreAt(x, z) < 0 && i % 2 === 0)
-          m.box(
-            x,
-            wl - 6,
-            z,
-            hw * 0.9,
-            Math.min(y0, y1) - 0.3 - wl + 6,
-            0.7,
-            -dz,
-            dx,
-            L.ASHLAR,
-            stone
-          )
+        if (wl > -1e6 && this.w.shoreAt(x, z) < 0) {
+          // A stone pier under each joint, with a cutwater that breaks the current.
+          const [px, , pz] = at(t0, 0, 0)
+          m.box(px, wl - 6, pz, hw + 0.5, y0 - 0.4 - wl + 6, 0.55, -dz, dx, L.ASHLAR, stone)
+          m.box(px, wl - 6, pz, hw + 0.8, 6.5, 0.7, -dz, dx, L.ASHLAR, [178, 168, 148])
+        }
       }
     }
+  }
+
+  /** One bay of a lake bridge on one side: a brick arch between stone piers, with a parapet or an iron railing. */
+  private arches(
+    m: MeshBuilder,
+    flat: (t: number, o: number) => Point,
+    t0: number,
+    t1: number,
+    o: number,
+    w: number,
+    y0: number,
+    y1: number,
+    water: number,
+    foot: boolean
+  ) {
+    const brick: Rgb = [214, 142, 112]
+    const stone: Rgb = [222, 208, 182]
+    const n = 8
+    const spring = water + 0.25
+    const crown = Math.min(y0, y1) - 0.45
+    const edge = 0.1
+    const at = (t: number, y: number, out: number): [number, number, number] => {
+      const [x, z] = flat(t, o * (w + out))
+      return [x, y, z]
+    }
+    const arc = (k: number) => {
+      const u = k / n
+      const a = Math.PI * (1 - u)
+      return {
+        t: t0 + (t1 - t0) * (0.5 + (Math.cos(a) * (1 - edge * 2)) / 2),
+        y: spring + (crown - spring) * Math.sin(a)
+      }
+    }
+    const face = (p: [number, number, number][], uv: [number, number][], layer: number, c: Rgb) =>
+      m.quad(
+        o > 0 ? [p[1], p[0], p[3], p[2]] : p,
+        o > 0 ? [uv[1], uv[0], uv[3], uv[2]] : uv,
+        layer,
+        c
+      )
+    const span = Math.hypot(at(t1, 0, 0)[0] - at(t0, 0, 0)[0], at(t1, 0, 0)[2] - at(t0, 0, 0)[2])
+    const deck = (t: number) => y0 + ((y1 - y0) * (t - t0)) / (t1 - t0) - 0.05
+    const strip = (a: { t: number; y: number }, b: { t: number; y: number }) => {
+      const u = [((a.t - t0) / (t1 - t0)) * span, ((b.t - t0) / (t1 - t0)) * span]
+      face(
+        [at(a.t, a.y, 0), at(b.t, b.y, 0), at(b.t, deck(b.t), 0), at(a.t, deck(a.t), 0)],
+        [
+          [u[0] / 3, a.y / 3],
+          [u[1] / 3, b.y / 3],
+          [u[1] / 3, deck(b.t) / 3],
+          [u[0] / 3, deck(a.t) / 3]
+        ],
+        L.ASHLAR,
+        stone
+      )
+    }
+    strip({ t: t0, y: water - 2 }, { t: arc(0).t, y: water - 2 })
+    strip({ t: arc(n).t, y: water - 2 }, { t: t1, y: water - 2 })
+    for (let k = 0; k < n; k++) {
+      const a = arc(k)
+      const b = arc(k + 1)
+      strip(a, b)
+      // The brick ring stands a little proud of the stone, and the vault runs half way under the deck.
+      const lift = (q: { t: number; y: number }) => ({
+        t: t0 + (t1 - t0) * 0.5 + (q.t - (t0 + t1) / 2) * 1.09,
+        y: q.y + 0.34 * ((q.y - spring) / (crown - spring) + 0.25)
+      })
+      const c = lift(b)
+      const d = lift(a)
+      face(
+        [at(a.t, a.y, 0.05), at(b.t, b.y, 0.05), at(c.t, c.y, 0.05), at(d.t, d.y, 0.05)],
+        [
+          [0, 0],
+          [0.3, 0],
+          [0.3, 0.15],
+          [0, 0.15]
+        ],
+        L.BRICK,
+        brick
+      )
+      face(
+        [at(b.t, b.y, 0.05), at(a.t, a.y, 0.05), at(a.t, a.y, -w), at(b.t, b.y, -w)],
+        [
+          [0, 0],
+          [0.3, 0],
+          [0.3, w / 3],
+          [0, w / 3]
+        ],
+        L.BRICK,
+        [150, 100, 80]
+      )
+    }
+    if (foot) {
+      const iron: Rgb = [38, 40, 44]
+      for (const h of [0.12, 0.55, 1])
+        m.bar(at(t0, y0 + h, -0.1), at(t1, y1 + h, -0.1), 0.025, iron)
+      for (let k = 0; k <= 8; k++) {
+        const t = t0 + ((t1 - t0) * k) / 8
+        const y = deck(t) + 0.05
+        m.bar(at(t, y, -0.1), at(t, y + (k % 4 ? 1 : 1.15), -0.1), k % 4 ? 0.014 : 0.035, iron)
+      }
+      return
+    }
+    const [a, b] = [at(t0, 0, -0.17), at(t1, 0, -0.17)]
+    const l = Math.hypot(b[0] - a[0], b[2] - a[2])
+    m.box(
+      (a[0] + b[0]) / 2,
+      Math.min(y0, y1) - 0.1,
+      (a[2] + b[2]) / 2,
+      l / 2,
+      1.05 + Math.abs(y1 - y0),
+      0.17,
+      (b[0] - a[0]) / l,
+      (b[2] - a[2]) / l,
+      L.ASHLAR,
+      stone
+    )
   }
 
   /** Lamps, wires, stalls, benches, and parked-vehicle spaces along the streets of a tile. */

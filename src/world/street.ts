@@ -21,6 +21,7 @@ import {
   hoarding,
   lights,
   lotus,
+  mast,
   panel,
   pennants,
   pumps,
@@ -69,6 +70,101 @@ interface Wall {
   top: number
 }
 
+/** High-voltage pylons with their wires, and concrete water tanks on legs. detail 0 is for the middle distance. */
+export function utilities(
+  w: World,
+  m: MeshBuilder,
+  ground: (x: number, z: number) => number,
+  within: (x: number, z: number) => boolean,
+  detail: number
+) {
+  for (const line of w.h.lines)
+    for (let i = 0; i < line.length; i++) {
+      const [x, z] = line[i]
+      if (!within(x, z)) continue
+      const y = ground(x, z)
+      const h = 26
+      mast(m, x, y - 0.5, z, h, detail, true)
+      const next = line[i + 1]
+      if (!next) continue
+      const [u, v] = next
+      const l = Math.hypot(u - x, v - z) || 1
+      const [sx, sz] = [-(v - z) / l, (u - x) / l]
+      const y1 = ground(u, v)
+      for (const [o, k] of [
+        [-4, 0.72],
+        [4, 0.72],
+        [-3.2, 0.86],
+        [3.2, 0.86]
+      ])
+        wire(
+          m,
+          [x + sx * o, y + h * k - 1, z + sz * o],
+          [u + sx * o, y1 + h * k - 1, v + sz * o],
+          Math.min(9, l * 0.03),
+          undefined,
+          0.03,
+          detail ? 8 : 4
+        )
+      for (const [o, k] of [
+        [4, 0.72],
+        [3.2, 0.86]
+      ])
+        m.bar([x - sx * o, y + h * k, z - sz * o], [x + sx * o, y + h * k, z + sz * o], 0.09, STEEL)
+    }
+  for (const [x, z] of w.h.tanks) {
+    if (!within(x, z)) continue
+    const y = ground(x, z)
+    const c: Rgb = [222, 218, 206]
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      m.box(
+        x + Math.cos(a) * 3.2,
+        y - 1,
+        z + Math.sin(a) * 3.2,
+        0.28,
+        16,
+        0.28,
+        1,
+        0,
+        L.CONCRETE,
+        c,
+        1 / 3,
+        false
+      )
+    }
+    for (const h of [5, 10])
+      m.lathe(
+        x,
+        y + h,
+        z,
+        [
+          [3.4, 0],
+          [3.4, 0.35],
+          [3, 0.35]
+        ],
+        8,
+        L.CONCRETE,
+        c
+      )
+    m.lathe(
+      x,
+      y + 14.5,
+      z,
+      [
+        [2.6, 0],
+        [4.6, 1.6],
+        [4.6, 5.4],
+        [3.4, 6.6],
+        [0.001, 7]
+      ],
+      12,
+      L.PLASTER_WORN,
+      [240, 236, 226]
+    )
+  }
+}
+
 /** What a tile collects while its streets are dressed. */
 export interface Dressing {
   m: MeshBuilder
@@ -104,6 +200,9 @@ export class Street {
     for (const s of this.fuel()) if (t.within(s.x, s.z)) pumps(t.m, s, t.lamps, t.solid)
     this.shore(t, ox, oz)
     this.country(t, ox, oz)
+    utilities(w, t.m, (x, z) => this.ground.at(x, z), t.within, 1)
+    for (const [x, z] of w.h.tanks)
+      if (t.within(x, z)) t.solid.box(x, this.ground.at(x, z), z, 3, 14, 3, 1, 0)
   }
 
   /** True where a filling station stands, so trees and stalls keep off. */

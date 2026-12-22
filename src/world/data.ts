@@ -25,7 +25,8 @@ export const BUILDING = {
   village: 8,
   institution: 9,
   temple: 10,
-  mosque: 11
+  mosque: 11,
+  cenotaph: 12
 } as const
 
 /** What a building is used for, as mapped. */
@@ -114,6 +115,10 @@ interface Header {
     helipads: Point[][]
   }
   landmarks: Record<string, Point[]> & { station: Point[][] }
+  /** High-voltage lines, with a pylon at every point. */
+  lines: Point[][]
+  /** Overhead water tanks. */
+  tanks: Point[]
   walls: Point[][]
   piers: Point[][]
   sections: Record<string, [number, number]>
