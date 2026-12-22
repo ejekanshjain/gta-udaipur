@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import type { LookId } from '../../people'
+import type { LookId, Mood } from '../../people'
 import type { Vehicle, VehicleKind } from '../../vehicles'
-import { Driver } from '../driver'
+import { ROAD } from '../../world/data'
+import { Driver, roomy } from '../driver'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
 import { type Blip, type HeroId, store, type WeaponId } from '../store'
@@ -33,6 +34,9 @@ export interface MissionDef {
 type Test = () => boolean
 
 const EYES = new THREE.Vector3()
+const FACE = new THREE.Vector3()
+/** Seconds the title card covers the picture. Conversations open on a wide shot until then. */
+const TITLE = 4.2
 
 interface GoOptions {
   radius?: number
@@ -86,7 +90,9 @@ export class Script {
       const t = k.to()
       k.d.update(dt, t.x, t.z, k.speed())
     }
+    this.free(dt)
     for (const f of this.loops) f(dt)
+    if (this.ended) return
     for (let i = this.waiting.length - 1; i >= 0; i--)
       if (this.waiting[i].test()) {
         const w = this.waiting.splice(i, 1)[0]
@@ -99,6 +105,40 @@ export class Script {
     if (this.ended) return
     this.ended = e
     for (const w of this.waiting.splice(0)) w.no(e)
+  }
+
+  private jam = 0
+
+  /** Sets a mission vehicle back on the road when the player pushes the pedals and it stays wedged. */
+  private free(dt: number) {
+    const { g } = this
+    const v = g.player.vehicle
+    const car = v && v.spec.class !== 'boat' && v.spec.class !== 'air'
+    if (!car || !this.vehicles.includes(v) || !v.input.throttle || Math.abs(v.speed) > 0.6) {
+      this.jam = Math.max(0, this.jam - dt * 0.5)
+      return
+    }
+    this.jam += dt
+    if (this.jam < 6) return
+    this.jam = 0
+    const w = g.world
+    const p = v.position
+    for (let r = 5; r < 40; r += 5)
+      for (let a = 0; a < 6; a++) {
+        const [x, z] = [p.x + Math.sin(a * 1.05) * r, p.z + Math.cos(a * 1.05) * r]
+        const at = w.nearestRoad(x, z, 12, e => w.edgeClass[e] <= ROAD.service)
+        if (!at) continue
+        const spot = EYES.set(at.x, p.y, at.z)
+        if ([...g.fleet.all].some(o => o !== v && o.position.distanceTo(spot) < 5)) continue
+        const way = at.dx * Math.sin(v.heading) + at.dz * Math.cos(v.heading) >= 0 ? 1 : -1
+        v.place(at.x, g.surface(at.x, at.z, p.y) + 0.3, at.z, Math.atan2(at.dx * way, at.dz * way))
+        return
+      }
+  }
+
+  /** Ends the mission from inside a rule or a loop, where throwing would stop the game. */
+  lose(text: string) {
+    this.end(new MissionEnd(text))
   }
 
   fail(text: string): never {
@@ -126,6 +166,12 @@ export class Script {
     }
   }
 
+  /** Lets a step run on while the story continues. Await the result when the story needs it. */
+  meanwhile<T>(step: Promise<T>) {
+    step.catch(() => {})
+    return step
+  }
+
   /** Runs a function every frame until the mission ends. */
   always(f: (dt: number) => void) {
     this.loops.push(f)
@@ -135,6 +181,16 @@ export class Script {
   timer(seconds: number | null) {
     this.limit = seconds
     store.set({ timer: seconds })
+  }
+
+  /** Metres by road from the player to a place. */
+  road(x: number, z: number) {
+    const p = this.g.player.pos
+    const l = this.g.nav.line(p.x, p.z, x, z)
+    if (!l) return Math.hypot(x - p.x, z - p.z) * 1.4
+    let d = 0
+    for (let i = 2; i < l.length; i += 2) d += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1])
+    return d
   }
 
   /** Seconds left on the countdown. */
@@ -153,7 +209,7 @@ export class Script {
   private partner: Npc | null = null
 
   /** A line of dialogue, held long enough to read. Close conversations get film shots, and E skips a line. */
-  async say(who: string, text: string, speaker?: Npc | null) {
+  async say(who: string, text: string, speaker?: Npc | null, mood: Mood = 'neutral') {
     const { g } = this
     const p = g.player
     if (speaker) this.partner = speaker
@@ -166,15 +222,21 @@ export class Script {
       p.state === 'foot' &&
       other.pos.distanceTo(p.pos) < 7 &&
       !this.fighting
-    if (film && other)
-      this.frame(
-        speaker ? other.pos : p.pos,
-        speaker ? p.pos : other.pos,
-        speaker ? other.person.height : p.person.height
-      )
+    const close = () => {
+      if (other)
+        this.frame(
+          speaker ? other.pos : p.pos,
+          speaker ? p.pos : other.pos,
+          speaker ? other.person.eyeHeight : p.person.eyeHeight
+        )
+    }
+    let wide = film && this.clock < TITLE
+    if (wide && other) this.pair(p.pos, other.pos)
+    else if (film) close()
     store.set({ subtitle: { who, text }, cinema: film })
     const body = speaker?.person ?? (film ? p.person : null)
     body?.play('talk', { upper: true, loop: true })
+    body?.feel(mood)
     if (film) p.frozen = true
     const until = this.clock + 1.4 + text.length * 0.048
     const from = this.clock + 0.35
@@ -184,8 +246,12 @@ export class Script {
           // Both turn to face each other while they talk.
           other.face(p.pos.x, p.pos.z, 1 / 60)
           p.turnTo(other.pos.x, other.pos.z)
-          other.person.lookAt(EYES.copy(p.pos).setY(p.pos.y + 1.62))
-          p.person.lookAt(EYES.copy(other.pos).setY(other.pos.y + other.person.height * 0.92))
+          other.person.lookAt(EYES.copy(p.pos).setY(p.pos.y + p.person.eyeHeight))
+          p.person.lookAt(EYES.copy(other.pos).setY(other.pos.y + other.person.eyeHeight))
+          if (wide && this.clock > TITLE) {
+            wide = false
+            close()
+          }
         }
         return (
           this.clock >= until || (this.clock > from && (g.input.hit('use') || g.input.hit('jump')))
@@ -193,6 +259,7 @@ export class Script {
       })
     } finally {
       body?.stop('talk')
+      body?.feel('neutral')
       store.set({ subtitle: null })
       if (film) {
         // Hold the shot for a beat, in case another line follows.
@@ -211,23 +278,66 @@ export class Script {
     return this.people.some(n => n.alive && this.g.gang.isAwake(n))
   }
 
+  /** Whether a camera at eye has open air around it and nothing between it and a face. */
+  private clear(eye: THREE.Vector3, face: THREE.Vector3) {
+    const { g } = this
+    if (g.solidAt(eye.x, eye.z, eye.y - 1.05) || g.surface(eye.x, eye.z, eye.y) > eye.y - 0.7)
+      return false
+    if (!g.clearView(EYES.copy(eye).setY(eye.y - 1.5), FACE.copy(face).setY(face.y - 1.5)))
+      return false
+    // Bystanders and parked vehicles must not fill the picture either.
+    const l = eye.distanceTo(face)
+    const near = (p: THREE.Vector3, r: number) => {
+      const t =
+        ((p.x - eye.x) * (face.x - eye.x) + (p.z - eye.z) * (face.z - eye.z)) / Math.max(0.1, l * l)
+      if (t < -0.2 || t > 0.8) return false
+      return Math.hypot(eye.x + (face.x - eye.x) * t - p.x, eye.z + (face.z - eye.z) * t - p.z) < r
+    }
+    for (const n of g.crowd.all) if (n !== this.partner && near(n.pos, 0.45)) return false
+    for (const v of g.fleet.all) if (near(v.position, v.spec.size.z / 2)) return false
+    return true
+  }
+
   /** Frames one person over the other's shoulder, on whichever side has room. */
-  private frame(who: THREE.Vector3, from: THREE.Vector3, height: number) {
+  private frame(who: THREE.Vector3, from: THREE.Vector3, eyes: number) {
     const dx = from.x - who.x
     const dz = from.z - who.z
     const l = Math.hypot(dx, dz) || 1
-    const look = new THREE.Vector3(who.x, who.y + height * 0.9, who.z)
-    let eye = new THREE.Vector3()
-    for (const side of [0.62, -0.62, 1.1, -1.1]) {
-      const reach = Math.min(1.75, l * 0.85)
-      eye = new THREE.Vector3(
+    const look = new THREE.Vector3(who.x, who.y + eyes - 0.04, who.z)
+    const reach = Math.min(1.75, l * 0.85)
+    let first: THREE.Vector3 | null = null
+    for (const side of [0.62, -0.62, 1.1, -1.1, 1.7, -1.7]) {
+      const eye = new THREE.Vector3(
         who.x + (dx / l) * reach - (dz / l) * side,
-        who.y + height * 0.93,
+        who.y + eyes + 0.02,
         who.z + (dz / l) * reach + (dx / l) * side
       )
-      if (!this.g.solidAt(eye.x, eye.z, eye.y - 1.05)) break
+      first ??= eye
+      if (!this.clear(eye, look)) continue
+      first = eye
+      break
     }
-    this.g.camera.shot = { eye, look, fov: 34 }
+    if (first) this.g.camera.shot = { eye: first, look, fov: 34 }
+  }
+
+  /** A wide shot of two people from the side, which leaves the sky free for the title card. */
+  private pair(a: THREE.Vector3, b: THREE.Vector3) {
+    const dx = b.x - a.x
+    const dz = b.z - a.z
+    const l = Math.hypot(dx, dz) || 1
+    const look = new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.5, (a.z + b.z) / 2)
+    for (const far of [4.4, -4.4, 3.2, -3.2]) {
+      // Stand a little off the square, so neither face is a flat profile.
+      const eye = new THREE.Vector3(
+        look.x - (dz / l) * far + (dx / l) * 0.9,
+        look.y + 0.1,
+        look.z + (dx / l) * far + (dz / l) * 0.9
+      )
+      if (!this.clear(eye, look)) continue
+      this.g.camera.shot = { eye, look, fov: 40 }
+      return
+    }
+    this.frame(b, a, 1.62)
   }
 
   /** Sends the player to a place, with a beacon and a route on the map. */
@@ -237,14 +347,33 @@ export class Script {
     if (o.text) this.objective(o.text)
     const beacon = g.markers.beacon(x, z, r)
     g.setGoal({ x, z, label: o.label ?? 'Objective', kind: o.kind ?? 'objective' })
+    const far = Math.hypot(g.player.pos.x - x, g.player.pos.z - z)
+    let out: (() => void) | null = null
+    let warned = false
     try {
       await this.until(() => {
         const p = g.player
+        const v = o.vehicle
+        if (v && (p.vehicle === v) === !!out && p.state !== 'boarding') {
+          // On foot without the vehicle, the way back to it comes first.
+          out?.()
+          out = out ? null : this.track(v, 'objective', v.spec.name)
+          this.objective(out ? `Get back in the ${v.spec.name}` : (o.text ?? ''))
+        }
+        if (v && out && v.position.distanceTo(p.pos) > 160)
+          this.lose(`You left the ${v.spec.name} behind.`)
+        const d = Math.hypot(p.pos.x - x, p.pos.z - z)
+        if (d > far * 1.4 + 700) {
+          if (!warned) g.notify('Wrong Way', 'Turn back, or the mission fails.', 'bad')
+          warned = true
+          if (d > far * 1.4 + 1200) this.lose('You went too far away.')
+        } else warned = false
         if (Math.hypot(p.pos.x - x, p.pos.z - z) > r + (p.inVehicle ? 1.5 : 0)) return false
         if (o.vehicle && p.vehicle !== o.vehicle) return false
         return !o.stop || (p.inVehicle ? Math.abs(p.vehicle?.speed ?? 0) < 1.5 : true)
       })
     } finally {
+      ;(out as (() => void) | null)?.()
       beacon()
       g.setGoal(null)
     }
@@ -256,7 +385,11 @@ export class Script {
     this.objective(text)
     const stop = this.track(v, 'objective', v.spec.name)
     try {
-      await this.until(() => this.g.player.vehicle === v && this.g.player.inVehicle)
+      await this.until(() => {
+        const p = this.g.player
+        if (v.position.distanceTo(p.pos) > 400) this.lose(`You left the ${v.spec.name} behind.`)
+        return p.vehicle === v && p.inVehicle
+      })
     } finally {
       stop()
     }
@@ -292,8 +425,46 @@ export class Script {
     return v
   }
 
-  actor(look: LookId, x: number, z: number, heading: number) {
+  /** The kerb nearest a point, with a heading that faces the street. Skips walls and water. */
+  kerb(x: number, z: number) {
+    const { g } = this
+    const w = g.world
+    const r = w.nearestRoad(x, z, 60, e => w.edgeClass[e] <= ROAD.service)
+    if (r)
+      for (const extra of [0.9, 1.6, 0.2, -0.5])
+        for (const side of [1, -1]) {
+          const off = (w.edgeWidth[r.edge] / 2 + extra) * side
+          const [kx, kz] = [r.x + r.dz * off, r.z - r.dx * off]
+          if (
+            !g.occupancy.blocked(kx, kz) &&
+            !g.solidAt(kx, kz, g.surface(kx, kz)) &&
+            w.shoreAt(kx, kz) > 1
+          )
+            return { x: kx, z: kz, heading: Math.atan2(-r.dz * side, r.dx * side) }
+        }
+    return { x, z, heading: 0 }
+  }
+
+  /** A stretch of road behind a vehicle and out of view, facing the way it went. */
+  behind(v: Vehicle, metres: number) {
+    const w = this.g.world
+    const [s, c] = [Math.sin(v.heading), Math.cos(v.heading)]
+    let best = { x: v.position.x - s * metres, z: v.position.z - c * metres, heading: v.heading }
+    for (const k of [1, 1.3, 1.7, 0.8]) {
+      const [x, z] = [v.position.x - s * metres * k, v.position.z - c * metres * k]
+      const r = w.nearestRoad(x, z, 60, e => roomy(w, e))
+      if (!r) continue
+      const way = r.dx * s + r.dz * c > 0 ? 1 : -1
+      best = { x: r.x, z: r.z, heading: Math.atan2(r.dx * way, r.dz * way) }
+      if (r.d < 25) break
+    }
+    return best
+  }
+
+  /** from is a height just above the floor to stand on, for places with more than one. */
+  actor(look: LookId, x: number, z: number, heading: number, from?: number) {
     const n = this.g.crowd.spawnNpc(look, x, z, heading)
+    if (from !== undefined) n.pos.y = this.g.surface(x, z, from)
     n.keep = true
     n.mood = 'scripted'
     n.team = 'friend'
@@ -308,9 +479,10 @@ export class Script {
     z: number,
     heading: number,
     weapon: WeaponId = 'fists',
-    health = 70
+    health = 70,
+    from?: number
   ) {
-    const n = this.actor(look, x, z, heading)
+    const n = this.actor(look, x, z, heading, from)
     n.team = 'gang'
     n.health = health
     n.armed = weapon !== 'fists' && weapon !== 'lathi'
@@ -356,6 +528,33 @@ export class Script {
     return d
   }
 
+  /** Takes the driver out of a vehicle and parks it. */
+  halt(v: Vehicle) {
+    const i = this.drivers.findIndex(k => k.d.v === v)
+    if (i >= 0) this.drivers.splice(i, 1)
+    v.input.throttle = 0
+    v.input.steer = 0
+    v.input.handbrake = true
+    if (!v.wrecked && v !== this.g.player.vehicle) v.mode = 'rest'
+  }
+
+  /** A gunman who shoots at the player from a moving vehicle. */
+  gunner(look: LookId, v: Vehicle, seat: number, skill = 0.12) {
+    const { g } = this
+    const n = this.actor(look, v.position.x, v.position.z, 0)
+    n.team = 'gang'
+    g.combat.arm(n.person, `gang${n.person.seed}`, 'pistol')
+    this.seat(n, v, seat)
+    let next = this.clock + 5
+    this.always(() => {
+      if (this.clock < next || v.wrecked || !n.alive || g.player.state === 'dead') return
+      next = this.clock + 2.2 + Math.random() * 2.4
+      const at = g.player.pos
+      if (v.position.distanceTo(at) < 38 && g.clearView(v.position, at)) g.combat.npcShoot(n, skill)
+    })
+    return n
+  }
+
   /** Seats someone in a vehicle for the rest of the mission. */
   seat(n: Npc, v: Vehicle, seat: number) {
     this.g.seats.set(n, { v, seat })
@@ -397,8 +596,7 @@ export class Script {
       }
     }
     for (const v of this.vehicles) {
-      v.input.throttle = 0
-      v.input.handbrake = true
+      this.halt(v)
       this.g.traffic.loose.add(v)
     }
     for (const o of this.props) this.g.view.scene.remove(o)
