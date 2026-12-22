@@ -16,8 +16,8 @@ const NONE: Input = {
   yaw: 0,
   boost: false
 }
-/** Wing area that gives a take-off speed near 95 km/h, and the angle where the wing lets go. */
-const WING = 19
+/** Wing area that gives a take-off speed near 85 km/h, and the angle where the wing lets go. */
+const WING = 25
 const STALL = 0.27
 
 /** A light aeroplane. Throttle keys move the power lever, pitch above 0 lifts the nose, and roll above 0 banks right. */

@@ -118,7 +118,7 @@ float dust = vPaint.a * clamp(low * low * 1.5 + 0.1 + (grime - 0.5) * (0.25 + lo
 dust *= (code >= 2 && code <= 8 ? 0.4 : 1.0) * (vSurf.w > 0.5 ? 0.42 : 1.0);
 base = mix(base, vec3(0.30, 0.215, 0.135) * (0.75 + 0.5 * grime), dust * 0.62);
 // Crashes scrape paint to metal, and fire blackens everything.
-float scrape = vLocal.w < 0.01 ? 0.0 : clamp(vLocal.w * 1.3 * smoothstep(0.35, 0.75, vnoise(vLocal.xyz * vec3(7.0, 26.0, 7.0)) + vLocal.w * 0.25), 0.0, 1.0) * paint;
+float scrape = vLocal.w < 0.01 ? 0.0 : clamp(smoothstep(0.22, 0.8, vLocal.w) * 1.2 * smoothstep(0.35, 0.75, vnoise(vLocal.xyz * vec3(7.0, 26.0, 7.0)) + vLocal.w * 0.25), 0.0, 1.0) * paint;
 base = mix(base, vec3(0.32, 0.31, 0.3), scrape * 0.8);
 float soot = clamp(vMood.y * (0.55 + grime * 0.8), 0.0, 1.0);
 base = mix(base, vec3(0.012, 0.011, 0.01), soot);

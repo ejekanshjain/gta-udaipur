@@ -67,7 +67,7 @@ export class Lamps {
           gl_Position = projectionMatrix * c;
         }`,
         `varying vec2 vUv; varying vec4 vTone;
-        void main() { float r = length(vUv); if (r > 1.0) discard; float a = pow(1.0 - r, 3.0) + 0.6 * pow(1.0 - r, 12.0); gl_FragColor = vec4(vTone.rgb * a * vTone.a, 1.0); }`
+        void main() { float r = length(vUv); if (r > 1.0) discard; float a = 0.55 * pow(1.0 - r, 3.0) + 1.5 * pow(1.0 - r, 14.0); gl_FragColor = vec4(vTone.rgb * a * vTone.a, 1.0); }`
       )
     )
     const pool = new THREE.Mesh(

@@ -255,7 +255,8 @@ def main():
     for j, w, h in boxes:
         x, y0, _, _ = place[j['key']]
         if j['key'] in signs:
-            a = np.asarray(signs[j['key']].resize((w, h), Image.LANCZOS), np.float32) / 255
+            # Printed signs reflect less than pure white, or they wash out in the sun.
+            a = np.asarray(signs[j['key']].resize((w, h), Image.LANCZOS), np.float32) / 255 * 0.87
             paste(color, np.dstack([a, np.zeros((h, w), np.float32)]), x, y0, PAD)
             continue
         rx, ry = j['repeat']

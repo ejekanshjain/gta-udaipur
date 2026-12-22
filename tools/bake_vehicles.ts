@@ -749,7 +749,10 @@ async function bake(name: string, list = false): Promise<Baked> {
       const place = new Map<number, string>()
       const spot = (i: number) => {
         let k = place.get(i)
-        if (!k) place.set(i, (k = where(i)))
+        if (!k) {
+          k = where(i)
+          place.set(i, k)
+        }
         return k
       }
       const key = (a: number, b: number) => {

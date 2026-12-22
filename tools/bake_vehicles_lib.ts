@@ -1,5 +1,8 @@
 /** Geometry helpers for tools/bake_vehicles.ts: GLB reading, a triangle soup with tags, and a ray tree. */
 
+// biome-ignore lint/suspicious/noExplicitAny: glTF files are loosely shaped, and the checksum pins what we read.
+type Json = any
+
 export interface Material {
   name: string
   color: [number, number, number, number]
@@ -89,7 +92,7 @@ export function readGlb(bytes: Uint8Array): Soup {
     return out
   }
   const image = (t?: { index: number }) => (t ? (j.textures[t.index].source ?? -1) : -1)
-  const materials: Material[] = (j.materials ?? []).map((m: any) => {
+  const materials: Material[] = (j.materials ?? []).map((m: Json) => {
     const p = m.pbrMetallicRoughness ?? {}
     const s = m.extensions?.KHR_materials_pbrSpecularGlossiness
     return {
@@ -120,7 +123,7 @@ export function readGlb(bytes: Uint8Array): Soup {
       gloss: false,
       blend: false
     })
-  const images: Image[] = (j.images ?? []).map((im: any) => {
+  const images: Image[] = (j.images ?? []).map((im: Json) => {
     const v = view(im.bufferView)
     return { bytes: bin.subarray(v.at, v.at + v.len), mime: im.mimeType }
   })
@@ -135,7 +138,7 @@ export function readGlb(bytes: Uint8Array): Soup {
         for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]
     return o
   }
-  const local = (n: any) => {
+  const local = (n: Json) => {
     if (n.matrix) return n.matrix
     const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1]
     const [sx, sy, sz] = n.scale ?? [1, 1, 1]

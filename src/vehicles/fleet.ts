@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { GROUP } from '../game/physics'
+import { shared } from '../render/shared'
 import { hash } from '../world/rand'
 import { Copter, Plane } from './air'
 import type { Env } from './body'
@@ -482,8 +483,8 @@ export class Fleet {
       const look = i < 2 ? facing : -facing
       if (look < 0.02) continue
       W.copy(at).applyQuaternion(v.quaternion).add(v.position)
-      if (i < 2) lamps.flare(W, size * 1.6, 1, 0.86, 0.62, on * look ** 1.5 * dark * 3.4)
-      else lamps.flare(W, size, 1, 0.05, 0.02, look * dark * (brake * 1.9 + on * 0.5))
+      if (i < 2) lamps.flare(W, size * 1.6, 1, 0.86, 0.62, on * look ** 1.5 * dark * 0.62)
+      else lamps.flare(W, size, 1, 0.05, 0.02, look * dark * (brake * 0.5 + on * 0.13))
     }
     if (on && night > 0.05 && far > 1 && far < 25600) {
       const front = (model.lamps[0] ?? model.lamps[1])?.z ?? v.spec.size.z / 2
@@ -493,23 +494,24 @@ export class Fleet {
         F,
         U,
         v.spec.class === 'bike' ? 8 : 12,
-        night * 0.34 * (v.broken[0] && v.broken[1] ? 0 : 1)
+        night * 0.1 * (v.broken[0] && v.broken[1] ? 0 : 1)
       )
     }
     if (v.siren && !v.wrecked) {
-      const phase = (time * 2.6) % 1 < 0.5
+      // The same clock and halves as the lamps in material.ts.
+      const phase = (shared.uTime.value * 2.6) % 1 >= 0.5
       const [x, y, z] =
         v.kind === 'ambulance'
           ? [0.3, 2, 0.75]
           : v.kind === 'policeBoat'
             ? [0.32, 2.7, 0.55]
             : [0.34, 1.83, 0.35]
-      W.set(phase ? -x : x, y, z)
+      W.set(phase ? x : -x, y, z)
         .applyQuaternion(v.quaternion)
         .add(v.position)
       phase
-        ? lamps.flare(W, 1.1, 1, 0.06, 0.03, 0.5 + night * 2)
-        : lamps.flare(W, 1.1, 0.06, 0.16, 1, 0.5 + night * 2.4)
+        ? lamps.flare(W, 1.1, 1, 0.06, 0.03, 0.16 + night * 0.3)
+        : lamps.flare(W, 1.1, 0.06, 0.16, 1, 0.16 + night * 0.36)
     }
   }
 
@@ -677,7 +679,7 @@ export class Fleet {
       v.position.y + (v.kind === 'tourBoat' ? 0.02 : v.kind === 'speedBoat' ? 0.42 : 0.62)
     F.set(0, 0, 1).applyQuaternion(v.quaternion)
     L.set(1, 0, 0).applyQuaternion(v.quaternion)
-    const rate = dt * Math.min(70, s * 7)
+    const rate = dt * Math.min(110, s * 11)
     for (let i = Math.floor(rate + Math.random()); i > 0; i--) {
       const side = Math.random() < 0.5 ? 1 : -1
       const stern = Math.random() < 0.5
@@ -691,7 +693,7 @@ export class Fleet {
         V.x,
         y,
         V.z,
-        0.3 + s * 0.028,
+        0.14 + s * 0.013,
         L.x * side * out - F.x * (stern ? 1 : 0) + v.frame.v.x * 0.3,
         0.5 + s * 0.13,
         L.z * side * out - F.z * (stern ? 1 : 0) + v.frame.v.z * 0.3,

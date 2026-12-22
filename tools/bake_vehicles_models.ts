@@ -557,7 +557,9 @@ export const MODELS: Record<string, Model> = {
     ],
     build: b => {
       steering(b, -0.36, 1.0, 0.52, 0.2, 1.05)
-      b.box(-0.68, 0.86, 0.62, 0.68, 1.06, 0.9, LOOK.vinyl, 0.05)
+      b.box(-0.68, 0.84, 0.62, 0.68, 1.075, 0.9, LOOK.vinyl, 0.05)
+      // Closes the gap to the engine bay.
+      b.box(-0.7, 0.4, 0.88, 0.7, 1.06, 1.08, LOOK.dark, 0.03)
       b.box(-0.62, 0.52, -0.05, 0.62, 0.72, 0.46, LOOK.vinyl, 0.06)
       b.box(-0.62, 0.66, -0.22, 0.62, 1.16, -0.04, LOOK.vinyl, 0.06)
       b.box(-0.62, 0.52, -0.95, 0.62, 0.74, -0.42, LOOK.vinyl, 0.06)
@@ -921,12 +923,8 @@ export const MODELS: Record<string, Model> = {
     rules: [
       { match: /\|Glass\|/, look: LOOK.glass },
       // Maker's marks sit on their own patches.
-      ...patches(
-        [0.03, 0.02, 0.17, 0.11],
-        [0.09, 0.14, 0.24, 0.22],
-        [0.39, 0.24, 0.66, 0.35],
-        [0.35, 0.36, 0.72, 0.48]
-      ),
+      ...patches([0.03, 0.02, 0.17, 0.11], [0.09, 0.14, 0.24, 0.22], [0.39, 0.24, 0.66, 0.35]),
+      { uv: [0.34, 0.35, 0.73, 0.49], count: [1, 400], drop: true },
       { match: /Yamaha_Base/, count: [1500, 99999], size: 0.35, drop: true }
     ],
     tris: [22000, 4200, 520],
@@ -1076,6 +1074,7 @@ export const MODELS: Record<string, Model> = {
     without: /node_[1-5]_/,
     rules: [],
     tris: [16000, 5000, 900],
+    images: [{ match: /./, ops: [{ op: 'light', val: 0.6 }] }],
     texture: 1024,
     reach: 2.5
   },

@@ -95,6 +95,18 @@ export class Wheels implements Drive {
       at: { x: 0, y: 0, z: 0 },
       loose: 0
     }))
+    // Source models are a little lopsided. Matching each axle's two sides stops them pulling off the road.
+    for (const w of this.wheels) {
+      const axle = this.wheels.filter(o => Math.abs(o.z - w.z) < 0.25)
+      const wide = axle.reduce((sum, o) => sum + Math.abs(o.x), 0) / axle.length
+      const round = axle.reduce((sum, o) => sum + o.r, 0) / axle.length
+      const at = axle.reduce((sum, o) => sum + o.z, 0) / axle.length
+      for (const o of axle) {
+        o.x = Math.sign(o.x) * wide
+        o.r = round
+        o.z = at
+      }
+    }
     // The centre of mass sits over the body's origin, so nearer axles carry more.
     const f = this.wheels.filter(w => w.front)
     const r = this.wheels.filter(w => !w.front)

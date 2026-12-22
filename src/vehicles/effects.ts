@@ -85,16 +85,16 @@ const LOOKS = {
     rise: 2.4,
     life: 0.55
   },
-  blast: { color: [1, 0.42, 0.1], glow: 1, alpha: 0.95, grow: 5, drag: 3.4, rise: 2, life: 0.7 },
+  blast: { color: [1, 0.42, 0.1], glow: 1, alpha: 0.95, grow: 3.2, drag: 3.4, rise: 2, life: 0.7 },
   spark: { color: [1, 0.6, 0.2], glow: 2, alpha: 1, grow: 0, drag: 0.3, rise: -9, life: 0.5 },
   spray: {
     color: [0.86, 0.91, 0.93],
     glow: 0,
-    alpha: 0.42,
-    grow: 1.4,
+    alpha: 0.5,
+    grow: 1.1,
     drag: 1.1,
-    rise: -4.2,
-    life: 0.9
+    rise: -6.5,
+    life: 0.75
   },
   steam: {
     color: [0.85, 0.86, 0.87],
@@ -175,7 +175,7 @@ export class Effects {
             float a = vTone.a * body * vFade;
             if (a < 0.004) discard;
             vec3 lit = vTone.rgb * (uHaze * 0.8 + uSunColor * 0.13 * (1.0 - vUv.y * -0.8));
-            vec3 hot = vTone.rgb * mix(5.0, 9.0, uNight) * (0.5 + n);
+            vec3 hot = vTone.rgb * mix(1.9, 2.6, uNight) * (0.5 + n);
             float glow = min(vExtra.x, 1.0);
             gl_FragColor = vec4(mix(lit, hot, glow) * a, a * (1.0 - glow * 0.85));
           }`
@@ -263,7 +263,7 @@ export class Effects {
   }
 
   explode(x: number, y: number, z: number, size: number) {
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 20; i++) {
       const a = this.random() * 6.28
       const s = (2 + this.random() * 7) * size
       this.puff(
@@ -271,7 +271,7 @@ export class Effects {
         x,
         y + 0.6,
         z,
-        1.6 * size,
+        0.95 * size,
         Math.cos(a) * s,
         1 + this.random() * 5 * size,
         Math.sin(a) * s,
