@@ -46,6 +46,7 @@ export function fares(g: Game, v: Vehicle): MissionDef {
     after: [],
     run: async m => {
       let streak = 0
+      m.tough(v)
       m.failIf(() => v.wrecked, 'Your vehicle was destroyed.')
       m.failIf(() => g.police.stars > 1, 'No one rides with a wanted driver.')
       m.failIf(() => !g.player.inVehicle, '')

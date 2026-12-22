@@ -447,6 +447,13 @@ export class Driver {
   /** Follows the road like a car on rails, turning no tighter than it could. */
   private glide(dt: number, want: number, a: number, reach: number) {
     const { v, rail: r } = this
+    // Nothing stops a vehicle on rails, so what it brushes against must not burn and blow up behind it.
+    for (const o of this.g.fleet.all)
+      if (o.health < 0.4 && o !== this.g.player.vehicle && !o.wrecked) {
+        if (Math.hypot(o.position.x - r.x, o.position.z - r.z) > 9) continue
+        o.health = 0.4
+        o.burning = false
+      }
     const pull = v.spec.class === 'heavy' ? 1.6 : 3.4
     v.braking = want < r.speed - 0.6
     r.speed = Math.max(0, r.speed + clamp(want - r.speed, -7 * dt, pull * dt))

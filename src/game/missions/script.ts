@@ -132,8 +132,11 @@ export class Script {
         const [x, z] = [p.x + Math.sin(a * 1.05) * r, p.z + Math.cos(a * 1.05) * r]
         const at = w.nearestRoad(x, z, 12, e => w.edgeClass[e] <= ROAD.service)
         if (!at) continue
+        // Two vehicles that overlap lock each other in place, so leave room for the longest bus.
         const spot = EYES.set(at.x, p.y, at.z)
-        if ([...g.fleet.all].some(o => o !== v && o.position.distanceTo(spot) < 5)) continue
+        const room = (o: Vehicle) =>
+          o === v || o.position.distanceTo(spot) > (o.spec.size.z + v.spec.size.z) / 2 + 0.6
+        if (p.distanceTo(spot) < 3 || ![...g.fleet.all].every(room)) continue
         const way = at.dx * Math.sin(v.heading) + at.dz * Math.cos(v.heading) >= 0 ? 1 : -1
         v.place(at.x, g.surface(at.x, at.z, p.y) + 0.3, at.z, Math.atan2(at.dx * way, at.dz * way))
         return
