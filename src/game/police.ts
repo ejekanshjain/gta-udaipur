@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../vehicles'
-import { ROAD } from '../world/data'
-import { Driver } from './driver'
+import { Driver, roomy } from './driver'
 import type { Game } from './game'
 import type { Npc } from './npc'
 import { store } from './store'
@@ -105,7 +104,7 @@ export class Police {
         player.pos.x + Math.cos(a) * r,
         player.pos.z + Math.sin(a) * r,
         60,
-        e => w.edgeClass[e] <= ROAD.street && w.edgeWidth[e] > 4.4
+        e => roomy(w, e)
       )
       if (!hit || Math.hypot(hit.x - player.pos.x, hit.z - player.pos.z) < 75) continue
       P.set(hit.x, this.g.ground.at(hit.x, hit.z), hit.z)
@@ -123,6 +122,7 @@ export class Police {
       v.lights = this.g.night > 0.3
       const d = new Driver(this.g, v)
       d.nerve = 0.62 + this.stars * 0.07
+      d.pace = 1.4 + this.stars * 0.2
       this.units.push({ driver: d, crew: this.stars >= 3 ? 3 : 2, out: [], leaveAt: 0 })
       return
     }
@@ -221,8 +221,7 @@ export class Police {
     const { player } = this.g
     const v = u.driver.v
     if (u.crew === 0) {
-      v.input.throttle = 0
-      v.input.handbrake = true
+      if (v !== player.vehicle && !v.wrecked) v.mode = 'rest'
       return
     }
     const d = v.position.distanceTo(goal)
@@ -276,8 +275,7 @@ export class Police {
     this.g.sound.siren(false, null)
     for (const u of this.units) {
       u.driver.v.siren = false
-      u.driver.v.input.throttle = 0
-      u.driver.v.input.handbrake = true
+      if (!u.driver.v.wrecked) u.driver.v.mode = 'rest'
       u.leaveAt = this.g.time
     }
     for (const n of this.foot) {
