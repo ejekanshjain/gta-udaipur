@@ -325,6 +325,8 @@ export class Crowd {
         this.forget(n)
         continue
       }
+      // Riders move with their vehicle, which must not run them over.
+      if (this.g.seats.has(n)) continue
       const d = n.pos.distanceTo(player.pos)
       if (
         !n.keep &&
