@@ -547,7 +547,8 @@ export class Vehicle {
       const tough = this.spec.class === 'heavy' ? 60 : this.spec.class === 'bike' ? 34 : 38
       this.hurt(((hit - 2.6) / tough) ** 1.15)
     }
-    if (this.sim instanceof Bike && hit > 5.2 && !this.sim.fallen) {
+    // A hit this hard also throws the rider, so nobody is left sitting on a bike that lies on its side.
+    if (this.sim instanceof Bike && hit > 6.5 && !this.sim.fallen) {
       this.sim.fallen = true
       this.frame.spin(0, 0, V.x > 0 ? 3.4 : -3.4)
     }
