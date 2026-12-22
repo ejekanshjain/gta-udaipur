@@ -67,6 +67,11 @@ export class GameCamera {
     this.shake = Math.min(1.4, this.shake + v)
   }
 
+  /** Steps between the close, normal, and far views. */
+  cycle() {
+    this.zoom = this.zoom < 0.85 ? 1 : this.zoom < 1.3 ? 1.6 : 0.65
+  }
+
   snap(t: CameraTarget) {
     this.at.set(t.x, t.y, t.z)
     if (t.heading !== null) this.yaw = t.heading

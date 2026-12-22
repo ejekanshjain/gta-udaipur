@@ -1,13 +1,13 @@
 /** The title screen. The live city shows behind it, so the menu keeps to the left edge. */
 import { useState } from 'react'
 import { store, useGame } from '../game/store'
+import CREDITS from './credits.json'
 import { Cap } from './Keys'
 import { Logo } from './Logo'
 import { sound, useMenu } from './nav'
 import { BigButton, Controls } from './Pause'
 import { Settings } from './Settings'
 import { Frieze } from './Skyline'
-import { CREDITS } from './text'
 
 type Page = 'Settings' | 'Controls' | 'Credits' | 'New Game'
 
@@ -20,7 +20,7 @@ function Credits() {
       </p>
       <dl className="grid grid-cols-2 gap-x-[4rem] max-[950px]:grid-cols-1">
         {CREDITS.map(c => (
-          <div key={c.name} className="border-nila border-b-2 py-2.5">
+          <div key={c.name + c.work} className="border-nila border-b-2 py-2.5">
             <dt className="text-[1.35rem]">{c.name}</dt>
             <dd className="text-dhool flex justify-between gap-4 text-[1.1rem] font-medium">
               <span>{c.work}</span>

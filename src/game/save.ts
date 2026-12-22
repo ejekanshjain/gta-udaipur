@@ -2,6 +2,7 @@ import { defaults, type HeroId, type Settings, type WeaponId } from './store'
 
 const KEY = 'gta-udaipur-save'
 const PREFS = 'gta-udaipur-settings'
+const HINTS = 'gta-udaipur-hints'
 
 export interface Save {
   version: 1
@@ -75,5 +76,9 @@ export function loadSettings(): Settings {
   if (!['low', 'medium', 'high'].includes(out.quality)) out.quality = defaults.quality
   return out
 }
+
+/** Control hints this player has already seen. */
+export const loadHints = () => texts(read(HINTS))
+export const storeHints = (ids: string[]) => write(HINTS, ids)
 
 export const storeSettings = (s: Settings) => write(PREFS, s)

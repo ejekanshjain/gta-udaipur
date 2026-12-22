@@ -184,12 +184,12 @@ export function MissionTitle() {
   return (
     <div
       key={shown}
-      className="timed pointer-events-none absolute inset-x-0 top-[24%] flex flex-col items-center"
+      className="timed pointer-events-none absolute right-[4rem] bottom-[24%] flex flex-col items-end"
       style={
         { animation: 'linger 4.6s both', '--stay': '4.6s', '--from': '0' } as React.CSSProperties
       }
     >
-      <div className="inked font-sign text-haldi -rotate-2 animate-[stamp_.36s_.1s_both] text-center text-[5.6rem] leading-none text-balance">
+      <div className="inked font-sign text-haldi max-w-[46rem] -rotate-2 animate-[stamp_.36s_.1s_both] text-right text-[4.6rem] leading-none text-balance">
         {shown}
       </div>
       <div className="leheriya mt-3 h-[1rem] w-[34rem] -rotate-2 animate-[unroll_.5s_.35s_both] shadow-[0_0_0_0.25rem_var(--color-raat)]" />

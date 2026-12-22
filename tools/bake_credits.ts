@@ -1,0 +1,37 @@
+/**
+ * Copies every credit from assets-src/README.md into the game's Credits page.
+ *
+ * Usage: bun tools/bake_credits.ts
+ * Run it after you add a third-party asset to the README tables.
+ */
+const text = await Bun.file('assets-src/README.md').text()
+const plain = (s: string) =>
+  s
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`/g, '')
+    .trim()
+
+const rows = [
+  ['OpenStreetMap contributors', 'Roads, lakes, places, and buildings', 'ODbL'],
+  ['Microsoft Global ML Building Footprints', 'Building outlines', 'ODbL'],
+  ['AWS Terrain Tiles, SRTM', 'Hills and elevation', 'Public domain'],
+  ['Poly Haven', 'Ground, walls, trees, and skies', 'CC0'],
+  ['Microsoft Rocketbox', 'Character models and motion', 'MIT'],
+  ['Quaternius', 'Combat, driving, and swimming motion', 'CC0'],
+  ['Freesound, Versilian Studios, and Karoryfer Samples', 'Instruments and recordings', 'CC0'],
+  ['Ek Type', 'Anek Devanagari typeface', 'SIL OFL'],
+  ['Jonny Pinhorn', 'Shrikhand typeface', 'SIL OFL'],
+  ['Indian Type Foundry', 'Rozha One typeface', 'SIL OFL']
+]
+// Asset tables end with the author and the licence. The work is the linked column before them.
+for (const line of text.split('\n')) {
+  const cells = line.split('|').slice(1, -1).map(plain)
+  if (cells.length < 4 || !/^(CC|Public|MIT)/.test(cells[cells.length - 1])) continue
+  const [work, name, licence] = cells.slice(-3)
+  rows.push([name, work, licence])
+}
+const credits = rows.map(([name, work, licence]) => ({ name, work, licence }))
+await Bun.write('src/ui/credits.json', `${JSON.stringify(credits, null, 2)}\n`)
+console.log(`Wrote ${credits.length} credits.`)
+
+export {}

@@ -252,11 +252,14 @@ export function Controls() {
                 ))}
               </span>
               <span className="w-[7.5rem] text-right">
-                {pad.split(' ').map(k => (
-                  <kbd key={k} className="cap">
-                    {k}
-                  </kbd>
-                ))}
+                {pad
+                  .split(' ')
+                  .filter(Boolean)
+                  .map(k => (
+                    <kbd key={k} className="cap">
+                      {k}
+                    </kbd>
+                  ))}
               </span>
             </div>
           ))}

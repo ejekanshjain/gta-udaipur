@@ -60,7 +60,7 @@ The reference machine has Intel UHD 730 graphics. Aim for 40 fps or more at 1600
 
 - Story characters, shops, and companies are fictional. Use real place names, never real people or brands.
 - Temples, mosques, and shrines are peaceful places. No missions put combat inside them.
-- Third-party assets must be CC0, MIT, or CC BY / CC BY-SA with credit in `assets-src/README.md`.
+- Third-party assets must be CC0, MIT, or CC BY / CC BY-SA with credit in `assets-src/README.md`. Then run `bun tools/bake_credits.ts` to update the Credits page.
 
 ## Code Style
 

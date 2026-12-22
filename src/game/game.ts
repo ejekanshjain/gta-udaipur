@@ -17,6 +17,7 @@ import { Combat } from './combat'
 import { Crowd } from './crowd'
 import { Fauna } from './fauna'
 import { Gang } from './gang'
+import { Hints } from './hints'
 import { Input } from './input'
 import { Markers } from './markers'
 import { Missions } from './missions'
@@ -66,6 +67,7 @@ export class Game {
   readonly fauna: Fauna
   readonly ambience: Ambience
   readonly weather: Weather
+  private readonly hints: Hints
   private readonly cables: Ropeway
   settings: Settings
   /** Seconds of play, which stop while paused. */
@@ -125,6 +127,7 @@ export class Game {
     this.fauna = new Fauna(this)
     this.ambience = new Ambience(this)
     this.weather = new Weather(this)
+    this.hints = new Hints(this)
     this.cables = new Ropeway(this)
     const at = save ?? { ...START, hero: 'veer' as HeroId }
     this.player = new Player(this, at.hero, at.x, at.z, at.heading)
@@ -766,6 +769,7 @@ export class Game {
     if (input.hit('pause')) this.pause('pause')
     else if (input.hit('map')) this.pause('map')
     else if (input.hit('phone')) this.pause('phone')
+    if (input.hit('camera')) this.camera.cycle()
     const wheel = input.held('wheel')
     if (wheel !== store.state.wheelOpen) store.set({ wheelOpen: wheel })
     const hero = input.held('hero') && !this.missions.active
@@ -945,7 +949,7 @@ export class Game {
       if (!text && near)
         text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
     } else if (player.inVehicle) text = this.missions.prompt()
-    store.set({ prompt: text })
+    store.set({ prompt: text || this.hints.text() })
   }
 
   /** Lowers the drawing resolution when the frame rate drops, and restores it when there is room. */

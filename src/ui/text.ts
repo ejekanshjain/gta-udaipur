@@ -164,33 +164,6 @@ export const TIPS: { hindi: string; text: string }[] = [
   }
 ]
 
-export interface Credit {
-  name: string
-  work: string
-  licence: string
-}
-
-/** Shown on the Credits page. Add a row for every third-party source the game ships. */
-export const CREDITS: Credit[] = [
-  {
-    name: 'OpenStreetMap contributors',
-    work: 'Roads, lakes, places, and buildings',
-    licence: 'Open Database License (ODbL)'
-  },
-  {
-    name: 'Microsoft Global ML Building Footprints',
-    work: 'Building outlines',
-    licence: 'Open Database License (ODbL)'
-  },
-  { name: 'AWS Terrain Tiles, SRTM', work: 'Hills and elevation', licence: 'Public domain' },
-  { name: 'Poly Haven', work: 'Ground, wall, and sky textures', licence: 'CC0' },
-  { name: 'Microsoft Rocketbox', work: 'Character models', licence: 'MIT' },
-  { name: 'Quaternius', work: 'Character animations', licence: 'CC0' },
-  { name: 'Ek Type', work: 'Anek Devanagari typeface', licence: 'SIL Open Font License' },
-  { name: 'Jonny Pinhorn', work: 'Shrikhand typeface', licence: 'SIL Open Font License' },
-  { name: 'Indian Type Foundry', work: 'Rozha One typeface', licence: 'SIL Open Font License' }
-]
-
 /** Key and gamepad bindings by situation. `pad` uses Xbox names. */
 export const CONTROLS: { group: string; rows: [action: string, key: string, pad: string][] }[] = [
   {
@@ -202,6 +175,7 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Jump or climb', 'Space', 'X'],
       ['Get in or out', 'F', 'Y'],
       ['Talk or use', 'E', 'D-Right'],
+      ['Walk slowly', 'Ctrl', ''],
       ['Aim', 'Right Mouse', 'LT'],
       ['Attack', 'Left Mouse', 'RT'],
       ['Reload', 'R', 'B'],
@@ -216,17 +190,17 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Brake or reverse', 'S', 'LT'],
       ['Handbrake', 'Space', 'RB'],
       ['Horn', 'H', 'LS'],
-      ['Change station', 'Q', 'D-Left'],
-      ['Change camera', 'V', 'Back']
+      ['Change station', 'Q', 'D-Left']
     ]
   },
   {
     group: 'Flying',
     rows: [
-      ['Pitch and roll', 'W A S D', 'LS'],
+      ['Power, or lean forward', 'W S', 'LS'],
+      ['Bank or turn', 'A D', 'LS'],
       ['Climb', 'Shift', 'RT'],
       ['Descend', 'Ctrl', 'LT'],
-      ['Turn left or right', 'Q E', 'LB RB']
+      ['Rudder', 'Q E', 'LB RB']
     ]
   },
   {
@@ -235,6 +209,8 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Pause', 'Esc', 'Start'],
       ['Map', 'M', 'Back'],
       ['Phone', 'T', 'D-Up'],
+      ['Change camera', 'V', 'RS'],
+      ['Look behind', 'C', ''],
       ['Switch hero', 'X', 'D-Down']
     ]
   }
@@ -254,7 +230,14 @@ export const PAD_KEYS: Record<string, string> = {
   Esc: 'B',
   Enter: 'A',
   Space: 'X',
-  Shift: 'A'
+  Shift: 'A',
+  Ctrl: 'LT',
+  V: 'RS',
+  W: 'RT',
+  'W A S D': 'LS',
+  Mouse: 'RS',
+  'Right Mouse': 'LT',
+  'Left Mouse': 'RT'
 }
 
 /** Posts in Jharokha, the in-game social feed. */

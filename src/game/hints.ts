@@ -1,0 +1,88 @@
+import type { Game } from './game'
+import { loadHints, storeHints } from './save'
+import { store } from './store'
+
+interface Hint {
+  id: string
+  text: string
+  /** True while the hint makes sense. */
+  when: (g: Game) => boolean
+}
+
+const drives = (g: Game) => g.player.inVehicle && g.player.seat === 0
+const air = (g: Game) => drives(g) && g.player.vehicle?.spec.class === 'air'
+
+/** Teaches one control at a time, the first time it matters. Order sets priority. */
+const HINTS: Hint[] = [
+  {
+    id: 'police',
+    text: 'Get out of sight of the police and stay hidden until the stars go out',
+    when: g => g.police.stars > 0
+  },
+  {
+    id: 'heli',
+    text: 'Hold {Shift} to climb and {Ctrl} to descend. Use {W A S D} to fly around',
+    when: g => air(g) && g.player.vehicle?.kind === 'heli'
+  },
+  {
+    id: 'plane',
+    text: 'Hold {W} for power. Past 100 km/h, hold {Shift} to take off',
+    when: g => air(g) && g.player.vehicle?.kind !== 'heli'
+  },
+  {
+    id: 'drive',
+    text: 'Use {W A S D} to drive and {Space} for the handbrake',
+    when: g => drives(g) && !air(g)
+  },
+  {
+    id: 'walk',
+    text: 'Use {W A S D} to walk and {Mouse} to look around',
+    when: g => g.player.state === 'foot'
+  },
+  { id: 'run', text: 'Hold {Shift} to sprint', when: g => g.player.state === 'foot' },
+  {
+    id: 'aim',
+    text: 'Hold {Right Mouse} to aim, then press {Left Mouse} to fire',
+    when: g => g.player.state === 'foot' && !['fists', 'lathi'].includes(store.state.weapon)
+  },
+  {
+    id: 'map',
+    text: 'Press {M} for the map. Click any place to get directions',
+    when: g => !g.missions.active
+  },
+  {
+    id: 'radio',
+    text: 'Press {Q} to change the radio station and {V} to move the camera',
+    when: g => drives(g) && !air(g)
+  }
+]
+
+const SHOW = 7
+const GAP = 5
+
+/** Picks the hint to show under the picture. Each one appears once, then never again on this computer. */
+export class Hints {
+  private readonly seen = new Set(loadHints())
+  private now: Hint | null = null
+  private until = 4
+
+  constructor(private readonly g: Game) {}
+
+  /** The hint to show now, or an empty string. */
+  text() {
+    const { g } = this
+    if (this.now && (g.time > this.until || !this.now.when(g))) {
+      this.now = null
+      this.until = g.time + GAP
+    }
+    if (!this.now && g.time > this.until && !g.player.frozen) {
+      this.now = HINTS.find(h => !this.seen.has(h.id) && h.when(g)) ?? null
+      if (this.now) {
+        this.until = g.time + SHOW
+        this.seen.add(this.now.id)
+        storeHints([...this.seen])
+      }
+    }
+    return this.now?.text ?? ''
+  }
+}
