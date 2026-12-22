@@ -11,6 +11,7 @@ export type { Action, LookId, Move }
 export { ACTIONS, Person }
 export type Area = 'old' | 'modern' | 'village' | 'tourist'
 
+const SHADOWS = 18
 const V = new THREE.Vector3()
 const F = new THREE.Vector3()
 
@@ -27,6 +28,8 @@ export class People {
   private readonly looks = new Map<LookId, Look>()
   private readonly host: Host
   private frame = 0
+  /** How far shadows reach. It shrinks in a crush so at most SHADOWS people cast one. */
+  private reach = 20
 
   private constructor(clips: Clips, index: Record<LookId, LookInfo>) {
     this.group.name = 'people'
@@ -110,6 +113,7 @@ export class People {
     this.frame++
     for (const d of this.host.ragdolls) d.limit()
     const eye = V.setFromMatrixPosition(camera.matrixWorld)
+    let casters = 0
     const ahead = F.set(0, 0, -1).transformDirection(camera.matrixWorld)
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i]
@@ -119,13 +123,17 @@ export class People {
       const y = e[13] + 0.9 - eye.y
       const z = e[14] - eye.z
       const d = Math.hypot(x, y, z)
-      p.detail(d)
       const seen = d < 4 || (x * ahead.x + y * ahead.y + z * ahead.z) / d > 0.35
+      const shadow = d < this.reach && (seen || d < 8)
+      if (shadow) casters++
+      p.detail(d, shadow)
       const every = p.ragdolling ? 1 : !seen ? 10 : d < 18 ? 1 : d < 45 ? 2 : d < 90 ? 4 : 8
       if (every > 1 && (this.frame + i) % every) continue
       p.animate(Math.min(p.owed, 0.25))
       p.owed = 0
     }
+    if (casters > SHADOWS) this.reach *= 0.94
+    else if (casters < SHADOWS - 3) this.reach = Math.min(20, this.reach * 1.02)
     this.cost = performance.now() - start
   }
 

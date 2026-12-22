@@ -649,7 +649,8 @@ def body(at, look):
         out = out * (1 - (k * o)[..., None]) + col * (k * o)[..., None]
         m *= 1 - k[..., None]
         if q.get('slot'):
-            m[..., 'abc'.index(q['slot'])] += k
+            # Reach past the painted edge, or a rim of the first colour survives recolouring.
+            m[..., 'abc'.index(q['slot'])] += smooth(0, 0.5, k)
     # Spread the mask past island edges, or seams keep the old colour.
     inside = (K > 0).astype(np.float32)
     m = np.where((K > 0)[..., None], m, blur(m, 2.2) / np.maximum(blur(inside, 2.2), 1e-3)[..., None])

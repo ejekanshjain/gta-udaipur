@@ -1050,7 +1050,6 @@ export const LOOKS = [
   {
     id: 'school_g',
     blond: true,
-    erase: [[0.55, 0.76, 0.66, 0.84]],
     sex: 'g',
     child: true,
     areas: ['old', 'modern'],
@@ -1060,7 +1059,7 @@ export const LOOKS = [
     eyes: EYES,
     size: 0.95,
     paint: [
-      { on: 'top', color: '#7fa6c9', contrast: 0.6 },
+      { on: 'top', color: '#7fa6c9', contrast: 0.6, flat: [[0.54, 0.75, 0.67, 0.84]] },
       { on: 'bottom', color: '#e9eaec', contrast: 0.7 },
       { on: 'shoes', color: '#1c1a1a', contrast: 0.6 },
       {

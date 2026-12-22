@@ -1480,7 +1480,14 @@ function compose(w, look) {
     body.mat.forEach((m, t) => {
       if (!/head/.test(body.mats[m])) return
       const vs = [0, 1, 2].map(k => body.tri[t * 3 + k])
-      if (vs.some(v => p(body, v)[1] > joint + 0.06)) return
+      if (
+        vs.some(
+          v =>
+            p(body, v)[1] > joint + 0.06 ||
+            (p(body, v)[1] > joint - 0.01 && Math.abs(p(body, v)[0]) > 0.07)
+        )
+      )
+        return
       for (const v of vs) {
         const s = spot(v)
         if (!near.has(s)) near.set(s, [])
@@ -1526,7 +1533,11 @@ function compose(w, look) {
       if (
         joint &&
         /head/.test(kind) &&
-        vs.every(v => p(head, v)[1] < joint + 0.012 && head.uv[v * 2 + 1] < 0.76)
+        vs.every(
+          v =>
+            p(head, v)[1] < joint + 0.012 &&
+            (head.uv[v * 2 + 1] < 0.76 || Math.abs(head.uv[v * 2] - 0.5) < 0.12)
+        )
       )
         return false
       if (look.cards === false && /opacity/.test(kind)) return false

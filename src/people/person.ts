@@ -47,7 +47,6 @@ const ANCHORS: Record<BoneName, number> = {
 const STEPS = 14000
 const LOD_NEAR = 11
 const LOD_FAR = 34
-const SHADOW = 22
 
 const Q = [0, 0, 0, 1]
 const Q2 = [0, 0, 0, 1]
@@ -361,13 +360,13 @@ export class Person {
   }
 
   /** Picks the detail level for a camera distance in metres. */
-  detail(distance: number) {
+  detail(distance: number, shadow = distance < 20) {
     this.distance = distance
     if (!this.asset.ready) return
     const k = distance < LOD_NEAR ? 0 : distance < LOD_FAR ? 1 : 2
     const g = this.asset.lods[k]
     if (this.mesh.geometry !== g) this.mesh.geometry = g
-    this.mesh.castShadow = distance < SHADOW
+    this.mesh.castShadow = shadow
   }
 
   /** Advances the animation and writes the bone matrices. */
