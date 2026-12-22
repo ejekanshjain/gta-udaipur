@@ -67,8 +67,9 @@ export class Boarding {
       const twin =
         i > 0 && Math.abs(s.pos.z - seats[0].pos.z) < 0.35 && s.pos.x * seats[0].pos.x < 0
       if (i > 0 && !twin) return
-      // Anyone can mount a two-wheeler from either side.
-      const sides = v.spec.class === 'bike' ? [s.door.x, -s.door.x] : [s.door.x]
+      // Two-wheelers, autos, and tractors are open on both sides.
+      const open = v.spec.class === 'bike' || v.kind === 'auto' || v.kind === 'tractor'
+      const sides = open ? [s.door.x, -s.door.x] : [s.door.x]
       for (const dx of sides) {
         const door: [number, number] = [dx, s.door.z]
         const across = Math.sign(x) !== Math.sign(dx) && Math.abs(z) < l
