@@ -1470,7 +1470,7 @@ function compose(w, look) {
   const p = (a, v) => a.pos.slice(v * 3, v * 3 + 3)
   // Women's necklines show the chest, so the body keeps its own skin up to this height.
   const joint = swap && look.sex === 'f' ? 1.462 : 0
-  // Chest skin is everything below the neck that connects to the lowest point of the head mesh.
+  // Chest skin is everything below the neck that connects to the lowest point of the head mesh at the front.
   // Earrings and loose hair float free, so they stay out.
   const skin = new Set()
   if (joint) {
@@ -1483,8 +1483,8 @@ function compose(w, look) {
       if (
         vs.some(
           v =>
-            p(body, v)[1] > joint + 0.06 ||
-            (p(body, v)[1] > joint - 0.01 && Math.abs(p(body, v)[0]) > 0.07)
+            p(body, v)[1] > joint + 0.045 ||
+            (p(body, v)[1] > joint + 0.02 && Math.abs(p(body, v)[0]) > 0.07)
         )
       )
         return
@@ -1492,7 +1492,9 @@ function compose(w, look) {
         const s = spot(v)
         if (!near.has(s)) near.set(s, [])
         near.get(s).push(vs)
-        if (start === null || p(body, v)[1] < p(body, start)[1]) start = v
+        const [x, y, z] = p(body, v)
+        // Long hair can hang lower, but only at the back.
+        if (Math.abs(x) < 0.03 && z > -0.02 && (start === null || y < p(body, start)[1])) start = v
       }
     })
     const todo = [spot(start)]

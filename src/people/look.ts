@@ -148,6 +148,8 @@ export class Look {
         float bare = 1.0 - clamp(slots.r + slots.g + slots.b, 0.0, 1.0);
         texel.rgb = max(vec3(0.0), texel.rgb * bare * uRest + uSlotA * texel.rgb * slots.r + uSlotB * texel.rgb * slots.g + uSlotC * texel.rgb * slots.b);
         texel.rgb *= mix(0.42, 1.0, smoothstep(0.1, 0.95, vAo));
+        // Sunlit cotton is about 60 percent reflective. Brighter paint would burn out in the bloom pass.
+        texel.rgb *= mix(1.0, 0.66, smoothstep(0.3, 0.85, dot(texel.rgb, vec3(0.3, 0.59, 0.11))));
         diffuseColor *= texel;`
     })
     this.materials.set(key, m)
