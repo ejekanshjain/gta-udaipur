@@ -964,8 +964,14 @@ export const STORY: MissionDef[] = [
       m.always(dt => {
         const i = plane.input
         roll += dt
+        // Every hit costs him power, so a second ram is easier than the first.
+        const hurt = THREE.MathUtils.clamp((plane.health - 0.3) / 0.6, 0.3, 1)
         // He taxis first, then opens the throttle bit by bit, and pulls up once he is fast enough.
-        const lever = lost() ? 0 : roll < 10 ? 0.16 : Math.min(0.8, 0.16 + (roll - 10) * 0.035)
+        const lever = lost()
+          ? 0
+          : roll < 10
+            ? 0.16
+            : Math.min(0.8, 0.16 + (roll - 10) * 0.035) * hurt
         const now = plane.sim instanceof Plane ? plane.sim.lever : 0
         i.throttle = lost() ? -1 : THREE.MathUtils.clamp((lever - now) * 5, -1, 1)
         i.pitch = !lost() && plane.speed > 33 && roll > 26 ? 0.5 : 0
