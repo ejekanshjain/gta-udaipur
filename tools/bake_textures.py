@@ -1226,6 +1226,130 @@ def hoarding():
     return sheet(im, 880, glow=0.7, worn=0.1, rough=0.5)
 
 
+def lattice(seed):
+    """A pierced stone screen: rows of eight-sided holes between raised ribs."""
+    l = plaster(seed, 0.5, '#e6d6b6')
+    n = 10
+    for j in range(n):
+        for i in range(n):
+            cx, cy = (i + 0.5) / n, (j + 0.5) / n
+            r = 0.034 if (i + j) % 2 else 0.027
+            hole = [(cx + r * math.cos(math.pi * (k + 0.5) / 4) * 1.08, cy + r * math.sin(math.pi * (k + 0.5) / 4) * 1.08) for k in range(8)]
+            l.put(shape(l, hole), '#40342a', h=-0.09)
+    return weather(l, 0.6)
+
+
+def carved(seed):
+    """Marble temple bands from top to bottom: lotus petals, dancers under small arches, elephants, and a diamond course."""
+    l = flat('marble_01', tint='#cfcabd')
+    W2 = S * 2
+
+    for y in (0.0, 0.17, 0.20, 0.60, 0.63, 0.86, 0.89):
+        l.rect(0, y, 1, y + 0.018, h=0.07)
+    # Recessed grounds keep the figures in shadow.
+    for a, b in ((0.018, 0.17), (0.218, 0.60), (0.648, 0.86), (0.908, 1.0)):
+        l.rect(0, a, 1, b, color=rgb('#a49c8c'), h=-0.05)
+    lit = rgb('#d6d0c3')
+
+    def raised(draw, h):
+        m = l.mask(draw)
+        l.put(m, l.c * 0.35 + lit * 0.65, h=h)
+    for i in range(12):
+        x = (i + 0.5) / 12 * W2
+        raised(lambda d: d.polygon([(x - 78, 0.165 * W2), (x - 60, 0.07 * W2), (x, 0.022 * W2), (x + 60, 0.07 * W2), (x + 78, 0.165 * W2)], fill=255), 0.03)
+        raised(lambda d: d.line([(x, 0.05 * W2), (x, 0.16 * W2)], fill=255, width=14), 0.05)
+    R = np.random.default_rng(seed)
+    for i in range(8):
+        x = (i + 0.5) / 8 * W2
+        t, b = 0.225 * W2, 0.598 * W2
+        raised(lambda d: [d.rectangle([x - 128, t + 60, x - 104, b], fill=255), d.rectangle([x + 104, t + 60, x + 128, b], fill=255), d.arc([x - 128, t, x + 128, t + 220], 180, 360, fill=255, width=30)], 0.03)
+        lean = float(R.uniform(-1, 1))
+        hip = x - 22 * lean
+
+        def dancer(d):
+            d.ellipse([x - 34 + 14 * lean, t + 96, x + 34 + 14 * lean, t + 170], fill=255)
+            d.polygon([(x - 52, t + 190), (x + 52, t + 190), (hip + 34, t + 330), (hip - 34, t + 330)], fill=255)
+            d.ellipse([hip - 60, t + 300, hip + 60, t + 410], fill=255)
+            d.line([(hip - 28, t + 380), (hip - 46 - 30 * lean, t + 540), (hip - 20, b)], fill=255, width=40)
+            d.line([(hip + 28, t + 380), (hip + 58 - 24 * lean, t + 520), (hip + 24, b)], fill=255, width=40)
+            up = 1 if lean > 0 else -1
+            d.line([(x - 48, t + 205), (x - 96, t + 270), (x - 70, t + 270 - 150 * up)], fill=255, width=24)
+            d.line([(x + 48, t + 205), (x + 96, t + 270), (x + 66, t + 270 + 110 * up)], fill=255, width=24)
+        raised(dancer, 0.06)
+    for i in range(5):
+        x = (i + 0.5) / 5 * W2
+        t = 0.655 * W2
+
+        def elephant(d):
+            d.ellipse([x - 130, t + 60, x + 90, t + 270], fill=255)
+            d.ellipse([x + 40, t + 30, x + 160, t + 190], fill=255)
+            d.line([(x + 145, t + 110), (x + 172, t + 230), (x + 140, t + 360)], fill=255, width=34)
+            for q in (-110, -62, 24, 66):
+                d.rectangle([x + q, t + 200, x + q + 40, t + 415], fill=255)
+            d.rectangle([x - 70, t + 14, x + 20, t + 80], fill=255)
+        raised(elephant, 0.05)
+    for i in range(10):
+        x = (i + 0.5) / 10 * W2
+        raised(lambda d: d.polygon([(x - 84, 0.954 * W2), (x, 0.912 * W2), (x + 84, 0.954 * W2), (x, 0.998 * W2)], fill=255), 0.03)
+    l.h = blur(l.h, 5)
+    return weather(l, 0.9)
+
+
+def peacock():
+    """Mor Chowk's glass mosaic: a peacock with its fan spread, inside a cusped niche with a flowered border."""
+    im = Image.new('RGB', (S, S), '#efe6cf')
+    d = ImageDraw.Draw(im)
+    R = np.random.default_rng(71)
+    # Border of flowers on white glass.
+    for q, c in ((0, '#1d3f8f'), (12, '#f2e9d2'), (74, '#8a2a1e'), (84, '#e6b84a'), (92, '#e9e1c8')):
+        d.rectangle([q, q, S - q, S - q], fill=c)
+    for k in range(26):
+        t = (k + 0.5) / 26 * S
+        for x, y in ((43, t), (S - 43, t), (t, 43), (t, S - 43)):
+            c = ['#c0561f', '#1f3f96', '#1d7a43'][k % 3]
+            for a in range(6):
+                q = a * math.pi / 3
+                d.ellipse([x + 13 * math.cos(q) - 8, y + 13 * math.sin(q) - 8, x + 13 * math.cos(q) + 8, y + 13 * math.sin(q) + 8], fill=c)
+            d.ellipse([x - 6, y - 6, x + 6, y + 6], fill='#f2cf5a')
+    for y in range(110, S - 100, 22):
+        for x in range(110 + (y // 22 % 2) * 11, S - 100, 22):
+            d.ellipse([x - 5, y - 5, x + 5, y + 5], fill='#8fae7c')
+    cx, cy = S // 2, 600
+    for r, n, c, e in ((400, 19, '#5f7a35', '#1d55b0'), (330, 17, '#3f7d3a', '#123f8a'), (262, 15, '#6f8a2e', '#1d6fb8'), (200, 13, '#2f7a3c', '#0f3a7c')):
+        for i in range(n):
+            t = math.pi * (0.03 + 0.94 * i / (n - 1))
+            x, y = cx + r * math.cos(t) * 1.02, cy - r * math.sin(t)
+            d.line([(cx, cy), (x, y)], fill='#b99a3c', width=5)
+            d.ellipse([x - 40, y - 40, x + 40, y + 40], fill=c, outline='#c9b04a', width=5)
+            d.ellipse([x - 20, y - 20, x + 20, y + 20], fill='#d8a43a')
+            d.ellipse([x - 12, y - 12, x + 12, y + 12], fill=e)
+    d.pieslice([cx - 150, cy - 150, cx + 150, cy + 150], 180, 360, fill='#12813a')
+    for k in (-1, 1):
+        d.polygon([(cx + k * 40, cy - 20), (cx + k * 250, cy - 70), (cx + k * 300, cy + 30), (cx + k * 120, cy + 90)], fill='#c9652a')
+        for i in range(6):
+            d.line([(cx + k * 60, cy + 10), (cx + k * (230 + i * 12), cy - 60 + i * 18)], fill='#e9e1c8', width=6)
+        d.line([(cx + k * 26, cy + 190), (cx + k * 30, cy + 300)], fill='#c9b48a', width=16)
+    d.ellipse([cx - 82, cy - 90, cx + 82, cy + 210], fill='#23318f')
+    d.polygon([(cx - 60, cy), (cx + 60, cy), (cx + 24, cy - 190), (cx - 24, cy - 190)], fill='#2a3fae')
+    d.ellipse([cx - 38, cy - 250, cx + 38, cy - 170], fill='#2a3fae')
+    d.polygon([(cx - 8, cy - 200), (cx + 8, cy - 200), (cx, cy - 172)], fill='#e6c04a')
+    for i in range(5):
+        x = cx - 32 + i * 16
+        d.line([(cx, cy - 240), (x, cy - 292)], fill='#c9b04a', width=4)
+        d.ellipse([x - 7, cy - 300, x + 7, cy - 286], fill='#1d7a43')
+    d.pieslice([cx - 260, cy + 250, cx + 260, cy + 560], 180, 360, fill='#efe6cf')
+    for i in range(90):
+        t, r = R.uniform(math.pi, 2 * math.pi), R.uniform(0.2, 0.95)
+        x, y = cx + 250 * r * math.cos(t), cy + 405 + 150 * r * math.sin(t)
+        d.ellipse([x - 10, y - 10, x + 10, y + 10], fill=['#1d7a43', '#c0561f', '#1f8a4a', '#d8472a'][i % 4])
+    l = Layer(np.asarray(im).astype(np.float32) / 255)
+    # Glass chips sit in thin plaster joints.
+    g = (np.indices((S, S)) % 14 < 2).any(0).astype(np.float32)
+    l.put(g * 0.55, '#cfc6ae')
+    l.r = np.full((S, S), 0.32, np.float32) + g * 0.5
+    return l
+
+
 LAYERS = [
     ('ROAD_TWO', lambda: road('two')), ('ROAD_ONE', lambda: road('one')), ('ROAD_OLD', lambda: road('old')), ('ZEBRA', lambda: road('zebra')),
     ('ASPHALT', lambda: flat('asphalt_02', mean=0.40, sat=0.5)), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
@@ -1250,7 +1374,8 @@ LAYERS = [
     ('SH_CLOTH', lambda: sh_open(31, '87571338', (0.05, 0.05, 0.95, 0.95), 1.3)), ('SH_PUPPETS', lambda: sh_open(32, '26162802', (0.02, 0.02, 0.72, 0.98), 1.0)),
     ('HV_MURAL_B', lambda: hv_mural(33, '93914050', (0.08, 0.08, 0.80, 0.90))), ('HV_MURAL_C', lambda: hv_mural(34, '93914061', (0.10, 0.08, 0.90, 0.92))),
     *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(7)],
-    ('POSTER', posters), ('GOODS', goods), ('BANDS', bands), ('BOARD', boards), ('HOARD', hoarding)]
+    ('POSTER', posters), ('GOODS', goods), ('BANDS', bands), ('BOARD', boards), ('HOARD', hoarding),
+    ('LATTICE', lambda: lattice(51)), ('CARVED', lambda: carved(52)), ('PEACOCK', peacock)]
 
 
 def bake(i):

@@ -86,70 +86,229 @@ export function palaceHotels(k: Kit, w: World) {
   }
 }
 
-/** The oldest part: a fortress wall on the forecourt with four rising blocks and domed corner towers. */
-function mardana(k: Kit, court: number) {
-  const up = (n: number, win: Win, eave = 0.9): Storey[] =>
-    Array.from({ length: n }, (_, i) => ({
-      h: 3.8,
-      win: i < 2 ? win : { ...win, hood: false },
-      band: true,
-      eave: i === n - 1 ? eave : undefined
-    }))
-  const blocks: [Point[], number, Storey[]][] = [
-    [rect(-30, -128, 14, -98), 11, up(3, pane)],
-    [rect(-30, -98, 11, -52), 12.5, up(4, pane)],
-    [rect(-30, -52, 14, -22), 11, up(3, close)],
-    [rect(-28, -22, 10, 0), 9, up(3, pane)]
+/** A box of windows that hangs from a wall on carved brackets. */
+function oriel(
+  k: Kit,
+  f: Line,
+  s: number,
+  w: number,
+  deep: number,
+  y: number,
+  storeys: Storey[],
+  tone: Rgb
+) {
+  const p = [
+    f.flat(s - w / 2, -0.3),
+    f.flat(s - w / 2, deep),
+    f.flat(s + w / 2, deep),
+    f.flat(s + w / 2, -0.3)
   ]
-  for (const [i, [p, rise, floors]] of blocks.entries()) {
+  k.mass(p as Point[], y, storeys, { crown: 'none', tone, trim: cream, blank: [3] })
+  if (k.fine)
+    for (let i = 0; i <= Math.round(w / 0.9); i++)
+      k.bracket(
+        f,
+        s - w / 2 + 0.15 + ((w - 0.3) * i) / Math.round(w / 0.9),
+        y,
+        deep,
+        1.7,
+        0.16,
+        cream
+      )
+}
+
+/** The oldest part: a sheer white wall on Manek Chowk with an entrance tower, hanging bays, and Mor Chowk inside. */
+function mardana(k: Kit, court: number) {
+  const tone = hex('#f3e9d6')
+  const lime = L.STAINED
+  /** Raised terrace along the foot of the wall. The palace door and Mor Chowk are level with it. */
+  const deck = court + 2.2
+  const lone: Win = { w: 0.95, h: 1.7, sill: 1.1, gap: 6.2, kind: 'cusp', fill: 'shutter' }
+  const screen: Win = { w: 1.3, h: 1.6, sill: 1, gap: 4.4, kind: 'rect', fill: 'jali', depth: 0.15 }
+  const loggia: Win = { w: 2, h: 2.9, sill: 0.5, gap: 2.6, fill: 'dark', depth: 1 }
+  const mixed: Storey[] = [
+    { h: 3.8, win: lone, layer: lime, band: true },
+    { h: 3.8, win: screen, layer: lime, band: true },
+    { h: 3.8, win: { ...lone, gap: 4.4 }, layer: lime, band: true, eave: 0.9 }
+  ]
+  const wall = (p: Point[], rise: number, floors: Storey[], blank: number[] = []) => {
     const y0 = k.low(grow(p, 1)) - 1
-    k.mass(p, y0, [base(y0, court + rise, small), ...floors], {
-      batter: 0.9,
-      blank: i ? [0, 2] : [2]
-    })
+    const half = (court + rise - y0) / 2
+    k.mass(
+      p,
+      y0,
+      [{ h: half, layer: lime, band: true }, { h: half, layer: lime, band: true }, ...floors],
+      {
+        crown: 'rail',
+        tone,
+        trim: cream,
+        blank
+      }
+    )
   }
+  wall(rect(-30, -128, 14, -98), 11, mixed, [2])
+  wall(rect(-30, -98, 14, -52), 12.5, [mixed[0], ...mixed], [0, 2])
+  // Mor Chowk stands open in the middle of the third block.
+  wall(rect(-30, -52, 14, -46), 11, mixed, [0])
+  wall(rect(-30, -28, 14, -22), 11, mixed)
+  wall(rect(-30, -46, -18, -28), 11, mixed, [0, 2])
+  wall(rect(4, -46, 14, -40.2), 11, mixed, [0, 2])
+  wall(rect(4, -33.8, 14, -28), 11, mixed, [0, 2])
+  k.mass(rect(4, -40.2, 14, -33.8), deck + 6.4, [{ h: 2.4, layer: lime }, ...mixed], {
+    crown: 'rail',
+    tone,
+    blank: [0, 2]
+  })
+  morChowk(k, deck)
+  // The southern range is all open arcades.
+  const south = rect(-28, -22, 14, 0)
+  const s0 = k.low(south) - 1
+  k.mass(
+    south,
+    s0,
+    [
+      { h: deck - s0, layer: lime, band: true },
+      { h: 4.6, win: loggia, band: true, eave: 0.8 },
+      { h: 4.2, win: { ...loggia, h: 2.6 }, band: true, eave: 0.8 },
+      { h: 3.8, win: { ...loggia, w: 1.2, h: 2.1, gap: 1.75 }, band: true, eave: 1 }
+    ],
+    { crown: 'merlon', tone, trim: cream, blank: [0] }
+  )
   const front = new Line(14, -128, 14, 0)
-  // Balcony stacks on the forecourt face.
-  for (const [s, y, n, x] of [
-    [14, 11, 3, 14],
-    [42, 12.5, 4, 11],
-    [53, 16.3, 3, 11],
-    [64, 12.5, 4, 11],
-    [84, 11, 3, 14],
-    [98, 11, 3, 14],
-    [112, 9, 3, 10],
-    [122, 9, 3, 10]
+  // The entrance tower: a dark marble door under a golden sun, then latticed floors and an open pavilion.
+  const door = front.part(87.8, 94.2, 1.9)
+  arch(k, door, deck, 11.9, [[3.2, 2.6, 4]], 6.4, tone, false)
+  const grey = hex('#8b8e8a')
+  for (const [a, b] of [
+    [0.7, 1.9],
+    [4.5, 5.7]
+  ])
+    k.picture(door, a, b, deck, deck + 4.6, 0.05, L.CARVED, grey)
+  k.panel(door, 0.7, 5.7, deck + 4.55, deck + 6.1, 0.27, L.MARBLE, grey)
+  const [sx, sz] = door.flat(3.2, 0.3)
+  k.m.lathe(
+    sx,
+    deck + 4.7,
+    sz,
+    [
+      [0.1, 0],
+      [0.5, 0.12],
+      [0.62, 0.6],
+      [0.5, 1.08],
+      [0.1, 1.2]
+    ],
+    14,
+    L.PAINT,
+    gold
+  )
+  const lattices: Win = {
+    w: 1.05,
+    h: 1.9,
+    sill: 0.8,
+    gap: 1.6,
+    kind: 'rect',
+    fill: 'jali',
+    depth: 0.12
+  }
+  const airy: Win = { w: 1.35, h: 2.4, sill: 0.8, gap: 1.75, fill: 'dark', depth: 0.7 }
+  const tower = (s: number, w: number, deep: number, y: number, floors: Storey[], top: number) => {
+    const q = [
+      front.flat(s - w / 2, -0.3),
+      front.flat(s - w / 2, deep),
+      front.flat(s + w / 2, deep),
+      front.flat(s + w / 2, -0.3)
+    ]
+    k.mass(
+      q as Point[],
+      y,
+      [{ h: top - y - floors.reduce((t, x) => t + x.h, 0), layer: lime, band: true }, ...floors],
+      {
+        crown: 'rail',
+        tone,
+        trim: cream,
+        blank: [3]
+      }
+    )
+    const [x, z] = front.flat(s, deep / 2 - 1.4)
+    k.chhatri(x, top, z, w / 2 - 0.5, 3, cream, { roof: 'bangla', hz: 2, dome: pale, tip: gold })
+    for (const e of [-1, 1]) {
+      const [cx, cz] = front.flat(s + e * (w / 2 + 2.4), -1.6)
+      k.chhatri(cx, top - 1.6, cz, 1.2, 2.2, cream, { dome: pale, tip: gold })
+    }
+  }
+  const crowded: Storey[] = [
+    { h: 3.8, win: lattices, layer: lime, band: true },
+    { h: 3.8, win: { ...lone, gap: 2.8 }, layer: lime, band: true, eave: 0.7 },
+    { h: 3.8, win: airy, band: true, eave: 0.9 }
+  ]
+  tower(91, 6.4, 1.9, deck + 6.4, crowded, court + 24.5)
+  tower(19, 7, 2.2, court - 2, crowded, court + 26)
+  // A great hanging bay with a lattice floor below an open gallery.
+  const bay: Storey[] = [
+    { h: 3.4, win: { ...lone, gap: 2.8 }, layer: lime, eave: 0.8 },
+    { h: 3.2, win: { ...lattices, w: 2.1, gap: 2.4 }, layer: lime, band: true },
+    { h: 3.2, win: airy, band: true, eave: 1 }
+  ]
+  oriel(k, front, 62, 8.4, 1.8, court + 11, bay, tone)
+  for (const e of [-2.8, 0, 2.8]) {
+    const [x, z] = front.flat(62 + e, 0.7)
+    k.bangla(x, court + 20.8, z, 1.4, 1.2, e ? 1.2 : 1.7, Math.PI / 2, pale, gold)
+  }
+  for (const [s, y] of [
+    [50, 16.5],
+    [75, 16.5],
+    [81.5, 12.8],
+    [30, 15]
   ] as const)
-    stack(k, front.part(0, 128, x - 14), s, court + y, n, s === 53 ? 5.6 : 3, cream, gold)
+    k.jharokha(front, s, court + y, 2, 2.3, 1, cream, { bays: 2, tip: gold })
+  // Terrace along the foot of the wall, with broad steps to the door.
+  k.slab(rect(14, -108, 17.8, -22), court - 2, deck, L.PAVER, hex('#fff0da'), L.WHITE, tone)
+  const edge = front.part(20, 106, 3.8)
+  for (const [a, b] of [
+    [0, 68],
+    [74, 86]
+  ])
+    k.crown(edge, a, b, deck, 'plain', cream)
+  k.stairs(front, 88, 94, 7, court - 0.05, 3.8, deck, TONE.marble)
+  // Balconies on the hidden west side.
   const west = new Line(-30, 0, -30, -128)
   for (const [s, y, n, o] of [
-    [14, 9, 2, -2],
     [38, 11, 3, 0],
     [76, 12.5, 4, 0]
   ] as const)
     stack(k, west.part(0, 128, o), s, court + y, n, 3.2, cream)
   // Corner towers rise a storey above the roofs.
   const lantern: Storey[] = [
-    { h: 3.8, win: { ...pane, hood: false }, band: true },
-    { h: 3.8, win: { ...pane, hood: false }, band: true, eave: 0.7 },
+    { h: 3.8, win: { ...lone, gap: 3 }, layer: lime, band: true },
+    { h: 3.8, win: screen, layer: lime, band: true, eave: 0.7 },
     { h: 3.8, win: lattice, band: true, eave: 0.7 },
     { h: 3.4, win: { ...close, w: 1.3, h: 2.3 }, band: true, eave: 1 }
   ]
   for (const [x, z, r, n] of [
     [13, -127, 3.6, 4],
     [-29, -127, 3.4, 4],
-    [13, -99, 2.8, 4],
+    [14, -88, 2.8, 4],
     [-29, -52, 3.6, 4],
-    [13, -22, 3.4, 4],
-    [-28, 0, 3.2, 3]
+    [-28, 0, 3.2, 2]
   ] as const) {
     const y0 = k.g(x, z) - 1.5
-    k.tower(x, z, r, y0, [base(y0, court + 11), ...lantern.slice(4 - n)], { dome: pale })
+    k.tower(
+      x,
+      z,
+      r,
+      y0,
+      [{ h: court + 11 - y0, layer: lime, band: true }, ...lantern.slice(4 - n)],
+      {
+        tone,
+        dome: pale
+      }
+    )
   }
   // Rooftop pavilions around the garden court on top of the hill.
   const roof = court + 12.5 + 15.2
   k.mass(rect(-20, -84, 2, -66), roof - 0.5, [{ h: 4.6, win: close, band: true, eave: 1 }], {
-    crown: 'rail'
+    crown: 'rail',
+    tone
   })
   k.chhatri(-9, roof + 4.1, -75, 4.6, 3.4, cream, { sides: 8, dome: pale, tip: gold })
   for (const [x, z] of [
@@ -161,50 +320,50 @@ function mardana(k: Kit, court: number) {
     k.chhatri(x, roof + 4.1, z, 1.3, 2, cream, { dome: pale, tip: gold })
   for (const [x, z, y] of [
     [-10, -113, 22.4],
-    [-10, -37, 22.4],
-    [-9, -11, 20.4]
+    [-24, -37, 22.4],
+    [-9, -11, 14.8]
   ])
     k.chhatri(x, court + y, z, 3.4, 2.9, cream, { roof: 'bangla', hz: 2.2, dome: pale, tip: gold })
-  // The great door on the forecourt.
-  portal(k, new Line(14, -48, 14, -26), court, 5, 7.6)
-  portal(k, new Line(14, -122, 14, -102), court, 3.4, 5.4)
 }
 
-/** A framed archway with closed, studded doors and a short flight of steps. */
-function portal(k: Kit, f: Line, y: number, w: number, h: number) {
-  const s = f.len / 2
-  const half = w / 2 + 1.5
-  const p = f.part(s - half, s + half, 1.7)
-  k.wall(
-    p,
-    0,
-    half * 2,
-    y - 1,
-    y + h + 1.8,
-    [{ s: half, w, y: y + 0.6, top: y + h, kind: 'cusp', fill: 'door', depth: 1.2 }],
-    L.WHITE,
-    cream,
-    pale
-  )
-  k.bar(f, s - half, s + half, y - 1, y + h + 1.8, 0, 0.45, L.WHITE, cream, false)
-  for (const e of [-1, 1])
-    k.bar(
-      f,
-      s + e * (half - 0.25) - 0.25,
-      s + e * (half - 0.25) + 0.25,
-      y - 1,
-      y + h + 1.8,
-      0,
-      1.69,
-      L.WHITE,
-      cream,
-      false
-    )
-  k.bar(f, s - half, s + half, y + h + 1.6, y + h + 1.8, 0, 1.72, L.WHITE, cream)
-  k.eave(f, s - half, s + half, y + h + 2.1, 1.1, cream, 1.2, 1.7, [0.8, 0.8])
-  k.crown(f, s - half, s + half, y + h + 1.8, 'merlon', cream, L.WHITE, 1.7, false)
-  k.stairs(f, s - half - 0.6, s + half + 0.6, 3.6, y - 0.05, 1.7, y + 0.6, TONE.marble)
-  k.block(f, s - half, s + half, y - 1, y + h, 0, 0.6)
+/** The peacock court: three mosaic peacocks on the east wall, bright balconies, and a marble floor. */
+function morChowk(k: Kit, y: number) {
+  const inner = rect(-18, -46, 4, -28)
+  k.slab(inner, y - 3, y, L.MARBLE, hex('#f2ece0'), L.WHITE)
+  const east = new Line(4, -46, 4, -28).flip()
+  const frame = hex('#2d5c93')
+  for (const [s, b] of [
+    [3.2, 0.9],
+    [14.8, 0.9],
+    [9, 7]
+  ]) {
+    k.picture(east, s - 1.5, s + 1.5, y + b, y + b + 3, 0.06, L.PEACOCK)
+    for (const [a, c, d, e] of [
+      [-1.8, -1.5, b, b + 3],
+      [1.5, 1.8, b, b + 3],
+      [-1.8, 1.8, b + 3, b + 3.3],
+      [-1.8, 1.8, b - 0.3, b]
+    ])
+      k.bar(east, s + a, s + c, y + d, y + e, 0, 0.2, L.PAINT, frame)
+    k.eave(east, s - 2.1, s + 2.1, y + b + 3.8, 0.8, cream, 1.4)
+  }
+  // Green and blue glass covers the two facing balconies.
+  const north = new Line(4, -46, -18, -46)
+  const south = new Line(-18, -28, 4, -28)
+  for (const f of [north, south])
+    k.jharokha(f, 11, y + 5.4, 5, 2.6, 1.4, hex('#5f9c8a'), {
+      bays: 3,
+      roofTone: hex('#4d7fae'),
+      tip: gold,
+      back: 'green'
+    })
+  for (const [x, z] of [
+    [-16, -44.5],
+    [2.6, -44.5],
+    [-16, -29.5],
+    [2.6, -29.5]
+  ])
+    k.lamp(x, z, 3, y)
 }
 
 /**
@@ -988,47 +1147,7 @@ export function fountain(k: Kit, x: number, z: number, r: number, tone: Rgb = TO
 function gates(k: Kit) {
   // Badi Pol on the street side. The palace drive runs through it.
   arch(k, new Line(11, -199, 35, -199), 606.6, 7, [[12.6, 6.4, 7]], 11.5, buff, true)
-  // Tripolia: three marble arches and a gallery of small domes.
-  const y = 607.8
-  const f = new Line(-6, -158, 44, -158)
-  arch(
-    k,
-    f,
-    y,
-    9,
-    [
-      [15.8, 4.4, 6.2],
-      [24.8, 6.6, 7.4],
-      [33.8, 4.4, 6.2]
-    ],
-    9.4,
-    cream,
-    false
-  )
-  const t = y + 9.4
-  for (const [q, o] of [
-    [f, -0.3],
-    [new Line(44, -149, -6, -149), -0.3]
-  ] as const) {
-    k.arcade(q, 9, 41, t, t + 3.2, 14, o, 0.35, cream, { r: 0.13, rail: 0.7, solid: true })
-    k.eave(q, 0, 50, t - 0.05, 1.5, cream, 1.7, 0, [1, 1])
-    k.crown(q, 9, 41, t + 3.2, 'merlon', cream, L.WHITE, o, false)
-    k.crown(q, 0, 9, t, 'rail', cream)
-    k.crown(q, 41, 50, t, 'rail', cream)
-  }
-  for (const [x, r] of [
-    [2, 0],
-    [18.5, 1],
-    [36, 0]
-  ])
-    k.chhatri(x, t, -153.5, r ? 3.6 : 2.6, 3.1, cream, {
-      roof: r ? 'bangla' : 'dome',
-      hz: r ? 2.6 : 2.6,
-      dome: hex('#f0cf86'),
-      tip: gold
-    })
-  for (const x of [11, 26])
-    k.chhatri(x, t + 0.1, -153.5, 1.5, 3, cream, { dome: hex('#f0cf86'), tip: gold })
+  tripolia(k)
   // Wings on both sides close the outer court.
   const wing: Storey[] = [
     { h: 2 },
@@ -1070,6 +1189,153 @@ function gates(k: Kit) {
     ],
     5.4
   )
+}
+
+/**
+ * Tripolia: three tall cusped arches under one deep flat eave, a pierced parapet with a central pavilion,
+ * and an eight-sided tower with a dome at each end. A paved drive with lantern posts leads to it.
+ */
+function tripolia(k: Kit) {
+  const y = 607.8
+  const tone = hex('#efe4c8')
+  const f = new Line(3, -158, 35, -158)
+  arch(
+    k,
+    f,
+    y,
+    9,
+    [
+      [6.8, 5, 6.5],
+      [15.8, 6, 7],
+      [24.8, 5, 6.5]
+    ],
+    9.4,
+    tone,
+    false
+  )
+  const top = y + 9.4
+  for (const q of [f, f.part(0, 32, -9).flip()]) {
+    // Carved pilasters stand between the arches, and a carved frieze runs over the eave.
+    for (const s of [2.9, 11.3, 20.3, 28.9]) {
+      k.bar(q, s - 0.75, s + 0.75, y - 1, y + 7.7, 0, 0.55, L.WHITE, tone, false)
+      k.picture(q, s - 0.6, s + 0.6, y + 0.6, y + 3.9, 0.58, L.CARVED, hex('#fff6e0'))
+      k.picture(q, s - 0.6, s + 0.6, y + 4.1, y + 7.4, 0.58, L.CARVED, hex('#fff6e0'))
+    }
+    k.eave(q, 0, 32, y + 8.1, 2.2, hex('#cfc8b8'), 3, 0, [1.4, 1.4])
+    k.picture(q, 0, 16, y + 8.3, y + 9.4, 0.12, L.CARVED, hex('#fff2d6'))
+    k.picture(q, 16, 32, y + 8.3, y + 9.4, 0.12, L.CARVED, hex('#fff2d6'))
+    for (let s = 3; s < 28.9; s += 1.4) {
+      const e = s + 1.4
+      if (s > 11.7 && s < 19) continue
+      k.panel(q, s, e, top, top + 1.5, 0, L.LATTICE, tone, 1 / 2.6)
+    }
+    k.bar(q, 0, 32, top + 1.5, top + 1.75, -0.3, 0.08, L.WHITE, tone)
+    k.bar(q, 0, 32, top, top + 1.5, -0.3, -0.04, L.WHITE, tone, false)
+    k.block(q, 0, 32, top, top + 1.75, -0.3, 0)
+    k.jharokha(q, 15.8, top + 0.35, 2.4, 2.6, 1, tone, { bays: 1, tip: gold })
+    for (const s of [7.6, 24.2]) {
+      const [x, z] = q.flat(s, -0.5)
+      k.chhatri(x, top + 1.5, z, 0.75, 1.5, tone, { tip: gold })
+    }
+  }
+  k.chhatri(18.8, top, -153.5, 3.3, 3.4, tone, {
+    roof: 'bangla',
+    hz: 2.6,
+    dome: hex('#f0dfae'),
+    tip: gold
+  })
+  const niche: Win = { w: 1.05, h: 2.2, sill: 0.7, gap: 2, fill: 'dark', depth: 0.4 }
+  for (const [x, z] of [
+    [2.6, -157.4],
+    [35.4, -157.4],
+    [2.6, -149.6],
+    [35.4, -149.6]
+  ]) {
+    k.tower(
+      x,
+      z,
+      2.5,
+      y - 2.5,
+      [
+        { h: 7, band: true },
+        { h: 3.4, win: niche, band: true, eave: 1 },
+        { h: 1.5, band: true }
+      ],
+      { tone, dome: null }
+    )
+    k.chhatri(x, y + 9.4, z, 2, 2.5, tone, { sides: 8, dome: hex('#f0dfae'), tip: gold })
+  }
+  for (const [x0, x1] of [
+    [-6, 3],
+    [35, 44]
+  ])
+    k.mass(rect(x0, -157, x1, -150), y - 2.2, [{ h: 8.6, layer: L.STAINED, band: true }], {
+      crown: 'plain',
+      tone
+    })
+  // The drive is laid in dark and pale strips between rows of chained lantern posts.
+  for (let i = 0; i < 9; i++)
+    k.drape(
+      rect(12.8 + i * 1.2, -176, 14 + i * 1.2, -158.2),
+      L.COBBLE,
+      hex(i % 2 ? '#f1ece0' : '#a9a69e'),
+      0.05,
+      1 / 2
+    )
+  for (const x of [12.4, 24])
+    for (let i = 0; i < 6; i++) {
+      const z = -174.5 + i * 2.6
+      const g = k.g(x, z)
+      k.m.lathe(
+        x,
+        g,
+        z,
+        [
+          [0.3, 0],
+          [0.3, 0.14],
+          [0.1, 0.2],
+          [0.07, 0.8],
+          [0.16, 0.86],
+          [0.19, 1.2],
+          [0.02, 1.4]
+        ],
+        8,
+        L.PAINT,
+        TONE.black
+      )
+      k.m.lathe(
+        x,
+        g + 0.88,
+        z,
+        [
+          [0.17, 0],
+          [0.2, 0.28]
+        ],
+        8,
+        L.PAINT,
+        TONE.white
+      )
+      k.s.box(x, g, z, 0.18, 1.2, 0.18, 1, 0)
+      if (i < 5)
+        k.bar(
+          new Line(x, z, x, z + 2.6),
+          0.1,
+          2.5,
+          g + 0.55,
+          g + 0.59,
+          -0.02,
+          0.02,
+          L.PAINT,
+          TONE.black
+        )
+    }
+  for (const x of [11.4, 25]) {
+    const g = k.g(x, -176)
+    k.m.box(x, g + 0.5, -176, 0.55, 0.85, 0.04, 1, 0, L.PAINT, hex('#a3231f'), 1, true, true)
+    for (const e of [-0.4, 0.4]) k.m.box(x + e, g, -176, 0.03, 0.5, 0.03, 1, 0, L.PAINT, TONE.black)
+  }
+  k.tree(TREE.neem, 4, -165, 1.1)
+  k.tree(TREE.neem, 34, -165, 1.2)
 }
 
 /** A thick gate block with clear arched passages. passages lists [centre, width, height]. Players and cars pass freely. */

@@ -45,11 +45,11 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** Tripolia with three cusped arches, a gallery of small pillars, and gilded domes. Manek Chowk with lawns, lamps, and a paved path. The high balconied front with octagonal towers.
 
-**In the game:** Badi Pol, Tripolia, Manek Chowk, its shops, and Laxmi Chowk are open to walk through.
+**In the game:** Badi Pol, Tripolia, Manek Chowk, its shops, Mor Chowk, and Laxmi Chowk are open to walk through. Tripolia has its deep eave, pierced parapet, corner towers, striped drive, and lantern posts. The main front follows the photos: a sheer wall with ledges, a dark marble door under a gold sun, a hanging bay, and an arcaded range to the south. Three peacock mosaics hang in Mor Chowk.
 
-**Still wrong:** Mor Chowk and its peacock mosaics are not modelled. The marble ramp and bollards before Tripolia are missing.
+**Still wrong:** The drive does not climb as steeply as the real ramp. The inside of Badi Pol is plain.
 
-**Viewpoints:** `tripolia`, `citypalace_manek`, `badipol`
+**Viewpoints:** `tripolia`, `citypalace_manek`, `morchowk`, `badipol`
 
 **Photos:**
 

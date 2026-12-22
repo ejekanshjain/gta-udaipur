@@ -147,8 +147,8 @@ function aged(x: number, y: number, z: number, tone: Rgb): Rgb {
   const damp = noise(u * 0.045, y * 0.06, 5)
   const run =
     noise(u * 1.15, y * 0.045, 6) * 0.65 + noise(u * 0.36, y * 0.03, 7) * 0.35 - 0.62 + damp * 0.3
-  const soot = Math.max(0, Math.min(0.62, run * 2.1))
-  const warm = Math.max(0, noise(u * 0.07, y * 0.11, 8) - 0.35) * 0.75
+  const soot = Math.max(0, Math.min(0.42, run * 1.5))
+  const warm = Math.max(0, noise(u * 0.07, y * 0.11, 8) - 0.35) * 0.55
   return mix(mix(tone, BLUSH, warm), SOOT, soot)
 }
 
@@ -497,6 +497,30 @@ export class Kit {
         [i + u1, j + v0],
         [i + u1, j + v1],
         [i + u0, j + v1]
+      ],
+      layer,
+      tone
+    )
+  }
+
+  /** One whole texture sheet on a wall, such as a painted or carved panel. */
+  picture(
+    f: Line,
+    s0: number,
+    s1: number,
+    y0: number,
+    y1: number,
+    o: number,
+    layer: number,
+    tone: Rgb = TONE.white
+  ) {
+    this.m.quad(
+      [f.at(s1, y0, o), f.at(s0, y0, o), f.at(s0, y1, o), f.at(s1, y1, o)],
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1]
       ],
       layer,
       tone
@@ -2062,7 +2086,7 @@ const FILLS: Record<Fill, readonly [number, Rgb, readonly [number, number, numbe
   shutter: [L.HV_WIN, hex('#ffffff'), [0.33, 0.23, 0.67, 0.76]],
   green: [L.HV_WIN_SHUT, hex('#ffffff'), [0.33, 0.23, 0.67, 0.76]],
   glass: [L.OF_GLASS, hex('#e9f1f2'), [0, 0.17, 1, 1]],
-  jali: [L.WHITE, hex('#a89b80'), [0, 0, 0.5, 0.5]],
+  jali: [L.LATTICE, hex('#ffffff'), [0, 0, 0.6, 0.6]],
   door: [L.WOOD, hex('#c98d5c'), [0, 0, 1, 1]],
   white: [L.WHITE, TONE.pale, [0, 0, 1, 1]],
   open: [L.PAINT, hex('#3a312a'), [0, 0, 0.1, 0.1]]
