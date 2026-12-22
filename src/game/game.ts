@@ -731,7 +731,7 @@ export class Game {
       player.pos.y,
       view.camera.position.z * 0.4 + player.pos.z * 0.6
     )
-    if (screen === 'title') view.focus.copy(player.pos)
+    if (screen === 'title') view.focus.copy(view.camera.position)
     this.hearing(dt)
     this.publish()
     view.render(screen === 'pause' || screen === 'map' ? 0 : real)
@@ -739,19 +739,20 @@ export class Game {
     this.measure(now)
   }
 
-  /** A slow glide over the ghats behind the title. */
+  /** A slow glide along the City Palace behind the title, or around you when you saved far away. */
   private flyover(t: number) {
     const c = this.view.camera
-    const a = t * 0.028
-    const { x, y, z } = this.player.pos
-    c.position.set(
-      x - 150 + Math.cos(a) * 60,
-      y + 24 + Math.sin(t * 0.1) * 4,
-      z + Math.sin(a) * 120
-    )
-    c.lookAt(x + 40 + Math.sin(t * 0.05) * 50, y + 10, z + 30)
-    if (c.fov !== 50) {
-      c.fov = 50
+    const p = this.player.pos
+    const near = Math.hypot(p.x, p.z) < 2600
+    const [x, z] = near ? [0, 40] : [p.x, p.z]
+    const y = this.ground.at(x, z)
+    // The camera swings back and forth over the lake, so the palace always fills the frame.
+    const a = Math.sin(t * 0.03) * 0.75 + Math.PI
+    const r = near ? 285 : 130
+    c.position.set(x + Math.cos(a) * r, y + 38 + Math.sin(t * 0.07) * 9, z + Math.sin(a) * r)
+    c.lookAt(x - 60 * Math.sin(a), y + 14, z - 70)
+    if (c.fov !== 42) {
+      c.fov = 42
       c.updateProjectionMatrix()
     }
   }

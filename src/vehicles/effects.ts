@@ -88,13 +88,13 @@ const LOOKS = {
   blast: { color: [1, 0.42, 0.1], glow: 1, alpha: 0.95, grow: 3.2, drag: 3.4, rise: 2, life: 0.7 },
   spark: { color: [1, 0.6, 0.2], glow: 2, alpha: 1, grow: 0, drag: 0.3, rise: -9, life: 0.5 },
   spray: {
-    color: [0.86, 0.91, 0.93],
+    color: [0.93, 0.96, 0.97],
     glow: 0,
-    alpha: 0.5,
-    grow: 1.1,
-    drag: 1.1,
-    rise: -6.5,
-    life: 0.75
+    alpha: 0.2,
+    grow: 2.2,
+    drag: 1.6,
+    rise: -3.4,
+    life: 0.6
   },
   steam: {
     color: [0.85, 0.86, 0.87],

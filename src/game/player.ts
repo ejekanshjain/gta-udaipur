@@ -422,7 +422,8 @@ export class Player {
       i.yaw = (input.held('yawRight') ? 1 : 0) - (input.held('yawLeft') ? 1 : 0)
       // The helicopter lifts straight up. The plane raises its nose.
       i.up = v.kind === 'heli' ? climb : 0
-      i.pitch = v.kind === 'heli' ? 0 : climb * 0.8
+      // Holding climb eases off near stalling speed, so a beginner stays in the air.
+      i.pitch = v.kind === 'heli' ? 0 : climb * (climb > 0 ? THREE.MathUtils.clamp((v.speed - 21) / 22, 0.12, 0.6) : 0.5)
       i.boost = false
     }
     v.lights = this.g.night > 0.35

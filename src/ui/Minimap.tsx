@@ -245,7 +245,7 @@ export function Minimap() {
           ref={altitude}
           className="inked figures tight block text-[2rem] leading-none font-extrabold"
         />
-        <span className="inked text-dhool block">above sea level</span>
+        <span className="inked text-dhool block">above ground</span>
       </div>
     </div>
   )
