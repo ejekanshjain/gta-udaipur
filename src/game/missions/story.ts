@@ -436,6 +436,8 @@ export const STORY: MissionDef[] = [
     after: ['pichola'],
     run: async m => {
       const { g } = m
+      // Rocky is trouble enough. One bumped scooter must not bring the police into a quiet tail.
+      g.police.enabled = false
       const car = m.vehicle('hatch', 1867, -3903, -0.3)
       await m.say(
         'Meera',
@@ -453,6 +455,7 @@ export const STORY: MissionDef[] = [
       d.ram = false
       d.rails = true
       d.nerve = 0.78
+      d.pace = 2.1
       const mark = m.track(rocky, 'enemy', 'Rocky')
       let near = 0
       let far = 0
@@ -638,8 +641,8 @@ export const STORY: MissionDef[] = [
         pace += (Math.abs(bike.speed) - pace) * Math.min(1, dt / 5)
         riders.forEach((d, i) => {
           // They ride about as fast as you do: a little ahead early on, and within reach near the top.
-          const want = 40 - (gone / road.length) * 75 + i * 9
-          d.cap = THREE.MathUtils.clamp(pace - (left() - d.left - want) * 0.15, 8.5, 25)
+          const want = 40 - (gone / road.length) * 100 + i * 9
+          d.cap = THREE.MathUtils.clamp(pace - (left() - d.left - want) * 0.15, 6.5, 25)
         })
         const now = place()
         if (now === shown) return
@@ -885,6 +888,8 @@ export const STORY: MissionDef[] = [
     after: ['madri'],
     run: async m => {
       const { g } = m
+      // Rocky’s men are the chase here, so the police stay out of it.
+      g.police.enabled = false
       const car = m.vehicle('sports', 17399, -5091, 2.24)
       const meera = m.actor('meera', 17390.6, -5088.6, 2.4)
       await m.say('Meera', 'I borrowed something fast. Don’t ask from whom.', meera, 'happy')
@@ -904,7 +909,7 @@ export const STORY: MissionDef[] = [
       const plane = m.vehicle('plane', hold.x, hold.z, h, { color: 0xffffff })
       const boss = m.actor('villain', hold.x, hold.z + 4, 0)
       m.seat(boss, plane, 0)
-      m.timer(30 + m.road(gate.x, gate.z) / 13)
+      m.timer(30 + m.road(gate.x, gate.z) / 10.5)
       g.sound.tension(2)
       const tails: Vehicle[] = []
       const stops: (() => void)[] = []
