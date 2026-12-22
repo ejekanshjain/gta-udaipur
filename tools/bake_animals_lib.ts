@@ -487,7 +487,11 @@ export function subdivide(s: Soup): Soup {
     const far = across.get(key(p, q)) ?? []
     for (let d = 0; d < 3; d++) {
       const mid = old[p * 3 + d] + old[q * 3 + d]
-      out.pos.push(far.length === 2 ? mid * 0.375 + (old[far[0] * 3 + d] + old[far[1] * 3 + d]) * 0.125 : mid / 2)
+      out.pos.push(
+        far.length === 2
+          ? mid * 0.375 + (old[far[0] * 3 + d] + old[far[1] * 3 + d]) * 0.125
+          : mid / 2
+      )
       out.nor.push(s.nor[a * 3 + d] + s.nor[b * 3 + d])
     }
     for (let d = 0; d < 2; d++) out.uv.push((s.uv[a * 2 + d] + s.uv[b * 2 + d]) / 2)

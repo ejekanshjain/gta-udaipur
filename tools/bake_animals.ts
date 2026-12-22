@@ -26,7 +26,7 @@ import {
   transform,
   weld
 } from './bake_animals_lib'
-import { SPECS, type Spec, useThinner } from './bake_animals_specs'
+import { SPECS, type Spec, setThinner } from './bake_animals_specs'
 
 const root = `${import.meta.dir}/..`
 const out = `${root}/public/animals`
@@ -45,10 +45,13 @@ function relight(s: Soup) {
     b.fromArray(s.pos, s.index[t + 1] * 3).sub(a)
     c.fromArray(s.pos, s.index[t + 2] * 3).sub(a)
     b.cross(c)
-    for (let k = 0; k < 3; k++) for (let d = 0; d < 3; d++) sum[id[s.index[t + k]] * 3 + d] += b.getComponent(d)
+    for (let k = 0; k < 3; k++)
+      for (let d = 0; d < 3; d++) sum[id[s.index[t + k]] * 3 + d] += b.getComponent(d)
   }
   id.forEach((w, i) => {
-    a.fromArray(sum, w * 3).normalize().toArray(s.nor, i * 3)
+    a.fromArray(sum, w * 3)
+      .normalize()
+      .toArray(s.nor, i * 3)
   })
 }
 
@@ -109,7 +112,7 @@ function thin(s: Soup, triangles: number): Soup {
   return keep({ ...s, index: Array.from(index) }, () => true)
 }
 
-useThinner(thin)
+setThinner(thin)
 
 const v = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2])
 
@@ -213,7 +216,9 @@ function repose(spec: Spec) {
         const x = l.clone().addScaledVector(f, -l.dot(f)).normalize()
         return new THREE.Matrix4().makeBasis(x, f.clone().cross(x), f)
       }
-      turn.setFromRotationMatrix(frame(d1, new THREE.Vector3(1, 0, 0)).multiply(frame(dir, v(left)).transpose()))
+      turn.setFromRotationMatrix(
+        frame(d1, new THREE.Vector3(1, 0, 0)).multiply(frame(dir, v(left)).transpose())
+      )
     }
     mats.push(
       new THREE.Matrix4()
@@ -413,7 +418,15 @@ function bake(spec: Spec) {
   const reserve: [number, number] = spec.reserve ?? [24, 24]
   const skinCount = body.mat.length
   const extras =
-    spec.extras?.({ body, joints: to, onHead: q => v(q).applyMatrix4(mats[HEAD]), size, solid: new Bvh(body), sources, scratch }) ?? []
+    spec.extras?.({
+      body,
+      joints: to,
+      onHead: q => v(q).applyMatrix4(mats[HEAD]),
+      size,
+      solid: new Bvh(body),
+      sources,
+      scratch
+    }) ?? []
   // Parts with a texture of their own share the atlas. Built parts already point into the reserved corner.
   for (const e of extras) join(body, e, skinCount)
   const textured: Soup = {
@@ -423,7 +436,10 @@ function bake(spec: Spec) {
   const { charts, scale } = spec.flat
     ? { charts: [] as Chart[], scale: 0 }
     : pack(textured, size, spec.sizes ?? sources.map(() => [1024, 1024]), reserve, spec.joinUv)
-  writeFileSync(`${scratch}/baked/${spec.kind}.sheet.json`, JSON.stringify({ size, charts, sources } satisfies Sheet))
+  writeFileSync(
+    `${scratch}/baked/${spec.kind}.sheet.json`,
+    JSON.stringify({ size, charts, sources } satisfies Sheet)
+  )
 
   // Move to real size, with the feet at the origin of the pelvis and chest line.
   const g = spec.scale
@@ -533,8 +549,13 @@ if (first === '--one') {
   if (spec) bake(spec)
 } else {
   const todo = first ? process.argv.slice(2) : SPECS.map(s => s.kind)
-  const jobs = todo.map(k => Bun.spawn(['bun', import.meta.path, '--one', k], { stdout: 'inherit', stderr: 'inherit' }).exited)
-  if ((await Promise.all(jobs)).some(c => c !== 0)) throw new Error('An animal did not bake, so animals.bin stays as it was.')
+  const jobs = todo.map(
+    k =>
+      Bun.spawn(['bun', import.meta.path, '--one', k], { stdout: 'inherit', stderr: 'inherit' })
+        .exited
+  )
+  if ((await Promise.all(jobs)).some(c => c !== 0))
+    throw new Error('An animal did not bake, so animals.bin stays as it was.')
   const list: Baked[] = []
   const parts: Buffer[] = []
   let at = 0
@@ -551,5 +572,7 @@ if (first === '--one') {
   length.writeUInt32LE(head.length + pad.length)
   const all = gzipSync(Buffer.concat([length, head, pad, ...parts]), { level: 9 })
   writeFileSync(`${out}/animals.bin`, all)
-  console.log(`animals.bin is ${(all.length / 1024).toFixed(0)} KB, ${(at / 1024).toFixed(0)} KB unpacked`)
+  console.log(
+    `animals.bin is ${(all.length / 1024).toFixed(0)} KB, ${(at / 1024).toFixed(0)} KB unpacked`
+  )
 }

@@ -293,7 +293,8 @@ function drape(o: {
     for (let k = 0; k < 3; k++)
       for (let c = 1; c < across - 1; c++)
         wide[c] = Math.max(wide[c], (wide[c - 1] + wide[c + 1]) / 2)
-    for (let k = 0; k < 2; k++) for (let c = 1; c < across - 1; c++) wide[c] = (wide[c - 1] + wide[c] * 2 + wide[c + 1]) / 4
+    for (let k = 0; k < 2; k++)
+      for (let c = 1; c < across - 1; c++) wide[c] = (wide[c - 1] + wide[c] * 2 + wide[c + 1]) / 4
     const sheet: THREE.Vector3[] = []
     for (let r = 0; r <= rows; r++)
       for (let c = 0; c < across; c++) {
@@ -370,7 +371,13 @@ function drape(o: {
       e.uv.push(o.uv[0] + ((o.uv[2] - o.uv[0]) * c) / o.columns, o.uv[1] + (o.uv[3] - o.uv[1]) * w)
       e.mat.push(-1)
       e.color.push(1, 1, 1, o.gloss ?? 0.1)
-      const k = THREE.MathUtils.clamp(p.z < o.spine[1] ? (p.z - o.spine[0]) / (o.spine[1] - o.spine[0]) : 1 + (p.z - o.spine[1]) / (o.spine[2] - o.spine[1]), 0, 2)
+      const k = THREE.MathUtils.clamp(
+        p.z < o.spine[1]
+          ? (p.z - o.spine[0]) / (o.spine[1] - o.spine[0])
+          : 1 + (p.z - o.spine[1]) / (o.spine[2] - o.spine[1]),
+        0,
+        2
+      )
       const f = Math.min(1, Math.floor(k))
       e.bones?.push([
         [f, 1 - (k - f)],
@@ -408,7 +415,15 @@ function ball(
 }
 
 /** Wet eyeballs set where a line from inside the skull leaves it. The line points out to the left. */
-const eyes = (solid: Bvh, from: P, out: P, r: number, w: number, color: P = [0.2, 0.11, 0.06], sink = 0.55) =>
+const eyes = (
+  solid: Bvh,
+  from: P,
+  out: P,
+  r: number,
+  w: number,
+  color: P = [0.2, 0.11, 0.06],
+  sink = 0.55
+) =>
   [1, -1].map(s => {
     const d = V(out[0] * s, out[1], out[2]).normalize()
     const o = V(from[0] * s, from[1], from[2])
@@ -421,7 +436,8 @@ const swatch = (size: number) => 1 - 10 / size
 const ON_HEAD: [number, number][] = [[HEAD, 1]]
 
 /** Marigolds strung close together: orange and yellow by turns. */
-const marigold = (t: number): P => (Math.floor(t * 36) % 6 < 3 ? [0.96, 0.42, 0.03] : [0.97, 0.7, 0.07])
+const marigold = (t: number): P =>
+  Math.floor(t * 36) % 6 < 3 ? [0.96, 0.42, 0.03] : [0.97, 0.7, 0.07]
 
 export const SPECS: Spec[] = [
   {
@@ -431,7 +447,7 @@ export const SPECS: Spec[] = [
     up: [0.489, -0.176, 0.854],
     pitch: -25.5,
     height: 1.6,
-    shift: [0, -0.075, 0],
+    shift: [0, -0.092, 0],
     // The figurine stands on a grass slab.
     keep: (x, y, z) =>
       y > 0.045 ||
@@ -528,7 +544,15 @@ export const SPECS: Spec[] = [
       const hoof = 1 - THREE.MathUtils.smoothstep(b[1], 0.035, 0.055)
       const nose = near(b, [0, 0.88, 1.02], 0.09)
       return {
-        rgb: mix([1, 1, 1], [0.42, 0.36, 0.34], Math.max(hoof, nose, near([Math.abs(b[0]), b[1], b[2]], [0.105, 1.045, 0.82], 0.055) * 0.8)),
+        rgb: mix(
+          [1, 1, 1],
+          [0.42, 0.36, 0.34],
+          Math.max(
+            hoof,
+            nose,
+            near([Math.abs(b[0]), b[1], b[2]], [0.105, 1.045, 0.82], 0.055) * 0.8
+          )
+        ),
         gloss: Math.max(hoof * 0.25, nose * 0.65),
         coat: 1 - Math.max(hoof, nose)
       }
@@ -741,7 +765,18 @@ export const SPECS: Spec[] = [
           swatch: swatch(size)
         })
       })
-      return [...horns, ...eyes(solid, [0, lid.y, lid.z], [1, 0.05, 0.3], 0.021, swatch(size), [0.1, 0.07, 0.05], 0.5)]
+      return [
+        ...horns,
+        ...eyes(
+          solid,
+          [0, lid.y, lid.z],
+          [1, 0.05, 0.3],
+          0.021,
+          swatch(size),
+          [0.1, 0.07, 0.05],
+          0.5
+        )
+      ]
     }
   },
   {
@@ -814,7 +849,15 @@ export const SPECS: Spec[] = [
     scale: 1.17,
     radius: flesh(0.085, 0.06, 0.055, 0.045, 0.02, 0.012, 0.03),
     fat: k =>
-      k === EAR || k === EAR + 1 ? 1.9 : k === TAIL + 3 ? 1.7 : k >= TAIL && k < LEG[0] ? 2.4 : k >= LEG[0] && (k - LEG[0]) % 4 > 1 ? 1.2 : 1.03,
+      k === EAR || k === EAR + 1
+        ? 1.9
+        : k === TAIL + 3
+          ? 1.7
+          : k >= TAIL && k < LEG[0]
+            ? 2.4
+            : k >= LEG[0] && (k - LEG[0]) % 4 > 1
+              ? 1.2
+              : 1.03,
     round: true,
     paint: (_a, b) => {
       const nose = near(b, [0, 0.494, 0.476], 0.022)
@@ -824,12 +867,25 @@ export const SPECS: Spec[] = [
       const rim = near([Math.abs(b[0]), b[1], b[2]], [0.026, 0.519, 0.407], 0.021)
       const inner = Math.abs(b[0]) > 0.036 && b[1] > 0.54 && b[2] > 0.352 ? 0.35 : 0
       return {
-        rgb: mix([1, 1, 1], [0.1, 0.085, 0.08], Math.max(nose, lip * 0.75, muzzle, rim * 0.85, inner)),
+        rgb: mix(
+          [1, 1, 1],
+          [0.1, 0.085, 0.08],
+          Math.max(nose, lip * 0.75, muzzle, rim * 0.85, inner)
+        ),
         gloss: nose * 0.7,
         coat: 1 - nose
       }
     },
-    extras: ({ solid, size }) => eyes(solid, [0.004, 0.517, 0.39], [0.8, 0.1, 0.62], 0.0088, swatch(size), [0.17, 0.095, 0.05], 0.72)
+    extras: ({ solid, size }) =>
+      eyes(
+        solid,
+        [0.004, 0.517, 0.39],
+        [0.8, 0.1, 0.62],
+        0.0088,
+        swatch(size),
+        [0.17, 0.095, 0.05],
+        0.72
+      )
   },
   {
     kind: 'goat',
@@ -930,7 +986,15 @@ export const SPECS: Spec[] = [
     },
     extras: ({ solid, size, onHead }) => {
       const e = onHead([0, 0.653, 0.482])
-      return eyes(solid, [0, e.y, e.z], [1, 0.05, 0.3], 0.0098, swatch(size), [0.34, 0.22, 0.09], 0.62)
+      return eyes(
+        solid,
+        [0, e.y, e.z],
+        [1, 0.05, 0.3],
+        0.0098,
+        swatch(size),
+        [0.34, 0.22, 0.09],
+        0.62
+      )
     }
   },
   {
@@ -1031,7 +1095,10 @@ export const SPECS: Spec[] = [
     soft: 14,
     // Fingers belong to the nearest hand, however close another limb is.
     own: (x, y, z) =>
-      y < 0.05 ? LEG[z > 0.1 ? (x > 0.03 ? 0 : 1) : x > 0 ? 2 : 3] + (z > 0.29 || (z < 0.1 && y < 0.02 && z > 0.03) ? 3 : 2) : undefined,
+      y < 0.05
+        ? LEG[z > 0.1 ? (x > 0.03 ? 0 : 1) : x > 0 ? 2 : 3] +
+          (z > 0.29 || (z < 0.1 && y < 0.02 && z > 0.03) ? 3 : 2)
+        : undefined,
     paint: (_a, b) => {
       const dark = Math.max(
         1 - THREE.MathUtils.smoothstep(b[1], 0.03, 0.07),
@@ -1504,7 +1571,9 @@ export const SPECS: Spec[] = [
         tube({
           at: hoop(solid, j.neck.clone().lerp(j.neck2, 0.25), V(0, 1.1, 1), 30, 0.03, 0.5),
           steps: 144,
-          radius: (t, a) => 0.026 * (1 + 0.42 * Math.abs(Math.sin(t * 36 * Math.PI)) + 0.12 * Math.sin(a * 5 + t * 90)),
+          radius: (t, a) =>
+            0.026 *
+            (1 + 0.42 * Math.abs(Math.sin(t * 36 * Math.PI)) + 0.12 * Math.sin(a * 5 + t * 90)),
           sides: 8,
           color: marigold,
           closed: true,
@@ -1515,10 +1584,17 @@ export const SPECS: Spec[] = [
         ...[-0.55, -0.28, 0, 0.28, 0.55].map((a, i) =>
           tube({
             at: [0, 0.06, 0.13, 0.2, 0.25, 0.27].map((h, k) =>
-              V(Math.sin(a) * h * 0.7, 1.72 + Math.cos(a) * h * (1 - k * 0.012), 0.935 - (h * h) * (1.5 + (i % 2) * 0.5))
+              V(
+                Math.sin(a) * h * 0.7,
+                1.72 + Math.cos(a) * h * (1 - k * 0.012),
+                0.935 - h * h * (1.5 + (i % 2) * 0.5)
+              )
             ),
             steps: 14,
-            radius: (t, b) => (0.006 + 0.021 * Math.sin(Math.min(1, t * 1.02) * 3) ** 1.3) * (0.55 + 0.45 * Math.abs(Math.cos(b))) * (1 + 0.18 * Math.sin(t * 90)),
+            radius: (t, b) =>
+              (0.006 + 0.021 * Math.sin(Math.min(1, t * 1.02) * 3) ** 1.3) *
+              (0.55 + 0.45 * Math.abs(Math.cos(b))) *
+              (1 + 0.18 * Math.sin(t * 90)),
             sides: 6,
             color: t => (t > 0.8 ? gold : i % 2 ? [0.95, 0.78, 0.5] : [0.8, 0.05, 0.1]),
             coat: 0,
@@ -1681,25 +1757,27 @@ export const SPECS: Spec[] = [
     up: [0, 1, 0],
     height: 0.2,
     shift: [0, -0.0265, 0],
-    // The model droops its tail below its feet, so lift it level.
-    shape: p => {
-      const t = THREE.MathUtils.smoothstep(-p.z, 0.02, 0.05) * (1 - THREE.MathUtils.smoothstep(p.y + p.z * 0.35, 0.012, 0.03))
-      if (Math.abs(p.x) < 0.03 && p.y < 0.05) {
-        const a = t * 0.62
-        const [y, z] = [p.y - 0.034, p.z + 0.03]
-        p.y = 0.034 + y * Math.cos(a) - z * Math.sin(a)
-        p.z = -0.03 + y * Math.sin(a) + z * Math.cos(a)
-      }
-    },
     triangles: 1300,
     lods: [0.34],
-    joints: { pelvis: [0, 0.07, -0.04], spine: [0, 0.08, 0], chest: [0, 0.09, 0.04], neck: [0, 0.12, 0.07] },
+    joints: {
+      pelvis: [0, 0.07, -0.04],
+      spine: [0, 0.08, 0],
+      chest: [0, 0.09, 0.04],
+      neck: [0, 0.12, 0.07]
+    },
     stand: {},
     scale: 1.4,
     radius: () => 0.05,
-    paint: (_a, b, m) => ({ rgb: m === 0 ? [0.9, 0.55, 0.3] : [1, 1, 1], gloss: m === 0 ? 0.8 : b[2] > 0.1 ? 0.3 : 0, coat: 0 }),
+    paint: (_a, b, m) => ({
+      rgb: m === 0 ? [0.9, 0.55, 0.3] : [1, 1, 1],
+      gloss: m === 0 ? 0.8 : b[2] > 0.1 ? 0.3 : 0,
+      coat: 0
+    }),
     atlas: 512,
-    sizes: [[256, 256], [1024, 1024]]
+    sizes: [
+      [256, 256],
+      [1024, 1024]
+    ]
   },
   {
     kind: 'pigeon_wings',
@@ -1753,7 +1831,7 @@ function turn(s: Soup) {
 
 /** Placeholder until the baker hands over its simplifier. */
 let thinner: (s: Soup, triangles: number) => Soup = s => s
-export const useThinner = (f: typeof thinner) => {
+export const setThinner = (f: typeof thinner) => {
   thinner = f
 }
 const thinHead = (s: Soup) => thinner(s, 2600)
