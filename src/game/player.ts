@@ -190,9 +190,11 @@ export class Player {
       (this.aiming || input.held('crouch') ? WALK : sprint ? SPRINT : push < 0.6 ? WALK : JOG)
     this.stunned = Math.max(0, this.stunned - dt)
     // A blow or a punch of your own plants your feet.
-    if (this.stunned > 0 || this.g.combat.busy) this.wantSpeed *= 0.12
+    if (this.person.getUpTime > 0) this.wantSpeed = 0
+    else if (this.stunned > 0 || this.g.combat.busy) this.wantSpeed *= 0.12
     if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7)
-    if (input.hit('jump') && !this.frozen && !this.climb()) this.jumpAt = this.g.time
+    if (input.hit('jump') && !this.frozen && this.stunned <= 0 && !this.climb())
+      this.jumpAt = this.g.time
     if (input.hit('enter') && !this.frozen) this.tryBoard()
   }
 
@@ -251,7 +253,7 @@ export class Player {
     this.state = 'climb'
     this.heading = a
     this.aiming = false
-    this.person.play('jump', { rate: 0.9 })
+    this.person.play('climb', { rate: 1 / this.ledge.time })
     this.g.sound.play('jump', { at: this.pos })
     return true
   }
@@ -273,7 +275,7 @@ export class Player {
     this.syncBody()
     if (k < 1) return
     this.state = 'foot'
-    this.person.stop('jump')
+    this.person.stop('climb')
     this.vy = 0
     this.vel.set(Math.sin(this.heading) * 1.6, 0, Math.cos(this.heading) * 1.6)
     this.grounded = true
@@ -381,7 +383,10 @@ export class Player {
           this.heading,
           Math.max(this.g.surface(this.pos.x, this.pos.z), this.pos.y - 0.9)
         )
-        p.recover()
+        this.stunned = p.recover()
+        this.pos.copy(p.root.position)
+        this.last.copy(this.pos)
+        this.syncBody()
         this.heading = p.root.rotation.y
       }
     } else if (this.state !== 'dead') {
@@ -640,7 +645,12 @@ export class Player {
     this.health = 0
     if (this.vehicle) this.leave()
     if (this.state !== 'down')
-      this.person.ragdoll(this.g.physics.world, this.vel, { bone: 'spine', force: V.set(0, 30, 0) })
+      this.person.ragdoll(
+        this.g.physics.world,
+        this.vel,
+        { bone: 'spine', force: V.set(0, 30, 0) },
+        true
+      )
     this.state = 'dead'
     this.g.wasted()
   }

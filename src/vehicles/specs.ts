@@ -26,23 +26,30 @@ export interface Tuning {
   slide: number
 }
 
-const tune = (t: Partial<Tuning>): Tuning => ({
-  pull: 3.6,
-  power: 46,
-  brake: 8.6,
-  grip: 1,
-  loose: 0.38,
-  lock: 0.66,
-  spring: 1.55,
-  damp: 0.42,
-  mass: 0.5,
-  ahead: 0,
-  level: 0.72,
-  drive: 'front',
-  gears: 5,
-  slide: 0.42,
-  ...t
-})
+/** Vehicles pull and grip harder than their real twins, so driving feels eager. Top speeds stay real. */
+const EAGER = { pull: 1.5, power: 1.5, grip: 1.25 }
+
+const tune = (t: Partial<Tuning>): Tuning => {
+  const full: Tuning = {
+    pull: 3.6,
+    power: 46,
+    brake: 8.6,
+    grip: 1,
+    loose: 0.38,
+    lock: 0.66,
+    spring: 1.55,
+    damp: 0.42,
+    mass: 0.5,
+    ahead: 0,
+    level: 0.72,
+    drive: 'front',
+    gears: 5,
+    slide: 0.42,
+    ...t
+  }
+  for (const k of Object.keys(EAGER) as (keyof typeof EAGER)[]) full[k] *= EAGER[k]
+  return full
+}
 
 export const TUNING: Record<VehicleKind, Tuning> = {
   bullet: tune({
@@ -159,13 +166,13 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     power: 210,
     brake: 11,
     grip: 1.36,
-    loose: 0.55,
+    loose: 0.4,
     lock: 0.6,
     spring: 2.3,
     damp: 0.5,
     mass: 0.36,
     level: 0.9,
-    drive: 'rear',
+    drive: 'all',
     gears: 7,
     slide: 0.5
   }),

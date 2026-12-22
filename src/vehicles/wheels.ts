@@ -219,7 +219,7 @@ export class Wheels implements Drive {
           -t.lock,
           Math.min(t.lock, -input.steer * lock + Math.max(-0.5, Math.min(0.5, drift)) * 0.65)
         )
-    const rate = (Math.abs(want) < Math.abs(this.steer) ? 5.5 : 3.4) * h
+    const rate = (Math.abs(want) < Math.abs(this.steer) ? 8 : 5.2) * h
     this.steer += Math.max(-rate, Math.min(rate, want - this.steer))
 
     const motors = wheels.reduce((s, i) => s + (i.driven && i.touching ? 1 : 0), 0) || 1
@@ -267,6 +267,8 @@ export class Wheels implements Drive {
         -Math.sign(slide) * Math.min(grip * bite, Math.abs(slide - GRAVITY * h * ly) * stop)
       if (Math.abs(slide) < 0.3) across = clamp(-(slide - GRAVITY * h * ly) * stop, grip)
       let along = i.driven && !locked ? engine / motors : 0
+      // Traction control: past walking pace, power never exceeds what the tyre can hold.
+      if (Math.abs(roll) > 2.5) along = clamp(along, grip * 0.92)
       if (brake > 0 || locked) {
         const force = locked
           ? grip * 0.75

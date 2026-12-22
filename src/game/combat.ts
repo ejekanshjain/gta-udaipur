@@ -393,7 +393,7 @@ export class Combat {
     this.next = time + w.gap + (last ? 0.22 : 0)
     this.busyUntil = time + contact + 0.12
     this.foe = t
-    this.reach = stick ? 1.35 : last ? 1.1 : 0.82
+    this.reach = stick ? 1.35 : last ? 1.2 : 1
     player.person.play(blow)
     sound.play('whoosh', { at: player.pos })
     this.g.later(contact, () => {
@@ -402,7 +402,13 @@ export class Combat {
       F.copy(t.pos).sub(player.pos).setY(0).normalize()
       const power = stick ? 0.8 : last ? 0.9 : 0.4
       const armed = t.team === 'police' || t.team === 'gang'
-      t.strike(w.damage * (last ? 1.35 : 1), F, power, last && (!armed || t.health < 60))
+      t.strike(
+        w.damage * (last ? 1.35 : 1),
+        F,
+        power,
+        last && (!armed || t.health < 60),
+        last ? 'chest' : 'head'
+      )
       sound.play(stick ? 'lathi' : 'punch', { at: t.pos })
       this.g.camera.jolt(0.1 + power * 0.14)
       this.g.hitStop(0.045 + power * 0.04)

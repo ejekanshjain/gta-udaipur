@@ -120,7 +120,13 @@ export class Npc {
   }
 
   /** Takes a punch, kick, or stick. dir is the way the blow travels. floor puts them on the ground. */
-  strike(amount: number, dir: THREE.Vector3, power: number, floor: boolean) {
+  strike(
+    amount: number,
+    dir: THREE.Vector3,
+    power: number,
+    floor: boolean,
+    zone: 'head' | 'chest' = 'head'
+  ) {
     if (!this.alive || this.person.isChild || this.downFor > 0) return
     this.hurt(amount, 'player', V2.copy(dir).setY(0.2).multiplyScalar(80))
     if (!this.alive) return
@@ -133,12 +139,11 @@ export class Npc {
       return
     }
     // The body reels back first. Whatever they decide to do comes after.
-    this.stunned = this.person.stagger(dir, power)
-    const k = (0.3 + power * 0.55) / this.stunned
+    this.stunned = this.person.stagger(dir, power, zone)
+    const k = (0.4 + power * 0.55) / this.stunned
     this.slideX = dir.x * k * 2
     this.slideZ = dir.z * k * 2
     this.speed = 0
-    this.heading = Math.atan2(-dir.x, -dir.z)
   }
 
   /** Moves someone who reels back. Returns false once they have recovered. */
@@ -177,7 +182,12 @@ export class Npc {
     if (this.downFor > 0 || this.person.isChild) return
     this.downFor = 0.001
     V.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(this.speed)
-    this.person.ragdoll(this.g.physics.world, V, push ? { bone, force: push } : undefined)
+    this.person.ragdoll(
+      this.g.physics.world,
+      V,
+      push ? { bone, force: push } : undefined,
+      !this.alive
+    )
   }
 
   /** Runs shared upkeep after the mood logic has moved the body. */
@@ -189,7 +199,11 @@ export class Npc {
       if (this.alive && this.downFor > 3.2) {
         this.downFor = 0
         this.pos.y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
-        this.person.recover()
+        // They take part again only once they are back on their feet.
+        this.stunned = this.person.recover()
+        this.slideX = this.slideZ = 0
+        this.pos.copy(this.person.root.position)
+        this.heading = this.person.root.rotation.y
         this.speed = 0
       }
       return
