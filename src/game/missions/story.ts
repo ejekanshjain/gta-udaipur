@@ -781,6 +781,7 @@ export const STORY: MissionDef[] = [
         label: 'Safehouse',
         kind: 'home'
       })
+      g.police.set(0)
       await m.say(
         'Kaka Bhanwar',
         'I have not held this since I was a boy. We will give it back when the thief is behind bars.'
