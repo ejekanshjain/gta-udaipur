@@ -528,11 +528,11 @@ export class Script {
     return d
   }
 
-  /** Halves the damage a vehicle takes, so one bad crash does not end a long drive. */
-  tough(v: Vehicle) {
+  /** Takes part of the damage off a vehicle, so one bad crash does not end a long drive. */
+  tough(v: Vehicle, soak = 0.5) {
     let last = v.health
     this.always(() => {
-      if (v.health < last) v.health += (last - v.health) / 2
+      if (v.health < last) v.health += (last - v.health) * soak
       last = v.health
     })
   }

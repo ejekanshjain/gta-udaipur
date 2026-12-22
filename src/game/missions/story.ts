@@ -37,13 +37,26 @@ async function gates(
 const raceText = (place: number) =>
   `Race to the Monsoon Palace. You are ${['1st', '2nd', '3rd', '4th'][place - 1]} of 4.`
 
-/** Loses the police before going on. */
-async function shake(m: Script, stars: number, text: string) {
-  m.g.police.set(stars)
-  m.g.sound.tension(2)
-  m.objective(text)
-  await m.until(() => m.g.police.stars === 0)
-  m.g.sound.tension(0)
+/** Loses the police before going on. On foot, the arrow leads to ride first. */
+async function shake(m: Script, stars: number, text: string, ride: Vehicle) {
+  const { g } = m
+  g.police.set(stars)
+  g.sound.tension(2)
+  let arrow: (() => void) | null = null
+  let told = ''
+  await m.until(() => {
+    const walk = !g.player.inVehicle && !ride.wrecked
+    if (walk !== !!arrow) {
+      arrow?.()
+      arrow = walk ? m.track(ride, 'objective', ride.spec.name) : null
+    }
+    const now = walk ? `Get back in the ${ride.spec.name}` : text
+    if (now !== told) m.objective(now)
+    told = now
+    return g.police.stars === 0
+  })
+  ;(arrow as (() => void) | null)?.()
+  g.sound.tension(0)
   m.objective('')
 }
 
@@ -457,7 +470,7 @@ export const STORY: MissionDef[] = [
           near += 2.5
         }
         // He waits a little for traffic, so one bad junction does not lose him.
-        d.cap = k > 150 ? 8 : k > 110 ? 13 : k > 75 ? 18 : 24
+        d.cap = k > 170 ? 3 : k > 130 ? 8 : k > 100 ? 13 : k > 70 ? 18 : 24
         m.counter('Suspicion', Math.round((near / 6) * 10), 10)
         m.objective(
           near > 1.5
@@ -474,7 +487,7 @@ export const STORY: MissionDef[] = [
         if (on) tail(dt)
       })
       m.failIf(() => near >= 6, 'Rocky spotted you.')
-      m.failIf(() => far > 14, 'You lost Rocky.')
+      m.failIf(() => far > 20, 'You lost Rocky.')
       await m.wait(8)
       await m.say('Meera', 'He is heading into town. Two cars behind him is about right.')
       await m.wait(75)
@@ -613,17 +626,17 @@ export const STORY: MissionDef[] = [
         d.pace = 3
         return d
       })
-      const place = () =>
-        1 + rivals.filter(v => dist(v.position, goal) < dist(bike.position, goal) - 2).length
+      // Distances run along the road, because hairpins put rivals close by who are far ahead.
+      let gone = 0
+      const left = () => road.length - gone
+      const place = () => 1 + riders.filter(d => d.left < left() - 2).length
       let shown = 0
       m.always(() => {
         if (!g.player.inVehicle) return
-        const me = dist(bike.position, goal)
+        gone = road.find(bike.position.x, bike.position.z, gone - 60, gone + 160).s
         riders.forEach((d, i) => {
           // Riders out in front ease off, and riders behind push, so the race stays close.
-          const lead = me - dist(rivals[i].position, goal)
-          const close = dist(rivals[i].position, goal) < 260
-          d.cap = THREE.MathUtils.clamp(18.5 + i * 0.6 - lead * 0.07, 5, close ? 13 : 25)
+          d.cap = THREE.MathUtils.clamp(18.5 + i * 0.6 - (left() - d.left) * 0.1, 5, 25)
         })
         const now = place()
         if (now === shown) return
@@ -756,7 +769,7 @@ export const STORY: MissionDef[] = [
       await m.until(() => g.player.inVehicle)
       mark()
       g.police.floor = 0
-      await shake(m, 2, 'Lose the police. Get out of their sight and keep moving.')
+      await shake(m, 2, 'Lose the police. Get out of their sight and keep moving.', ride)
       await m.goTo(-348, -469, {
         radius: 10,
         text: 'Take the sun to the Hanuman Ghat safehouse',
@@ -793,7 +806,9 @@ export const STORY: MissionDef[] = [
       g.combat.give('pistol', 60)
       g.player.armour = 100
       g.combat.select('shotgun')
-      await m.board(m.vehicle('bolero', 5154, -624, 1.6), 'Get in Kaka’s jeep')
+      const jeep = m.vehicle('bolero', 5154, -624, 1.6)
+      m.tough(jeep)
+      await m.board(jeep, 'Get in Kaka’s jeep')
       // The trucks stand in the open yard south of the road, clear of traffic.
       const spots = [
         [6436, 252],
@@ -840,8 +855,11 @@ export const STORY: MissionDef[] = [
       })
       m.counter('', 0, 0)
       g.police.enabled = true
-      await m.say('Veer', 'That’s the paperwork done.')
-      await shake(m, 2, 'Get away from the fire. Stay out of sight until the stars clear.')
+      // Two stars on a sliver of health would be a coin toss, so patch the player up first.
+      g.player.health = Math.max(g.player.health, 75)
+      g.notify('First Aid', 'You used the bandages Kaka packed.', 'good')
+      await m.say('Veer', 'That’s the paperwork done.', null, 'happy')
+      await shake(m, 2, 'Get away from the fire. Stay out of sight until the stars clear.', jeep)
       await m.say(
         'Meera',
         'Rocky just booked a charter from Dabok. One passenger, one way. Drive, Veer.'
@@ -866,7 +884,7 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'I borrowed something fast. Don’t ask from whom.', meera, 'happy')
       m.seat(meera, car, 1)
       m.failIf(() => car.wrecked, 'You wrecked the car.')
-      m.tough(car)
+      m.tough(car, 0.75)
       await m.board(car, 'Get in the sports car')
       if (!g.combat.ammo.smg.owned) g.combat.give('smg', 180)
       const rw = g.world.h.airport.runway
