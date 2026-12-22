@@ -20,6 +20,8 @@ const TEXT: Record<Label['kind'], { size: number; fill: string; edge: string; si
   hill: { size: 18, fill: '#f4ffe2', edge: '#24503a', sign: true }
 }
 
+const EVERYDAY = new Set<Blip['kind']>(['shop', 'garage', 'fuel', 'hospital', 'taxi'])
+
 const texts = new Map<string, HTMLCanvasElement>()
 
 /** A cached label, so a frame only copies images. */
@@ -98,6 +100,7 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     lastX: true
   })
   const frame = useRef<MapFrame>({ x: 0, z: 0, mpp: 1, rot: 0, w: 1, h: 1, px: 0, py: 0 })
+  const edge = useRef({ l: 0, r: 0, t: 0, b: 0 })
   const drag = useRef({ pointers: new Map<number, { x: number; y: number }>(), moved: 0, gap: 0 })
 
   useEffect(
@@ -108,12 +111,23 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     []
   )
 
+  /** Space the bars and legend cover, in CSS pixels. The map can slide clear of them. */
+  const margins = () => {
+    if (compact) return { l: 0, r: 0, t: 0, b: 0 }
+    const u = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+    return { l: 1.6 * u, r: 17.4 * u, t: 7.2 * u, b: 5 * u }
+  }
+
+  /** The scale at which the whole map fits between the bars. */
   const widest = () => {
     const w = getWorld()
     const c = canvas.current
     if (!w || !c) return 24
-    // The map always covers the view.
-    return Math.min((w.h.nx * w.h.tile) / c.clientWidth, (w.h.nz * w.h.tile) / c.clientHeight)
+    const wide = w.h.nx * w.h.tile
+    const tall = w.h.nz * w.h.tile
+    if (compact) return Math.min(wide / c.clientWidth, tall / c.clientHeight)
+    const e = edge.current
+    return Math.max(wide / (c.clientWidth - e.l - e.r), tall / (c.clientHeight - e.t - e.b))
   }
 
   /** Zooms while the world point under (sx, sy) stays put. Coordinates are CSS pixels from the centre. */
@@ -174,7 +188,10 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     const s = store.state
     const oldWidth = c.width
     const ratio = fitCanvas(c)
-    if (c.width !== oldWidth) m.dirty = true
+    if (c.width !== oldWidth) {
+      m.dirty = true
+      edge.current = margins()
+    }
 
     // Keys and stick.
     let kx = 0
@@ -218,8 +235,11 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     const hx = (c.clientWidth / 2) * m.tmpp
     const hz = (c.clientHeight / 2) * m.tmpp
     const { x0, z0, nx, nz, tile } = w.h
-    m.tx = Math.max(x0 + hx, Math.min(x0 + nx * tile - hx, m.tx))
-    m.tz = Math.max(z0 + hz, Math.min(z0 + nz * tile - hz, m.tz))
+    const e = edge.current
+    const keep = (v: number, lo: number, hi: number) =>
+      lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v))
+    m.tx = keep(m.tx, x0 + hx - e.l * m.tmpp, x0 + nx * tile - hx + e.r * m.tmpp)
+    m.tz = keep(m.tz, z0 + hz - e.t * m.tmpp, z0 + nz * tile - hz + e.b * m.tmpp)
     const ease = reducedMotion() || drag.current.pointers.size ? 1 : 1 - Math.exp(-dt * 16)
     const settle = (a: number, b: number, tiny: number) =>
       Math.abs(b - a) < tiny ? b : a + (b - a) * ease
@@ -255,9 +275,23 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     f.px = c.width / 2
     f.py = c.height / 2
     x.setTransform(1, 0, 0, 1, 0, 0)
-    x.fillStyle = '#dcae5c'
+    x.fillStyle = '#15205c'
     x.fillRect(0, 0, c.width, c.height)
     drawMap(x, f, 'atlas')
+    const world = getWorld()
+    if (world && !compact) {
+      // The ruled margin of a miniature, just outside the painting.
+      const { x0, z0, nx, nz, tile } = world.h
+      for (const [out, width, color] of [
+        [4, 8, '#ea3a24'],
+        [10, 2.5, '#ffb91f']
+      ] as const) {
+        const d = out * m.mpp
+        x.strokeStyle = color
+        x.lineWidth = width * m.mpp
+        x.strokeRect(x0 - d, z0 - d, nx * tile + d * 2, nz * tile + d * 2)
+      }
+    }
     if (m.route) {
       x.lineJoin = x.lineCap = 'round'
       x.strokeStyle = '#0b1034'
@@ -306,6 +340,8 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     const size = (compact ? 22 : 30) * ratio
     let near: Blip | null = null
     for (const b of s.blips) {
+      // Everyday services would bury the city from far out.
+      if (m.mpp > 12 && EVERYDAY.has(b.kind)) continue
       toScreen(f, b.x, b.z, at)
       x.drawImage(blipSprite(b.kind, size), at.x - size / 2, at.y - size / 2, size, size)
       if (m.hover && Math.hypot(at.x - m.hover.x * ratio, at.y - m.hover.y * ratio) < size * 0.6)

@@ -167,7 +167,7 @@ const row = (
 ): Label => ({ name, hindi, x, z, kind, upTo, art })
 
 export const LABELS: Label[] = [
-  { ...row('Udaipur', 'उदयपुर', 1500, -1000, 'city', 99), from: 7 },
+  { ...row('Udaipur', 'उदयपुर', 4300, -3300, 'city', 99), from: 9 },
   row('Sajjangarh', 'सज्जनगढ़', -4461, -1866, 'sight', 60, 'fort'),
   row('City Palace', 'सिटी पैलेस', 8, 60, 'sight', 26, 'palace'),
   row('Lake Palace', 'जग निवास', -347, 116, 'sight', 9, 'lakepalace'),

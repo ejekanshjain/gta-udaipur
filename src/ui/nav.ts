@@ -44,7 +44,10 @@ function step(root: HTMLElement, a: Action) {
     all[0]?.focus()
     return
   }
-  const r = from.getBoundingClientRect()
+  let r = from.getBoundingClientRect()
+  // The map fills the screen, so directions start from its centre.
+  if (from.hasAttribute('data-stick'))
+    r = new DOMRect(r.left + r.width / 2, r.top + r.height / 2, 0, 0)
   const vertical = a === 'up' || a === 'down'
   const sign = a === 'down' || a === 'right' ? 1 : -1
   let best: HTMLElement | null = null
@@ -113,6 +116,8 @@ window.addEventListener('keydown', e => {
     return
   }
   e.preventDefault()
+  // Closing a menu puts the game back in play at once. The game must not see the same Escape and pause again.
+  e.stopImmediatePropagation()
   act(a, false)
 })
 

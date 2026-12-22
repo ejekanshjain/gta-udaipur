@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone held sideways. */
+@custom-variant short (@media (max-height: 500px));
+
 /* Latin and Hindi share one family for reading, and one painted-sign pair for titles. */
 @font-face {
   font-family: "Anek";
@@ -253,6 +256,10 @@ body {
   }
 }
 @keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
   50% {
     opacity: 0.18;
   }

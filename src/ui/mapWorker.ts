@@ -224,6 +224,8 @@ function paintGround(img: ImageData, s: Style, x0: number, z0: number, mpp: numb
   const steep = (1.5 + Math.log2(mpp + 1) * 0.5) * 1.5
   const reach = Math.min(26, mpp * 6 + 5) * 2
   const d = img.data
+  const right = world.h.x0 + world.h.nx * world.h.tile
+  const bottom = world.h.z0 + world.h.nz * world.h.tile
   for (let y = 0; y < TILE; y++) {
     const gy = (y + 2) / 4
     const iy = gy | 0
@@ -231,6 +233,7 @@ function paintGround(img: ImageData, s: Style, x0: number, z0: number, mpp: numb
     for (let x = 0; x < TILE; x++) {
       const wx = x0 + (x + 0.5) * mpp
       const wz = z0 + (y + 0.5) * mpp
+      if (wx > right || wz > bottom) continue
       const o = (y * TILE + x) * 4
       const g = (hash(Math.round(wx / mpp), Math.round(wz / mpp)) - 0.5) * s.grain
       const shore = world.shoreAt(wx, wz) / mpp
@@ -303,12 +306,15 @@ type Ctx = OffscreenCanvasRenderingContext2D
 function paintMarks(c: Ctx, s: Style, x0: number, z0: number, mpp: number, theme: Theme) {
   const side = TILE * mpp
   const g = (theme === 'glass' ? 20 : mpp >= 16 ? 9 : 13) * mpp
+  const right = world.h.x0 + world.h.nx * world.h.tile
+  const bottom = world.h.z0 + world.h.nz * world.h.tile
   const r = theme === 'glass' ? 2.4 : mpp >= 16 ? 1.9 : 3.4
   for (let j = Math.floor(z0 / g) - 1; j <= (z0 + side) / g + 1; j++)
     for (let i = Math.floor(x0 / g) - 1; i <= (x0 + side) / g + 1; i++) {
       const k = hash(i * 7 + 3, j * 13 + 5)
       const x = (i + 0.2 + hash(i, j) * 0.7) * g
       const z = (j + 0.2 + hash(i + 51, j) * 0.7) * g
+      if (x > right || z > bottom) continue
       const px = (x - x0) / mpp
       const py = (z - z0) / mpp
       const shore = world.shoreAt(x, z) / mpp

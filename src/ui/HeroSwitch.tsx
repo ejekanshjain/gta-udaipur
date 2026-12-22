@@ -35,7 +35,10 @@ function Overlay() {
   })
   return (
     <div className="bg-raat/70 absolute inset-0 grid animate-[appear_.12s] place-items-center">
-      <div className="flex items-end gap-[3rem] max-[950px]:origin-center max-[950px]:scale-[.8]">
+      <div
+        className="flex items-end gap-[48px]"
+        style={{ zoom: Math.max(0.62, innerHeight / 900) }}
+      >
         {IDS.map(id => {
           const h = HEROES[id]
           const on = id === pick
@@ -65,15 +68,15 @@ function Overlay() {
               </div>
               <div className={on ? 'mt-3 text-center' : 'mt-3 text-center opacity-55'}>
                 <div className="flex items-baseline justify-center gap-3">
-                  <span className="inked font-sign text-[3rem] leading-none">{h.name}</span>
+                  <span className="inked font-sign text-[48px] leading-none">{h.name}</span>
                   <span
-                    className="inked lean font-sign text-[2.20rem] leading-none"
+                    className="inked lean font-sign text-[35.2px] leading-none"
                     style={{ color: h.color }}
                   >
                     {h.hindi}
                   </span>
                 </div>
-                <div className="inked mt-1 text-[1.15rem]">{h.trade}</div>
+                <div className="inked mt-1 text-[18.4px]">{h.trade}</div>
               </div>
             </div>
           )

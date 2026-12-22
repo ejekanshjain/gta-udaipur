@@ -59,7 +59,7 @@ function Reward({ amount }: { amount: number }) {
   return (
     <span
       ref={el}
-      className="inked figures tight text-haldi text-[4rem] leading-none font-extrabold"
+      className="inked figures tight text-haldi short:text-[2.8rem] text-[4rem] leading-none font-extrabold"
     >
       +{money(0)}
     </span>
@@ -72,18 +72,18 @@ function Banner({ look }: { look: (typeof LOOK)[End] }) {
       <div className="leheriya h-[1.5rem]" />
       <div className="bg-raat h-[0.4rem]" />
       <div
-        className="relative grid h-[15.5rem] place-content-center"
+        className="short:h-[9.5rem] relative grid h-[15.5rem] place-content-center"
         style={{ background: look.band }}
       >
         <div className="flex animate-[stamp_.34s_.26s_both] flex-col items-center">
           <span
-            className="lean font-sign text-[9.4rem] leading-[1.02] whitespace-nowrap"
+            className="lean font-sign short:text-[5.6rem] text-[9.4rem] leading-[1.02] whitespace-nowrap"
             style={{ color: look.title }}
           >
             {look.hindi}
           </span>
           <span
-            className="font-sign text-[3.5rem] leading-[1.05] whitespace-nowrap"
+            className="font-sign short:text-[2.4rem] text-[3.5rem] leading-[1.05] whitespace-nowrap"
             style={{ color: look.under }}
           >
             {look.english}
@@ -115,7 +115,7 @@ function EndCard({ end }: { end: End }) {
       style={{ background: look.wash }}
     >
       <Banner look={look} />
-      <div className="mt-[2.4rem] flex animate-[rise_.4s_.7s_both] flex-col items-center text-center">
+      <div className="short:mt-[1.2rem] mt-[2.4rem] flex animate-[rise_.4s_.7s_both] flex-col items-center text-center">
         {mine && mission && (
           <>
             <div className="inked font-sign text-[2.4rem] leading-tight">{mission.title}</div>
@@ -127,12 +127,12 @@ function EndCard({ end }: { end: End }) {
           </>
         )}
         {end === 'passed' && !!mission?.reward && (
-          <div className="mt-3">
+          <div className="short:mt-0 mt-3">
             <Reward amount={mission.reward} />
           </div>
         )}
         {end === 'passed' && mission?.stats && (
-          <dl className="bg-raat mt-4 flex gap-[2.6rem] px-[2rem] py-3">
+          <dl className="bg-raat short:mt-2 short:py-1.5 mt-4 flex gap-[2.6rem] px-[2rem] py-3">
             {mission.stats.map(([label, value]) => (
               <div key={label}>
                 <dt className="text-dhool text-[1.1rem]">{label}</dt>
@@ -153,7 +153,7 @@ function EndCard({ end }: { end: End }) {
             The police keep your weapons and send you home with a lecture.
           </p>
         )}
-        <div className="mt-6 flex gap-4">
+        <div className="short:mt-3 mt-6 flex gap-4">
           {end === 'failed' && (
             <BigButton start onClick={() => send('retry')}>
               Try Again

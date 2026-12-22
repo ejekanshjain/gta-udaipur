@@ -67,7 +67,9 @@ function Stars() {
             viewBox="-2 -2 28 28"
             className={`size-[2.3rem] ${on && !evading ? 'animate-[stamp_.35s]' : ''}`}
             style={
-              on && evading ? { animation: 'blink .9s steps(2, jump-none) infinite' } : undefined
+              on && evading
+                ? { opacity: 0.5, animation: 'blink .9s steps(2, jump-none) infinite' }
+                : undefined
             }
             aria-hidden="true"
           >
@@ -125,8 +127,8 @@ function Money() {
       {change !== 0 && (
         <div
           key={target}
-          className={`inked figures tight absolute top-full right-0 text-[1.60rem] leading-tight font-extrabold whitespace-nowrap ${change > 0 ? 'text-[#4be3b4]' : 'text-[#ff6a55]'}`}
-          style={{ animation: 'linger 3.2s both' }}
+          className={`timed inked figures tight absolute top-full right-0 text-[1.60rem] leading-tight font-extrabold whitespace-nowrap ${change > 0 ? 'text-[#4be3b4]' : 'text-[#ff6a55]'}`}
+          style={{ animation: 'linger 3.2s both', '--stay': '3.2s' } as React.CSSProperties}
         >
           {change > 0 ? '+' : '−'}
           {money(Math.abs(change))}
@@ -509,7 +511,8 @@ function Crosshair() {
           d="M-17-17l7 7M17-17l-7 7M-17 17l7-7M17 17l-7-7"
           stroke={hit.kill ? '#ff4a30' : '#fff'}
           strokeWidth={hit.kill ? 5 : 3.4}
-          className="animate-[burst_.28s_both]"
+          className="timed animate-[burst_.28s_both]"
+          style={{ '--stay': '.28s' } as React.CSSProperties}
         />
       )}
     </svg>
