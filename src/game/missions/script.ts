@@ -108,16 +108,20 @@ export class Script {
   }
 
   private jam = 0
+  private readonly jamAt = new THREE.Vector3()
 
   /** Sets a mission vehicle back on the road when the player pushes the pedals and it stays wedged. */
   private free(dt: number) {
     const { g } = this
     const v = g.player.vehicle
     const car = v && v.spec.class !== 'boat' && v.spec.class !== 'air'
-    if (!car || !this.vehicles.includes(v) || !v.input.throttle || Math.abs(v.speed) > 0.6) {
-      this.jam = Math.max(0, this.jam - dt * 0.5)
-      return
+    if (!car || !this.vehicles.includes(v)) return
+    // Wheels can spin against whatever holds it, so watch the distance covered and not the speed.
+    if (v.position.distanceTo(this.jamAt) > 1.5) {
+      this.jamAt.copy(v.position)
+      this.jam = 0
     }
+    if (!v.input.throttle) return
     this.jam += dt
     if (this.jam < 6) return
     this.jam = 0
@@ -528,11 +532,16 @@ export class Script {
     return d
   }
 
-  /** Takes part of the damage off a vehicle, so one bad crash does not end a long drive. */
-  tough(v: Vehicle, soak = 0.5) {
+  /** Takes part of the damage off a vehicle, so bumps do not end a long drive. It never falls below least. */
+  tough(v: Vehicle, soak = 0.5, least = 0) {
     let last = v.health
     this.always(() => {
-      if (v.health < last) v.health += (last - v.health) * soak
+      if (v.wrecked) return
+      if (v.health < last) {
+        v.health = Math.max(least, v.health + (last - v.health) * soak)
+        // The hit may have lit a fire before this cushion took hold.
+        if (v.health > 0.22) v.burning = false
+      }
       last = v.health
     })
   }
@@ -557,9 +566,9 @@ export class Script {
     let next = this.clock + 5
     this.always(() => {
       if (this.clock < next || v.wrecked || !n.alive || g.player.state === 'dead') return
-      next = this.clock + 2.2 + Math.random() * 2.4
+      next = this.clock + 3 + Math.random() * 3.5
       const at = g.player.pos
-      if (v.position.distanceTo(at) < 38 && g.clearView(v.position, at)) g.combat.npcShoot(n, skill)
+      if (v.position.distanceTo(at) < 27 && g.clearView(v.position, at)) g.combat.npcShoot(n, skill)
     })
     return n
   }

@@ -441,7 +441,7 @@ export const STORY: MissionDef[] = [
         'Meera',
         'That’s his car. If he sees you twice, he will know. If you lose him, we start again.'
       )
-      m.tough(car)
+      m.tough(car, 0.75, 0.3)
       await m.board(car, 'Get in the hatchback')
       const rocky = m.vehicle('fortuner', 1834, -3894, -2.07, { color: 0xf4f4f2 })
       const boss = m.actor('villain', 1834, -3890, 0)
@@ -628,15 +628,18 @@ export const STORY: MissionDef[] = [
       })
       // Distances run along the road, because hairpins put rivals close by who are far ahead.
       let gone = 0
+      let pace = 14
       const left = () => road.length - gone
       const place = () => 1 + riders.filter(d => d.left < left() - 2).length
       let shown = 0
-      m.always(() => {
+      m.always(dt => {
         if (!g.player.inVehicle) return
         gone = road.find(bike.position.x, bike.position.z, gone - 60, gone + 160).s
+        pace += (Math.abs(bike.speed) - pace) * Math.min(1, dt / 5)
         riders.forEach((d, i) => {
-          // Riders out in front ease off, and riders behind push, so the race stays close.
-          d.cap = THREE.MathUtils.clamp(18.5 + i * 0.6 - (left() - d.left) * 0.1, 5, 25)
+          // They ride about as fast as you do: a little ahead early on, and within reach near the top.
+          const want = 40 - (gone / road.length) * 75 + i * 9
+          d.cap = THREE.MathUtils.clamp(pace - (left() - d.left - want) * 0.15, 8.5, 25)
         })
         const now = place()
         if (now === shown) return
@@ -760,6 +763,7 @@ export const STORY: MissionDef[] = [
       g.sound.play('bell')
       for (const n of guards) g.gang.wake(n)
       const ride = m.vehicle('thar', 28.8, -231, Math.PI - 0.12)
+      m.tough(ride, 0.6)
       m.objective('Run to the jeep on the street outside the palace gate')
       m.failIf(() => ride.wrecked, 'The jeep is wrecked, and so is the plan.')
       g.police.set(2)
@@ -770,6 +774,7 @@ export const STORY: MissionDef[] = [
       mark()
       g.police.floor = 0
       await shake(m, 2, 'Lose the police. Get out of their sight and keep moving.', ride)
+      g.player.health = Math.max(g.player.health, 60)
       await m.goTo(-348, -469, {
         radius: 10,
         text: 'Take the sun to the Hanuman Ghat safehouse',
