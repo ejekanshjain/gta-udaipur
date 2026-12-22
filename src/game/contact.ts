@@ -57,6 +57,7 @@ export class Contacts {
       if (n.downFor > 0 || !n.alive || this.g.seats.has(n)) continue
       if (foot) this.meet(n)
       if (n.mood === 'scripted') continue
+      if (foot) this.clearView(n)
       this.parked(n)
       for (let j = i + 1; j < all.length; j++) this.jostle(n, all[j])
     }
@@ -127,6 +128,17 @@ export class Contacts {
       this.g.camera.jolt(0.14)
       player.vel.multiplyScalar(0.45)
     } else n.person.play('hit', { upper: true })
+  }
+
+  /** Keeps passers-by from standing in front of the lens. */
+  private clearView(n: Npc) {
+    const eye = this.g.view.camera.position
+    const dx = n.pos.x - eye.x
+    const dz = n.pos.z - eye.z
+    const d = Math.hypot(dx, dz)
+    if (d > 0.9 || d < 0.01 || Math.abs(eye.y - n.pos.y - 1) > 1.4) return
+    n.pos.x += (dx / d) * (0.9 - d) * 0.3
+    n.pos.z += (dz / d) * (0.9 - d) * 0.3
   }
 
   /** Two people never share a spot. */

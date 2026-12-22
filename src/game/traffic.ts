@@ -487,6 +487,10 @@ export class Traffic {
       )
     }
     if (!player.inVehicle) test(player.pos.x, player.pos.z, 0.45, player.speed < 0.3, null)
+    // Drivers stop short of the camera too, so nobody parks across your view.
+    const eye = this.g.view.camera.position
+    if (!player.inVehicle && eye.distanceToSquared(player.pos) < 60)
+      test(eye.x, eye.z, 0.7, true, null)
     for (const n of crowd.all)
       if (Math.abs(n.pos.x - px) < reach && Math.abs(n.pos.z - pz) < reach)
         test(n.pos.x, n.pos.z, 0.4, false, null)

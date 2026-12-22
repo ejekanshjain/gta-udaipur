@@ -216,8 +216,11 @@ export class Fauna {
       for (let k = 0; k < 2; k++) {
         const key = `r${i}${k}`
         const a = this.fixed.get(key)
-        if (a?.perch === null) this.climb(a)
-        keep(key, 'langur', x, z, k * 3, 'still')
+        const d = Math.hypot(x - player.pos.x, z - player.pos.z)
+        if (a && d > 160) {
+          animals.remove(a)
+          this.fixed.delete(key)
+        } else if (!a && d < 120) this.perch(key, x, z)
       }
     })
     SHOW.forEach(([k, x, z, h], i) => {
@@ -225,10 +228,9 @@ export class Fauna {
     })
   }
 
-  /** Seats a langur on the edge of a random roof or wall nearby, facing the street. */
-  private climb(a: Animal) {
+  /** Seats a langur on the edge of a random roof or wall near a place, facing the street. Tries again later if there is none. */
+  private perch(key: string, x: number, z: number) {
     const { g } = this
-    const { x, z } = a.position
     const ground = g.ground.at(x, z)
     const { ray } = g
     const h = Math.random() * Math.PI * 2
@@ -246,9 +248,12 @@ export class Fauna {
       const y = top(d)
       if (y < 2) continue
       if (y > 11 || Math.abs(top(d + 0.3) - y) > 0.1) return
-      a.position.set(x + Math.sin(h) * (d + 0.1), ground + y, z + Math.cos(h) * (d + 0.1))
+      const [px, pz] = [x + Math.sin(h) * (d + 0.1), z + Math.cos(h) * (d + 0.1)]
+      const a = this.voice(g.animals.create('langur', px, pz, h + Math.PI, 0.3))
       a.perch = ground + y
-      a.heading = h + Math.PI
+      a.position.set(px, ground + y, pz)
+      a.behave('still')
+      this.fixed.set(key, a)
       return
     }
   }

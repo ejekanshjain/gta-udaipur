@@ -61,7 +61,8 @@ export class Streamer {
     d: number
     done: (t: TileData) => void
   }[] = []
-  private readonly ready: (() => void)[] = []
+  /** Finished tiles waiting for their upload. d is how much they matter, nearest first. */
+  private readonly ready: { d: number; run: () => void }[] = []
   /** Pieces whose buffers are still on the way to the graphics card. */
   private readonly warming: { buffers: THREE.BufferAttribute[]; show: () => void }[] = []
   /** Never seen. Drawing it sends one buffer to the graphics card. */
@@ -221,8 +222,7 @@ export class Streamer {
       if (!b) {
         this.warming.shift()
         w.show()
-        if (this.rush) continue
-        return
+        continue
       }
       room -= b.array.byteLength
       let m = this.primers[used++]
@@ -248,6 +248,14 @@ export class Streamer {
     if (!p) return
     this.group.remove(p.group)
     for (const c of p.group.children) (c as THREE.Mesh).geometry.dispose()
+  }
+
+  /** True once the detailed street at a point is on screen. */
+  detailed(x: number, z: number) {
+    const [tx, tz] = this.w.tileOf(x, z)
+    for (const b of this.blocks)
+      for (const s of b.slots) if (s.tx === tx && s.tz === tz) return !!s.near?.group.visible
+    return true
   }
 
   /** Percentage of wanted near and middle tiles that are on screen, for the loading bar. */
@@ -333,8 +341,13 @@ export class Streamer {
       this.queue.sort((a, b) => b.d - a.d)
     }
     this.dispatch()
-    if (this.rush) for (const f of this.ready.splice(0)) f()
-    else if (!this.warming.length) this.ready.shift()?.()
+    if (this.rush) for (const f of this.ready.splice(0)) f.run()
+    else if (this.warming.length < 2 && this.ready.length) {
+      // The ground under your feet goes first, however many distant blocks are waiting.
+      let best = 0
+      for (let i = 1; i < this.ready.length; i++) if (this.ready[i].d < this.ready[best].d) best = i
+      this.ready.splice(best, 1)[0].run()
+    }
     this.upload()
     this.show()
   }
@@ -352,7 +365,7 @@ export class Streamer {
         if (q.kind === 'far') b.pending = true
         else b.slots.find(s => s.tx === q.tx && s.tz === q.tz)?.pending.add(q.kind)
         this.send(i, { id: this.nextId++, kind: q.kind, tx: q.tx, tz: q.tz }, ((t: TileData) => {
-          this.ready.push(() => q.done(t))
+          this.ready.push({ d: q.d, run: () => q.done(t) })
         }) as never)
       }
     }

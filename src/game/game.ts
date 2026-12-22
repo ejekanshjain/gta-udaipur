@@ -225,7 +225,9 @@ export class Game {
       const [tx, tz] = this.world.tileOf(x, z)
       const solid = this.physics.hasStatic(`${tx}:${tz}`)
       step?.('Opening the bazaars', Math.min(0.99, p))
-      if ((p > 0.985 && solid) || performance.now() - t0 > 45000) break
+      // Wait for the detailed street itself. The rough version sits higher and would cover the hero's feet.
+      const drawn = this.streamer.detailed(x, z)
+      if ((p > 0.985 && solid && drawn) || performance.now() - t0 > 45000) break
     }
     this.loading = false
     this.streamer.rush = false
@@ -614,6 +616,7 @@ export class Game {
   }
 
   private async begin(fresh: boolean) {
+    store.set({ screen: 'loading', loading: { label: 'Waking the city', done: 0 } })
     await this.sound.unlock()
     this.sound.titleTheme(false)
     if (fresh) {
@@ -625,11 +628,11 @@ export class Game {
       this.player.switchTo('veer')
       this.player.health = 100
       store.set({ hero: 'veer', money: this.money })
-      if (this.player.pos.distanceTo(S.set(START.x, this.player.pos.y, START.z)) > 60)
-        await this.travel(START.x, START.z, START.heading)
-      else this.player.place(START.x, START.z, START.heading)
     }
-    this.camera.snap({ ...this.player.focus, heading: this.player.heading })
+    // The title camera flew elsewhere, so load the streets around the hero before showing them.
+    const { pos } = this.player
+    const at = fresh ? START : { x: pos.x, z: pos.z, heading: this.player.heading }
+    await this.travel(at.x, at.z, at.heading)
     this.resume()
     this.missions.refresh()
   }
