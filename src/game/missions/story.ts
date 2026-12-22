@@ -26,6 +26,8 @@ async function gates(
       kind: 'race'
     })
     m.g.sound.play('pickup')
+    // Each checkpoint patches up some of the damage, so an early fall does not decide the race.
+    vehicle.health = Math.min(1, vehicle.health + 0.2)
   }
   m.counter('', 0, 0)
 }
@@ -294,7 +296,7 @@ export const STORY: MissionDef[] = [
       const boat = m.vehicle('speedBoat', -73.5, 99, -0.45)
       m.failIf(() => boat.wrecked, 'Your boat sank.')
       await m.board(boat, 'Take the speedboat')
-      await m.goTo(-433, 928, {
+      await m.goTo(-426, 931, {
         radius: 13,
         stop: true,
         vehicle: boat,
@@ -307,8 +309,8 @@ export const STORY: MissionDef[] = [
       const guard = (
         [
           [
-            [-458, 940],
-            [-498, 940]
+            [-452, 938],
+            [-496, 940]
           ],
           [
             [-498, 955],
@@ -379,8 +381,8 @@ export const STORY: MissionDef[] = [
           () => boat.position,
           () => Math.abs(boat.speed)
         )
-        d.nerve = 0.86
-        d.gap = 4
+        d.nerve = 1
+        d.gap = 5
         return m.track(b, 'enemy', 'Rocky’s boat')
       })
       await m.goTo(-80, 104, {
@@ -613,7 +615,8 @@ export const STORY: MissionDef[] = [
         riders.forEach((d, i) => {
           // Riders out in front ease off, and riders behind push, so the race stays close.
           const lead = me - dist(rivals[i].position, goal)
-          d.cap = THREE.MathUtils.clamp(19 + i * 0.7 - lead * 0.045, 13, 25)
+          const close = dist(rivals[i].position, goal) < 260
+          d.cap = THREE.MathUtils.clamp(18.5 + i * 0.6 - lead * 0.07, 9, close ? 13 : 25)
         })
         const now = place()
         if (now === shown) return
@@ -640,16 +643,16 @@ export const STORY: MissionDef[] = [
       'Rocky’s guard will swap the golden sun tonight. Swap it first, and get out of the palace.',
     hero: 'meera',
     reward: 2000,
-    x: 36,
-    z: -196,
+    x: 44,
+    z: -182,
     hour: 19.6,
     after: ['tail', 'climb'],
     run: async m => {
       const { g } = m
-      const curator = m.actor('curator', 34, -193, 2)
+      const curator = m.actor('curator', 46, -183.4, -1)
       await m.say(
         'Curator',
-        'The guards walk the courtyard in circles. Stay behind them. If they see you, I never met you.',
+        'Three guards circle the courtyard, and one keeps the sun. Or take the service lane behind the east arcade. I never met you.',
         curator,
         'worried'
       )
@@ -677,30 +680,31 @@ export const STORY: MissionDef[] = [
         sun.rotation.y += dt
       })
       const watch = new Watch(m)
+      // Three loops fill Manek Chowk from gate to gate, and the last one circles the sun.
       const loops = [
         [
-          [30, -132],
-          [30, -104],
-          [2, -104],
-          [2, -132]
+          [24, -138],
+          [52, -138],
+          [52, -114],
+          [24, -114]
         ],
         [
-          [44, -84],
-          [44, -56],
-          [18, -56],
-          [18, -84]
+          [22, -98],
+          [22, -66],
+          [50, -66],
+          [50, -98]
         ],
         [
-          [4, -52],
-          [4, -18],
-          [-22, -18],
-          [-22, -52]
+          [52, -50],
+          [52, -14],
+          [24, -14],
+          [24, -50]
         ],
         [
-          [34, 6],
-          [34, 34],
-          [8, 26],
-          [8, 6]
+          [40, 16],
+          [40, 58],
+          [15, 58],
+          [15, 16]
         ]
       ] as const
       const guards = loops.map(loop => {
@@ -735,7 +739,7 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'Hello, beautiful. You weigh more than my rent.')
       g.sound.play('bell')
       for (const n of guards) g.gang.wake(n)
-      const ride = m.vehicle('thar', 23, -188, Math.PI)
+      const ride = m.vehicle('thar', 34, -178, -2.2)
       m.objective('Run to the jeep at the palace gate')
       m.failIf(() => ride.wrecked, 'The jeep is wrecked, and so is the plan.')
       g.police.set(2)
@@ -745,7 +749,7 @@ export const STORY: MissionDef[] = [
       await m.until(() => g.player.inVehicle)
       mark()
       g.police.floor = 0
-      await shake(m, 2, 'Lose the police')
+      await shake(m, 2, 'Lose the police. Get out of their sight and keep moving.')
       await m.goTo(-348, -469, {
         radius: 10,
         text: 'Take the sun to the Hanuman Ghat safehouse',
@@ -782,7 +786,7 @@ export const STORY: MissionDef[] = [
       g.combat.give('pistol', 60)
       g.player.armour = 100
       g.combat.select('shotgun')
-      m.vehicle('bolero', 5154, -624, 1.6)
+      await m.board(m.vehicle('bolero', 5154, -624, 1.6), 'Get in Kaka’s jeep')
       const yard = g.nav.nodeNear(6450, 260)
       const yx = g.world.nodes[yard * 2]
       const yz = g.world.nodes[yard * 2 + 1]
@@ -829,7 +833,7 @@ export const STORY: MissionDef[] = [
       m.counter('', 0, 0)
       g.police.enabled = true
       await m.say('Veer', 'That’s the paperwork done.')
-      await shake(m, 2, 'Get away from the fire')
+      await shake(m, 2, 'Get away from the fire. Stay out of sight until the stars clear.')
       await m.say(
         'Meera',
         'Rocky just booked a charter from Dabok. One passenger, one way. Drive, Veer.'
@@ -987,21 +991,37 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'I have watched a lot of videos.', null, 'happy')
       m.seat(veer, plane, 1)
       await m.board(plane, 'Get in the trainer')
-      m.objective('Hold {W} to speed up, then {Shift} to climb')
+      m.objective('Hold {W} to speed up along the runway, then hold {Shift} to climb')
       await m.until(() => plane.position.y > g.ground.at(plane.position.x, plane.position.z) + 60)
       const over: [string, number, number, string][] = [
+        ['Dabok village', 18300, -4000, 'Every roof has someone waving. Did you tell them?'],
         ['Udai Sagar', 11600, 1700, 'Udai Sagar. My grandfather swore it had crocodiles.'],
         ['the railway bend', 3000, 500, 'From here the whole city looks like spilled sugar.'],
         ['City Palace', -120, 60, 'There it is. Every window of it.'],
         ['Fateh Sagar', -1130, -2440, 'I sold corn on that wall when I was nine.'],
         ['the Monsoon Palace', -4461, -1866, 'And the last light always lands here first.']
       ]
+      // Talk for the two long stretches, one line each time the clock comes round.
+      const talk: [string, string][] = [
+        ['Meera', 'What did Kaka say when you gave the haveli papers back?'],
+        ['Veer', 'He cried. Then he said the ink was smudged.'],
+        ['Meera', 'The museum wants the sun behind thicker glass now.'],
+        ['Veer', 'Tell them to hire better guards.'],
+        ['Meera', 'Rocky’s hotel sign came down this morning. Twelve people clapped.']
+      ]
+      let next = m.clock + 45
+      m.always(() => {
+        if (m.clock < next || !talk.length || store.state.subtitle) return
+        const [who, line] = talk.shift() ?? ['', '']
+        next = m.clock + (talk.length % 2 ? 48 : 5)
+        void m.meanwhile(m.say(who, line))
+      })
       let i = 0
       for (const [name, x, z, line] of over) {
         m.counter('Landmarks', i++, over.length)
         await m.goTo(x, z, { radius: 260, text: `Fly over ${name}`, label: name })
         g.sound.play('pickup')
-        void m.say(i % 2 ? 'Veer' : 'Meera', line).catch(() => {})
+        void m.meanwhile(m.say(i % 2 ? 'Veer' : 'Meera', line))
       }
       m.counter('', 0, 0)
       m.objective('Land anywhere you like, or keep flying')
