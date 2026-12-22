@@ -1,0 +1,213 @@
+export type Button =
+  | 'jump'
+  | 'sprint'
+  | 'enter'
+  | 'use'
+  | 'aim'
+  | 'fire'
+  | 'reload'
+  | 'wheel'
+  | 'crouch'
+  | 'handbrake'
+  | 'horn'
+  | 'radio'
+  | 'camera'
+  | 'pause'
+  | 'map'
+  | 'phone'
+  | 'hero'
+  | 'up'
+  | 'down'
+  | 'yawLeft'
+  | 'yawRight'
+  | 'lookBack'
+
+const KEYS: Record<string, Button[]> = {
+  Space: ['jump', 'handbrake'],
+  ShiftLeft: ['sprint', 'up'],
+  ShiftRight: ['sprint', 'up'],
+  ControlLeft: ['crouch', 'down'],
+  KeyF: ['enter'],
+  KeyE: ['use', 'yawRight'],
+  KeyQ: ['radio', 'yawLeft'],
+  KeyR: ['reload'],
+  KeyH: ['horn'],
+  KeyV: ['camera'],
+  KeyC: ['lookBack'],
+  Tab: ['wheel'],
+  Escape: ['pause'],
+  KeyP: ['pause'],
+  KeyM: ['map'],
+  KeyT: ['phone'],
+  KeyX: ['hero']
+}
+
+/** Standard gamepad layout: button index to actions. */
+const PAD: Button[][] = [
+  ['sprint'],
+  ['reload'],
+  ['jump'],
+  ['enter'],
+  ['wheel', 'yawLeft'],
+  ['handbrake', 'yawRight'],
+  ['aim', 'down'],
+  ['fire', 'up'],
+  ['camera'],
+  ['pause'],
+  ['horn'],
+  ['lookBack'],
+  ['phone'],
+  ['hero'],
+  ['radio'],
+  ['use']
+]
+
+const dead = (v: number) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84)
+
+/** Reads the keyboard, mouse, and gamepad into one set of actions. Only live while the game has focus. */
+export class Input {
+  private readonly down = new Set<Button>()
+  private readonly edge = new Set<Button>()
+  private readonly keys = new Set<string>()
+  private readonly padDown = new Set<Button>()
+  /** Look movement since the last frame, in radians before sensitivity. */
+  lookX = 0
+  lookY = 0
+  wheel = 0
+  /** Move stick: x right, y forward. */
+  moveX = 0
+  moveY = 0
+  /** Analogue pedals, 0 to 1. */
+  gas = 0
+  brake = 0
+  /** False while a menu is open. */
+  active = false
+  private readonly off = new AbortController()
+
+  constructor(private readonly canvas: HTMLElement) {
+    const o = { signal: this.off.signal }
+    window.addEventListener('keydown', e => this.key(e, true), o)
+    window.addEventListener('keyup', e => this.key(e, false), o)
+    window.addEventListener('blur', () => this.clear(), o)
+    canvas.addEventListener('contextmenu', e => e.preventDefault(), o)
+    canvas.addEventListener(
+      'mousedown',
+      e => {
+        if (!this.active) return
+        if (document.pointerLockElement !== canvas) {
+          this.capture()
+          return
+        }
+        this.set(e.button === 2 ? 'aim' : 'fire', true)
+      },
+      o
+    )
+    window.addEventListener('mouseup', e => this.set(e.button === 2 ? 'aim' : 'fire', false), o)
+    window.addEventListener(
+      'mousemove',
+      e => {
+        if (!this.active || document.pointerLockElement !== canvas) return
+        this.lookX += e.movementX * 0.0023
+        this.lookY += e.movementY * 0.0023
+      },
+      o
+    )
+    window.addEventListener(
+      'wheel',
+      e => {
+        if (this.active) this.wheel += Math.sign(e.deltaY)
+      },
+      { ...o, passive: true }
+    )
+  }
+
+  /** Hides the cursor and locks it to the game. */
+  capture() {
+    try {
+      const p = this.canvas.requestPointerLock() as Promise<void> | undefined
+      p?.catch(() => {})
+    } catch {
+      // Some browsers refuse right after Escape. The next click tries again.
+    }
+  }
+
+  release() {
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock()
+  }
+
+  private key(e: KeyboardEvent, on: boolean) {
+    if (e.target instanceof HTMLInputElement) return
+    if (on && !this.active) return
+    if (e.code === 'Tab' || e.code === 'Space') e.preventDefault()
+    if (on) this.keys.add(e.code)
+    else this.keys.delete(e.code)
+    if (!e.repeat) for (const b of KEYS[e.code] ?? []) this.set(b, on)
+  }
+
+  private set(b: Button, on: boolean) {
+    if (on) {
+      if (!this.down.has(b)) this.edge.add(b)
+      this.down.add(b)
+    } else this.down.delete(b)
+  }
+
+  clear() {
+    this.keys.clear()
+    this.down.clear()
+    this.edge.clear()
+    this.lookX = this.lookY = this.wheel = 0
+    this.moveX = this.moveY = this.gas = this.brake = 0
+  }
+
+  /** Polls the gamepad and merges both devices. Call once at the start of a frame. */
+  poll(dt: number) {
+    const k = this.keys
+    const on = (...c: string[]) => (c.some(x => k.has(x)) ? 1 : 0)
+    this.moveX = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft')
+    this.moveY = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')
+    this.gas = on('KeyW', 'ArrowUp')
+    this.brake = on('KeyS', 'ArrowDown')
+    const pad = navigator.getGamepads?.().find(p => p?.mapping === 'standard')
+    if (!pad || !this.active) return
+    const x = dead(pad.axes[0])
+    const y = dead(pad.axes[1])
+    if (x || y) {
+      this.moveX = x
+      this.moveY = -y
+    }
+    const lx = dead(pad.axes[2])
+    const ly = dead(pad.axes[3])
+    this.lookX += lx * Math.abs(lx) * 3.4 * dt
+    this.lookY += ly * Math.abs(ly) * 2.3 * dt
+    this.gas = Math.max(this.gas, pad.buttons[7]?.value ?? 0)
+    this.brake = Math.max(this.brake, pad.buttons[6]?.value ?? 0)
+    PAD.forEach((list, i) => {
+      const p = (pad.buttons[i]?.value ?? 0) > 0.4
+      for (const b of list) {
+        if (p && !this.padDown.has(b)) {
+          this.padDown.add(b)
+          this.set(b, true)
+        } else if (!p && this.padDown.delete(b)) this.set(b, false)
+      }
+    })
+  }
+
+  held(b: Button) {
+    return this.down.has(b)
+  }
+
+  /** True once, on the frame a button goes down. */
+  hit(b: Button) {
+    return this.edge.has(b)
+  }
+
+  /** Forgets presses and look movement. Call at the end of a frame. */
+  end() {
+    this.edge.clear()
+    this.lookX = this.lookY = this.wheel = 0
+  }
+
+  dispose() {
+    this.off.abort()
+  }
+}

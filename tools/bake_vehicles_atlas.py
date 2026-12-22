@@ -62,14 +62,18 @@ def decals():
     text(d, (256, 38), 'उदयपुर - जोधपुर', font(HINDI, 50), '#17130c', width=480)
     out['d:route'] = im
     im, d = board(512, 80, '#101214')
-    text(d, (256, 38), 'उदयपुर दर्शन  9', font(HINDI, 46), '#ffb02e', width=480)
+    text(d, (256, 38), 'उदयपुर दर्शन  ९', font(HINDI, 46), '#ffb02e', width=480)
     out['d:miniroute'] = im
     im, d = board(640, 96, '#f3efe4')
-    text(d, (320, 44), 'अरावली यात्रा  ARAVALLI YATRA', font(HINDI, 44), '#8a1d14', width=600)
+    text(d, (175, 44), 'अरावली यात्रा', font(HINDI, 48), '#8a1d14', width=300)
+    text(d, (480, 48), 'ARAVALLI YATRA', font(LATIN, 36), '#1c3f7a', width=290)
     out['d:yatra'] = im
     im, d = board(384, 80, '#1b3f94')
     text(d, (192, 40), 'POLICE', font(LATIN, 66), '#f4f4f2', width=350)
     out['d:police'] = im
+    im, d = board(64, 32, '#1b3f94')
+    d.rectangle((0, 20, 63, 31), fill='#b0201b')
+    out['d:stripe'] = im
     im, d = board(512, 80, '#eceae4')
     text(d, (256, 40), 'राजस्थान पुलिस', font(HINDI, 52), '#b0201b', width=480)
     out['d:policeHindi'] = im
@@ -106,7 +110,7 @@ def decals():
     text(d, (192, 46), 'उदयपुर ऑटो', font(HINDI, 50), '#15120c', width=350)
     out['d:autoSide'] = im
     im, d = board(512, 112, '#14506e')
-    text(d, (256, 54), 'पिछोला  नाव 7', font(HINDI, 64), '#f6edcf', width=480)
+    text(d, (256, 54), 'पिछोला  नाव ७', font(HINDI, 64), '#f6edcf', width=480)
     out['d:boat'] = im
     im, d = board(640, 112, '#f4f3ef')
     text(d, (320, 56), 'MEWAR AIR', font(LATIN, 88), '#7d1b2b', width=610)
@@ -120,7 +124,8 @@ def decals():
     d.ellipse((160, 160, 352, 352), outline='#7d1b2b', width=6)
     out['d:sun'] = im
     im, d = board(640, 72, '#f2ecd2')
-    text(d, (320, 34), 'उदयपुर सिटी - अजमेर  UDAIPUR CITY - AJMER', font(HINDI, 34), '#1c1a16', width=610)
+    text(d, (170, 34), 'उदयपुर सिटी - अजमेर', font(HINDI, 32), '#1c1a16', width=300)
+    text(d, (480, 37), 'UDAIPUR CITY - AJMER', font(LATIN, 26), '#1c1a16', width=290)
     out['d:rail'] = im
     # Woven canvas for the auto-rickshaw seat, and painted wood for the boats.
     rng = np.random.default_rng(7)

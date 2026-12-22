@@ -35,7 +35,11 @@ page.on('console', m => {
   seen.add(t)
   console.log(t)
 })
-page.on('pageerror', e => console.log('[pageerror]', String(e.stack ?? e).slice(0, 1500)))
+page.on('pageerror', e => {
+  const t = `[pageerror] ${String(e.stack ?? e).slice(0, 1500)}`
+  if (!seen.has(t)) console.log(t)
+  seen.add(t)
+})
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const shot = async name => {
   await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 88 })

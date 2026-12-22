@@ -9,14 +9,14 @@ export const FLOOR = 3.15
 const OLD = [
   '#f6f1e4',
   '#f3e9d2',
-  '#efe2c2',
+  '#efe6d2',
   '#f8f5ee',
-  '#ecdcb8',
+  '#eadfc8',
   '#f4efe6',
-  '#e9d6a8',
+  '#e6d9bc',
   '#dfe8ea',
-  '#f0d9c4',
-  '#e6cf9c',
+  '#eedfd2',
+  '#e3d5b6',
   '#f7f3ea',
   '#d9e3dd'
 ].map(hex)
@@ -24,15 +24,15 @@ const OLD = [
 const NEW = [
   '#f7f4ec',
   '#f2e8d5',
-  '#f3d9b8',
-  '#e8c9a0',
+  '#eedfc9',
+  '#e2cfb4',
   '#dfe9dc',
   '#d5e4ea',
   '#f0cfc0',
   '#e9e2f0',
-  '#f4e6a8',
+  '#efe5bf',
   '#eceae4',
-  '#e2b99a',
+  '#dcc2ae',
   '#cfdcc6',
   '#ffffff',
   '#e7d7c4',
@@ -54,15 +54,20 @@ const CLOTH = [
 ].map(hex)
 const STONE = hex('#e9d9b4')
 const SHOPS = [
-  L.SH_TEXTILE,
+  L.SH_SPICE,
   L.SH_KIRANA,
   L.SH_CRAFT,
-  L.SH_FOOD,
   L.SH_SHUT_A,
-  L.SH_SHUT_B,
+  L.SH_BANGLES,
+  L.SH_SHOWROOM,
   L.SH_KIRANA,
-  L.SH_SHOWROOM
+  L.SH_SHUT_B,
+  L.SH_SHOES,
+  L.SH_BAGS,
+  L.SH_CLOTH,
+  L.SH_PUPPETS
 ]
+const MURALS = [L.HV_MURAL, L.HV_MURAL_B, L.HV_MURAL_C]
 const SIGN_LAYERS = [L.SIGN_0, L.SIGN_1, L.SIGN_2, L.SIGN_3, L.SIGN_4, L.SIGN_5]
 
 export interface BuildContext {
@@ -255,7 +260,7 @@ function walls(c: BuildContext, s: Shape) {
     }
     if (!isFront) {
       // Side walls: plain bays with some windows.
-      const plain = old ? L.HV_BLANK : L.MD_BLANK
+      const plain = s.r() < 0.5 ? L.PLASTER : old ? L.HV_BLANK : L.MD_BLANK
       const layer = b.type >= BUILDING.apartment || s.r() < 0.55 ? main : plain
       m.wall(
         a[0],
@@ -293,8 +298,8 @@ function walls(c: BuildContext, s: Shape) {
         layer =
           k === doorBay
             ? L.HV_DOOR
-            : s.r() < 0.16
-              ? L.HV_MURAL
+            : s.r() < 0.12
+              ? pick(MURALS, s.r())
               : s.r() < 0.5
                 ? L.HV_WIN_SHUT
                 : L.HV_BLANK

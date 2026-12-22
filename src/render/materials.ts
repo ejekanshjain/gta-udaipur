@@ -26,6 +26,40 @@ vec3 bump(vec3 n, vec2 uv, vec2 xy) {
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 `
 
+/** Marches the view ray into the wall, so arches, shutters, and shops have real depth up close. */
+const RELIEF = /* glsl */ `
+vec2 relief(vec2 uv, vec2 gx, vec2 gy, float layer) {
+  bool front = (layer > ${L.HV_WIN}.0 - 0.5 && layer < ${L.SIGN_0}.0 - 0.5);
+  vec3 eye = cameraPosition - vWorld;
+  float dist = length(eye);
+  if (!front || dist > 30.0) return uv;
+  vec3 px = dFdx(vWorld), py = dFdy(vWorld);
+  float det = gx.x * gy.y - gx.y * gy.x;
+  if (abs(det) < 1e-12) return uv;
+  vec3 T = (px * gy.y - py * gx.y) / det, B = (py * gx.x - px * gy.x) / det;
+  vec3 n = normalize(cross(T, B));
+  vec3 v = eye / dist;
+  float vn = abs(dot(v, n));
+  // Offset in tiles for each metre of depth.
+  vec2 slide = vec2(dot(v, T) / dot(T, T), dot(v, B) / dot(B, B)) / max(vn, 0.28) * smoothstep(30.0, 18.0, dist);
+  const float TOP = 0.2, SPAN = 0.8, STEPS = 8.0;
+  float ray = TOP, prevRay = TOP;
+  float h = 0.0;
+  for (float i = 0.0; i < STEPS; i++) {
+    ray = TOP - SPAN * (i + 1.0) / STEPS;
+    h = textureGrad(uSurface, vec3(uv + slide * ray, layer), gx, gy).a * SPAN - 0.6;
+    if (h >= ray) break;
+    prevRay = ray;
+  }
+  // Close in on the surface between the last two samples.
+  for (int k = 0; k < 4; k++) {
+    float mid = (prevRay + ray) * 0.5;
+    if (textureGrad(uSurface, vec3(uv + slide * mid, layer), gx, gy).a * SPAN - 0.6 >= mid) ray = mid;
+    else prevRay = mid;
+  }
+  return uv + slide * (prevRay + ray) * 0.5;
+}`
+
 /** The one material behind every building, road, prop, and landmark. Layers come from the texture arrays. */
 export function cityMaterial(atlas: Atlas, detail: boolean) {
   const m = new THREE.MeshLambertMaterial()
@@ -43,12 +77,22 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
       precision highp sampler2DArray;
       uniform sampler2DArray uAlbedo; uniform sampler2DArray uSurface;
       varying vec4 vTint; varying vec2 vTile; varying vec4 vMeta;
-      ${PERTURB}`,
+      ${PERTURB}
+      ${detail ? RELIEF : ''}`,
     map: /* glsl */ `
       float layer = floor(vMeta.x + 0.5);
-      vec4 tex = texture(uAlbedo, vec3(vTile, layer));
+      vec2 tile = vTile;
+      vec2 gx = dFdx(vTile), gy = dFdy(vTile);
+      ${detail ? 'tile = relief(vTile, gx, gy, layer);' : ''}
+      vec4 tex = textureGrad(uAlbedo, vec3(tile, layer), gx, gy);
       diffuseColor.rgb = tex.rgb * pow(vTint.rgb, vec3(2.2)) * vTint.a;
-      vec4 surf = texture(uSurface, vec3(vTile, layer));`,
+      if (layer > ${L.PLASTER}.0 - 0.5 && layer < ${L.SIGN_0}.0 - 0.5 && !(layer > ${L.SH_SPICE}.0 - 0.5 && layer < ${L.SH_PUPPETS}.0 + 0.5)) {
+        // Slow stains that follow the wall instead of the tile, so no two bays look alike.
+        vec2 wp = vec2(vWorld.x + vWorld.z * 0.71, vWorld.y * 0.8 + vWorld.z * 0.05);
+        float m1 = texture(uAlbedo, vec3(wp / 23.0, ${L.GRASS}.0)).g, m2 = texture(uAlbedo, vec3(wp / 7.3 + 0.31, ${L.DIRT}.0)).g;
+        diffuseColor.rgb *= mix(vec3(0.87, 0.85, 0.81), vec3(1.09), smoothstep(0.18, 0.42, m1 * 0.6 + m2 * 0.4));
+      }
+      vec4 surf = textureGrad(uSurface, vec3(tile, layer), gx, gy);`,
     normal: detail
       ? /* glsl */ `if (-vViewPosition.z > -90.0) normal = bump(normal, vTile, (surf.rg * 2.0 - 1.0) * 0.9);`
       : '',
@@ -66,8 +110,9 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
         bool sign = layer >= ${L.SIGN_0}.0 - 0.5;
         float id = hash21(floor(vTile) + vMeta.y * 7.13);
         float lit = sign ? 1.0 : step(id, 0.46);
-        vec3 lamp = sign ? tex.rgb * 1.5 : mix(vec3(1.0, 0.62, 0.28), vec3(0.85, 0.92, 1.0), step(0.86, fract(id * 17.0))) * (0.35 + tex.rgb * 1.4);
-        totalEmissiveRadiance += lamp * tex.a * lit * uNight * 0.95;
+        vec3 lamp = sign ? tex.rgb * 0.7 : mix(vec3(1.0, 0.62, 0.28), vec3(0.85, 0.92, 1.0), step(0.86, fract(id * 17.0))) * (0.2 + tex.rgb * 0.9);
+        if (layer > ${L.SH_SPICE}.0 - 0.5 && layer < ${L.SH_PUPPETS}.0 + 0.5) { lamp = tex.rgb * vec3(1.05, 0.9, 0.7); lit = step(id, 0.8); }
+        totalEmissiveRadiance += lamp * tex.a * lit * uNight * 0.55;
       }`
   })
   return m
@@ -94,11 +139,11 @@ export function terrainMaterial(atlas: Atlas, detail: boolean) {
       vec3 c = dirt * w.x;
       if (w.y > 0.02) c += mix(mat(gp / 2.6, ${L.GRASS}.0), mat(gp / 2.3, ${L.LUSH}.0), smoothstep(0.35, 0.9, w.y)) * w.y;
       if (w.z > 0.02) c += mat(gp / 6.5, ${L.ROCK}.0) * w.z;
-      if (w.w > 0.02) c += mat(gp / 2.4, ${L.CONCRETE}.0) * w.w;
+      if (w.w > 0.02) c += mat(gp / 2.6, ${L.PAVER}.0) * w.w;
       // A second, larger sample breaks up visible tiling.
       float macro = dot(mat(gp.yx / 61.0 + 0.37, ${L.GRASS}.0), vec3(0.333));
       c *= mix(1.0, 0.55 + macro * 1.4, 0.6);
-      diffuseColor.rgb = c * pow(vTint.rgb, vec3(2.2)) * 1.35;`,
+      diffuseColor.rgb = c * pow(vTint.rgb, vec3(2.2)) * 1.2;`,
     normal: detail
       ? /* glsl */ `if (far < 0.35) {
           float lay = w.y > 0.5 ? ${L.GRASS}.0 : w.w > 0.5 ? ${L.CONCRETE}.0 : w.z > 0.45 ? ${L.ROCK}.0 : ${L.DIRT}.0;

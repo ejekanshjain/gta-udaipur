@@ -1,0 +1,597 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import type { SoundId } from '../audio'
+import { patch } from '../render/shared'
+import type { Game } from './game'
+import type { Npc } from './npc'
+import { GROUP } from './physics'
+import { store, type WeaponId } from './store'
+
+interface WeaponSpec {
+  damage: number
+  /** Metres. */
+  range: number
+  /** Seconds between attacks. */
+  gap: number
+  clip: number
+  /** Cone half-angle in radians. */
+  spread: number
+  pellets: number
+  auto: boolean
+  sound: SoundId
+  kick: number
+}
+
+export const WEAPONS: Record<WeaponId, WeaponSpec> = {
+  fists: {
+    damage: 14,
+    range: 1.5,
+    gap: 0.42,
+    clip: 0,
+    spread: 0,
+    pellets: 0,
+    auto: false,
+    sound: 'whoosh',
+    kick: 0
+  },
+  lathi: {
+    damage: 34,
+    range: 2.1,
+    gap: 0.7,
+    clip: 0,
+    spread: 0,
+    pellets: 0,
+    auto: false,
+    sound: 'whoosh',
+    kick: 0
+  },
+  pistol: {
+    damage: 26,
+    range: 90,
+    gap: 0.2,
+    clip: 12,
+    spread: 0.008,
+    pellets: 1,
+    auto: false,
+    sound: 'pistol',
+    kick: 0.16
+  },
+  smg: {
+    damage: 15,
+    range: 80,
+    gap: 0.085,
+    clip: 30,
+    spread: 0.021,
+    pellets: 1,
+    auto: true,
+    sound: 'smg',
+    kick: 0.1
+  },
+  shotgun: {
+    damage: 13,
+    range: 34,
+    gap: 0.85,
+    clip: 6,
+    spread: 0.055,
+    pellets: 8,
+    auto: false,
+    sound: 'shotgun',
+    kick: 0.42
+  }
+}
+
+const O = new THREE.Vector3()
+const D = new THREE.Vector3()
+const P = new THREE.Vector3()
+const Q = new THREE.Vector3()
+const F = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
+
+/** Simple gun and stick models, held in the right hand (+z along the fingers, +y to the thumb). */
+function model(id: WeaponId) {
+  const g = new THREE.Group()
+  const steel = new THREE.MeshStandardMaterial({
+    color: '#2a2c30',
+    roughness: 0.38,
+    metalness: 0.85
+  })
+  const wood = new THREE.MeshStandardMaterial({ color: '#6a4326', roughness: 0.6 })
+  const bamboo = new THREE.MeshStandardMaterial({ color: '#b98d52', roughness: 0.7 })
+  for (const m of [steel, wood, bamboo]) patch(m, 'weapon')
+  const box = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    l: number,
+    m: THREE.Material,
+    tilt = 0
+  ) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m)
+    b.position.set(x, y, z)
+    b.rotation.x = tilt
+    b.castShadow = true
+    g.add(b)
+  }
+  const tube = (y: number, z: number, r: number, l: number, m: THREE.Material) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m)
+    c.rotation.x = Math.PI / 2
+    c.position.set(0, y, z)
+    c.castShadow = true
+    g.add(c)
+  }
+  if (id === 'pistol') {
+    box(0, 0.045, 0.1, 0.026, 0.034, 0.2, steel)
+    tube(0.045, 0.21, 0.007, 0.02, steel)
+    box(0, -0.01, 0.03, 0.026, 0.1, 0.042, wood, -0.22)
+    box(0, 0.012, 0.085, 0.012, 0.006, 0.05, steel)
+  } else if (id === 'smg') {
+    box(0, 0.05, 0.12, 0.038, 0.06, 0.3, steel)
+    tube(0.055, 0.34, 0.012, 0.16, steel)
+    box(0, -0.02, 0.04, 0.03, 0.11, 0.045, steel, -0.2)
+    box(0, -0.06, 0.17, 0.026, 0.19, 0.036, steel, 0.12)
+    box(0, 0.04, -0.12, 0.03, 0.045, 0.22, wood)
+  } else if (id === 'shotgun') {
+    tube(0.055, 0.42, 0.014, 0.62, steel)
+    tube(0.027, 0.38, 0.013, 0.5, steel)
+    box(0, 0.028, 0.32, 0.042, 0.04, 0.17, wood)
+    box(0, 0.045, 0.05, 0.036, 0.06, 0.2, steel)
+    box(0, 0.01, -0.16, 0.036, 0.075, 0.28, wood, 0.16)
+  } else if (id === 'lathi') tube(0.01, 0.38, 0.016, 1.15, bamboo)
+  return g
+}
+
+interface Tracer {
+  mesh: THREE.Mesh
+  life: number
+}
+
+/** Every weapon in play: firing, melee, hits, and the sparks and dust they leave. */
+export class Combat {
+  readonly group = new THREE.Group()
+  current: WeaponId = 'fists'
+  readonly ammo: Record<WeaponId, { clip: number; spare: number; owned: boolean }> = {
+    fists: { clip: 0, spare: 0, owned: true },
+    lathi: { clip: 0, spare: 0, owned: false },
+    pistol: { clip: 0, spare: 0, owned: false },
+    smg: { clip: 0, spare: 0, owned: false },
+    shotgun: { clip: 0, spare: 0, owned: false }
+  }
+  private readonly models = new Map<string, THREE.Group>()
+  private next = 0
+  private reloading = 0
+  private combo = 0
+  private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
+  private readonly tracers: Tracer[] = []
+  private readonly flash: THREE.PointLight
+  private flashFor = 0
+  private readonly puffs: THREE.InstancedMesh
+  private readonly puff: {
+    p: THREE.Vector3
+    v: THREE.Vector3
+    t: number
+    size: number
+    tone: number
+  }[] = []
+  private puffAt = 0
+  private readonly aimAt = new THREE.Vector3()
+
+  constructor(private readonly g: Game) {
+    const line = new THREE.BoxGeometry(0.018, 0.018, 1).translate(0, 0, 0.5)
+    const glow = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(4, 3, 1.4),
+      transparent: true,
+      opacity: 0.7,
+      depthWrite: false,
+      fog: false
+    })
+    for (let i = 0; i < 24; i++) {
+      const mesh = new THREE.Mesh(line, glow)
+      mesh.visible = false
+      mesh.frustumCulled = false
+      this.group.add(mesh)
+      this.tracers.push({ mesh, life: 0 })
+    }
+    this.flash = new THREE.PointLight('#ffb45e', 0, 9, 1.6)
+    this.group.add(this.flash)
+    const dust = new THREE.MeshLambertMaterial({
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false
+    })
+    this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), dust, 60)
+    this.puffs.frustumCulled = false
+    this.puffs.setColorAt(0, new THREE.Color())
+    for (let i = 0; i < 60; i++) {
+      this.puff.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, size: 0, tone: 0 })
+      this.puffs.setMatrixAt(i, ZERO)
+    }
+    this.group.add(this.puffs)
+  }
+
+  /** Hands a weapon to someone, sharing one model per holder. */
+  arm(holder: { hold: (o: THREE.Object3D | null) => void }, key: string, id: WeaponId) {
+    if (id === 'fists') {
+      holder.hold(null)
+      return
+    }
+    const k = `${key}-${id}`
+    let m = this.models.get(k)
+    if (!m) {
+      m = model(id)
+      this.models.set(k, m)
+    }
+    holder.hold(m)
+  }
+
+  give(id: WeaponId, rounds: number) {
+    const a = this.ammo[id]
+    a.owned = true
+    a.spare += rounds
+    if (WEAPONS[id].clip && a.clip === 0) this.fill(id)
+    this.publish()
+  }
+
+  private fill(id: WeaponId) {
+    const a = this.ammo[id]
+    const n = Math.min(WEAPONS[id].clip - a.clip, a.spare)
+    a.clip += n
+    a.spare -= n
+  }
+
+  select(id: WeaponId) {
+    if (!this.ammo[id].owned || id === this.current) return
+    this.current = id
+    this.reloading = 0
+    this.arm(this.g.player.person, 'hero', this.g.player.inVehicle ? 'fists' : id)
+    this.publish()
+  }
+
+  /** Takes every weapon away, as the police do. */
+  strip() {
+    for (const k of Object.keys(this.ammo) as WeaponId[])
+      if (k !== 'fists') this.ammo[k] = { clip: 0, spare: 0, owned: false }
+    this.select('fists')
+    this.publish()
+  }
+
+  publish() {
+    store.set({
+      weapon: this.current,
+      weapons: (Object.keys(this.ammo) as WeaponId[])
+        .filter(k => this.ammo[k].owned)
+        .map(k => ({ id: k, clip: this.ammo[k].clip, spare: this.ammo[k].spare }))
+    })
+  }
+
+  update(dt: number) {
+    const { input, player, time } = this.g
+    if (player.state === 'foot' && !player.frozen) {
+      const w = WEAPONS[this.current]
+      const a = this.ammo[this.current]
+      const gun = w.clip > 0
+      const p = player.person
+      if (player.aiming) {
+        this.g.camera.camera.getWorldDirection(D)
+        this.aimAt.copy(this.g.camera.camera.position).addScaledVector(D, 30)
+        p.lookAt(this.aimAt)
+        if (gun && !p.playing('aim')) p.play('aim', { loop: true, upper: true })
+      } else {
+        p.lookAt(null)
+        if (p.playing('aim')) p.stop('aim')
+      }
+      if (this.reloading > 0) {
+        this.reloading -= dt
+        if (this.reloading <= 0) {
+          this.fill(this.current)
+          this.publish()
+        }
+      } else if (
+        gun &&
+        a.spare > 0 &&
+        a.clip < w.clip &&
+        (input.hit('reload') || (a.clip === 0 && input.hit('fire')))
+      ) {
+        this.reloading = 1.35
+        p.play('reload', { upper: true })
+        this.g.sound.play('reload', { at: player.pos })
+      } else if (time > this.next && (input.hit('fire') || (w.auto && input.held('fire')))) {
+        if (!gun) this.strike()
+        else if (a.clip === 0) {
+          this.next = time + 0.3
+          this.g.sound.play('dryFire', { at: player.pos })
+        } else this.shoot()
+      }
+    } else if (player.person.playing('aim')) player.person.stop('aim')
+    this.effects(dt)
+  }
+
+  private strike() {
+    const { player, time, crowd } = this.g
+    const w = WEAPONS[this.current]
+    this.next = time + w.gap
+    this.combo = (this.combo + 1) % 3
+    // Turn to whoever is closest in front, so punches connect.
+    const t = crowd.nearest(
+      player.pos,
+      w.range + 0.9,
+      n => n.alive && n.downFor === 0 && !n.person.isChild && this.facing(n, 1.3)
+    )
+    if (t) player.heading = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z)
+    player.person.play(
+      this.current === 'lathi'
+        ? 'swing'
+        : this.combo === 2
+          ? 'kick'
+          : this.combo === 1
+            ? 'punchR'
+            : 'punchL',
+      { upper: player.speed > 1.2 }
+    )
+    this.g.sound.play('whoosh', { at: player.pos })
+    this.g.later(0.17, () => {
+      const n = t && t.alive ? t : null
+      if (!n || n.pos.distanceTo(player.pos) > w.range + 0.4) return
+      F.set(Math.sin(player.heading), 0.35, Math.cos(player.heading)).multiplyScalar(
+        this.current === 'lathi' || this.combo === 2 ? 170 : 90
+      )
+      n.hurt(w.damage * (this.combo === 2 ? 1.35 : 1), 'player', F)
+      this.g.sound.play(this.current === 'lathi' ? 'lathi' : 'punch', { at: n.pos })
+      this.g.camera.jolt(0.12)
+      store.set({ hit: { id: performance.now(), kill: !n.alive } })
+      this.g.police.crime(n.team === 'police' ? 'hitCop' : 'assault', n.pos)
+    })
+  }
+
+  private facing(n: Npc, limit: number) {
+    const p = this.g.player
+    const a = Math.atan2(n.pos.x - p.pos.x, n.pos.z - p.pos.z) - p.heading
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < limit
+  }
+
+  private shoot() {
+    const { player, time, camera, sound } = this.g
+    const w = WEAPONS[this.current]
+    this.next = time + w.gap
+    this.ammo[this.current].clip--
+    this.publish()
+    if (!player.aiming) player.heading = camera.yaw
+    player.person.play('shoot', { upper: true })
+    sound.play(w.sound, { at: player.pos })
+    camera.pitch += w.kick * 0.09
+    camera.jolt(w.kick)
+    camera.camera.getWorldDirection(D)
+    // Start past the hero's shoulder so the ray can't hit your own back.
+    O.copy(camera.camera.position).addScaledVector(
+      D,
+      camera.camera.position.distanceTo(player.pos) * 0.9
+    )
+    player.person.bone('handR').getWorldPosition(Q)
+    this.muzzle(Q)
+    const loose = player.aiming ? 1 : 2.6
+    for (let i = 0; i < w.pellets; i++)
+      this.bullet(O, D, w.spread * loose, w.range, w.damage, 'player', Q)
+    this.g.police.crime('gunfire', player.pos)
+    this.g.crowd.scare(player.pos, 45)
+  }
+
+  /** Fires for an enemy or officer. skill is 0 to 1. */
+  npcShoot(n: Npc, skill: number, id: WeaponId = 'pistol') {
+    const w = WEAPONS[id]
+    const p = this.g.player
+    n.person.bone('handR').getWorldPosition(Q)
+    n.person.play('shoot', { upper: true })
+    P.copy(p.pos)
+    P.y += p.inVehicle ? 0.6 : 1.15
+    D.copy(P).sub(Q)
+    const dist = D.length()
+    D.normalize()
+    this.muzzle(Q)
+    this.g.sound.play(w.sound, { at: Q })
+    const spread = 0.022 + (1 - skill) * 0.075 + Math.min(0.05, p.speed * 0.006)
+    for (let i = 0; i < w.pellets; i++)
+      this.bullet(Q, D, spread, Math.min(w.range, dist + 25), w.damage * 0.42, n, Q)
+  }
+
+  private muzzle(at: THREE.Vector3) {
+    this.flash.position.copy(at)
+    this.flash.intensity = 26
+    this.flashFor = 0.05
+  }
+
+  private bullet(
+    from: THREE.Vector3,
+    dir: THREE.Vector3,
+    spread: number,
+    range: number,
+    damage: number,
+    by: 'player' | Npc,
+    visual: THREE.Vector3
+  ) {
+    const g = this.g
+    const a = Math.random() * Math.PI * 2
+    const r = Math.sqrt(Math.random()) * spread
+    const side = F.crossVectors(dir, UP).normalize()
+    const d = new THREE.Vector3()
+      .copy(dir)
+      .addScaledVector(side, Math.cos(a) * r)
+      .addScaledVector(UP, Math.sin(a) * r)
+      .normalize()
+    const { ray } = this
+    ray.origin.x = from.x
+    ray.origin.y = from.y
+    ray.origin.z = from.z
+    ray.dir.x = d.x
+    ray.dir.y = d.y
+    ray.dir.z = d.z
+    const own = by === 'player' ? (g.player.vehicle?.body ?? undefined) : undefined
+    const hit = g.physics.world.castRayAndGetNormal(
+      ray,
+      range,
+      true,
+      undefined,
+      GROUP.rayShot,
+      undefined,
+      own
+    )
+    let dist = hit ? hit.timeOfImpact : range
+    let person: Npc | null = null
+    let height = 0
+    for (const n of g.crowd.all) {
+      if (n === by || !n.alive || n.person.isChild) continue
+      const t = capsule(from, d, n.pos, n.person.height)
+      if (t !== null && t < dist) {
+        dist = t
+        person = n
+        height = from.y + d.y * t - n.pos.y
+      }
+    }
+    if (by !== 'player' && g.player.state !== 'dead' && !g.player.inVehicle) {
+      const t = capsule(from, d, g.player.pos, 1.78)
+      if (t !== null && t < dist) {
+        g.player.hurt(damage, by.pos)
+        dist = t
+        person = null
+      }
+    }
+    P.copy(from).addScaledVector(d, dist)
+    this.trace(visual, P)
+    if (person) {
+      const head = height > person.person.height * 0.86
+      const kill = damage * (head ? 3.4 : height < 0.8 ? 0.7 : 1)
+      person.hurt(
+        kill,
+        by === 'player' ? 'player' : 'other',
+        F.copy(d).multiplyScalar(130),
+        head ? 'head' : 'spine'
+      )
+      this.dust(P, 0.09, 0.22)
+      if (by === 'player') {
+        store.set({ hit: { id: performance.now(), kill: !person.alive } })
+        g.police.crime(
+          person.team === 'police' ? 'hitCop' : person.alive ? 'assault' : 'murder',
+          person.pos
+        )
+      }
+    } else if (hit && dist === hit.timeOfImpact) {
+      const v = g.fleet.fromCollider(hit.collider.handle)
+      if (v) {
+        v.damage(damage / 420, P)
+        if (v === g.player.vehicle && by !== 'player') g.player.hurt(damage * 0.35, by.pos)
+        this.dust(P, 0.05, 0.9)
+      } else {
+        this.dust(P, 0.13, 0.6)
+        if (Math.random() < 0.3) g.sound.play('ricochet', { at: P })
+      }
+    }
+  }
+
+  private trace(a: THREE.Vector3, b: THREE.Vector3) {
+    const t = this.tracers.find(q => q.life <= 0)
+    if (!t) return
+    t.life = 0.05
+    t.mesh.visible = true
+    t.mesh.position.copy(a)
+    t.mesh.lookAt(b)
+    t.mesh.scale.z = a.distanceTo(b)
+  }
+
+  /** A small burst of dust. tone runs from dark (0) to pale (1). */
+  dust(at: THREE.Vector3, size: number, tone: number, count = 3) {
+    for (let i = 0; i < count; i++) {
+      const q = this.puff[this.puffAt++ % this.puff.length]
+      q.p.copy(at)
+      q.v.set((Math.random() - 0.5) * 1.6, 0.5 + Math.random(), (Math.random() - 0.5) * 1.6)
+      q.t = 0
+      q.size = size * (0.7 + Math.random() * 0.8)
+      q.tone = tone
+    }
+  }
+
+  private effects(dt: number) {
+    this.flashFor -= dt
+    if (this.flashFor <= 0) this.flash.intensity = 0
+    for (const t of this.tracers)
+      if (t.life > 0) {
+        t.life -= dt
+        if (t.life <= 0) t.mesh.visible = false
+      }
+    let live = false
+    this.puff.forEach((q, i) => {
+      if (q.t >= 1) return
+      live = true
+      q.t = Math.min(1, q.t + dt * 1.9)
+      q.p.addScaledVector(q.v, dt)
+      q.v.multiplyScalar(Math.exp(-dt * 3))
+      const s = q.t >= 1 ? 0 : q.size * (1 + q.t * 3.5) * (1 - q.t ** 3)
+      this.puffs.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(q.p))
+      this.puffs.setColorAt(
+        i,
+        COL.setRGB(0.32 + q.tone * 0.4, 0.27 + q.tone * 0.36, 0.2 + q.tone * 0.3)
+      )
+    })
+    this.puffs.visible = live
+    if (live) {
+      this.puffs.instanceMatrix.needsUpdate = true
+      if (this.puffs.instanceColor) this.puffs.instanceColor.needsUpdate = true
+    }
+  }
+
+  /** A vehicle blowing up, or a blast in a mission. */
+  explode(at: THREE.Vector3, radius = 7) {
+    const g = this.g
+    g.sound.play('explosion', { at })
+    const d = g.player.pos.distanceTo(at)
+    g.camera.jolt(Math.max(0, 1.6 - d / 45))
+    for (let i = 0; i < 6; i++)
+      this.dust(
+        P.copy(at).add(
+          Q.set((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)
+        ),
+        0.9,
+        0.1,
+        4
+      )
+    this.flash.position.copy(at)
+    this.flash.position.y += 1.5
+    this.flash.intensity = 900
+    this.flashFor = 0.16
+    for (const n of g.crowd.all) {
+      const q = n.pos.distanceTo(at)
+      if (q < radius)
+        n.hurt(
+          130 * (1 - q / radius),
+          'other',
+          F.copy(n.pos).sub(at).setY(1.5).normalize().multiplyScalar(420)
+        )
+    }
+    if (d < radius) {
+      F.copy(g.player.pos).sub(at).setY(2).normalize().multiplyScalar(260)
+      g.player.hurt(110 * (1 - d / radius), at)
+      if (g.player.health > 0) g.player.knock(F)
+    }
+    g.crowd.scare(at, 80)
+  }
+}
+
+/** Distance along a ray to a standing person, or null when it misses. */
+function capsule(o: THREE.Vector3, d: THREE.Vector3, feet: THREE.Vector3, height: number) {
+  const dx = o.x - feet.x
+  const dz = o.z - feet.z
+  const a = d.x * d.x + d.z * d.z
+  if (a < 1e-6) return null
+  const b = dx * d.x + dz * d.z
+  const r = 0.26
+  const c = dx * dx + dz * dz - r * r
+  const q = b * b - a * c
+  if (q < 0) return null
+  const t = (-b - Math.sqrt(q)) / a
+  if (t < 0) return null
+  const y = o.y + d.y * t - feet.y
+  return y > 0.02 && y < height ? t : null
+}
+
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
+const M4 = new THREE.Matrix4()
+const COL = new THREE.Color()

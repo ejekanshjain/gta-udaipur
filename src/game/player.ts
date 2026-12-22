@@ -1,0 +1,527 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import type { Person } from '../people'
+import type { Vehicle } from '../vehicles'
+import { ROAD } from '../world/data'
+import type { CameraTarget } from './camera'
+import type { Game } from './game'
+import { GROUP } from './physics'
+import { type HeroId, store } from './store'
+
+const RADIUS = 0.28
+const HALF = 0.58
+const WALK = 1.7
+const JOG = 3.7
+const SPRINT = 6.4
+
+const V = new THREE.Vector3()
+const M = new THREE.Matrix4()
+const S = new THREE.Vector3()
+
+type State = 'foot' | 'boarding' | 'driving' | 'swim' | 'down' | 'dead'
+
+/** The hero you control: walking, climbing, swimming, driving, fighting, and getting hurt. */
+export class Player {
+  person: Person
+  hero: HeroId
+  state: State = 'foot'
+  /** Feet position. */
+  readonly pos = new THREE.Vector3()
+  heading = 0
+  /** Planar speed in m/s. */
+  speed = 0
+  health = 100
+  armour = 0
+  stamina = 1
+  vehicle: Vehicle | null = null
+  seat = 0
+  /** Locks movement during scripted moments. */
+  frozen = false
+  aiming = false
+  private vy = 0
+  private grounded = true
+  private airFrom = 0
+  private readonly last = new THREE.Vector3()
+  private readonly vel = new THREE.Vector3()
+  private readonly body: RAPIER.RigidBody
+  private readonly collider: RAPIER.Collider
+  private readonly mover: RAPIER.KinematicCharacterController
+  private boardT = 0
+  private boarding: { v: Vehicle; seat: number; from: THREE.Vector3 } | null = null
+  private down = 0
+  private hurtAt = -99
+  private stepAt = 0
+  private wantX = 0
+  private wantZ = 0
+  private wantSpeed = 0
+  private jumpAt = -9
+  private readonly target: CameraTarget = {
+    x: 0,
+    y: 0,
+    z: 0,
+    heading: null,
+    distance: 3.6,
+    height: 1.5,
+    speed: 0
+  }
+
+  constructor(
+    private readonly g: Game,
+    hero: HeroId,
+    x: number,
+    z: number,
+    heading: number
+  ) {
+    this.hero = hero
+    this.person = g.people.create(hero, 0.5)
+    const w = g.physics.world
+    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
+    this.collider = w.createCollider(
+      RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(GROUP.person),
+      this.body
+    )
+    this.mover = w.createCharacterController(0.02)
+    this.mover.enableAutostep(0.42, 0.18, true)
+    this.mover.enableSnapToGround(0.35)
+    this.mover.setMaxSlopeClimbAngle((52 * Math.PI) / 180)
+    this.mover.setMinSlopeSlideAngle((60 * Math.PI) / 180)
+    this.mover.setApplyImpulsesToDynamicBodies(true)
+    this.mover.setCharacterMass(70)
+    this.place(x, z, heading)
+  }
+
+  /** Puts the hero on the ground at a point, on foot. */
+  place(x: number, z: number, heading: number, y = this.g.surface(x, z)) {
+    this.leave()
+    this.pos.set(x, y + 0.05, z)
+    this.last.copy(this.pos)
+    this.heading = heading
+    this.vy = 0
+    this.speed = 0
+    this.vel.set(0, 0, 0)
+    this.grounded = true
+    this.airFrom = this.pos.y
+    this.state = 'foot'
+    this.syncBody()
+    this.person.root.position.copy(this.pos)
+    this.person.root.rotation.set(0, heading, 0)
+  }
+
+  switchTo(hero: HeroId) {
+    if (hero === this.hero) return
+    this.hero = hero
+    this.person.look = hero
+  }
+
+  private syncBody() {
+    this.body.setTranslation({ x: this.pos.x, y: this.pos.y + HALF + RADIUS, z: this.pos.z }, false)
+  }
+
+  get inVehicle() {
+    return this.state === 'driving'
+  }
+
+  /** Where the camera should orbit. */
+  get focus(): CameraTarget {
+    const t = this.target
+    if (this.vehicle && this.state === 'driving') {
+      const v = this.vehicle
+      t.x = v.position.x
+      t.y = v.position.y + 0.3
+      t.z = v.position.z
+      t.heading = v.heading
+      t.distance = v.spec.camera.distance
+      t.height = v.spec.camera.height
+      t.speed = v.speed
+      return t
+    }
+    const p = this.state === 'down' || this.state === 'dead' ? this.person.position : this.pos
+    t.x = p.x
+    t.y = p.y
+    t.z = p.z
+    t.heading = null
+    t.distance = 3.5
+    t.height = this.state === 'down' || this.state === 'dead' ? 0.7 : 1.5
+    t.speed = 0
+    return t
+  }
+
+  /** Reads the controls. Runs once a frame, before physics. */
+  control(dt: number) {
+    const { input, camera } = this.g
+    if (this.state === 'dead') return
+    if (this.state === 'driving') {
+      this.drive(dt)
+      if (input.hit('enter') && !this.frozen) this.exit()
+      return
+    }
+    if (this.state === 'boarding' || this.state === 'down') return
+    this.aiming = !this.frozen && input.held('aim') && this.state === 'foot'
+    let mx = this.frozen ? 0 : input.moveX
+    let my = this.frozen ? 0 : input.moveY
+    const push = Math.min(1, Math.hypot(mx, my))
+    if (push > 0.01) {
+      const l = Math.hypot(mx, my)
+      mx /= l
+      my /= l
+    }
+    const s = Math.sin(camera.yaw)
+    const c = Math.cos(camera.yaw)
+    this.wantX = s * my - c * mx
+    this.wantZ = c * my + s * mx
+    const sprint = input.held('sprint') && push > 0.5 && this.stamina > 0.02 && !this.aiming
+    this.stamina = THREE.MathUtils.clamp(this.stamina + (sprint ? -dt / 14 : dt / 7), 0, 1)
+    this.wantSpeed =
+      push *
+      (this.aiming || input.held('crouch') ? WALK : sprint ? SPRINT : push < 0.6 ? WALK : JOG)
+    if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7)
+    if (input.hit('jump') && !this.frozen) this.jumpAt = this.g.time
+    if (input.hit('enter') && !this.frozen) this.tryBoard()
+  }
+
+  /** Moves the capsule. Runs before every fixed physics step. */
+  step(h: number) {
+    if (
+      this.state === 'boarding' ||
+      this.state === 'driving' ||
+      this.state === 'dead' ||
+      this.state === 'down'
+    )
+      return
+    this.last.copy(this.pos)
+    const k = this.grounded ? 1 - Math.exp(-h * 11) : 1 - Math.exp(-h * 1.6)
+    this.vel.x += (this.wantX * this.wantSpeed - this.vel.x) * k
+    this.vel.z += (this.wantZ * this.wantSpeed - this.vel.z) * k
+    const water = this.g.world.waterLevel(this.pos.x, this.pos.z)
+    const deep = this.g.world.shoreAt(this.pos.x, this.pos.z) < 0 && this.pos.y < water - 1.15
+    if (deep && this.state !== 'swim') {
+      this.state = 'swim'
+      this.g.sound.play('splash', { at: this.pos })
+      this.vy *= 0.2
+    } else if (!deep && this.state === 'swim' && (this.grounded || this.pos.y > water - 0.9))
+      this.state = 'foot'
+    if (this.state === 'swim') {
+      this.vy += ((water - 1.32 - this.pos.y) * 5 - this.vy) * Math.min(1, h * 4)
+      this.airFrom = this.pos.y
+    } else {
+      if (this.grounded && this.g.time - this.jumpAt < 0.14) {
+        this.jumpAt = -9
+        this.vy = 4.9
+        this.grounded = false
+        this.person.play('jump')
+        this.g.sound.play('jump', { at: this.pos })
+      }
+      this.vy -= 13.5 * h
+      if (this.vy < -45) this.vy = -45
+    }
+    const was = this.grounded
+    this.mover.computeColliderMovement(
+      this.collider,
+      { x: this.vel.x * h, y: this.vy * h, z: this.vel.z * h },
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      GROUP.person
+    )
+    const m = this.mover.computedMovement()
+    this.pos.x += m.x
+    this.pos.y += m.y
+    this.pos.z += m.z
+    this.grounded = this.mover.computedGrounded()
+    // Never let a gap in the collision mesh drop you out of the world.
+    const floor = this.g.ground.at(this.pos.x, this.pos.z)
+    if (
+      this.pos.y < floor - 0.6 &&
+      this.state === 'foot' &&
+      !this.g.onDeck(this.pos.x, this.pos.z)
+    ) {
+      this.pos.y = floor + 0.02
+      this.grounded = true
+    }
+    if (this.grounded) {
+      if (!was) this.land()
+      this.airFrom = this.pos.y
+      if (this.vy < 0) this.vy = -1
+    } else this.airFrom = Math.max(this.airFrom, this.pos.y)
+    this.speed = Math.hypot(this.pos.x - this.last.x, this.pos.z - this.last.z) / h
+    this.body.setNextKinematicTranslation({
+      x: this.pos.x,
+      y: this.pos.y + HALF + RADIUS,
+      z: this.pos.z
+    })
+  }
+
+  private land() {
+    const drop = this.airFrom - this.pos.y
+    if (drop > 0.7) {
+      this.person.play('land')
+      this.g.sound.play('land', { at: this.pos })
+    }
+    if (drop > 4.5) {
+      this.hurt((drop - 4) * 11, null)
+      if (drop > 7 && this.health > 0) this.knock(V.set(0, -60, 0))
+    }
+  }
+
+  /** Places the body between physics steps and drives the animation. */
+  update(dt: number, alpha: number) {
+    const p = this.person
+    if (this.state === 'boarding') this.board(dt)
+    else if (this.state === 'driving' && this.vehicle) this.ride()
+    else if (this.state === 'down') {
+      this.down += dt
+      this.pos.copy(p.position)
+      if (this.down > 2.4 && this.health > 0) {
+        this.place(
+          this.pos.x,
+          this.pos.z,
+          this.heading,
+          Math.max(this.g.surface(this.pos.x, this.pos.z), this.pos.y - 0.9)
+        )
+        p.recover()
+        this.heading = p.root.rotation.y
+      }
+    } else if (this.state !== 'dead') {
+      const aim = this.aiming
+      if (aim) {
+        const d = Math.atan2(
+          Math.sin(this.g.camera.yaw - this.heading),
+          Math.cos(this.g.camera.yaw - this.heading)
+        )
+        this.heading += d * Math.min(1, dt * 16)
+      } else if (this.wantSpeed > 0.1) {
+        const want = Math.atan2(this.wantX, this.wantZ)
+        const d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
+        this.heading += d * Math.min(1, dt * (this.grounded ? 11 : 3))
+      }
+      p.root.position.lerpVectors(this.last, this.pos, alpha)
+      p.root.rotation.set(0, this.heading, 0)
+      if (this.state === 'swim') {
+        if (!p.playing('swim')) p.play('swim', { loop: true })
+        p.locomote(0)
+      } else {
+        if (p.playing('swim')) p.stop('swim')
+        if (!this.grounded && this.airFrom - this.pos.y > 1.6 && !p.playing('fall'))
+          p.play('fall', { loop: true })
+        if (this.grounded && p.playing('fall')) p.stop('fall')
+        // Walking backwards while aiming plays the walk in reverse.
+        const fwd = this.vel.x * Math.sin(this.heading) + this.vel.z * Math.cos(this.heading)
+        p.locomote(aim && fwd < -0.2 ? -this.speed : this.speed)
+        this.footsteps()
+      }
+    }
+    if (this.health > 0 && this.health < 45 && this.g.time - this.hurtAt > 7)
+      this.health = Math.min(45, this.health + dt * 3)
+  }
+
+  private footsteps() {
+    if (!this.grounded || this.speed < 0.7) return
+    if (this.g.time < this.stepAt) return
+    this.stepAt = this.g.time + 0.62 / Math.sqrt(this.speed)
+    this.g.sound.play(this.g.world.shoreAt(this.pos.x, this.pos.z) < 1 ? 'stepWater' : 'step', {
+      at: this.pos,
+      gain: Math.min(1, 0.25 + this.speed * 0.1)
+    })
+  }
+
+  /** Steps towards the nearest door within reach and gets in. */
+  private tryBoard() {
+    const near = this.g.vehicleNear(this.pos, 4.2)
+    if (!near) return
+    const { v } = near
+    this.boarding = { v, seat: 0, from: this.pos.clone() }
+    this.boardT = 0
+    this.state = 'boarding'
+    this.aiming = false
+    this.g.traffic.release(v, true)
+    v.openDoor(0, true)
+    this.g.sound.play('doorOpen', { at: this.pos })
+    this.person.play('enterCar', { rate: v.spec.class === 'bike' ? 1.6 : 1.2 })
+  }
+
+  private board(dt: number) {
+    const b = this.boarding
+    if (!b) return
+    this.boardT += dt
+    const door = V.copy(b.v.spec.seats[b.seat].door)
+      .applyQuaternion(b.v.quaternion)
+      .add(b.v.position)
+    const t = Math.min(1, this.boardT / 0.45)
+    this.pos.set(
+      b.from.x + (door.x - b.from.x) * t,
+      b.from.y + (Math.max(door.y, this.g.surface(door.x, door.z) - 0.1) - b.from.y) * t,
+      b.from.z + (door.z - b.from.z) * t
+    )
+    this.person.root.position.copy(this.pos)
+    const want = Math.atan2(b.v.position.x - door.x, b.v.position.z - door.z)
+    this.heading +=
+      Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)) *
+      Math.min(1, dt * 10)
+    this.person.root.rotation.set(0, this.heading, 0)
+    this.person.locomote(t < 1 ? 2 : 0)
+    if (this.boardT > 0.95) this.sit(b.v, b.seat)
+  }
+
+  /** Puts the hero straight into a seat. */
+  sit(v: Vehicle, seat = 0) {
+    this.boarding = null
+    this.vehicle = v
+    this.seat = seat
+    this.state = 'driving'
+    this.body.setEnabled(false)
+    this.person.stop()
+    this.person.pose(v.spec.seats[seat].pose, seat === 0 ? v.spec.hands : undefined)
+    v.openDoor(seat, false)
+    v.engineOn = true
+    if (seat === 0) v.mode = 'driven'
+    this.g.sound.play('doorClose', { at: v.position })
+    this.g.sound.play('starter', { at: v.position })
+    this.g.onBoard(v)
+    this.ride()
+  }
+
+  private ride() {
+    const v = this.vehicle
+    if (!v) return
+    v.seatMatrix(this.seat, M)
+    const r = this.person.root
+    M.decompose(r.position, r.quaternion, S)
+    r.scale.setScalar(1)
+    this.pos.copy(v.position)
+    this.last.copy(this.pos)
+    this.heading = v.heading
+    this.speed = Math.abs(v.speed)
+    this.person.locomote(0)
+  }
+
+  private drive(_dt: number) {
+    const v = this.vehicle
+    if (!v || this.seat !== 0) return
+    const { input } = this.g
+    const i = v.input
+    if (this.frozen) {
+      i.throttle = 0
+      i.steer = 0
+      i.handbrake = true
+      return
+    }
+    const air = v.spec.class === 'air'
+    i.throttle = input.gas - input.brake
+    i.steer = input.moveX
+    i.handbrake = !air && input.held('handbrake')
+    i.boost = input.held('sprint')
+    if (air) {
+      i.throttle = input.moveY
+      i.pitch = input.moveY
+      i.roll = input.moveX
+      i.yaw = (input.held('yawRight') ? 1 : 0) - (input.held('yawLeft') ? 1 : 0)
+      i.up = (input.held('up') ? 1 : 0) - (input.held('down') ? 1 : 0)
+    }
+    v.lights = this.g.night > 0.35
+  }
+
+  /** Steps out beside the vehicle, on whichever side is clear. */
+  exit() {
+    const v = this.vehicle
+    if (!v) return
+    const fast = Math.abs(v.speed) > 7
+    const door = v.spec.seats[this.seat].door
+    let best: THREE.Vector3 | null = null
+    for (const [sx, sz] of [
+      [1, 0],
+      [-1, 0],
+      [1, -2.2],
+      [-1, -2.2],
+      [0, -v.spec.size.z * 0.5 - 0.7]
+    ]) {
+      const p = V.set(sx ? door.x * sx : 0, 0, sx ? door.z + sz : sz)
+        .applyQuaternion(v.quaternion)
+        .add(v.position)
+      if (this.g.solidAt(p.x, p.z, v.position.y)) continue
+      best = p.clone()
+      break
+    }
+    const vel = new THREE.Vector3(Math.sin(v.heading), 0, Math.cos(v.heading)).multiplyScalar(
+      v.speed
+    )
+    const h = v.heading
+    this.leave()
+    const at = best ?? v.position
+    const y =
+      v.spec.class === 'air' && v.position.y - this.g.surface(at.x, at.z) > 3
+        ? v.position.y
+        : Math.max(
+            this.g.surface(at.x, at.z),
+            this.g.world.shoreAt(at.x, at.z) < 0 ? this.g.world.waterLevel(at.x, at.z) - 1 : -1e9
+          )
+    this.place(at.x, at.z, h, y)
+    this.g.sound.play('doorClose', { at: this.pos })
+    if (fast) {
+      this.hurt(Math.abs(v.speed) * 0.9, null)
+      if (this.health > 0) this.knock(vel.multiplyScalar(12), vel)
+    }
+  }
+
+  private leave() {
+    const v = this.vehicle
+    if (v) {
+      v.input.throttle = v.input.steer = 0
+      v.input.handbrake = true
+      this.g.onLeave(v)
+    }
+    this.vehicle = null
+    this.boarding = null
+    this.person.pose(null)
+    this.body.setEnabled(true)
+    this.state = 'foot'
+  }
+
+  /** Throws the hero to the ground. */
+  knock(force: THREE.Vector3, velocity?: THREE.Vector3) {
+    if (this.state === 'down' || this.state === 'dead') return
+    if (this.vehicle) this.leave()
+    this.state = 'down'
+    this.down = 0
+    this.person.ragdoll(this.g.physics.world, velocity ?? this.vel, { bone: 'spine', force })
+    this.g.sound.play('bodyFall', { at: this.pos })
+  }
+
+  /** from is where the harm came from, for the direction arc. */
+  hurt(amount: number, from: THREE.Vector3 | null) {
+    if (this.state === 'dead' || this.g.safe) return
+    this.hurtAt = this.g.time
+    const soak = Math.min(this.armour, amount * 0.75)
+    this.armour -= soak
+    this.health -= amount - soak
+    const a = from ? Math.PI - Math.atan2(from.x - this.pos.x, from.z - this.pos.z) : 0
+    if (from) store.set({ hurt: { id: performance.now(), angle: a } })
+    if (this.health <= 0) this.die()
+    else if (this.state === 'foot' && amount > 6)
+      this.person.play('hit', { upper: this.speed > 0.5 })
+  }
+
+  private die() {
+    this.health = 0
+    if (this.vehicle) this.leave()
+    if (this.state !== 'down')
+      this.person.ragdoll(this.g.physics.world, this.vel, { bone: 'spine', force: V.set(0, 30, 0) })
+    this.state = 'dead'
+    this.g.wasted()
+  }
+
+  revive(x: number, z: number, heading: number) {
+    this.health = 100
+    this.armour = 0
+    this.person.recover()
+    this.place(x, z, heading)
+  }
+
+  /** Whether the hero stands on a street rather than inside a park or yard. */
+  get onRoad() {
+    const r = this.g.world.nearestRoad(
+      this.pos.x,
+      this.pos.z,
+      12,
+      e => this.g.world.edgeClass[e] <= ROAD.service
+    )
+    return !!r && r.d < this.g.world.edgeWidth[r.edge] / 2
+  }
+}

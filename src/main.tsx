@@ -1,18 +1,13 @@
 import './index.css'
-import { View } from './render/view'
+import { createRoot } from 'react-dom/client'
+import { App } from './ui/App'
+import { setWorld } from './ui/worldMap'
 
-const v = await View.load(document.getElementById('view') as HTMLCanvasElement, 'high', (l, d) =>
-  console.log(l, d)
-)
-Object.assign(window, { v })
-v.camera.position.set(-250, 620, -300)
-let last = performance.now()
-const loop = () => {
-  const n = performance.now()
-  v.focus.copy(v.camera.position)
-  v.render(Math.min(0.1, (n - last) / 1000))
-  last = n
-  requestAnimationFrame(loop)
-}
-loop()
-window.addEventListener('resize', () => v.resize())
+createRoot(document.getElementById('root') as HTMLElement).render(<App />)
+
+// The game loads after the first paint, so the loading screen shows at once.
+const { Game } = await import('./game/game')
+const game = await Game.create(document.getElementById('view') as HTMLCanvasElement)
+setWorld(game.world)
+window.addEventListener('resize', () => game.view.resize())
+if (import.meta.env.DEV) Object.assign(window, { game })

@@ -11,8 +11,8 @@ export const GROUP = {
   prop: bits(0x0010, 0xffff),
   /** For ray casts that should only see the ground, buildings, and bridges. */
   rayWorld: bits(0xffff, 0x0001),
-  /** For bullets: everything solid. */
-  rayAll: bits(0xffff, 0xffff)
+  /** For bullets: buildings, vehicles, and props. People are tested separately. */
+  rayShot: bits(0xffff, 0x0013)
 }
 
 /** Owns the Rapier world and the static colliders of nearby tiles and landmarks. */

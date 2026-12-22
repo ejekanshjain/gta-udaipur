@@ -3,6 +3,7 @@ import { BUILDING, type Building, COVER, type Point, ROAD, type World } from './
 import { Ground, SIDE, STEP, sample } from './ground'
 import { L } from './layers'
 import { hex, MeshBuilder, type MeshData, type Rgb, shade, triangulate, WHITE } from './mesh'
+import { Occupancy } from './occupancy'
 import { hash, noise, pick, random } from './rand'
 
 export const TREE = {
@@ -82,22 +83,10 @@ export class Solid {
   }
 }
 
-const inside = (x: number, z: number, p: readonly Point[]) => {
-  let c = false
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [ax, az] = p[i]
-    const [bx, bz] = p[j]
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c
-  }
-  return c
-}
-
-const BCELL = 16
-
 /** Ground look per land cover: weights for dirt, green, rock, paving, and a tint. */
 const LOOK: Record<number, { w: [number, number, number, number]; c: Rgb }> = {
   [COVER.earth]: { w: [165, 90, 0, 0], c: hex('#e6e0c4') },
-  [COVER.urban]: { w: [150, 0, 0, 105], c: hex('#d9cfbb') },
+  [COVER.urban]: { w: [45, 0, 0, 210], c: hex('#ddd6c8') },
   [COVER.park]: { w: [20, 235, 0, 0], c: hex('#dbe6b4') },
   [COVER.farm]: { w: [150, 105, 0, 0], c: hex('#e2dcb0') },
   [COVER.forest]: { w: [110, 120, 25, 0], c: hex('#b9bd86') },
@@ -123,50 +112,11 @@ const FIELD = [
 /** Turns map data into render and physics geometry. Lives in the mesh worker. */
 export class Tiler {
   readonly ground: Ground
-  private readonly lists = new Map<number, Building[]>()
-  private readonly grid = new Map<number, Building[]>()
+  private readonly built: Occupancy
 
   constructor(readonly w: World) {
     this.ground = new Ground(w)
-  }
-
-  private list(tx: number, tz: number) {
-    const key = tz * 4096 + tx
-    let l = this.lists.get(key)
-    if (l) return l
-    l = this.w.buildings(tx, tz)
-    this.lists.set(key, l)
-    for (const b of l) {
-      let x0 = 1e9
-      let x1 = -1e9
-      let z0 = 1e9
-      let z1 = -1e9
-      for (const [x, z] of b.pts) {
-        x0 = Math.min(x0, x)
-        x1 = Math.max(x1, x)
-        z0 = Math.min(z0, z)
-        z1 = Math.max(z1, z)
-      }
-      for (let cx = Math.floor(x0 / BCELL); cx <= Math.floor(x1 / BCELL); cx++)
-        for (let cz = Math.floor(z0 / BCELL); cz <= Math.floor(z1 / BCELL); cz++) {
-          const k = (cx + 4096) * 16384 + cz + 4096
-          const a = this.grid.get(k)
-          if (a) a.push(b)
-          else this.grid.set(k, [b])
-        }
-    }
-    return l
-  }
-
-  /** Loads a tile and its neighbours so edge lookups see every building. */
-  private warm(tx: number, tz: number) {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) this.list(tx + i, tz + j)
-  }
-
-  private buildingAt(x: number, z: number, skip?: Building) {
-    const a = this.grid.get((Math.floor(x / BCELL) + 4096) * 16384 + Math.floor(z / BCELL) + 4096)
-    if (a) for (const b of a) if (b !== skip && inside(x, z, b.pts)) return b
-    return null
+    this.built = new Occupancy(w)
   }
 
   private roadGap(x: number, z: number) {
@@ -192,7 +142,7 @@ export class Tiler {
 
   /** Full detail for tiles near the player. */
   near(tx: number, tz: number): TileData {
-    this.warm(tx, tz)
+    this.built.warm(tx, tz)
     const ox = this.w.h.x0 + tx * 256
     const oz = this.w.h.z0 + tz * 256
     const m = new MeshBuilder(ox, oz)
@@ -200,8 +150,8 @@ export class Tiler {
     const grid = this.ground.tile(tx, tz)
     const g = (x: number, z: number) => this.ground.at(x, z)
     this.roads(m, ox, oz, 256, grid, SIDE, 1, solid)
-    for (const b of this.list(tx, tz)) {
-      addBuilding({ m, ground: g, covered: (x, z, s) => !!this.buildingAt(x, z, s) }, b)
+    for (const b of this.built.list(tx, tz)) {
+      addBuilding({ m, ground: g, covered: (x, z, s) => !!this.built.at(x, z, s) }, b)
       let low = 1e9
       for (const [x, z] of b.pts) low = Math.min(low, g(x, z))
       solid.prism(b.pts, low - 1, baseHeight(b, g) + buildingHeight(b))
@@ -253,7 +203,7 @@ export class Tiler {
         grid[j * side + i] = this.ground.at(ox + i * step, oz + j * step)
     this.roads(m, ox, oz, 256, grid, side, 0, null)
     const g = (x: number, z: number) => sample(grid, side, (x - ox) / step, (z - oz) / step)
-    for (const b of this.list(tx, tz)) this.simple(m, b, g)
+    for (const b of this.built.list(tx, tz)) this.simple(m, b, g)
     return {
       tx,
       tz,
@@ -917,7 +867,7 @@ export class Tiler {
         w.along(e, s, o)
         const x = o.x - o.dz * out * side
         const z = o.z + o.dx * out * side
-        if (this.buildingAt(x, z) || this.roadGap(x, z) < 0.05) {
+        if (this.built.at(x, z) || this.roadGap(x, z) < 0.05) {
           prev = null
           continue
         }
@@ -1030,7 +980,7 @@ export class Tiler {
         const [x, z] = px(d)
         if (!within(x, z)) continue
         const [qx, qz] = px(d + 0.8)
-        if (this.buildingAt(x, z) || (!small && this.buildingAt(qx, qz))) continue
+        if (this.built.at(x, z) || (!small && this.built.at(qx, qz))) continue
         const heading = Math.atan2(o.dx * -side, o.dz * -side)
         parking.push(
           x,
@@ -1041,16 +991,16 @@ export class Tiler {
         )
       } else if (roll < 0.42 && cls <= ROAD.street) {
         const [x, z] = px(hw + (main ? 0.7 : -0.1))
-        if (!within(x, z) || this.buildingAt(x, z)) continue
+        if (!within(x, z) || this.built.at(x, z)) continue
         const y = ground.at(x, z)
         cart(m, x, y, z, o.dx, o.dz, side, r)
         solid.box(x, y, z, 0.95, 1, 0.55, o.dx, o.dz)
         const [vx, vz] = px(hw + (main ? 1.75 : 0.75))
-        if (!this.buildingAt(vx, vz))
+        if (!this.built.at(vx, vz))
           stalls.push(vx, ground.at(vx, vz), vz, Math.atan2(o.dz * side, -o.dx * side))
       } else if (roll < 0.47 && main) {
         const [x, z] = px(hw + 1.3)
-        if (!within(x, z) || this.buildingAt(x, z)) continue
+        if (!within(x, z) || this.built.at(x, z)) continue
         const y = ground.at(x, z)
         if (spin < 0.5) {
           m.box(
@@ -1089,7 +1039,7 @@ export class Tiler {
       } else if (roll < 0.5) {
         // A litter heap, a common sight at street corners.
         const [x, z] = px(hw + 0.2)
-        if (!within(x, z) || this.buildingAt(x, z)) continue
+        if (!within(x, z) || this.built.at(x, z)) continue
         const y = ground.at(x, z)
         for (let i = 0; i < 4; i++)
           m.box(
@@ -1152,7 +1102,7 @@ export class Tiler {
 
   /** Scatters trees by land cover, keeping them off roads, water, and roofs. */
   private trees(tx: number, tz: number) {
-    this.list(tx, tz)
+    this.built.list(tx, tz)
     const { w, ground } = this
     const ox = w.h.x0 + tx * 256
     const oz = w.h.z0 + tz * 256
@@ -1164,8 +1114,7 @@ export class Tiler {
         this.roadGap(x, z) < (k === TREE.bush || k === TREE.dry ? 0.8 : 1.5)
       )
         return
-      if (this.buildingAt(x, z) || this.buildingAt(x + 1.5, z) || this.buildingAt(x, z + 1.5))
-        return
+      if (this.built.at(x, z) || this.built.at(x + 1.5, z) || this.built.at(x, z + 1.5)) return
       out.push(k, x, ground.at(x, z) - 0.15, z, s, r() * Math.PI * 2)
     }
     const cells = 13

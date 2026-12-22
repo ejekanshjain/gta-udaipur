@@ -1,0 +1,108 @@
+import type { EngineKind } from '../audio'
+import type { VehicleKind } from '../vehicles'
+import { COVER, ROAD } from '../world/data'
+import type { Game } from './game'
+import { store } from './store'
+
+const ENGINES: Partial<Record<VehicleKind, EngineKind>> = {
+  bullet: 'bullet',
+  commuter: 'bike',
+  scooter: 'scooter',
+  oldScooter: 'scooter',
+  auto: 'auto',
+  sports: 'sports',
+  bus: 'heavy',
+  minibus: 'diesel',
+  truck: 'heavy',
+  tractor: 'tractor',
+  tempo: 'diesel',
+  bolero: 'diesel',
+  police: 'diesel',
+  thar: 'diesel',
+  fortuner: 'diesel',
+  ambulance: 'diesel',
+  ambassador: 'diesel',
+  tourBoat: 'boat',
+  speedBoat: 'boat',
+  policeBoat: 'boat',
+  plane: 'prop',
+  heli: 'heli'
+}
+
+const TEMPLES: [number, number][] = [
+  [26, -356],
+  [582, 1148],
+  [-766, -4063],
+  [-882, -1561],
+  [854, 341]
+]
+
+/** Decides what the city sounds like where you stand, and gives nearby traffic its engines. */
+export class Ambience {
+  private at = 0
+  private readonly voices = new Map<object, ReturnType<Game['sound']['engine']>>()
+
+  constructor(private readonly g: Game) {}
+
+  engineFor(k: VehicleKind): EngineKind {
+    return ENGINES[k] ?? 'petrol'
+  }
+
+  update(dt: number) {
+    const { g } = this
+    this.at -= dt
+    if (this.at <= 0) {
+      this.at = 0.4
+      this.beds()
+      this.nearby()
+    }
+    for (const c of g.traffic.cars)
+      this.voices
+        .get(c.v)
+        ?.set({ rpm: Math.min(1, 0.22 + c.speed / 16), load: 0.4, at: c.v.position, gain: 0.5 })
+  }
+
+  /** Ambient beds from land cover, water, time of day, and landmarks. */
+  private beds() {
+    const { g } = this
+    const { x, z } = g.player.pos
+    const w = g.world
+    const cv = w.coverAt(x, z)
+    const town = cv === COVER.urban ? 1 : cv === COVER.suburb || cv === COVER.paved ? 0.7 : 0.12
+    const shore = w.shoreAt(x, z)
+    const road = w.nearestRoad(x, z, 60, e => w.edgeClass[e] <= ROAD.tertiary)
+    const awake = 1 - g.night * 0.65
+    const temple = Math.max(0, ...TEMPLES.map(([a, b]) => 1 - Math.hypot(a - x, b - z) / 90))
+    const air = Math.max(0, 1 - Math.hypot(x - 21000, z + 4700) / 1500)
+    const live = store.state.screen !== 'loading'
+    g.sound.ambience({
+      traffic: live ? (road ? Math.max(0.15, 1 - road.d / 60) : 0) * town * awake : 0,
+      crowd: live ? Math.min(1, g.crowd.all.length / 26) * town * awake : 0,
+      water: live ? Math.max(0, 1 - Math.max(0, shore) / 45) : 0,
+      birds: live ? (1 - g.night) * (1.1 - town * 0.7) : 0,
+      night: live ? g.night * (1.2 - town * 0.6) : 0,
+      temple: live ? temple : 0,
+      wild: live ? Math.max(0, 0.8 - town) : 0,
+      airport: live ? air : 0
+    })
+    g.sound.wind(g.player.vehicle ? Math.min(1, Math.abs(g.player.vehicle.speed) / 45) : 0)
+  }
+
+  /** Gives the few closest vehicles a voice each. */
+  private nearby() {
+    const { g } = this
+    const near = g.traffic.cars
+      .map(c => ({ c, d: c.v.position.distanceTo(g.player.pos) }))
+      .filter(q => q.d < 45)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 5)
+    const keep = new Set<object>(near.map(q => q.c.v))
+    for (const [v, e] of this.voices)
+      if (!keep.has(v)) {
+        e.stop()
+        this.voices.delete(v)
+      }
+    for (const { c } of near)
+      if (!this.voices.has(c.v)) this.voices.set(c.v, g.sound.engine(this.engineFor(c.v.kind)))
+  }
+}

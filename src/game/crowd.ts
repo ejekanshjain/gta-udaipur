@@ -1,0 +1,440 @@
+import * as THREE from 'three'
+import type { Area, LookId } from '../people'
+import { COVER, ROAD } from '../world/data'
+import { hash, pick } from '../world/rand'
+import type { Game } from './game'
+import { Npc } from './npc'
+import { other } from './roads'
+
+/** Pavement walk along a street. */
+interface Walk {
+  edge: number
+  node: number
+  s: number
+  side: number
+  pace: number
+}
+
+const O = { x: 0, z: 0, dx: 0, dz: 0 }
+const P = new THREE.Vector3()
+const F = new THREE.Vector3()
+const FRUSTUM = new THREE.Frustum()
+const PV = new THREE.Matrix4()
+
+/** Pedestrians: walking, chatting, selling, watching, and running for cover. */
+export class Crowd {
+  readonly all: Npc[] = []
+  private readonly walks = new Map<Npc, Walk>()
+  private readonly posts = new Map<string, Npc>()
+  private readonly fled = new Map<Npc, THREE.Vector3>()
+  target = 26
+  enabled = true
+  private spawnAt = 0
+  private stallAt = 0
+
+  constructor(private readonly g: Game) {}
+
+  /** Registers someone so bullets, vehicles, and clean-up know about them. */
+  add(n: Npc) {
+    this.all.push(n)
+    return n
+  }
+
+  spawnNpc(look: LookId, x: number, z: number, heading: number) {
+    return this.add(new Npc(this.g, look, x, z, heading))
+  }
+
+  /** What sort of people belong at a place. */
+  areaKind(x: number, z: number): Area {
+    const w = this.g.world
+    if (x > -260 && x < 260 && z > -760 && z < 120) return Math.random() < 0.35 ? 'tourist' : 'old'
+    if (x > -260 && x < 1600 && z > -1250 && z < 1000) return 'old'
+    const c = w.coverAt(x, z)
+    return c === COVER.urban || c === COVER.suburb || c === COVER.paved ? 'modern' : 'village'
+  }
+
+  nearest(at: THREE.Vector3, range: number, ok: (n: Npc) => boolean) {
+    let best: Npc | null = null
+    let d = range
+    for (const n of this.all) {
+      const q = n.pos.distanceTo(at)
+      if (q < d && ok(n)) {
+        d = q
+        best = n
+      }
+    }
+    return best
+  }
+
+  private inView(p: THREE.Vector3) {
+    return FRUSTUM.containsPoint(p)
+  }
+
+  private offset(e: number) {
+    const w = this.g.world
+    const hw = w.edgeWidth[e] / 2
+    return w.edgeClass[e] <= ROAD.tertiary
+      ? hw + 0.95
+      : w.edgeClass[e] === ROAD.foot
+        ? 0.5
+        : Math.max(0.8, hw - 0.45)
+  }
+
+  private spawn() {
+    const { world: w, player, people } = this.g
+    if (people.group.children.length > 110) return
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2
+      const r = 22 + Math.random() * 62
+      const hit = w.nearestRoad(
+        player.pos.x + Math.cos(a) * r,
+        player.pos.z + Math.sin(a) * r,
+        30,
+        e => w.edgeClass[e] <= ROAD.foot && !w.deck[e] && w.edgeLen[e] > 8
+      )
+      if (!hit) continue
+      const side = Math.random() < 0.5 ? 1 : -1
+      const off = this.offset(hit.edge) * side
+      P.set(hit.x - hit.dz * off, 0, hit.z + hit.dx * off)
+      P.y = this.g.ground.at(P.x, P.z) + 1
+      const d = P.distanceTo(player.pos)
+      if (d < 14 || (d < 60 && this.inView(P)) || this.g.solidAt(P.x, P.z, P.y - 1)) continue
+      const list = people.crowdFor(this.areaKind(P.x, P.z))
+      const hour = this.g.view.sky.hour
+      const look = pick(
+        list.filter(l => !people.info(l).child || (hour > 7 && hour < 19)),
+        Math.random()
+      )
+      const n = this.spawnNpc(look, P.x, P.z, Math.atan2(hit.dx, hit.dz))
+      const roll = Math.random()
+      if (roll < 0.74) {
+        this.walks.set(n, {
+          edge: hit.edge,
+          node: Math.random() < 0.5 ? w.edgeA[hit.edge] : w.edgeB[hit.edge],
+          s: hit.s,
+          side,
+          pace: 1.05 + Math.random() * 0.5
+        })
+        if (roll < 0.08) n.person.play(roll < 0.04 ? 'phone' : 'text', { loop: true, upper: true })
+      } else this.loiter(n, hit.dx, hit.dz, side)
+      return
+    }
+  }
+
+  /** Someone standing about, often with a friend to talk to. */
+  private loiter(n: Npc, dx: number, dz: number, side: number) {
+    n.heading = Math.atan2(dz * side, -dx * side)
+    const r = Math.random()
+    if (r < 0.55 && !n.person.isChild) {
+      const { people } = this.g
+      const list = people
+        .crowdFor(this.areaKind(n.pos.x, n.pos.z))
+        .filter(l => !people.info(l).child)
+      const m = this.spawnNpc(
+        pick(list, Math.random()),
+        n.pos.x + Math.sin(n.heading) * 1.05,
+        n.pos.z + Math.cos(n.heading) * 1.05,
+        n.heading + Math.PI
+      )
+      n.person.play('talk', { loop: true })
+      m.person.play(r < 0.2 ? 'laugh' : 'talk', { loop: true })
+    } else
+      n.person.play(r < 0.75 ? 'text' : r < 0.9 ? 'phone' : 'photo', { loop: true, upper: true })
+  }
+
+  /** Vendors behind the market carts. */
+  private stalls() {
+    const { streamer, player, people } = this.g
+    for (const [k, n] of this.posts)
+      if (n.gone || n.pos.distanceTo(player.pos) > 95 || n.mood !== 'calm') {
+        if (n.mood === 'calm') this.drop(n)
+        this.posts.delete(k)
+      }
+    if (this.g.view.sky.hour < 7 || this.g.view.sky.hour > 22) return
+    for (const t of streamer.nearTiles())
+      for (let i = 0; i < t.stalls.length; i += 4) {
+        if (this.posts.size > 9) return
+        const k = `${t.tx}:${t.tz}:${i}`
+        if (this.posts.has(k)) continue
+        const d = Math.hypot(t.stalls[i] - player.pos.x, t.stalls[i + 2] - player.pos.z)
+        if (d > 70 || d < 12) continue
+        const list = people.crowdFor('old').filter(l => people.info(l).sex === 'm')
+        const n = this.spawnNpc(
+          pick(list, hash(t.tx, t.tz, i)),
+          t.stalls[i],
+          t.stalls[i + 2],
+          t.stalls[i + 3]
+        )
+        n.person.play(hash(i, t.tx) < 0.5 ? 'work' : 'clap', { loop: true, upper: true, rate: 0.7 })
+        this.posts.set(k, n)
+      }
+  }
+
+  /** Sends people running from a point. */
+  scare(at: THREE.Vector3, range: number) {
+    let near = 999
+    for (const n of this.all) {
+      const d = n.pos.distanceTo(at)
+      if (d > range || !n.alive || n.team !== 'civilian' || n.keep || n.downFor > 0) continue
+      near = Math.min(near, d)
+      this.panic(n, at)
+    }
+    if (near < range) this.g.sound.play(near < 14 ? 'gasp' : 'shout', { at, gain: 0.7 })
+  }
+
+  private panic(n: Npc, from: THREE.Vector3) {
+    this.walks.delete(n)
+    this.fled.set(n, from.clone())
+    n.person.stop()
+    const cower = n.person.seed % 1 < 0.22 && n.pos.distanceTo(from) < 16
+    n.setMood(cower ? 'cower' : 'flee')
+    if (cower) n.person.play('cower', { loop: true })
+  }
+
+  /** Bystanders react to someone being hurt. */
+  witness(victim: Npc, by: 'player' | 'other', dead: boolean) {
+    if (victim.team === 'gang' && by === 'player' && !dead) return
+    this.scare(victim.pos, dead ? 32 : 13)
+    if (victim.alive && victim.team === 'civilian' && !victim.keep) {
+      // A few people hit back. Most run.
+      if (by === 'player' && victim.person.seed % 1 > 0.8) victim.setMood('hunt')
+      else this.panic(victim, this.g.player.pos)
+    }
+  }
+
+  private walk(n: Npc, k: Walk, dt: number) {
+    const { world: w } = this.g
+    const toB = k.node === w.edgeB[k.edge]
+    k.s += (toB ? 1 : -1) * k.pace * dt
+    const len = w.edgeLen[k.edge]
+    if (k.s > len || k.s < 0) {
+      const list = w.edgesAt(k.node).filter(e => w.edgeClass[e] <= ROAD.foot && !w.deck[e])
+      const next =
+        list.length > 1
+          ? pick(
+              list.filter(e => e !== k.edge),
+              Math.random()
+            )
+          : k.edge
+      if (next === undefined) {
+        k.s = THREE.MathUtils.clamp(k.s, 0, len)
+        k.node = other(w, k.edge, k.node)
+        return
+      }
+      k.s = w.edgeA[next] === k.node ? 0.5 : w.edgeLen[next] - 0.5
+      k.edge = next
+      k.node = other(w, next, k.node)
+    }
+    // Aim a little ahead on the pavement, so corners are cut naturally.
+    const ahead = THREE.MathUtils.clamp(k.s + (toB ? 1.8 : -1.8), 0, w.edgeLen[k.edge])
+    w.along(k.edge, ahead, O)
+    const off = this.offset(k.edge) * k.side
+    const d = n.moveTo(O.x - O.dz * off, O.z + O.dx * off, k.pace, dt)
+    if (d > 6) k.s -= (toB ? 1 : -1) * k.pace * dt
+  }
+
+  /** Jumps clear of vehicles, and gets knocked down by the ones it can't dodge. */
+  private road(n: Npc) {
+    const { fleet, player } = this.g
+    for (const v of fleet.all) {
+      const sp = Math.abs(v.speed)
+      if (sp < 2.2) continue
+      const dx = n.pos.x - v.position.x
+      const dz = n.pos.z - v.position.z
+      if (Math.abs(dx) > 16 || Math.abs(dz) > 16 || Math.abs(n.pos.y - v.position.y) > 3) continue
+      const s = Math.sin(v.heading) * Math.sign(v.speed)
+      const c = Math.cos(v.heading) * Math.sign(v.speed)
+      const f = dx * s + dz * c
+      const side = -dx * c + dz * s
+      const hx = v.spec.size.x / 2 + 0.22
+      const hz = v.spec.size.z / 2 + 0.2
+      if (Math.abs(side) < hx && Math.abs(f) < hz) {
+        const mine = v === player.vehicle
+        F.set(s, 0.32, c).multiplyScalar(Math.min(900, sp * 62))
+        n.speed = 0
+        const harm = Math.max(0, (sp - 3.5) * 6.5)
+        if (n.person.isChild) {
+          // Children always leap aside.
+          n.pos.x += (side > 0 ? -c : c) * 0.4
+          n.pos.z += (side > 0 ? s : -s) * 0.4
+          this.panic(n, v.position)
+        } else {
+          n.hurt(harm, mine ? 'player' : 'other', F)
+          n.fall(F)
+          this.g.sound.play('bodyFall', { at: n.pos })
+          if (mine) {
+            this.g.camera.jolt(0.2)
+            this.g.police.crime(
+              n.team === 'police' ? 'hitCop' : n.alive ? 'runOver' : 'murder',
+              n.pos
+            )
+          }
+        }
+        return
+      }
+      if (f > 0 && f < 3 + sp * 0.75 && Math.abs(side) < hx + 0.5 && n.mood === 'calm' && sp > 4) {
+        // Hop to the near side.
+        const k = side > 0 ? 1 : -1
+        n.heading = Math.atan2(-c * k, s * k)
+        n.speed = 4.2
+        if (Math.random() < 0.02) this.g.sound.play('gasp', { at: n.pos, gain: 0.5 })
+      }
+    }
+  }
+
+  update(dt: number) {
+    const { player, time, view } = this.g
+    FRUSTUM.setFromProjectionMatrix(
+      PV.multiplyMatrices(view.camera.projectionMatrix, view.camera.matrixWorldInverse),
+      THREE.WebGLCoordinateSystem,
+      view.camera.reversedDepth
+    )
+    for (let i = this.all.length - 1; i >= 0; i--) {
+      const n = this.all[i]
+      if (n.gone) {
+        this.forget(n)
+        continue
+      }
+      const d = n.pos.distanceTo(player.pos)
+      if (
+        !n.keep &&
+        (d > 115 ||
+          (d > 70 && !this.inView(n.pos)) ||
+          (!n.alive && n.since > 25 && (d > 30 || !this.inView(n.pos))))
+      ) {
+        this.drop(n)
+        continue
+      }
+      if (n.downFor === 0 && n.alive) {
+        this.road(n)
+        const k = this.walks.get(n)
+        if (n.mood === 'calm') {
+          if (k) this.walk(n, k, dt)
+          else n.halt(dt)
+          if (d < 3.2 && player.speed < 0.4 && !k)
+            n.person.lookAt(P.copy(player.pos).setY(player.pos.y + 1.6))
+          else n.person.lookAt(null)
+        } else if (n.mood === 'flee') this.flee(n, dt)
+        else if (n.mood === 'cower') {
+          n.halt(dt)
+          if (n.since > 9) {
+            n.person.stop('cower')
+            n.setMood('flee')
+          }
+        } else if (n.mood === 'hunt' && n.team === 'civilian') this.brawl(n, dt)
+      }
+      n.update(dt)
+    }
+    if (!this.enabled) return
+    if (time > this.spawnAt && this.all.length < this.target * this.density()) {
+      this.spawnAt = time + 0.15
+      this.spawn()
+    }
+    if (time > this.stallAt) {
+      this.stallAt = time + 1
+      this.stalls()
+    }
+  }
+
+  private flee(n: Npc, dt: number) {
+    const from = this.fled.get(n) ?? this.g.player.pos
+    const dx = n.pos.x - from.x
+    const dz = n.pos.z - from.z
+    const l = Math.hypot(dx, dz) || 1
+    const bend = Math.sin(n.person.seed * 91) * 0.7
+    const a = Math.atan2(dx / l, dz / l) + bend
+    n.moveTo(
+      n.pos.x + Math.sin(a) * 8,
+      n.pos.z + Math.cos(a) * 8,
+      4.9 + (n.person.seed % 1) * 0.9,
+      dt
+    )
+    if (n.since > 11 && l > 40) {
+      n.mood = 'calm'
+      this.fled.delete(n)
+      const hit = this.g.world.nearestRoad(
+        n.pos.x,
+        n.pos.z,
+        40,
+        e => this.g.world.edgeClass[e] <= ROAD.foot && !this.g.world.deck[e]
+      )
+      if (hit)
+        this.walks.set(n, {
+          edge: hit.edge,
+          node: this.g.world.edgeB[hit.edge],
+          s: hit.s,
+          side: 1,
+          pace: 1.3
+        })
+    }
+  }
+
+  /** An angry local who fights with bare hands. */
+  brawl(n: Npc, dt: number, damage = 7) {
+    const p = this.g.player
+    const d = n.pos.distanceTo(p.pos)
+    if (p.inVehicle || d > 28 || n.since > 22) {
+      if (n.team === 'civilian') n.setMood('flee')
+      return
+    }
+    if (d > 1.35) n.moveTo(p.pos.x, p.pos.z, d > 4 ? 4.6 : 2.4, dt)
+    else {
+      n.halt(dt)
+      n.face(p.pos.x, p.pos.z, dt)
+      this.swing(n, damage)
+    }
+  }
+
+  private readonly swings = new WeakMap<Npc, number>()
+
+  /** One melee attack when ready. */
+  swing(
+    n: Npc,
+    damage: number,
+    action: 'punchL' | 'punchR' | 'kick' | 'swing' = Math.random() < 0.5 ? 'punchL' : 'punchR'
+  ) {
+    const { time, player, sound } = this.g
+    if (time < (this.swings.get(n) ?? 0)) return
+    this.swings.set(n, time + 0.85 + Math.random() * 0.7)
+    n.person.play(action)
+    sound.play('whoosh', { at: n.pos })
+    this.g.later(0.22, () => {
+      if (!n.alive || n.downFor || n.pos.distanceTo(player.pos) > 1.95 || player.inVehicle) return
+      player.hurt(damage, n.pos)
+      sound.play(action === 'swing' ? 'lathi' : 'punch', { at: player.pos })
+      this.g.camera.jolt(0.22)
+    })
+  }
+
+  private density() {
+    const h = this.g.view.sky.hour
+    const { x, z } = this.g.player.pos
+    const cv = this.g.world.coverAt(x, z)
+    const busy =
+      cv === COVER.urban
+        ? 1
+        : cv === COVER.suburb || cv === COVER.paved
+          ? 0.7
+          : cv === COVER.park
+            ? 0.8
+            : 0.25
+    return busy * (h < 5.5 || h > 23.5 ? 0.18 : h < 7 || h > 22 ? 0.5 : 1)
+  }
+
+  private forget(n: Npc) {
+    const i = this.all.indexOf(n)
+    if (i >= 0) this.all.splice(i, 1)
+    this.walks.delete(n)
+    this.fled.delete(n)
+  }
+
+  drop(n: Npc) {
+    n.remove()
+    this.forget(n)
+  }
+
+  clear(everyone = false) {
+    for (const n of [...this.all]) if (everyone || !n.keep) this.drop(n)
+    this.posts.clear()
+  }
+}

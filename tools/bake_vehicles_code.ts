@@ -112,27 +112,34 @@ export function buildAutoHood(b: Build) {
       8
     )
   }
-  // Back curtain with a clear plastic window.
-  const at = (x: number, y: number): V3 => [
-    x,
-    y,
-    -1.2 - 0.075 * (1 - (y - 0.75) / 0.9) + Math.abs(x) * 0.03
-  ]
-  const xs = [-0.6, -0.33, 0, 0.33, 0.6]
-  const ys = [0.75, 1.13, 1.4, 1.62]
-  for (let i = 0; i < 4; i++)
+  // Back curtain with a clear plastic window, cut to the arch of the roof.
+  const edge = section(-1.18, 0.27)
+  const crown = (x: number) => {
+    let y = edge[0][1]
+    for (let i = 0; i + 1 < edge.length; i++) {
+      const [p, q] = [edge[i], edge[i + 1]]
+      if ((p[0] - x) * (q[0] - x) <= 0 && Math.abs(p[0] - q[0]) > 1e-6)
+        y = Math.max(y, p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0]))
+    }
+    return y
+  }
+  const at = (x: number, y: number): V3 => [x, y, -1.182 - 0.07 * (1 - (y - 0.75) / 0.8)]
+  const xs = [-0.61, -0.5, -0.33, 0, 0.33, 0.5, 0.61]
+  const ys = [0.75, 1.13, 1.36, 9]
+  for (let i = 0; i < 6; i++)
     for (let j = 0; j < 3; j++) {
-      const win = (i === 1 || i === 2) && j === 1
+      const win = (i === 2 || i === 3) && j === 1
+      const p = (k: number, m: number) => at(xs[k], Math.min(ys[m], crown(xs[k])))
       b.quad(
-        at(xs[i + 1], ys[j]),
-        at(xs[i], ys[j]),
-        at(xs[i], ys[j + 1]),
-        at(xs[i + 1], ys[j + 1]),
+        p(i + 1, j),
+        p(i, j),
+        p(i, j + 1),
+        p(i + 1, j + 1),
         win ? tinted(LOOK.glass, '#59605f', { rough: 0.25 }) : canvas
       )
     }
   b.tube(
-    [at(-0.33, 1.13), at(0.33, 1.13), at(0.33, 1.4), at(-0.33, 1.4), at(-0.33, 1.13)],
+    [at(-0.33, 1.13), at(0.33, 1.13), at(0.33, 1.36), at(-0.33, 1.36), at(-0.33, 1.13)],
     0.008,
     trim,
     5
@@ -459,26 +466,20 @@ export function buildTrolley(b: Build) {
       true
     )
   // Fodder heaped in the back.
-  const n = 9
-  const heap: V3[][] = []
-  for (let i = 0; i <= n; i++) {
-    const row: V3[] = []
-    for (let j = 0; j <= 7; j++) {
-      const u = i / n
-      const v = j / 7
-      const h =
-        Math.sin(u * Math.PI) ** 0.5 *
-        Math.sin(v * Math.PI) ** 0.6 *
-        (0.42 + 0.1 * Math.sin(i * 2.3 + j * 1.7))
-      row.push([-x + 0.05 + v * (x * 2 - 0.1), y0 + 0.25 + h, zb + 0.05 + u * (zf - zb - 0.1)])
-    }
-    heap.push(row)
-  }
-  b.sheet(
-    heap,
-    (i, j) =>
-      tinted(LOOK.canvas, (i * 3 + j * 5) % 4 ? '#8a8a3f' : '#6f7a35', { ...T, rough: 0.95 }),
-    true
+  const [n, m] = [18, 12]
+  const heap = Array.from({ length: n + 1 }, (_, i) =>
+    Array.from({ length: m + 1 }, (_, j): V3 => {
+      const [u, v] = [i / n, j / m]
+      const lump = 0.05 * Math.sin(i * 1.9 + j * 1.3) + 0.035 * Math.sin(i * 3.7 - j * 2.9)
+      const h = Math.sin(u * Math.PI) ** 0.45 * Math.sin(v * Math.PI) ** 0.55 * (0.46 + lump * 1.6)
+      return [-x + 0.04 + v * (x * 2 - 0.08), y0 + 0.22 + h, zb + 0.05 + u * (zf - zb - 0.1)]
+    })
+  )
+  b.sheet(heap, (i, j) =>
+    tinted(LOOK.canvas, ['#7d7f3a', '#868442', '#74783a'][(i * 7 + j * 3) % 3], {
+      ...T,
+      rough: 0.95
+    })
   )
 }
 

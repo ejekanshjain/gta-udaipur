@@ -34,6 +34,9 @@ const SOURCES: Record<string, { uid: string; path: string; sha256: string }> = a
   path.join(root, 'assets-src/vehicles/models.json')
 ).json()
 
+/** A triangle's look, the source material it came from, and its connected piece. -1 means built in code. */
+type Tagged = Look & { image: number; piece?: number }
+
 interface Texture {
   key: string
   /** Files in the cache. Empty strings mean none. */
@@ -119,7 +122,7 @@ const inside = (b: Box, w: Pick['box']) =>
     (w[5] ?? 99) >= b[5])
 
 /** Reads one palette colour per triangle, then forgets the texture. */
-async function flatten(m: Model, s: Soup, corner: number[], looks: (Look & { image: number })[]) {
+async function flatten(m: Model, s: Soup, corner: number[], looks: Tagged[]) {
   const im = s.images[s.materials.find(q => q.image >= 0)!.image]
   const file = path.join(cache, `${m.source}_palette`)
   await Bun.write(file, im.bytes)
@@ -159,7 +162,7 @@ async function flatten(m: Model, s: Soup, corner: number[], looks: (Look & { ima
 }
 
 /** Cuts a rectangle out of the body's own surface and lifts it off a little, so a sign follows the curve. */
-function project(d: Decal, corner: number[], looks: (Look & { image: number })[]) {
+function project(d: Decal, corner: number[], looks: Tagged[]) {
   const [axis, sign, a] = {
     left: [0, 1, 2],
     right: [0, -1, 2],
@@ -184,8 +187,8 @@ function project(d: Decal, corner: number[], looks: (Look & { image: number })[]
     for (const [ax, lim, dir] of [
       [a, Math.min(l, r), 1],
       [a, Math.max(l, r), -1],
-      [b, lo, 1],
-      [b, hi, -1]
+      [b, Math.min(lo, hi), 1],
+      [b, Math.max(lo, hi), -1]
     ] as const) {
       const out: number[][] = []
       p.forEach((q, i) => {
@@ -223,7 +226,7 @@ async function bake(name: string, list = false): Promise<Baked> {
   const t0 = performance.now()
   // Triangles: corners (8 floats each) plus a look and a source picture.
   let corner: number[] = []
-  const looks: (Look & { image: number })[] = []
+  const looks: Tagged[] = []
   let s: Soup | null = null
   if (m.source) {
     s = await source(m.source)
@@ -255,7 +258,7 @@ async function bake(name: string, list = false): Promise<Baked> {
     for (let t = 0; t < n; t++) {
       if (!keep[t]) continue
       const sm = s.materials[s.mat[t]]
-      const look: Look & { image: number } = {
+      const look: Tagged = {
         color: [sm.color[0], sm.color[1], sm.color[2]],
         rough: sm.rough,
         metal: sm.metal,
@@ -263,7 +266,8 @@ async function bake(name: string, list = false): Promise<Baked> {
         part: 'body',
         glass: sm.blend && sm.color[3] < 0.95,
         tex: '',
-        image: s.mat[t]
+        image: s.mat[t],
+        piece: p.id[t]
       }
       const o = t * 24
       tb.splice(0, 6, ...emptyBox())
@@ -297,7 +301,17 @@ async function bake(name: string, list = false): Promise<Baked> {
           )
         )
           continue
+        if (r.uv) {
+          const [u, v] = [6, 7].map(a => {
+            const e = (src.corner[o + a] + src.corner[o + 8 + a] + src.corner[o + 16 + a]) / 3
+            return e - Math.floor(e)
+          })
+          if (u < r.uv[0] || u > r.uv[2] || v < r.uv[1] || v > r.uv[3]) continue
+        }
         if (r.drop !== undefined) drop = r.drop
+        for (let k = o; k < o + 24; k += 8)
+          for (let a = 0; a < 3; a++)
+            src.corner[k + a] += (r.move?.[a] ?? 0) + src.corner[k + 3 + a] * (r.inflate ?? 0)
         if (r.look) {
           Object.assign(look, r.look)
           if (r.look.color) look.image = -1
@@ -384,7 +398,7 @@ async function bake(name: string, list = false): Promise<Baked> {
   const textures: Texture[] = []
   const used = new Map<string, number>()
   const span = new Map<string, [number, number]>()
-  const keyOf = (l: Look & { image: number }) => {
+  const keyOf = (l: Tagged) => {
     if (l.tex) return l.tex
     if (l.image < 0 || !s) return ''
     const q = s.materials[l.image]
@@ -458,6 +472,9 @@ async function bake(name: string, list = false): Promise<Baked> {
   }
 
   // Drops triangles nobody can see, first through clear glass, then again for far levels with solid windows.
+  // Snapping to a fine grid makes neighbours share exact edges, so simplifying can't open cracks between them.
+  for (let i = 0; i < corner.length; i += 8)
+    for (let a = 0; a < 3; a++) corner[i + a] = Math.round(corner[i + a] * 4000) / 4000
   const all = Float32Array.from(corner)
   const tris = (pick: (t: number) => boolean) => {
     const out: number[] = []
@@ -475,6 +492,47 @@ async function bake(name: string, list = false): Promise<Baked> {
     const r = Math.sqrt(1 - y * y)
     const a = i * 2.399963
     dirs.push([Math.cos(a) * r + 1e-7, y + 1e-7, Math.sin(a) * r + 1e-7])
+  }
+  // Some source panels face inwards. A piece whose back sees far more sky than its front gets turned over.
+  const faces = new Map<number, number[]>()
+  looks.forEach((l, t) => {
+    if (l.piece === undefined || l.glass) return
+    const list = faces.get(l.piece) ?? []
+    list.push(t)
+    faces.set(l.piece, list)
+  })
+  for (const list of faces.values()) {
+    let [front, back] = [0, 0]
+    const skip = Math.max(1, Math.floor(list.length / 60))
+    for (let i = 0; i < list.length; i += skip) {
+      const o = list[i] * 24
+      const at = [0, 1, 2].map(a => (all[o + a] + all[o + 8 + a] + all[o + 16 + a]) / 3)
+      const nn = [3, 4, 5].map(a => all[o + a] + all[o + 8 + a] + all[o + 16 + a])
+      for (let r = i % 3; r < 64; r += 3) {
+        const d = dirs[r]
+        if (
+          open.blocked(
+            at[0] + d[0] * 0.003,
+            at[1] + d[1] * 0.003,
+            at[2] + d[2] * 0.003,
+            d[0],
+            d[1],
+            d[2],
+            60
+          )
+        )
+          continue
+        if (d[0] * nn[0] + d[1] * nn[1] + d[2] * nn[2] > 0) front++
+        else back++
+      }
+    }
+    if (back < 12 || back < front * 2) continue
+    for (const t of list) {
+      const o = t * 24
+      for (let k = 0; k < 3; k++) for (let a = 3; a < 6; a++) all[o + k * 8 + a] *= -1
+      for (let e = 0; e < 8; e++)
+        [all[o + 8 + e], all[o + 16 + e]] = [all[o + 16 + e], all[o + 8 + e]]
+    }
   }
   const seen = (tree: RayTree, t: number, rays: number) => {
     const o = t * 24
@@ -629,59 +687,124 @@ async function bake(name: string, list = false): Promise<Baked> {
     return Uint32Array.from(out)
   }
 
-  /** Occlusion, vertex order, and glass last. */
-  const finish = (v: Float32Array, index: Uint32Array, tree: RayTree) => {
+  const reach = m.reach ?? 1.4
+  const shade = (v: ArrayLike<number>, o: number, tree: RayTree) => {
+    const [nx, ny, nz] = [v[o + 3], v[o + 4], v[o + 5]]
+    let hit = 0
+    let sum = 0
+    for (const d of dirs) {
+      const c = d[0] * nx + d[1] * ny + d[2] * nz
+      if (c <= 0.05) continue
+      sum += c
+      if (
+        tree.blocked(
+          v[o] + nx * 0.012,
+          v[o + 1] + ny * 0.012,
+          v[o + 2] + nz * 0.012,
+          d[0],
+          d[1],
+          d[2],
+          reach
+        )
+      )
+        hit += c
+    }
+    return sum ? 1 - hit / sum : 1
+  }
+
+  /** Bakes occlusion, then splits long edges where it changes, so big panels don't smear shadow across themselves. */
+  const finish = (source: Float32Array, index: Uint32Array, tree: RayTree, rounds: number) => {
+    const v = Array.from(source)
+    let idx = Array.from(index)
+    const used = new Set(idx)
+    for (const i of used) v[i * W + 11] = shade(v, i * W, tree)
+    const where = (i: number) =>
+      `${Math.round(v[i * W] * 4000)},${Math.round(v[i * W + 1] * 4000)},${Math.round(v[i * W + 2] * 4000)}`
+    for (let round = 0; round < rounds; round++) {
+      const place = new Map<number, string>()
+      const spot = (i: number) => {
+        let k = place.get(i)
+        if (!k) place.set(i, (k = where(i)))
+        return k
+      }
+      const key = (a: number, b: number) => {
+        const [p, q] = [spot(a), spot(b)]
+        return p < q ? `${p}|${q}` : `${q}|${p}`
+      }
+      // Both sides of an edge must agree, so the choice is made per place, not per triangle.
+      const split = new Set<string>()
+      for (let i = 0; i < idx.length; i += 3)
+        for (let k = 0; k < 3; k++) {
+          const [a, b] = [idx[i + k], idx[i + ((k + 1) % 3)]]
+          const long = Math.hypot(
+            v[a * W] - v[b * W],
+            v[a * W + 1] - v[b * W + 1],
+            v[a * W + 2] - v[b * W + 2]
+          )
+          if (long > 0.3 * (m.reach ? 1.3 : 1) && Math.abs(v[a * W + 11] - v[b * W + 11]) > 0.14)
+            split.add(key(a, b))
+        }
+      if (!split.size) break
+      const middle = new Map<string, number>()
+      const half = (a: number, b: number) => {
+        if (!split.has(key(a, b))) return -1
+        const id = a < b ? `${a},${b}` : `${b},${a}`
+        let at = middle.get(id)
+        if (at === undefined) {
+          at = v.length / W
+          middle.set(id, at)
+          for (let e = 0; e < W; e++)
+            v.push(e < 8 ? (v[a * W + e] + v[b * W + e]) / 2 : v[a * W + e])
+          const l = Math.hypot(v[at * W + 3], v[at * W + 4], v[at * W + 5]) || 1
+          for (let e = 3; e < 6; e++) v[at * W + e] /= l
+          v[at * W + 11] = shade(v, at * W, tree)
+        }
+        return at
+      }
+      const next: number[] = []
+      for (let i = 0; i < idx.length; i += 3) {
+        const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]]
+        const [x, y, z] = [half(a, b), half(b, c), half(c, a)]
+        if (x < 0 && y < 0 && z < 0) next.push(a, b, c)
+        else if (x >= 0 && y >= 0 && z >= 0) next.push(a, x, z, x, b, y, z, y, c, x, y, z)
+        else {
+          // Fan out from a split corner so every new edge stays inside the triangle.
+          const ring = [a, x, b, y, c, z].filter(q => q >= 0)
+          const start = ring.findIndex(q => q === x || q === y || q === z)
+          for (let k = 1; k + 1 < ring.length; k++)
+            next.push(
+              ring[start],
+              ring[(start + k) % ring.length],
+              ring[(start + k + 1) % ring.length]
+            )
+        }
+      }
+      idx = next
+    }
     const solid: number[] = []
     const clear: number[] = []
-    for (let i = 0; i < index.length; i += 3) {
-      const l = v[index[i] * W + 16] ? clear : solid
-      l.push(index[i], index[i + 1], index[i + 2])
-    }
-    const idx = Uint32Array.from([...solid, ...clear])
-    const [remap, unique] = MeshoptEncoder.reorderMesh(idx, true, true)
-    // reorderMesh sorts triangles for the cache, so split glass out again afterwards.
+    for (let i = 0; i < idx.length; i += 3)
+      (v[idx[i] * W + 16] ? clear : solid).push(idx[i], idx[i + 1], idx[i + 2])
+    const order = Uint32Array.from([...solid, ...clear])
+    const [remap, unique] = MeshoptEncoder.reorderMesh(order, true, true)
     const out = new Float32Array(unique * W)
     for (let i = 0; i < remap.length; i++)
-      if (remap[i] !== 0xffffffff) out.set(v.subarray(i * W, i * W + W), remap[i] * W)
-    const sorted: number[] = []
+      if (remap[i] !== 0xffffffff) for (let e = 0; e < W; e++) out[remap[i] * W + e] = v[i * W + e]
+    // reorderMesh sorts triangles for the cache, so glass has to be split out again.
+    const first: number[] = []
     const last: number[] = []
-    for (let i = 0; i < idx.length; i += 3)
-      (out[idx[i] * W + 16] ? last : sorted).push(idx[i], idx[i + 1], idx[i + 2])
-    const reach = m.reach ?? 1.4
-    for (let i = 0; i < unique; i++) {
-      const o = i * W
-      const [nx, ny, nz] = [out[o + 3], out[o + 4], out[o + 5]]
-      let hit = 0
-      let sum = 0
-      for (const d of dirs) {
-        const c = d[0] * nx + d[1] * ny + d[2] * nz
-        if (c <= 0.05) continue
-        sum += c
-        if (
-          tree.blocked(
-            out[o] + nx * 0.012,
-            out[o + 1] + ny * 0.012,
-            out[o + 2] + nz * 0.012,
-            d[0],
-            d[1],
-            d[2],
-            reach
-          )
-        )
-          hit += c
-      }
-      out[o + 11] = sum ? 1 - hit / sum : 1
-    }
-    return { vertex: out, index: Uint32Array.from([...sorted, ...last]), solid: sorted.length }
+    for (let i = 0; i < order.length; i += 3)
+      (out[order[i] * W + 16] ? last : first).push(order[i], order[i + 1], order[i + 2])
+    return { vertex: out, index: Uint32Array.from([...first, ...last]), solid: first.length }
   }
 
   const near = weld(lod0, false)
   const far = weld(lod1, true)
   const budget = m.tris
   const lods = [
-    finish(near.v, cut(near, budget[0], 0), open),
-    finish(far.v, cut(far, budget[1], 1), shut),
-    finish(far.v, cut(far, budget[2], 2), shut)
+    finish(near.v, cut(near, budget[0], 0), open, 3),
+    finish(far.v, cut(far, budget[1], 1), shut, 1),
+    finish(far.v, cut(far, budget[2], 2), shut, 0)
   ]
   const box = emptyBox()
   for (const b of partBox.values()) {

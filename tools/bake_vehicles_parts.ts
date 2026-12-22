@@ -247,6 +247,57 @@ export class Build {
     this.quad(q(1, -1), q(-1, -1), q(-1, 1), q(1, 1), back)
   }
 
+  /** A round lens or cap facing forwards (1) or backwards (-1), domed by bulge metres. */
+  disc(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    face: 1 | -1,
+    l: Look,
+    bulge = 0.01,
+    sides = 18
+  ) {
+    const rings = [1, 0.8, 0.45]
+    const at = (k: number, i: number): { p: V3; n: V3 } => {
+      const a = (i / sides) * Math.PI * 2
+      const [c, s] = [Math.cos(a), Math.sin(a)]
+      const lean = Math.min(0.8, (bulge / r) * 2) * k
+      return {
+        p: [x + c * r * k, y + s * r * k, z + face * bulge * (1 - k * k)],
+        n: norm([c * lean, s * lean, face])
+      }
+    }
+    for (let i = 0; i < sides; i++) {
+      for (let k = 0; k + 1 < rings.length; k++) {
+        const [a, b, c, d] = [
+          at(rings[k], i),
+          at(rings[k], i + 1),
+          at(rings[k + 1], i + 1),
+          at(rings[k + 1], i)
+        ]
+        this.quad(a.p, b.p, c.p, d.p, l, [a.n, b.n, c.n, d.n])
+      }
+      const [a, b] = [at(rings[2], i), at(rings[2], i + 1)]
+      this.tri(a.p, b.p, [x, y, z + face * bulge], l, [a.n, b.n, [0, 0, face]])
+    }
+  }
+
+  /** The fleet's made-up maker's mark: a ring with a sun inside. */
+  badge(x: number, y: number, z: number, r: number, face: 1 | -1) {
+    this.disc(x, y, z, r, face, LOOK.chrome, 0.006)
+    this.disc(
+      x,
+      y,
+      z + face * 0.004,
+      r * 0.78,
+      face,
+      tinted(LOOK.white, '#7d1b2b', { rough: 0.3 }),
+      0.004
+    )
+    this.disc(x, y, z + face * 0.008, r * 0.4, face, LOOK.chrome, 0.004)
+  }
+
   /** A flat picture. Corners run counter-clockwise from the bottom left. */
   decal(tex: string, a: V3, b: V3, c: V3, d: V3, more: Partial<Look> = {}) {
     this.quad(a, b, c, d, { ...LOOK.white, color: [1, 1, 1], tex, ...more })

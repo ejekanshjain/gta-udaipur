@@ -76,7 +76,8 @@ export class Output {
     // Contact shadow: how much of the space above each point is blocked by nearby surfaces.
     this.ao = pass(
       `varying vec2 vUv; uniform vec2 px; ${depthRead}
-      vec3 at(vec2 uv) { float z = dist(uv); return vec3((uv * 2.0 - 1.0) * proj.xy * z, z); }
+      uniform vec2 full;
+      vec3 at(vec2 uv) { uv = (floor(uv * full) + 0.5) / full; float z = dist(uv); return vec3((uv * 2.0 - 1.0) * proj.xy * z, z); }
       void main() {
         vec3 p = at(vUv);
         if (p.z > 180.0) { gl_FragColor = vec4(1.0); return; }
@@ -103,7 +104,8 @@ export class Output {
         d: { value: null },
         px: { value: new THREE.Vector2() },
         proj: { value: new THREE.Vector4() },
-        nf: { value: new THREE.Vector2() }
+        nf: { value: new THREE.Vector2() },
+        full: { value: new THREE.Vector2() }
       }
     )
     this.aoBlur = pass(
@@ -255,6 +257,7 @@ export class Output {
         m.uniforms.nf.value.set(camera.near, camera.far)
       }
       this.ao.uniforms.px.value.set(1 / this.w, 1 / this.h)
+      this.ao.uniforms.full.value.set(this.w, this.h)
       this.draw(this.ao, this.aoA)
       for (const [from, to, x, y] of [
         [this.aoA, this.aoB, 1, 0],

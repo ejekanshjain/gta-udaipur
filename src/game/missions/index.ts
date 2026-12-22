@@ -1,0 +1,433 @@
+import type * as THREE from 'three'
+import { clearSky } from '../clock'
+import type { Game } from '../game'
+import { type Blip, type Contact, type Message, store } from '../store'
+import { fares } from './fares'
+import { type MissionDef, MissionEnd, Script } from './script'
+import { STORY } from './story'
+
+/** Viewpoints that pay out when you photograph them. */
+const SPOTS: [id: string, name: string, x: number, z: number][] = [
+  ['gangaur', 'Gangaur Ghat', -150, -400],
+  ['ambrai', 'Ambrai Ghat', -361, -147],
+  ['palace', 'Manek Chowk, City Palace', 20, -60],
+  ['jagmandir', 'Jag Mandir Landing', -455, 930],
+  ['monsoon', 'Sajjangarh Monsoon Palace', -4440, -1830],
+  ['dudhtalai', 'Dudh Talai', 95, 850],
+  ['karni', 'Karni Mata Hilltop', 575, 1125],
+  ['fateh', 'Fateh Sagar Pal', -560, -2350],
+  ['saheli', 'Saheliyon Ki Bari', 200, -2930],
+  ['clock', 'Ghanta Ghar', 220, -590],
+  ['sukhadia', 'Sukhadia Circle', 808, -2690],
+  ['station', 'Udaipur City Station', 1590, 985]
+]
+
+const CONTACTS: Contact[] = [
+  { id: 'kaka', name: 'Kaka Bhanwar', role: 'Knows every ghat and every secret' },
+  { id: 'meera', name: 'Meera', role: 'Restores paintings, plans trouble' },
+  { id: 'pappu', name: 'Pappu Mechanic', role: 'Brings you an auto for ₹150' },
+  { id: 'doctor', name: 'Dr. Lalita', role: 'Patches you up for ₹200' }
+]
+
+const SHOPS: { id: string; name: string; kind: Blip['kind']; x: number; z: number }[] = [
+  { id: 'arms', name: 'Bheru Hardware', kind: 'shop', x: 455, z: -1040 },
+  { id: 'clinic', name: 'City Clinic', kind: 'hospital', x: 905, z: -1300 },
+  { id: 'garage', name: 'Pappu Garage', kind: 'garage', x: 1380, z: -180 }
+]
+
+const reach = (a: THREE.Vector3, x: number, z: number) => Math.hypot(a.x - x, a.z - z)
+
+/** The story, side work, shops, and photo spots: what is open, what is running, and what is done. */
+export class Missions {
+  readonly done = new Set<string>()
+  readonly photos = new Set<string>()
+  active: { def: MissionDef; script: Script } | null = null
+  private last: MissionDef | null = null
+  private readonly lights = new Map<string, () => void>()
+  private messageId = 0
+  private busy = false
+
+  constructor(private readonly g: Game) {
+    store.set({ contacts: CONTACTS })
+  }
+
+  get total() {
+    return STORY.length
+  }
+
+  get spots() {
+    return SPOTS.length
+  }
+
+  restore(done: string[], photos: string[]) {
+    this.done.clear()
+    this.photos.clear()
+    for (const d of done) if (STORY.some(m => m.id === d)) this.done.add(d)
+    for (const p of photos) if (SPOTS.some(s => s[0] === p)) this.photos.add(p)
+    this.publish()
+  }
+
+  private open(m: MissionDef) {
+    return !this.done.has(m.id) && m.after.every(a => this.done.has(a))
+  }
+
+  /** Sends the mission list to the menus. */
+  publish() {
+    store.set({
+      missions: STORY.map(m => ({
+        id: m.id,
+        title: m.title,
+        giver: m.giver,
+        brief: m.brief,
+        hero: m.hero,
+        reward: m.reward,
+        x: m.x,
+        z: m.z,
+        status:
+          this.active?.def === m
+            ? ('active' as const)
+            : this.done.has(m.id)
+              ? ('done' as const)
+              : this.open(m)
+                ? ('open' as const)
+                : ('locked' as const)
+      }))
+    })
+  }
+
+  /** Lights the start markers of open missions. */
+  refresh() {
+    this.publish()
+    for (const m of STORY) {
+      const on = this.open(m) && !this.active
+      const off = this.lights.get(m.id)
+      if (on && !off)
+        this.lights.set(
+          m.id,
+          this.g.markers.beacon(m.x, m.z, 2.2, m.hero === 'meera' ? '#ff5fa2' : '#ffb02e')
+        )
+      else if (!on && off) {
+        off()
+        this.lights.delete(m.id)
+      }
+    }
+  }
+
+  private here() {
+    const p = this.g.player
+    if (p.inVehicle || this.active) return null
+    return STORY.find(m => this.open(m) && reach(p.pos, m.x, m.z) < 2.6) ?? null
+  }
+
+  private shop() {
+    const p = this.g.player
+    return SHOPS.find(s => reach(p.pos, s.x, s.z) < (s.kind === 'garage' ? 9 : 4)) ?? null
+  }
+
+  prompt() {
+    const m = this.here()
+    if (m) return `Press {E} to start ${m.title}`
+    const p = this.g.player
+    const s = this.active ? null : this.shop()
+    if (s?.id === 'garage' && p.inVehicle && p.vehicle && p.vehicle.health < 0.98)
+      return 'Press {E} to repair your vehicle for ₹120'
+    if (s && !p.inVehicle)
+      return s.id === 'arms'
+        ? this.offer()
+        : s.id === 'clinic' && p.health < 99
+          ? 'Press {E} to get treated for ₹100'
+          : ''
+    if (
+      !this.active &&
+      p.inVehicle &&
+      (p.vehicle?.kind === 'auto' || p.vehicle?.kind === 'taxi') &&
+      !this.g.police.stars
+    )
+      return 'Press {E} to look for passengers'
+    return ''
+  }
+
+  /** The next thing the hardware shop will sell you. */
+  private stock() {
+    const a = this.g.combat.ammo
+    if (!a.lathi.owned) return { id: 'lathi' as const, price: 150, rounds: 0, label: 'a lathi' }
+    if (!a.pistol.owned)
+      return { id: 'pistol' as const, price: 1200, rounds: 48, label: 'a country pistol' }
+    if (this.done.size >= 4 && !a.shotgun.owned)
+      return { id: 'shotgun' as const, price: 2800, rounds: 24, label: 'a double shotgun' }
+    if (this.done.size >= 6 && !a.smg.owned)
+      return { id: 'smg' as const, price: 4200, rounds: 120, label: 'a carbine' }
+    const gun =
+      this.g.combat.current === 'fists' || this.g.combat.current === 'lathi'
+        ? 'pistol'
+        : this.g.combat.current
+    return {
+      id: gun,
+      price: 200,
+      rounds: gun === 'smg' ? 90 : gun === 'shotgun' ? 18 : 36,
+      label: 'ammunition'
+    }
+  }
+
+  private offer() {
+    const s = this.stock()
+    return `Press {E} to buy ${s.label} for ₹${s.price}`
+  }
+
+  private buy() {
+    const { g } = this
+    const s = this.shop()
+    if (!s) return false
+    const p = g.player
+    const charge = (n: number) => {
+      if (g.money < n) {
+        g.notify('Not Enough Money', `You need ₹${n}.`, 'bad')
+        return false
+      }
+      g.pay(-n)
+      g.sound.play('cash')
+      return true
+    }
+    if (s.id === 'garage' && p.vehicle && charge(120)) {
+      p.vehicle.health = 1
+      g.notify('Good as New', 'Pappu beat out every dent.', 'good')
+      return true
+    }
+    if (s.id === 'arms' && !p.inVehicle) {
+      const k = this.stock()
+      if (charge(k.price)) {
+        g.combat.give(k.id, k.rounds)
+        g.combat.select(k.id)
+        g.sound.play('pickup')
+      }
+      return true
+    }
+    if (s.id === 'clinic' && !p.inVehicle && p.health < 99 && charge(100)) {
+      p.health = 100
+      g.notify('Treated', 'You are back to full health.', 'good')
+      return true
+    }
+    return false
+  }
+
+  update(dt: number) {
+    const { g } = this
+    this.active?.script.update(dt)
+    if (this.busy) return
+    if (g.input.hit('use') && !g.player.frozen) {
+      const m = this.here()
+      if (m) void this.start(m)
+      else if (!this.active) {
+        if (this.buy()) return
+        const v = g.player.vehicle
+        if (g.player.inVehicle && (v?.kind === 'auto' || v?.kind === 'taxi') && !g.police.stars)
+          void this.start(fares(g, v))
+      }
+    }
+  }
+
+  *blips(): Iterable<Blip> {
+    if (this.active) return
+    for (const m of STORY)
+      if (this.open(m))
+        yield { id: m.id, x: m.x, z: m.z, kind: 'mission', label: m.title, pinned: true }
+    for (const s of SHOPS) yield { id: s.id, x: s.x, z: s.z, kind: s.kind, label: s.name }
+    for (const [id, name, x, z] of SPOTS)
+      if (!this.photos.has(id)) yield { id: `photo-${id}`, x, z, kind: 'photo', label: name }
+  }
+
+  /** Runs one mission from its title to its card. */
+  async start(def: MissionDef) {
+    const { g } = this
+    if (this.busy || this.active) return
+    this.busy = true
+    this.last = def
+    if (def.hero !== g.player.hero) {
+      g.player.switchTo(def.hero)
+      store.set({ hero: def.hero })
+    }
+    if (g.police.stars) g.police.reset()
+    if (def.hour !== undefined) await clearSky(g, def.hour)
+    const script = new Script(g)
+    this.active = { def, script }
+    this.busy = false
+    this.refresh()
+    store.set({ mission: { title: def.title } })
+    g.sound.play('missionStart')
+    g.later(4.5, () => {
+      if (store.state.screen === 'play') store.set({ mission: null })
+    })
+    const before = { ...g.stats }
+    try {
+      await def.run(script)
+      this.finish(def, script, before)
+    } catch (e) {
+      const text = e instanceof MissionEnd ? e.text : 'Something went wrong with this mission.'
+      if (!(e instanceof MissionEnd))
+        console.error(`Mission ${def.id} stopped because of an error.`, e)
+      this.close(script)
+      if (text && store.state.screen === 'play') {
+        g.sound.play('missionFail')
+        g.input.release()
+        g.input.active = false
+        store.set({ screen: 'failed', mission: { title: def.title, result: text } })
+      }
+    }
+  }
+
+  private close(script: Script) {
+    script.end(new MissionEnd(''))
+    script.dispose()
+    this.active = null
+    this.g.player.frozen = false
+    this.g.police.floor = 0
+    this.g.police.enabled = true
+    this.g.traffic.enabled = true
+    this.g.sound.tension(0)
+    this.refresh()
+  }
+
+  private finish(def: MissionDef, script: Script, before: Record<string, number>) {
+    const { g } = this
+    const clock = script.clock
+    this.close(script)
+    const side = !STORY.includes(def)
+    if (!side) this.done.add(def.id)
+    this.refresh()
+    if (side) return
+    g.pay(def.reward)
+    g.sound.play('missionPass')
+    g.input.release()
+    g.input.active = false
+    const m = Math.floor(clock / 60)
+    store.set({
+      screen: 'passed',
+      mission: {
+        title: def.title,
+        reward: def.reward,
+        stats: [
+          ['Time', `${m}:${String(Math.floor(clock % 60)).padStart(2, '0')}`],
+          ['Driven', `${(((g.stats.drove ?? 0) - (before.drove ?? 0)) / 1000).toFixed(1)} km`],
+          ['Health left', `${Math.round(g.player.health)}%`]
+        ]
+      }
+    })
+    g.save()
+    for (const next of STORY)
+      if (next.after.includes(def.id) && this.open(next))
+        this.text(next.giver === 'Meera' ? 'meera' : 'kaka', `${next.title}: ${next.brief}`)
+  }
+
+  /** Delivers a phone message. */
+  text(from: string, text: string) {
+    const m: Message = {
+      id: ++this.messageId,
+      from,
+      text,
+      at: Math.floor(this.g.view.sky.hour * 60),
+      read: false
+    }
+    store.set({ messages: [...store.state.messages.slice(-24), m] })
+    this.g.later(3, () => {
+      this.g.sound.play('phoneRing', { gain: 0.5 })
+      this.g.notify(CONTACTS.find(c => c.id === from)?.name ?? 'Message', text, 'info')
+    })
+  }
+
+  /** Ends the running mission early. text shows on the failed card. */
+  quit(text: string) {
+    const a = this.active
+    if (!a) return
+    // Death and arrest have their own cards, so the mission ends quietly.
+    a.script.end(
+      new MissionEnd(store.state.screen === 'play' && !text ? 'You left the mission.' : '')
+    )
+  }
+
+  async retry() {
+    const m = this.last
+    if (!m) return
+    store.set({ screen: 'play', mission: null })
+    this.g.player.revive(m.x, m.z, this.g.player.heading)
+    await this.g.travel(m.x, m.z, this.g.player.heading)
+    this.g.input.clear()
+    this.g.input.active = true
+    this.g.input.capture()
+    await this.start(m)
+  }
+
+  /** Starts a replay, or sends you to an open mission, from the pause menu. */
+  async startFromMenu(id: string) {
+    const m = STORY.find(q => q.id === id)
+    if (!m || this.active || !(this.done.has(id) || this.open(m))) return
+    this.last = m
+    this.g.police.reset()
+    await this.retry()
+  }
+
+  call(id: string) {
+    const { g } = this
+    const resume = () => store.send({ do: 'resume' })
+    if (id === 'doctor') {
+      resume()
+      if (g.money < 200) g.notify('Dr. Lalita', 'Come back with ₹200.', 'bad')
+      else {
+        g.pay(-200)
+        g.player.health = 100
+        g.notify('Dr. Lalita', 'You feel much better.', 'good')
+      }
+    } else if (id === 'pappu') {
+      resume()
+      const { x, z } = g.player.pos
+      const r = g.world.nearestRoad(x, z, 60, e => g.world.edgeClass[e] <= 5)
+      if (g.money < 150 || !r)
+        g.notify(
+          'Pappu Mechanic',
+          r ? 'It costs ₹150, bhai.' : 'No road there. Walk to a street first.',
+          'bad'
+        )
+      else {
+        g.pay(-150)
+        g.later(2.5, () => {
+          g.traffic.loose.add(
+            g.fleet.spawn('auto', r.x, g.surface(r.x, r.z) + 0.5, r.z, Math.atan2(r.dx, r.dz), {
+              mode: 'rest'
+            })
+          )
+          g.notify('Pappu Mechanic', 'Your auto is on the road beside you.', 'good')
+        })
+      }
+    } else {
+      resume()
+      const next =
+        STORY.find(
+          m => this.open(m) && (id === 'meera' ? m.giver === 'Meera' : m.giver !== 'Meera')
+        ) ?? STORY.find(m => this.open(m))
+      g.notify(
+        id === 'meera' ? 'Meera' : 'Kaka Bhanwar',
+        next
+          ? `Meet me for "${next.title}". I have marked it on your map.`
+          : 'Rest now. You have earned it.',
+        'info'
+      )
+      if (next) store.send({ do: 'waypoint', x: next.x, z: next.z })
+    }
+  }
+
+  /** Checks whether a picture was taken at a photo spot. */
+  photo() {
+    const { g } = this
+    for (const [id, name, x, z] of SPOTS)
+      if (!this.photos.has(id) && reach(g.player.pos, x, z) < 32) {
+        this.photos.add(id)
+        g.pay(150)
+        g.notify(
+          'Photo Spot Found',
+          `${name}. ${this.photos.size} of ${SPOTS.length}. You earned ₹150.`,
+          'good'
+        )
+        g.save()
+        return
+      }
+  }
+}

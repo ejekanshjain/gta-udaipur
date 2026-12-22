@@ -49,10 +49,10 @@ function array(data: Uint8Array<ArrayBuffer>, size: number, srgb: boolean, aniso
   return t
 }
 
-/** Loads the shared texture arrays: colour plus night glow, and surface normal plus roughness. */
+/** Loads the shared texture arrays: colour plus night glow, and surface normal, roughness, and depth. */
 export async function loadAtlas(aniso: number) {
-  const [a, s, g] = await Promise.all(
-    ['albedo', 'surface', 'glow'].map(n => bitmap(`/textures/${n}.webp`))
+  const [a, s, g, d] = await Promise.all(
+    ['albedo', 'surface', 'glow', 'height'].map(n => bitmap(`/textures/${n}.webp`))
   )
   const { count, albedo: AL, surface: NL } = ATLAS
   const color = new Uint8Array(AL * AL * 4 * count)
@@ -69,8 +69,10 @@ export async function loadAtlas(aniso: number) {
       for (let x = 0; x < AL; x++, o += 4) color[o] = glow[(row + Math.floor(x / k)) * 4]
     }
     surface.set(cell(small, s, i, NL), i * NL * NL * 4)
+    const deep = cell(small, d, i, NL)
+    for (let q = 0, o = i * NL * NL * 4 + 3; q < deep.length; q += 4) surface[o + q] = deep[q]
   }
-  for (const b of [a, s, g]) b.close()
+  for (const b of [a, s, g, d]) b.close()
   return {
     color: array(color, AL, true, aniso),
     surface: array(surface, NL, false, Math.min(4, aniso))

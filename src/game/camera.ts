@@ -1,0 +1,146 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import type { Input } from './input'
+import { GROUP, type Physics } from './physics'
+import type { Settings } from './store'
+
+const V = new THREE.Vector3()
+const EYE = new THREE.Vector3()
+const RIGHT = new THREE.Vector3()
+
+export interface CameraTarget {
+  /** Point to orbit, in world space. */
+  x: number
+  y: number
+  z: number
+  /** Heading the camera drifts back behind. Null leaves it where you put it. */
+  heading: number | null
+  distance: number
+  height: number
+  speed: number
+}
+
+/** Third-person camera: orbit, over-the-shoulder aim, chase, and wall avoidance. */
+export class GameCamera {
+  /** Direction the camera looks along, as a heading (0 faces +z). */
+  yaw = Math.PI
+  pitch = -0.12
+  /** 0 to 1 blend into the aiming position. */
+  aim = 0
+  private zoom = 1
+  private readonly at = new THREE.Vector3()
+  private back = 0
+  private idle = 0
+  private shake = 0
+  private reach = 5
+  private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
+
+  constructor(
+    readonly camera: THREE.PerspectiveCamera,
+    private readonly physics: Physics
+  ) {}
+
+  /** Adds a jolt from crashes, blasts, and gunfire. */
+  jolt(v: number) {
+    this.shake = Math.min(1.4, this.shake + v)
+  }
+
+  snap(t: CameraTarget) {
+    this.at.set(t.x, t.y, t.z)
+    if (t.heading !== null) this.yaw = t.heading
+    this.pitch = -0.1
+  }
+
+  get forward() {
+    return V.set(
+      Math.sin(this.yaw) * Math.cos(this.pitch),
+      Math.sin(this.pitch),
+      Math.cos(this.yaw) * Math.cos(this.pitch)
+    )
+  }
+
+  update(
+    dt: number,
+    t: CameraTarget,
+    input: Input,
+    s: Settings,
+    aiming: boolean,
+    ignore: RAPIER.RigidBody | null
+  ) {
+    const k = (0.35 + s.sensitivity * 1.3) * (aiming ? 0.62 : 1)
+    const dx = input.lookX * k
+    const dy = input.lookY * k * (s.invertY ? -1 : 1)
+    this.yaw -= dx
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy, -1.25, 0.85)
+    if (input.wheel) this.zoom = THREE.MathUtils.clamp(this.zoom + input.wheel * 0.12, 0.6, 2.2)
+    this.idle = Math.abs(dx) + Math.abs(dy) > 0.0004 ? 0 : this.idle + dt
+    this.aim += ((aiming ? 1 : 0) - this.aim) * Math.min(1, dt * 11)
+    // Behind a moving vehicle, swing back in line once you stop steering the view.
+    if (t.heading !== null && this.idle > 1.1 && Math.abs(t.speed) > 2.5) {
+      const want = t.speed < -2.5 ? t.heading + Math.PI : t.heading
+      const d = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw))
+      this.yaw += d * Math.min(1, dt * (1.4 + Math.min(3, Math.abs(t.speed) * 0.09)))
+      this.pitch += (-0.13 - this.pitch) * Math.min(1, dt * 1.2)
+    }
+    this.back = input.held('lookBack') ? 1 : 0
+    const follow = 1 - Math.exp(-dt * 16)
+    this.at.x += (t.x - this.at.x) * (t.speed > 4 ? 1 : follow)
+    this.at.z += (t.z - this.at.z) * (t.speed > 4 ? 1 : follow)
+    this.at.y += (t.y - this.at.y) * (1 - Math.exp(-dt * 10))
+
+    const yaw = this.yaw + this.back * Math.PI
+    const cp = Math.cos(this.pitch)
+    const fx = Math.sin(yaw) * cp
+    const fy = Math.sin(this.pitch)
+    const fz = Math.cos(yaw) * cp
+    RIGHT.set(-Math.cos(yaw), 0, Math.sin(yaw))
+    const far =
+      t.distance * this.zoom * (1 - this.aim) +
+      1.75 * this.aim +
+      Math.min(1.6, Math.abs(t.speed) * 0.035)
+    const side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + 0.62 * this.aim
+    const up = t.height + 0.12 * this.aim
+    const ox = this.at.x + RIGHT.x * side
+    const oy = this.at.y + up
+    const oz = this.at.z + RIGHT.z * side
+
+    // Pull in front of walls. The camera returns more slowly than it closes in, which avoids popping.
+    this.ray.origin.x = ox
+    this.ray.origin.y = oy
+    this.ray.origin.z = oz
+    this.ray.dir.x = -fx
+    this.ray.dir.y = -fy
+    this.ray.dir.z = -fz
+    const hit = this.physics.world.castRay(
+      this.ray,
+      far + 0.35,
+      true,
+      undefined,
+      GROUP.rayWorld,
+      undefined,
+      ignore ?? undefined
+    )
+    const room = hit ? Math.max(0.35, hit.timeOfImpact - 0.3) : far
+    this.reach =
+      room < this.reach
+        ? room
+        : this.reach + (Math.min(room, far) - this.reach) * Math.min(1, dt * 5)
+    EYE.set(ox - fx * this.reach, oy - fy * this.reach, oz - fz * this.reach)
+
+    this.shake *= Math.exp(-dt * 7)
+    const c = this.camera
+    if (this.shake > 0.002) {
+      const q = performance.now() * 0.05
+      EYE.x += Math.sin(q * 1.7) * this.shake * 0.12
+      EYE.y += Math.sin(q * 2.3 + 1) * this.shake * 0.12
+      EYE.z += Math.sin(q * 1.9 + 2) * this.shake * 0.12
+    }
+    c.position.copy(EYE)
+    c.lookAt(EYE.x + fx * 10, EYE.y + fy * 10, EYE.z + fz * 10)
+    const fov = 62 - this.aim * 18 + Math.min(16, Math.abs(t.speed) * 0.32)
+    if (Math.abs(fov - c.fov) > 0.05) {
+      c.fov += (fov - c.fov) * Math.min(1, dt * 6)
+      c.updateProjectionMatrix()
+    }
+  }
+}

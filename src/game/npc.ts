@@ -1,0 +1,170 @@
+import * as THREE from 'three'
+import type { LookId, Person } from '../people'
+import type { Game } from './game'
+
+export type Mood = 'calm' | 'flee' | 'cower' | 'hunt' | 'dead' | 'scripted'
+
+const V = new THREE.Vector3()
+
+/** One person in the world who isn't the player: a body with health, simple steering, and a mood. */
+export class Npc {
+  readonly person: Person
+  readonly pos = new THREE.Vector3()
+  heading: number
+  speed = 0
+  health = 60
+  mood: Mood = 'calm'
+  /** Seconds since the mood last changed. */
+  since = 0
+  /** Set while the ragdoll is live. */
+  downFor = 0
+  gone = false
+  /** Marks story characters that crowds and cleanup must leave alone. */
+  keep = false
+  team: 'civilian' | 'police' | 'gang' | 'friend' = 'civilian'
+  armed = false
+  /** Runs when this person is hurt or killed. */
+  onHurt: ((by: 'player' | 'other', dead: boolean) => void) | null = null
+  private wall = 0
+  private wallAt = 0
+
+  constructor(
+    private readonly g: Game,
+    readonly look: LookId,
+    x: number,
+    z: number,
+    heading: number,
+    seed?: number
+  ) {
+    this.person = g.people.create(look, seed)
+    this.pos.set(x, g.surface(x, z), z)
+    this.heading = heading
+    this.sync()
+  }
+
+  get alive() {
+    return this.mood !== 'dead'
+  }
+
+  setMood(m: Mood) {
+    if (this.mood === m || this.mood === 'dead') return
+    this.mood = m
+    this.since = 0
+  }
+
+  /** Walks or runs towards a point, sliding along walls. Returns the distance left. */
+  moveTo(x: number, z: number, speed: number, dt: number) {
+    const dx = x - this.pos.x
+    const dz = z - this.pos.z
+    const d = Math.hypot(dx, dz)
+    if (d < 0.15) {
+      this.speed *= Math.exp(-dt * 10)
+      return d
+    }
+    let want = Math.atan2(dx, dz)
+    // Look a stride ahead every few frames and steer round whatever is there.
+    if (this.g.time > this.wallAt) {
+      this.wallAt = this.g.time + 0.12 + this.person.seed * 0.05
+      const reach = 0.7 + speed * 0.25
+      this.wall = 0
+      if (
+        this.g.solidAt(
+          this.pos.x + Math.sin(want) * reach,
+          this.pos.z + Math.cos(want) * reach,
+          this.pos.y
+        )
+      ) {
+        for (const a of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9])
+          if (
+            !this.g.solidAt(
+              this.pos.x + Math.sin(want + a) * reach,
+              this.pos.z + Math.cos(want + a) * reach,
+              this.pos.y
+            )
+          ) {
+            this.wall = a
+            break
+          }
+      }
+    }
+    want += this.wall
+    this.turn(want, dt, 9)
+    this.speed += (Math.min(speed, d * 3) - this.speed) * Math.min(1, dt * 6)
+    this.advance(dt)
+    return d
+  }
+
+  /** Turns smoothly towards a heading. */
+  turn(want: number, dt: number, rate = 7) {
+    const d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
+    this.heading += d * Math.min(1, dt * rate)
+  }
+
+  face(x: number, z: number, dt: number) {
+    this.turn(Math.atan2(x - this.pos.x, z - this.pos.z), dt)
+  }
+
+  private advance(dt: number) {
+    this.pos.x += Math.sin(this.heading) * this.speed * dt
+    this.pos.z += Math.cos(this.heading) * this.speed * dt
+  }
+
+  halt(dt: number) {
+    this.speed *= Math.exp(-dt * 9)
+    if (this.speed > 0.02) this.advance(dt)
+  }
+
+  /** Applies damage and knocks the person down when it is enough. */
+  hurt(amount: number, by: 'player' | 'other', push?: THREE.Vector3, bone = 'spine') {
+    if (!this.alive || this.person.isChild) return
+    this.health -= amount
+    const dead = this.health <= 0
+    if (dead) {
+      this.mood = 'dead'
+      this.since = 0
+    }
+    if (dead || (push && push.length() > 160)) this.fall(push, bone)
+    else this.person.play('hit', { upper: this.speed > 0.5 })
+    this.onHurt?.(by, dead)
+    this.g.crowd.witness(this, by, dead)
+  }
+
+  /** Drops into a ragdoll. */
+  fall(push?: THREE.Vector3, bone = 'spine') {
+    if (this.downFor > 0 || this.person.isChild) return
+    this.downFor = 0.001
+    V.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(this.speed)
+    this.person.ragdoll(this.g.physics.world, V, push ? { bone, force: push } : undefined)
+  }
+
+  /** Runs shared upkeep after the mood logic has moved the body. */
+  update(dt: number) {
+    this.since += dt
+    if (this.downFor > 0) {
+      this.downFor += dt
+      this.pos.copy(this.person.position)
+      if (this.alive && this.downFor > 3.2) {
+        this.downFor = 0
+        this.pos.y = this.g.surface(this.pos.x, this.pos.z)
+        this.person.recover()
+        this.speed = 0
+      }
+      return
+    }
+    const y = this.g.surface(this.pos.x, this.pos.z)
+    this.pos.y += (y - this.pos.y) * Math.min(1, dt * 14)
+    this.person.locomote(this.speed)
+    this.sync()
+  }
+
+  private sync() {
+    this.person.root.position.copy(this.pos)
+    this.person.root.rotation.y = this.heading
+  }
+
+  remove() {
+    if (this.gone) return
+    this.gone = true
+    this.person.dispose()
+  }
+}

@@ -26,10 +26,16 @@ export interface Pick {
   count?: [number, number]
   /** Largest dimension of the connected piece in metres. */
   size?: number
+  /** Picks triangles whose middle falls in this part of the texture: left, top, right, bottom. */
+  uv?: [number, number, number, number]
 }
 
 export interface Rule extends Pick {
   drop?: boolean
+  /** Pushes the surface outwards, in metres. */
+  inflate?: number
+  /** Shifts the piece, in metres. */
+  move?: [number, number, number]
   /** Moves the pieces to a part. A * becomes L or R by side. */
   part?: string
   code?: Code | 'signal'
@@ -94,6 +100,9 @@ export interface Decal {
   look?: Partial<Look>
 }
 
+/** An open end of a range. */
+const _ = undefined
+
 const turn = (deg: number): [number, number, number] => [
   -Math.sin((deg * Math.PI) / 180),
   0,
@@ -152,6 +161,9 @@ const straighten = (dz: number) => (m: Mesh) => {
   })
   return { corner, looks }
 }
+/** Rules that remove anything textured from these areas of the source picture. */
+const patches = (...list: [number, number, number, number][]): Rule[] =>
+  list.map(uv => ({ uv, drop: true }))
 const orange: Partial<Look> = { color: [0.75, 0.2, 0.01], rough: 0.2, metal: 0 }
 const steering = (b: Build, x: number, y: number, z: number, r: number, tilt: number) => {
   const l: Look = { ...LOOK.plastic, part: 'steer' }
@@ -230,7 +242,7 @@ const smallerWheels = (k: number) => (m: Mesh) => {
     for (let i = t * 24; i < t * 24 + 24; i += 8) {
       if (b) {
         const side = b[0] > 0 ? -0.06 : 0.06
-        m.corner[i] = (m.corner[i] - (b[0] + b[2]) / 2) * k * 0.86 + (b[0] + b[2]) / 2 + side
+        m.corner[i] = (m.corner[i] - (b[0] + b[2]) / 2) * k * 0.74 + (b[0] + b[2]) / 2 + side
         m.corner[i + 1] *= k
         m.corner[i + 2] = (m.corner[i + 2] - (b[1] + b[3]) / 2) * k + (b[1] + b[3]) / 2
       } else m.corner[i + 1] -= drop
@@ -253,13 +265,13 @@ export const MODELS: Record<string, Model> = {
         look: { color: [0.75, 0.2, 0.01], rough: 0.2, metal: 0 },
         code: 'signal'
       },
-      { part: 'fork', box: [, , 0.24, , 0.2, ,] },
-      { part: 'fork', box: [, , 0.85, , 0.13, ,] },
+      { part: 'fork', box: [_, _, 0.24, _, 0.2, _] },
+      { part: 'fork', box: [_, _, 0.85, _, 0.13, _] },
       ...bikeWheels(0.72, -0.7, 0.345, 0.09)
     ],
     build: b => {
       b.plate(0, 0.62, -1.02, 0.2, 0.16, -1, 'plate2', 'body', -0.2)
-      b.plate(0, 0.72, 0.95, 0.24, 0.07, 1, 'plate', 'fork', 0.15)
+      b.plate(0, 0.75, 0.84, 0.24, 0.065, 1, 'plate', 'fork', 0.3)
     },
     tris: [15000, 3200, 420],
     wheelTris: [2600, 500, 60],
@@ -267,11 +279,15 @@ export const MODELS: Record<string, Model> = {
   },
   commuter: {
     source: 'commuter',
+    // It was modelled on its centre stand, so it needs tipping level.
+    forward: [0, 0.0726, 1],
+    up: [0, 1, -0.0726],
     length: 2.0,
     without: /\|ground\|/,
     rules: [
-      { part: 'fork', box: [, , 0.3, , 0.36, ,] },
-      { part: 'fork', box: [, , 0.92, , 0.2, ,] },
+      { match: /Cylinder\.028/, drop: true },
+      { part: 'fork', box: [_, _, 0.3, _, 0.36, _] },
+      { part: 'fork', box: [_, _, 0.92, _, 0.2, _] },
       ...bikeWheels(0.7, -0.55, 0.3, 0.11)
     ],
     build: b => {
@@ -284,6 +300,10 @@ export const MODELS: Record<string, Model> = {
       {
         match: /./,
         ops: [
+          { op: 'fill', rect: [0.45, 0.15, 0.49, 0.2], color: '#3c46a0' },
+          { op: 'fill', rect: [0.215, 0.5, 0.26, 0.56], color: '#3c46a0' },
+          { op: 'fill', rect: [0.22, 0.605, 0.255, 0.67], color: '#17181a' },
+          { op: 'fill', rect: [0.58, 0.57, 0.61, 0.64], color: '#17181a' },
           { op: 'paint', hue: 0.66, tol: 0.08, sat: 0.35 },
           { op: 'hue', hue: 0.33, to: '#1a1a1a', tol: 0.08 }
         ]
@@ -295,6 +315,9 @@ export const MODELS: Record<string, Model> = {
     length: 1.76,
     rules: [
       { match: /Material\.(010|004|012|008|009|011)\|/, drop: true },
+      // Loose straps and buckles from the luggage it used to carry.
+      { box: [0.235, _, _, 0.98, _, -0.05], drop: true },
+      { box: [_, -0.235, _, 0.98, _, -0.05], drop: true },
       { match: /\|Material\.001\|/, look: { ...paint } },
       { match: /\|Material\|/, look: { color: [0.72, 0.72, 0.7], rough: 0.35, metal: 0 } },
       { match: /Material\.002/, look: LOOK.chrome },
@@ -305,14 +328,14 @@ export const MODELS: Record<string, Model> = {
         code: 'signal'
       },
       { match: /Material\.007/, drop: true },
-      { match: /Material\.003/, box: [, , 0.8, , , ,], look: LOOK.lens },
-      { part: 'fork', box: [, , 1.0, , 0.1, ,] },
-      { part: 'fork', box: [-0.17, 0.17, 0.0, 0.66, 0.34, ,] },
+      { match: /Material\.003/, box: [_, _, 0.8, _, _, _], look: LOOK.lens },
+      { part: 'fork', box: [_, _, 1.0, _, 0.1, _] },
+      { part: 'fork', box: [-0.17, 0.17, 0.0, 0.66, 0.34, _] },
       ...bikeWheels(0.67, -0.55, 0.21, 0.12)
     ],
     build: b => {
       b.plate(0, 0.36, -0.86, 0.2, 0.15, -1, 'plate2', 'body', -0.15)
-      b.box(-0.1, 0.72, -0.86, 0.1, 0.74, -0.7, LOOK.steel, 0.01)
+      b.disc(0, 0.985, 0.475, 0.095, 1, { ...LOOK.lens, part: 'fork' }, 0.03)
     },
     tris: [15000, 3000, 420],
     wheelTris: [1900, 360, 60]
@@ -327,8 +350,8 @@ export const MODELS: Record<string, Model> = {
       { match: /\|\.003\|/, count: [20000, 99999], drop: true },
       { match: /\|\.010\|/, code: 'tail', tint: [0.45, 0.015, 0.01] },
       { match: /\|\.012\|/, look: LOOK.lens },
-      { part: 'fork', box: [, , 0.88, , 0.2, ,] },
-      { part: 'fork', box: [-0.13, 0.13, 0.0, 0.66, 0.34, ,] },
+      { part: 'fork', box: [_, _, 0.88, _, 0.2, _] },
+      { part: 'fork', box: [-0.13, 0.13, 0.0, 0.66, 0.34, _] },
       ...bikeWheels(0.655, -0.56, 0.21, 0.12)
     ],
     build: b => {
@@ -342,11 +365,11 @@ export const MODELS: Record<string, Model> = {
     length: 2.7,
     without: /MiniGun01/,
     rules: [
-      { match: /BodyAcc_14/, box: [, , 0.5, , , 0.8], drop: true },
+      { match: /BodyAcc_14/, box: [_, _, 0.5, _, _, 0.8], drop: true },
       { match: /Fron_W|FrontSus|TukBody1\//, part: 'fork' },
       { match: /TukBody1\//, part: 'fork' },
       { match: /Handle\//, part: 'fork' },
-      { match: /number|Number|Plate/, box: [, , , , 0.9, ,], drop: true },
+      { match: /number|Number|Plate/, box: [_, _, _, _, 0.9, _], drop: true },
       { match: /BW_01/, part: 'wheelR*' },
       { match: /Fron_W/, part: 'wheelF' },
       { match: /Headglass/, look: LOOK.lens },
@@ -364,7 +387,16 @@ export const MODELS: Record<string, Model> = {
     texture: 256,
     images: [
       { match: /TireandSeats/, size: 512 },
-      { match: /Tuk_Bdy/, size: 1024, ops: [{ op: 'paint', hue: 0, tol: 0.05, sat: 0.5 }] }
+      {
+        match: /Tuk_Bdy/,
+        size: 1024,
+        ops: [
+          { op: 'fill', rect: [0.24, 0.03, 0.32, 0.125], color: '#b80000' },
+          { op: 'fill', rect: [0.25, 0.3, 0.32, 0.39], color: '#b80000' },
+          { op: 'fill', rect: [0.435, 0.335, 0.47, 0.375], color: '#b80000' },
+          { op: 'paint', hue: 0, tol: 0.05, sat: 0.5 }
+        ]
+      }
     ],
     keepInside: /fork/
   },
@@ -375,14 +407,17 @@ export const MODELS: Record<string, Model> = {
     mirror: true,
     rules: [
       { match: /carpaint/, look: { ...paint } },
-      { match: /carpaint/, box: [-0.65, 0.65, 0.36, 0.6, , -1.4], look: LOOK.plastic },
+      { match: /carpaint/, box: [-0.65, 0.65, 0.36, 0.6, _, -1.4], look: LOOK.plastic },
       { match: /Architectural_Glass|Transparent_Glass/, look: LOOK.glass },
       {
         match: /Transparent_Glass|Object_22/,
-        box: [, , 0.6, 1.1, 0.95, ,],
+        box: [_, _, 0.6, 1.1, 0.95, _],
         look: { ...LOOK.lens }
       },
       { match: /chrome_red|red_glass/, look: LOOK.tail },
+      { match: /chrome_red|red_glass/, box: [_, _, _, _, 0, _], look: orange, code: 'signal' },
+      { match: /\|chrome\|/, box: [-0.13, 0.13, 0.5, 1.2, 1, _], size: 0.2, drop: true },
+      { match: /\|chrome\|/, box: [-0.13, 0.13, 0.5, 1.2, _, -1.2], size: 0.2, drop: true },
       { match: /chrome_orage/, look: orange, code: 'signal' },
       ...wheels(1.06, -1.21, 0.24, 0.6, 0.86)
     ],
@@ -406,8 +441,8 @@ export const MODELS: Record<string, Model> = {
       { match: /door_r[lr]/, part: 'doorR*' },
       { match: /door_rear/, part: 'boot' },
       { match: /hood/, part: 'bonnet' },
-      { cut: true, box: [0.4, 0.85, 0.6, 1.02, , -1.45], code: 'tail' },
-      { cut: true, box: [-0.85, -0.4, 0.6, 1.02, , -1.45], code: 'tail' },
+      { cut: true, box: [0.4, 0.85, 0.6, 1.02, _, -1.45], code: 'tail' },
+      { cut: true, box: [-0.85, -0.4, 0.6, 1.02, _, -1.45], code: 'tail' },
       ...wheels(1.095, -1.325, 0.29, 0.58, 0.83)
     ],
     build: b => {
@@ -433,7 +468,7 @@ export const MODELS: Record<string, Model> = {
       { match: /front_light_cover/, look: { ...LOOK.lens, glass: true } },
       { match: /back_light_cover/, look: { ...LOOK.tail } },
       { match: /front_side_light/, code: 'signal' },
-      { match: /plastic_trans/, box: [, , , , , -1.7], look: { ...LOOK.tail } },
+      { match: /plastic_trans/, box: [_, _, _, _, _, -1.7], look: { ...LOOK.tail } },
       { match: /plastic_trans_refl/, drop: true },
       { match: /glass_low/, look: LOOK.glass },
       { match: /glass_trim/, drop: true },
@@ -443,6 +478,7 @@ export const MODELS: Record<string, Model> = {
       ...wheels(1.32, -1.195, 0.29, 0.58, 0.83)
     ],
     build: b => {
+      b.badge(0, 0.615, 1.995, 0.035, 1)
       b.plate(0, 0.41, 2.115, 0.5, 0.11, 1, 'plate')
       b.plate(0, 0.72, -2.02, 0.5, 0.11, -1, 'plate')
     },
@@ -464,14 +500,16 @@ export const MODELS: Record<string, Model> = {
     rules: [
       { match: /Glass_low/, look: LOOK.glass },
       { match: /Fara_1/, look: { ...LOOK.lens, glass: true } },
-      { match: /Fonar_low/, code: 'tail' },
+      { match: /Fonar_low/, look: LOOK.tail },
       { match: /Povorotnik/, code: 'signal' },
       { match: /Fara_lamp|Fara_2/, code: 'head' },
-      { match: /Dver_[12]_low/, box: [, , , , -0.27, ,], part: 'doorF*' },
-      { match: /Dver_[12]_low/, box: [, , , , , -0.1], part: 'doorR*' },
+      { match: /Dver_[12]_low/, box: [_, _, _, _, -0.27, _], part: 'doorF*' },
+      { match: /Dver_[12]_low/, box: [_, _, _, _, _, -0.1], part: 'doorR*' },
       ...wheels(1.31, -1.3, 0.31, 0.55, 0.9)
     ],
     build: b => {
+      b.badge(0, 0.685, 2.085, 0.05, 1)
+      b.badge(0, 0.93, -2.085, 0.04, -1)
       b.plate(0, 0.42, 2.115, 0.5, 0.11, 1, 'yellowPlate')
       b.plate(0, 0.6, -2.14, 0.5, 0.11, -1, 'yellowPlate')
     },
@@ -493,11 +531,11 @@ export const MODELS: Record<string, Model> = {
       { match: /Smuged/, look: { ...LOOK.lens } },
       {
         match: /Smuged/,
-        box: [, , , 0.7, 1.5, ,],
+        box: [_, _, _, 0.7, 1.5, _],
         look: { color: [0.75, 0.25, 0.02], rough: 0.2 },
         code: 'signal'
       },
-      { match: /Smuged/, box: [, , , , , -1.5], look: LOOK.tail },
+      { match: /Smuged/, box: [_, _, _, _, _, -1.5], look: LOOK.tail },
       { match: /Steel/, look: LOOK.chrome },
       { match: /Glass_dark/, look: LOOK.glass },
       { match: /Metal_Black_Dixon/, look: LOOK.rubber },
@@ -528,7 +566,7 @@ export const MODELS: Record<string, Model> = {
     without: /Ground|Rock|RoofRack|Bag|Cube\.002|Plane\.00[34]\//,
     rules: [
       { match: /Glass/, look: LOOK.glass },
-      { match: /Plane\.002/, box: [, , , , 1.9, ,], code: 'head' },
+      { match: /Plane\.002/, box: [_, _, _, _, 1.9, _], code: 'head' },
       ...wheels(1.525, -0.82, 0.355, 0.47, 0.88)
     ],
     build: boleroExtras,
@@ -545,7 +583,7 @@ export const MODELS: Record<string, Model> = {
     without: /Ground|Rock|RoofRack|Bag|Cube\.002|Plane\.00[34]\//,
     rules: [
       { match: /Glass/, look: LOOK.glass },
-      { match: /Plane\.002/, box: [, , , , 1.9, ,], code: 'head' },
+      { match: /Plane\.002/, box: [_, _, _, _, 1.9, _], code: 'head' },
       ...wheels(1.525, -0.82, 0.355, 0.47, 0.88)
     ],
     build: b => {
@@ -553,11 +591,13 @@ export const MODELS: Record<string, Model> = {
       lightBar(b, 0, 1.72, 0.35, 1.15)
     },
     decals: [
-      { tex: 'd:police', from: 'left', rect: [0.95, 0.62, -0.05, 0.83] },
-      { tex: 'd:police', from: 'right', rect: [-0.05, 0.62, 0.95, 0.83] },
-      { tex: 'd:policeHindi', from: 'left', rect: [-0.15, 0.62, -0.95, 0.83] },
-      { tex: 'd:policeHindi', from: 'right', rect: [-0.95, 0.62, -0.15, 0.83] },
-      { tex: 'd:police', from: 'top', rect: [0.45, 1.25, -0.45, 1.55], depth: [0.8, 1.35] }
+      { tex: 'd:police', from: 'left', rect: [0.98, 0.66, 0.08, 0.86] },
+      { tex: 'd:police', from: 'right', rect: [0.08, 0.66, 0.98, 0.86] },
+      { tex: 'd:policeHindi', from: 'left', rect: [-0.95, 0.96, -1.72, 1.1] },
+      { tex: 'd:policeHindi', from: 'right', rect: [-1.72, 0.96, -0.95, 1.1] },
+      { tex: 'd:stripe', from: 'left', rect: [2.02, 0.875, -1.78, 0.94] },
+      { tex: 'd:stripe', from: 'right', rect: [-1.78, 0.875, 2.02, 0.94] },
+      { tex: 'd:police', from: 'top', rect: [-0.42, 1.62, 0.42, 1.36], depth: [0.8, 1.35] }
     ],
     tris: [20000, 3800, 500]
   },
@@ -567,11 +607,12 @@ export const MODELS: Record<string, Model> = {
     mirror: true,
     rules: [
       { match: /GLASS/, look: LOOK.glass },
-      { match: /1_low|4_low_|4_low\.00[0-4]|5_low_/, code: 'paint' },
-      { cut: true, box: [0.3, 0.62, 0.98, 1.3, 1.5, ,], code: 'head' },
-      { cut: true, box: [-0.62, -0.3, 0.98, 1.3, 1.5, ,], code: 'head' },
-      { cut: true, box: [0.58, 0.8, 0.95, 1.2, , -1.86], code: 'tail' },
-      { cut: true, box: [-0.8, -0.58, 0.95, 1.2, , -1.86], code: 'tail' },
+      { match: /1_low|2_low|4_low_|4_low\.00[0-4]|5_low_/, code: 'paint' },
+      { match: /2_low_Plane\.050/, box: [_, _, 0.95, _, -1.85, -0.5], look: LOOK.dark },
+      { cut: true, box: [0.3, 0.62, 0.98, 1.3, 1.5, _], code: 'head' },
+      { cut: true, box: [-0.62, -0.3, 0.98, 1.3, 1.5, _], code: 'head' },
+      { cut: true, box: [0.58, 0.8, 0.95, 1.2, _, -1.86], code: 'tail' },
+      { cut: true, box: [-0.8, -0.58, 0.95, 1.2, _, -1.86], code: 'tail' },
       ...wheels(1.27, -1.33, 0.505, 0.45, 1.12)
     ],
     fix: smallerWheels(0.78),
@@ -580,7 +621,7 @@ export const MODELS: Record<string, Model> = {
       b.plate(0.35, 0.72, -1.99, 0.34, 0.2, -1, 'plate2')
     },
     tris: [22000, 3800, 500],
-    wheelTris: [1300, 200, 32],
+    wheelTris: [2300, 220, 32],
     texture: 800
   },
   fortuner: {
@@ -596,13 +637,21 @@ export const MODELS: Record<string, Model> = {
       { match: /rearlights_white/, code: 'reverse' },
       { match: /\|(chrome|metal)\|/, look: LOOK.chrome },
       { match: /wheel_metal/, look: LOOK.steel },
-      { match: /exterior_chrome/, box: [-0.2, 0.2, , , , ,], drop: true },
+      { match: /exterior_chrome/, box: [-0.2, 0.2, _, _, _, _], drop: true },
+      {
+        match: /exterior_black_plastic/,
+        box: [-0.22, 0.22, 0.7, 0.92, 2.2, 2.45],
+        count: [150, 320],
+        drop: true
+      },
       { match: /driving_wheel/, part: 'steer' },
       ...wheels(1.48, -1.37, 0.38, 0.6, 0.95)
     ],
     build: b => {
       b.plate(0, 0.6, 2.415, 0.5, 0.11, 1, 'plate')
-      b.plate(0, 0.78, -2.42, 0.5, 0.11, -1, 'plate')
+      b.plate(0, 0.9, -2.37, 0.5, 0.11, -1, 'plate')
+      b.badge(0, 0.805, 2.405, 0.055, 1)
+      b.badge(0, 1.01, -2.33, 0.045, -1)
     },
     tris: [24000, 4000, 520],
     wheelTris: [1500, 200, 32]
@@ -614,11 +663,11 @@ export const MODELS: Record<string, Model> = {
     without: /car_shadow/,
     rules: [
       { match: /car_tire/, look: LOOK.rubber },
-      { match: /clearcoat/, look: { ...paint } },
+      { match: /clearcoat/, look: { ...paint }, inflate: 0.007 },
       { match: /car_glass/, look: { ...LOOK.glass, glass: false } },
-      { cut: true, box: [0.3, 1.0, 0.4, 0.8, 1.3, ,], match: /car_body_car_body/, code: 'head' },
-      { cut: true, box: [-1.0, -0.3, 0.4, 0.8, 1.3, ,], match: /car_body_car_body/, code: 'head' },
-      { cut: true, box: [, , 0.4, 0.95, , -1.7], match: /car_body_car_body/, code: 'tail' },
+      { cut: true, box: [0.3, 1.0, 0.4, 0.8, 1.3, _], match: /car_body_car_body/, code: 'head' },
+      { cut: true, box: [-1.0, -0.3, 0.4, 0.8, 1.3, _], match: /car_body_car_body/, code: 'head' },
+      { cut: true, box: [_, _, 0.4, 0.95, _, -1.7], match: /car_body_car_body/, code: 'tail' },
       ...wheels(1.17, -1.35, 0.35, 0.5, 1.07)
     ],
     build: b => {
@@ -647,10 +696,10 @@ export const MODELS: Record<string, Model> = {
       { match: /\|seat\|/, look: { color: [0.03, 0.08, 0.2], rough: 0.75, metal: 0 } },
       { match: /\|material_7\|/, look: LOOK.steel },
       { match: /\|light\|/, look: { color: [0.9, 0.85, 0.7] } },
-      { cut: true, box: [0.4, 1.05, 0.6, 0.95, 5.05, ,], look: LOOK.lens },
-      { cut: true, box: [-1.05, -0.4, 0.6, 0.95, 5.05, ,], look: LOOK.lens },
-      { cut: true, box: [0.75, 1.15, 0.7, 1.35, , -5.15], look: LOOK.tail },
-      { cut: true, box: [-1.15, -0.75, 0.7, 1.35, , -5.15], look: LOOK.tail },
+      { cut: true, box: [0.4, 1.05, 0.6, 0.95, 5.05, _], look: LOOK.lens },
+      { cut: true, box: [-1.05, -0.4, 0.6, 0.95, 5.05, _], look: LOOK.lens },
+      { cut: true, box: [0.75, 1.15, 0.7, 1.35, _, -5.15], look: LOOK.tail },
+      { cut: true, box: [-1.15, -0.75, 0.7, 1.35, _, -5.15], look: LOOK.tail },
       { match: /\|material\|/, part: 'wheelF*' },
       { match: /\|material_4\|/, part: 'wheelR*' }
     ],
@@ -667,8 +716,8 @@ export const MODELS: Record<string, Model> = {
       b.plate(0, 0.9, -5.33, 0.42, 0.24, -1, 'yellowPlate2')
     },
     decals: [
-      { tex: 'd:roadways', from: 'left', rect: [1.6, 0.66, -0.6, 1.0] },
-      { tex: 'd:roadways', from: 'right', rect: [-0.6, 0.66, 1.6, 1.0] }
+      { tex: 'd:roadways', from: 'left', rect: [2.1, 0.62, -1.3, 1.08] },
+      { tex: 'd:roadways', from: 'right', rect: [-1.3, 0.62, 2.1, 1.08] }
     ],
     tris: [24000, 4800, 640],
     texture: 256,
@@ -692,7 +741,7 @@ export const MODELS: Record<string, Model> = {
       },
       { match: /Metall/, look: LOOK.steel },
       { match: /\|material\|/, look: LOOK.tail },
-      { match: /\|(None|wight)\|/, box: [, , , , 3, ,], look: LOOK.lens },
+      { match: /\|(None|wight)\|/, box: [_, _, _, _, 3, _], look: LOOK.lens },
       ...wheels(2.065, -1.565, 0.46, 0.9, 1.4)
     ],
     build: b => {
@@ -728,11 +777,11 @@ export const MODELS: Record<string, Model> = {
     without: /Mat_2/,
     rules: [
       { match: /Mat_1/, look: LOOK.glass },
-      { match: /WHEEL/, box: [, , , , 1.5, ,], part: 'wheelF*' },
-      { match: /WHEEL/, box: [, , , , -1.7, 0], part: 'wheelR*' },
-      { match: /WHEEL/, box: [, , , , , -1.7], part: 'wheelS*' },
-      { match: /material_3/, box: [, , 0.8, 1.2, 3.7, 3.9], code: 'head' },
-      { match: /material_3/, box: [, , 0.8, 1.05, , -3.55], code: 'tail' }
+      { match: /WHEEL/, box: [_, _, _, _, 1.5, _], part: 'wheelF*' },
+      { match: /WHEEL/, box: [_, _, _, _, -1.7, 0], part: 'wheelR*' },
+      { match: /WHEEL/, box: [_, _, _, _, _, -1.7], part: 'wheelS*' },
+      { match: /material_3/, box: [_, _, 0.8, 1.2, 3.7, 3.9], code: 'head' },
+      { match: /material_3/, box: [_, _, 0.8, 1.05, _, -3.55], code: 'tail' }
     ],
     build: b => {
       steering(b, -0.55, 1.62, 3.32, 0.24, 0.65)
@@ -759,7 +808,7 @@ export const MODELS: Record<string, Model> = {
     source: 'tractor',
     length: 3.6,
     rules: [
-      { match: /small_wheels/, box: [0.5, 0.9, , , , ,], part: 'wheelF*' },
+      { match: /small_wheels/, box: [0.5, 0.9, _, _, _, _], part: 'wheelF*' },
       ...wheels(1.425, -0.59, 0.375, 0.48, 0.9, 0.585)
     ],
     build: b => {
@@ -781,6 +830,7 @@ export const MODELS: Record<string, Model> = {
     without: /engine_36|air purifier/,
     rules: [
       { match: /windshield|wind shield/, look: LOOK.glass },
+      { match: /wind shield_54/, move: [0, -0.02, -0.055] },
       { match: /windshield grill/, look: LOOK.steel },
       { match: /carroceria\.004/, look: { ...paint } },
       { match: /Cargo box/, look: { color: [0.045, 0.11, 0.2], rough: 0.5, metal: 0.1 } },
@@ -790,13 +840,14 @@ export const MODELS: Record<string, Model> = {
       { match: /grill_41/, look: LOOK.plastic },
       { match: /seats/, look: LOOK.vinyl },
       { match: /Circle\.0(21|32|63|15)_/, look: LOOK.steel },
-      { match: /door/, box: [, , 0.3, , , ,], part: 'doorF*' },
+      { match: /door/, box: [_, _, 0.3, _, _, _], part: 'doorF*' },
       ...wheels(1.415, -0.97, 0.305, 0.27, 0.62)
     ],
     build: b => {
       steering(b, -0.38, 1.18, 1.06, 0.19, 0.8)
       b.box(-0.66, 0.95, 1.2, 0.66, 1.2, 1.55, LOOK.plastic, 0.05)
-      buildSacks(b, 0.68, 0.58, -1.7, 0.1)
+      buildSacks(b, 0.68, 0.7, -1.7, 0.1)
+      b.badge(0, 0.955, 1.885, 0.06, 1)
       b.plate(0, 0.45, 1.915, 0.5, 0.11, 1, 'yellowPlate')
       b.plate(0, 0.5, -1.93, 0.42, 0.11, -1, 'yellowPlate')
     },
@@ -834,7 +885,7 @@ export const MODELS: Record<string, Model> = {
       { tex: 'd:ambulance', from: 'right', rect: [-1.3, 0.92, 0.3, 1.16] },
       { tex: 'd:star', from: 'left', rect: [0.95, 0.62, 0.55, 1.02] },
       { tex: 'd:star', from: 'right', rect: [0.55, 0.62, 0.95, 1.02] },
-      { tex: 'd:ambulanceHindi', from: 'back', rect: [-0.35, 0.8, 0.35, 0.94] }
+      { tex: 'd:ambulanceHindi', from: 'back', rect: [0.4, 1.04, -0.4, 1.17] }
     ],
     tris: [24000, 4000, 520]
   },
@@ -852,6 +903,13 @@ export const MODELS: Record<string, Model> = {
     without: /Alphas/,
     rules: [
       { match: /\|Glass\|/, look: LOOK.glass },
+      // Maker's marks sit on their own patches.
+      ...patches(
+        [0.03, 0.02, 0.17, 0.11],
+        [0.09, 0.14, 0.24, 0.22],
+        [0.39, 0.24, 0.66, 0.35],
+        [0.35, 0.36, 0.72, 0.48]
+      ),
       { match: /Yamaha_Base/, count: [9000, 99999], drop: true }
     ],
     tris: [22000, 4200, 520],
@@ -859,11 +917,7 @@ export const MODELS: Record<string, Model> = {
     images: [
       {
         match: /Base/,
-        ops: [
-          { op: 'fill', rect: [0.4, 0.9, 0.62, 0.98], color: '#1a1a1c' },
-          { op: 'fill', rect: [0.04, 0.02, 0.28, 0.12], color: '#c9c9c9' },
-          { op: 'fill', rect: [0.32, 0.26, 0.6, 0.45], color: '#c9c9c9' }
-        ]
+        ops: [{ op: 'fill', rect: [0.47, 0.88, 0.62, 0.93], color: '#141416' }]
       }
     ]
   },
@@ -871,7 +925,15 @@ export const MODELS: Record<string, Model> = {
     source: 'policeBoat',
     length: 8.4,
     mirror: true,
-    rules: [],
+    rules: patches(
+      [0.23, 0, 0.56, 0.135],
+      [0.62, 0.13, 0.95, 0.245],
+      [0.74, 0.3, 1, 0.46],
+      [0.72, 0.48, 1, 0.65],
+      [0.2, 0.52, 0.7, 0.69],
+      [0.8, 0.75, 1, 0.8],
+      [0.66, 0.87, 0.89, 0.96]
+    ),
     build: b => lightBar(b, 0, 2.62, 0.55, 1.1),
     decals: [
       { tex: 'd:police', from: 'left', rect: [0.4, 1.02, -1.9, 1.24], depth: [0.6, 2] },
@@ -882,14 +944,7 @@ export const MODELS: Record<string, Model> = {
     images: [
       {
         match: /./,
-        ops: [
-          { op: 'fill', rect: [0.3, 0.0, 0.74, 0.1], color: '#b9bbbd' },
-          { op: 'fill', rect: [0.56, 0.08, 1.0, 0.28], color: '#b9bbbd' },
-          { op: 'fill', rect: [0.72, 0.28, 1.0, 0.62], color: '#b9bbbd' },
-          { op: 'fill', rect: [0.2, 0.52, 0.76, 0.76], color: '#b9bbbd' },
-          { op: 'fill', rect: [0.55, 0.88, 1.0, 1.0], color: '#b9bbbd' },
-          { op: 'hue', hue: 0.96, to: '#1d3f86', tol: 0.12 }
-        ]
+        ops: [{ op: 'hue', hue: 0.96, to: '#1d3f86', tol: 0.12 }]
       }
     ]
   },
@@ -905,13 +960,24 @@ export const MODELS: Record<string, Model> = {
       { part: 'wheelF', box: [-0.13, 0.13, -0.1, 0.5, 2.55, 3.15] },
       { part: 'wheelR*', box: [1.5, 1.8, -0.1, 0.5, 0.6, 1.15] },
       { part: 'wheelR*', box: [-1.8, -1.5, -0.1, 0.5, 0.6, 1.15] },
-      { part: 'prop', box: [-1.2, 1.2, 0.1, 2.3, 3.375, ,] }
+      { part: 'prop', box: [-1.2, 1.2, 0.1, 2.3, 3.375, _] }
     ],
     pivots: { prop: [0, 1.185, 3.45] },
     tris: [26000, 4600, 600],
     texture: 64,
     images: [
-      { match: /^DefaultWhite$/, size: 640 },
+      {
+        match: /^DefaultWhite$/,
+        size: 640,
+        ops: [
+          { op: 'fill', rect: [0.47, 0.67, 0.52, 0.72], color: '#d2d1ce' },
+          { op: 'fill', rect: [0.55, 0.825, 0.6, 0.87], color: '#d2d1ce' },
+          { op: 'fill', rect: [0.28, 0.675, 0.33, 0.705], color: '#d2d1ce' },
+          { op: 'fill', rect: [0.73, 0.82, 0.79, 0.86], color: '#d2d1ce' },
+          { op: 'fill', rect: [0.14, 0.725, 0.2, 0.739], color: '#d2d1ce' },
+          { op: 'fill', rect: [0.88, 0.875, 0.93, 0.89], color: '#d2d1ce' }
+        ]
+      },
       { match: /interior|seats|model|profil/, size: 128 }
     ]
   },
@@ -927,7 +993,7 @@ export const MODELS: Record<string, Model> = {
         part: 'rotor'
       },
       { match: /\|rotor\|/, look: { color: [0.05, 0.05, 0.055], rough: 0.45, metal: 0.4 } },
-      { match: /\|rotor\|/, box: [, , , , , -3.5], part: 'tail' },
+      { match: /\|rotor\|/, box: [_, _, _, _, _, -3.5], part: 'tail' },
       { match: /\|glass\|/, look: LOOK.glass },
       { match: /\|black\|/, look: LOOK.plastic },
       { match: /\|interior\|/, look: LOOK.vinyl }
@@ -965,7 +1031,18 @@ export const MODELS: Record<string, Model> = {
     ],
     tris: [14000, 4400, 800],
     texture: 768,
-    images: [{ match: /fuselarge/, ops: [{ op: 'hue', hue: 0.66, to: '#7d1b2b', tol: 0.09 }] }],
+    images: [
+      {
+        match: /fuselarge/,
+        ops: [
+          { op: 'fill', rect: [0.015, 0.62, 0.06, 0.76], color: '#e4e9f2' },
+          { op: 'fill', rect: [0.265, 0.62, 0.305, 0.76], color: '#e4e9f2' },
+          { op: 'fill', rect: [0.532, 0.08, 0.605, 0.178], color: '#05164d' },
+          { op: 'fill', rect: [0.532, 0.29, 0.605, 0.38], color: '#05164d' },
+          { op: 'hue', hue: 0.66, to: '#7d1b2b', tol: 0.09 }
+        ]
+      }
+    ],
     reach: 4
   },
   loco: {

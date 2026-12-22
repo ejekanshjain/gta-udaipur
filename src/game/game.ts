@@ -1,0 +1,941 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import { Animals } from '../animals'
+import { Sound } from '../audio'
+import { People } from '../people'
+import { shared } from '../render/shared'
+import { View } from '../render/view'
+import { Fleet, type Vehicle } from '../vehicles'
+import type { World } from '../world/data'
+import type { Ground } from '../world/ground'
+import { Occupancy } from '../world/occupancy'
+import type { Streamer } from '../world/streamer'
+import { Ambience } from './ambience'
+import { GameCamera } from './camera'
+import { Combat } from './combat'
+import { Crowd } from './crowd'
+import { Fauna } from './fauna'
+import { Gang } from './gang'
+import { Input } from './input'
+import { Markers } from './markers'
+import { Missions } from './missions'
+import type { Npc } from './npc'
+import { GROUP, Physics } from './physics'
+import { Player } from './player'
+import { Police } from './police'
+import { areaAt, Navigator, streetAt } from './roads'
+import { loadSave, loadSettings, type Save, storeSave, storeSettings } from './save'
+import { type Blip, type Command, type HeroId, type Settings, store } from './store'
+import { Traffic } from './traffic'
+
+export interface Goal {
+  x: number
+  z: number
+  label: string
+  kind: Blip['kind']
+}
+
+/** Where a new game begins: the steps of Gangaur Ghat. */
+const START = { x: -118, z: -432, heading: -1.4 }
+const HOSPITAL = { x: 905, z: -1320, heading: 0 }
+const STATION = { x: 420, z: -1120, heading: 0 }
+
+const M = new THREE.Matrix4()
+const S = new THREE.Vector3()
+
+/** The running game. Owns every system and the order they update in. */
+export class Game {
+  readonly world: World
+  readonly ground: Ground
+  readonly streamer: Streamer
+  readonly nav: Navigator
+  readonly occupancy: Occupancy
+  readonly input: Input
+  readonly camera: GameCamera
+  readonly player: Player
+  readonly crowd: Crowd
+  readonly traffic: Traffic
+  readonly police: Police
+  readonly combat: Combat
+  readonly gang: Gang
+  readonly markers: Markers
+  readonly missions: Missions
+  readonly fauna: Fauna
+  readonly ambience: Ambience
+  settings: Settings
+  /** Seconds of play, which stop while paused. */
+  time = 0
+  money = 0
+  readonly stats: Record<string, number> = { drove: 0, walked: 0, arrests: 0, deaths: 0, fares: 0 }
+  /** Passengers and drivers that missions place in vehicles. */
+  readonly seats = new Map<Npc, { v: Vehicle; seat: number }>()
+  private readonly timers: { at: number; run: () => void }[] = []
+  private goal: Goal | null = null
+  private waypoint: { x: number; z: number } | null = null
+  private routeAt = 0
+  private routeFrom = new THREE.Vector2(1e9, 0)
+  private routeTo = new THREE.Vector2(1e9, 0)
+  private publishAt = 0
+  private blipsAt = 0
+  private loading = true
+  private last = 0
+  private slow = 1
+  private slowTo = 1
+  private noticeId = 0
+  private engine: { v: Vehicle; e: ReturnType<Sound['engine']> } | null = null
+  private station = 0
+  private overAt = 0
+  private frames = 0
+  private fpsAt = 0
+  private adapt = 1
+  private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+  private readonly ball = new RAPIER.Ball(0.26)
+
+  private constructor(
+    readonly view: View,
+    readonly physics: Physics,
+    readonly people: People,
+    readonly fleet: Fleet,
+    readonly animals: Animals,
+    readonly sound: Sound,
+    canvas: HTMLElement,
+    save: Save | null
+  ) {
+    this.world = view.world
+    this.ground = view.ground
+    this.streamer = view.streamer
+    this.settings = loadSettings()
+    this.nav = new Navigator(view.world)
+    this.occupancy = new Occupancy(view.world)
+    this.input = new Input(canvas)
+    this.camera = new GameCamera(view.camera, physics)
+    this.crowd = new Crowd(this)
+    this.traffic = new Traffic(this)
+    this.police = new Police(this)
+    this.combat = new Combat(this)
+    this.gang = new Gang(this)
+    this.markers = new Markers(this)
+    this.missions = new Missions(this)
+    this.fauna = new Fauna(this)
+    this.ambience = new Ambience(this)
+    const at = save ?? { ...START, hero: 'veer' as HeroId }
+    this.player = new Player(this, at.hero, at.x, at.z, at.heading)
+    view.scene.add(people.group, fleet.group, animals.group, this.combat.group, this.markers.group)
+    view.noMirror.push(people.group, animals.group, this.combat.group, this.markers.group)
+    this.streamer.onNear = (t, shown) => {
+      if (!shown) physics.removeStatic(`${t.tx}:${t.tz}`)
+      this.view.lampsDirty = true
+    }
+    animals.setWorld({
+      ground: (x, z) => this.surface(x, z),
+      water: (x, z) =>
+        this.world.shoreAt(x, z) < 0 ? this.world.waterLevel(x, z) : Number.NEGATIVE_INFINITY,
+      blocked: (x, z) => this.occupancy.blocked(x, z)
+    })
+    fleet.onExplode = (v, at) => {
+      if (v === this.player.vehicle) this.player.exit()
+      this.combat.explode(at)
+    }
+    if (save) this.restore(save)
+  }
+
+  /** Loads every asset and builds the game behind the loading screen. */
+  static async create(canvas: HTMLCanvasElement) {
+    const settings = loadSettings()
+    store.set({ settings })
+    const step = (label: string, done: number) => store.set({ loading: { label, done } })
+    const [view, physics] = await Promise.all([
+      View.load(canvas, settings.quality, step),
+      Physics.create()
+    ])
+    step('Calling the people of Udaipur', 0.66)
+    const [people, , animals] = await Promise.all([People.load(), Fleet.load(), Animals.load()])
+    step('Fuelling autos and Bullets', 0.78)
+    const w = view.world
+    const fleet = new Fleet(physics.world, {
+      ground: (x, z) => view.ground.at(x, z),
+      water: (x, z) => (w.shoreAt(x, z) < 0 ? w.waterLevel(x, z) : Number.NEGATIVE_INFINITY)
+    })
+    const save = loadSave()
+    const g = new Game(view, physics, people, fleet, animals, new Sound(), canvas, save)
+    store.send = c => g.command(c)
+    store.set({ hasSave: !!save })
+    g.sound.volume({ master: settings.master, music: settings.music, effects: settings.effects })
+    g.last = performance.now()
+    requestAnimationFrame(g.frame)
+    await g.settle((label, done) => step(label, 0.8 + done * 0.2))
+    store.set({ screen: 'title' })
+    return g
+  }
+
+  /** Waits until the streets around the player are built and solid. */
+  private async settle(step?: (label: string, done: number) => void) {
+    this.loading = true
+    const t0 = performance.now()
+    for (;;) {
+      await new Promise(r => setTimeout(r, 60))
+      const { x, z } = this.player.pos
+      const p = this.streamer.progress(x, z)
+      const [tx, tz] = this.world.tileOf(x, z)
+      const solid = this.physics.hasStatic(`${tx}:${tz}`)
+      step?.('Opening the bazaars', Math.min(0.99, p))
+      if ((p > 0.985 && solid) || performance.now() - t0 > 45000) break
+    }
+    this.loading = false
+    this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
+    this.last = performance.now()
+  }
+
+  /** Moves the player far away behind a loading screen. */
+  async travel(x: number, z: number, heading: number) {
+    const back = store.state.screen
+    store.set({ screen: 'loading', loading: { label: `Heading to ${areaAt(x, z)}`, done: 0 } })
+    this.input.active = false
+    this.traffic.clear()
+    this.crowd.clear()
+    this.fauna.clear()
+    this.player.place(x, z, heading)
+    this.camera.snap({ ...this.player.focus, heading })
+    await this.settle((label, done) => store.set({ loading: { label, done } }))
+    store.set({ screen: back === 'loading' ? 'play' : back })
+    this.input.active = store.state.screen === 'play'
+  }
+
+  private restore(s: Save) {
+    this.money = s.money
+    this.view.sky.hour = s.hour
+    Object.assign(this.stats, s.stats)
+    for (const [id, n] of s.weapons) if (id in this.combat.ammo) this.combat.give(id, n)
+    this.missions.restore(s.done, s.photos)
+    store.set({ hero: s.hero, money: s.money })
+  }
+
+  save() {
+    if (this.missions.active) return
+    const p = this.player
+    const a = this.combat.ammo
+    storeSave({
+      version: 1,
+      hero: p.hero,
+      x: p.pos.x,
+      z: p.pos.z,
+      heading: p.heading,
+      hour: this.view.sky.hour,
+      money: this.money,
+      done: [...this.missions.done],
+      photos: [...this.missions.photos],
+      weapons: (Object.keys(a) as (keyof typeof a)[])
+        .filter(k => k !== 'fists' && a[k].owned)
+        .map(k => [k, a[k].clip + a[k].spare]),
+      stats: this.stats
+    })
+    store.set({ hasSave: true })
+  }
+
+  /** 0 by day, 1 at night. */
+  get night() {
+    return shared.uNight.value
+  }
+
+  /** True while nothing should hurt the player. */
+  get safe() {
+    return this.loading || store.state.screen !== 'play'
+  }
+
+  /** Runs something later in game time. */
+  later(seconds: number, run: () => void) {
+    this.timers.push({ at: this.time + seconds, run })
+  }
+
+  notify(title: string, text: string, tone: 'info' | 'good' | 'bad' = 'info') {
+    store.set({ notice: { id: ++this.noticeId, title, text, tone } })
+  }
+
+  pay(n: number) {
+    this.money = Math.max(0, this.money + n)
+    store.set({ money: this.money })
+    if (n > 0) this.sound.play('cash')
+  }
+
+  /** Walkable height at a point: terrain, bridge decks, and landmark floors. */
+  surface(x: number, z: number, from?: number) {
+    const g = this.ground.at(x, z)
+    if (!this.special(x, z)) return g
+    const { ray } = this
+    const top = (from ?? this.player?.pos.y ?? g) + 1.6
+    ray.origin.x = x
+    ray.origin.y = Math.max(top, g + 1)
+    ray.origin.z = z
+    ray.dir.x = 0
+    ray.dir.y = -1
+    ray.dir.z = 0
+    const hit = this.physics.world.castRay(ray, 60, true, undefined, GROUP.rayWorld)
+    return hit ? Math.max(ray.origin.y - hit.timeOfImpact, g - 0.5) : g
+  }
+
+  private special(x: number, z: number) {
+    for (const l of this.streamer.landmarks)
+      if (Math.abs(l.x - x) < 330 && Math.abs(l.z - z) < 330) return true
+    return this.onDeck(x, z)
+  }
+
+  /** Whether a point lies on a bridge or causeway. */
+  onDeck(x: number, z: number) {
+    const s = this.world.segmentsNear(x, z)
+    for (let i = 0; i < s.length; i += 2)
+      if (this.world.deck[s[i]]) {
+        const p = s[i + 1] * 2
+        const ax = this.world.pts[p]
+        const az = this.world.pts[p + 1]
+        const dx = this.world.pts[p + 2] - ax
+        const dz = this.world.pts[p + 3] - az
+        const t = THREE.MathUtils.clamp(
+          ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9),
+          0,
+          1
+        )
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < this.world.edgeWidth[s[i]] / 2 + 0.6)
+          return true
+      }
+    return false
+  }
+
+  /** Whether a person at a point would be inside something solid. */
+  solidAt(x: number, z: number, y: number) {
+    const [tx, tz] = this.world.tileOf(x, z)
+    if (!this.physics.hasStatic(`${tx}:${tz}`)) return this.occupancy.blocked(x, z)
+    return !!this.physics.world.intersectionWithShape(
+      { x, y: y + 1.05, z },
+      { x: 0, y: 0, z: 0, w: 1 },
+      this.ball,
+      undefined,
+      GROUP.rayWorld
+    )
+  }
+
+  /** Whether two points can see each other past buildings and hills. */
+  clearView(a: THREE.Vector3, b: THREE.Vector3) {
+    const { ray } = this
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const dz = b.z - a.z
+    const l = Math.hypot(dx, dy, dz) || 1
+    ray.origin.x = a.x
+    ray.origin.y = a.y + 1.5
+    ray.origin.z = a.z
+    ray.dir.x = dx / l
+    ray.dir.y = dy / l
+    ray.dir.z = dz / l
+    return !this.physics.world.castRay(ray, l - 0.3, true, undefined, GROUP.rayWorld)
+  }
+
+  vehicleNear(at: THREE.Vector3, range: number) {
+    let best: { v: Vehicle; d: number } | null = null
+    for (const v of this.fleet.all) {
+      if (v.wrecked || v.kind === 'airliner' || Math.abs(v.speed) > 8) continue
+      const d = v.position.distanceTo(at) - Math.max(v.spec.size.x, v.spec.size.z * 0.6) / 2
+      if (d < range - 1.6 && (!best || d < best.d)) best = { v, d }
+    }
+    return best
+  }
+
+  onBoard(v: Vehicle) {
+    this.engine?.e.stop()
+    this.engine = null
+    this.combat.arm(this.player.person, 'hero', 'fists')
+    this.police.lost(v)
+    v.onCrash = (force, _other) => {
+      const k = Math.min(1, force)
+      this.camera.jolt(k * 0.9)
+      this.sound.play(k > 0.45 ? 'crash' : 'crashSmall', { at: v.position, gain: 0.4 + k * 0.6 })
+      if (k > 0.5) this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12), null)
+      if (k > 0.55 && v.spec.class === 'bike' && this.player.vehicle === v) {
+        const push = new THREE.Vector3(
+          Math.sin(v.heading),
+          0.55,
+          Math.cos(v.heading)
+        ).multiplyScalar(260 + Math.abs(v.speed) * 14)
+        const vel = new THREE.Vector3().copy(v.body.linvel() as THREE.Vector3)
+        this.player.exit()
+        if (this.player.health > 0) this.player.knock(push, vel)
+      }
+    }
+    if (v.spec.class !== 'boat') this.sound.radio(this.sound.stations[this.station]?.id ?? null)
+    this.notifyVehicle(v)
+  }
+
+  private notifyVehicle(v: Vehicle) {
+    store.set({
+      vehicle: {
+        name: v.spec.name,
+        speed: 0,
+        gear: v.gear,
+        damage: 1 - v.health,
+        station: this.stationName()
+      }
+    })
+  }
+
+  private stationName() {
+    return this.station < this.sound.stations.length
+      ? this.sound.stations[this.station].name
+      : 'Radio Off'
+  }
+
+  onLeave(v: Vehicle) {
+    this.engine?.e.stop()
+    this.engine = null
+    v.onCrash = null
+    v.engineOn = false
+    this.traffic.loose.add(v)
+    this.sound.radio(null)
+    this.sound.skid(0)
+    this.combat.arm(this.player.person, 'hero', this.combat.current)
+    store.set({ vehicle: null })
+  }
+
+  unseat(n: Npc) {
+    const s = this.seats.get(n)
+    if (!s) return
+    this.seats.delete(n)
+    if (n.gone) return
+    n.person.pose(null)
+    const d = S.copy(s.v.spec.seats[s.seat].door).applyQuaternion(s.v.quaternion).add(s.v.position)
+    n.pos.set(d.x, this.surface(d.x, d.z), d.z)
+    n.heading = s.v.heading
+    n.person.root.rotation.set(0, n.heading, 0)
+  }
+
+  /** Sets the map goal and its driving route. */
+  setGoal(goal: Goal | null) {
+    this.goal = goal
+    this.routeAt = 0
+    if (!goal && !this.waypoint) store.set({ route: null })
+  }
+
+  wasted() {
+    this.stats.deaths++
+    this.sound.play('wasted')
+    this.over('wasted')
+  }
+
+  busted() {
+    this.stats.arrests++
+    this.sound.play('busted')
+    this.player.frozen = true
+    this.player.person.play('handsUp', { loop: true })
+    this.over('busted')
+  }
+
+  /** Slows time, greys the picture, then sends the player on. */
+  private over(kind: 'wasted' | 'busted') {
+    if (this.overAt) return
+    this.overAt = this.time + 1.5
+    this.slowTo = 0.32
+    this.missions.quit(kind === 'wasted' ? 'You died.' : 'You were arrested.')
+    this.input.release()
+    this.input.active = false
+    store.set({ screen: kind })
+  }
+
+  /** After the Wasted or Busted card: hospital or police station, with a bill. */
+  private async recoverFrom(kind: 'wasted' | 'busted') {
+    const at = kind === 'wasted' ? HOSPITAL : STATION
+    const near = this.nav.nodeNear(at.x, at.z)
+    const x = this.world.nodes[near * 2] + 4
+    const z = this.world.nodes[near * 2 + 1] + 2
+    this.slowTo = this.slow = 1
+    this.overAt = 0
+    this.view.output.grey = 0
+    this.police.reset()
+    const fee = Math.min(this.money, kind === 'wasted' ? 400 : 600)
+    this.pay(-fee)
+    if (kind === 'busted') this.combat.strip()
+    this.player.frozen = false
+    this.player.person.stop()
+    this.player.revive(x, z, at.heading)
+    store.set({ screen: 'loading' })
+    await this.travel(x, z, at.heading)
+    store.set({ screen: 'play' })
+    this.input.active = true
+    this.notify(
+      kind === 'wasted' ? 'Maharana Bhupal Hospital' : 'Hathipol Police Station',
+      `You paid ₹${fee}.`,
+      'bad'
+    )
+  }
+
+  private command(c: Command) {
+    switch (c.do) {
+      case 'start':
+        void this.begin(c.fresh)
+        break
+      case 'resume':
+        this.resume()
+        break
+      case 'pause':
+        this.pause('pause')
+        break
+      case 'openMap':
+        this.pause('map')
+        break
+      case 'quit':
+        this.missions.quit('')
+        this.save()
+        this.sound.titleTheme(true)
+        this.sound.radio(null)
+        this.input.release()
+        this.input.active = false
+        store.set({ screen: 'title' })
+        break
+      case 'retry':
+        void this.missions.retry()
+        break
+      case 'continue':
+        if (store.state.screen === 'wasted' || store.state.screen === 'busted')
+          void this.recoverFrom(store.state.screen)
+        else this.resume()
+        break
+      case 'waypoint':
+        this.waypoint = { x: c.x, z: c.z }
+        this.routeAt = 0
+        store.set({ waypoint: this.waypoint })
+        break
+      case 'clearWaypoint':
+        this.waypoint = null
+        store.set({ waypoint: null, route: this.goal ? store.state.route : null })
+        break
+      case 'startMission':
+        void this.missions.startFromMenu(c.id)
+        break
+      case 'callTaxi':
+        void this.taxi(c.x, c.z)
+        break
+      case 'pickWeapon':
+        this.combat.select(c.id)
+        break
+      case 'settings':
+        this.apply(c.settings)
+        break
+      case 'switchHero':
+        this.switchHero(c.id)
+        break
+      case 'call':
+        this.missions.call(c.id)
+        break
+      case 'readMessages':
+        store.set({
+          messages: store.state.messages.map(m => (m.from === c.from ? { ...m, read: true } : m))
+        })
+        break
+      case 'photo':
+        this.sound.play('cameraClick')
+        this.missions.photo()
+        break
+      case 'sound':
+        this.sound.play(
+          c.id === 'ok'
+            ? 'uiSelect'
+            : c.id === 'back'
+              ? 'uiBack'
+              : c.id === 'shutter'
+                ? 'cameraClick'
+                : 'uiMove'
+        )
+        break
+    }
+  }
+
+  private async begin(fresh: boolean) {
+    await this.sound.unlock()
+    this.sound.titleTheme(false)
+    if (fresh) {
+      this.money = 250
+      this.missions.restore([], [])
+      this.combat.strip()
+      this.police.reset()
+      this.view.sky.hour = 7.6
+      this.player.switchTo('veer')
+      this.player.health = 100
+      store.set({ hero: 'veer', money: this.money })
+      if (this.player.pos.distanceTo(S.set(START.x, this.player.pos.y, START.z)) > 60)
+        await this.travel(START.x, START.z, START.heading)
+      else this.player.place(START.x, START.z, START.heading)
+    }
+    this.camera.snap({ ...this.player.focus, heading: this.player.heading })
+    this.resume()
+    this.missions.refresh()
+  }
+
+  private resume() {
+    this.sound.pause(false)
+    this.input.clear()
+    this.input.active = true
+    this.input.capture()
+    store.set({ screen: 'play', mission: null })
+  }
+
+  private pause(screen: 'pause' | 'map' | 'phone') {
+    if (store.state.screen !== 'play') return
+    this.input.release()
+    this.input.clear()
+    this.input.active = false
+    if (screen !== 'phone') this.sound.pause(true)
+    this.missions.publish()
+    store.set({
+      screen,
+      stats: [
+        ['Distance driven', `${(this.stats.drove / 1000).toFixed(1)} km`],
+        ['Distance on foot', `${(this.stats.walked / 1000).toFixed(1)} km`],
+        ['Missions passed', `${this.missions.done.size} of ${this.missions.total}`],
+        ['Photo spots found', `${this.missions.photos.size} of ${this.missions.spots}`],
+        ['Taxi fares', `${this.stats.fares}`],
+        ['Times arrested', `${this.stats.arrests}`],
+        ['Times wasted', `${this.stats.deaths}`]
+      ]
+    })
+  }
+
+  private apply(s: Settings) {
+    const q = s.quality !== this.settings.quality
+    this.settings = s
+    storeSettings(s)
+    store.set({ settings: s })
+    this.sound.volume({ master: s.master, music: s.music, effects: s.effects })
+    if (q) {
+      this.adapt = 1
+      this.view.setQuality(s.quality)
+    }
+    this.traffic.target = s.quality === 'low' ? 18 : s.quality === 'medium' ? 28 : 38
+    this.crowd.target = s.quality === 'low' ? 14 : s.quality === 'medium' ? 24 : 34
+  }
+
+  private switchHero(id: HeroId) {
+    if (id === this.player.hero || this.missions.active || this.player.inVehicle) return
+    this.player.switchTo(id)
+    store.set({ hero: id })
+    this.missions.refresh()
+    this.sound.play('uiSelect')
+  }
+
+  private async taxi(x: number, z: number) {
+    const fare = Math.round(40 + Math.hypot(x - this.player.pos.x, z - this.player.pos.z) * 0.02)
+    if (this.missions.active || this.police.stars) {
+      this.resume()
+      this.notify(
+        'Taxi Unavailable',
+        this.police.stars
+          ? 'No driver will come while police are after you.'
+          : 'Finish your mission first.',
+        'bad'
+      )
+      return
+    }
+    if (this.money < fare) {
+      this.resume()
+      this.notify('Not Enough Money', `This ride costs ₹${fare}.`, 'bad')
+      return
+    }
+    const n = this.nav.nodeNear(x, z, 1500)
+    const at = n < 0 ? { x, z } : { x: this.world.nodes[n * 2], z: this.world.nodes[n * 2 + 1] }
+    this.pay(-fare)
+    this.view.sky.hour =
+      (this.view.sky.hour +
+        Math.min(1.2, Math.hypot(at.x - this.player.pos.x, at.z - this.player.pos.z) / 24000)) %
+      24
+    store.set({ screen: 'play' })
+    await this.travel(at.x + 3, at.z, this.player.heading)
+    this.resume()
+    this.notify('You Have Arrived', `${areaAt(at.x, at.z)}. The ride cost ₹${fare}.`, 'info')
+  }
+
+  private readonly frame = (now: number) => {
+    requestAnimationFrame(this.frame)
+    const real = Math.min(0.1, (now - this.last) / 1000)
+    this.last = now
+    const screen = store.state.screen
+    const live =
+      screen === 'play' || screen === 'phone' || screen === 'wasted' || screen === 'busted'
+    const { view, player, input } = this
+    this.slow += (this.slowTo - this.slow) * Math.min(1, real * 6)
+    const dt = live && !this.loading ? real * this.slow : 0
+    this.time += dt
+    input.poll(real)
+    if (screen === 'play') this.keys()
+    this.solids()
+    if (dt > 0) {
+      view.sky.hour = (view.sky.hour + dt / 120) % 24
+      for (let i = this.timers.length - 1; i >= 0; i--)
+        if (this.time >= this.timers[i].at) this.timers.splice(i, 1)[0].run()
+      player.control(dt)
+      this.missions.update(dt)
+      this.police.update(dt)
+      this.gang.update(dt)
+      const alpha = this.physics.step(dt, h => {
+        player.step(h)
+        this.traffic.step(h)
+        this.fleet.step(h)
+      })
+      this.fleet.update(dt, alpha, view.camera, this.night)
+      player.update(dt, alpha)
+      this.crowd.update(dt)
+      this.traffic.update(dt)
+      this.rideAlong()
+      this.fauna.update(dt)
+      this.combat.update(dt)
+      this.markers.update(dt)
+      this.people.update(dt, view.camera)
+      this.track(dt)
+    } else if (screen === 'title' || screen === 'loading') {
+      this.fleet.update(0, 0, view.camera, this.night)
+      this.people.update(real, view.camera)
+    }
+    if (screen === 'title') this.flyover(now / 1000)
+    else if (screen !== 'loading')
+      this.camera.update(
+        real,
+        player.focus,
+        input,
+        this.settings,
+        player.aiming,
+        player.vehicle?.body ?? null
+      )
+    else this.camera.update(0.016, player.focus, input, this.settings, false, null)
+    view.focus.set(
+      view.camera.position.x * 0.4 + player.pos.x * 0.6,
+      player.pos.y,
+      view.camera.position.z * 0.4 + player.pos.z * 0.6
+    )
+    if (screen === 'title') view.focus.copy(player.pos)
+    this.hearing(dt)
+    this.publish()
+    view.render(screen === 'pause' || screen === 'map' ? 0 : real)
+    input.end()
+    this.measure(now)
+  }
+
+  /** A slow glide over the ghats behind the title. */
+  private flyover(t: number) {
+    const c = this.view.camera
+    const a = t * 0.028
+    const { x, y, z } = this.player.pos
+    c.position.set(
+      x - 150 + Math.cos(a) * 60,
+      y + 24 + Math.sin(t * 0.1) * 4,
+      z + Math.sin(a) * 120
+    )
+    c.lookAt(x + 40 + Math.sin(t * 0.05) * 50, y + 10, z + 30)
+    if (c.fov !== 50) {
+      c.fov = 50
+      c.updateProjectionMatrix()
+    }
+  }
+
+  private keys() {
+    const { input } = this
+    if (input.hit('pause')) this.pause('pause')
+    else if (input.hit('map')) this.pause('map')
+    else if (input.hit('phone')) this.pause('phone')
+    const wheel = input.held('wheel')
+    if (wheel !== store.state.wheelOpen) store.set({ wheelOpen: wheel })
+    const hero = input.held('hero') && !this.missions.active
+    if (hero !== store.state.heroOpen) store.set({ heroOpen: hero })
+    this.slowTo = this.overAt ? 0.32 : wheel || hero ? 0.25 : 1
+    const v = this.player.vehicle
+    if (v && this.player.inVehicle) {
+      if (input.hit('horn'))
+        this.sound.play(
+          v.spec.class === 'bike' || v.kind === 'auto'
+            ? 'hornBike'
+            : v.kind === 'bus'
+              ? 'hornBus'
+              : v.spec.class === 'heavy'
+                ? 'hornTruck'
+                : 'horn',
+          { at: v.position }
+        )
+      if (input.hit('radio') && v.spec.class !== 'air') {
+        this.station = (this.station + 1) % (this.sound.stations.length + 1)
+        this.sound.radio(this.sound.stations[this.station]?.id ?? null)
+      }
+    }
+  }
+
+  /** Adds collision for nearby tiles and landmarks, at most one a frame, and drops distant ones. */
+  private solids() {
+    const { x, z } = this.player.pos
+    let best = 1e9
+    let pick: { key: string; run: () => void } | null = null
+    for (const t of this.streamer.nearTiles()) {
+      if (!t.solid) continue
+      const key = `${t.tx}:${t.tz}`
+      const x0 = this.world.h.x0 + t.tx * 256
+      const z0 = this.world.h.z0 + t.tz * 256
+      const d = Math.hypot(Math.max(x0 - x, 0, x - x0 - 256), Math.max(z0 - z, 0, z - z0 - 256))
+      if (this.physics.hasStatic(key)) continue
+      const { solid } = t
+      if (d < 150 && d < best) {
+        best = d
+        pick = { key, run: () => this.physics.addStatic(key, solid) }
+      }
+    }
+    for (const l of this.streamer.landmarks) {
+      const d = Math.hypot(l.x - x, l.z - z)
+      const key = `landmark:${l.name}`
+      if (d > 900) this.physics.removeStatic(key)
+      else if (d < 700 && !this.physics.hasStatic(key) && d < best) {
+        best = d
+        pick = { key, run: () => this.physics.addStatic(key, l.solid) }
+      }
+    }
+    pick?.run()
+  }
+
+  private rideAlong() {
+    for (const [n, s] of this.seats) {
+      if (n.gone || !this.fleet.all.has(s.v)) {
+        this.seats.delete(n)
+        continue
+      }
+      n.person.pose(s.v.spec.seats[s.seat].pose, s.seat === 0 ? s.v.spec.hands : undefined)
+      s.v.seatMatrix(s.seat, M)
+      M.decompose(n.person.root.position, n.person.root.quaternion, S)
+      n.pos.copy(s.v.position)
+      n.speed = 0
+    }
+  }
+
+  /** Distance records for the Stats page. */
+  private track(dt: number) {
+    const { player } = this
+    const d = player.speed * dt
+    if (player.inVehicle) this.stats.drove += d
+    else this.stats.walked += d
+  }
+
+  private hearing(dt: number) {
+    const { player, sound, view } = this
+    sound.listener(view.camera.position, this.camera.forward)
+    this.ambience.update(dt)
+    const v = player.vehicle
+    if (!v || !player.inVehicle) return
+    if (!this.engine) this.engine = { v, e: sound.engine(this.ambience.engineFor(v.kind)) }
+    this.engine.e.set({ rpm: v.rpm, load: Math.abs(v.input.throttle), at: null })
+    sound.skid(v.spec.class === 'boat' || v.spec.class === 'air' ? 0 : v.slip)
+  }
+
+  /** Sends changed values to the interface. */
+  private publish() {
+    const { player, view } = this
+    const now = performance.now()
+    if (this.overAt) view.output.grey = Math.min(1, 1 - (this.overAt - this.time) / 1.5)
+    view.output.hurt = Math.max(0, 0.75 - player.health / 60)
+    const v = player.vehicle
+    store.set({
+      health: player.health / 100,
+      armour: player.armour / 100,
+      stamina: player.stamina,
+      me: { x: player.pos.x, z: player.pos.z, heading: Math.PI - player.heading },
+      view: Math.PI - this.camera.yaw,
+      aiming: player.aiming,
+      ...(v && player.inVehicle
+        ? {
+            vehicle: {
+              name: v.spec.name,
+              speed: Math.abs(v.speed) * 3.6,
+              gear: v.gear,
+              damage: 1 - v.health,
+              station: v.spec.class === 'air' ? '' : this.stationName(),
+              altitude:
+                v.spec.class === 'air'
+                  ? v.position.y - this.ground.at(v.position.x, v.position.z)
+                  : undefined
+            }
+          }
+        : {})
+    })
+    if (now > this.publishAt) {
+      this.publishAt = now + 400
+      const { x, z } = player.pos
+      const place = { street: streetAt(this.world, x, z), area: areaAt(x, z) }
+      const old = store.state.place
+      store.set({
+        clock: Math.floor(view.sky.hour * 60),
+        ...(place.area !== old.area || place.street !== old.street ? { place } : {})
+      })
+      this.prompt()
+    }
+    if (now > this.blipsAt) {
+      this.blipsAt = now + 120
+      const blips: Blip[] = [...this.missions.blips(), ...this.markers.blips()]
+      let i = 0
+      for (const p of this.police.blips())
+        blips.push({ id: `cop-${i++}`, x: p.x, z: p.z, kind: 'police', label: 'Police' })
+      if (this.goal)
+        blips.push({
+          id: 'goal',
+          x: this.goal.x,
+          z: this.goal.z,
+          kind: this.goal.kind,
+          label: this.goal.label,
+          pinned: true
+        })
+      store.set({ blips })
+    }
+    this.guide()
+  }
+
+  /** Keeps the route line up to date without searching every frame. */
+  private guide() {
+    const to = this.goal ?? this.waypoint
+    if (!to || this.time < this.routeAt) return
+    const { x, z } = this.player.pos
+    if (this.waypoint && !this.goal && Math.hypot(x - to.x, z - to.z) < 18) {
+      this.waypoint = null
+      store.set({ waypoint: null, route: null })
+      return
+    }
+    if (
+      this.routeFrom.distanceTo(V2.set(x, z)) < 25 &&
+      this.routeTo.distanceTo(V2.set(to.x, to.z)) < 5
+    )
+      return
+    this.routeAt = this.time + 1.6
+    this.routeFrom.set(x, z)
+    this.routeTo.set(to.x, to.z)
+    store.set({ route: this.nav.line(x, z, to.x, to.z) })
+  }
+
+  private prompt() {
+    const { player } = this
+    let text = ''
+    if (player.state === 'foot' && !player.frozen) {
+      text = this.missions.prompt()
+      const near = this.vehicleNear(player.pos, 4.2)
+      if (!text && near)
+        text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
+    } else if (player.inVehicle) text = this.missions.prompt()
+    store.set({ prompt: text })
+  }
+
+  /** Lowers the drawing resolution when the frame rate drops, and restores it when there is room. */
+  private measure(now: number) {
+    this.frames++
+    if (now - this.fpsAt < 1000) return
+    const fps = (this.frames * 1000) / (now - this.fpsAt)
+    this.frames = 0
+    this.fpsAt = now
+    if (this.settings.showFps || store.state.fps)
+      store.set({ fps: this.settings.showFps ? Math.round(fps) : 0 })
+    if (this.loading || document.hidden || store.state.screen !== 'play') return
+    const old = this.adapt
+    if (fps < 34) this.adapt = Math.max(0.6, this.adapt - 0.07)
+    else if (fps > 54) this.adapt = Math.min(1, this.adapt + 0.03)
+    if (Math.abs(old - this.adapt) > 0.001) {
+      this.view.output.scale = this.view.preset.scale * this.adapt
+      this.view.resize()
+    }
+  }
+}
+
+const V2 = new THREE.Vector2()

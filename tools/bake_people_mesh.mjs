@@ -1,0 +1,1725 @@
+/**
+ * Stage 3 of the people bake. Builds one skinned mesh per look: a body, a head, a face, and simulated or modelled clothes.
+ * Writes public/people/<look>.bin and the layout that tools/bake_people_textures.py paints into.
+ *
+ * Usage: bun tools/bake_people_mesh.mjs [look ...]
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js'
+import { Rest, Rig } from '../src/people/rig.ts'
+import { panelAngle, SLOTS } from '../src/people/skeleton.ts'
+import { drape, Field, gridTris } from './bake_people_cloth.mjs'
+import { BONE, BONES, load, NB, OUT, PANELS, pack, ROOT, SRC, unpack } from './bake_people_lib.mjs'
+import { LOOKS } from './bake_people_looks.mjs'
+
+const CACHE = path.join(ROOT, 'node_modules/.cache/people')
+mkdirSync(CACHE, { recursive: true })
+await MeshoptSimplifier.ready
+
+const bodies = new Map()
+const avatar = n => {
+  if (!bodies.has(n)) bodies.set(n, load(path.join(SRC, 'bodies', `${n}.bin.gz`)))
+  return bodies.get(n)
+}
+const clips = unpack(readFileSync(path.join(OUT, 'clips.bin')))
+const smooth = (a, b, v) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const lerp = (a, b, t) => a + (b - a) * t
+const sum = (a, b, k = 1) => a.map((v, i) => v + b[i] * k)
+
+/** Rectangles in 1/1024ths of the atlas. The face gets full source resolution and the rest of the head gets less. */
+export function layout(look) {
+  const r = {
+    body: [0, 0, 624, 624],
+    face: [624, 0, 400, 400],
+    head: [624, 400, 400, 400],
+    opacity: [800, 800, 224, 224],
+    neck: [624, 800, 176, 60],
+    hair: [624, 860, 88, 164],
+    gear: [712, 860, 88, 164]
+  }
+  const tiles = Object.entries(look.tiles ?? {})
+  const total = tiles.reduce((a, [, t]) => a + (t.size ?? 1), 0)
+  let x = 0
+  for (const [n, t] of tiles) {
+    const w = Math.round((624 * (t.size ?? 1)) / total)
+    r[n] = [x, 624, w, 400]
+    x += w
+  }
+  return r
+}
+const FACE = [0.3, 0.12, 0.4, 0.4]
+/** Neck and chest skin that a body keeps when it borrows a head. */
+const NECK = [0, 0.42, 1, 0.34]
+
+class Builder {
+  pos = []
+  uv = []
+  si = []
+  sw = []
+  tri = []
+  /** Per triangle: the simplifier may drop these early. */
+  small = []
+
+  constructor(rects) {
+    this.rects = rects
+  }
+
+  vertex(p, uv, rect, si, sw) {
+    const [x, y, w, h] = this.rects[rect]
+    const m = 1.5
+    this.pos.push(...p)
+    this.uv.push(
+      (x + m + Math.min(1, Math.max(0, uv[0])) * (w - 2 * m)) / 1024,
+      (y + m + Math.min(1, Math.max(0, uv[1])) * (h - 2 * m)) / 1024
+    )
+    this.si.push(...si)
+    this.sw.push(...sw)
+    return this.pos.length / 3 - 1
+  }
+}
+
+/** Skinning matrices as quaternion and offset for one pose of a rig. */
+function skinning(rig) {
+  const { rest } = rig
+  const m = []
+  for (let b = 0; b < SLOTS; b++) {
+    const s = b < NB ? b : 0
+    const q = rig.rot.slice(s * 4, s * 4 + 4)
+    const r = rest.rot.slice(s * 4, s * 4 + 4)
+    const [ax, ay, az, aw] = q
+    const [bx, by, bz, bw] = [-r[0], -r[1], -r[2], r[3]]
+    const x = aw * bx + ax * bw + ay * bz - az * by
+    const y = aw * by - ax * bz + ay * bw + az * bx
+    const z = aw * bz + ax * by - ay * bx + az * bw
+    const w = aw * bw - ax * bx - ay * by - az * bz
+    const R = [
+      1 - 2 * (y * y + z * z),
+      2 * (x * y - w * z),
+      2 * (x * z + w * y),
+      2 * (x * y + w * z),
+      1 - 2 * (x * x + z * z),
+      2 * (y * z - w * x),
+      2 * (x * z - w * y),
+      2 * (y * z + w * x),
+      1 - 2 * (x * x + y * y)
+    ]
+    const p = rest.pos.slice(s * 3, s * 3 + 3)
+    const t = [0, 1, 2].map(
+      k => rig.pos[s * 3 + k] - (R[k * 3] * p[0] + R[k * 3 + 1] * p[1] + R[k * 3 + 2] * p[2])
+    )
+    m.push([...R, ...t])
+  }
+  return m
+}
+
+const blend = (mats, si, sw) => {
+  const m = new Array(12).fill(0)
+  let s = 0
+  for (let k = 0; k < 4; k++) s += sw[k]
+  for (let k = 0; k < 4; k++)
+    if (sw[k]) for (let i = 0; i < 12; i++) m[i] += (mats[si[k]][i] * sw[k]) / s
+  return m
+}
+const apply = (m, p) =>
+  [0, 1, 2].map(k => m[k * 3] * p[0] + m[k * 3 + 1] * p[1] + m[k * 3 + 2] * p[2] + m[9 + k])
+function unapply(m, p) {
+  const [a, b, c, d, e, f, g, h, i] = m
+  const q = [p[0] - m[9], p[1] - m[10], p[2] - m[11]]
+  const D = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+  return [
+    ((e * i - f * h) * q[0] + (c * h - b * i) * q[1] + (b * f - c * e) * q[2]) / D,
+    ((f * g - d * i) * q[0] + (a * i - c * g) * q[1] + (c * d - a * f) * q[2]) / D,
+    ((d * h - e * g) * q[0] + (b * g - a * h) * q[1] + (a * e - b * d) * q[2]) / D
+  ]
+}
+
+const top4 = w => {
+  const t = [...w]
+    .filter(e => e[1] > 0.01)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+  const s = t.reduce((a, b) => a + b[1], 0) || 1
+  const si = [0, 0, 0, 0]
+  const sw = [0, 0, 0, 0]
+  t.forEach(([b, v], i) => {
+    si[i] = b
+    sw[i] = Math.round((v / s) * 255)
+  })
+  sw[0] += 255 - sw.reduce((a, b) => a + b, 0)
+  return [si, sw]
+}
+
+/** Everything a garment needs to know about the person wearing it. */
+class Wearer {
+  constructor(look) {
+    this.look = look
+    const b = avatar(look.body)
+    this.rest = new Rest(b.bind)
+    this.b = new Builder(layout(look))
+    // Clothes are simulated in a standing pose with the arms down, then moved back to the bind pose.
+    this.rig = new Rig(this.rest)
+    const c = clips.clips[look.sex === 'f' ? 'f_breathe' : 'm_breathe']
+    for (let i = 0; i < NB * 4; i++) this.rig.local[i] = clips.rot[c.at * NB * 4 + i] / 32767
+    this.rig.hips.set([0, this.rest.hipHeight - 0.004, 0])
+    this.rig.fk()
+    this.mats = skinning(this.rig)
+    this.joint = (n, posed = true) => [
+      ...(posed ? this.rig : this.rest).pos.slice(BONE[n] * 3, BONE[n] * 3 + 3)
+    ]
+  }
+
+  /** Bind-pose vertices moved into the standing pose. */
+  posed(from = 0) {
+    const { pos, si, sw } = this.b
+    const out = new Float32Array(pos.length)
+    for (let v = from; v < pos.length / 3; v++)
+      out.set(
+        apply(
+          blend(this.mats, si.slice(v * 4, v * 4 + 4), sw.slice(v * 4, v * 4 + 4)),
+          pos.slice(v * 3, v * 3 + 3)
+        ),
+        v * 3
+      )
+    return out
+  }
+
+  /** Freezes the current mesh as the surface that later clothes rest on. */
+  snapshot() {
+    const pos = this.posed()
+    const { si, sw } = this.b
+    const main = v => {
+      let k = 0
+      for (let i = 1; i < 4; i++) if (sw[v * 4 + i] > sw[v * 4 + k]) k = i
+      return BONES[si[v * 4 + k]]?.[0] ?? 'Panel'
+    }
+    const names = Array.from({ length: pos.length / 3 }, (_, v) => main(v))
+    const pick = re => {
+      const t = []
+      const { tri } = this.b
+      for (let i = 0; i < tri.length; i += 3)
+        if (!re.test(names[tri[i]]) && !re.test(names[tri[i + 1]]) && !re.test(names[tri[i + 2]]))
+          t.push(tri[i], tri[i + 1], tri[i + 2])
+      return t
+    }
+    this.skin = pos
+    this.names = names
+    this.pick = pick
+    this.count = names.length
+    this.fields = {}
+  }
+
+  field(kind) {
+    this.fields[kind] ??= new Field(
+      this.skin,
+      this.pick(
+        {
+          torso: /Hand|Finger|Forearm|Calf|Foot|Toe/,
+          all: /Hand|Finger/,
+          legs: /Hand|Finger|Arm|Clav|Head|Neck|Eye|Jaw/
+        }[kind]
+      ),
+      {}
+    )
+    return this.fields[kind]
+  }
+
+  /** First surface hit when looking from outside towards c along -d. Returns the distance from c. */
+  reach(c, d, re = /Hand|Finger|Arm/, limit = 9) {
+    this.rays ??= new Map()
+    if (!this.rays.has(re.source)) this.rays.set(re.source, this.pick(re))
+    const t = this.rays.get(re.source)
+    const p = this.skin
+    let best = 0
+    for (let i = 0; i < t.length; i += 3) {
+      const a = t[i] * 3
+      const b = t[i + 1] * 3
+      const e = t[i + 2] * 3
+      const e1x = p[b] - p[a],
+        e1y = p[b + 1] - p[a + 1],
+        e1z = p[b + 2] - p[a + 2]
+      const e2x = p[e] - p[a],
+        e2y = p[e + 1] - p[a + 1],
+        e2z = p[e + 2] - p[a + 2]
+      const hx = d[1] * e2z - d[2] * e2y,
+        hy = d[2] * e2x - d[0] * e2z,
+        hz = d[0] * e2y - d[1] * e2x
+      const det = e1x * hx + e1y * hy + e1z * hz
+      if (Math.abs(det) < 1e-12) continue
+      const sx = c[0] - p[a],
+        sy = c[1] - p[a + 1],
+        sz = c[2] - p[a + 2]
+      const u = (sx * hx + sy * hy + sz * hz) / det
+      if (u < 0 || u > 1) continue
+      const qx = sy * e1z - sz * e1y,
+        qy = sz * e1x - sx * e1z,
+        qz = sx * e1y - sy * e1x
+      const v = (d[0] * qx + d[1] * qy + d[2] * qz) / det
+      if (v < 0 || u + v > 1) continue
+      const w = (e2x * qx + e2y * qy + e2z * qz) / det
+      if (w > best && w < limit) best = w
+    }
+    return best
+  }
+
+  /** Blended weights of the closest skin vertices to a posed point. */
+  weigh(p, only = /./) {
+    const near = []
+    let far = 1e9
+    for (let v = 0; v < this.count; v++) {
+      const d =
+        (this.skin[v * 3] - p[0]) ** 2 +
+        (this.skin[v * 3 + 1] - p[1]) ** 2 +
+        (this.skin[v * 3 + 2] - p[2]) ** 2
+      if (d > far || !only.test(this.names[v])) continue
+      near.push([d, v])
+      if (near.length > 24) {
+        near.sort((a, b) => a[0] - b[0])
+        near.length = 12
+        far = near[11][0]
+      }
+    }
+    near.sort((a, b) => a[0] - b[0])
+    const w = new Map()
+    for (const [d, v] of near.slice(0, 12)) {
+      const k = 1 / (d + 0.0004)
+      for (let i = 0; i < 4; i++) {
+        const s = this.b.sw[v * 4 + i]
+        if (s) w.set(this.b.si[v * 4 + i], (w.get(this.b.si[v * 4 + i]) ?? 0) + s * k)
+      }
+    }
+    const t = [...w.values()].reduce((a, b) => a + b, 0)
+    for (const [k, v] of w) w.set(k, v / t)
+    return w
+  }
+
+  /**
+   * Adds a grid of posed points as cloth. uv maps grid coordinates to the tile and weight gives bone weights.
+   * repeat splits the grid so the tile runs around it several times.
+   */
+  grid(x, nu, nv, { closed = false, tile, uv, weight, repeat = 1, flip = false, blur = 0 }) {
+    const cols = closed ? nu + 1 : nu
+    let w = []
+    for (let v = 0; v < nu * nv; v++)
+      w.push(
+        weight(
+          [x[v * 3], x[v * 3 + 1], x[v * 3 + 2]],
+          (v % nu) / (cols - 1),
+          Math.floor(v / nu) / (nv - 1)
+        )
+      )
+    for (let pass = 0; pass < blur; pass++)
+      w = w.map((m, v) => {
+        const i = v % nu
+        const j = Math.floor(v / nu)
+        const o = new Map([...m].map(([k, s]) => [k, s * 0.4]))
+        const add = (a, b) => {
+          a = closed ? (a + nu) % nu : Math.min(nu - 1, Math.max(0, a))
+          b = Math.min(nv - 1, Math.max(0, b))
+          for (const [k, s] of w[b * nu + a]) o.set(k, (o.get(k) ?? 0) + s * 0.15)
+        }
+        add(i - 1, j)
+        add(i + 1, j)
+        add(i, j - 1)
+        add(i, j + 1)
+        return o
+      })
+    const per = (cols - 1) / repeat
+    for (let r = 0; r < repeat; r++) {
+      const a = Math.round(r * per)
+      const e = Math.round((r + 1) * per)
+      const id = []
+      for (let j = 0; j < nv; j++)
+        for (let i = a; i <= e; i++) {
+          const v = j * nu + (i % nu)
+          const [si, sw] = top4(w[v])
+          const p = unapply(blend(this.mats, si, sw), [x[v * 3], x[v * 3 + 1], x[v * 3 + 2]])
+          const [s, t] = (uv ?? ((q, z) => [q, z]))((i - a) / (e - a), j / (nv - 1))
+          id.push(this.b.vertex(p, [s, t], tile, si, sw))
+        }
+      const n = e - a + 1
+      const t = gridTris(n, nv, false)
+      for (let k = 0; k < t.length; k += 3)
+        flip
+          ? this.b.tri.push(id[t[k]], id[t[k + 1]], id[t[k + 2]])
+          : this.b.tri.push(id[t[k]], id[t[k + 2]], id[t[k + 1]])
+    }
+  }
+
+  /** Sinks hair and scalp under headwear so nothing pokes through. test gets bind-pose points. */
+  sink(test, by = 0.014) {
+    const { pos, si } = this.b
+    const c = [0, this.joint('Head', false)[1] + 0.1, this.joint('Head', false)[2] + 0.02]
+    for (let v = 0; v < pos.length / 3; v++) {
+      const p = pos.slice(v * 3, v * 3 + 3)
+      if (si[v * 4] !== BONE.Head || !test(p)) continue
+      const d = p.map((q, k) => q - c[k])
+      const l = Math.hypot(...d)
+      for (let k = 0; k < 3; k++) pos[v * 3 + k] = c[k] + (d[k] / l) * Math.max(0.03, l - by)
+    }
+  }
+}
+
+const HEAD = new Map([[BONE.Head, 1]])
+/** Weights for a skirt point: the waist follows the hips and the rest follows the two nearest panels. */
+const panels = (p, c, waist, knee) => {
+  const a = Math.atan2(p[0] - c[0], p[2] - c[2])
+  const f = ((((a / (Math.PI * 2)) * PANELS) % PANELS) + PANELS) % PANELS
+  const i = Math.floor(f)
+  const t = smooth(0, 1, f - i)
+  const hip = 1 - smooth(waist - 0.02, waist - 0.16, p[1])
+  const low = smooth(knee + 0.09, knee - 0.09, p[1])
+  const w = new Map([[BONE.Pelvis, hip]])
+  for (const [j, s] of [
+    [i % PANELS, 1 - t],
+    [(i + 1) % PANELS, t]
+  ]) {
+    w.set(NB + j, (w.get(NB + j) ?? 0) + s * (1 - hip) * (1 - low))
+    w.set(NB + PANELS + j, (w.get(NB + PANELS + j) ?? 0) + s * (1 - hip) * low)
+  }
+  return w
+}
+
+const WEAR = {
+  /** Skirts of every kind. flare is the hem length in metres and pleats adds a saree's front folds. */
+  skirt(
+    w,
+    {
+      tile = 'skirt',
+      waist = 0.06,
+      hem = 0.05,
+      flare = 3,
+      folds = 14,
+      pleats = 0,
+      nu = 84,
+      nv = 18,
+      gap = 0.007,
+      repeat = 3,
+      start = 0.006
+    }
+  ) {
+    const hips = w.joint('Pelvis')
+    const top = hips[1] + waist
+    const c = [0, top, hips[2] - 0.01]
+    const ring = Array.from({ length: nu }, (_, i) => {
+      const a = (i / nu) * Math.PI * 2
+      const d = [Math.sin(a), 0, Math.cos(a)]
+      return Math.max(w.reach(c, d, /Hand|Finger|Arm/), 0.07) + start
+    })
+    const smoothRing = ring.map(
+      (_, i) => [-2, -1, 0, 1, 2].reduce((a, k) => a + ring[(i + k + nu) % nu], 0) / 5
+    )
+    const girth = smoothRing.reduce((a, r) => a + r, 0) * ((Math.PI * 2) / nu)
+    const len = top - hem
+    const around = j => lerp(girth, flare, (j / (nv - 1)) ** 0.8)
+    const x = drape({
+      nu,
+      nv,
+      closed: true,
+      field: w.field('legs'),
+      gap,
+      frames: 170,
+      bend: 0.4,
+      at: (i, j) => {
+        const a = (i / nu) * Math.PI * 2
+        const v = j / (nv - 1)
+        const front = Math.exp(-((Math.min(i, nu - i) / nu / 0.055) ** 2))
+        const r =
+          smoothRing[i] +
+          v * (0.16 + 0.05 * Math.sin(a * folds)) * Math.min(1, flare / 3) +
+          v * pleats * front * (0.03 + 0.03 * Math.sin(i * 2.1))
+        return [c[0] + Math.sin(a) * r, top - len * v * 0.96, c[2] + Math.cos(a) * r]
+      },
+      rest: (i, j, di, dj) => {
+        const front = pleats * Math.exp(-((Math.min(i, nu - i) / nu / 0.06) ** 2)) * smooth(0, 3, j)
+        const u = (around(j + dj / 2) / nu) * (1 + front) * di
+        return Math.hypot(u, (len / (nv - 1)) * dj)
+      },
+      pin: (_, j) => j === 0
+    })
+    const knee = w.joint('L_Calf')[1]
+    w.grid(x, nu, nv, { closed: true, tile, repeat, weight: p => panels(p, c, top, knee) })
+  },
+
+  /** A strip of cloth laid along points on the body, such as a pallu, dupatta, or gamcha. */
+  sash(
+    w,
+    {
+      tile,
+      path: pts,
+      nu = 14,
+      nv = 44,
+      pins = [],
+      gap = 0.008,
+      slack = 1,
+      frames = 190,
+      repeat = 1,
+      on = 'torso',
+      weights = /Spine|Neck|Clav|UpperArm|Pelvis/,
+      turn = false,
+      inner = 0,
+      release = 1
+    }
+  ) {
+    // Each path point is [x, y, z, half width, width direction x, y, z, true cloth width].
+    const spine = i => {
+      const f = Math.min(pts.length - 1.0001, (i / (nv - 1)) * (pts.length - 1))
+      const k = Math.floor(f)
+      const t = f - k
+      const [a, b, c, d] = [-1, 0, 1, 2].map(o => pts[Math.min(pts.length - 1, Math.max(0, k + o))])
+      return b.map(
+        (_, m) =>
+          0.5 *
+          (2 * b[m] +
+            (c[m] - a[m]) * t +
+            (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t +
+            (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t ** 3)
+      )
+    }
+    const rows = Array.from({ length: nv }, (_, j) => spine(j))
+    const f = w.field(on)
+    const at = (i, j) => {
+      const r = rows[j]
+      const s = (i / (nu - 1)) * 2 - 1
+      const p = [0, 1, 2].map(k => r[k] + r[4 + k] * s * r[3])
+      // Small ruffle so extra width turns into folds instead of a flat sheet.
+      const ruffle = Math.max(0, r[7] / 2 - r[3]) * 0.3 * Math.cos(i * 2.6)
+      const q = f.near(...p)
+      const n = q < 0 ? [0, 0, 0] : f.s.slice(q + 3, q + 6)
+      const d = f.dist(...p)
+      const push = d < gap * 1.5 ? gap * 1.5 - d : 0
+      return p.map((v, k) => v + n[k] * (push + Math.abs(ruffle)))
+    }
+    const step = j => {
+      const a = rows[Math.max(0, j)]
+      const b = rows[Math.min(nv - 1, j + 1)]
+      return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * slack
+    }
+    const x = drape({
+      nu,
+      nv,
+      field: f,
+      gap,
+      frames,
+      friction: 0.85,
+      bend: 0.15,
+      at,
+      rest: (_, j, di, dj) =>
+        Math.hypot((rows[j][7] / (nu - 1)) * di, dj ? step(j) * Math.abs(dj) : 0),
+      release,
+      pin: (i, j) =>
+        pins.some(([a, b, m = 1]) => j >= a * (nv - 1) && j <= b * (nv - 1) && i % m === 0)
+    })
+    w.grid(x, nu, nv, {
+      tile,
+      repeat,
+      blur: 3,
+      flip: turn,
+      uv: (s, t) => [t, s * (1 - inner) + inner / 2],
+      weight: p => w.weigh(p, weights)
+    })
+  },
+
+  /** A veil that falls from the crown over the back and shoulders and leaves the face open. */
+  odhni(
+    w,
+    {
+      tile = 'odhni',
+      wide = 1.5,
+      long = 1.1,
+      nu = 46,
+      nv = 34,
+      start = 0.5,
+      gap = 0.013,
+      frames = 150
+    }
+  ) {
+    const head = w.joint('Head')
+    const c = [0, head[1] + 0.085, head[2] + 0.02]
+    const step = long / (nv - 1)
+    // The middle of the cloth lies along the crown, from the hairline to the back of the head.
+    const spine = []
+    let a = start
+    for (let j = 0; j < nv; j++) {
+      const d = [0, Math.cos(a), Math.sin(a)]
+      const r = w.reach(c, d) + gap
+      const q = [0, c[1] + d[1] * r, c[2] + d[2] * r]
+      if (a < -1.9 && spine.length) spine.push([0, spine[j - 1][1] - step, spine[j - 1][2]])
+      else spine.push(q)
+      a -= step / Math.max(0.09, r)
+    }
+    const lead = spine[0][2]
+    w.sink(q => q[1] > head[1] + 0.12 && q[2] < lead + 0.004, 0.008)
+    const x = drape({
+      nu,
+      nv,
+      field: w.field('torso'),
+      gap,
+      frames,
+      friction: 0.9,
+      bend: 0.12,
+      at: (i, j) => {
+        const s = ((i / (nu - 1)) * 2 - 1) * wide * 0.5
+        const q = spine[j]
+        return [s * 0.86, q[1] - Math.abs(s) * 0.42, q[2] - Math.abs(s) * 0.12 * (1 - j / nv)]
+      },
+      rest: (_, __, di, dj) => Math.hypot((wide / (nu - 1)) * di, step * dj),
+      pin: (i, j) => Math.abs(i - (nu - 1) / 2) < 1.6 && j < 7,
+      pull: (p, o) => {
+        // Holds the side edges back so the cloth frames the face, as if tucked behind the ears.
+        if (p[o + 1] > c[1] - 0.17 && p[o + 2] > lead - 0.025)
+          p[o + 2] += (lead - 0.025 - p[o + 2]) * 0.25
+      }
+    })
+    w.grid(x, nu, nv, {
+      tile,
+      blur: 3,
+      flip: true,
+      weight: p => {
+        const m = w.weigh(p, /Spine|Neck|Head|Clav|UpperArm/)
+        const h = smooth(head[1] - 0.12, head[1] + 0.03, p[1])
+        const o = new Map([...m].map(([k, v]) => [k, v * (1 - h)]))
+        o.set(BONE.Head, (o.get(BONE.Head) ?? 0) + h)
+        return o
+      }
+    })
+  },
+
+  /** Rajasthani turban: rolled wraps that cross at the front over a wrapped crown. */
+  turban(
+    w,
+    {
+      tile = 'turban',
+      wraps = 8,
+      bulk = 0.02,
+      roll = 0.015,
+      wide = 0.021,
+      cross = 0.02,
+      height = 0.1,
+      tail = 0,
+      twist = 1,
+      lift = 0,
+      fan = 0
+    }
+  ) {
+    const head = w.joint('Head', false)
+    const f = w.look.sex === 'f'
+    const o = [0, head[1] + (f ? 0.142 : 0.148) + lift, head[2] + (f ? 0.03 : 0.006)]
+    const tilt = 0.3
+    const up = [0, Math.cos(tilt), -Math.sin(tilt)]
+    const fwd = [0, Math.sin(tilt), Math.cos(tilt)]
+    // The wearer's own skull shape under each wrap.
+    const skull = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2
+      const d = sum([Math.sin(a), 0, 0], fwd, Math.cos(a))
+      return Math.max(0.07, w.reachBind(o, d))
+    })
+    const even = skull.map(
+      (_, i) => [-2, -1, 0, 1, 2].reduce((a, k) => a + skull[(i + k + 24) % 24], 0) / 5
+    )
+    const base = a => {
+      const q = ((a / (Math.PI * 2)) * 24 + 48) % 24
+      const i = Math.floor(q)
+      return lerp(even[i], even[(i + 1) % 24], q - i)
+    }
+    const R = (a, h) => {
+      const t = Math.min(1, Math.max(0, h / height))
+      const dome = Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.45) / 0.62) ** 2))
+      return (
+        (base(a) + 0.004) * (0.35 + 0.65 * dome) +
+        bulk * Math.sin(Math.min(1, t * 1.25 + 0.12) * Math.PI) ** 0.7
+      )
+    }
+    const point = (a, h, r) =>
+      sum(sum(sum(o, up, h), fwd, Math.cos(a) * r), [1, 0, 0], Math.sin(a) * r)
+    const rows = 4
+    const ring = 38
+    const sec = 6
+    for (let i = 0; i < wraps; i++) {
+      const t = i / (wraps - 1)
+      const s = i % 2 ? 1 : -1
+      const x = []
+      for (let j = 0; j < sec; j++)
+        for (let k = 0; k < ring; k++) {
+          const a = (k / ring) * Math.PI * 2
+          const v = (j / (sec - 1)) * 2 - 1
+          const wave = 0.0035 * Math.sin(a * 3 + i * 1.7) + 0.002 * Math.sin(a * 7 + i * 2.9)
+          const h =
+            0.004 +
+            t * (height - 0.032) +
+            s * cross * Math.cos(a - s * 0.9) * (1 - t * 0.55) +
+            wave +
+            v * wide * (1.1 - 0.2 * t)
+          const crease = twist * 0.0014 * Math.sin(v * 5 + a * 4 + i)
+          x.push(
+            ...point(a, h, R(a, h) + roll * Math.sqrt(Math.max(0, 1 - v * v)) + crease - 0.004)
+          )
+        }
+      w.gridBind(x, ring, sec, {
+        closed: true,
+        tile,
+        repeat: 2,
+        uv: (u, v) => [u, (Math.floor(i % rows) + 0.04 + v * 0.92) / (rows + 1)],
+        weight: () => HEAD,
+        flip: true
+      })
+    }
+    // Crown under the wraps.
+    const cap = []
+    for (let j = 0; j < 7; j++)
+      for (let k = 0; k < 30; k++) {
+        const a = (k / 30) * Math.PI * 2
+        const q = (j / 6) * (Math.PI / 2)
+        const h = -0.006 + Math.sin(q) * (height + 0.012)
+        cap.push(
+          ...point(
+            a,
+            h,
+            R(a, 0.03) * Math.cos(q) * 0.99 + 0.0025 * Math.sin(a * 9 + 1) * Math.sin(q * 2)
+          )
+        )
+      }
+    w.gridBind(cap, 30, 7, {
+      closed: true,
+      tile,
+      repeat: 2,
+      uv: (u, v) => [u, (rows + 0.04 + v * 0.92) / (rows + 1)],
+      weight: () => HEAD,
+      flip: true
+    })
+    if (tail) {
+      const x = []
+      const n = 16
+      for (let j = 0; j < n; j++)
+        for (let k = 0; k < 9; k++) {
+          const v = j / (n - 1)
+          const s = (k / 8) * 2 - 1
+          const y = o[1] - 0.015 - v * tail
+          const back = Math.max(
+            w.reachBind([0.03, y, -0.01], [0, 0, -1], /Hand|Finger|Arm/),
+            0.075 - v * 0.02
+          )
+          x.push(
+            0.03 + s * (0.026 + v * 0.045),
+            y,
+            -0.01 - back - 0.014 - 0.01 * Math.cos(k * 2.4) * (0.4 + v)
+          )
+        }
+      w.gridBind(x, 9, n, {
+        tile,
+        uv: (u, v) => [v, u / (rows + 1)],
+        weight: p => {
+          const h = smooth(head[1] - 0.1, head[1] + 0.02, p[1])
+          return new Map([
+            [BONE.Head, h],
+            [BONE.Spine2, 1 - h]
+          ])
+        }
+      })
+    }
+    if (fan) {
+      const x = []
+      for (let j = 0; j < 6; j++)
+        for (let k = 0; k < 19; k++) {
+          const a = ((k / 18) * 2 - 1) * 0.75
+          const v = j / 5
+          const r = 0.02 + v * fan
+          x.push(
+            ...sum(point(0.75, height * 0.75, 0.075), [
+              Math.sin(a) * r * 0.9 + v * 0.02,
+              Math.cos(a) * r,
+              (k % 2 ? 0.007 : -0.007) * v - v * 0.015
+            ])
+          )
+        }
+      w.gridBind(x, 19, 6, { tile, uv: (u, v) => [u, (4 + v) / (rows + 1)], weight: () => HEAD })
+    }
+    w.sink(p => p[1] - o[1] + (p[2] - o[2]) * Math.tan(-tilt) > -0.004, 0.012)
+  },
+
+  /** Boat-shaped cotton cap, police beret, or helmet, by profile. */
+  cap(w, { tile = 'cap', kind = 'topi' }) {
+    const head = w.joint('Head', false)
+    const o = [0, head[1] + (kind === 'helmet' ? 0.125 : 0.15), head[2] + 0.004]
+    const tilt = kind === 'helmet' ? 0.12 : 0.24
+    const up = [0, Math.cos(tilt), -Math.sin(tilt)]
+    const fwd = [0, Math.sin(tilt), Math.cos(tilt)]
+    const nu = 32
+    const skull = Array.from({ length: nu }, (_, i) => {
+      const a = (i / nu) * Math.PI * 2
+      return Math.max(0.072, w.reachBind(o, sum([Math.sin(a), 0, 0], fwd, Math.cos(a))))
+    })
+    const even = skull.map(
+      (_, i) => [-2, -1, 0, 1, 2].reduce((a, k) => a + skull[(i + k + nu) % nu], 0) / 5
+    )
+    // Rows of [height, scale across, scale along, sideways shift, extra radius].
+    const rows = {
+      topi: [
+        [-0.004, 1, 1, 0, 0.004],
+        [0.02, 1, 1.02, 0, 0.005],
+        [0.045, 0.97, 1.03, 0, 0.005],
+        [0.068, 0.86, 1.03, 0, 0.004],
+        [0.082, 0.62, 1, 0, 0.002],
+        [0.078, 0.34, 0.94, 0, 0],
+        [0.07, 0.12, 0.86, 0, 0],
+        [0.069, 0, 0.8, 0, 0]
+      ],
+      beret: [
+        [-0.004, 1, 1, 0, 0.004],
+        [0.018, 1, 1, 0, 0.006],
+        [0.024, 1.12, 1.1, -0.006, 0.01],
+        [0.038, 1.3, 1.2, -0.022, 0.01],
+        [0.05, 1.24, 1.16, -0.03, 0.008],
+        [0.06, 0.95, 0.95, -0.028, 0.004],
+        [0.064, 0.5, 0.5, -0.02, 0],
+        [0.066, 0, 0, -0.014, 0]
+      ],
+      helmet: [
+        [-0.03, 1.12, 1.14, 0, 0.018],
+        [-0.026, 1.1, 1.11, 0, 0.018],
+        [0.005, 1.08, 1.06, 0, 0.018],
+        [0.045, 1.02, 1.0, 0, 0.018],
+        [0.08, 0.86, 0.86, 0, 0.016],
+        [0.105, 0.6, 0.62, 0, 0.012],
+        [0.12, 0.3, 0.3, 0, 0.006],
+        [0.124, 0, 0, 0, 0]
+      ]
+    }[kind]
+    const x = []
+    for (const [h, sx, sz, shift, e] of rows)
+      for (let k = 0; k < nu; k++) {
+        const a = (k / nu) * Math.PI * 2
+        const r = even[k] + e
+        const side = Math.sin(a) * r * sx + shift
+        const sag = kind === 'beret' ? Math.max(0, -Math.sin(a)) * 0.03 * smooth(0.02, 0.04, h) : 0
+        x.push(...sum(sum(sum(o, up, h - sag), fwd, Math.cos(a) * r * sz), [1, 0, 0], side))
+      }
+    w.gridBind(x, nu, rows.length, {
+      closed: true,
+      tile,
+      repeat: 1,
+      weight: () => HEAD,
+      flip: true
+    })
+    w.sink(
+      p => p[1] - o[1] + (p[2] - o[2]) * Math.tan(-tilt) > (kind === 'helmet' ? -0.03 : -0.002),
+      kind === 'beret' ? 0.05 : 0.014
+    )
+  },
+
+  /** Moustache modelled as two tapered curls that follow the lip. */
+  moustache(w, { size = 1, curl = 1, droop = 0, long = 1 }) {
+    const head = w.joint('Head', false)
+    const y0 = head[1] + 0.0445
+    for (const s of [-1, 1]) {
+      const n = 12
+      const sides = 7
+      const x = []
+      const line = t => {
+        const px = 0.0015 + t * 0.047 * long
+        const py =
+          y0 -
+          0.0075 * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) * (1 + droop) +
+          curl * 0.024 * Math.max(0, t - 0.5) ** 1.4 * 2.4 -
+          droop * 0.02 * t * t
+        const at = q => w.reachBind([s * q, py, 0], [0, 0, 1], /Hand|Finger|Arm/, 0.25)
+        const free = at(Math.min(px, 0.031)) - Math.max(0, px - 0.031) * 0.5
+        return [s * px, py, Math.max(free, at(px) + 0.002 * size) + 0.0014]
+      }
+      for (let k = 0; k < sides; k++)
+        for (let i = 0; i < n; i++) {
+          const t = i / (n - 1)
+          const p = line(t)
+          const r =
+            size *
+            (0.0021 + 0.0052 * Math.sin(Math.min(1, t * 1.25 + 0.16) * Math.PI) ** 0.8) *
+            (1 - 0.55 * t)
+          const a = (k / (sides - 1)) * Math.PI * 2
+          x.push(p[0], p[1] + Math.sin(a) * r * 1.25, p[2] + Math.cos(a) * r * 0.8)
+        }
+      w.gridBind(x, n, sides, {
+        tile: 'hair',
+        uv: (u, v) => [0.1 + v * 0.8, 0.02 + u * 0.44],
+        weight: () => HEAD,
+        flip: s < 0
+      })
+    }
+  },
+
+  /** Full beard that starts on the jaw and hangs. long is its length below the chin in metres. */
+  beard(w, { long = 0.1, bulge = 0.018 }) {
+    const head = w.joint('Head', false)
+    const c = [0, head[1] + 0.045, head[2] + 0.02]
+    for (const layer of [0, 1]) {
+      const nu = 23
+      const nv = 9
+      const x = []
+      for (let j = 0; j < nv; j++)
+        for (let i = 0; i < nu; i++) {
+          const s = (i / (nu - 1)) * 2 - 1
+          const v = j / (nv - 1)
+          const a = s * 1.5
+          const edge = Math.abs(s) ** 2.4
+          // Upper edge: under the lip in the middle, up to the ears at the sides.
+          const pitch = lerp(-0.16, -1.05, Math.min(1, v * 2.2)) + edge * 0.62 * (1 - v)
+          const d = [Math.sin(a) * Math.cos(pitch), Math.sin(pitch), Math.cos(a) * Math.cos(pitch)]
+          const r = Math.max(0.055, w.reachBind(c, d, /Hand|Finger|Arm|Clav|Spine/, 0.14))
+          const p = sum(
+            c,
+            d,
+            r +
+              0.0015 +
+              layer * 0.004 +
+              bulge * Math.sin(Math.min(1, v * 1.6) * Math.PI * 0.8) * (1 - edge * 0.8)
+          )
+          const fall = Math.max(0, v - 0.35) / 0.65
+          p[1] -= fall * long * (1 - 0.75 * edge) * (layer ? 0.86 : 1)
+          p[0] *= 1 - fall * 0.35
+          p[2] = lerp(p[2], Math.max(p[2], c[2] + 0.075 * Math.cos(a)), fall)
+          x.push(...p)
+        }
+      w.gridBind(x, nu, nv, {
+        tile: 'hair',
+        uv: (u, v) => [u, 0.5 + v * 0.5],
+        weight: p => {
+          const h = smooth(head[1] - 0.16, head[1] - 0.02, p[1])
+          return new Map([
+            [BONE.MJaw, 0.6 * h + 0.1],
+            [BONE.Head, 0.4 * h + 0.2],
+            [BONE.Spine2, 0.7 * (1 - h)]
+          ])
+        },
+        flip: true
+      })
+    }
+  },
+
+  /** A plait from the nape down the back. */
+  braid(w, { long = 0.42, size = 1, tie = 0.93 }) {
+    const head = w.joint('Head', false)
+    const top = head[1] + 0.055
+    const sides = 9
+    const n = 40
+    const x = []
+    let prev = 0
+    for (let i = 0; i < n; i++) {
+      const v = i / (n - 1)
+      const y = top - v * long
+      const z0 = w.reachBind([0, y, 0], [0, 0, -1], /Hand|Finger|Arm/)
+      prev = i ? Math.max(z0, prev * 0.985) : z0
+      const beat = Math.sin(v * long * 95)
+      const r =
+        size *
+        (v > tie ? 0.0075 + (v - tie) * 0.05 : lerp(0.021, 0.0105, v)) *
+        (1 + 0.13 * Math.abs(beat))
+      for (let k = 0; k < sides; k++) {
+        const a = (k / sides) * Math.PI * 2
+        x.push(
+          Math.sin(a) * r * (1.12 + 0.12 * beat) + 0.004 * beat,
+          y,
+          -prev - r * 0.5 + Math.cos(a) * r * 0.82
+        )
+      }
+    }
+    w.gridBind(x, sides, n, {
+      closed: true,
+      tile: 'hair',
+      uv: (u, v) => [Math.abs(u * 2 - 1), v * 0.48],
+      flip: true,
+      weight: p => {
+        const h = smooth(head[1] - 0.09, head[1] + 0.02, p[1])
+        const l = smooth(
+          w.joint('Spine2', false)[1] + 0.06,
+          w.joint('Spine1', false)[1] - 0.04,
+          p[1]
+        )
+        return new Map([
+          [BONE.Head, h],
+          [BONE.Spine2, (1 - h) * (1 - l)],
+          [BONE.Spine1, (1 - h) * l]
+        ])
+      }
+    })
+  },
+
+  /** Hair gathered at the back of the head. */
+  bun(w, { size = 0.043, y = 0.075, out = 0.02 }) {
+    const head = w.joint('Head', false)
+    const c = [0, head[1] + y, 0]
+    c[2] = -w.reachBind([0, c[1], 0], [0, 0, -1]) - out + 0.012
+    const x = []
+    for (let j = 0; j < 9; j++)
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2
+        const b = (j / 8) * Math.PI
+        const r = size * (1 + 0.05 * Math.sin(a * 3 + b * 5))
+        x.push(
+          c[0] + Math.sin(b) * Math.cos(a) * r * 1.1,
+          c[1] + Math.sin(b) * Math.sin(a) * r,
+          c[2] - Math.cos(b) * r * 0.72
+        )
+      }
+    w.gridBind(x, 16, 9, {
+      closed: true,
+      tile: 'hair',
+      uv: (u, v) => [Math.abs(u * 2 - 1), v * 0.45],
+      weight: () => HEAD,
+      flip: false
+    })
+  },
+
+  /** Loose pleated cloth around each leg, tucked at the waist and gathered below the knee. */
+  dhoti(w, { tile = 'dhoti', hem = 0.13, top = 0.72 }) {
+    for (const s of ['L', 'R']) {
+      const sx = s === 'L' ? 1 : -1
+      const [a, k, f] = ['Thigh', 'Calf', 'Foot'].map(n => w.joint(`${s}_${n}`))
+      const nu = 40
+      const nv = 16
+      const x = []
+      for (let j = 0; j < nv; j++) {
+        const v = j / (nv - 1)
+        const y = lerp(top, hem, v)
+        const c =
+          y > k[1]
+            ? a.map((q, i) => lerp(q, k[i], (a[1] - y) / (a[1] - k[1])))
+            : k.map((q, i) => lerp(q, f[i], (k[1] - y) / (k[1] - f[1])))
+        for (let i = 0; i < nu; i++) {
+          const t = (i / nu) * Math.PI * 2
+          // Full at the knee, then gathered towards the ankle, with cloth wound diagonally.
+          const r = lerp(lerp(0.088, 0.098, smooth(0, 0.35, v)), 0.063, smooth(0.35, 1, v))
+          const fold =
+            0.0065 * Math.sin(t * 7 + v * 7 * sx) +
+            0.0045 * Math.sin(t * 13 - v * 11) +
+            0.004 * Math.sin(v * 26 + t * 2)
+          const inside = Math.max(0, -sx * Math.sin(t))
+          const q = r + fold * smooth(0, 0.15, v) - 0.016 * inside
+          const drop = 0.022 * Math.sin(t * 2 + sx) * v
+          x.push(c[0] + Math.sin(t) * q, y + drop, c[2] + Math.cos(t) * q * 1.12 - 0.008)
+        }
+      }
+      w.grid(x, nu, nv, {
+        closed: true,
+        tile,
+        weight: p => {
+          const h = smooth(k[1] + 0.09, k[1] - 0.09, p[1])
+          return new Map([
+            [BONE[`${s}_Thigh`], 1 - h],
+            [BONE[`${s}_Calf`], h]
+          ])
+        }
+      })
+    }
+    // Front pleats that hang between the legs from under the shirt.
+    const nu = 15
+    const nv = 12
+    const x = []
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const v = j / (nv - 1)
+        const s = (i / (nu - 1)) * 2 - 1
+        x.push(
+          s * (0.05 + 0.035 * v),
+          lerp(top - 0.01, hem + 0.07 + 0.05 * Math.abs(s), v),
+          0.088 +
+            0.01 * Math.sin(v * 2.4) -
+            0.02 * s * s +
+            (i % 2 ? 0.009 : -0.005) * (0.6 + v * 0.7)
+        )
+      }
+    const knee = w.joint('L_Calf')[1]
+    w.grid(x, nu, nv, {
+      tile,
+      blur: 1,
+      weight: p => panels([p[0], p[1], p[2] + 0.2], [0, 0, 0], top + 0.3, knee)
+    })
+  },
+
+  /** School bag or rucksack with straps. */
+  bag(w, { tile = 'bag', size = 1 }) {
+    const s2 = w.joint('Spine2', false)
+    const c = [0, s2[1] - 0.05 * size, 0]
+    c[2] = -w.reachBind(c, [0, 0, -1], /Hand|Finger|Arm/) - 0.05 * size
+    const chest = new Map([
+      [BONE.Spine2, 0.6],
+      [BONE.Spine1, 0.4]
+    ])
+    const x = []
+    const nu = 20
+    const nv = 11
+    const pow = (v, e) => Math.sign(v) * Math.abs(v) ** e
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const a = (i / nu) * Math.PI * 2
+        const b = (j / (nv - 1)) * Math.PI - Math.PI / 2
+        x.push(
+          c[0] + pow(Math.cos(b), 0.35) * pow(Math.sin(a), 0.5) * 0.135 * size,
+          c[1] - pow(Math.sin(b), 0.55) * 0.18 * size,
+          c[2] + pow(Math.cos(b), 0.35) * pow(Math.cos(a), 0.5) * 0.06 * size
+        )
+      }
+    w.gridBind(x, nu, nv, {
+      closed: true,
+      tile,
+      weight: () => chest,
+      uv: (u, v) => [((u + 0.5) % 1) * 0.86, v],
+      flip: false
+    })
+    for (const sx of [-1, 1]) {
+      const p = []
+      const n = 12
+      for (let j = 0; j < n; j++)
+        for (const e of [-1, 1]) {
+          const t = (j / (n - 1)) * Math.PI
+          const d = [sx * 0.25 + e * 0.001, Math.max(0, Math.cos(t)), Math.sin(t) - 0.25]
+          const l = Math.hypot(...d)
+          const o = [sx * 0.085 * size, c[1] - 0.02, -0.01]
+          const r = w.reachBind(
+            o,
+            d.map(v => v / l),
+            /Hand|Finger|Forearm/
+          )
+          p.push(...sum(sum(o, d, (r + 0.014) / l), [1, 0, 0], e * 0.016 * size))
+        }
+      w.gridBind(p, 2, n, { tile, uv: (u, v) => [0.88 + u * 0.12, v], weight: q => w.weighBind(q) })
+    }
+  },
+
+  /** String of beads around the neck, or a necklace. */
+  mala(w, { drop = 0.2, bead = 0.0065, n = 40, tile = 'gear' }) {
+    const neck = w.joint('Neck', false)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      const y = neck[1] + 0.0 - drop * (0.5 - 0.5 * Math.cos(a)) ** 1.1
+      const back = Math.cos(a) > 0
+      const px = Math.sin(a) * (back ? 0.07 : 0.085)
+      const z = back
+        ? -w.reachBind([px, y, 0], [0, 0, -1], /Hand|Finger|Arm|Head/)
+        : w.reachBind([px, y - 0.0, 0], [0, 0, 1], /Hand|Finger|Arm|Head|Jaw/)
+      const p = [px, y, z + (back ? -bead : bead * 0.8)]
+      const [si, sw] = top4(w.weighBind(p))
+      const id = [
+        [0, 1, 0],
+        [0, -1, 0],
+        [1, 0, 0],
+        [0, 0, 1],
+        [-1, 0, 0],
+        [0, 0, -1]
+      ].map((d, k) =>
+        w.b.vertex(sum(p, d, bead), [0.1 + 0.15 * (k % 3), 0.02 + 0.04 * (k % 2)], tile, si, sw)
+      )
+      for (const [q, r, s] of [
+        [0, 3, 2],
+        [0, 4, 3],
+        [0, 5, 4],
+        [0, 2, 5],
+        [1, 2, 3],
+        [1, 3, 4],
+        [1, 4, 5],
+        [1, 5, 2]
+      ])
+        w.b.tri.push(id[q], id[r], id[s])
+    }
+  },
+
+  /** Rings of bangles on both forearms. */
+  bangles(w, { count = 3, tile = 'gear', at = 0.8, arms = ['L', 'R'] }) {
+    for (const s of arms) {
+      const [e, h] = [w.joint(`${s}_Forearm`, false), w.joint(`${s}_Hand`, false)]
+      const d = h.map((v, k) => v - e[k])
+      const l = Math.hypot(...d)
+      const n = d.map(v => v / l)
+      const u = [n[1], -n[0], 0].map(v => v / Math.hypot(n[1], n[0]))
+      const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]
+      for (let i = 0; i < count; i++) {
+        const c = sum(e, d, at + i * 0.045)
+        const x = []
+        for (let j = 0; j < 4; j++)
+          for (let k = 0; k < 14; k++) {
+            const a = (k / 14) * Math.PI * 2
+            const q = sum(
+              u.map(z => z * Math.cos(a)),
+              v,
+              Math.sin(a)
+            )
+            const r =
+              Math.max(0.022, w.reachBind(c, q, /Spine|Pelvis|Thigh|Calf|Finger/, 0.06)) + 0.0035
+            const b = (j / 3) * Math.PI * 2
+            x.push(...sum(sum(c, q, r + Math.cos(b) * 0.0028), n, Math.sin(b) * 0.0042))
+          }
+        w.gridBind(x, 14, 4, {
+          closed: true,
+          tile,
+          uv: (_, t) => [0.6 + 0.1 * (i % 3), 0.02 + t * 0.05],
+          weight: () => new Map([[BONE[`${s}_Forearm`], 1]])
+        })
+      }
+    }
+  },
+
+  /** Closed front and stand-up collar that turn an open suit into a bandhgala. */
+  bandhgala(w, { tile = 'jacket' }) {
+    const neck = w.joint('Neck', false)
+    const low = 0.95
+    const high = neck[1] - 0.008
+    const nu = 17
+    const nv = 18
+    const front = []
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const px = ((i / (nu - 1)) * 2 - 1) * 0.135
+        const y = lerp(low, high, j / (nv - 1))
+        front.push(w.reachBind([px, y, 0], [0, 0, 1], /Hand|Finger|Arm|Head|Jaw/, 0.3))
+      }
+    // Bridge the open lapels: take the highest point nearby, then smooth.
+    let z = front.map((_, k) => {
+      const [i, j] = [k % nu, Math.floor(k / nu)]
+      let b = 0
+      for (let a = -3; a <= 3; a++)
+        if (i + a >= 0 && i + a < nu) b = Math.max(b, front[j * nu + i + a] - Math.abs(a) * 0.002)
+      return b
+    })
+    for (let pass = 0; pass < 4; pass++)
+      z = z.map((v, k) => {
+        const [i, j] = [k % nu, Math.floor(k / nu)]
+        const at = (a, b) =>
+          z[Math.min(nv - 1, Math.max(0, b)) * nu + Math.min(nu - 1, Math.max(0, a))]
+        return v * 0.4 + (at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1)) * 0.15
+      })
+    const x = []
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const s = (i / (nu - 1)) * 2 - 1
+        const edge = smooth(1, 0.8, Math.abs(s)) * smooth(0, 0.06, j / (nv - 1))
+        x.push(s * 0.135, lerp(low, high, j / (nv - 1)), z[j * nu + i] - 0.006 + 0.013 * edge)
+      }
+    w.gridBind(x, nu, nv, {
+      tile,
+      uv: (u, v) => [u, 0.96 - v * 0.8],
+      weight: p => w.weighBind(p, /Spine|Neck|Pelvis|Clav/)
+    })
+    const collar = []
+    const ring = 28
+    for (let j = 0; j < 5; j++)
+      for (let i = 0; i < ring; i++) {
+        const a = (i / ring) * Math.PI * 2
+        const v = j / 4
+        const back = 0.5 - 0.5 * Math.cos(a)
+        const y = neck[1] - 0.045 + back * 0.045 + v * 0.045
+        const c = [0, y, neck[2] + 0.016]
+        const r =
+          Math.min(
+            0.1,
+            Math.max(
+              0.062,
+              w.reachBind(c, [Math.sin(a), 0, Math.cos(a)], /Hand|Finger|Arm|Head|Jaw/, 0.1)
+            )
+          ) +
+          0.006 +
+          (1 - v) * 0.006
+        collar.push(Math.sin(a) * r, y, c[2] + Math.cos(a) * r)
+      }
+    w.gridBind(collar, ring, 5, {
+      closed: true,
+      tile,
+      uv: (u, v) => [0.55 + Math.abs(u - 0.5) * 0.8, 0.02 + v * 0.1],
+      flip: true,
+      weight: p => {
+        const h = smooth(neck[1] - 0.05, neck[1] + 0.05, p[1]) * 0.6
+        return new Map([
+          [BONE.Spine2, 1 - h],
+          [BONE.Neck, h]
+        ])
+      }
+    })
+  },
+
+  /** Stiff load vest for armed police. */
+  vest(w, { tile = 'vest' }) {
+    const s2 = w.joint('Spine2', false)
+    const nu = 40
+    const nv = 10
+    const x = []
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const a = (i / nu) * Math.PI * 2
+        const v = j / (nv - 1)
+        const side = Math.abs(Math.sin(a)) ** 3
+        const y = lerp(s2[1] + 0.12 - 0.12 * side, s2[1] - 0.27, v)
+        const c = [0, y, -0.01]
+        const r = w.reachBind(
+          c,
+          [Math.sin(a), 0, Math.cos(a)],
+          /Hand|Finger|Arm|Clav|Head|Neck/,
+          0.23
+        )
+        const e = j === 0 || j === nv - 1 ? 0.004 : 0.024 - 0.01 * side
+        x.push(Math.sin(a) * (r + e), y, -0.01 + Math.cos(a) * (r + e))
+      }
+    w.gridBind(x, nu, nv, {
+      closed: true,
+      tile,
+      repeat: 1,
+      blur: 2,
+      weight: p => w.weighBind(p, /Spine/)
+    })
+    for (const sx of [-1, 1]) {
+      const p = []
+      for (let j = 0; j < 9; j++)
+        for (const e of [-1, 1]) {
+          const t = ((j / 8) * 2 - 1) * 1.15
+          const o = [sx * 0.105 + e * 0.028, s2[1] + 0.03, -0.01]
+          const d = [0, Math.cos(t), Math.sin(t)]
+          p.push(...sum(o, d, w.reachBind(o, d, /Hand|Finger|Forearm|Head|Neck/) + 0.012))
+        }
+      w.gridBind(p, 2, 9, {
+        tile,
+        uv: (u, v) => [0.02 + u * 0.08, 0.02 + v * 0.1],
+        weight: q => w.weighBind(q, /Spine|Clav/)
+      })
+    }
+  }
+}
+
+// Bind-pose twins of the posed helpers, for things that stay rigid on one bone.
+Wearer.prototype.reachBind = function (c, d, re = /Hand|Finger|Arm/, limit = 9) {
+  const keep = this.skin
+  this.skin = this.bindSkin
+  const r = this.reach(c, d, re, limit)
+  this.skin = keep
+  return r
+}
+Wearer.prototype.weighBind = function (p, re = /Spine|Neck|Clav|UpperArm|Pelvis/) {
+  const keep = this.skin
+  this.skin = this.bindSkin
+  const r = this.weigh(p, re)
+  this.skin = keep
+  return r
+}
+Wearer.prototype.gridBind = function (x, nu, nv, o) {
+  const keep = this.mats
+  this.mats = IDENTITY
+  this.grid(x, nu, nv, o)
+  this.mats = keep
+}
+const IDENTITY = Array.from({ length: SLOTS }, () => [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+
+const inside = (u, v, rects) => rects?.some(([a, b, c, d]) => u >= a && v >= b && u <= c && v <= d)
+
+/** Copies the chosen avatar parts into the builder. */
+function compose(w, look) {
+  const body = avatar(look.body)
+  const head = avatar(look.head ?? look.body)
+  const face = look.face ? avatar(look.face) : null
+  const headMat = a => a.mats.findIndex(m => m.includes('head'))
+  // Face shapes share one texture layout, so points match by texture coordinate.
+  // The change in shape is spread smoothly over the points that have no exact match.
+  const moves = []
+  if (face && head !== face) {
+    const pts = a => {
+      const seen = new Map()
+      const m = headMat(a)
+      a.mat.forEach((x, t) => {
+        if (x !== m) return
+        for (let k = 0; k < 3; k++) {
+          const v = a.tri[t * 3 + k]
+          const side = a.uv[v * 2 + 1] > 0.6 ? Math.sign(Math.round(a.pos[v * 3] * 2000)) : 0
+          seen.set(`${a.uv[v * 2].toFixed(3)},${a.uv[v * 2 + 1].toFixed(3)},${side}`, v)
+        }
+      })
+      return seen
+    }
+    const theirs = pts(face)
+    for (const [k, v] of pts(head)) {
+      const d = theirs.get(k)
+      if (d === undefined) continue
+      const move = [0, 1, 2].map(i => face.pos[d * 3 + i] - head.pos[v * 3 + i])
+      if (Math.hypot(...move) < 0.03)
+        moves.push([head.uv[v * 2], head.uv[v * 2 + 1], head.pos[v * 3], ...move])
+    }
+  }
+  const reshape = (q, x) => {
+    const deep = q[1] > 0.6
+    const near = []
+    for (const m of moves) {
+      const d = (m[0] - q[0]) ** 2 + (m[1] - q[1]) ** 2
+      if (d < 0.0012 && (!deep || m[2] * x >= 0)) near.push([d, m])
+    }
+    near.sort((a, b) => a[0] - b[0])
+    const o = [0, 0, 0]
+    let s = 0
+    for (const [d, m] of near.slice(0, 5)) {
+      const k = 1 / (d + 1e-7)
+      s += k
+      for (let i = 0; i < 3; i++) o[i] += m[3 + i] * k
+    }
+    return s ? o.map(v => v / s) : o
+  }
+  const shift = [0, 1, 2].map(k => w.rest.pos[BONE.Head * 3 + k] - head.bind[BONE.Head * 7 + k])
+  const add = (a, test, isHead) => {
+    const ids = new Map()
+    a.mat.forEach((m, t) => {
+      const vs = [0, 1, 2].map(k => a.tri[t * 3 + k])
+      const kind = a.mats[m]
+      if (!test(vs, kind)) return
+      const uv = v => [a.uv[v * 2], a.uv[v * 2 + 1]]
+      let rect = /opacity/.test(kind)
+        ? 'opacity'
+        : /head/.test(kind)
+          ? 'head'
+          : /equipment|pistol|keffiyeh/.test(kind)
+            ? 'gear'
+            : 'body'
+      if (
+        rect === 'head' &&
+        vs.every(v => inside(...uv(v), [[FACE[0], FACE[1], FACE[0] + FACE[2], FACE[1] + FACE[3]]]))
+      )
+        rect = 'face'
+      if (swap && !isHead && rect !== 'body' && rect !== 'gear') rect = 'neck'
+      const out = vs.map(v => {
+        const id = `${rect}${v}`
+        if (!ids.has(id)) {
+          let p = [0, 1, 2].map(k => a.pos[v * 3 + k] + (isHead ? shift[k] : 0))
+          let q = uv(v)
+          if (isHead && moves.length && /head/.test(kind)) {
+            const e = Math.hypot((q[0] - 0.5) / 0.2, (q[1] - 0.3) / 0.2)
+            const f = (q[1] > 0.6 ? 1 : 1 - smooth(0.6, 1, e)) * (look.shape ?? 1)
+            if (f > 0) p = sum(p, reshape(q, p[0]), f)
+          }
+          if (rect === 'face' && look.smile !== 0) {
+            // The source faces frown a little. Lift the corners of the mouth.
+            const [cx, cy] = [
+              0.026,
+              w.rest.pos[BONE.Head * 3 + 1] + (look.sex === 'f' ? 0.03 : 0.025)
+            ]
+            const g = Math.exp(-(((Math.abs(p[0]) - cx) / 0.011) ** 2 + ((p[1] - cy) / 0.011) ** 2))
+            p[1] += g * (look.smile ?? 0.0026)
+            p[0] += Math.sign(p[0]) * g * 0.001
+          }
+          if (look.jaw && isHead) {
+            const lo =
+              smooth(w.rest.pos[BONE.Head * 3 + 1] + 0.07, w.rest.pos[BONE.Head * 3 + 1], p[1]) *
+              smooth(
+                w.rest.pos[BONE.Head * 3 + 1] - 0.08,
+                w.rest.pos[BONE.Head * 3 + 1] - 0.02,
+                p[1]
+              )
+            p[0] *= 1 + look.jaw * lo
+          }
+          if (rect === 'neck') q = [(q[0] - NECK[0]) / NECK[2], (q[1] - NECK[1]) / NECK[3]]
+          if (rect === 'face') q = [(q[0] - FACE[0]) / FACE[2], (q[1] - FACE[1]) / FACE[3]]
+          ids.set(
+            id,
+            w.b.vertex(
+              p,
+              q,
+              rect,
+              [...a.si.slice(v * 4, v * 4 + 4)],
+              [...a.sw.slice(v * 4, v * 4 + 4)]
+            )
+          )
+        }
+        return ids.get(id)
+      })
+      w.b.tri.push(...out)
+    })
+  }
+  const swap = head !== body
+  const p = (a, v) => a.pos.slice(v * 3, v * 3 + 3)
+  // Women's necklines show the chest, so the body keeps its own skin up to this height.
+  const joint = swap && look.sex === 'f' ? 1.462 : 0
+  const chest = vs =>
+    joint > 0 &&
+    vs.some(v => p(body, v)[1] < joint - 0.01) &&
+    vs.every(v => {
+      const [s, t] = [body.uv[v * 2], body.uv[v * 2 + 1]]
+      return (
+        p(body, v)[1] < joint + 0.035 &&
+        t > 0.43 &&
+        t < 0.755 &&
+        Math.abs(s - 0.5) < 0.505 - Math.max(0, t - 0.52) * 1.6
+      )
+    })
+  add(
+    body,
+    (vs, kind) => {
+      if (look.drop?.some(d => kind.includes(d))) return false
+      if (
+        vs.every(v =>
+          inside(
+            body.uv[v * 2],
+            body.uv[v * 2 + 1],
+            /head|opacity/.test(kind) ? look.dropHead : look.dropBody
+          )
+        )
+      )
+        return false
+      if (look.hide && !/head|opacity/.test(kind) && vs.every(v => look.hide(...p(body, v))))
+        return false
+      if (/head|opacity/.test(kind)) return !swap || (/head/.test(kind) && chest(vs))
+      return true
+    },
+    false
+  )
+  if (!swap) return
+  add(
+    head,
+    (vs, kind) => {
+      if (/body|equipment|pistol|keffiyeh/.test(kind)) return false
+      if (
+        joint &&
+        /head/.test(kind) &&
+        vs.every(v => p(head, v)[1] < joint - 0.012 && head.uv[v * 2 + 1] < 0.76)
+      )
+        return false
+      if (look.cards === false && /opacity/.test(kind)) return false
+      if (vs.every(v => inside(head.uv[v * 2], head.uv[v * 2 + 1], look.dropHead))) return false
+      return !look.hideHead || !vs.every(v => look.hideHead(...p(head, v)))
+    },
+    true
+  )
+}
+
+/** Smooth normals shared by vertices at the same point, so texture seams do not show. */
+function normals(pos, tri) {
+  const key = v =>
+    `${Math.round(pos[v * 3] * 5000)},${Math.round(pos[v * 3 + 1] * 5000)},${Math.round(pos[v * 3 + 2] * 5000)}`
+  const sumN = new Map()
+  const face = []
+  for (let t = 0; t < tri.length; t += 3) {
+    const [a, b, c] = [tri[t] * 3, tri[t + 1] * 3, tri[t + 2] * 3]
+    const u = [0, 1, 2].map(k => pos[b + k] - pos[a + k])
+    const v = [0, 1, 2].map(k => pos[c + k] - pos[a + k])
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    face.push(n)
+    for (let k = 0; k < 3; k++) {
+      const q = key(tri[t + k])
+      if (!sumN.has(q)) sumN.set(q, [])
+      sumN.get(q).push(n)
+    }
+  }
+  const out = new Float32Array(pos.length)
+  const own = new Float32Array(pos.length)
+  for (let t = 0; t < tri.length; t++)
+    for (let k = 0; k < 3; k++) own[tri[t] * 3 + k] += face[Math.floor(t / 3)][k]
+  for (let v = 0; v < pos.length / 3; v++) {
+    const o = own.slice(v * 3, v * 3 + 3)
+    const ol = Math.hypot(...o) || 1
+    const n = [0, 0, 0]
+    // Faces that point the other way belong to the back of a thin sheet.
+    for (const f of sumN.get(key(v)) ?? []) {
+      const l = Math.hypot(...f) || 1
+      if ((f[0] * o[0] + f[1] * o[1] + f[2] * o[2]) / l / ol > 0.1)
+        for (let k = 0; k < 3; k++) n[k] += f[k]
+    }
+    const l = Math.hypot(...n) || 1
+    for (let k = 0; k < 3; k++) out[v * 3 + k] = n[k] / l
+  }
+  return out
+}
+
+/** How open the space above each vertex is, from 0 to 1, by sampling the filled volume around the body. */
+function openness(pos, nrm, tri) {
+  const f = new Field(pos, tri, { cell: 0.015, reach: 0.03 })
+  const ao = new Float32Array(pos.length / 3)
+  const dirs = [
+    [0, 0, 0],
+    [0.7, 0.2, 0],
+    [-0.7, 0.2, 0],
+    [0, 0.8, 0],
+    [0, -0.5, 0],
+    [0, 0.2, 0.7],
+    [0, 0.2, -0.7]
+  ]
+  for (let v = 0; v < ao.length; v++) {
+    const p = [...pos.slice(v * 3, v * 3 + 3)]
+    const n = [...nrm.slice(v * 3, v * 3 + 3)]
+    let s = 0
+    for (const d of dirs) {
+      const q = [n[0] + d[0], n[1] + d[1], n[2] + d[2]]
+      const l = Math.hypot(...q)
+      let open = 1
+      for (const r of [0.025, 0.05, 0.085, 0.13]) {
+        const k = f.dist(...p.map((x, i) => x + (q[i] / l) * r + n[i] * 0.004))
+        if (k < 0.004) open = Math.min(open, 0.15 + r * 3)
+        else if (k < r * 0.4) open = Math.min(open, 0.55 + r * 2)
+      }
+      s += open
+    }
+    ao[v] = s / dirs.length
+  }
+  return ao
+}
+
+function build(look) {
+  const w = new Wearer(look)
+  compose(w, look)
+  const layers = look.wear ?? []
+  const refresh = () => {
+    w.rays = undefined
+    w.snapshot()
+    w.bindSkin = Float32Array.from(w.b.pos)
+  }
+  refresh()
+  if (look.shapeBody) {
+    // Pushes painted-on clothes such as waistcoats off the body so they have an edge.
+    const n = normals(w.b.pos, w.b.tri)
+    for (let v = 0; v < w.count; v++) {
+      const p = w.b.pos.slice(v * 3, v * 3 + 3)
+      const d = look.shapeBody(p, w.names[v], n.slice(v * 3, v * 3 + 3))
+      for (let k = 0; k < 3; k++) w.b.pos[v * 3 + k] += Array.isArray(d) ? d[k] : n[v * 3 + k] * d
+    }
+    refresh()
+  }
+  for (const [kind, o = {}] of layers) {
+    WEAR[kind](w, o)
+    if (o.solid !== false) refresh()
+  }
+  const { pos, uv, si, sw, tri } = w.b
+  const posed = w.posed()
+  const ao = openness(posed, normals(posed, tri), tri)
+  const nrm = normals(pos, tri)
+  // Moustaches and beards sit on the face, so the volume test calls them buried.
+  const [hx, hy, hw, hh] = layout(look).hair.map(v => v / 1024)
+  const [jx, jy, jw, jh] = (layout(look).jacket ?? [2, 2, 0, 0]).map(v => v / 1024)
+  for (let v = 0; v < ao.length; v++) {
+    if (uv[v * 2] >= jx && uv[v * 2 + 1] >= jy && uv[v * 2] <= jx + jw && uv[v * 2 + 1] <= jy + jh)
+      ao[v] = Math.max(ao[v], 0.85)
+    const [s, t] = [uv[v * 2], uv[v * 2 + 1]]
+    if (s >= hx && s <= hx + hw && t >= hy && t <= hy + hh) ao[v] = Math.max(ao[v], 0.88)
+  }
+  const n = pos.length / 3
+  const attrs = new Float32Array(n * 5)
+  for (let v = 0; v < n; v++)
+    attrs.set([nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2], uv[v * 2] * 4, uv[v * 2 + 1] * 4], v * 5)
+  const idx = Uint32Array.from(tri)
+  const P = Float32Array.from(pos)
+  const cut = (count, err) =>
+    MeshoptSimplifier.simplifyWithAttributes(
+      idx,
+      P,
+      3,
+      attrs,
+      5,
+      [0.25, 0.25, 0.25, 0.5, 0.5],
+      null,
+      Math.floor(count) * 3,
+      err,
+      ['Prune']
+    )[0]
+  const budget = look.hero ? 15000 : 9500
+  const l0 = tri.length / 3 > budget ? cut(budget, 0.004) : idx
+  const l1 = cut(2600, 0.03)
+  let l2 = cut(700, 0.12)
+  if (l2.length > 900 * 3) l2 = MeshoptSimplifier.simplifySloppy(idx, P, 3, null, 800 * 3, 0.2)[0]
+  // Reorder so the vertices used by low detail come first, then drop unused ones.
+  const order = new Int32Array(n).fill(-1)
+  let used = 0
+  const index = []
+  for (const l of [l2, l1, l0])
+    for (const v of l) {
+      if (order[v] < 0) order[v] = used++
+      index.push(order[v])
+    }
+  const qp = new Int16Array(used * 4)
+  const qn = new Int8Array(used * 4)
+  const qu = new Uint16Array(used * 2)
+  const qs = new Uint8Array(used * 4)
+  const qw = new Uint8Array(used * 4)
+  let high = 0
+  for (let v = 0; v < n; v++) {
+    const o = order[v]
+    if (o < 0) continue
+    high = Math.max(high, pos[v * 3 + 1])
+    for (let k = 0; k < 3; k++) {
+      qp[o * 4 + k] = Math.round(pos[v * 3 + k] * 14000)
+      qn[o * 4 + k] = Math.round(nrm[v * 3 + k] * 127)
+    }
+    qn[o * 4 + 3] = Math.round(ao[v] * 127)
+    for (let k = 0; k < 2; k++) qu[o * 2 + k] = Math.round(uv[v * 2 + k] * 65535)
+    for (let k = 0; k < 4; k++) {
+      qs[o * 4 + k] = si[v * 4 + k]
+      qw[o * 4 + k] = sw[v * 4 + k]
+    }
+  }
+  if (used > 65535) throw new Error(`${look.id} has too many vertices for 16-bit indices.`)
+  const lods = [l2.length, l1.length, l0.length]
+  const bin = pack(
+    { id: look.id, lods, height: +high.toFixed(3) },
+    { pos: qp, nrm: qn, uv: qu, si: qs, sw: qw, index: Uint16Array.from(index) }
+  )
+  writeFileSync(path.join(OUT, `${look.id}.bin`), bin)
+  // The texture painter needs positions per texel for the clothes it paints on skin.
+  writeFileSync(
+    path.join(CACHE, `${look.id}.mesh.bin`),
+    pack(
+      {},
+      {
+        pos: P,
+        uv: Float32Array.from(uv),
+        tri: idx,
+        si: Uint8Array.from(si),
+        sw: Uint8Array.from(sw)
+      }
+    )
+  )
+  return `${look.id} verts ${used} tris ${lods
+    .map(l => l / 3)
+    .reverse()
+    .join('/')} ${(bin.length / 1024).toFixed(0)} KB`
+}
+
+const want = process.argv.slice(2)
+const list = LOOKS.filter(l => !want.length || want.includes(l.id))
+if (list.length > 1) {
+  // One process per look, on most of the cores.
+  const queue = [...list]
+  const work = async () => {
+    for (let l = queue.shift(); l; l = queue.shift()) {
+      const p = Bun.spawn([process.execPath, import.meta.path, l.id], {
+        stdout: 'inherit',
+        stderr: 'inherit',
+        env: { ...process.env, PEOPLE_CHILD: '1' }
+      })
+      if (await p.exited) process.exitCode = 1
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(2, navigator.hardwareConcurrency - 3) }, work))
+} else
+  for (const look of list) {
+    const t = performance.now()
+    const line = build(look)
+    console.log(line, `${((performance.now() - t) / 1000).toFixed(1)}s`)
+  }
+const plain = LOOKS.map(({ hide, hideHead, shapeBody, wear, ...l }) => ({ ...l, rects: layout(l) }))
+if (!process.env.PEOPLE_CHILD)
+  writeFileSync(
+    path.join(CACHE, 'looks.json'),
+    JSON.stringify({ face: FACE, neck: NECK, bones: BONES.map(b => b[0]), looks: plain })
+  )
+
+/** Painted colour of each recolourable slot, which the game needs to repaint it. */
+const base = l => {
+  const o = {}
+  for (const q of [...(l.paint ?? []), ...(l.paintHead ?? []), ...Object.values(l.tiles ?? {})])
+    if (q.slot) o[q.slot] ??= q.colors?.[0] ?? q.color
+  return o
+}
+if (!process.env.PEOPLE_CHILD) {
+  const index = {}
+  for (const l of LOOKS)
+    index[l.id] = {
+      sex: l.sex,
+      areas: l.areas ?? [],
+      ...(l.child && { child: true }),
+      ...(l.wear?.some(([k]) => k === 'skirt' || k === 'dhoti') && { skirt: true }),
+      ...(l.normal && { normal: true }),
+      ...(l.variants && { variants: l.variants, base: base(l) }),
+      ...(l.gait && { gait: l.gait }),
+      ...(l.idle && { idle: l.idle }),
+      ...(l.size && { size: l.size })
+    }
+  writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index))
+}

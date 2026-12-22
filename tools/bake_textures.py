@@ -1,7 +1,7 @@
 """Paints the building, road, and sign texture layers into public/textures.
 
-Inputs: CC0 materials from Poly Haven in assets-src/materials.
-Outputs: albedo.webp, surface.webp (normal xy + roughness), glow.webp, and src/world/layers.ts.
+Inputs: CC0 materials in assets-src/materials and Wikimedia Commons photos in assets-src/photos.
+Outputs: albedo.webp, surface.webp (normal xy + roughness), glow.webp, height.webp, and src/world/layers.ts.
 Run from the project root: python3 -I tools/bake_textures.py
 
 A facade layer is one bay, 3.0 m wide, by one floor, 3.2 m tall. y runs down, so y=1 is the floor line.
@@ -10,9 +10,10 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 PH = Path('assets-src/materials')
+PHOTOS = Path('assets-src/photos')
 OUT = Path('public/textures')
 S, AL, NL = 1024, 512, 256
 MW, MH = 3.0, 3.2
@@ -65,14 +66,11 @@ class Layer:
         draw(ImageDraw.Draw(im))
         return np.asarray(im.resize((S, S), Image.LANCZOS)).astype(np.float32) / 255
 
-    def put(self, m, color=None, h=None, dh=None, r=None, e=None, keep=0.0):
-        """Paints a mask. keep is how much of the underlying texture detail shows through."""
+    def put(self, m, color=None, h=None, dh=None, r=None, e=None):
+        """Paints a mask with a colour or photo, a height in metres, roughness, and night glow."""
         k = m[..., None]
         if color is not None:
             c = rgb(color) if isinstance(color, str) else np.asarray(color, np.float32)
-            if keep:
-                lum = self.c.mean(-1, keepdims=True)
-                c = c * (1 - keep + keep * lum / max(0.05, float(lum.mean())))
             self.c = self.c * (1 - k) + c * k
         if h is not None:
             self.h = self.h * (1 - m) + h * m
@@ -86,12 +84,6 @@ class Layer:
 
     def rect(self, x0, y0, x1, y1, **k):
         return self.put(self.mask(lambda d: d.rectangle([x0 * S * 2, y0 * S * 2, x1 * S * 2 - 1, y1 * S * 2 - 1], fill=255)), **k)
-
-    def poly(self, pts, **k):
-        return self.put(self.mask(lambda d: d.polygon([(x * S * 2, y * S * 2) for x, y in pts], fill=255)), **k)
-
-    def oval(self, cx, cy, rx, ry, **k):
-        return self.put(self.mask(lambda d: d.ellipse([(cx - rx) * S * 2, (cy - ry) * S * 2, (cx + rx) * S * 2, (cy + ry) * S * 2], fill=255)), **k)
 
 
 def arch(cx, w, top, bottom, cusps=0, ogee=0.18):
@@ -113,18 +105,76 @@ def arch(cx, w, top, bottom, cusps=0, ogee=0.18):
     return pts + [(cx + a, spring), (cx + a, bottom)]
 
 
-def plaster(seed, stain=0.35, name='painted_plaster_wall'):
-    d = load(name, 'd')
-    d = d / blur(d, 90).clip(0.05) * 0.93
-    d = d.mean(-1, keepdims=True) * np.array([1.0, 0.985, 0.955], np.float32)
-    f = fbm(seed, 3)[..., None]
-    d = d * (1 - 0.07 * stain * (f > 0.45) * (f - 0.45) * 6)
-    streak = noise((40, 2), seed + 9) * noise((9, 3), seed + 5)
-    y = np.linspace(0, 1, S)[:, None]
-    dark = (np.clip(streak - 0.42, 0, 1) * 0.85 * stain * (0.5 + 0.5 * np.cos(y * math.pi * 2)))[..., None]
-    d = d * (1 - dark * np.array([0.7, 0.78, 0.9], np.float32))
-    n = load(name, 'n')
-    return Layer(d.clip(0, 1), h=(fbm(seed + 20, 8) - 0.5) * 0.004, n=n)
+def tex(name, k='d', scale=1.0, shift=(0, 0)):
+    """A material photo repeated scale times across the layer."""
+    a = load(name, k)
+    if scale != 1:
+        n = max(1, round(scale))
+        im = Image.fromarray((a * 255).astype(np.uint8)).resize((S // n, S // n), Image.LANCZOS)
+        a = np.tile(np.asarray(im).astype(np.float32) / 255, (n, n, 1))[:S, :S]
+        a = np.pad(a, ((0, S - a.shape[0]), (0, S - a.shape[1]), (0, 0)), mode='wrap')
+    return np.roll(a, shift, (0, 1))
+
+
+def tone(a, color):
+    """Recolours a photo to a paint colour but keeps its grain."""
+    c = rgb(color) if isinstance(color, str) else np.asarray(color, np.float32)
+    l = a.mean(-1, keepdims=True)
+    return (l / l.mean()) ** 0.8 * c
+
+
+def plaster(seed, wear=0.35, tint='#f3efe6'):
+    """Limewash over lime plaster: soft mottling and patches worn down to the undercoat."""
+    a = tex('painted_plaster_wall', shift=(seed * 131 % S, seed * 77 % S))
+    a = a / blur(a, 120).clip(0.05)
+    d = tone(a, tint)
+    f = fbm(seed, 3)
+    d = d * (0.93 + 0.14 * f[..., None])
+    # Older coats show through where the top coat has thinned.
+    thin = np.clip((fbm(seed + 40, 4) - 0.60 + 0.10 * wear) * 9, 0, 1) * wear
+    d = d * (1 - thin[..., None] * 0.38) + tone(tex('yellow_plaster'), '#cdb68c') * thin[..., None] * 0.38
+    l = Layer(d, h=(fbm(seed + 20, 6) - 0.5) * 0.006 + (tex('painted_plaster_wall', 'n')[..., 0] - 0.5) * 0.004, n=load('painted_plaster_wall', 'n'))
+    return l
+
+
+def solid(h):
+    """Depth for the view-ray march: thin bars and small holes are dropped, because they would shimmer."""
+    im = Image.fromarray(((h + 0.6) / 0.8 * 255).clip(0, 255).astype(np.uint8))
+    for f in (ImageFilter.MinFilter, ImageFilter.MaxFilter, ImageFilter.MaxFilter, ImageFilter.MinFilter):
+        im = im.filter(f(27))
+    return blur(np.asarray(im).astype(np.float32), 2.5)
+
+
+def weather(l, wear=0.5, ground=False):
+    """Adds what years outdoors do: shade under ledges, dirt in corners, worn edges, and rain streaks."""
+    h = l.h
+    top = np.zeros((S, S), np.float32)
+    # Sky light comes from above, so anything below a projection sits in soft shade.
+    for d, k in ((6, 0.5), (18, 0.32), (44, 0.2)):
+        top += np.clip(np.roll(blur(h, d * 0.35), d, 0) - h, 0, 0.35) * k * 7
+    top[:3] = top[3]
+    edge = np.clip((h - blur(h, 3)) * 55, 0, 1)
+    pit = np.clip((blur(h, 6) - h) * 14, 0, 1)
+    src = np.clip((h - np.roll(h, -7, 0)) * 9, 0, 1) * (noise((46, 3), 911) > 0.52)
+    run = np.zeros((S, S), np.float32)
+    acc = np.zeros(S, np.float32)
+    fade = 0.985 + 0.012 * noise((30, 1), 77)[0]
+    for y in range(S * 2):
+        acc = acc * fade + src[y % S] * 0.2
+        run[y % S] = acc
+    run = np.clip(blur(run, 1.4), 0, 1) * (0.55 + 0.45 * noise((60, 6), 33))
+    dirt = np.array([0.46, 0.38, 0.29], np.float32)
+    lum = l.c.mean(-1, keepdims=True)
+    c = l.c * (1 - np.clip(top, 0, 0.62)[..., None])
+    c = c * (1 - (pit * 0.4 * wear)[..., None]) + dirt * lum * (pit * 0.4 * wear)[..., None]
+    c = c * (1 - (run * 0.30 * wear)[..., None] * np.array([0.72, 0.8, 0.9], np.float32))
+    c = c + (edge * 0.10 * wear)[..., None] * (1 - c)
+    if ground:
+        y = np.linspace(0, 1, S)[:, None]
+        splash = np.clip((y - 0.84) * 7 + (noise((18, 2), 5) - 0.5) * 0.8, 0, 1)
+        c = c * (1 - 0.5 * splash[..., None]) + rgb('#8f7a5c') * lum * 0.5 * splash[..., None]
+    l.c = c.clip(0, 1)
+    return l
 
 
 def flat(name, gain=1.0, tint=None, mean=None, sat=None):
@@ -145,402 +195,449 @@ def flat(name, gain=1.0, tint=None, mean=None, sat=None):
     return Layer((d * gain * (0.55 + 0.45 * ao)).clip(0, 1), r=load(name, 'r').mean(-1), n=load(name, 'n'))
 
 
-def glass(l, m, tint='#1d2a33', e=1.0, curtains=True, seed=0):
+def stone(l, m, tint='#ddd2ba', **k):
+    """Carved limestone trim."""
+    l.put(m, tone(tex('yellow_plaster', scale=2) * 0.6 + tex('sand_01', scale=2) * 0.4, tint), r=0.85, **k)
+
+
+def wood(l, m, tint='#5b3524', across=False, **k):
+    a = tex('rough_wood', scale=2)
+    if across:
+        a = a.transpose(1, 0, 2)
+    # Old paint: the colour coat is chipped along the grain.
+    chip = np.clip((a.mean(-1) - a.mean() - 0.10) * 9, 0, 0.8)[..., None]
+    l.put(m, tone(a, tint) * (1 - chip) + a * 1.05 * chip, r=0.62, **k)
+
+
+def metal(l, m, tint='#8a8f92', **k):
+    f = fbm(515, 6)[..., None]
+    rust = np.clip((fbm(616, 16) - 0.60) * 7, 0, 0.6)[..., None]
+    l.put(m, rgb(tint) * (0.86 + 0.28 * f) * (1 - rust) + rgb('#6d4228') * rust, r=0.45, **k)
+
+
+def rects(l, *boxes):
+    """One mask for several rectangles given as fractions."""
+    def draw(d):
+        for x0, y0, x1, y1 in boxes:
+            d.rectangle([x0 * S * 2, y0 * S * 2, x1 * S * 2 - 1, y1 * S * 2 - 1], fill=255)
+    return l.mask(draw)
+
+
+def shape(l, pts):
+    return l.mask(lambda d: d.polygon([(x * S * 2, y * S * 2) for x, y in pts], fill=255))
+
+
+def photo(key, box=(0, 0, 1, 1), size=(S, S)):
+    """A crop of a source photo. box is in fractions."""
+    im = Image.open(PHOTOS / f'{key}.jpg').convert('RGB')
+    w, h = im.size
+    return np.asarray(im.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h))).resize(size, Image.LANCZOS)).astype(np.float32) / 255
+
+
+def room(l, m, seed, glow=1.0):
+    """What you see through a window by day: deep shade, a hint of ceiling light, and folds of curtain."""
+    y, x = np.mgrid[0:S, 0:S] / S
     f = fbm(300 + seed, 3)
-    c = rgb(tint) * (0.7 + 0.6 * f[..., None])
-    l.put(m, c, h=-0.12, r=0.12, e=e)
-    if curtains:
-        x = np.linspace(0, 1, S)[None, :]
-        fold = (0.5 + 0.5 * np.sin(x * 260)) * np.ones((S, 1))
-        cl = m * (noise((3, 1), 77 + seed) > 0.55)
-        l.put(cl * 0.55, rgb(['#8c3b35', '#b99a5e', '#4d6b78', '#a86f42'][seed % 4]) * (0.6 + 0.4 * fold[..., None]))
+    c = rgb('#1b1a19') * (0.6 + 0.8 * f[..., None]) + rgb('#4a3a28') * np.exp(-((y - 0.2) * 5) ** 2)[..., None] * 0.35
+    fold = 0.55 + 0.45 * np.sin(x * 210 + 5 * np.sin(y * 7 + seed)) * (0.8 + 0.2 * np.sin(x * 57))
+    drape = (noise((4, 1), 77 + seed) > 0.5).astype(np.float32)
+    cloth = rgb(['#a8564a', '#c9ad76', '#6f8a95', '#b9875a', '#d8cdb8'][seed % 5]) * fold[..., None] * 0.62
+    c = c * (1 - drape[..., None]) + cloth * drape[..., None]
+    l.put(m, c, h=-0.22, r=0.75, e=glow)
+
+
+def pane(l, m, seed=0):
+    """Dusty window glass."""
+    f = fbm(420 + seed, 5)
+    k = m[..., None]
+    l.c = l.c * (1 - 0.32 * k) + (rgb('#5f7078') * (0.7 + 0.6 * f[..., None])) * 0.32 * k
+    l.r = l.r * (1 - m) + (0.10 + 0.18 * f) * m
 
 
 # ------------------------------------------------------------------ haveli facades
-def border(l, x0, y0, x1, y1, color, w=0.012):
-    for a in ((x0, y0, x1, y0 + w), (x0, y1 - w, x1, y1), (x0, y0, x0 + w, y1), (x1 - w, y0, x1, y1)):
-        l.rect(*a, color=color, dh=0.0)
+def cornice(l, y, depth=0.10, tint='#e2d8c2', dentils=True):
+    """A run of moulded stone with a row of small brackets underneath."""
+    for a, b, h in ((0, 0.016, depth), (0.016, 0.028, depth * 0.72), (0.028, 0.036, depth * 0.4)):
+        stone(l, rects(l, (0, y + a, 1, y + b)), tint, h=h)
+    if dentils:
+        n = 20
+        stone(l, rects(l, *[((i + 0.24) / n, y + 0.036, (i + 0.76) / n, y + 0.056) for i in range(n)]), tint, h=depth * 0.45)
 
 
-def floral_band(l, y, col1, col2, n=12, size=0.018):
-    """A painted frieze of buds, common under eaves and sills."""
+def louvre(l, x0, y0, x1, y1, paint, h=-0.06):
+    """A panelled wooden shutter leaf with slats in the upper half."""
+    wood(l, rects(l, (x0, y0, x1, y1)), paint, h=h)
+    w, t = x1 - x0, 0.018
+    mid = y0 + (y1 - y0) * 0.56
+    n = 11
     for i in range(n):
-        x = (i + 0.5) / n
-        l.oval(x, y, size * 0.8, size, color=col1)
-        l.oval(x, y - size * 0.3, size * 0.35, size * 0.5, color=col2)
-        l.oval(x + 0.5 / n, y + size * 0.3, size * 0.3, size * 0.3, color=col2)
+        a = y0 + t + (mid - y0 - 2 * t) * i / n
+        b = a + (mid - y0 - 2 * t) / n
+        m = rects(l, (x0 + w * 0.14, a, x1 - w * 0.14, b))
+        ramp = np.linspace(0, 1, S)[:, None]
+        l.h += m * (((ramp - a) / (b - a)).clip(0, 1) * 0.02 - 0.022)
+    l.put(rects(l, (x0 + w * 0.16, mid + t, x1 - w * 0.16, y1 - t)), dh=-0.014)
+    l.put(rects(l, (x0 + w * 0.26, mid + t * 2.2, x1 - w * 0.26, y1 - t * 2.2)), dh=0.012)
 
 
-def mouldings(l, plinth=False):
-    l.rect(0, 0, 1, 0.022, color='#e9dfc6', dh=0.10, keep=0.4)
-    l.rect(0, 0.022, 1, 0.04, color='#cdbb95', dh=0.05, keep=0.4)
-    l.rect(0, 0.965, 1, 1.0, color='#dccfae', dh=0.05, keep=0.4)
+def arched_window(l, cx, w, top, bot, paint='#5b3524', shut=0, seed=0, cusps=5, frame='#e4dac4', rail=True):
+    """A Mewar window: moulded surround, cusped arch, wooden leaves, and a stone sill on brackets.
 
-
-def arched_window(l, cx, w, top, bot, wood='#5b3524', closed=False, seed=0, cusps=5, frame='#efe6cf', sill=True):
-    l.poly(arch(cx, w + 0.07, top - 0.035, bot + 0.02), color=frame, dh=0.035, keep=0.3)
-    l.poly(arch(cx, w + 0.025, top - 0.012, bot), color='#a9834f', dh=-0.02, keep=0.3)
-    m = l.poly(arch(cx, w, top, bot, cusps), color='#1a1512', h=-0.16, r=0.6, e=1.0)
-    spring = top + (w / 2) * MW / MH
-    if closed:
-        half = l.mask(lambda d: d.rectangle([(cx - w / 2) * S * 2, spring * S * 2, (cx + w / 2) * S * 2, bot * S * 2], fill=255)) * m
-        l.put(half, wood, h=-0.08, r=0.7, e=0.0)
-        for s in (-1, 1):
-            for k in range(3):
-                y0 = spring + 0.02 + k * (bot - spring - 0.02) / 3
-                l.rect(cx + s * w * 0.27 - w * 0.17, y0, cx + s * w * 0.27 + w * 0.17, y0 + (bot - spring) / 3 - 0.03, color=rgb(wood) * 0.72, dh=-0.02)
-        l.rect(cx - 0.004, spring, cx + 0.004, bot, color='#1c1009', dh=-0.02)
+    shut is 0 for open leaves, 1 for closed, 2 for one leaf open."""
+    for grow, h in ((0.10, 0.03), (0.072, 0.052), (0.045, 0.034)):
+        stone(l, shape(l, arch(cx, w + grow, top - grow * 0.55, bot + 0.01)), frame, h=h)
+    m = shape(l, arch(cx, w, top, bot, cusps))
+    spring = top + (w / 2) * MW / MH * 1.05
+    room(l, m, seed)
+    # Timber lintel and fan above the leaves.
+    wood(l, m * rects(l, (0, spring - 0.012, 1, spring + 0.012)), paint, h=-0.045, e=0.0)
+    lo = spring + 0.012
+    half = w / 2
+    if shut:
+        louvre(l, cx - half, lo, cx - 0.004, bot, paint)
+        if shut == 1:
+            louvre(l, cx + 0.004, lo, cx + half, bot, paint)
+        l.e *= 1 - rects(l, (cx - half, lo, cx + (half if shut == 1 else -0.004), bot))
     else:
-        for s in (-1, 1):
-            l.rect(cx + s * w * 0.41 - w * 0.09, spring, cx + s * w * 0.41 + w * 0.09, bot, color=wood, h=-0.03, r=0.7, e=0)
-        l.rect(cx - w * 0.33, bot - 0.10, cx + w * 0.33, bot - 0.088, color='#30302c', h=-0.03, e=0)
-        for i in range(7):
-            x = cx - w * 0.31 + i * w * 0.62 / 6
-            l.rect(x - 0.003, bot - 0.10, x + 0.003, bot, color='#30302c', h=-0.03, e=0)
-    if sill:
-        l.rect(cx - w / 2 - 0.06, bot, cx + w / 2 + 0.06, bot + 0.028, color='#e6dbbf', dh=0.09, keep=0.3)
+        for s_ in (-1, 1):
+            a, b = sorted((cx + s_ * half, cx + s_ * (half - 0.045)))
+            wood(l, rects(l, (a, lo, b, bot)), paint, h=-0.03, e=0.0)
+    if rail and shut != 1:
+        y = bot - 0.115
+        bars = [(cx - half + (i + 0.5) * w / 9 - 0.003, y, cx - half + (i + 0.5) * w / 9 + 0.003, bot) for i in range(9)]
+        metal(l, m * rects(l, (cx - half, y, cx + half, y + 0.009), (cx - half, bot - 0.02, cx + half, bot - 0.012), *bars), '#3b3a38', h=-0.02, e=0.0)
+    stone(l, rects(l, (cx - half - 0.075, bot, cx + half + 0.075, bot + 0.022)), frame, h=0.13)
+    stone(l, rects(l, (cx - half - 0.05, bot + 0.022, cx + half + 0.05, bot + 0.034)), frame, h=0.08)
+    stone(l, rects(l, *[(cx + q * half - 0.014, bot + 0.034, cx + q * half + 0.014, bot + 0.066) for q in (-0.85, 0, 0.85)]), frame, h=0.06)
 
 
-def hv_win(seed, closed, wood):
-    l = plaster(seed, 0.8)
-    mouldings(l)
-    l.rect(0.12, 0.13, 0.88, 0.92, color='#efe5cc', dh=0.012, keep=0.7)
-    border(l, 0.14, 0.15, 0.86, 0.90, '#9c5a34', 0.008)
-    border(l, 0.155, 0.165, 0.845, 0.885, '#40688c', 0.004)
-    arched_window(l, 0.5, 0.36, 0.27, 0.80, wood=wood, closed=closed, seed=seed)
-    for s in (-1, 1):
-        l.oval(0.5 + s * 0.24, 0.28, 0.035, 0.035, color='#a8492f')
-        l.oval(0.5 + s * 0.24, 0.28, 0.018, 0.018, color='#e0b45a')
-    floral_band(l, 0.085, '#8f3b2a', '#3e6b52')
-    return l
+def painted_line(l, boxes, color, strength=0.6):
+    """A faded brush line on limewash."""
+    l.put(rects(l, *boxes) * strength * (0.55 + 0.45 * fbm(808, 9)), color)
 
 
-def hv_pair(seed):
-    l = plaster(seed, 0.8)
-    mouldings(l)
-    for c in (0.27, 0.73):
-        arched_window(l, c, 0.27, 0.30, 0.78, wood='#6b2f22', closed=(c > 0.5), seed=seed)
-    l.rect(0.46, 0.2, 0.54, 0.85, color='#e9dfc6', dh=0.04, keep=0.4)
-    floral_band(l, 0.09, '#2f5f86', '#b1532f', 14, 0.016)
-    l.rect(0.0, 0.88, 1, 0.9, color='#a55c33')
-    return l
+def frame_line(l, x0, y0, x1, y1, color, w=0.006, k=0.6):
+    painted_line(l, [(x0, y0, x1, y0 + w), (x0, y1 - w, x1, y1), (x0, y0, x0 + w, y1), (x1 - w, y0, x1, y1)], color, k)
+
+
+def hv_win(seed, shut, paint, wear=0.45):
+    l = plaster(seed, wear)
+    cornice(l, 0)
+    frame_line(l, 0.10, 0.12, 0.90, 0.93, '#8a5a3c')
+    arched_window(l, 0.5, 0.36, 0.24, 0.78, paint, shut, seed)
+    return weather(l, 0.35 + wear * 0.6)
+
+
+def hv_pair(seed, paint='#6b3326'):
+    l = plaster(seed, 0.5)
+    cornice(l, 0)
+    arched_window(l, 0.265, 0.29, 0.26, 0.77, paint, 1, seed)
+    arched_window(l, 0.735, 0.29, 0.26, 0.77, paint, 0, seed + 1)
+    stone(l, rects(l, (0.478, 0.10, 0.522, 0.92)), h=0.05)
+    stone(l, rects(l, (0.462, 0.10, 0.538, 0.135), (0.462, 0.885, 0.538, 0.92)), h=0.075)
+    painted_line(l, [(0, 0.925, 1, 0.936)], '#8c4c34')
+    return weather(l, 0.6)
 
 
 def hv_jali(seed):
-    l = plaster(seed, 0.7)
-    mouldings(l)
-    l.poly(arch(0.5, 0.62, 0.17, 0.88), color='#efe6cf', dh=0.03, keep=0.3)
-    m = l.poly(arch(0.5, 0.52, 0.22, 0.84), color='#e5d9bb', h=-0.03, keep=0.3)
+    """A pierced stone screen in an arched panel."""
+    l = plaster(seed, 0.4)
+    cornice(l, 0)
+    for g_, h in ((0.10, 0.03), (0.07, 0.055), (0.04, 0.03)):
+        stone(l, shape(l, arch(0.5, 0.54 + g_, 0.18 - g_ * 0.5, 0.86 + g_ * 0.3)), h=h)
+    m = shape(l, arch(0.5, 0.54, 0.18, 0.86))
+    stone(l, m, '#d8ccb2', h=0.0)
     y, x = np.mgrid[0:S, 0:S] / S
-    n = 18
+    n = 13
     u, v = x * n, y * n * MH / MW
-    q = ((np.hypot((u % 1) - 0.5, (v % 1) - 0.5) < 0.33) | (np.hypot(((u + 0.5) % 1) - 0.5, ((v + 0.5) % 1) - 0.5) < 0.2)).astype(np.float32)
-    l.put(blur(q, 1.2) * m, '#241b14', h=-0.1, r=0.8, e=0.8)
-    return l
+    q = np.zeros((S, S), np.float32)
+    for ox, oy in ((0, 0), (0.5, 0.5)):
+        a, b = ((u + ox) % 1) - 0.5, ((v + oy) % 1) - 0.5
+        r, t = np.hypot(a, b), np.arctan2(b, a)
+        q = np.maximum(q, np.clip((0.27 + 0.055 * np.cos(t * 6) - r) * 30, 0, 1))
+    l.put(blur(q.astype(np.float32), 0.8) * m, '#17120e', h=-0.09, r=0.9, e=0.8)
+    return weather(l, 0.5)
 
 
-def hv_arcade(seed):
-    """Open gallery: deep shade behind columns, with a balustrade."""
-    l = plaster(seed, 0.6)
-    mouldings(l)
+def hv_arcade(seed, tint='#e3d9c3'):
+    """An open gallery: cusped arches on turned columns, deep shade, and a pierced balustrade."""
+    l = plaster(seed, 0.35)
+    y, x = np.mgrid[0:S, 0:S] / S
+    m = np.zeros((S, S), np.float32)
     for c in (1 / 6, 0.5, 5 / 6):
-        l.poly(arch(c, 0.285, 0.13, 0.965, 5), color='#2a2119', h=-0.6, r=0.9, e=0.7)
-    y = np.linspace(0, 1, S)[:, None] * np.ones((1, S))
-    deep = (l.h < -0.4).astype(np.float32)
-    l.c = l.c * (1 - deep[..., None] * 0.0) + (deep * np.clip(y - 0.35, 0, 1) * 0.28)[..., None] * rgb('#c9a774')
-    for x in (0, 1 / 3, 2 / 3, 1):
-        l.rect(x - 0.026, 0.33, x + 0.026, 0.965, color='#dccfae', h=0.02, keep=0.2)
-        l.rect(x - 0.04, 0.30, x + 0.04, 0.345, color='#e3d5b2', h=0.05, keep=0.3)
-        l.rect(x - 0.036, 0.72, x + 0.036, 0.76, color='#d8c9a4', h=0.04)
-    l.rect(0, 0.735, 1, 0.76, color='#efe5cb', h=0.05)
-    m = l.rect(0, 0.76, 1, 0.94, color='#e6dabc', h=0.0)
-    yy, xx = np.mgrid[0:S, 0:S] / S
-    q = (np.hypot(((xx * 15) % 1) - 0.5, ((yy * 16) % 1) - 0.5) < 0.34).astype(np.float32)
-    l.put(blur(q, 1) * m, '#4a3c2c', h=-0.08)
-    return l
+        stone(l, shape(l, arch(c, 0.31, 0.105, 0.97)), tint, h=0.03)
+    for c in (1 / 6, 0.5, 5 / 6):
+        m = np.maximum(m, shape(l, arch(c, 0.268, 0.13, 0.97, 5)))
+    back = tone(tex('painted_plaster_wall'), '#8a7558') * (0.2 + 0.42 * np.clip((y - 0.2) * 1.3, 0, 1))[..., None]
+    l.put(m, back, h=-0.55, r=0.9, e=0.7)
+    # A doorway in the back wall of each gallery.
+    for c in (1 / 6, 5 / 6):
+        l.put(shape(l, arch(c, 0.13, 0.36, 0.97)) * m, '#100c09', h=-0.62)
+    for c in (0, 1 / 3, 2 / 3, 1):
+        shaft = np.sqrt(np.clip(1 - ((x - c) / 0.027) ** 2, 0, 1)) * (np.abs(x - c) < 0.027) * (y > 0.31) * (y < 0.97)
+        stone(l, (shaft > 0).astype(np.float32), tint, h=0.0)
+        l.h += shaft * 0.07
+        for a, b, w, h in ((0.285, 0.315, 0.048, 0.09), (0.315, 0.335, 0.038, 0.075), (0.70, 0.725, 0.04, 0.085), (0.45, 0.462, 0.033, 0.08)):
+            stone(l, rects(l, (c - w, a, c + w, b)), tint, h=h)
+    base = rects(l, (0, 0.74, 1, 0.975))
+    stone(l, base, tint, h=0.015)
+    u, v = x * 12, (y - 0.775) * 12 * MH / MW
+    a, b = (u % 1) - 0.5, (v % 1) - 0.5
+    q = np.clip((0.33 - np.hypot(a, b) + 0.05 * np.cos(np.arctan2(b, a) * 4)) * 26, 0, 1) * rects(l, (0, 0.775, 1, 0.945))
+    l.put(q.astype(np.float32), '#1c1510', h=-0.10)
+    stone(l, rects(l, (0, 0.735, 1, 0.76)), tint, h=0.085)
+    stone(l, rects(l, (0, 0.955, 1, 0.985)), tint, h=0.05)
+    cornice(l, 0, 0.12, tint)
+    return weather(l, 0.45)
 
 
-def elephant(d, cx, cy, s, face, fill):
-    """Silhouette of a caparisoned elephant for painted murals."""
-    f = lambda x, y: ((cx + face * x * s) * S * 2, (cy + y * s * MW / MH) * S * 2)
-    d.ellipse([*sorted([f(-0.5, 0)[0], f(0.35, 0)[0]])[:1], f(0, -0.42)[1], *sorted([f(-0.5, 0)[0], f(0.35, 0)[0]])[1:], f(0, 0.22)[1]], fill=fill)
-    d.ellipse([min(f(0.2, 0)[0], f(0.68, 0)[0]), f(0, -0.5)[1], max(f(0.2, 0)[0], f(0.68, 0)[0]), f(0, -0.02)[1]], fill=fill)
-    d.polygon([f(0.56, -0.3), f(0.7, -0.2), f(0.74, 0.1), f(0.86, 0.3), f(0.8, 0.36), f(0.66, 0.2), f(0.56, -0.05)], fill=fill)
-    for x in (-0.44, -0.24, 0.08, 0.24):
-        d.polygon([f(x, 0), f(x + 0.15, 0), f(x + 0.14, 0.52), f(x + 0.01, 0.52)], fill=fill)
-    d.polygon([f(-0.48, -0.15), f(-0.58, 0.25), f(-0.54, 0.25), f(-0.44, -0.05)], fill=fill)
+def hv_mural(seed, key, box):
+    """A real wall painting, photographed in Bagore ki Haveli, set into limewash."""
+    l = plaster(seed, 0.6)
+    cornice(l, 0)
+    pic = photo(key, box, (int(S * 0.72), int(S * 0.56)))
+    y0, x0 = int(S * 0.2), int(S * 0.14)
+    art = np.zeros((S, S, 3), np.float32)
+    art[y0:y0 + pic.shape[0], x0:x0 + pic.shape[1]] = pic
+    m = np.zeros((S, S), np.float32)
+    m[y0:y0 + pic.shape[0], x0:x0 + pic.shape[1]] = 1
+    m = blur(m, 2.0) * np.clip(1.25 - 1.6 * (fbm(seed + 9, 6) > 0.66), 0.25, 1)
+    l.put(m, art)
+    stone(l, rects(l, (0.12, 0.18, 0.88, 0.2), (0.12, 0.76, 0.88, 0.78), (0.12, 0.18, 0.14, 0.78), (0.86, 0.18, 0.88, 0.78)), h=0.022)
+    return weather(l, 0.55, True)
 
 
-def hv_mural(seed):
-    l = plaster(seed, 0.75)
-    mouldings(l)
-    border(l, 0.06, 0.12, 0.94, 0.9, '#9c4a2c', 0.014)
-    border(l, 0.085, 0.145, 0.915, 0.875, '#c99a3e', 0.007)
-    f = 1 if seed % 2 else -1
-    l.put(l.mask(lambda d: elephant(d, 0.5, 0.56, 0.42, f, 255)) * 0.92, '#55606e', keep=0.3)
-    cx = 0.5 - f * 0.03
-    l.poly([(cx - 0.12, 0.42), (cx + 0.1, 0.42), (cx + 0.13, 0.62), (cx - 0.15, 0.62)], color='#b3342b')
-    border(l, cx - 0.12, 0.43, cx + 0.1, 0.61, '#e2b44c', 0.008)
-    l.poly([(cx - 0.07, 0.42), (cx + 0.05, 0.42), (cx + 0.04, 0.35), (cx - 0.06, 0.35)], color='#d9a63c')
-    l.poly([(cx - 0.09, 0.35), (cx + 0.07, 0.35), (cx - 0.01, 0.27)], color='#a3302a')
-    l.oval(0.5 + f * 0.19, 0.46, 0.008, 0.008, color='#f3ead2')
-    for i in range(9):
-        x = 0.13 + i * 0.0925
-        l.rect(x - 0.003, 0.77, x + 0.003, 0.85, color='#3d6b45')
-        l.oval(x, 0.765, 0.016, 0.018, color='#c24a3b')
-    return l
-
-
-def hv_door(seed):
-    l = plaster(seed, 0.9)
-    mouldings(l)
-    l.poly(arch(0.5, 0.74, 0.09, 1.0), color='#e9ddbf', dh=0.06, keep=0.3)
-    l.poly(arch(0.5, 0.62, 0.14, 1.0), color='#b98f55', dh=-0.03, keep=0.3)
-    m = l.poly(arch(0.5, 0.54, 0.18, 1.0, 7), color='#4b2b1b', h=-0.22, r=0.65)
-    w = load('rough_wood', 'd').mean(-1, keepdims=True)
-    l.c = l.c * (1 - m[..., None]) + (w / w.mean() * rgb('#5d3520')) * m[..., None]
+def hv_door(seed, paint='#4d2f1f'):
+    """A studded double door under a cusped arch, with stone side seats."""
+    l = plaster(seed, 0.7)
+    cornice(l, 0)
+    for g_, h in ((0.13, 0.03), (0.09, 0.06), (0.05, 0.035)):
+        stone(l, shape(l, arch(0.5, 0.56 + g_, 0.16 - g_ * 0.5, 1.0)), h=h)
+    m = shape(l, arch(0.5, 0.56, 0.16, 1.0, 7))
+    wood(l, m, paint, h=-0.20)
+    top = 0.40
+    wood(l, m * rects(l, (0, top - 0.03, 1, top)), paint, h=-0.14)
+    l.put(m * rects(l, (0.497, top, 0.503, 1)), '#0e0805', h=-0.24)
+    for sx in (0.25, 0.53):
+        for r_ in range(4):
+            y0 = top + 0.03 + r_ * 0.145
+            l.put(rects(l, (sx, y0, sx + 0.22, y0 + 0.115)), dh=-0.018)
+            l.put(rects(l, (sx + 0.03, y0 + 0.022, sx + 0.19, y0 + 0.093)), dh=0.014)
     for i in range(6):
-        for j in range(7):
-            x, y = 0.27 + i * 0.092, 0.42 + j * 0.085
-            l.oval(x, y, 0.009, 0.0085, color='#b08a4a', h=-0.17, r=0.4)
-    l.rect(0.496, 0.33, 0.504, 1.0, color='#1d0f08', h=-0.25)
-    for s in (-1, 1):
-        l.oval(0.5 + s * 0.4, 0.22, 0.05, 0.05, color='#a8452c')
-        l.oval(0.5 + s * 0.4, 0.22, 0.03, 0.03, color='#e3b753')
-    return l
+        for j in range(5):
+            x, y = 0.265 + i * 0.094, top + 0.015 + j * 0.145
+            metal(l, l.mask(lambda d: d.ellipse([(x - 0.009) * S * 2, (y - 0.0085) * S * 2, (x + 0.009) * S * 2, (y + 0.0085) * S * 2], fill=255)), '#8d6b35', h=-0.155)
+    for s_ in (-1, 1):
+        metal(l, l.mask(lambda d: d.ellipse([(0.5 + s_ * 0.05 - 0.022) * S * 2, 0.695 * S * 2, (0.5 + s_ * 0.05 + 0.022) * S * 2, 0.737 * S * 2], outline=255, width=14)), '#9a7a3e', h=-0.12)
+    stone(l, rects(l, (0.02, 0.86, 0.17, 1.0), (0.83, 0.86, 0.98, 1.0)), h=0.12)
+    return weather(l, 0.6, True)
 
 
-def hv_blank(seed):
-    l = plaster(seed, 1.0)
-    mouldings(l)
-    l.poly(arch(0.5, 0.18, 0.42, 0.62, 3), color='#cdbd97', h=-0.05, keep=0.4)
-    return l
+def hv_blank(seed, wear=0.9):
+    l = plaster(seed, wear)
+    cornice(l, 0, dentils=False)
+    m = shape(l, arch(0.5, 0.17, 0.40, 0.60, 3))
+    stone(l, shape(l, arch(0.5, 0.21, 0.38, 0.615)), h=0.02)
+    l.put(m, tone(tex('painted_plaster_wall'), '#a8977a'), h=-0.09)
+    return weather(l, 0.8, True)
 
 
 # ------------------------------------------------------------------ modern facades
-def grille(l, x0, y0, x1, y1, n=6, col='#e8e6e0', h=0.01):
-    for i in range(n + 1):
-        x = x0 + (x1 - x0) * i / n
-        l.rect(x - 0.003, y0, x + 0.003, y1, color=col, h=h, e=0)
-    for j in range(5):
-        y = y0 + (y1 - y0) * j / 4
-        l.rect(x0, y - 0.003, x1, y + 0.003, color=col, h=h, e=0)
+def slab(l, tint='#cfcac0'):
+    stone(l, rects(l, (0, 0, 1, 0.032)), tint, h=0.035)
 
 
-def slab(l):
-    l.rect(0, 0, 1, 0.035, color='#d8d5cc', dh=0.03, keep=0.6)
+def grille(l, x0, y0, x1, y1, n=8, tint='#dcdad3', h=0.015):
+    """Welded steel window bars with a simple curl pattern."""
+    boxes = [(x0 + (x1 - x0) * i / n - 0.0028, y0, x0 + (x1 - x0) * i / n + 0.0028, y1) for i in range(n + 1)]
+    boxes += [(x0, y0 + (y1 - y0) * q - 0.004, x1, y0 + (y1 - y0) * q + 0.004) for q in (0.0, 0.3, 0.7, 1.0)]
+    metal(l, rects(l, *boxes), tint, h=h, e=0.0)
+    for i in range(n // 2):
+        cx, cy = x0 + (x1 - x0) * (2 * i + 1) / n, (y0 + y1) / 2
+        m = l.mask(lambda d: d.ellipse([(cx - 0.02) * S * 2, (cy - 0.026) * S * 2, (cx + 0.02) * S * 2, (cy + 0.026) * S * 2], outline=255, width=9))
+        metal(l, m, tint, h=h, e=0.0)
 
 
-def md_win(seed, wood='#4e6f6b', chhajja=True):
-    l = plaster(seed, 0.55)
+def opening(l, x0, y0, x1, y1, seed, surround='#e6e2d8'):
+    stone(l, rects(l, (x0 - 0.028, y0 - 0.026, x1 + 0.028, y1 + 0.02)), surround, h=0.03)
+    m = rects(l, (x0, y0, x1, y1))
+    room(l, m, seed)
+    pane(l, m, seed)
+    return m
+
+
+def chhajja(l, x0, x1, y, tint='#cfcabf'):
+    stone(l, rects(l, (x0, y, x1, y + 0.022)), tint, h=0.24)
+
+
+def md_win(seed, paint='#5a3a28', wear=0.35):
+    l = plaster(seed, wear)
     slab(l)
-    l.rect(0.24, 0.29, 0.76, 0.71, color='#efece4', dh=0.03, keep=0.3)
-    glass(l, l.mask(lambda d: d.rectangle([0.27 * S * 2, 0.31 * S * 2, 0.73 * S * 2, 0.69 * S * 2], fill=255)), seed=seed)
-    for x in (0.27, 0.42, 0.57, 0.715):
-        l.rect(x, 0.31, x + 0.015, 0.69, color=wood, h=-0.05, r=0.6, e=0)
-    l.rect(0.27, 0.43, 0.73, 0.443, color=wood, h=-0.05, e=0)
-    grille(l, 0.27, 0.45, 0.73, 0.69, 9)
-    if chhajja:
-        l.rect(0.2, 0.235, 0.8, 0.27, color='#dedbd2', h=0.3, keep=0.5)
-        m = l.rect(0.2, 0.27, 0.8, 0.31, dh=0)
-        l.c *= 1 - 0.45 * m[..., None]
-    return l
+    opening(l, 0.26, 0.30, 0.74, 0.70, seed)
+    wood(l, rects(l, (0.26, 0.30, 0.74, 0.318), (0.26, 0.682, 0.74, 0.70), *[(x, 0.30, x + 0.02, 0.70) for x in (0.26, 0.413, 0.567, 0.72)], (0.26, 0.41, 0.74, 0.424)), paint, h=-0.06, e=0.0)
+    grille(l, 0.275, 0.43, 0.725, 0.685, 10)
+    stone(l, rects(l, (0.22, 0.70, 0.78, 0.722)), h=0.09)
+    chhajja(l, 0.18, 0.82, 0.225)
+    return weather(l, 0.45 + wear * 0.4)
 
 
 def md_slide(seed):
-    l = plaster(seed, 0.4)
+    l = plaster(seed, 0.25)
     slab(l)
-    glass(l, l.mask(lambda d: d.rectangle([0.14 * S * 2, 0.26 * S * 2, 0.86 * S * 2, 0.7 * S * 2], fill=255)), '#24343a', seed=seed)
-    for x in (0.14, 0.5, 0.845):
-        l.rect(x - 0.005, 0.26, x + 0.018, 0.7, color='#c9ccce', h=-0.04, r=0.35, e=0)
-    for y in (0.26, 0.685):
-        l.rect(0.14, y, 0.86, y + 0.016, color='#c9ccce', h=-0.04, r=0.35, e=0)
-    l.rect(0.1, 0.71, 0.9, 0.735, color='#5a4a42', h=0.05, r=0.4)
-    l.rect(0.06, 0.2, 0.94, 0.225, color='#cfcac0', h=0.25, keep=0.5)
-    m = l.rect(0.06, 0.225, 0.94, 0.27, dh=0)
-    l.c *= 1 - 0.4 * m[..., None]
-    return l
+    opening(l, 0.14, 0.27, 0.86, 0.70, seed)
+    metal(l, rects(l, (0.14, 0.27, 0.86, 0.284), (0.14, 0.686, 0.86, 0.70), *[(x, 0.27, x + 0.015, 0.70) for x in (0.14, 0.318, 0.492, 0.668, 0.845)]), '#b9bdbf', h=-0.05, e=0.0)
+    l.put(rects(l, (0.10, 0.70, 0.90, 0.722)), tone(tex('concrete_wall_008', scale=2), '#4e443d'), h=0.085, r=0.25)
+    chhajja(l, 0.06, 0.94, 0.20)
+    return weather(l, 0.4)
 
 
 def md_balc(seed):
-    l = plaster(seed, 0.4)
+    """A balcony door beside a small window."""
+    l = plaster(seed, 0.3)
     slab(l)
-    glass(l, l.mask(lambda d: d.rectangle([0.12 * S * 2, 0.2 * S * 2, 0.42 * S * 2, 0.97 * S * 2], fill=255)), seed=seed)
-    grille(l, 0.12, 0.2, 0.42, 0.97, 5, '#8a6a4c')
-    l.rect(0.55, 0.32, 0.9, 0.68, color='#eae7df', dh=0.03)
-    glass(l, l.mask(lambda d: d.rectangle([0.575 * S * 2, 0.34 * S * 2, 0.875 * S * 2, 0.66 * S * 2], fill=255)), seed=seed + 1)
-    grille(l, 0.575, 0.34, 0.875, 0.66, 5)
-    return l
+    opening(l, 0.12, 0.21, 0.44, 0.985, seed)
+    wood(l, rects(l, *[(x, 0.21, x + 0.022, 0.985) for x in (0.12, 0.269, 0.418)], (0.12, 0.21, 0.44, 0.23), (0.12, 0.60, 0.44, 0.62), (0.12, 0.80, 0.44, 0.985)), '#6a4530', h=-0.05, e=0.0)
+    opening(l, 0.58, 0.33, 0.88, 0.66, seed + 1)
+    grille(l, 0.585, 0.335, 0.875, 0.655, 6)
+    chhajja(l, 0.05, 0.95, 0.15)
+    return weather(l, 0.4)
 
 
-def md_door(seed):
-    l = plaster(seed, 0.6)
+def garland(l, x0, x1, y):
+    """Marigold and mango-leaf toran over a door."""
+    R = np.random.default_rng(3)
+    for i in range(34):
+        t = i / 33
+        x, yy = x0 + (x1 - x0) * t, y + 0.016 * abs(math.sin(t * math.pi * 4))
+        c = np.array([[0.90, 0.46, 0.08], [0.93, 0.62, 0.10], [0.22, 0.36, 0.14]])[0 if i % 4 < 2 else 1 if i % 4 == 2 else 2] * R.uniform(0.8, 1.1)
+        l.put(l.mask(lambda d: d.ellipse([(x - 0.012) * S * 2, (yy - 0.012) * S * 2, (x + 0.012) * S * 2, (yy + 0.014) * S * 2], fill=255)), c, h=0.05, r=0.9)
+
+
+def md_door(seed, paint='#6b3f28'):
+    l = plaster(seed, 0.5)
     slab(l)
-    l.rect(0.27, 0.23, 0.63, 1, color='#d9d3c6', dh=0.04)
-    w = load('rough_wood', 'd').mean(-1, keepdims=True)
-    m = l.rect(0.3, 0.26, 0.6, 1, color='#6a3f28', h=-0.08, r=0.5)
-    l.c = l.c * (1 - m[..., None]) + (w / w.mean() * rgb('#6e4028')) * m[..., None]
-    for y in (0.32, 0.55, 0.78):
-        l.rect(0.335, y, 0.565, y + 0.17, dh=-0.02, color='#573220', keep=0.4)
-    l.oval(0.57, 0.64, 0.012, 0.012, color='#c9a552', h=-0.03, r=0.3)
-    l.rect(0.7, 0.36, 0.92, 0.62, color='#ece8dd', dh=0.02)
-    glass(l, l.mask(lambda d: d.rectangle([0.715 * S * 2, 0.375 * S * 2, 0.905 * S * 2, 0.605 * S * 2], fill=255)), seed=seed)
-    grille(l, 0.715, 0.375, 0.905, 0.605, 4)
-    for i, c in enumerate(['#d8772e', '#4a7a35'] * 6):
-        l.oval(0.3 + i * 0.027, 0.245 + 0.012 * math.sin(i), 0.014, 0.016, color=c, h=0.05)
-    return l
+    stone(l, rects(l, (0.25, 0.22, 0.65, 1)), h=0.035)
+    wood(l, rects(l, (0.285, 0.25, 0.615, 1)), paint, h=-0.10)
+    for x in (0.31, 0.46):
+        for y0, y1 in ((0.29, 0.50), (0.54, 0.72), (0.76, 0.95)):
+            l.put(rects(l, (x, y0, x + 0.13, y1)), dh=-0.02)
+            l.put(rects(l, (x + 0.022, y0 + 0.022, x + 0.108, y1 - 0.022)), dh=0.014)
+    metal(l, rects(l, (0.592, 0.60, 0.603, 0.66)), '#b08c46', h=-0.05)
+    opening(l, 0.72, 0.36, 0.92, 0.62, seed)
+    grille(l, 0.725, 0.365, 0.915, 0.615, 5)
+    garland(l, 0.27, 0.63, 0.235)
+    chhajja(l, 0.18, 0.72, 0.15)
+    return weather(l, 0.55, True)
 
 
-def md_blank(seed):
-    l = plaster(seed, 0.9)
+def md_blank(seed, wear=0.75):
+    l = plaster(seed, wear)
     slab(l)
-    l.rect(0.8, 0, 0.83, 1, color='#b9b2a4', h=0.06, r=0.5)
-    for y in (0.2, 0.7):
-        l.rect(0.79, y, 0.84, y + 0.02, color='#8d877b', h=0.08)
-    return l
+    x = np.arange(S)[None, :] / S
+    pipe = np.sqrt(np.clip(1 - ((x - 0.815) / 0.014) ** 2, 0, 1)) * np.ones((S, 1))
+    metal(l, (pipe > 0).astype(np.float32), '#a9a294', h=0.03)
+    l.h += (pipe * 0.05).astype(np.float32)
+    metal(l, rects(l, (0.79, 0.2, 0.84, 0.215), (0.79, 0.7, 0.84, 0.715)), '#77736b', h=0.085)
+    return weather(l, 0.85, True)
 
 
 def ap_win(seed):
-    l = md_win(seed, '#d9dadb')
-    l.rect(0.79, 0.55, 0.98, 0.72, color='#e4e4e0', h=0.28, r=0.5)
-    l.oval(0.865, 0.635, 0.055, 0.052, color='#3c4042', h=0.2)
-    for i in range(5):
-        l.oval(0.865, 0.635, 0.05 - i * 0.01, 0.047 - i * 0.0095, color='#8b8f90' if i % 2 else '#33373a', h=0.21)
-    m = l.rect(0.8, 0.72, 0.97, 0.95, dh=0)
-    l.c *= 1 - 0.25 * m[..., None] * (noise((30, 2), seed)[..., None])
-    return l
+    l = md_win(seed, '#8f9496')
+    y, x = np.mgrid[0:S, 0:S] / S
+    metal(l, rects(l, (0.795, 0.53, 0.985, 0.70)), '#d6d5cf', h=0.26)
+    r = np.hypot((x - 0.865) * MW, (y - 0.615) * MH)
+    fan = np.clip((0.205 - r) * 60, 0, 1).astype(np.float32)
+    l.put(fan, '#1e2224', h=0.17)
+    l.put((fan * (np.sin(r * 260) > 0.2)).astype(np.float32), '#a7aaa8', h=0.265, r=0.5)
+    metal(l, rects(l, (0.81, 0.70, 0.83, 0.735), (0.95, 0.70, 0.97, 0.735)), '#6e6a62', h=0.12)
+    return weather(l, 0.5)
 
 
-def of_glass(seed, tint='#1f3a46'):
-    l = Layer(np.ones((S, S, 3)) * rgb('#b9bec0'))
+def of_glass(seed, tint='#2f4650'):
+    """A curtain wall: tinted panes with slightly different tilts, so each catches a different bit of sky."""
+    l = Layer(np.ones((S, S, 3)) * rgb('#9aa0a2'), r=np.full((S, S), 0.4, np.float32))
+    R = np.random.default_rng(seed)
+    ramp_x, ramp_y = np.meshgrid(np.linspace(0, 1, S), np.linspace(0, 1, S))
     for i in range(3):
-        for j in range(2):
-            x0, y0 = i / 3 + 0.008, 0.02 + j * 0.42
-            m = l.mask(lambda d: d.rectangle([x0 * S * 2, y0 * S * 2, (x0 + 1 / 3 - 0.016) * S * 2, (y0 + 0.4) * S * 2], fill=255))
-            f = rng.uniform(0.75, 1.25)
-            l.put(m, np.clip(rgb(tint) * f, 0, 1), h=-0.02, r=0.06, e=0.9 if rng.random() < 0.7 else 0.1)
-    l.rect(0, 0.86, 1, 1, color='#a7adb0', h=0.01, r=0.35)
-    return l
+        for y0, y1 in ((0.012, 0.40), (0.42, 0.84)):
+            m = rects(l, (i / 3 + 0.007, y0, (i + 1) / 3 - 0.007, y1))
+            l.put(m, rgb(tint) * R.uniform(0.75, 1.2) * (0.9 + 0.2 * fbm(seed + i, 2)[..., None]), h=-0.03, r=0.05, e=0.85 if R.random() < 0.7 else 0.1)
+            l.h += m * (ramp_x * R.uniform(-1, 1) + ramp_y * R.uniform(-1, 1)).astype(np.float32) * 0.012
+    l.put(rects(l, (0, 0.855, 1, 0.995)), tone(tex('concrete_wall_008', scale=2), '#8d9294'), h=0.0, r=0.4)
+    return weather(l, 0.3)
 
 
 def of_strip(seed):
-    l = plaster(seed, 0.3)
-    glass(l, l.mask(lambda d: d.rectangle([0, 0.3 * S * 2, S * 2, 0.72 * S * 2], fill=255)), '#20333d', curtains=False, seed=seed)
-    for i in range(4):
-        l.rect(i / 4 - 0.008, 0.3, i / 4 + 0.008, 0.72, color='#d5d7d7', h=-0.03, r=0.35, e=0)
-    l.rect(0, 0.25, 1, 0.3, color='#c8c4ba', h=0.12)
-    l.rect(0, 0.72, 1, 0.75, color='#c8c4ba', h=0.06)
-    return l
+    l = plaster(seed, 0.2)
+    m = rects(l, (0, 0.30, 1, 0.70))
+    room(l, m, seed)
+    pane(l, m, seed)
+    l.put(m * 0.55, '#2b3d46', r=0.08)
+    metal(l, rects(l, (0, 0.30, 1, 0.312), (0, 0.688, 1, 0.70), *[(i / 4 - 0.008, 0.30, i / 4 + 0.008, 0.70) for i in range(5)]), '#c4c7c8', h=-0.03, e=0.0)
+    stone(l, rects(l, (0, 0.25, 1, 0.285)), h=0.14)
+    stone(l, rects(l, (0, 0.70, 1, 0.725)), h=0.07)
+    return weather(l, 0.45)
 
 
 def ind_win(seed):
-    l = flat('red_brick', mean=0.42)
-    l.rect(0, 0, 1, 0.05, color='#a8a398', h=0.05)
-    l.rect(0.15, 0.3, 0.85, 0.62, color='#8a8578', h=0.02)
-    for i in range(5):
-        for j in range(3):
-            x0, y0 = 0.17 + i * 0.133, 0.32 + j * 0.095
-            l.rect(x0, y0, x0 + 0.122, y0 + 0.085, color=rgb('#39454a') * rng.uniform(0.7, 1.5), h=-0.05, r=0.2, e=0.5)
-    return l
+    l = Layer(tex('red_brick', scale=2) * 0.9, n=np.tile(load('red_brick', 'n')[::2, ::2], (2, 2, 1)))
+    stone(l, rects(l, (0, 0, 1, 0.05)), '#a8a296', h=0.05)
+    m = rects(l, (0.14, 0.28, 0.86, 0.64))
+    room(l, m, seed)
+    pane(l, m, seed)
+    metal(l, rects(l, *[(0.14 + i * 0.12 - 0.004, 0.28, 0.14 + i * 0.12 + 0.004, 0.64) for i in range(7)], *[(0.14, 0.28 + j * 0.12 - 0.004, 0.86, 0.28 + j * 0.12 + 0.004) for j in range(4)]), '#5a6468', h=-0.04, e=0.0)
+    stone(l, rects(l, (0.11, 0.64, 0.89, 0.665)), '#b5ad9c', h=0.07)
+    return weather(l, 0.7)
 
 
 # ------------------------------------------------------------------ shops
-def shop_frame(l):
-    l.rect(0, 0, 1, 0.04, color='#cfc9bb', dh=0.04)
-    l.rect(0, 0.04, 0.045, 1, color='#c9c2b2', h=0.05, keep=0.4)
-    l.rect(0.955, 0.04, 1, 1, color='#c9c2b2', h=0.05, keep=0.4)
+def shop_frame(l, seed):
+    """Side piers, a rolled shutter housing, and guide rails."""
+    piers = rects(l, (0, 0, 0.05, 1), (0.95, 0, 1, 1), (0, 0, 1, 0.05))
+    p = plaster(seed + 50, 0.7)
+    l.c = l.c * (1 - piers[..., None]) + p.c * piers[..., None]
+    l.h = l.h * (1 - piers) + 0.05 * piers
+    l.e *= 1 - piers
+    l.r = l.r * (1 - piers) + 0.9 * piers
+    y = np.linspace(0, 1, S)[:, None] * np.ones((1, S))
+    roll = np.clip(1 - ((y - 0.10) / 0.052) ** 2, 0, 1) * rects(l, (0.05, 0.05, 0.95, 0.155))
+    metal(l, (roll > 0).astype(np.float32), '#8b9196', h=-0.04, e=0.0)
+    l.h += (np.sqrt(roll) * 0.10).astype(np.float32)
+    metal(l, rects(l, (0.05, 0.05, 0.066, 1), (0.934, 0.05, 0.95, 1)), '#7a7f83', h=0.0, e=0.0)
+    return l
 
 
-def sh_shut(seed, col):
-    l = plaster(seed, 0.8)
-    s = load('painted_metal_shutter', 'd').mean(-1, keepdims=True)
-    m = l.rect(0.05, 0.16, 0.95, 0.985, h=-0.12, r=0.5)
+def sh_shut(seed, paint):
+    l = plaster(seed, 0.6)
+    m = rects(l, (0.05, 0.14, 0.95, 1))
+    a = tex('painted_metal_shutter')
+    grime = 0.72 + 0.45 * fbm(seed + 3, 3)[..., None]
+    rust = np.clip((fbm(seed + 8, 14) - 0.62) * 6, 0, 0.6)[..., None]
+    l.put(m, tone(a, paint) * grime * (1 - rust) + rgb('#6b4229') * rust, h=-0.09, r=0.5)
     y = np.linspace(0, 1, S)[:, None]
-    l.h += m * 0.008 * np.sin(y * 2 * math.pi * 46)
-    grime = 0.75 + 0.4 * fbm(seed + 3, 3)[..., None]
-    l.c = l.c * (1 - m[..., None]) + s / s.mean() * rgb(col) * grime * m[..., None]
-    l.rect(0.05, 0.95, 0.95, 0.985, color='#4b4f52', h=-0.08, r=0.5)
-    l.oval(0.5, 0.9, 0.018, 0.016, color='#23262a', h=-0.05)
-    shop_frame(l)
-    return l
+    l.h += (m * 0.012 * np.abs(np.sin(y * math.pi * 40))).astype(np.float32)
+    metal(l, rects(l, (0.05, 0.955, 0.95, 0.985)), '#5b5f61', h=-0.05)
+    metal(l, rects(l, (0.46, 0.93, 0.54, 0.955)), '#3b3d3f', h=-0.03)
+    shop_frame(l, seed)
+    return weather(l, 0.75, True)
 
 
-def sh_open(seed, kind):
-    l = plaster(seed, 0.8)
-    m = l.rect(0.05, 0.13, 0.95, 1, color='#2b221a', h=-0.5, r=0.8, e=0.9)
+def sh_open(seed, key, box, gain=1.0, step=True):
+    """An open shop: a photographed interior set half a metre back in the wall."""
+    l = plaster(seed, 0.6)
+    pic = photo(key, box)
+    pic = (pic * gain).clip(0, 1)
     y, x = np.mgrid[0:S, 0:S] / S
-    lit = np.exp(-((x - 0.5) ** 2 + (y - 0.3) ** 2) * 7)[..., None]
-    l.c += m[..., None] * lit * rgb('#8a6a42') * 0.8
-    R = np.random.default_rng(seed)
-    bright = ['#c8322d', '#e08a1e', '#2d6fa8', '#2f8a4e', '#d9b832', '#a63a7c', '#e8e0cc', '#6c3f91', '#df5a3c', '#1f9a96']
-    pick = lambda: bright[R.integers(len(bright))]
-    if kind == 'textile':
-        for i in range(9):
-            x0 = 0.07 + i * 0.097
-            c = rgb(pick())
-            b = R.uniform(0.6, 0.86)
-            l.rect(x0, 0.16, x0 + 0.088, b, color=c, h=-0.2 + 0.05 * (i % 2), e=0.6)
-            for j in range(12):
-                yy = 0.18 + j * 0.055
-                if yy < b - 0.02:
-                    for k in range(3):
-                        l.oval(x0 + 0.018 + k * 0.027, yy + 0.02 * (k % 2), 0.006, 0.007, color=np.clip(c + 0.45, 0, 1))
-            l.rect(x0, b - 0.03, x0 + 0.088, b, color='#d9b455')
-        for i in range(12):
-            for j in range(3):
-                l.rect(0.07 + i * 0.072, 0.87 + j * 0.035, 0.137 + i * 0.072, 0.9 + j * 0.035, color=pick(), h=-0.1)
-    elif kind == 'kirana':
-        for j in range(5):
-            yy = 0.2 + j * 0.105
-            l.rect(0.06, yy + 0.085, 0.94, yy + 0.097, color='#8a6a45', h=-0.3)
-            xx = 0.07
-            while xx < 0.9:
-                w = R.uniform(0.025, 0.06)
-                hh = R.uniform(0.045, 0.08)
-                l.rect(xx, yy + 0.085 - hh, xx + w * 0.92, yy + 0.085, color=pick(), h=-0.28, e=0.7)
-                xx += w
-        l.rect(0.05, 0.74, 0.95, 1, color='#9a7d55', h=-0.05, r=0.5)
-        for i in range(8):
-            l.oval(0.12 + i * 0.108, 0.745, 0.045, 0.035, color=['#c98a3d', '#7a4a28', '#d8c178', '#a83a28', '#5f7a35', '#e2d6b0'][i % 6], h=0.0)
-        for i in range(14):
-            l.rect(0.08 + i * 0.062, 0.13, 0.12 + i * 0.062, 0.2 + 0.03 * (i % 3), color=pick(), h=-0.05)
-    elif kind == 'showroom':
-        g = l.rect(0.05, 0.13, 0.95, 1, color='#3a4448', h=-0.1, r=0.08, e=1)
-        l.c += g[..., None] * np.exp(-((y - 0.3) ** 2) * 14)[..., None] * rgb('#b8a98a') * 0.7
-        for i in range(3):
-            c = 0.2 + i * 0.3
-            l.oval(c, 0.42, 0.03, 0.032, color='#d8b996')
-            l.poly([(c - 0.07, 0.48), (c + 0.07, 0.48), (c + 0.05, 0.66), (c + 0.1, 0.93), (c - 0.1, 0.93), (c - 0.05, 0.66)], color=pick())
-        for xx in (0.05, 0.35, 0.65, 0.94):
-            l.rect(xx, 0.13, xx + 0.012, 1, color='#c7cacb', h=0, r=0.3, e=0)
-    elif kind == 'craft':
-        for i in range(6):
-            for j in range(3):
-                x0, y0 = 0.08 + i * 0.145, 0.17 + j * 0.17
-                l.rect(x0, y0, x0 + 0.125, y0 + 0.14, color='#6b4326', h=-0.2)
-                l.rect(x0 + 0.012, y0 + 0.012, x0 + 0.113, y0 + 0.128, color=pick(), h=-0.21, e=0.7)
-                l.oval(x0 + 0.062, y0 + 0.07, 0.03, 0.038, color=pick())
-        for i in range(7):
-            c = 0.12 + i * 0.125
-            l.poly([(c - 0.035, 0.98), (c + 0.035, 0.98), (c + 0.02, 0.83), (c - 0.02, 0.83)], color=pick(), h=-0.05)
-            l.oval(c, 0.805, 0.018, 0.02, color='#c9955e', h=-0.05)
-            l.oval(c, 0.788, 0.022, 0.012, color=pick(), h=-0.04)
-        for i in range(16):
-            l.oval(0.08 + i * 0.056, 0.145 + 0.01 * (i % 2), 0.014, 0.014, color=pick(), h=0)
-    else:  # food stall
-        l.rect(0.05, 0.13, 0.95, 0.6, color='#d9cbb0', h=-0.4, e=1.0)
-        for i in range(15):
-            for j in range(7):
-                border(l, 0.05 + i * 0.06, 0.13 + j * 0.067, 0.11 + i * 0.06, 0.197 + j * 0.067, '#b8a888', 0.002)
-        l.rect(0.12, 0.2, 0.42, 0.46, color='#8f1f1c', h=-0.35)
-        for j in range(6):
-            l.rect(0.15, 0.235 + j * 0.035, 0.15 + R.uniform(0.12, 0.24), 0.247 + j * 0.035, color='#f1d77a')
-        l.rect(0.05, 0.64, 0.95, 1, color='#a9aeb0', h=-0.05, r=0.3)
-        l.rect(0.05, 0.62, 0.95, 0.65, color='#d8dcdd', h=0, r=0.25)
-        for i in range(5):
-            l.oval(0.16 + i * 0.17, 0.6, 0.065, 0.035, color=['#d08a2c', '#e6b85a', '#b5531f', '#f0e2c0', '#7d3f1d'][i], h=0.05)
-    shop_frame(l)
-    return l
+    # Shops are bright near the front and dim towards the ceiling and sides.
+    fall = np.clip(1.12 - 0.55 * np.abs(x - 0.5) ** 1.6 * 2.4 - 0.5 * np.clip(0.42 - y, 0, 1), 0.2, 1.1)
+    m = rects(l, (0.05, 0.12, 0.95, 1))
+    l.put(m, pic * fall[..., None] * 0.86, h=-0.42, r=0.8, e=1.0)
+    lum = blur(pic.mean(-1), 3)
+    l.h += m * ((lum - lum.mean()) * 0.05 + np.clip((y - 0.55) * 0.5, 0, 0.22)).astype(np.float32)
+    if step:
+        stone(l, rects(l, (0.05, 0.965, 0.95, 1)), '#a59a86', h=0.03, e=0.0)
+    shop_frame(l, seed)
+    return weather(l, 0.4)
 
 
 # ------------------------------------------------------------------ roads
@@ -658,20 +755,24 @@ def signs(k):
 LAYERS = [
     ('ROAD_TWO', lambda: road('two')), ('ROAD_ONE', lambda: road('one')), ('ROAD_OLD', lambda: road('old')), ('ZEBRA', lambda: road('zebra')),
     ('ASPHALT', lambda: flat('asphalt_02', mean=0.40, sat=0.5)), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
-    ('DIRT', lambda: flat('dry_ground_rocks', tint='#b5a07e')), ('GRASS', lambda: flat('withered_grass', tint='#aaa070')), ('LUSH', lambda: flat('leafy_grass', tint='#7c8a52')),
+    ('DIRT', lambda: flat('dry_ground_rocks', tint='#a99a84')), ('GRASS', lambda: flat('withered_grass', tint='#aaa070')), ('LUSH', lambda: flat('leafy_grass', tint='#7c8a52')),
     ('ROCK', lambda: flat('rock_face_03', tint='#a08d74')), ('FARM', lambda: flat('farm_soil', tint='#97784f')), ('CONCRETE', lambda: flat('concrete_wall_008', tint='#b5b0a4')),
     ('GRAVEL', lambda: flat('gravel_floor_02', tint='#9f968a')), ('SAND', lambda: flat('sand_01', tint='#c4ad80')),
-    ('PLASTER', lambda: plaster(1, 0.35)), ('PLASTER_WORN', lambda: plaster(2, 1.3)), ('BRICK', lambda: flat('red_brick', mean=0.42)),
+    ('PLASTER', lambda: plaster(1, 0.35)), ('PLASTER_WORN', lambda: weather(plaster(2, 0.8), 0.5)), ('BRICK', lambda: flat('red_brick', mean=0.42)),
     ('ASHLAR', lambda: flat('sandstone_blocks_08', tint='#d8cbb0')), ('RUBBLE', lambda: flat('rustic_stone_wall', tint='#a69a86')), ('MARBLE', lambda: flat('marble_01', tint='#e6e2d8')),
     ('TIN', lambda: flat('corrugated_iron_02', tint='#a9adae')), ('WOOD', lambda: flat('rough_wood', tint='#8a6545')), ('BARK', lambda: flat('bark_brown_02', tint='#7d6a55')),
     ('PALM', lambda: flat('palm_bark', tint='#8f8372')), ('ROOF_TILE', lambda: flat('clay_roof_tiles_02', mean=0.36)), ('WHITE', lambda: paint('#efeeea')), ('PAINT', lambda: paint('#e8e6dc')),
     ('STRIPE', lambda: cloth('stripe')), ('BANDHANI', lambda: cloth('dots')),
-    ('HV_WIN', lambda: hv_win(3, False, '#6b2f22')), ('HV_WIN_SHUT', lambda: hv_win(4, True, '#2f7068')), ('HV_PAIR', lambda: hv_pair(5)), ('HV_JALI', lambda: hv_jali(6)),
-    ('HV_ARCADE', lambda: hv_arcade(7)), ('HV_MURAL', lambda: hv_mural(8)), ('HV_DOOR', lambda: hv_door(9)), ('HV_BLANK', lambda: hv_blank(10)),
-    ('MD_WIN', lambda: md_win(12)), ('MD_WIN_B', lambda: md_win(13, '#7a4a2c')), ('MD_SLIDE', lambda: md_slide(14)), ('MD_BALC', lambda: md_balc(15)), ('MD_DOOR', lambda: md_door(16)),
+    ('HV_WIN', lambda: hv_win(3, 0, '#5e3222')), ('HV_WIN_SHUT', lambda: hv_win(4, 1, '#3f6f68', 0.7)), ('HV_PAIR', lambda: hv_pair(5)), ('HV_JALI', lambda: hv_jali(6)),
+    ('HV_ARCADE', lambda: hv_arcade(7)), ('HV_MURAL', lambda: hv_mural(8, '93914049', (0.04, 0.10, 0.97, 0.93))), ('HV_DOOR', lambda: hv_door(9)), ('HV_BLANK', lambda: hv_blank(10)),
+    ('MD_WIN', lambda: md_win(12)), ('MD_WIN_B', lambda: md_win(13, '#54706b', 0.65)), ('MD_SLIDE', lambda: md_slide(14)), ('MD_BALC', lambda: md_balc(15)), ('MD_DOOR', lambda: md_door(16)),
     ('MD_BLANK', lambda: md_blank(17)), ('AP_WIN', lambda: ap_win(18)), ('OF_GLASS', lambda: of_glass(19)), ('OF_STRIP', lambda: of_strip(20)), ('IND_WIN', lambda: ind_win(21)),
-    ('SH_SHUT_A', lambda: sh_shut(22, '#7d8f9b')), ('SH_SHUT_B', lambda: sh_shut(23, '#4e7a5b')), ('SH_TEXTILE', lambda: sh_open(24, 'textile')), ('SH_KIRANA', lambda: sh_open(25, 'kirana')),
-    ('SH_SHOWROOM', lambda: sh_open(26, 'showroom')), ('SH_CRAFT', lambda: sh_open(27, 'craft')), ('SH_FOOD', lambda: sh_open(28, 'food')),
+    ('SH_SHUT_A', lambda: sh_shut(22, '#7d8f9b')), ('SH_SHUT_B', lambda: sh_shut(23, '#4c6f5d')), ('SH_SPICE', lambda: sh_open(24, '22927343', (0, 0, 1, 0.94))),
+    ('SH_KIRANA', lambda: sh_open(25, '205174553', (0.05, 0.03, 0.95, 0.88), 1.05)), ('SH_SHOWROOM', lambda: sh_open(26, '6373743', (0.33, 0.02, 0.80, 0.42), 1.0)),
+    ('SH_CRAFT', lambda: sh_open(27, '87571368', (0, 0, 0.72, 0.98), 1.15)), ('SH_BAGS', lambda: sh_open(28, '87571347', (0.02, 0, 0.98, 0.98), 0.95)),
+    ('SH_SHOES', lambda: sh_open(29, '75315007', (0.03, 0.36, 0.86, 0.98), 1.15)), ('SH_BANGLES', lambda: sh_open(30, '64188533', (0, 0, 1, 0.98), 0.9)),
+    ('SH_CLOTH', lambda: sh_open(31, '87571338', (0.05, 0.05, 0.95, 0.95), 1.3)), ('SH_PUPPETS', lambda: sh_open(32, '26162802', (0.02, 0.02, 0.72, 0.98), 1.0)),
+    ('HV_MURAL_B', lambda: hv_mural(33, '93914050', (0.08, 0.08, 0.80, 0.90))), ('HV_MURAL_C', lambda: hv_mural(34, '93914061', (0.10, 0.08, 0.90, 0.92))),
     *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(6)]]
 
 if __name__ == '__main__':
@@ -680,16 +781,19 @@ if __name__ == '__main__':
     A = Image.new('RGB', (COLS * AL, rows * AL))
     N = Image.new('RGB', (COLS * NL, rows * NL))
     G = Image.new('L', (COLS * NL, rows * NL))
+    D = Image.new('L', (COLS * NL, rows * NL))
     for i, (name, make) in enumerate(LAYERS):
         l = make()
         x, y = i % COLS, i // COLS
-        occl = np.clip((blur(l.h, 14) - l.h) * 6, 0, 0.55) + np.clip((blur(l.h, 4) - l.h) * 6, 0, 0.35)
-        c = (l.c * (1 - occl[..., None].clip(0, 0.75))).clip(0, 1)
+        occl = np.clip((blur(l.h, 14) - l.h) * 2.2, 0, 0.4) + np.clip((blur(l.h, 4) - l.h) * 4, 0, 0.3)
+        c = (l.c * (1 - occl[..., None].clip(0, 0.6))).clip(0, 1)
         A.paste(Image.fromarray((c * 255).astype(np.uint8)).resize((AL, AL), Image.LANCZOS), (x * AL, y * AL))
+        # Height in metres, stored so that 0.2 is white and -0.6 is black.
+        D.paste(Image.fromarray(solid(l.h).clip(0, 255).astype(np.uint8)).resize((NL, NL), Image.LANCZOS), (x * NL, y * NL))
         h = blur(l.h, 1.6)
         gx = (np.roll(h, -2, 1) - np.roll(h, 2, 1)) / (4 * MW / S)
         gy = (np.roll(h, -2, 0) - np.roll(h, 2, 0)) / (4 * MH / S)
-        nx, ny = -gx * 0.6, gy * 0.6
+        nx, ny = (-gx * 0.6).clip(-3, 3), (gy * 0.6).clip(-3, 3)
         if l.n is not None:
             flatw = np.clip(1 - np.abs(blur(l.h, 3)) * 12, 0.2, 1)
             nx += (l.n[..., 0] * 2 - 1) * flatw
@@ -702,6 +806,7 @@ if __name__ == '__main__':
     A.save(OUT / 'albedo.webp', quality=88, method=6)
     N.save(OUT / 'surface.webp', quality=88, method=6)
     G.save(OUT / 'glow.webp', quality=80, method=6)
+    D.save(OUT / 'height.webp', quality=92, method=6)
     ts = ['// Generated by tools/bake_textures.py. Do not edit by hand.', f'export const ATLAS = {{ cols: {COLS}, count: {len(LAYERS)}, albedo: {AL}, surface: {NL} }}', '', '/** Index of each texture layer in the shared texture arrays. */', 'export const L = {']
     ts += [f'  {n}: {i},' for i, (n, _) in enumerate(LAYERS)]
     ts[-1] = ts[-1].rstrip(',')
