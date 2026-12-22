@@ -62,9 +62,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A high platform with a steep flight of steps between stone elephants. A three-storey pillared hall, then a tall ribbed spire. A small open shrine for Garuda faces it.
 
-**In the game:** The steps, elephants, corner shrines, hall, spire, and Garuda shrine are in place.
+**In the game:** The steps, elephants, corner shrines, hall, spire, and Garuda shrine are in place. The plinth is whitewashed marble with shops under its terrace, as in the photos. The hall has carved balconies and a stepped bell roof, and the spire shows above it from the steps. Carved bands of dancers and elephants wrap the walls.
 
-**Still wrong:** Carved friezes are a flat texture. The stone is paler than the real grey marble.
+**Still wrong:** The bands repeat one carved sheet. The brass railings on the steps are missing.
 
 **Viewpoints:** `jagdish`, `jagdish_court`
 

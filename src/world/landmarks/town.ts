@@ -419,19 +419,29 @@ export function spire(
 
 /** Jagdish Temple on its high plinth: 32 steps guarded by elephants, a pillared hall, and a tall carved spire. */
 export function jagdish(k: Kit) {
-  const tone = hex('#d9ccb0')
-  const pale2 = hex('#e6dcc6')
+  const tone = hex('#bcb7a9')
+  const pale2 = hex('#cdc8bb')
+  const wash = hex('#e4e0d6')
   const ground = k.g(47, -359)
   const y = ground + 6.1
   const cz = -357.5
   const yard = rect(0, -371, 41, -345.5)
   const foot = k.low(yard) - 1
-  k.m.prism(yard, foot, y, L.RUBBLE, hex('#d8ccb4'), 1 / 3)
-  k.m.cap(yard, y, L.PAVER, hex('#e9dfcb'), 1 / 3)
+  k.m.cap(yard, y, L.MARBLE, hex('#d9d2c4'), 1 / 3)
   k.s.prism(yard, foot, y)
-  for (const h of [y - 0.35, y - 3.2]) k.m.prism(grow(yard, 0.14), h, h + 0.3, L.WHITE, tone)
   for (let i = 0; i < 4; i++) {
     const f = new Line(...yard[i], ...yard[(i + 1) % 4])
+    // Old whitewash over marble, with a heavy moulding halfway and a panelled wall above it.
+    k.panel(f, 0, f.len, foot, y, 0, L.STAINED, wash)
+    for (const [h, t, o] of [
+      [y - 0.3, 0.3, 0.22],
+      [y - 2.75, 0.22, 0.4],
+      [y - 3, 0.25, 0.22]
+    ])
+      k.bar(f, 0, f.len, h, h + t, 0, o, L.WHITE, wash)
+    for (let s = 1.1; s < f.len - 0.6; s += 2.2)
+      if (i !== 1 || Math.abs(s - 12) > 4.4)
+        k.bar(f, s - 0.12, s + 0.12, y - 2.5, y - 0.3, 0, 0.12, L.WHITE, pale2, false)
     if (i === 1) {
       k.crown(f, 0, 9, y, 'plain', pale2)
       k.crown(f, 15, f.len, y, 'plain', pale2)
@@ -440,15 +450,62 @@ export function jagdish(k: Kit) {
   // Steps up from the chowk.
   const east = new Line(41, -371, 41, -345.5)
   k.stairs(east, 9.2, 14.8, 9.6, ground, 0, y, tone, L.MARBLE)
+  // Shops shelter under the terrace on both sides of the steps.
+  const deep = 1.7
+  for (const [s0, s1, goods] of [
+    [0, 7.6, [L.SH_CLOTH, L.SH_CRAFT, L.SH_BAGS]],
+    [16.4, 25.5, [L.SH_PUPPETS, L.SH_SHOES, L.SH_CLOTH]]
+  ] as const) {
+    const f = east.part(s0, s1, deep)
+    const w = f.len / goods.length
+    const top = y - 2.75
+    for (const [i, layer] of goods.entries())
+      k.picture(f, i * w, (i + 1) * w, ground, top - 0.5, -1.2, layer)
+    k.arcade(f, 0, f.len, ground, top - 0.25, goods.length, 0, 0.4, wash, {
+      r: 0.17,
+      kind: 'round'
+    })
+    k.slab(
+      [f.flat(0, 0.1), f.flat(f.len, 0.1), f.flat(f.len, -deep), f.flat(0, -deep)],
+      top - 0.25,
+      top,
+      L.MARBLE,
+      wash,
+      L.WHITE
+    )
+    k.eave(f, 0, f.len, top - 0.2, 0.9, wash, 1.6, 0.1)
+    k.crown(f, 0, f.len, top, 'plain', wash)
+    for (const [i, c] of ['#c8452f', '#2f7f86', '#d9a02c'].entries()) {
+      const [a, b, h] = [i * w + 0.35, (i + 1) * w - 0.35, top - 0.95]
+      k.face(
+        f.at(a, h, 0.1),
+        f.at(b, h, 0.1),
+        f.at(b, h - 0.75, 1.7),
+        f.at(a, h - 0.75, 1.7),
+        [0, 1, 0],
+        L.STRIPE,
+        hex(c)
+      )
+      k.face(
+        f.at(a, h - 0.02, 0.1),
+        f.at(b, h - 0.02, 0.1),
+        f.at(b, h - 0.77, 1.7),
+        f.at(a, h - 0.77, 1.7),
+        [0, -1, 0],
+        L.STRIPE,
+        shade(hex(c), 0.6)
+      )
+    }
+  }
   for (const s of [8.5, 15.5]) {
-    k.bar(east, s - 0.7, s + 0.7, ground - 1, ground + 3, 0, 8, L.ASHLAR, tone, false)
-    k.bar(east, s - 0.7, s + 0.7, ground + 3, y - 0.2, 0, 3.6, L.ASHLAR, tone, false)
+    k.bar(east, s - 0.7, s + 0.7, ground - 1, ground + 3, 0, 8, L.STAINED, wash, false)
+    k.bar(east, s - 0.7, s + 0.7, ground + 3, y - 0.2, 0, 3.6, L.STAINED, wash, false)
     k.block(east, s - 0.7, s + 0.7, ground - 1, ground + 3, 0, 8)
     k.block(east, s - 0.7, s + 0.7, ground + 3, y - 0.2, 0, 3.6)
     const [ex, ez] = east.flat(s, 1.8)
-    k.elephant(ex, y - 0.2, ez, Math.PI / 2, 1.7, hex('#c3b89f'))
+    k.elephant(ex, y - 0.2, ez, Math.PI / 2, 1.7, hex('#a9a598'))
     const [bx, bz] = east.flat(s, 6)
-    k.elephant(bx, ground + 3, bz, Math.PI / 2, 1.25, hex('#c3b89f'))
+    k.elephant(bx, ground + 3, bz, Math.PI / 2, 1.25, hex('#a9a598'))
   }
   // White painted entrance gate.
   const g = east.part(8.2, 15.8, -0.6)
@@ -502,11 +559,12 @@ export function jagdish(k: Kit) {
       [1, 1.4],
       [1, 1.8]
     ],
-    L.ASHLAR,
+    L.WHITE,
     tone
   )
   k.s.prism(deck, y, y + 1.8)
   const b = y + 1.8
+  frieze(k, deck, y + 0.12, y + 1.7, 0.28, pale2)
   k.stairs(new Line(33.5, -360, 33.5, -355), 0.6, 4.4, 3.2, y, 0, b, tone, L.MARBLE)
   // Sanctum walls carry bands of figures below the spire.
   const sx = 13
@@ -535,21 +593,9 @@ export function jagdish(k: Kit) {
     tone
   )
   k.s.prism(core, b, b + 14)
-  if (k.fine) {
-    for (let e = 0; e < core.length; e++) {
-      const f = new Line(...core[e], ...core[(e + 1) % core.length])
-      if (f.len < 1.2) continue
-      const n = Math.max(1, Math.round(f.len / 1.1))
-      for (let i = 0; i < n; i++)
-        for (const [h, s] of [
-          [1.1, 1.75],
-          [3.6, 1.6]
-        ])
-          figure(k, ...at3(f, (f.len * (i + 0.5)) / n, 0.12, b + h), s, pale2)
-    }
-  }
+  frieze(k, core, b + 1, b + 5.3, 0.1, pale2)
   const s0 = b + 6
-  spire(k, sx, cz, s0, 6, 17, tone, 0, 24, true)
+  spire(k, sx, cz, s0, 6, 20, tone, 0, 26, true)
   // Half spires that cling to the main tower.
   for (let e = 0; e < 4; e++) {
     const a = (e * Math.PI) / 2
@@ -573,75 +619,57 @@ export function jagdish(k: Kit) {
         false
       )
   }
-  // Two open storeys of pillars under a stepped, bell-studded roof.
-  const hall = rect(20, -363, 32.5, -352)
+  // Open pillared floors step back under a stepped, bell-studded roof, with a porch bay in front.
+  const hall = rect(20, -363, 31, -352)
+  const porch = rect(30.8, -359.6, 33.4, -355.4)
   for (const [i, h] of [
-    [0, 3.7],
-    [1, 2.8]
+    [0, 3.5],
+    [1, 2.9]
   ]) {
     const base = b + i * 4
-    for (let e = 0; e < 4; e++) {
-      if (e === 3) continue
-      const f = new Line(...hall[e], ...hall[(e + 1) % 4])
-      k.arcade(f, 0.2, f.len - 0.2, base, base + h, e === 1 ? 3 : 4, 0, 0.5, tone, {
-        r: 0.24,
-        kind: 'round',
-        layer: L.ASHLAR,
-        rail: i || e !== 1 ? 0.8 : 0
-      })
-      k.eave(f, 0, f.len, base + h + 0.35, 1.3, pale2, 1.6, 0, [1.2, 1.2])
-      if (e === 1 && !i)
-        for (const s of [2.2, f.len - 2.2]) k.block(f, s - 2, s + 2, base, base + 0.8, -0.3, 0)
-    }
-    k.m.prism(hall, base + h, base + h + 0.3, L.WHITE, tone)
-    k.m.cap(hall, base + h + 0.3, L.MARBLE, tone)
-    k.ceiling(hall, base + h, tone)
-    k.s.prism(hall, base + h, base + h + 0.3)
-  }
-  for (const x of [23.5, 29])
-    for (const z of [-360, -355]) k.pillar(x, b, z, 0.32, 3.7, tone, true, L.ASHLAR)
-  const roof = b + 7.1
-  const tiers = k.fine ? 8 : 3
-  const mid: Point = [26.2, cz]
-  const rings: [number, number][] = []
-  for (let i = 0; i < tiers; i++)
-    rings.push(
-      [1.06 - (i / tiers) * 0.95, (i / tiers) * 5],
-      [1.02 - (i / tiers) * 0.95, ((i + 0.6) / tiers) * 5]
-    )
-  k.loft(hall, ...mid, roof, rings, L.WHITE, tone)
-  if (k.fine)
-    for (let i = 0; i < 5; i++) {
-      const p = grow(hall, 0).map(
-        ([x, z]): Point => [
-          mid[0] + (x - mid[0]) * (1 - i * 0.18),
-          mid[1] + (z - mid[1]) * (1 - i * 0.18)
-        ]
-      )
-      for (let e = 0; e < 4; e++) {
+    for (const [p, last] of [
+      [hall, false],
+      [porch, true]
+    ] as const) {
+      for (let e = 0; e < 3; e++) {
         const f = new Line(...p[e], ...p[(e + 1) % 4])
-        const n = Math.max(1, 5 - i)
-        for (let q = 0; q < n; q++) {
-          const [x, z] = f.flat((f.len * (q + 0.5)) / n, -0.35)
-          k.m.lathe(
-            x,
-            roof + i * 0.95 + 0.3,
-            z,
-            [
-              [0.5, 0],
-              [0.52, 0.25],
-              [0.3, 0.55],
-              [0.12, 0.65],
-              [0.001, 0.95]
-            ],
-            6,
-            L.WHITE,
-            pale2
-          )
+        const door = last && e === 1 && !i
+        const bays = last ? 1 : e === 1 ? 3 : 4
+        k.arcade(f, 0.2, f.len - 0.2, base, base + h, bays, 0, 0.5, tone, {
+          r: 0.27,
+          kind: 'round',
+          layer: L.WHITE,
+          solid: false
+        })
+        // Leaning balcony walls covered in figures.
+        if (!door && !(e === 1 && !last && !i)) {
+          k.bar(f, 0, f.len, base - 0.25, base + 1, -0.2, 0.18, L.WHITE, tone)
+          for (let s = 0; s < f.len - 0.2; s += 2.2)
+            k.picture(
+              f,
+              s,
+              Math.min(f.len, s + 2.2),
+              base - 0.2,
+              base + 0.95,
+              0.21,
+              L.CARVED,
+              pale2
+            )
+          k.block(f, 0, f.len, base, base + 1, -0.3, 0.1)
         }
+        k.eave(f, 0, f.len, base + h + 0.35, 1.2, pale2, 1.6, 0, [1.1, 1.1])
       }
+      k.m.prism(p, base + h, base + h + 0.5, L.WHITE, tone)
+      k.m.cap(p, base + h + 0.5, L.MARBLE, tone)
+      k.ceiling(p, base + h, tone)
+      k.s.prism(p, base + h, base + h + 0.4)
     }
-  k.finial(...mid3(mid, roof + 5), 0.5, tone)
+  }
+  for (const x of [23.5, 27.5])
+    for (const z of [-360, -355]) k.pillar(x, b, z, 0.32, 3.5, tone, true)
+  const roof = b + 7.3
+  bellRoof(k, hall, roof, 3.6, 6, tone, pale2)
+  bellRoof(k, porch, roof, 1.9, 4, tone, pale2)
   // Porch and the brass Garuda under its canopy.
   k.chhatri(37, y, cz, 1.35, 2.5, tone, { roof: 'dome' })
   figure(k, 37, y + 0.3, cz, 1.7, TONE.brass, 2)
@@ -651,7 +679,65 @@ export function jagdish(k: Kit) {
     [4, -349, Math.PI / 2],
     [36.5, -349, Math.PI / 2]
   ])
-    shrine(k, x, z, y, 1.55, 7.2, tone, h)
+    shrine(k, x, z, y, 1.7, 9.4, tone, h)
+}
+
+/** Carved bands wrapped round the foot of a temple wall, one sheet for every few metres. */
+function frieze(k: Kit, p: readonly Point[], y0: number, y1: number, o: number, tone: Rgb) {
+  for (let i = 0; i < p.length; i++) {
+    const f = new Line(...p[i], ...p[(i + 1) % p.length])
+    if (f.len < 0.5) continue
+    const n = Math.max(1, Math.round(f.len / 3))
+    for (let q = 0; q < n; q++)
+      k.picture(f, (f.len * q) / n, (f.len * (q + 1)) / n, y0, y1, o, L.CARVED, tone)
+  }
+}
+
+/** A temple hall roof: low steps that shrink towards a finial, each edged with small stone bells. */
+function bellRoof(
+  k: Kit,
+  p: readonly Point[],
+  y: number,
+  h: number,
+  steps: number,
+  tone: Rgb,
+  bells: Rgb
+) {
+  const mid: Point = [(p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2]
+  const n = k.fine ? steps : 3
+  for (let i = 0; i < n; i++) {
+    const s = 1.02 - (i / n) * 0.82
+    const q = p.map(([x, z]): Point => [mid[0] + (x - mid[0]) * s, mid[1] + (z - mid[1]) * s])
+    const at = y + (h * i) / n
+    k.m.prism(q, at, at + (h / n) * 0.72, L.WHITE, tone)
+    k.m.cap(q, at + (h / n) * 0.72, L.WHITE, shade(tone, 0.9))
+    const lip = grow(q, 0.12)
+    k.m.prism(lip, at + (h / n) * 0.72, at + h / n, L.WHITE, bells)
+    k.m.cap(lip, at + h / n, L.WHITE, bells)
+    if (!k.fine) continue
+    for (let e = 0; e < 4; e++) {
+      const f = new Line(...q[e], ...q[(e + 1) % 4])
+      const m = Math.max(1, Math.round(f.len / 1.3))
+      for (let j = 0; j < m; j++) {
+        const [x, z] = f.flat((f.len * (j + 0.5)) / m, -0.3)
+        k.m.lathe(
+          x,
+          at + h / n,
+          z,
+          [
+            [0.36, 0],
+            [0.36, 0.16],
+            [0.2, 0.36],
+            [0.001, 0.6]
+          ],
+          6,
+          L.WHITE,
+          bells
+        )
+      }
+    }
+  }
+  k.finial(...mid3(mid, y + h), 0.4, tone)
 }
 
 const mid3 = (p: Point, y: number): [number, number, number] => [p[0], y, p[1]]
