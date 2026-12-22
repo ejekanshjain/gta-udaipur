@@ -3,7 +3,6 @@ import * as THREE from 'three'
 import type { SoundId } from '../audio'
 import { patch } from '../render/shared'
 import type { Game } from './game'
-import { padInUse } from './gamepad'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
 import { store, type WeaponId } from './store'
@@ -235,9 +234,6 @@ export class Combat {
     this.publish()
   }
 
-  /** The attacker the controller aim follows. Undefined until the next time you aim. */
-  private locked: Npc | null | undefined
-
   publish() {
     store.set({
       weapon: this.current,
@@ -255,7 +251,6 @@ export class Combat {
       const gun = w.clip > 0
       const p = player.person
       if (player.aiming) {
-        if (gun) this.assist(dt)
         this.g.camera.camera.getWorldDirection(D)
         this.aimAt.copy(this.g.camera.camera.position).addScaledVector(D, 30)
         p.lookAt(this.aimAt)
@@ -263,7 +258,6 @@ export class Combat {
       } else {
         p.lookAt(null)
         if (p.playing('aim')) p.stop('aim')
-        this.locked = undefined
       }
       if (this.reloading > 0) {
         this.reloading -= dt
@@ -289,38 +283,6 @@ export class Combat {
       }
     } else if (player.person.playing('aim')) player.person.stop('aim')
     this.effects(dt)
-  }
-
-  /** Helps controller players aim: snaps to an attacker near the crosshair and follows until you push the stick. */
-  private assist(dt: number) {
-    const { camera, input, player, crowd } = this.g
-    if (!padInUse()) return
-    const eye = camera.camera.position
-    if (this.locked === undefined) {
-      this.locked = null
-      let best = 0.94
-      for (const n of crowd.all) {
-        if (!n.alive || !(n.armed || n.mood === 'hunt') || n.team === 'friend') continue
-        D.copy(n.pos).sub(player.pos)
-        const l = D.length()
-        const k = D.dot(camera.forward) / l
-        if (l > 48 || k < best || !this.g.clearView(player.pos, n.pos)) continue
-        best = k
-        this.locked = n
-      }
-    }
-    const n = this.locked
-    if (!n) return
-    if (!n.alive || Math.abs(input.lookX) + Math.abs(input.lookY) > 0.022) {
-      this.locked = null
-      return
-    }
-    D.copy(n.pos).sub(eye)
-    D.y += 1.25
-    const yaw = Math.atan2(D.x, D.z) - camera.yaw
-    const rate = Math.min(1, dt * 12)
-    camera.yaw += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * rate
-    camera.pitch += (Math.atan2(D.y, Math.hypot(D.x, D.z)) - camera.pitch) * rate
   }
 
   private strike() {
