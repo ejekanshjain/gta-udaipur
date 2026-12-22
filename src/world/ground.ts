@@ -68,6 +68,7 @@ export class Ground {
     const { w } = this
     const h = this.base(x, z)
     const segs = w.segmentsNear(x, z)
+    const inland = w.shoreAt(x, z) > 40
     let sum = 0
     let wt = 0
     let most = 0
@@ -88,7 +89,11 @@ export class Ground {
       const qz = az + dz * t
       const d = Math.hypot(x - qx, z - qz)
       const hw = w.edgeWidth[e] / 2
-      const k = 1 - smooth(hw + 1.5, hw + 8, d)
+      if (d > hw + 10) continue
+      const road = this.base(qx, qz)
+      // On steep hillsides the shelf reaches a whole grid cell further, or the slope would poke through the road.
+      const steep = inland ? smooth(0.1, 0.3, Math.abs(h - road) / Math.max(1, d)) * 7 : 0
+      const k = 1 - smooth(hw + 1.5 + steep, hw + 8 + steep * 0.3, d)
       if (k <= 0) continue
       if (w.deck[e]) {
         if (d < hw + 6)
@@ -96,7 +101,7 @@ export class Ground {
         continue
       }
       const g = (k * k) / (d + 1)
-      sum += this.base(qx, qz) * g
+      sum += road * g
       wt += g
       if (k > most) most = k
     }
