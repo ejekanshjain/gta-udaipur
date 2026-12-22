@@ -998,6 +998,7 @@ export class Game {
       if (!text && near)
         text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
     } else if (player.inVehicle) text = this.missions.prompt()
+    if (this.police.arresting) text = 'Keep still to give up, or run to escape'
     store.set({ prompt: text || this.hints.text() })
   }
 

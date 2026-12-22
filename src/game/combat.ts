@@ -518,6 +518,16 @@ export class Combat {
       this.bullet(Q, D, spread, Math.min(w.range, dist + 25), w.damage * 0.42, n, Q)
   }
 
+  /** One shot at the hero from any point, such as a helicopter door. */
+  volley(from: THREE.Vector3, at: THREE.Vector3, spread: number) {
+    P.copy(at).setY(at.y + (this.g.player.inVehicle ? 0.6 : 1.1))
+    D.copy(P).sub(from)
+    const dist = D.length()
+    D.normalize()
+    this.muzzle(from)
+    this.bullet(from, D, spread, dist + 20, WEAPONS.smg.damage * 0.4, null, from)
+  }
+
   private muzzle(at: THREE.Vector3) {
     this.flash.position.copy(at)
     this.flash.intensity = 26
@@ -530,7 +540,8 @@ export class Combat {
     spread: number,
     range: number,
     damage: number,
-    by: 'player' | Npc,
+    /** Null for a shot with nobody to blame, such as one from the air. */
+    by: 'player' | Npc | null,
     visual: THREE.Vector3
   ) {
     const g = this.g
@@ -574,7 +585,7 @@ export class Combat {
     if (by !== 'player' && g.player.state !== 'dead' && !g.player.inVehicle) {
       const t = capsule(from, d, g.player.pos, 1.78)
       if (t !== null && t < dist) {
-        g.player.hurt(damage, by.pos)
+        g.player.hurt(damage, by?.pos ?? from)
         dist = t
         person = null
       }
@@ -602,7 +613,7 @@ export class Combat {
       const v = g.fleet.fromCollider(hit.collider.handle)
       if (v) {
         v.damage(damage / 420, P)
-        if (v === g.player.vehicle && by !== 'player') g.player.hurt(damage * 0.35, by.pos)
+        if (v === g.player.vehicle && by !== 'player') g.player.hurt(damage * 0.35, by?.pos ?? from)
         this.g.fleet.effects.sparks(P.x, P.y, P.z, 5, 3)
       } else if (!g.debris.shove(hit.collider.parent(), d, P, damage * 0.12)) {
         this.dust(P, 0.34)

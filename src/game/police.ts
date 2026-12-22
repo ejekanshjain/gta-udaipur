@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../vehicles'
+import { COVER } from '../world/data'
 import { Driver, roomy } from './driver'
 import type { Game } from './game'
-import type { Npc } from './npc'
+import { Officer, type Orders } from './officer'
 import { store } from './store'
 
 export type Crime =
@@ -20,26 +21,48 @@ const HEAT: Record<Crime, number> = {
   scripted: 0
 }
 const STARS = [14, 45, 95, 170, 280]
+/** Patrol jeeps for each star count, and officers who fight on foot at once. */
+const JEEPS = [0, 1, 2, 3, 4, 5]
+const SHOUTS = [
+  'Ruko! Police!',
+  'Haath upar! Stay where you are!',
+  'Bhaagna mat! You’re surrounded!'
+]
 
 interface Unit {
   driver: Driver
+  /** Officers still inside. */
   crew: number
-  out: Npc[]
-  leaveAt: number
+  out: Officer[]
+  /** chase: driving at the player. out: officers on foot. board: running back in. block: parked across the road. leave: going home. */
+  state: 'chase' | 'out' | 'board' | 'block' | 'leave'
+  since: number
+  /** Seconds the jeep has stood still while chasing. */
+  idle: number
+  home: { x: number; z: number }
 }
 
 const P = new THREE.Vector3()
+const Q = new THREE.Vector3()
 
 /** The wanted level and the officers who answer it. */
 export class Police {
   heat = 0
   stars = 0
   private units: Unit[] = []
-  private readonly foot: Npc[] = []
+  /** Officers whose jeep is gone, and constables on the beat. */
+  private readonly loose: Officer[] = []
+  private readonly beat: Officer[] = []
   private unseen = 0
   private callAt = 0
+  private beatAt = 0
+  private blockAt = 0
+  private shoutAt = 0
   private cuffs = 0
-  private readonly fireAt = new WeakMap<Npc, number>()
+  /** Seconds left to give up before officers use the lathi. */
+  patience = 0
+  private heli: { v: Vehicle; angle: number; fireAt: number; burst: number } | null = null
+  private heliAt = 0
   /** Where you were last seen. */
   readonly lastSeen = new THREE.Vector3()
   /** Missions can switch off the normal response. */
@@ -51,8 +74,12 @@ export class Police {
 
   crime(c: Crime, at: THREE.Vector3) {
     if (!this.enabled || this.g.safe) return
+    const watched = this.beat.some(
+      o => o.up && o.n.pos.distanceTo(at) < 48 && this.g.clearView(o.n.pos, at)
+    )
     // Small crimes need a witness.
     const seen =
+      watched ||
       c === 'murder' ||
       c === 'hitCop' ||
       c === 'gunfire' ||
@@ -62,6 +89,8 @@ export class Police {
       this.sees()
     if (!seen) return
     this.heat = Math.min(330, this.heat + HEAT[c] * (this.stars ? 0.7 : 1))
+    // A constable who sees it happen steps in at once.
+    if (watched) this.heat = Math.max(this.heat, STARS[0] + 1)
     this.unseen = 0
     this.lastSeen.copy(this.g.player.pos)
     this.count()
@@ -76,54 +105,130 @@ export class Police {
   }
 
   private count() {
+    const { time, sound } = this.g
     const n = Math.max(this.floor, STARS.filter(t => this.heat >= t).length)
-    if (n > this.stars) this.g.sound.play('wantedUp')
+    if (n > this.stars) {
+      sound.play('wantedUp')
+      if (!this.stars) {
+        this.callAt = time + 1.5
+        this.patience = 5
+        for (const o of this.beat.splice(0)) {
+          o.n.mood = 'hunt'
+          this.loose.push(o)
+        }
+      }
+      if (n >= 5) this.heliAt = time + 6
+      if (n >= 4) this.blockAt = Math.min(this.blockAt, time + 8)
+    }
     if (n === 0 && this.stars > 0) this.standDown()
     this.stars = n
     store.set({ wanted: n })
+  }
+
+  /** Every officer on foot. */
+  private *feet() {
+    for (const u of this.units) yield* u.out
+    yield* this.loose
   }
 
   /** Whether any officer has eyes on the player. */
   private sees() {
     const p = this.g.player.pos
     for (const u of this.units)
-      if (u.driver.v.position.distanceTo(p) < 55 && this.g.clearView(u.driver.v.position, p))
+      if (
+        u.crew &&
+        u.driver.v.position.distanceTo(p) < 60 &&
+        this.g.clearView(u.driver.v.position, p)
+      )
         return true
-    for (const n of this.foot)
-      if (n.alive && n.pos.distanceTo(p) < 45 && this.g.clearView(n.pos, p)) return true
+    for (const o of this.feet()) if (o.up && o.far < 45 && this.g.clearView(o.n.pos, p)) return true
+    if (this.heli) {
+      const h = this.heli.v.position
+      if (Math.hypot(h.x - p.x, h.z - p.z) < 75 && this.g.clearView(P.copy(h).setY(h.y - 2), p))
+        return true
+    }
     return false
+  }
+
+  /** True while officers have the player covered and the player holds still. */
+  get arresting() {
+    return this.cuffs > 0.35
+  }
+
+  /** A jeep on the road at a point, facing the player or across the road. */
+  private jeep(x: number, z: number, heading: number, state: Unit['state']) {
+    const { fleet, night, ground, time } = this.g
+    const v = fleet.spawn('police', x, ground.at(x, z) + 0.3, z, heading, {
+      mode: state === 'block' ? 'rest' : 'driven'
+    })
+    v.siren = true
+    v.lights = night > 0.3
+    const d = new Driver(this.g, v)
+    d.nerve = Math.min(0.98, 0.7 + this.stars * 0.07)
+    d.pace = 1.6 + this.stars * 0.22
+    const u: Unit = {
+      driver: d,
+      crew: this.stars >= 3 ? 3 : 2,
+      out: [],
+      state,
+      since: time,
+      idle: 0,
+      home: { x, z }
+    }
+    this.units.push(u)
+    return u
+  }
+
+  private free(x: number, z: number) {
+    for (const v of this.g.fleet.all)
+      if (Math.hypot(v.position.x - x, v.position.z - z) < 7) return false
+    return true
   }
 
   /** Sends a jeep from a street out of sight. */
   private dispatch() {
-    const { world: w, player, fleet } = this.g
-    for (let i = 0; i < 14; i++) {
+    const { world: w, player, view } = this.g
+    const look = view.camera.getWorldDirection(Q)
+    for (let i = 0; i < 30; i++) {
       const a = Math.random() * Math.PI * 2
-      const r = 95 + Math.random() * 90
-      const hit = w.nearestRoad(
-        player.pos.x + Math.cos(a) * r,
-        player.pos.z + Math.sin(a) * r,
-        60,
-        e => roomy(w, e)
+      const r = 48 + Math.random() * (40 + i * 3)
+      const [dx, dz] = [Math.sin(a), Math.cos(a)]
+      const hit = w.nearestRoad(player.pos.x + dx * r, player.pos.z + dz * r, 40, e => roomy(w, e))
+      if (!hit || Math.hypot(hit.x - player.pos.x, hit.z - player.pos.z) < 42) continue
+      if (!this.free(hit.x, hit.z)) continue
+      // It must not pop up in front of you: either behind the camera or hidden by buildings.
+      const ahead = dx * look.x + dz * look.z > 0.25
+      if (
+        ahead &&
+        this.g.clearView(player.pos, P.set(hit.x, this.g.ground.at(hit.x, hit.z), hit.z))
       )
-      if (!hit || Math.hypot(hit.x - player.pos.x, hit.z - player.pos.z) < 75) continue
-      P.set(hit.x, this.g.ground.at(hit.x, hit.z), hit.z)
-      if ([...fleet.all].some(v => v.position.distanceTo(P) < 7)) continue
+        continue
       const toward = (player.pos.x - hit.x) * hit.dx + (player.pos.z - hit.z) * hit.dz > 0 ? 1 : -1
-      const v = fleet.spawn(
-        'police',
-        hit.x,
-        P.y + 0.6,
-        hit.z,
-        Math.atan2(hit.dx * toward, hit.dz * toward),
-        { mode: 'driven' }
+      this.jeep(hit.x, hit.z, Math.atan2(hit.dx * toward, hit.dz * toward), 'chase')
+      return
+    }
+  }
+
+  /** Parks two jeeps across the road ahead of a fleeing vehicle. */
+  private roadblock() {
+    const { world: w, player } = this.g
+    const v = player.vehicle
+    if (!v) return
+    const [sx, sz] = [Math.sin(v.heading), Math.cos(v.heading)]
+    for (const far of [130, 160, 110]) {
+      const hit = w.nearestRoad(
+        v.position.x + sx * far,
+        v.position.z + sz * far,
+        35,
+        e => roomy(w, e) && !w.deck[e]
       )
-      v.siren = true
-      v.lights = this.g.night > 0.3
-      const d = new Driver(this.g, v)
-      d.nerve = 0.62 + this.stars * 0.07
-      d.pace = 1.4 + this.stars * 0.2
-      this.units.push({ driver: d, crew: this.stars >= 3 ? 3 : 2, out: [], leaveAt: 0 })
+      if (!hit || Math.hypot(hit.x - v.position.x, hit.z - v.position.z) < 85) continue
+      const half = w.edgeWidth[hit.edge] / 4
+      const across = Math.atan2(hit.dx, hit.dz) + Math.PI / 2
+      for (const s of [-1, 1]) {
+        const [x, z] = [hit.x + hit.dz * half * s, hit.z - hit.dx * half * s]
+        if (this.free(x, z)) this.deploy(this.jeep(x, z, across + (s > 0 ? 0.25 : -0.25), 'block'))
+      }
       return
     }
   }
@@ -135,36 +240,41 @@ export class Police {
       const door = P.copy(v.spec.seats[Math.min(i, v.spec.seats.length - 1)].door)
         .applyQuaternion(v.quaternion)
         .add(v.position)
-      const n = this.g.crowd.spawnNpc(
-        this.stars >= 4 ? 'armed' : 'constable',
-        door.x,
-        door.z,
-        v.heading
-      )
-      n.team = 'police'
-      n.keep = true
-      n.health = 75 + this.stars * 10
-      n.armed = this.stars >= 2
-      n.mood = 'hunt'
-      this.g.combat.arm(
-        n.person,
-        `cop${n.person.seed}`,
-        n.armed ? (this.stars >= 4 ? 'smg' : 'pistol') : 'lathi'
-      )
-      this.foot.push(n)
-      u.out.push(n)
+      if (i > 1) door.x += 0.8
+      u.out.push(this.officer(door.x, door.z, v.heading))
     }
     u.crew = 0
+    if (u.state !== 'block') u.state = 'out'
+    u.since = this.g.time
     v.engineOn = false
+    v.input.throttle = 0
+    v.input.handbrake = true
     this.g.sound.play('doorOpen', { at: v.position })
   }
 
+  private officer(x: number, z: number, heading: number) {
+    const heavy = this.stars >= 4
+    const n = this.g.crowd.spawnNpc(heavy ? 'armed' : 'constable', x, z, heading)
+    n.team = 'police'
+    n.keep = true
+    n.health = 75 + this.stars * 10
+    n.armed = this.stars >= 2
+    n.mood = 'hunt'
+    this.g.combat.arm(
+      n.person,
+      `cop${n.person.seed}`,
+      n.armed ? (heavy ? 'smg' : 'pistol') : 'lathi'
+    )
+    return new Officer(this.g, n)
+  }
+
   update(dt: number) {
-    const { player, time } = this.g
+    const { player, time, combat } = this.g
     const p = player.pos
+    this.patrol()
     if (this.stars === 0) {
       this.heat = Math.max(0, this.heat - dt * 0.8)
-      if (this.units.length || this.foot.length) this.sweep()
+      this.goHome(dt)
       return
     }
     const seen = this.sees()
@@ -172,136 +282,337 @@ export class Police {
       this.unseen = 0
       this.lastSeen.copy(p)
     } else this.unseen += dt
-    const hide = 9 + this.stars * 7
-    const evading = this.unseen > 2.5
+    const evading = this.unseen > 2
     store.set({ evading })
-    if (this.unseen > hide && !this.floor) {
+    if (this.unseen > 9 + this.stars * 7 && !this.floor) {
       this.heat = 0
       this.count()
       store.set({ evading: false })
       return
     }
-    const want = Math.min(5, 1 + Math.floor(this.stars * 0.9))
+    this.muster()
+    const lethal =
+      this.stars >= 3 ||
+      (this.stars >= 2 && combat.current !== 'fists' && combat.current !== 'lathi')
+    const orders: Orders = {
+      stars: this.stars,
+      seen: !evading,
+      goal: evading ? this.lastSeen : p,
+      slot: 0,
+      of: 0,
+      lethal
+    }
+    // The closest officers take the front places.
+    const feet = [...this.feet()].filter(o => o.up).sort((a, b) => a.far - b.far)
+    orders.of = feet.length
+    const busy = new Set<Officer>()
+    for (const u of this.units) this.drive(u, orders, busy, dt)
+    feet.forEach((o, i) => {
+      orders.slot = i
+      if (!busy.has(o)) o.update(orders, dt)
+    })
+    this.arrest(feet, lethal, dt)
+    this.fly(orders, dt)
+    const lead = this.units.find(u => u.driver.v.siren && u.crew && !u.driver.v.wrecked)
+    this.g.sound.siren(!!lead, lead ? lead.driver.v.position : null)
+    if (seen && time > this.shoutAt && feet.length && feet[0].far < 16 && !this.g.missions.active) {
+      this.shoutAt = time + 9 + Math.random() * 5
+      const text = SHOUTS[Math.floor(Math.random() * SHOUTS.length)]
+      this.g.sound.play('shout', { at: feet[0].n.pos })
+      store.set({ subtitle: { who: 'Constable', text } })
+      this.g.later(2.6, () => {
+        if (store.state.subtitle?.text === text) store.set({ subtitle: null })
+      })
+    }
+  }
+
+  /** Keeps enough jeeps coming and clears the ones left behind. */
+  private muster() {
+    const { player, time } = this.g
     this.units = this.units.filter(u => {
-      const d = u.driver.v.position.distanceTo(p)
-      if (d > 300 || (u.driver.v.wrecked && d > 60)) {
+      const d = u.driver.v.position.distanceTo(player.pos)
+      const spent = u.driver.v.wrecked || (u.state === 'block' && d > 120)
+      if (d > 320 || (spent && d > 70)) {
         this.scrap(u)
         return false
       }
       return true
     })
+    for (let i = this.loose.length - 1; i >= 0; i--) {
+      const o = this.loose[i]
+      if (o.n.gone || !o.n.alive || o.far > 130) {
+        o.n.keep = false
+        this.loose.splice(i, 1)
+      }
+    }
     const active = this.units.filter(
-      u => !u.driver.v.wrecked && (u.crew > 0 || u.out.some(n => n.alive))
+      u => u.state !== 'block' && !u.driver.v.wrecked && (u.crew > 0 || u.out.some(o => o.n.alive))
     ).length
-    if (active < want && time > this.callAt) {
-      this.callAt = time + 7 - this.stars
+    if (active < JEEPS[this.stars] && time > this.callAt) {
+      this.callAt = time + 6.5 - this.stars * 0.8
       this.dispatch()
     }
-    const goal = evading ? this.lastSeen : p
-    for (const u of this.units) this.chase(u, goal, dt)
-    this.cuffs = Math.max(0, this.cuffs - dt * 0.7)
-    for (let i = this.foot.length - 1; i >= 0; i--) {
-      const n = this.foot[i]
-      if (n.gone || !n.alive || n.pos.distanceTo(p) > 140) {
-        n.keep = false
-        this.foot.splice(i, 1)
-        continue
-      }
-      if (n.downFor === 0) this.pursue(n, goal, seen, dt)
+    const v = player.vehicle
+    if (
+      this.stars >= 4 &&
+      v &&
+      v.spec.class !== 'boat' &&
+      v.spec.class !== 'air' &&
+      v.speed > 9 &&
+      time > this.blockAt
+    ) {
+      this.blockAt = time + 24
+      this.roadblock()
     }
-    if (this.cuffs > 1.7 && player.state !== 'dead') {
+  }
+
+  private drive(u: Unit, o: Orders, busy: Set<Officer>, dt: number) {
+    const { player, time } = this.g
+    const v = u.driver.v
+    for (let i = u.out.length - 1; i >= 0; i--)
+      if (u.out[i].n.gone || !u.out[i].n.alive) {
+        u.out[i].n.keep = false
+        u.out.splice(i, 1)
+      }
+    if (v.wrecked || v === player.vehicle) {
+      this.loose.push(...u.out.splice(0))
+      return
+    }
+    const run = player.inVehicle ? Math.abs(player.vehicle?.speed ?? 0) : 0
+    const d = v.position.distanceTo(o.goal)
+    if (u.state === 'block') {
+      if (v.mode !== 'rest') v.mode = 'rest'
+      // Once the player is past, the roadblock joins the chase.
+      if (time - u.since > 4 && d > 45 && run > 5) u.state = 'board'
+    }
+    if (u.state === 'out') {
+      if (v.mode !== 'rest' && Math.abs(v.speed) < 0.4) v.mode = 'rest'
+      const near = Math.min(...u.out.map(k => k.far), 999)
+      // The player drove off, so everyone runs back to the jeep.
+      if (time - u.since > 1.5 && ((run > 6 && near > 14) || near > 55)) u.state = 'board'
+    }
+    if (u.state === 'board') {
+      let left = 0
+      u.out.forEach((k, i) => {
+        if (!k.up) return
+        const at = k.n.pos.distanceTo(v.position)
+        if (at > 60) return
+        left++
+        busy.add(k)
+        const seat = v.spec.seats[Math.min(i, v.spec.seats.length - 1)]
+        P.copy(seat.door).applyQuaternion(v.quaternion).add(v.position)
+        if (!k.board(P.x, P.z, dt) && at > 2.2) return
+        this.g.crowd.drop(k.n)
+        u.crew++
+        left--
+      })
+      u.out = u.out.filter(k => !k.n.gone)
+      if ((!left || time - u.since > 9) && u.crew) {
+        this.loose.push(...u.out.splice(0))
+        u.state = 'chase'
+        u.since = time
+        this.g.sound.play('doorClose', { at: v.position })
+      } else if (!left && !u.crew) u.state = 'out'
+      return
+    }
+    if (u.state !== 'chase') return
+    if (v.mode === 'rest') {
+      v.mode = 'driven'
+      v.engineOn = true
+    }
+    u.driver.ram = this.stars >= 2 && player.inVehicle
+    u.driver.gap = u.driver.ram ? 0 : 7
+    u.driver.update(dt, o.goal.x, o.goal.z, run)
+    // Stuck behind another jeep, a cart, or a cow: they get out and run.
+    u.idle = Math.abs(v.speed) < 1.5 && time - u.since > 3 ? u.idle + dt : 0
+    const near = d < 17 && Math.abs(v.speed) < 4
+    if (run < 5 && (near || v.health < 0.25 || (u.idle > 1.6 && d < 90))) {
+      u.idle = 0
+      this.deploy(u)
+    }
+  }
+
+  /** Hold still with an officer beside you and you are arrested. Move or fight, and the lathis come out. */
+  private arrest(feet: Officer[], lethal: boolean, dt: number) {
+    const { player, combat } = this.g
+    const v = player.vehicle
+    const reach = v ? v.spec.size.x / 2 + 1.7 : 2
+    const held = feet.some(o => o.far < reach)
+    const still = (v ? Math.abs(v.speed) : player.speed) < 0.8 && !combat.busy && !player.aiming
+    if (held && !still) this.patience -= dt * 2
+    else if (held) this.patience -= dt * 0.25
+    const down = player.state === 'down'
+    if (held && (still || down) && !(lethal && combat.current !== 'fists' && !down))
+      this.cuffs += dt
+    else this.cuffs = Math.max(0, this.cuffs - dt * 2)
+    if (!v && !down) {
+      const up = player.person.playing('handsUp')
+      if (this.arresting && !up) player.person.play('handsUp', { loop: true, upper: true })
+      else if (!this.arresting && up) player.person.stop('handsUp')
+    }
+    if (this.cuffs > 2.8 && player.state !== 'dead') {
       this.cuffs = 0
       this.g.busted()
     }
-    const lead = this.units.find(u => u.driver.v.siren && !u.driver.v.wrecked)
-    this.g.sound.siren(!!lead, lead ? lead.driver.v.position : null)
   }
 
-  private chase(u: Unit, goal: THREE.Vector3, dt: number) {
-    const { player } = this.g
-    const v = u.driver.v
-    if (u.crew === 0) {
-      if (v !== player.vehicle && !v.wrecked) v.mode = 'rest'
+  /** At five stars a helicopter circles overhead and fires in bursts. */
+  private fly(o: Orders, dt: number) {
+    const { player, fleet, time, combat, ground, sound } = this.g
+    if (this.stars >= 5 && !this.heli && time > this.heliAt) {
+      const a = Math.random() * 6.28
+      const [x, z] = [player.pos.x + Math.sin(a) * 260, player.pos.z + Math.cos(a) * 260]
+      const v = fleet.spawn('heli', x, ground.at(x, z) + 70, z, a + Math.PI, { mode: 'rail' })
+      this.heli = { v, angle: a, fireAt: time + 5, burst: 0 }
+    }
+    const h = this.heli
+    if (!h) return
+    if (h.v.wrecked) {
+      this.heli = null
+      this.heliAt = time + 45
       return
     }
-    const d = v.position.distanceTo(goal)
-    const slow =
-      Math.abs(player.inVehicle && player.vehicle ? player.vehicle.speed : player.speed) < 7
-    u.driver.ram = this.stars >= 2 && player.inVehicle
-    u.driver.gap = u.driver.ram ? 0 : 8
-    u.driver.update(dt, goal.x, goal.z, player.inVehicle ? Math.abs(player.vehicle?.speed ?? 0) : 0)
-    if ((d < 15 && slow && Math.abs(v.speed) < 3.5) || (v.health < 0.25 && Math.abs(v.speed) < 3))
-      this.deploy(u)
+    h.angle += dt * 0.32
+    const goal = o.goal
+    const tx = goal.x + Math.sin(h.angle) * 34
+    const tz = goal.z + Math.cos(h.angle) * 34
+    const at = h.v.position
+    const d = Math.hypot(tx - at.x, tz - at.z)
+    const speed = Math.min(26, d * 0.9 + 6)
+    const k = d > 0.1 ? Math.min(1, (speed * dt) / d) : 0
+    const y = Math.max(ground.at(at.x, at.z), goal.y) + 30
+    const heading =
+      d > 25 ? Math.atan2(tx - at.x, tz - at.z) : Math.atan2(goal.x - at.x, goal.z - at.z)
+    h.v.moveTo(
+      at.x + (tx - at.x) * k,
+      at.y + (y - at.y) * Math.min(1, dt * 0.8),
+      at.z + (tz - at.z) * k,
+      heading,
+      speed * 0.3
+    )
+    if (o.seen && d < 40 && time > h.fireAt) {
+      if (h.burst <= 0) h.burst = 6
+      h.burst--
+      h.fireAt = time + (h.burst > 0 ? 0.12 : 3 + Math.random() * 2)
+      combat.volley(Q.copy(at).setY(at.y - 0.6), player.pos, 0.05)
+      sound.play('smg', { at })
+    }
   }
 
-  /** One officer on foot: close in, arrest, or shoot. */
-  private pursue(n: Npc, goal: THREE.Vector3, seen: boolean, dt: number) {
-    const { player, crowd, combat, time } = this.g
-    const d = n.pos.distanceTo(player.pos)
-    const speed = player.inVehicle ? Math.abs(player.vehicle?.speed ?? 0) : player.speed
-    const lethal =
-      this.stars >= 3 ||
-      (this.stars >= 2 && combat.current !== 'fists' && combat.current !== 'lathi')
-    if (lethal && n.armed && seen && d < 34 && d > 3) {
-      n.halt(dt)
-      n.face(player.pos.x, player.pos.z, dt)
-      n.person.lookAt(P.copy(player.pos).setY(player.pos.y + 1.2))
-      if (!n.person.playing('aim')) n.person.play('aim', { loop: true, upper: true })
-      if (time > (this.fireAt.get(n) ?? 0) && this.g.clearView(n.pos, player.pos)) {
-        this.fireAt.set(n, time + (this.stars >= 4 ? 0.28 : 0.9) + Math.random() * 0.7)
-        combat.npcShoot(n, 0.35 + this.stars * 0.1, this.stars >= 4 ? 'smg' : 'pistol')
+  /** Keeps a constable or two on busy streets, so the law is there before you break it. */
+  private patrol() {
+    const { player, time, world: w, crowd, night } = this.g
+    for (let i = this.beat.length - 1; i >= 0; i--) {
+      const o = this.beat[i]
+      if (o.n.gone || !o.n.alive || o.far > 120) {
+        if (!o.n.gone && o.n.alive) crowd.drop(o.n)
+        this.beat.splice(i, 1)
       }
-      return
     }
-    if (n.person.playing('aim')) n.person.stop('aim')
-    n.person.lookAt(null)
-    if (d > 1.7) {
-      n.moveTo(goal.x, goal.z, d > 7 ? 5.7 : 3.4, dt)
+    if (
+      !this.enabled ||
+      this.stars ||
+      time < this.beatAt ||
+      this.beat.length >= (night > 0.5 ? 1 : 2)
+    )
       return
-    }
-    n.halt(dt)
-    n.face(player.pos.x, player.pos.z, dt)
-    if (speed < 1.2 && player.state !== 'down') this.cuffs += dt * 1.7
-    else if (!player.inVehicle && this.stars >= 2) crowd.swing(n, 9, 'swing')
+    this.beatAt = time + 0.5
+    const cover = w.coverAt(player.pos.x, player.pos.z)
+    if (cover !== COVER.urban && cover !== COVER.paved && cover !== COVER.suburb) return
+    const a = Math.random() * 6.28
+    const r = 45 + Math.random() * 45
+    const hit = w.nearestRoad(
+      player.pos.x + Math.sin(a) * r,
+      player.pos.z + Math.cos(a) * r,
+      30,
+      e => roomy(w, e)
+    )
+    if (!hit) return
+    const off = w.edgeWidth[hit.edge] / 2 + 0.3
+    const [x, z] = [hit.x - hit.dz * off, hit.z + hit.dx * off]
+    if (this.g.occupancy.blocked(x, z) || Math.hypot(x - player.pos.x, z - player.pos.z) < 35)
+      return
+    const o = this.officer(x, z, Math.atan2(hit.x - x, hit.z - z))
+    o.n.mood = 'calm'
+    this.beat.push(o)
+    this.beatAt = time + 6
   }
 
   private scrap(u: Unit) {
-    for (const n of u.out) if (n.alive) this.g.crowd.drop(n)
-    this.g.fleet.remove(u.driver.v)
+    for (const o of u.out) if (o.n.alive && !o.n.gone) this.g.crowd.drop(o.n)
+    if (u.driver.v !== this.g.player.vehicle) this.g.fleet.remove(u.driver.v)
   }
 
-  /** The search is over: sirens off, officers walk away. */
+  /** The search is over: sirens off, officers walk back and drive away. */
   private standDown() {
-    this.g.sound.siren(false, null)
+    const { player, time, sound } = this.g
+    sound.siren(false, null)
+    this.cuffs = 0
+    if (player.person.playing('handsUp')) player.person.stop('handsUp')
     for (const u of this.units) {
       u.driver.v.siren = false
-      if (!u.driver.v.wrecked) u.driver.v.mode = 'rest'
-      u.leaveAt = this.g.time
+      u.state = u.out.length ? 'board' : 'leave'
+      u.since = time
+      const a = Math.random() * 6.28
+      u.home = { x: player.pos.x + Math.sin(a) * 260, z: player.pos.z + Math.cos(a) * 260 }
+      for (const o of u.out) o.n.mood = 'calm'
     }
-    for (const n of this.foot) {
-      n.keep = false
-      n.person.stop()
-      n.mood = 'calm'
+    for (const o of this.loose) {
+      o.n.keep = false
+      o.n.person.stop()
+      o.n.person.guard = false
+      o.n.mood = 'calm'
+    }
+    this.loose.length = 0
+    if (this.heli) {
+      this.g.fleet.remove(this.heli.v)
+      this.heli = null
     }
   }
 
-  /** Removes leftover units once they are out of sight. */
-  private sweep() {
-    const p = this.g.player.pos
+  /** Officers get back in and leave. Units vanish once they are out of sight. */
+  private goHome(dt: number) {
+    if (!this.units.length) return
+    const { player, time, crowd } = this.g
     this.units = this.units.filter(u => {
-      if (u.driver.v.position.distanceTo(p) < 90 && this.g.time - u.leaveAt < 40) return true
-      if (u.driver.v === this.g.player.vehicle) return false
+      const v = u.driver.v
+      if (v === player.vehicle) return false
+      if (u.state === 'board') {
+        u.out = u.out.filter((o, i) => {
+          if (o.n.gone || !o.n.alive) return false
+          if (!o.up) return true
+          const seat = v.spec.seats[Math.min(i, v.spec.seats.length - 1)]
+          P.copy(seat.door).applyQuaternion(v.quaternion).add(v.position)
+          if (o.n.moveTo(P.x, P.z, 1.9, dt) > 0.9 && time - u.since < 25) return true
+          crowd.drop(o.n)
+          u.crew++
+          return false
+        })
+        if (!u.out.length) {
+          u.state = 'leave'
+          u.since = time
+        }
+      } else if (!v.wrecked && u.crew) {
+        if (v.mode === 'rest') v.mode = 'driven'
+        u.driver.ram = false
+        u.driver.gap = 0
+        u.driver.pace = 1
+        u.driver.update(dt, u.home.x, u.home.z)
+      }
+      const d = v.position.distanceTo(player.pos)
+      if (d < 110 && time - u.since < 60) return true
       this.scrap(u)
       return false
     })
-    for (let i = this.foot.length - 1; i >= 0; i--)
-      if (this.foot[i].gone || !this.foot[i].alive) this.foot.splice(i, 1)
-    if (!this.units.length) this.foot.length = 0
   }
 
   /** The player drove off in a police vehicle. */
   lost(v: Vehicle) {
-    this.units = this.units.filter(u => u.driver.v !== v)
+    this.units = this.units.filter(u => {
+      if (u.driver.v !== v) return true
+      this.loose.push(...u.out)
+      return false
+    })
   }
 
   /** Clears the wanted level and every officer. */
@@ -312,8 +623,12 @@ export class Police {
     this.cuffs = 0
     for (const u of this.units) this.scrap(u)
     this.units = []
-    for (const n of this.foot) if (!n.gone) this.g.crowd.drop(n)
-    this.foot.length = 0
+    for (const o of [...this.loose, ...this.beat]) if (!o.n.gone) this.g.crowd.drop(o.n)
+    this.loose.length = this.beat.length = 0
+    if (this.heli) {
+      this.g.fleet.remove(this.heli.v)
+      this.heli = null
+    }
     this.stars = 0
     this.g.sound.siren(false, null)
     store.set({ wanted: 0, evading: false })
@@ -321,7 +636,8 @@ export class Police {
 
   /** Vehicle positions for the map. */
   *blips() {
-    for (const u of this.units) if (!u.driver.v.wrecked) yield u.driver.v.position
-    for (const n of this.foot) if (n.alive) yield n.pos
+    for (const u of this.units) if (this.stars && !u.driver.v.wrecked) yield u.driver.v.position
+    if (this.stars) for (const o of this.feet()) if (o.n.alive) yield o.n.pos
+    if (this.heli) yield this.heli.v.position
   }
 }
