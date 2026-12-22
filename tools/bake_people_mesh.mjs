@@ -1664,24 +1664,40 @@ function build(look) {
     attrs.set([nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2], uv[v * 2] * 4, uv[v * 2 + 1] * 4], v * 5)
   const idx = Uint32Array.from(tri)
   const P = Float32Array.from(pos)
-  const cut = (count, err) =>
+  // From mid distance the inside of the mouth only shows through the lips as a smudge, so low detail leaves it out.
+  // Eyes, nose, and lips keep every point at the middle level, because a face tells people apart.
+  const where = (v, rect) => {
+    const [x, y, w, h] = layout(look)[rect].map(q => q / 1024)
+    return [(uv[v * 2] - x) / w, (uv[v * 2 + 1] - y) / h]
+  }
+  const mouth = v => {
+    const [s, t] = where(v, 'head')
+    return s >= 0 && s < 0.2 && t > 0.58 && t <= 1
+  }
+  const closed = Uint32Array.from(idx.filter((_, i) => !mouth(idx[i - (i % 3)])))
+  const features = Uint8Array.from({ length: n }, (_, v) => {
+    const [s, t] = where(v, 'face')
+    return s > 0.2 && s < 0.8 && t > 0.28 && t < 0.8 ? 1 : 0
+  })
+  const cut = (from, count, err, lock = null) =>
     MeshoptSimplifier.simplifyWithAttributes(
-      idx,
+      from,
       P,
       3,
       attrs,
       5,
       [0.25, 0.25, 0.25, 0.5, 0.5],
-      null,
+      lock,
       Math.floor(count) * 3,
       err,
       ['Prune']
     )[0]
   const budget = look.hero ? 15000 : 9500
-  const l0 = tri.length / 3 > budget ? cut(budget, 0.004) : idx
-  const l1 = cut(2600, 0.03)
-  let l2 = cut(700, 0.12)
-  if (l2.length > 900 * 3) l2 = MeshoptSimplifier.simplifySloppy(idx, P, 3, null, 800 * 3, 0.2)[0]
+  const l0 = tri.length / 3 > budget ? cut(idx, budget, 0.004) : idx
+  const l1 = cut(closed, 3400, 0.03, features)
+  let l2 = cut(closed, 1400, 0.06)
+  if (l2.length > 1700 * 3)
+    l2 = MeshoptSimplifier.simplifySloppy(closed, P, 3, null, 1500 * 3, 0.2)[0]
   // Reorder so the vertices used by low detail come first, then drop unused ones.
   const order = new Int32Array(n).fill(-1)
   let used = 0
