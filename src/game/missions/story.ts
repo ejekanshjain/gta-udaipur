@@ -69,9 +69,9 @@ export const STORY: MissionDef[] = [
       const auto = m.vehicle('auto', -103, -421, 1.55)
       m.failIf(() => auto.wrecked, 'You wrecked Kaka’s auto.')
       await m.board(auto, 'Get in Kaka’s auto')
-      const meera = m.actor('meera', 70, -352, -1.8)
+      const meera = m.actor('meera', 70, -354, -1.8)
       m.failIf(() => !meera.alive, 'Meera was hurt.')
-      await m.goTo(62, -358, {
+      await m.goTo(72, -350, {
         radius: 9,
         stop: true,
         vehicle: auto,
@@ -86,14 +86,14 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'You are late.')
       await m.say('Veer', 'You are early. Where to?')
       await m.say('Meera', 'Hathi Pol. And if a white Fortuner shows up behind us, drive faster.')
-      const drive = m.goTo(405, -1185, {
+      const drive = m.goTo(407, -1166, {
         radius: 11,
         stop: true,
         vehicle: auto,
         text: 'Take Meera to Hathi Pol',
         label: 'Hathi Pol'
       })
-      const goons = m.vehicle('fortuner', 150, -300, 0)
+      const goons = m.vehicle('fortuner', 146, -300, 0)
       await m.wait(9)
       const d = m.chase(
         goons,
@@ -134,21 +134,21 @@ export const STORY: MissionDef[] = [
     after: ['khamma'],
     run: async m => {
       const { g } = m
-      const cook = m.actor('shopkeeper', 224.5, -576, -2)
+      const cook = m.actor('shopkeeper', 221, -581.5, 2.6)
       await m.say(
         'Halwai',
         'Forty kachori, four customers. If they go cold, my name goes with them.',
         cook
       )
-      const scooter = m.vehicle('scooter', 229, -588, 0.4)
+      const scooter = m.vehicle('scooter', 228, -583, 0.6)
       m.failIf(() => scooter.wrecked, 'The scooter is finished, and so are the kachori.')
       await m.board(scooter, 'Get on the delivery scooter')
       m.timer(95)
       const stops: [string, number, number, string][] = [
-        ['Delhi Gate', 1130, -968, 'Garma garam! Bless you, beta.'],
+        ['Delhi Gate', 1137, -965, 'Garma garam! Bless you, beta.'],
         ['Surajpole', 1315, -330, 'Extra chutney? No? Next time, then.'],
         ['Gulab Bagh', 700, 185, 'You flew here. I saw it.'],
-        ['Jagdish Chowk', 66, -345, 'Still steaming. Tell the halwai he owes you a raise.']
+        ['Jagdish Chowk', 76, -349, 'Still steaming. Tell the halwai he owes you a raise.']
       ]
       let n = 0
       for (const [name, x, z, thanks] of stops) {
@@ -229,13 +229,13 @@ export const STORY: MissionDef[] = [
     brief: 'Rocky’s ledger is on Jag Mandir tonight. Cross the lake, take it, and come back dry.',
     hero: 'meera',
     reward: 1000,
-    x: -52,
-    z: 128,
+    x: -44,
+    z: 134,
     hour: 21.5,
     after: ['lathi'],
     run: async m => {
       const { g } = m
-      const veer = m.actor('veer', -55, 131, 1)
+      const veer = m.actor('veer', -46, 136, 1)
       await m.say('Veer', 'You want to rob a party. On an island. By boat.', veer)
       await m.say(
         'Meera',
@@ -392,8 +392,8 @@ export const STORY: MissionDef[] = [
       'Every Sunday, bikes race from Fateh Sagar to the Monsoon Palace. Win, and the riders will owe you a favour.',
     hero: 'veer',
     reward: 1200,
-    x: -700,
-    z: -1650,
+    x: -712,
+    z: -1640,
     hour: 6.9,
     after: ['kachori'],
     run: async m => {
@@ -556,7 +556,7 @@ export const STORY: MissionDef[] = [
       mark()
       g.police.floor = 0
       await shake(m, 3, 'Lose the police')
-      await m.goTo(-345, -470, {
+      await m.goTo(-348, -469, {
         radius: 10,
         text: 'Take the sun to the Hanuman Ghat safehouse',
         label: 'Safehouse',
@@ -576,13 +576,13 @@ export const STORY: MissionDef[] = [
     brief: 'Rocky keeps his cement, his guns, and his secrets in a yard at Madri. Burn the trucks.',
     hero: 'veer',
     reward: 2500,
-    x: 5150,
-    z: -640,
+    x: 5142,
+    z: -645,
     hour: 18.3,
     after: ['sun'],
     run: async m => {
       const { g } = m
-      const kaka = m.actor('retainer', 5148, -642, 0.8)
+      const kaka = m.actor('retainer', 5144, -647, -0.8)
       await m.say(
         'Kaka Bhanwar',
         'Three trucks. Every one is full of papers that turn homes into hotels. I brought you something loud.',
@@ -592,7 +592,7 @@ export const STORY: MissionDef[] = [
       g.combat.give('pistol', 60)
       g.player.armour = 100
       g.combat.select('shotgun')
-      m.vehicle('bolero', 5158, -632, 1.6)
+      m.vehicle('bolero', 5154, -624, 1.6)
       const yard = g.nav.nodeNear(6450, 260)
       const yx = g.world.nodes[yard * 2]
       const yz = g.world.nodes[yard * 2 + 1]

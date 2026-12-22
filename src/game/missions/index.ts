@@ -9,13 +9,13 @@ import { STORY } from './story'
 /** Viewpoints that pay out when you photograph them. */
 const SPOTS: [id: string, name: string, x: number, z: number][] = [
   ['gangaur', 'Gangaur Ghat', -150, -400],
-  ['ambrai', 'Ambrai Ghat', -361, -147],
+  ['ambrai', 'Ambrai Ghat', -385, -165],
   ['palace', 'Manek Chowk, City Palace', 20, -60],
   ['jagmandir', 'Jag Mandir Landing', -455, 930],
   ['monsoon', 'Sajjangarh Monsoon Palace', -4440, -1830],
-  ['dudhtalai', 'Dudh Talai', 95, 850],
+  ['dudhtalai', 'Dudh Talai', 112, 893],
   ['karni', 'Karni Mata Hilltop', 575, 1125],
-  ['fateh', 'Fateh Sagar Pal', -560, -2350],
+  ['fateh', 'Fateh Sagar Pal', -545, -2360],
   ['saheli', 'Saheliyon Ki Bari', 200, -2930],
   ['clock', 'Ghanta Ghar', 220, -590],
   ['sukhadia', 'Sukhadia Circle', 808, -2690],

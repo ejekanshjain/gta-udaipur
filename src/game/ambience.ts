@@ -85,6 +85,9 @@ export class Ambience {
       wild: live ? Math.max(0, 0.8 - town) : 0,
       airport: live ? air : 0
     })
+    // Tall walls on both sides of a narrow street throw sound back.
+    const lane = w.nearestRoad(x, z, 8, e => w.edgeWidth[e] < 5.5)
+    g.sound.space(lane && town > 0.6 ? 'lane' : 'open')
     g.sound.wind(g.player.vehicle ? Math.min(1, Math.abs(g.player.vehicle.speed) / 45) : 0)
   }
 

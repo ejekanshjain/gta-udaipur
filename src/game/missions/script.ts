@@ -195,8 +195,17 @@ export class Script {
     return this.g.markers.follow('pos' in o ? o.pos : o.position, kind, label)
   }
 
+  /** Parks a vehicle in the world. A spot inside a building moves to the nearest street. */
   vehicle(kind: VehicleKind, x: number, z: number, heading: number, o?: { color?: number }) {
     const { g } = this
+    if (g.occupancy.blocked(x, z)) {
+      const r = g.world.nearestRoad(x, z, 80, e => g.world.edgeClass[e] <= 5)
+      if (r) {
+        x = r.x
+        z = r.z
+        heading = Math.atan2(r.dx, r.dz)
+      }
+    }
     const wet = g.world.shoreAt(x, z) < 0
     const v = g.fleet.spawn(
       kind,

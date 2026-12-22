@@ -6,18 +6,18 @@ import { areaAt } from '../roads'
 import type { MissionDef } from './script'
 
 const STOPS: [string, number, number][] = [
-  ['Jagdish Chowk', 66, -340],
-  ['Hathi Pol', 420, -1190],
-  ['Delhi Gate', 1130, -965],
+  ['Jagdish Chowk', 77, -345],
+  ['Hathi Pol', 424, -1193],
+  ['Delhi Gate', 1137, -965],
   ['Surajpole', 1320, -330],
   ['Udaipole Bus Stand', 1690, 60],
   ['Udaipur City Station', 1570, 985],
-  ['Chetak Circle', 680, -1520],
-  ['Fateh Sagar Pal', -540, -2330],
+  ['Chetak Circle', 646, -1531],
+  ['Fateh Sagar Pal', -531, -2341],
   ['Sukhadia Circle', 760, -2700],
   ['Celebration Mall', 1880, -3930],
   ['Saheliyon Ki Bari', 230, -2860],
-  ['Dudh Talai', 170, 780],
+  ['Dudh Talai', 165, 761],
   ['Gulab Bagh', 720, 190]
 ]
 

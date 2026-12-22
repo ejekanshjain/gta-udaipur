@@ -75,6 +75,8 @@ export class Crowd {
   private offset(e: number) {
     const w = this.g.world
     const hw = w.edgeWidth[e] / 2
+    // Bridges have no pavement, so people keep inside the parapet.
+    if (w.deck[e]) return Math.max(0.5, hw - 0.7)
     return w.edgeClass[e] <= ROAD.tertiary
       ? hw + 0.95
       : w.edgeClass[e] === ROAD.foot
@@ -92,13 +94,13 @@ export class Crowd {
         player.pos.x + Math.cos(a) * r,
         player.pos.z + Math.sin(a) * r,
         30,
-        e => w.edgeClass[e] <= ROAD.foot && !w.deck[e] && w.edgeLen[e] > 8
+        e => w.edgeClass[e] <= ROAD.foot && w.edgeLen[e] > 8
       )
       if (!hit) continue
       const side = Math.random() < 0.5 ? 1 : -1
       const off = this.offset(hit.edge) * side
       P.set(hit.x - hit.dz * off, 0, hit.z + hit.dx * off)
-      P.y = this.g.ground.at(P.x, P.z) + 1
+      P.y = this.g.surface(P.x, P.z) + 1
       const d = P.distanceTo(player.pos)
       if (
         d < (this.hidden ? 5 : 14) ||
@@ -223,7 +225,7 @@ export class Crowd {
     k.s += (toB ? 1 : -1) * k.pace * dt
     const len = w.edgeLen[k.edge]
     if (k.s > len || k.s < 0) {
-      const list = w.edgesAt(k.node).filter(e => w.edgeClass[e] <= ROAD.foot && !w.deck[e])
+      const list = w.edgesAt(k.node).filter(e => w.edgeClass[e] <= ROAD.foot)
       const next =
         list.length > 1
           ? pick(

@@ -183,7 +183,7 @@ def flat(name, gain=1.0, tint=None, mean=None, sat=None):
     d = d / (blur(d, 160).clip(0.03) / d.mean((0, 1))) ** 0.6
     if sat is not None:
         l = d.mean(-1, keepdims=True)
-        d = l + (d - l) * sat
+        d = l * np.array([1.05, 1.0, 0.93], np.float32) + (d - l) * sat
     if tint is not None:
         d = d.mean(-1, keepdims=True) / d.mean() * rgb(tint)
     if mean is not None:
