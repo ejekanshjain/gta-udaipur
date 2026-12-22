@@ -528,6 +528,15 @@ export class Script {
     return d
   }
 
+  /** Halves the damage a vehicle takes, so one bad crash does not end a long drive. */
+  tough(v: Vehicle) {
+    let last = v.health
+    this.always(() => {
+      if (v.health < last) v.health += (last - v.health) / 2
+      last = v.health
+    })
+  }
+
   /** Takes the driver out of a vehicle and parks it. */
   halt(v: Vehicle) {
     const i = this.drivers.findIndex(k => k.d.v === v)

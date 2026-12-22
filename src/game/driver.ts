@@ -349,10 +349,13 @@ export class Driver {
     const i = v.input
     if (v.wrecked) {
       i.throttle = 0
+      // A wreck beyond the loaded streets has no ground to lie on.
+      if (!this.firm) v.body.sleep()
       return
     }
     // A knock leaves the driver stunned for a moment.
-    if (v.dazed && this.hurt <= 0) this.hurt = 1.4
+    const down = 'fallen' in v.sim && v.sim.fallen
+    if ((v.dazed || down) && this.hurt <= 0) this.hurt = 1.4
     if (this.hurt > 0) {
       this.hurt -= dt
       i.throttle = 0
@@ -360,7 +363,7 @@ export class Driver {
         // Going through rest picks a fallen bike up.
         v.mode = 'rest'
         v.mode = 'driven'
-      } else if (v.dazed) return
+      } else if (v.dazed || down) return
     }
     const railed = v.mode === 'rail'
     const p = railed ? this.rail : v.position

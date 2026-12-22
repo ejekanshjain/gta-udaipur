@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../../vehicles'
 import { Plane } from '../../vehicles/air'
+import { Route } from '../driver'
 import { store } from '../store'
 import { Watch } from './guards'
 import type { MissionDef, Script } from './script'
@@ -26,8 +27,9 @@ async function gates(
       kind: 'race'
     })
     m.g.sound.play('pickup')
-    // Each checkpoint patches up some of the damage, so an early fall does not decide the race.
+    // Each checkpoint patches up some of the harm, so an early fall does not decide the race.
     vehicle.health = Math.min(1, vehicle.health + 0.2)
+    m.g.player.health = Math.min(100, m.g.player.health + 12)
   }
   m.counter('', 0, 0)
 }
@@ -77,6 +79,7 @@ export const STORY: MissionDef[] = [
       )
       const auto = m.vehicle('auto', -109, -414, 1.75)
       m.failIf(() => auto.wrecked, 'You wrecked Kaka’s auto.')
+      m.tough(auto)
       await m.board(auto, 'Get in Kaka’s auto')
       const meera = m.actor('meera', 70, -354, -1.8)
       m.failIf(() => !meera.alive, 'Meera was hurt.')
@@ -160,6 +163,7 @@ export const STORY: MissionDef[] = [
       )
       const scooter = m.vehicle('scooter', 230.5, -583.4, -1.98)
       m.failIf(() => scooter.wrecked, 'The scooter is finished, and so are the kachori.')
+      m.tough(scooter)
       await m.board(scooter, 'Get on the delivery scooter')
       const stops: [string, number, number, string][] = [
         ['Delhi Gate', 1137, -965, 'Garma garam! Bless you, beta.'],
@@ -424,6 +428,7 @@ export const STORY: MissionDef[] = [
         'Meera',
         'That’s his car. If he sees you twice, he will know. If you lose him, we start again.'
       )
+      m.tough(car)
       await m.board(car, 'Get in the hatchback')
       const rocky = m.vehicle('fortuner', 1834, -3894, -2.07, { color: 0xf4f4f2 })
       const boss = m.actor('villain', 1834, -3890, 0)
@@ -564,23 +569,25 @@ export const STORY: MissionDef[] = [
         [sx + uz * side - ux * back, sz - ux * side - uz * back, Math.atan2(ux, uz)] as const
       const bike = m.vehicle('bullet', ...grid(-1.2, 0))
       m.failIf(() => bike.wrecked, 'Your Bullet is wrecked.')
+      m.tough(bike)
       await m.board(bike, 'Get on the Bullet')
       const top = g.nav.nodeNear(-4420, -1892)
-      const path = g.nav.path(start, top, false)
-      if (!path) return m.fail('The road to Sajjangarh is closed.')
-      // Checkpoints every few hundred metres along the real road.
-      const list: [number, number][] = []
-      let n = start
-      let run = 0
-      for (const e of path) {
-        n = g.world.edgeA[e] === n ? g.world.edgeB[e] : g.world.edgeA[e]
-        run += g.world.edgeLen[e]
-        if (run > 420) {
-          run = 0
-          list.push([g.world.nodes[n * 2], g.world.nodes[n * 2 + 1]])
-        }
-      }
       const finish: [number, number] = [g.world.nodes[top * 2], g.world.nodes[top * 2 + 1]]
+      const road = new Route()
+      if (
+        !road.plan(g.world, g.nav, { x: sx, z: sz }, Math.atan2(ux, uz), {
+          x: finish[0],
+          z: finish[1]
+        })
+      )
+        return m.fail('The road to Sajjangarh is closed.')
+      // Checkpoints at even distances along the real road, hairpins included.
+      const list: [number, number][] = []
+      const n = Math.round(road.length / 480)
+      for (let i = 1; i < n; i++) {
+        const at = road.at((road.length * i) / n, { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 })
+        list.push([at.x, at.z])
+      }
       list.push(finish)
       const rivals = (['bullet', 'commuter', 'bullet'] as const).map((k, i) => {
         const v = m.vehicle(k, ...grid(i === 1 ? -1.2 : 1.2, i === 0 ? 0 : 3.4))
@@ -616,7 +623,7 @@ export const STORY: MissionDef[] = [
           // Riders out in front ease off, and riders behind push, so the race stays close.
           const lead = me - dist(rivals[i].position, goal)
           const close = dist(rivals[i].position, goal) < 260
-          d.cap = THREE.MathUtils.clamp(18.5 + i * 0.6 - lead * 0.07, 9, close ? 13 : 25)
+          d.cap = THREE.MathUtils.clamp(18.5 + i * 0.6 - lead * 0.07, 5, close ? 13 : 25)
         })
         const now = place()
         if (now === shown) return
@@ -739,8 +746,8 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'Hello, beautiful. You weigh more than my rent.')
       g.sound.play('bell')
       for (const n of guards) g.gang.wake(n)
-      const ride = m.vehicle('thar', 34, -178, -2.2)
-      m.objective('Run to the jeep at the palace gate')
+      const ride = m.vehicle('thar', 28.8, -231, Math.PI - 0.12)
+      m.objective('Run to the jeep on the street outside the palace gate')
       m.failIf(() => ride.wrecked, 'The jeep is wrecked, and so is the plan.')
       g.police.set(2)
       g.police.floor = 2
@@ -787,36 +794,37 @@ export const STORY: MissionDef[] = [
       g.player.armour = 100
       g.combat.select('shotgun')
       await m.board(m.vehicle('bolero', 5154, -624, 1.6), 'Get in Kaka’s jeep')
-      const yard = g.nav.nodeNear(6450, 260)
-      const yx = g.world.nodes[yard * 2]
-      const yz = g.world.nodes[yard * 2 + 1]
-      const spots: [number, number][] = []
-      for (const [dx, dz] of [
-        [18, 8],
-        [-22, 14],
-        [6, -30]
-      ]) {
-        const r = g.world.nearestRoad(yx + dx, yz + dz, 60, e => g.world.edgeClass[e] <= 5)
-        spots.push(r ? [r.x + r.dz * 2, r.z - r.dx * 2] : [yx + dx, yz + dz])
-      }
-      const trucks = spots.map(([x, z], i) => m.vehicle('truck', x, z, i * 1.4))
-      await m.goTo(yx, yz, { radius: 75, text: 'Drive to the Madri yard', label: 'Yard' })
-      const men = spots.flatMap(([x, z], i) =>
-        [0, 1, 2].map(k =>
-          m.enemy(
-            k ? 'shirt_2' : 'tshirt',
-            x + 3 + k * 2.2,
-            z + (k - 1) * 3.4,
-            k,
-            i === 2 && k === 0 ? 'smg' : k === 2 ? 'lathi' : 'pistol',
-            75
-          )
-        )
-      )
+      // The trucks stand in the open yard south of the road, clear of traffic.
+      const spots = [
+        [6436, 252],
+        [6464, 262],
+        [6492, 273]
+      ] as const
+      const trucks = spots.map(([x, z], i) => m.vehicle('truck', x, z, 1.3 + (i - 1) * 0.5))
+      await m.goTo(6432, 231, {
+        radius: 62,
+        text: 'Drive to the Madri yard',
+        label: 'Yard'
+      })
       g.police.enabled = false
+      g.player.armour = 100
+      // Each truck has its own crew. They join in as you get close, so you never face all nine at once.
+      const crews = spots.map(([x, z], i) =>
+        (
+          [
+            ['tshirt', -4, 5, i === 1 ? 'smg' : 'pistol'],
+            ['shirt_2', 3, 5.5, i === 2 ? 'pistol' : 'lathi'],
+            ['enforcer', 0.5, -4.5, 'lathi']
+          ] as const
+        ).map(([look, dx, dz, arm], k) => m.enemy(look, x + dx, z + dz, k * 2, arm, 70))
+      )
       g.sound.tension(3)
-      for (const n of men) g.gang.wake(n)
-      m.objective('Destroy the three trucks')
+      m.always(() => {
+        for (const c of crews)
+          if (c.some(n => n.alive && dist(n.pos, g.player.pos) < 34))
+            for (const n of c) g.gang.wake(n)
+      })
+      m.objective('Blow up the three trucks. Keep back when one starts to burn.')
       const marks = trucks.map(t => m.track(t, 'objective', 'Truck'))
       const down = trucks.map(() => false)
       await m.until(() => {
@@ -853,11 +861,12 @@ export const STORY: MissionDef[] = [
     after: ['madri'],
     run: async m => {
       const { g } = m
-      const car = m.vehicle('sports', 17401, -5082, 2.24)
+      const car = m.vehicle('sports', 17399, -5091, 2.24)
       const meera = m.actor('meera', 17390.6, -5088.6, 2.4)
       await m.say('Meera', 'I borrowed something fast. Don’t ask from whom.', meera, 'happy')
       m.seat(meera, car, 1)
       m.failIf(() => car.wrecked, 'You wrecked the car.')
+      m.tough(car)
       await m.board(car, 'Get in the sports car')
       if (!g.combat.ammo.smg.owned) g.combat.give('smg', 180)
       const rw = g.world.h.airport.runway
@@ -871,7 +880,7 @@ export const STORY: MissionDef[] = [
       const plane = m.vehicle('plane', hold.x, hold.z, h, { color: 0xffffff })
       const boss = m.actor('villain', hold.x, hold.z + 4, 0)
       m.seat(boss, plane, 0)
-      m.timer(20 + m.road(gate.x, gate.z) / 15)
+      m.timer(30 + m.road(gate.x, gate.z) / 13)
       g.sound.tension(2)
       const tails: Vehicle[] = []
       const stops: (() => void)[] = []

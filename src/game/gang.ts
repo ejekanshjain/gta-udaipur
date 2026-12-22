@@ -24,7 +24,7 @@ const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
 /** How many may swing at once, and how many may shoot at once. The rest circle or keep down. */
 const SWINGERS = 2
-const SHOOTERS = 3
+const SHOOTERS = 2
 
 /** Mission enemies. Brawlers surround you and take turns. Gunmen find cover, step out, and fire in bursts. */
 export class Gang {
