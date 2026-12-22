@@ -12,7 +12,7 @@ const { white, cream, pale, marble } = TONE
 export function monsoonPalace(k: Kit) {
   const wall = hex('#efebe0')
   const grey = hex('#a8a59b')
-  const terrace = rect(-4447, -1884, -4426, -1836)
+  const terrace = rect(-4447, -1884, -4424, -1836)
   const T = k.high(terrace) + 0.12
   const foot = 884
   const slits: Win = {
@@ -37,11 +37,11 @@ export function monsoonPalace(k: Kit) {
   const o = {
     tone: wall,
     trim: hex('#dcd6c6'),
-    layer: L.PLASTER,
+    layer: L.WHITE,
     crown: 'plain' as const,
     roofTone: hex('#c3beb0')
   }
-  k.slab(terrace, foot, T, L.PAVER, hex('#d9d3c6'), L.PLASTER, wall)
+  k.slab(terrace, foot, T, L.PAVER, hex('#d9d3c6'), L.WHITE, wall)
   // Blocks from the lowest wings to the highest hall.
   const lift = (p: Point[], floors: Storey[], extra = {}) => {
     const y0 = Math.min(k.low(grow(p, 1)), T) - 1.5
@@ -123,7 +123,7 @@ export function monsoonPalace(k: Kit) {
   })
   // Round bastions at the corners.
   for (const [x, z, r, h, rail] of [
-    [-4429, -1887, 5.2, 0, 1],
+    [-4429.4, -1887, 4.6, 0, 1],
     [-4478, -1863, 13, 5, 0],
     [-4472, -1888, 3.8, 6, 0],
     [-4429, -1837.5, 3.8, 3.4, 0],
@@ -139,7 +139,7 @@ export function monsoonPalace(k: Kit) {
         [r, T + h - foot]
       ],
       n,
-      L.PLASTER,
+      L.WHITE,
       wall
     )
     k.m.lathe(
@@ -162,33 +162,33 @@ export function monsoonPalace(k: Kit) {
     for (let i = 0; i < p.length; i++) {
       const f = new Line(...p[i], ...p[(i + 1) % p.length])
       const [mx, mz] = f.flat(f.len / 2, 1)
-      if (mx > -4447 && mx < -4426 && mz > -1884 && mz < -1836 && !h) continue
+      if (mx > -4447 && mx < -4424 && mz > -1884 && mz < -1836 && !h) continue
       k.crown(f, 0, f.len, T + h, rail ? 'rail' : 'plain', wall)
     }
   }
   // Gate at the head of the ramp.
-  const g = new Line(-4426, -1851.5, -4426, -1841.5)
-  arch(k, g, T, 8, [[5, 5, 5.4]], 8.4, wall, false, L.PLASTER)
-  k.mass(rect(-4433, -1850, -4427, -1843), T + 8.4, [{ h: 1.8, band: true, eave: 0.9 }], {
+  const g = new Line(-4424, -1851.5, -4424, -1841.5)
+  arch(k, g, T, 8, [[5, 5, 5.4]], 8.4, wall, false, L.WHITE)
+  k.mass(rect(-4431, -1850, -4425, -1843), T + 8.4, [{ h: 1.8, band: true, eave: 0.9 }], {
     ...o,
     crown: 'rail'
   })
   k.eave(g, 1.6, 8.4, T + 6.8, 1.4, grey, 1.2, 0, [0.5, 0.5])
   for (const s of [0.9, 9.1]) k.chhatri(...at(g, s, -1.2, T + 8.4), 0.9, 1.8, wall)
   // East terrace railing on both sides of the gate and the bastion.
-  const edge = new Line(-4426, -1884, -4426, -1836)
+  const edge = new Line(-4424, -1884, -4424, -1836)
   k.crown(edge, 3, 32.5, T, 'rail', cream)
   k.crown(edge, 42.5, 46, T, 'rail', cream)
-  k.crown(new Line(-4426, -1836, -4440, -1836), 2, 14, T, 'rail', cream)
+  k.crown(new Line(-4424, -1836, -4440, -1836), 2, 14, T, 'rail', cream)
   // The approach ramp climbs along the outer wall.
-  const start = k.g(-4423, -1896)
+  const start = k.g(-4421, -1896)
   const z0 = -1896
   const z1 = -1852
-  ramp(k, -4426, -4420.4, z0, start, z1, T, wall)
-  k.slab(rect(-4426, z1, -4420.4, -1841), foot, T, L.PAVER, hex('#cfc8ba'), L.PLASTER, wall)
-  const lip = new Line(-4420.4, z1, -4420.4, -1841)
+  ramp(k, -4424, -4418.2, z0, start, z1, T, wall)
+  k.slab(rect(-4424, z1, -4418.2, -1841), foot, T, L.PAVER, hex('#cfc8ba'), L.WHITE, wall)
+  const lip = new Line(-4418.2, z1, -4418.2, -1841)
   k.crown(lip, 0, lip.len, T, 'plain', wall)
-  k.crown(new Line(-4420.4, -1841, -4426, -1841), 0, 5.6, T, 'plain', wall)
+  k.crown(new Line(-4418.2, -1841, -4424, -1841), 0, 5.8, T, 'plain', wall)
   for (const [x, z, s] of [
     [-4437, -1876, 0.7],
     [-4436, -1866, 0.6]
@@ -241,7 +241,7 @@ function ramp(
         [x, yb + h, zb],
         [x, ya + h, za],
         [s, 0, 0],
-        L.PLASTER,
+        L.WHITE,
         tone,
         1 / 4
       )

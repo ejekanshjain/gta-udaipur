@@ -26,7 +26,7 @@ const base = (y0: number, level: number, win?: Win): Storey => ({
   h: level - y0,
   win: win && { ...win, sill: level - y0 - win.h - 1 },
   band: true,
-  layer: L.PLASTER,
+  layer: L.WHITE,
   tone: shade(buff, 0.96)
 })
 
@@ -196,7 +196,7 @@ function zenana(k: Kit) {
     low,
     [
       base(low, 614, small),
-      { h: 7, win: { ...small, gap: 6 }, layer: L.PLASTER },
+      { h: 7, win: { ...small, gap: 6 }, layer: L.WHITE },
       { h: 4, win: pane, band: true },
       { h: 3.8, win: pane, band: true, eave: 0.8 }
     ],
@@ -302,7 +302,7 @@ function passage(
       y,
       y + total,
       [{ s: wide / 2, w: wide - 2, y, top: y + h, kind: 'cusp', fill: 'open', depth: 1 }],
-      L.PLASTER,
+      L.WHITE,
       tone,
       cream
     )
@@ -314,7 +314,7 @@ function passage(
       y + h + 1.2,
       y + h + 4,
       k.row(0.6, wide - 0.6, y + h + 1.2, { ...pane, gap: 2 }),
-      L.PLASTER,
+      L.WHITE,
       tone,
       cream,
       0.05
@@ -323,7 +323,7 @@ function passage(
   }
   const n = new Line(x0, z0 + 1, x1, z0 + 1).flip()
   const s = new Line(x0, z1 - 1, x1, z1 - 1)
-  for (const f of [n, s]) k.panel(f, 0, f.len, y, y + h, 0, L.PLASTER, cream)
+  for (const f of [n, s]) k.panel(f, 0, f.len, y, y + h, 0, L.WHITE, cream)
   k.ceiling(rect(x0, z0, x1, z1), y + h - 0.4, cream)
   k.m.cap(rect(x0, z0, x1, z1), y + total, L.CONCRETE, TONE.grey)
   k.slab(rect(x0, z0, x1, z1), y - 3, y, L.PAVER, hex('#fff3dc'))
@@ -495,7 +495,7 @@ function shivNiwas(k: Kit) {
       ],
       o
     )
-    k.panel(inn, 0, inn.len, yard + 7.8, top, 0, L.PLASTER, tone)
+    k.panel(inn, 0, inn.len, yard + 7.8, top, 0, L.WHITE, tone)
     k.crown(inn, 0, inn.len, top, 'rail', cream)
     k.m.cap([a, b, c, d], top + 0.02, L.CONCRETE, TONE.grey)
     k.s.prism([a, b, c, d], y0, top)
@@ -510,7 +510,7 @@ function shivNiwas(k: Kit) {
   // Court floor, pool, and the two arms that run north to the gate.
   const fan = Array.from({ length: n + 1 }, (_, i) => arc(r, i))
   const floor: Point[] = [...fan, [cx - r, 212], [cx + r, 212]]
-  k.slab(floor, y0, yard, L.PAVER, hex('#fff2dc'), L.PLASTER, tone)
+  k.slab(floor, y0, yard, L.PAVER, hex('#fff2dc'), L.WHITE, tone)
   k.m.prism(ring(cx, cz + 2, 8.6, 20), yard, yard + 0.35, L.MARBLE, TONE.marble)
   k.m.lathe(
     cx,
@@ -540,7 +540,7 @@ function shivNiwas(k: Kit) {
     y0 + 3,
     yard + 5,
     [{ s: r, w: 6, y: yard, top: yard + 4.4, kind: 'cusp', fill: 'open', depth: 0.6 }],
-    L.PLASTER,
+    L.WHITE,
     tone,
     cream
   )
@@ -551,7 +551,7 @@ function shivNiwas(k: Kit) {
     y0 + 3,
     yard + 5,
     [{ s: r, w: 6, y: yard, top: yard + 4.4, kind: 'cusp', fill: 'open', depth: 0.01 }],
-    L.PLASTER,
+    L.WHITE,
     tone,
     cream,
     0.6
@@ -817,7 +817,7 @@ export function arch(
   h: number,
   tone: Rgb,
   storey: boolean,
-  layer: number = L.PLASTER
+  layer: number = L.WHITE
 ) {
   const back = f.part(0, f.len, -deep).flip()
   const y0 = y - 2.5
@@ -907,7 +907,7 @@ export function rampart(
   h: number,
   tone: Rgb = buff,
   thick = 1,
-  layer: number = L.PLASTER
+  layer: number = L.WHITE
 ) {
   for (let i = 0; i < p.length - 1; i++) {
     const f = new Line(...p[i], ...p[i + 1])
@@ -961,7 +961,7 @@ function bastion(k: Kit, w: World) {
   )
   for (const s of [0.6, g.len - 0.6]) {
     const [x, z] = g.flat(s, 0.4)
-    k.slab(ring(x, z, 1.9, 8), level - 4, level + 2.2, L.MARBLE, cream, L.PLASTER)
+    k.slab(ring(x, z, 1.9, 8), level - 4, level + 2.2, L.MARBLE, cream, L.WHITE)
     k.chhatri(x, level + 2.2, z, 1.25, 2.2, cream, { dome: pale })
   }
   const jetty = [g.flat(11, 6), g.flat(18, 6), g.flat(18, 17), g.flat(11, 17)].reverse()
@@ -970,7 +970,7 @@ function bastion(k: Kit, w: World) {
 
 /** Masonry that rises straight out of the lake, dark where the water has stained it. */
 function lakeWall(k: Kit, f: Line, level: number, top: number) {
-  k.bar(f, 0, f.len, level - 5, top, -0.8, 0, L.PLASTER, hex('#d8c8a4'), false, 1 / 4)
+  k.bar(f, 0, f.len, level - 5, top, -0.8, 0, L.WHITE, hex('#d8c8a4'), false, 1 / 4)
   k.bar(f, 0, f.len, level - 5, level + 0.35, 0, 0.16, L.RUBBLE, hex('#8f8a72'), false)
   k.block(f, 0, f.len, level - 5, top, -0.8, 0)
 }
@@ -1002,7 +1002,7 @@ function slope(k: Kit, w: World) {
     [-112, 12],
     [-119, -50]
   ]) {
-    k.slab(ring(x, z, 2.5, 8), level - 5, level + 1, L.MARBLE, cream, L.PLASTER)
+    k.slab(ring(x, z, 2.5, 8), level - 5, level + 1, L.MARBLE, cream, L.WHITE)
     k.chhatri(x, level + 1, z, 1.6, 2.4, hex('#cdbf9f'), { sides: 6, dome: hex('#b9ad93') })
   }
   // Two garden terraces hold the hill back.

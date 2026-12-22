@@ -109,7 +109,7 @@ export function sukhadia(k: Kit, w: World) {
       0.3
     )
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
+    const a = ((i + 0.5) / 12) * Math.PI * 2
     k.lamp(x + Math.cos(a) * 35.4, z + Math.sin(a) * 35.4, 4, walk)
   }
   // Lawns between the paths.
@@ -197,7 +197,7 @@ export function sukhadia(k: Kit, w: World) {
 export function saheliyon(k: Kit) {
   const y = k.high(rect(156, -2964, 187, -2932)) + 0.12
   const court = rect(152, -2968, 191, -2927)
-  k.slab(court, y - 2.5, y, L.PAVER, paving, L.PLASTER, white)
+  k.slab(court, y - 2.5, y, L.PAVER, paving, L.WHITE, white)
   // The main pool sits inside a raised marble rim.
   const pool = rect(161, -2959, 182, -2937)
   const rim = grow(pool, 1.1)
@@ -380,7 +380,7 @@ export function saheliyon(k: Kit) {
       const mz = f.flat((a + b) / 2)[1]
       if (i === 1 && Math.abs(mz + 2942) < 9.5) continue
       const g = Math.min(k.g(...f.flat(a)), k.g(...f.flat(b)))
-      k.bar(f, a, b, g - 1, g + 2.7, -0.35, 0, L.PLASTER, white, false)
+      k.bar(f, a, b, g - 1, g + 2.7, -0.35, 0, L.WHITE, white, false)
       k.bar(f, a, b, g + 2.7, g + 2.85, -0.45, 0.1, L.WHITE, hex('#c9584a'), false)
       k.block(f, a, b, g - 1, g + 2.8, -0.35, 0)
     }
@@ -683,7 +683,7 @@ export function nehruPark(k: Kit, w: World) {
   const base = quay(w, w.h.landmarks['Nerhu Island Park'], -1026, -2197, 60, 24)
   const y = Math.max(k.high(base), level + 2.65) + 0.1
   const wall = hex('#e6dfce')
-  k.m.prism(base, level - 5, y, L.PLASTER, wall, 1 / 4)
+  k.m.prism(base, level - 5, y, L.WHITE, wall, 1 / 4)
   k.m.cap(base, y, L.PAVER, paving, 1 / 4)
   k.s.prism(base, level - 5, y)
   const pier: Point = [-958, -2221]
@@ -694,6 +694,16 @@ export function nehruPark(k: Kit, w: World) {
     k.crown(f, 0, f.len, y, 'rail', white)
   }
   const p = new Plan(-1026, -2197, -0.3)
+  // Grass covers the island inside a paved walk.
+  const green = base.map(([x, z]): Point => {
+    const d = Math.hypot(x + 1026, z + 2197)
+    return [x - ((x + 1026) / d) * 4.5, z - ((z + 2197) / d) * 4.5]
+  })
+  k.m.cap(green, y + 0.03, L.LUSH, hex('#c6d79a'))
+  for (let i = 0; i < green.length; i += 2) {
+    const [gx, gz] = green[i]
+    k.tree(i % 3 ? TREE.palm : TREE.neem, gx + (gx > -1026 ? -2 : 2), gz, 1.2, y)
+  }
   // Four lawns around the lily pool.
   for (const [u0, v0, u1, v1] of [
     [-34, -80, -3, -24],
@@ -748,7 +758,7 @@ export function nehruPark(k: Kit, w: World) {
     const d = Math.hypot(q[0] + 1026, q[1] + 2197)
     const ox = q[0] + ((q[0] + 1026) / d) * 0.6
     const oz = q[1] + ((q[1] + 2197) / d) * 0.6
-    k.slab(ring(ox, oz, 3.1, 8, Math.PI / 8), level - 5, y + 0.3, L.MARBLE, marble, L.PLASTER, wall)
+    k.slab(ring(ox, oz, 3.1, 8, Math.PI / 8), level - 5, y + 0.3, L.MARBLE, marble, L.WHITE, wall)
     k.chhatri(ox, y + 0.3, oz, 2.3, 3, white, { sides: 8, dome: white, plinth: 0.2 })
   }
   // The restaurant hall in the south half and landing steps on the east side.
@@ -1117,10 +1127,11 @@ export function stadium(k: Kit) {
       fill: 'dark',
       depth: 0.8
     }),
-    L.PLASTER,
+    L.WHITE,
     hex('#ead9b6'),
     cream
   )
+  k.panel(f, 0, f.len, y + 7.4, y + 13.5, -13, L.WHITE, hex('#ead9b6'))
   k.block(f, 0, f.len, y - 1, y + 13.5, -13.3, -13)
   for (const s of [0, f.len])
     k.face(
@@ -1129,7 +1140,7 @@ export function stadium(k: Kit) {
       f.at(s, y + 7.6, -13),
       f.at(s, y + 1, 0),
       [0, 0, s ? 1 : -1],
-      L.PLASTER,
+      L.WHITE,
       hex('#ead9b6')
     )
   for (let s = 24; s <= 84; s += 7.5)

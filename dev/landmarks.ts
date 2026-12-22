@@ -1,9 +1,10 @@
 import * as THREE from 'three'
+import { toGeometry } from '../src/render/materials'
 import { View } from '../src/render/view'
 import { onLandmark } from '../src/world/landmarks/clear'
 
 /**
- * Flies around the landmarks. Drag to look, WASD to move, Q and E for height, Shift for speed, C for collision shapes.
+ * Flies around the landmarks. Drag to look, WASD to move, Q and E for height, Shift for speed, C for collision shapes, L for coarse meshes.
  * window.look places the camera for screenshots, and window.drop casts a ray down through every landmark collider.
  */
 const canvas = document.getElementById('view') as HTMLCanvasElement
@@ -95,9 +96,25 @@ for (const d of v.streamer.landmarks) {
   nav.append(b)
 }
 
+// L swaps every landmark to its coarse mesh, to judge how it looks from far away.
+const swaps = v.streamer.landmarks.flatMap(d => {
+  const mesh = v.streamer.group.children.find(
+    (c): c is THREE.Mesh => c instanceof THREE.Mesh && c.position.x === d.x && c.position.z === d.z
+  )
+  return mesh && d.lod ? [{ mesh, full: mesh.geometry, coarse: toGeometry(d.lod) }] : []
+})
+function coarse(on: boolean) {
+  for (const s of swaps) s.mesh.geometry = on ? s.coarse : s.full
+}
+let far = false
+
 const keys = new Set<string>()
 window.addEventListener('keydown', e => {
   keys.add(e.code)
+  if (e.code === 'KeyL') {
+    far = !far
+    coarse(far)
+  }
   if (e.code === 'KeyC') for (const w of wires) w.visible = !w.visible
 })
 window.addEventListener('keyup', e => keys.delete(e.code))
@@ -111,7 +128,7 @@ window.addEventListener('resize', () => v.resize())
 
 const first = v.streamer.landmarks[0]
 if (first) look(-190, 25, 40, first.x, 615, first.z, true)
-Object.assign(window, { v, look, drop, wires })
+Object.assign(window, { v, look, drop, wires, coarse })
 
 const move = new THREE.Vector3()
 let last = performance.now()

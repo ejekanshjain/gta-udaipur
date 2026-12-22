@@ -93,7 +93,7 @@ function island(
   rail: 'rail' | 'merlon' | 'none',
   gaps: readonly Point[] = []
 ) {
-  k.m.prism(p, level - 5, floor, L.PLASTER, tone, 1 / 4)
+  k.m.prism(p, level - 5, floor, L.WHITE, tone, 1 / 4)
   k.m.prism(grow(p, 0.12), level - 5, level + 0.3, L.RUBBLE, hex('#8b8670'))
   k.m.cap(p, floor, L.PAVER, paving, 1 / 4)
   k.s.prism(p, level - 5, floor)
@@ -180,7 +180,7 @@ export function lakePalace(k: Kit, w: World) {
   // Gateways: the north landing, and the ways between the three courts.
   arch(k, p.line(6, -41, 14, -41), y, 12, [[4, 4.6, 4.6]], 8.5, white, true, L.WHITE)
   arch(k, p.line(6, -29, 6, -16), y, 10, [[6.5, 3.6, 4]], 8.4, white, false, L.WHITE)
-  arch(k, p.line(28, 41, 15, 41).flip(), y + 0, 11, [[6.5, 3.8, 4.2]], 8.4, white, false, L.WHITE)
+  arch(k, p.line(15, 30, 28, 30), y, 11, [[6.5, 3.8, 4.2]], 8.4, white, false, L.WHITE)
   // Cloisters on the sunny sides of each court.
   cloister(k, p.line(-33, -29, -4, -29).flip(), y, 3.5, 2.6, 9, white)
   cloister(k, p.line(-14, -12, -33, -12).flip(), y, 3.5, 2.4, 6, white)
@@ -652,7 +652,7 @@ function gulMahal(k: Kit, p: Plan, y: number, stone: Rgb) {
       [0.4, 6.1]
     ],
     k.fine ? 28 : 12,
-    L.PLASTER,
+    L.WHITE,
     dome
   )
   k.finial(p.x, t + 7.9, p.z, 0.75, stone)

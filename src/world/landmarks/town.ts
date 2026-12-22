@@ -3,7 +3,7 @@ import { L } from '../layers'
 import { hex, type Rgb, shade } from '../mesh'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
-import { cloister, Plan } from './lake'
+import { cloister, outward, Plan } from './lake'
 import { arch } from './palace'
 
 const { buff, cream, pale, white } = TONE
@@ -21,9 +21,9 @@ export function gangaur(k: Kit, t: Tiler) {
     f.flat(97, -7),
     f.flat(20, -1),
     f.flat(20, 2.4),
-    f.flat(36, 6),
-    f.flat(62, 12),
-    f.flat(80, 17),
+    f.flat(36, 6.2),
+    f.flat(62, 12.3),
+    f.flat(80, 16.2),
     f.flat(97, 17)
   ]
   const y =
@@ -31,7 +31,7 @@ export function gangaur(k: Kit, t: Tiler) {
       k.high([f.flat(97, 0), f.flat(40, 0), f.flat(97, 16)].map((p): Point => p)),
       level + 1.5
     ) + 0.1
-  k.ghat(pave.reverse(), y, level - 1.6, L.PAVER, paving)
+  k.ghat(outward(pave), y, level - 1.6, L.PAVER, paving)
   gate(k, f, y)
   bastion(k, f, y)
   bagore(k, f, y)
@@ -52,7 +52,7 @@ export function gangaur(k: Kit, t: Tiler) {
   )
   // The southern haveli drops straight into the lake.
   const low: Storey[] = [
-    { h: y + 1.2 - (level - 4), layer: L.PLASTER, band: true },
+    { h: y + 1.2 - (level - 4), layer: L.WHITE, band: true },
     { h: 3.6, win: { ...maroon, gap: 3.6 }, band: true },
     { h: 3.6, win: { ...maroon, gap: 3.6 }, band: true, eave: 0.7 }
   ]
@@ -162,7 +162,7 @@ function bagore(k: Kit, f: Line, y: number) {
       y
     ) + 0.12
   const body: Storey[] = [
-    { h: 5, layer: L.PLASTER },
+    { h: 5, layer: L.WHITE },
     {
       h: 4.4,
       win: { ...maroon, w: 1.7, h: 2.7, sill: 0.4, gap: 3, fill: 'dark', depth: 0.8 },
@@ -195,7 +195,12 @@ function bagore(k: Kit, f: Line, y: number) {
   // Red signboard over the roof line.
   k.bar(front, 5, 14, y + 14.6, y + 16.4, -0.6, -0.4, L.PAINT, hex('#b8323a'))
   // Court and the ranges around it.
-  k.slab(quad(0, -5.5, n, -16), y - 2, court, L.PAVER, paving, L.RUBBLE)
+  k.slab(quad(n - 4.1, 1.2, n - 0.9, -5.5), y - 3, y + 0.01, L.PAVER, paving, L.RUBBLE)
+  // Steps climb from the passage to the court, which sits on higher ground.
+  const climb = 5.5 + Math.max(0.3, court - y) * 1.7
+  k.slab(quad(0, -5.5, n - 5, -16), y - 2, court, L.PAVER, paving, L.RUBBLE)
+  k.slab(quad(n - 5, -climb, n, -16), y - 2, court, L.PAVER, paving, L.RUBBLE)
+  k.stairs(front.part(n - 5, n), 0, 5, -5.5, y, -climb, court, paving, L.PAVER, 0.5)
   const inn: Storey[] = [
     { h: court - y + 3 },
     { h: 3.9, win: { ...maroon, w: 1.5, h: 2.7, sill: 0.1, fill: 'dark' }, band: true },
@@ -203,27 +208,13 @@ function bagore(k: Kit, f: Line, y: number) {
   ]
   k.mass(quad(0, -16, n, -20.5), y - 3, inn, o)
   k.mass(quad(0, -5.5, 4, -16), y - 3, inn, { ...o, blank: [0, 2] })
-  k.mass(quad(n - 3, -5.5, n, -16), y - 3, inn, { ...o, blank: [0, 2] })
+  k.mass(quad(n - 3, -climb - 2.4, n, -16), y - 3, inn, { ...o, blank: [0, 2] })
   const c0 = front.flat(4, -5.5)
-  const c1 = front.flat(n - 3, -5.5)
+  const c1 = front.flat(n - 5, -5.5)
   const c2 = front.flat(n - 3, -16)
   const c3 = front.flat(4, -16)
   cloister(k, new Line(...c3, ...c2), court, 3.3, 2, 7, cream)
   cloister(k, new Line(...c1, ...c0), court, 3.3, 1.8, 7, cream)
-  // A short stair joins the entrance passage to the court.
-  if (court - y > 0.15)
-    k.stairs(
-      front.part(n - 5, n, -5.5),
-      1.1,
-      3.9,
-      (court - y) * 1.9,
-      y,
-      0,
-      court,
-      paving,
-      L.PAVER,
-      0.5
-    )
   k.tree(TREE.neem, ...front.flat(15, -10.7), 0.55, court)
 }
 
@@ -695,7 +686,7 @@ function drum(
   h: number,
   tone: Rgb,
   dome: boolean,
-  layer: number = L.PLASTER
+  layer: number = L.WHITE
 ) {
   const n = 12
   k.m.lathe(
@@ -868,7 +859,7 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
         x - dx * s * 4 + dz * s * 11,
         z - dz * s * 4 - dx * s * 11
       )
-      pol(k, f, y, 8, { w: 6.2, r: 3.6, tall: 11, tone: hex('#ead7ad') })
+      pol(k, f, y, 8, { w: 6.4, h: 7.4, r: 3.6, tall: 12.4, tone: hex('#ead7ad') })
       for (const [px, pz] of [f.flat(0, -4), f.flat(f.len, -4)])
         k.m.prism(ring(px, pz, 4.2, 12), y - 7, y - 2.4, L.RUBBLE, stone)
       break

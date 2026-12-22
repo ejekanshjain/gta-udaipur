@@ -245,7 +245,7 @@ for e in els:
     c = CLS.get(t.get('highway'))
     if t.get('railway') == 'rail':
         c = 8
-    if c is None or t.get('area') == 'yes' or t.get('tunnel') in ('yes', 'building_passage'):
+    if c is None or t.get('area') == 'yes':
         continue
     one = t.get('oneway') == 'yes' or t.get('junction') == 'roundabout'
     ways.append((c, one, bool(t.get('bridge')), t.get('name:en') or t.get('name') or '', e['nodes'], geom(e), t.get('highway') == 'steps'))
@@ -460,7 +460,10 @@ exclude = []  # landmark footprints: the game builds these by hand
 LANDMARK_CIRCLES = [
     (-4461, -1866, 60), (-347, 116, 85), (26, -356, 26), (205, -599, 9), (-168, -682, 16), (408, -1146, 14),
     (1167, -996, 20), (1275, -341, 22), (1599, 30, 16), (832, 995, 20), (-187, -534, 14), (808, -2737, 60),
-    (-953, -3098, 40), (-112, -385, 34), (-302, -2638, 30), (582, 1148, 26), (-766, -4063, 26), (174, -2950, 26), (1060, -740, 8)]
+    (-953, -3098, 40), (-112, -385, 34), (-302, -2638, 30), (582, 1148, 26), (-766, -4063, 26), (174, -2950, 26), (1060, -740, 8),
+    (415, -1144, 24), (-505, 1017, 9), (145, -2950, 30), (-148, -414, 14), (-130, -352, 20), (-133, -283, 8),
+    (1633, 835, 26), (1618, 1075, 20), (512, -1845, 22), (512, -1800, 22), (508, -1768, 14), (560, -1900, 25),
+    (560, -1712, 25), (318, 992, 14), (556, 1118, 14), (-225, -299, 16)]
 for e in els:
     n_ = e.get('tags', {}).get('name:en') or e.get('tags', {}).get('name')
     if e['type'] == 'way' and (n_ in ('City Palace', 'Jagmandir Island', 'Jagniwas Island', 'Nerhu Island Park', 'Celebration Mall', 'Jagdish Mandir')):

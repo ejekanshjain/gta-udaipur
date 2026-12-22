@@ -394,6 +394,25 @@ export class Kit {
     )
   }
 
+  /** The back of an opening. Whole-tile offsets give each window its own chance of being lit at night. */
+  pane(f: Line, s0: number, s1: number, y0: number, y1: number, o: number, kind: Fill) {
+    const [layer, tone, [u0, v0, u1, v1]] = FILLS[kind]
+    const [x, z] = f.flat((s0 + s1) / 2)
+    const i = Math.floor(Math.abs(x * 3.7 + z * 5.3)) % 31
+    const j = Math.floor(y0 * 1.7) % 29
+    this.m.quad(
+      [f.at(s1, y0, o), f.at(s0, y0, o), f.at(s0, y1, o), f.at(s1, y1, o)],
+      [
+        [i + u0, j + v0],
+        [i + u1, j + v0],
+        [i + u1, j + v1],
+        [i + u0, j + v1]
+      ],
+      layer,
+      tone
+    )
+  }
+
   /** A box on a wall line, from offset o0 out to o1. */
   bar(
     f: Line,
@@ -486,7 +505,7 @@ export class Kit {
     if (!this.fine)
       for (const w of openings)
         if (w.fill !== 'open')
-          this.panel(f, w.s - w.w / 2, w.s + w.w / 2, w.y, w.top - w.w * 0.16, o + 0.05, ...fill(w))
+          this.pane(f, w.s - w.w / 2, w.s + w.w / 2, w.y, w.top - w.w * 0.16, o + 0.05, w.fill)
   }
 
   /** The arch, reveals, and back panel of one opening, plus the wall above it. */
@@ -571,12 +590,7 @@ export class Kit {
       )
     }
     if (w.fill === 'open') return
-    const [l, t, u, ao] = fill(w)
-    this.panel(f, w.s - w.w / 2, w.s + w.w / 2, w.y, w.top, d, l, t, u, ao)
-    if (w.fill === 'glass' || w.fill === 'green') {
-      const frame = w.fill === 'glass' ? TONE.pale : shade(t, 0.7)
-      this.panel(f, w.s - 0.035, w.s + 0.035, w.y, w.top, d + 0.03, L.PAINT, frame)
-    }
+    this.pane(f, w.s - w.w / 2, w.s + w.w / 2, w.y, w.top, d, w.fill)
   }
 
   /** Evenly spaced openings along part of a wall. */
@@ -812,7 +826,7 @@ export class Kit {
       const win = blank ? undefined : st.win
       const open = win ? this.row(from, to, y, win) : NO_OPENINGS
       const top = y + st.h
-      this.wall(f, from, to, y, top, open, st.layer ?? o.layer ?? L.PLASTER, st.tone ?? tone, trim)
+      this.wall(f, from, to, y, top, open, st.layer ?? o.layer ?? L.WHITE, st.tone ?? tone, trim)
       if (this.fine && win?.hood)
         for (const w of open)
           if (!this.buried(f.at(w.s, w.top, 0.4)))
@@ -848,7 +862,7 @@ export class Kit {
           [p[i][0], first, p[i][1]],
           [p[j][0], first, p[j][1]],
           [d.dz, 0, -d.dx],
-          storeys[0].layer ?? o.layer ?? L.PLASTER,
+          storeys[0].layer ?? o.layer ?? L.WHITE,
           storeys[0].tone ?? o.tone ?? TONE.buff,
           1 / 4,
           FOOT
@@ -905,7 +919,7 @@ export class Kit {
           y,
           y + st.h,
           open,
-          st.layer ?? o.layer ?? L.PLASTER,
+          st.layer ?? o.layer ?? L.WHITE,
           st.tone ?? o.tone ?? TONE.buff,
           trim
         )
@@ -1186,7 +1200,7 @@ export class Kit {
     const w = step - r * 1.6
     const top = y1 - (opt.crown ?? 0.35)
     const kind = opt.kind ?? 'cusp'
-    const rise = Math.min(w * 0.55, (top - y0) * 0.5)
+    const rise = Math.min(w * 0.55, (top - y0) * 0.38)
     const spring = top - rise
     const curve = archCurve(w, rise, kind, this.fine)
     const out: V3 = [f.dz, 0, -f.dx]
@@ -1330,7 +1344,7 @@ export class Kit {
         single: true,
         loop: true
       })
-      this.panel(f, s0, s1, y, y + h, 0.03, ...fill({ fill: opt.back ?? 'dark' }))
+      this.pane(f, s0, s1, y, y + h, 0.03, opt.back ?? 'dark')
     } else {
       this.bar(f, s0, s1, y, y + 0.72, 0, depth, L.WHITE, tone)
       this.panel(f, s0, s1, y + 0.72, y + h - 0.6, depth * 0.5, L.PAINT, TONE.dark)
@@ -1949,26 +1963,20 @@ const FOOT = [185, 185, 255, 255]
 const RISER = [205, 205, 235, 235]
 const NO_OPENINGS: Opening[] = []
 
-/** Texture, tint, scale, and shade for the back of an opening. */
-function fill(w: { fill: Fill }): [number, Rgb, number, readonly number[]] {
-  switch (w.fill) {
-    case 'shutter':
-      return [L.WOOD, hex('#a8604a'), 1 / 1.4, BACK]
-    case 'green':
-      return [L.WOOD, hex('#7fb0a0'), 1 / 1.4, BACK]
-    case 'door':
-      return [L.WOOD, hex('#c98d5c'), 1 / 1.6, BACK]
-    case 'glass':
-      return [L.PAINT, hex('#4c5a62'), 1 / 3, BACK]
-    case 'jali':
-      return [L.WHITE, hex('#b9ac92'), 1 / 3, BACK]
-    case 'white':
-      return [L.WHITE, TONE.pale, 1 / 3, BACK]
-    default:
-      return [L.PAINT, hex('#3a312a'), 1 / 3, BACK]
-  }
+/**
+ * What stands at the back of each kind of opening: texture layer, tint, and the part of the texture to show.
+ * The haveli and office layers carry a glow mask, so these openings light up at night.
+ */
+const FILLS: Record<Fill, readonly [number, Rgb, readonly [number, number, number, number]]> = {
+  dark: [L.HV_ARCADE, hex('#ffffff'), [0.375, 0.28, 0.625, 0.8]],
+  shutter: [L.HV_WIN, hex('#ffffff'), [0.33, 0.23, 0.67, 0.76]],
+  green: [L.HV_WIN_SHUT, hex('#ffffff'), [0.33, 0.23, 0.67, 0.76]],
+  glass: [L.OF_GLASS, hex('#e9f1f2'), [0, 0.17, 1, 1]],
+  jali: [L.WHITE, hex('#a89b80'), [0, 0, 0.5, 0.5]],
+  door: [L.WOOD, hex('#c98d5c'), [0, 0, 1, 1]],
+  white: [L.WHITE, TONE.pale, [0, 0, 1, 1]],
+  open: [L.PAINT, hex('#3a312a'), [0, 0, 0.1, 0.1]]
 }
-const BACK = [200, 200, 150, 150]
 
 /** Keeps the part of a polygon where nx*x + nz*z >= d. */
 function cut(p: readonly Point[], nx: number, nz: number, d: number): Point[] {

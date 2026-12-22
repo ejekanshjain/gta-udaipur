@@ -755,7 +755,7 @@ function fence(k: Kit, t: Tiler, pad: readonly Point[]) {
         const g1 = k.g(...f.flat(s1))
         const lo = Math.min(g0, g1) - 1
         const hi = Math.max(g0, g1) + 2.3
-        k.bar(f, s0, s1, lo, hi, -0.12, 0.12, L.PLASTER, tone, false, 1 / 4)
+        k.bar(f, s0, s1, lo, hi, -0.12, 0.12, L.WHITE, tone, false, 1 / 4)
         k.block(f, s0, s1, lo, hi, -0.15, 0.15)
         k.bar(
           f,
@@ -781,7 +781,7 @@ export function station(k: Kit) {
   const p = new Plan(1627.5, 948, 0.0605)
   const pink = hex('#e3a78c')
   const trim = hex('#f4e3c2')
-  const floor = k.g(...p.at(-15, -5)) + 0.5
+  const floor = k.g(...p.at(0.5, 0)) + 0.95
   const win: Win = {
     w: 1.4,
     h: 2.3,
@@ -827,7 +827,7 @@ export function station(k: Kit) {
   k.slab(p.rect(-22, -4.2, -8.4, 4.2), floor - 2.8, floor, L.MARBLE, pale)
   for (const v of [-4.2, 4.2]) {
     const f = v < 0 ? p.line(-22, v, -8.4, v).flip() : p.line(-22, v, -8.4, v)
-    k.panel(f, 0, f.len, floor, floor + 6.2, 0.02, L.PLASTER, trim)
+    k.panel(f, 0, f.len, floor, floor + 6.2, 0.02, L.WHITE, trim)
   }
   const face = p.line(-22, 12, -22, -12)
   k.arcade(face, 3, 21, floor, floor + 6.4, 3, 4.4, 0.7, trim, { r: 0.45 })
