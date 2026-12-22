@@ -1,0 +1,728 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import { GROUP } from '../game/physics'
+import { hash } from '../world/rand'
+import { Copter, Plane } from './air'
+import type { Env } from './body'
+import { Effects } from './effects'
+import { Lamps } from './lamps'
+import { type Library, loadLibrary, type Part } from './models'
+import { CAPACITY, Renderer } from './render'
+import { pickColor } from './specs'
+import type { Mode, VehicleKind } from './types'
+import { Vehicle } from './vehicle'
+import { Hull, swell } from './water'
+import { Bike, type Wheel, Wheels } from './wheels'
+
+const V = new THREE.Vector3()
+const W = new THREE.Vector3()
+const F = new THREE.Vector3()
+const U = new THREE.Vector3()
+const L = new THREE.Vector3()
+const EYE = new THREE.Vector3()
+const TINT = new THREE.Color()
+
+/** What the drawing code needs to know about a model's moving parts. */
+interface Rig {
+  parts: { index: number; name: string; pivot: Part['pivot']; box: Part['box']; r: number }[]
+  firstWheel: number
+  /** Point and tilt of the steering axis on bikes and the rickshaw. */
+  head: [number, number, number]
+  rake: number
+}
+
+const LETTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const SERIES = 'ABCDEFGHJKLMNPRSTUVWXYZ'
+
+/** RJ 27 plates packed three letters to a number, the way material.ts reads them. */
+function plate(seed: number): [number, number, number, number] {
+  const r = (n: number) => hash(seed, n, 77)
+  const series = SERIES[Math.floor(r(1) * SERIES.length)] + SERIES[Math.floor(r(2) * SERIES.length)]
+  const text = `RJ27${series}${String(Math.floor(r(3) * 9000) + 1000)}`
+  const at = (i: number) => (i < text.length ? LETTERS.indexOf(text[i]) : 36)
+  const pack = (i: number) => at(i) * 1369 + at(i + 1) * 37 + at(i + 2)
+  return [pack(0), pack(3), pack(6), pack(9)]
+}
+
+/** Every vehicle in the world: spawning, physics, drawing, damage, and effects. */
+export class Fleet {
+  readonly group = new THREE.Group()
+  readonly effects = new Effects()
+  /** Called when a burning vehicle blows up. The fleet has already hurt nearby vehicles. */
+  onExplode: ((v: Vehicle, at: THREE.Vector3) => void) | null = null
+  private readonly draw: Renderer
+  private readonly lamps = new Lamps()
+  private readonly list = new Set<Vehicle>()
+  private readonly byCollider = new Map<number, Vehicle>()
+  private readonly rigs = new Map<string, Rig>()
+  private count = 0
+  private time = 0
+
+  static library: Promise<Library> | null = null
+
+  /** Downloads the models once. Call it before creating a fleet. */
+  static async load() {
+    Fleet.library ??= loadLibrary()
+    ready = await Fleet.library
+  }
+
+  constructor(
+    private readonly world: RAPIER.World,
+    private readonly env: Env
+  ) {
+    if (!ready) throw new Error('Fleet.load() must finish before the fleet is created.')
+    this.draw = new Renderer(ready)
+    this.group.add(this.draw.group, this.effects.group, this.lamps.group)
+    for (const [name, m] of ready.models) {
+      const bikeFront = m.parts.find(p => p.name === 'wheelF')
+      const rake = name === 'auto' ? 0.28 : 0.46
+      const r = bikeFront ? (bikeFront.box[4] - bikeFront.box[1]) / 2 : 0
+      const z = bikeFront ? bikeFront.pivot[2] - Math.tan(rake) * (0.95 - r) - 0.04 : 0
+      this.rigs.set(name, {
+        parts: m.parts
+          .map((p, index) => ({
+            index,
+            name: p.name,
+            pivot: p.pivot,
+            box: p.box,
+            r: (p.box[4] - p.box[1]) / 2
+          }))
+          .slice(1),
+        firstWheel: Math.max(
+          1,
+          m.parts.findIndex(p => p.name.startsWith('wheel'))
+        ),
+        head: [0, 0.95, z],
+        rake
+      })
+    }
+  }
+
+  get all(): ReadonlySet<Vehicle> {
+    return this.list
+  }
+
+  spawn(
+    kind: VehicleKind,
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    o: { color?: number; mode?: Mode } = {}
+  ) {
+    const seed = ++this.count
+    let slot = this.draw.take(kind)
+    if (slot < 0) {
+      // The oldest parked vehicle out of view makes room.
+      for (const v of this.list)
+        if (v.mode === 'rest' && v.level < 0) {
+          this.remove(v)
+          break
+        }
+      slot = this.draw.take(kind)
+      if (slot < 0)
+        throw new Error(
+          `The fleet already holds ${CAPACITY} vehicles, so a ${kind} can't be added.`
+        )
+    }
+    const model = ready?.models.get(kind)
+    if (!model) throw new Error(`No vehicle model is called ${kind}.`)
+    const color = o.color ?? pickColor(kind, hash(seed, 3, 11))
+    const v = new Vehicle(
+      this.world,
+      this.env,
+      kind,
+      model,
+      slot,
+      seed,
+      color,
+      x,
+      y,
+      z,
+      heading,
+      o.mode ?? 'rest'
+    )
+    this.list.add(v)
+    for (const h of v.handles) this.byCollider.set(h, v)
+    TINT.setHex(color)
+    const age = hash(seed, 5, 23)
+    const clean =
+      kind === 'sports' ||
+      kind === 'fortuner' ||
+      kind === 'airliner' ||
+      kind === 'plane' ||
+      kind === 'heli'
+        ? 0.12
+        : v.spec.class === 'boat'
+          ? 0
+          : 0.42
+    this.draw.set(slot, 0, TINT.r, TINT.g, TINT.b, clean + age * age * clean * 1.4)
+    this.draw.set(slot, 3, ...plate(seed * 7919))
+    this.draw.set(slot, 4, this.rig(v).firstWheel, 0, 0, 0)
+    v.onDent = (n, at, depth) => this.draw.setDent(slot, n, at.x, at.y, at.z, depth)
+    return v
+  }
+
+  remove(v: Vehicle) {
+    if (!this.list.delete(v)) return
+    for (const h of v.handles) this.byCollider.delete(h)
+    this.world.removeRigidBody(v.body)
+    this.draw.give(v.slot)
+  }
+
+  fromCollider(handle: number) {
+    return this.byCollider.get(handle) ?? null
+  }
+
+  /** Parks a diesel locomotive and coaches in a straight line. (x, y, z) is the front of the locomotive at rail height. */
+  addTrain(x: number, y: number, z: number, heading: number, coaches: number) {
+    const turn = new THREE.Quaternion().setFromAxisAngle(V.set(0, 1, 0), heading)
+    let back = 0
+    for (let i = 0; i <= coaches; i++) {
+      const name = i ? 'coach' : 'loco'
+      const box = ready?.models.get(name)?.box
+      const slot = this.draw.take(name)
+      if (!box || slot < 0)
+        throw new Error(`The fleet has no room or model for a ${name}, so the train is incomplete.`)
+      const long = box[5] - box[2]
+      back += long / 2 + (i ? 0.1 : 0)
+      const at = new THREE.Vector3(x - Math.sin(heading) * back, y, z - Math.cos(heading) * back)
+      back += long / 2
+      TINT.setHex(i ? 0xffffff : 0x9c2f22)
+      this.draw.set(slot, 0, TINT.r, TINT.g, TINT.b, 0.5)
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.fixed().setTranslation(at.x, at.y, at.z).setRotation(turn)
+      )
+      this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(1.55, 1.7, long / 2 - 0.3)
+          .setTranslation(0, 2.2, 0)
+          .setCollisionGroups(GROUP.world),
+        body
+      )
+      this.train.push({ slot, at, turn, radius: long / 2 })
+    }
+  }
+  private readonly train: {
+    slot: number
+    at: THREE.Vector3
+    turn: THREE.Quaternion
+    radius: number
+  }[] = []
+
+  private rig(v: Vehicle) {
+    return this.rigs.get(v.kind) as Rig
+  }
+
+  /** Call before each fixed physics step. */
+  step(h: number) {
+    this.time += h
+    for (const v of this.list) if (v.mode !== 'rail') this.brush(v, h)
+    for (const v of this.list) v.step(h)
+  }
+
+  /** Frees rail traffic that a fast vehicle is about to hit. */
+  private brush(a: Vehicle, h: number) {
+    if (a.body.isSleeping()) return
+    const { v } = a.frame
+    if (v.x * v.x + v.z * v.z < 6) return
+    const [ax, az] = [a.position.x, a.position.z]
+    for (const b of this.list) {
+      if (b.mode !== 'rail') continue
+      const [dx, dz] = [b.now.x - ax, b.now.z - az]
+      const reach = (a.spec.size.z + b.spec.size.z) * 0.62 + 1.5
+      if (dx * dx + dz * dz > reach * reach || Math.abs(b.now.y - a.position.y) > 4) continue
+      const s = b.speed
+      const bh = b.heading
+      const [rx, rz] = [v.x - Math.sin(bh) * s, v.z - Math.cos(bh) * s]
+      const closing = (rx * dx + rz * dz) / Math.max(0.1, Math.hypot(dx, dz))
+      if (closing < 2.4) continue
+      if (overlap(a, b, rx * h * 2.5, rz * h * 2.5)) b.knock()
+    }
+  }
+
+  /** Call once per frame, after physics. alpha is how far the frame sits between two steps. */
+  update(dt: number, alpha: number, camera: THREE.Camera, night: number) {
+    const { draw, lamps, effects } = this
+    draw.begin(camera)
+    EYE.setFromMatrixPosition(camera.matrixWorld)
+    lamps.begin(draw.group.position)
+    let mine: Vehicle | null = null
+    let near = 900
+    for (const v of this.list) {
+      v.smooth(alpha)
+      const far = v.position.distanceToSquared(EYE)
+      if (v.mode === 'driven' && !v.dazed && far < near) {
+        near = far
+        mine = v
+      }
+      this.wear(v, dt, far)
+      const radius = Math.max(v.spec.size.x, v.spec.size.z) * 0.5
+      this.shiver(v)
+      const level = draw.show(
+        v.slot,
+        v.position,
+        v.quaternion,
+        radius,
+        far < 60 && v.mode === 'driven'
+      )
+      v.level = level
+      if (level < 0 && far > 900) continue
+      this.pose(v, dt)
+      this.shine(v, night, far)
+      if (far < 8100) this.emit(v, dt, far)
+    }
+    for (const t of this.train) draw.show(t.slot, t.at, t.turn, t.radius, false)
+    this.spotlight(mine, night)
+    lamps.end()
+    draw.end()
+    effects.update(dt, EYE)
+  }
+
+  /** Engines shake the body at idle, most of all in a rickshaw. */
+  private shiver(v: Vehicle) {
+    if (!v.engineOn || v.level !== 0 || v.spec.class === 'air' || v.spec.class === 'boat') return
+    const size =
+      v.kind === 'auto' || v.kind === 'tractor'
+        ? 0.0035
+        : v.kind === 'truck' || v.kind === 'bullet'
+          ? 0.002
+          : 0.0006
+    const a = size * (1.2 - v.rpm * 0.7)
+    v.position.y += Math.sin(this.time * 88 + v.seed) * a
+    v.position.x += Math.sin(this.time * 71 + v.seed * 2) * a * 0.6
+  }
+
+  /** Fire, smoke, and the final bang. */
+  private wear(v: Vehicle, dt: number, far: number) {
+    if (v.burning && !v.wrecked) {
+      v.health = Math.max(0, v.health - dt * 0.032)
+      if (v.health <= 0) this.explode(v)
+    }
+    if (v.health > 0.55 && !v.wrecked) return
+    if (far > 40000) return
+    v.smoke += dt * (v.burning ? 26 : v.wrecked ? 5 : 9 * (1 - v.health))
+    while (v.smoke > 1) {
+      v.smoke -= 1
+      const front =
+        v.spec.class === 'bike' ? 0 : v.kind === 'plane' || v.spec.class === 'car' ? 0.36 : 0.3
+      V.set(
+        (Math.random() - 0.5) * v.spec.size.x * 0.5,
+        v.spec.size.y * 0.62,
+        v.spec.size.z * front
+      )
+        .applyQuaternion(v.quaternion)
+        .add(v.position)
+      if (v.burning && !v.wrecked && Math.random() < 0.72)
+        this.effects.puff('fire', V.x, V.y, V.z, 0.75, 0, 0.6, 0, 0.35)
+      else
+        this.effects.puff(
+          v.burning || v.wrecked ? 'soot' : 'smoke',
+          V.x,
+          V.y,
+          V.z,
+          v.wrecked ? 0.7 : 0.55,
+          0,
+          0.8,
+          0,
+          0.3
+        )
+    }
+  }
+
+  /** Blows a vehicle up, throws it, and hurts what stands close. */
+  explode(v: Vehicle) {
+    if (v.wrecked) return
+    v.health = 0
+    v.wrecked = true
+    v.burning = true
+    v.engineOn = v.lights = v.siren = false
+    v.broken.fill(1)
+    if (v.mode === 'rail') v.knock()
+    const at = new THREE.Vector3().copy(v.position)
+    at.y += v.spec.size.y * 0.4
+    const size = THREE.MathUtils.clamp(v.spec.size.z / 4.2, 0.6, 2)
+    this.effects.explode(at.x, at.y, at.z, size)
+    for (let i = 0; i < 5; i++)
+      v.dent(
+        W.set(
+          (Math.random() - 0.5) * v.spec.size.x,
+          v.spec.size.y * (0.4 + Math.random() * 0.4),
+          (Math.random() - 0.5) * v.spec.size.z
+        ),
+        0.22
+      )
+    v.body.wakeUp()
+    v.body.applyImpulse({ x: 0, y: v.spec.mass * 4.6, z: 0 }, true)
+    v.body.applyTorqueImpulse(
+      {
+        x: (Math.random() - 0.5) * v.frame.inertia.x * 2,
+        y: 0,
+        z: (Math.random() - 0.5) * v.frame.inertia.z * 3
+      },
+      true
+    )
+    for (const o of this.list) {
+      if (o === v || o.kind === 'airliner') continue
+      const d = o.position.distanceTo(at)
+      const reach = 7 * size
+      if (d > reach) continue
+      const k = 1 - d / reach
+      o.knock()
+      o.body.wakeUp()
+      V.copy(o.position)
+        .sub(at)
+        .setY(0.7)
+        .normalize()
+        .multiplyScalar(o.spec.mass * 6 * k)
+      o.body.applyImpulse(V, true)
+      o.damage(0.75 * k, at)
+    }
+    this.onExplode?.(v, at)
+    this.draw.set(v.slot, 2, 0, 1, 0, Math.min(6, v.dents))
+  }
+
+  /** Writes wheel, door, steering, and rotor positions. */
+  private pose(v: Vehicle, dt: number) {
+    const { draw } = this
+    const rig = this.rig(v)
+    const { sim, slot } = v
+    const rail = v.mode === 'rail'
+    const steer = rail ? v.railSteer : sim.steer
+    const wheels = sim instanceof Wheels ? sim.wheels : null
+    const { head, rake } = rig
+    const [ay, az] = [Math.cos(rake), -Math.sin(rake)]
+    for (const p of rig.parts) {
+      const n = p.name
+      if (n.startsWith('wheel')) {
+        let spin = 0
+        let lift = 0
+        let front = p.pivot[2] > 0
+        if (n.startsWith('wheelT')) {
+          draw.carried(slot, p.index, p.pivot, v.hitchSpin, HITCH, 0, 1, 0, v.hitch)
+          continue
+        }
+        if (rail) spin = v.railSpin / p.r
+        else if (wheels) {
+          const w = wheels.find((q: Wheel) => q.part === p.index)
+          if (w) {
+            spin = w.spin
+            lift = THREE.MathUtils.clamp(w.squash, -0.12, 0.13)
+            front = w.front
+          }
+        }
+        if (n === 'wheelF' && v.kind !== 'plane')
+          draw.carried(slot, p.index, p.pivot, spin, head, 0, ay, az, steer, lift)
+        else draw.wheel(slot, p.index, p.pivot, spin, front ? steer : 0, lift)
+      } else if (n === 'fork') draw.turn(slot, p.index, head, 0, ay, az, steer)
+      else if (n === 'steer') {
+        const tilt = Math.atan2(p.box[5] - p.box[2], p.box[4] - p.box[1])
+        draw.turn(slot, p.index, p.pivot, 0, Math.sin(tilt), Math.cos(tilt), steer * 3.4)
+      } else if (n.startsWith('door')) this.door(v, p, dt)
+      else if (n === 'trolley') draw.turn(slot, p.index, HITCH, 0, 1, 0, v.hitch)
+      else if (n === 'motor') draw.turn(slot, p.index, MOTOR, 0, 1, 0, -steer * 0.9)
+      else if (n === 'prop' && sim instanceof Plane)
+        draw.turn(slot, p.index, p.pivot, 0, 0, 1, sim.propeller)
+      else if (n === 'rotor' && sim instanceof Copter)
+        draw.turn(slot, p.index, p.pivot, 0, 1, 0, sim.rotor)
+      else if (n === 'tail' && sim instanceof Copter)
+        draw.turn(slot, p.index, p.pivot, 1, 0, 0, sim.rotor * 4.6)
+    }
+  }
+
+  private door(v: Vehicle, p: Rig['parts'][number], dt: number) {
+    let open = 0
+    for (const d of v.doors.values())
+      if (d.part === p.index) {
+        d.now += THREE.MathUtils.clamp(d.want - d.now, -dt * 2.6, dt * 2.6)
+        open = d.now
+      }
+    if (!open) {
+      this.draw.still(v.slot, p.index)
+      return
+    }
+    const side = Math.sign(p.pivot[0])
+    HINGE[0] = side > 0 ? p.box[3] - 0.06 : p.box[0] + 0.06
+    HINGE[1] = p.pivot[1]
+    HINGE[2] = p.box[5] - 0.04
+    const ease = open * open * (3 - 2 * open)
+    this.draw.turn(v.slot, p.index, HINGE, 0, 1, 0, -side * ease * 1.12)
+  }
+
+  /** Lamps, brake lights, indicators, beacons, and their glow at night. */
+  private shine(v: Vehicle, night: number, far: number) {
+    const { draw, lamps, time } = this
+    const on = v.lights && !v.wrecked ? 1 : 0
+    const brake = v.braking && !v.wrecked ? 1 : 0
+    const blink = v.indicator && time % 0.78 < 0.4 ? 1 : 0
+    const back = !v.wrecked && v.mode !== 'rail' && v.sim.reversing ? 1 : 0
+    draw.set(v.slot, 1, on, brake, v.indicator === -1 ? blink : 0, v.indicator === 1 ? blink : 0)
+    draw.set(
+      v.slot,
+      2,
+      v.siren ? 1 : 0,
+      v.wrecked ? 1 : v.burning ? 0.25 : 0,
+      back,
+      Math.min(6, v.dents)
+    )
+    draw.set(v.slot, 4, this.rig(v).firstWheel, 0, 0, v.engineOn ? 1 : 0)
+    draw.set(v.slot, 5, v.broken[0], v.broken[1], v.broken[2], v.broken[3])
+    const dark = Math.max(night, 0.12)
+    if (!(on || brake || v.siren) || far > 90000) return
+    F.set(0, 0, 1).applyQuaternion(v.quaternion)
+    U.set(0, 1, 0).applyQuaternion(v.quaternion)
+    V.copy(EYE).sub(v.position).normalize()
+    const facing = V.dot(F)
+    const model = v.model
+    const size = v.spec.class === 'bike' ? 0.26 : 0.32
+    for (let i = 0; i < 4; i++) {
+      const at = model.lamps[i]
+      if (!at || v.broken[i]) continue
+      // One lamp in the middle is listed for both sides, so draw it once.
+      if (i % 2 && model.lamps[i - 1]?.equals(at)) continue
+      const look = i < 2 ? facing : -facing
+      if (look < 0.02) continue
+      W.copy(at).applyQuaternion(v.quaternion).add(v.position)
+      if (i < 2) lamps.flare(W, size * 1.6, 1, 0.86, 0.62, on * look ** 1.5 * dark * 3.4)
+      else lamps.flare(W, size, 1, 0.05, 0.02, look * dark * (brake * 1.9 + on * 0.5))
+    }
+    if (on && night > 0.05 && far > 1 && far < 25600) {
+      const front = (model.lamps[0] ?? model.lamps[1])?.z ?? v.spec.size.z / 2
+      W.copy(v.position).addScaledVector(F, front + 0.2)
+      lamps.pool(
+        W,
+        F,
+        U,
+        v.spec.class === 'bike' ? 8 : 12,
+        night * 0.34 * (v.broken[0] && v.broken[1] ? 0 : 1)
+      )
+    }
+    if (v.siren && !v.wrecked) {
+      const phase = (time * 2.6) % 1 < 0.5
+      const [x, y, z] =
+        v.kind === 'ambulance'
+          ? [0.3, 2, 0.75]
+          : v.kind === 'policeBoat'
+            ? [0.32, 2.7, 0.55]
+            : [0.34, 1.83, 0.35]
+      W.set(phase ? -x : x, y, z)
+        .applyQuaternion(v.quaternion)
+        .add(v.position)
+      phase
+        ? lamps.flare(W, 1.1, 1, 0.06, 0.03, 0.5 + night * 2)
+        : lamps.flare(W, 1.1, 0.06, 0.16, 1, 0.5 + night * 2.4)
+    }
+  }
+
+  private spotlight(v: Vehicle | null, night: number) {
+    const { spot } = this.lamps
+    const lit = v && v.lights && !v.wrecked && !(v.broken[0] && v.broken[1]) && night > 0.03
+    spot.intensity = lit ? 150 * night : 0
+    if (!v || !lit) return
+    F.set(0, 0, 1).applyQuaternion(v.quaternion)
+    const at = v.model.lamps[0] ?? v.model.lamps[1]
+    V.set(0, at?.y ?? 0.8, at?.z ?? v.spec.size.z / 2)
+      .applyQuaternion(v.quaternion)
+      .add(v.position)
+    spot.position.copy(V).addScaledVector(F, 0.15)
+    spot.target.position.copy(V).addScaledVector(F, 12)
+    spot.target.position.y -= 1.1
+  }
+
+  /** Dust, tyre smoke, exhaust, spray, sparks, and skid marks. */
+  private emit(v: Vehicle, dt: number, far: number) {
+    const { effects } = this
+    if (v.crashed) {
+      const at = v.crashAt
+      if (v.crashed > 3)
+        effects.sparks(
+          at.x,
+          at.y,
+          at.z,
+          Math.min(26, Math.round(v.crashed * 2)),
+          Math.min(9, v.crashed)
+        )
+      v.crashed = 0
+    }
+    if (v.wrecked) return
+    const speed = v.speed
+    const close = far < 2500
+    if (v.engineOn && close && v.spec.class !== 'boat' && v.spec.class !== 'air') {
+      const diesel =
+        v.spec.class === 'heavy' || v.kind === 'auto' || v.kind === 'bolero' || v.kind === 'tempo'
+      const push = v.mode === 'rail' ? Math.max(0, v.dip * 20) : Math.max(0, v.input.throttle)
+      if (Math.random() < dt * (diesel ? 7 + push * 26 : 4 + push * 6)) {
+        const box = v.model.box
+        const stack = v.kind === 'tractor'
+        V.set(
+          stack ? 0.02 : box[0] * 0.55,
+          stack ? 1.56 : 0.28,
+          stack ? 1.46 : v.spec.class === 'bike' ? box[2] + 0.15 : box[2] - 0.02
+        )
+          .applyQuaternion(v.quaternion)
+          .add(v.position)
+        F.set(0, 0, 1)
+          .applyQuaternion(v.quaternion)
+          .multiplyScalar(speed * 0.6 - 0.9)
+        effects.puff(
+          diesel && push > 0.4 ? 'diesel' : 'exhaust',
+          V.x,
+          V.y,
+          V.z,
+          diesel ? 0.24 : 0.14,
+          F.x,
+          F.y + (stack ? 1.6 : 0.1),
+          F.z,
+          0.2
+        )
+      }
+    }
+    if (v.mode === 'rail') return
+    const { sim } = v
+    if (sim instanceof Hull) {
+      this.wake(v, sim, dt)
+      return
+    }
+    if (sim instanceof Copter) {
+      if (sim.spool > 0.8) {
+        const low = v.position.y - this.env.ground(v.position.x, v.position.z)
+        if (low < 9 && Math.random() < dt * 60 * (1 - low / 9)) {
+          const a = Math.random() * 6.28
+          effects.puff(
+            'dust',
+            v.position.x + Math.cos(a) * 3.5,
+            v.position.y - low + 0.3,
+            v.position.z + Math.sin(a) * 3.5,
+            1.4,
+            Math.cos(a) * 8,
+            0.6,
+            Math.sin(a) * 8,
+            0.8
+          )
+        }
+      }
+      return
+    }
+    if (sim instanceof Bike && sim.fallen) {
+      if (Math.abs(speed) > 2 && Math.random() < dt * 40)
+        effects.sparks(v.position.x, v.position.y + 0.1, v.position.z, 2, 3)
+      return
+    }
+    L.set(1, 0, 0).applyQuaternion(v.quaternion)
+    sim.wheels.forEach((w, i) => {
+      const t = (v.trail[i] ??= { x: 0, y: 0, z: 0, dark: 0 })
+      if (!w.touching) {
+        t.dark = 0
+        return
+      }
+      const loose = w.loose > 0.5
+      const slip = w.slip
+      if (slip > 0.25 && Math.random() < dt * 34 * slip)
+        effects.puff(
+          loose ? 'dust' : 'tyre',
+          w.at.x,
+          w.at.y + 0.12,
+          w.at.z,
+          0.45,
+          v.frame.v.x * 0.25,
+          0.4,
+          v.frame.v.z * 0.25,
+          0.5
+        )
+      else if (
+        loose &&
+        Math.abs(speed) > 4 &&
+        Math.random() < dt * Math.min(26, Math.abs(speed) * 1.5)
+      )
+        effects.puff(
+          'dust',
+          w.at.x,
+          w.at.y + 0.1,
+          w.at.z,
+          0.4,
+          v.frame.v.x * 0.2,
+          0.3,
+          v.frame.v.z * 0.2,
+          0.4
+        )
+      const dark = slip > 0.3 ? Math.min(0.62, slip * 0.75) * (loose ? 0.35 : 1) : 0
+      const [dx, dy, dz] = [w.at.x - t.x, w.at.y - t.y, w.at.z - t.z]
+      const way = dx * dx + dy * dy + dz * dz
+      if (way > 9) {
+        t.dark = 0
+      } else if (way < 0.09) return
+      else if (dark || t.dark)
+        effects.skid(
+          V.set(t.x, t.y, t.z),
+          W.set(w.at.x, w.at.y, w.at.z),
+          L.x,
+          L.z,
+          v.spec.class === 'bike' ? 0.05 : 0.09,
+          dark,
+          t.dark
+        )
+      t.x = w.at.x
+      t.y = w.at.y
+      t.z = w.at.z
+      t.dark = way > 9 ? 0 : dark
+    })
+  }
+
+  /** Bow spray and churned water behind a boat. */
+  private wake(v: Vehicle, sim: Hull, dt: number) {
+    const s = Math.abs(sim.frame.speed)
+    if (!sim.afloat || s < 1.5) return
+    const { size } = v.spec
+    const line =
+      v.position.y + (v.kind === 'tourBoat' ? 0.02 : v.kind === 'speedBoat' ? 0.42 : 0.62)
+    F.set(0, 0, 1).applyQuaternion(v.quaternion)
+    L.set(1, 0, 0).applyQuaternion(v.quaternion)
+    const rate = dt * Math.min(70, s * 7)
+    for (let i = Math.floor(rate + Math.random()); i > 0; i--) {
+      const side = Math.random() < 0.5 ? 1 : -1
+      const stern = Math.random() < 0.5
+      const z = stern ? -size.z * 0.5 : size.z * (0.05 + Math.random() * 0.22)
+      const x = stern ? (Math.random() - 0.5) * size.x * 0.6 : side * size.x * 0.4
+      V.copy(v.position).addScaledVector(F, z).addScaledVector(L, x)
+      const y = line + swell(V.x, V.z, sim.time)
+      const out = stern ? 0.4 : 0.22 * s
+      this.effects.puff(
+        'spray',
+        V.x,
+        y,
+        V.z,
+        0.3 + s * 0.028,
+        L.x * side * out - F.x * (stern ? 1 : 0) + v.frame.v.x * 0.3,
+        0.5 + s * 0.13,
+        L.z * side * out - F.z * (stern ? 1 : 0) + v.frame.v.z * 0.3,
+        0.6
+      )
+    }
+  }
+}
+
+let ready: Library | null = null
+const HITCH = [0, 0.55, -1.78]
+const MOTOR = [0, 0.6, -4.45]
+const HINGE = [0, 0, 0]
+
+/** Checks whether two vehicles, seen from above, will overlap once a has moved by (mx, mz). */
+function overlap(a: Vehicle, b: Vehicle, mx: number, mz: number) {
+  const [ha, hb] = [a.heading, b.heading]
+  const [dx, dz] = [b.now.x - a.position.x - mx, b.now.z - a.position.z - mz]
+  const pad = 0.12
+  for (const [h] of [[ha], [hb]])
+    for (const turn of [0, Math.PI / 2]) {
+      const [x, z] = [Math.sin(h + turn), Math.cos(h + turn)]
+      const gap = Math.abs(dx * x + dz * z)
+      let r = pad
+      for (const [v, k] of [
+        [a, ha],
+        [b, hb]
+      ] as const)
+        r +=
+          Math.abs(Math.sin(k) * x + Math.cos(k) * z) * v.spec.size.z * 0.5 +
+          Math.abs(Math.cos(k) * x - Math.sin(k) * z) * v.spec.size.x * 0.47
+      if (gap > r) return false
+    }
+  return true
+}

@@ -1,0 +1,504 @@
+import type RAPIER from '@dimforge/rapier3d-compat'
+import { GROUP } from '../game/physics'
+import { type Env, type Frame, GRAVITY, RAY } from './body'
+import type { Part } from './models'
+import type { Tuning } from './specs'
+import type { Input } from './types'
+
+/** How far above the hub each suspension ray starts. */
+const REACH = 0.32
+
+export interface Wheel {
+  /** Index of the drawn part, or -1. */
+  part: number
+  x: number
+  z: number
+  r: number
+  front: boolean
+  driven: boolean
+  /** Share of the weight it carries at rest. */
+  share: number
+  /** How far the spring lets the wheel drop when it leaves the ground. */
+  sag: number
+  /** Metres of spring travel used. 0 is standing still on flat ground. */
+  squash: number
+  load: number
+  touching: boolean
+  /** 0 grips, 1 slides. */
+  slip: number
+  spin: number
+  /** Where the tyre meets the ground. */
+  at: { x: number; y: number; z: number }
+  loose: number
+}
+
+export interface Drive {
+  /** Current road-wheel angle. Positive turns left. */
+  steer: number
+  rpm: number
+  gear: string
+  slip: number
+  braking: boolean
+  reversing: boolean
+}
+
+/** Springs, tyres, and engine for anything that rolls on three or more wheels. Two-wheelers build on it. */
+export class Wheels implements Drive {
+  readonly wheels: Wheel[]
+  steer = 0
+  rpm = 0
+  gear = 'N'
+  slip = 0
+  braking = false
+  reversing = false
+  grounded = 0
+  /** Metres between the axles. */
+  readonly base: number
+  protected readonly drag: number
+  /** Set to stop the parking brake holding a slow vehicle, as a plane needs. */
+  free = false
+  private stuck = 0
+  private still = 0
+
+  constructor(
+    protected readonly world: RAPIER.World,
+    protected readonly env: Env,
+    readonly frame: Frame,
+    readonly tuning: Tuning,
+    readonly top: number,
+    parts: Part[],
+    /** Height of the centre of mass. */
+    protected readonly high: number
+  ) {
+    const list = parts
+      .map((p, i) => ({ p, i }))
+      .filter(({ p }) => p.name.startsWith('wheel') && !p.name.startsWith('wheelT'))
+    const zs = list.map(({ p }) => p.pivot[2])
+    const front = Math.max(...zs)
+    const rear = Math.min(...zs)
+    this.base = Math.max(0.6, front - rear)
+    const mid = (front + rear) / 2
+    this.wheels = list.map(({ p, i }) => ({
+      part: i,
+      x: p.pivot[0],
+      z: p.pivot[2],
+      r: (p.box[4] - p.box[1]) / 2,
+      front: p.pivot[2] > mid,
+      driven: tuning.drive === 'all' || p.pivot[2] > mid === (tuning.drive === 'front'),
+      share: 0,
+      sag: GRAVITY / (2 * Math.PI * tuning.spring) ** 2,
+      squash: 0,
+      load: 0,
+      touching: false,
+      slip: 0,
+      spin: 0,
+      at: { x: 0, y: 0, z: 0 },
+      loose: 0
+    }))
+    // The centre of mass sits over the body's origin, so nearer axles carry more.
+    const f = this.wheels.filter(w => w.front)
+    const r = this.wheels.filter(w => !w.front)
+    const zf = f.reduce((s, w) => s + w.z, 0) / f.length
+    const zr = r.reduce((s, w) => s + w.z, 0) / r.length
+    const onFront = Math.min(0.75, Math.max(0.25, -zr / (zf - zr)))
+    for (const w of f) w.share = onFront / f.length
+    for (const w of r) w.share = (1 - onFront) / r.length
+    const roll = 0.12
+    this.drag = Math.max(1e-4, (tuning.power / top - roll) / (top * top))
+  }
+
+  /** How far the tightest steering turns the front wheels at this speed. */
+  protected lock(speed: number) {
+    const t = this.tuning
+    const v = Math.max(1, Math.abs(speed))
+    return Math.min(t.lock, Math.atan((this.base * GRAVITY * t.grip * 1.1) / (v * v)) + 0.07)
+  }
+
+  /** Casts each wheel to the ground and pushes the body up. */
+  protected springs(h: number) {
+    const { frame: b, tuning: t, wheels, world } = this
+    const { p, u, l, f, v, w, com } = b
+    const omega = 2 * Math.PI * t.spring
+    this.grounded = 0
+    RAY.dir.x = -u.x
+    RAY.dir.y = -u.y
+    RAY.dir.z = -u.z
+    for (const i of wheels) {
+      const y = i.r + REACH
+      const o = RAY.origin
+      o.x = p.x + l.x * i.x + u.x * y + f.x * i.z
+      o.y = p.y + l.y * i.x + u.y * y + f.y * i.z
+      o.z = p.z + l.z * i.x + u.z * y + f.z * i.z
+      const hit = world.castRayAndGetNormal(
+        RAY,
+        y + i.sag,
+        true,
+        undefined,
+        GROUP.rayWorld,
+        undefined,
+        b.body
+      )
+      i.touching = false
+      i.load = 0
+      if (!hit || hit.normal.x * u.x + hit.normal.y * u.y + hit.normal.z * u.z < 0.25) {
+        // A hanging wheel drops to the end of its spring.
+        i.squash += (-i.sag - i.squash) * Math.min(1, h * 9)
+        continue
+      }
+      const d = hit.timeOfImpact
+      i.squash = y - d
+      i.touching = true
+      this.grounded++
+      i.at.x = o.x - u.x * d
+      i.at.y = o.y - u.y * d
+      i.at.z = o.z - u.z * d
+      const [rx, ry, rz] = [i.at.x - com.x, i.at.y - com.y, i.at.z - com.z]
+      const [vx, vy, vz] = [
+        v.x + w.y * rz - w.z * ry,
+        v.y + w.z * rx - w.x * rz,
+        v.z + w.x * ry - w.y * rx
+      ]
+      const n = hit.normal
+      const into = -(vx * n.x + vy * n.y + vz * n.z)
+      const m = b.mass * i.share
+      let push = m * omega * omega * (i.squash + i.sag)
+      push += 2 * (into > 0 ? t.damp : t.damp * 1.35) * m * omega * into
+      // Bump stops keep the body off the tyres.
+      if (i.squash > 0.09) push += m * omega * omega * 7 * (i.squash - 0.09)
+      i.load = Math.min(Math.max(0, push), m * GRAVITY * 7)
+      b.impulse(n.x * i.load * h, n.y * i.load * h, n.z * i.load * h, i.at.x, i.at.y, i.at.z)
+      i.loose = this.env.firm ? 1 - this.env.firm(i.at.x, i.at.z) : 0
+      NORMALS[wheels.indexOf(i)] = n
+    }
+  }
+
+  step(h: number, input: Input, parked: boolean, boost: number) {
+    const { frame: b, tuning: t, wheels } = this
+    const speed = b.speed
+    const { u, l, f, v, w, com } = b
+    this.springs(h)
+
+    // Pedals: the same key brakes and then reverses, as in most driving games.
+    const idle = parked || (!this.free && Math.abs(input.throttle) < 0.03 && Math.abs(speed) < 0.9)
+    let drive = 0
+    let brake = 0
+    if (parked) brake = 1
+    else if (input.throttle > 0) {
+      if (speed < -0.6) brake = input.throttle
+      else drive = input.throttle
+    } else if (input.throttle < 0) {
+      if (speed > 0.6) brake = -input.throttle
+      else drive = input.throttle * 0.55
+    } else if (idle) brake = 0.35
+    this.braking = brake > 0.05 && !parked
+    this.reversing = !parked && (drive < 0 || speed < -0.6)
+    const cap = drive < 0 ? 8.5 : this.top * (1 + boost * 0.12)
+    const pull = Math.min(t.pull, (t.power * (1 + boost * 0.5)) / Math.max(1, Math.abs(speed)))
+    const fade = Math.min(1, Math.max(0, (cap - Math.abs(speed)) / (cap * 0.04)))
+    const engine = drive * pull * fade * b.mass
+
+    // Steering follows the slide a little, which makes drifts catchable.
+    const side = v.x * l.x + v.y * l.y + v.z * l.z
+    const drift = Math.abs(speed) > 5 ? Math.atan2(side, Math.abs(speed)) : 0
+    const lock = this.lock(speed)
+    const want = parked
+      ? this.steer
+      : Math.max(
+          -t.lock,
+          Math.min(t.lock, -input.steer * lock + Math.max(-0.5, Math.min(0.5, drift)) * 0.65)
+        )
+    const rate = (Math.abs(want) < Math.abs(this.steer) ? 5.5 : 3.4) * h
+    this.steer += Math.max(-rate, Math.min(rate, want - this.steer))
+
+    const motors = wheels.reduce((s, i) => s + (i.driven && i.touching ? 1 : 0), 0) || 1
+    const [cs, sn] = [Math.cos(this.steer), Math.sin(this.steer)]
+    const high = this.high * t.level
+    let worst = 0
+    for (let k = 0; k < wheels.length; k++) {
+      const i = wheels[k]
+      if (!i.touching) {
+        i.slip = 0
+        if (i.driven && drive) i.spin += drive * 40 * h
+        else i.spin += (speed / i.r) * h
+        continue
+      }
+      const n = NORMALS[k]
+      // Rolling direction on the ground plane, then left across it.
+      const [ax, ay, az] = i.front
+        ? [f.x * cs + l.x * sn, f.y * cs + l.y * sn, f.z * cs + l.z * sn]
+        : [f.x, f.y, f.z]
+      const dn = ax * n.x + ay * n.y + az * n.z
+      let [fx, fy, fz] = [ax - n.x * dn, ay - n.y * dn, az - n.z * dn]
+      const fl = 1 / Math.hypot(fx, fy, fz)
+      fx *= fl
+      fy *= fl
+      fz *= fl
+      const [lx, ly, lz] = [n.y * fz - n.z * fy, n.z * fx - n.x * fz, n.x * fy - n.y * fx]
+      const [rx, ry, rz] = [i.at.x - com.x, i.at.y - com.y, i.at.z - com.z]
+      const [vx, vy, vz] = [
+        v.x + w.y * rz - w.z * ry,
+        v.y + w.z * rx - w.x * rz,
+        v.z + w.x * ry - w.y * rx
+      ]
+      const roll = vx * fx + vy * fy + vz * fz
+      const slide = vx * lx + vy * ly + vz * lz
+      const m = b.mass * i.share
+      const grip = t.grip * (1 - t.loose * i.loose) * i.load
+      const locked = input.handbrake && !i.front && !parked
+      const angle = Math.atan2(Math.abs(slide), Math.abs(roll) + 0.7)
+      const peak = 0.14 + 0.1 * i.loose
+      const bite =
+        angle < peak ? Math.sin((angle / peak) * 1.5708) : 1 - Math.min(0.2, (angle - peak) * 0.35)
+      // Never push harder than it takes to stop the slide in one step, or parked cars would tremble.
+      const stop = (m / h) * 0.8
+      let across =
+        -Math.sign(slide) * Math.min(grip * bite, Math.abs(slide - GRAVITY * h * ly) * stop)
+      if (Math.abs(slide) < 0.3) across = clamp(-(slide - GRAVITY * h * ly) * stop, grip)
+      let along = i.driven && !locked ? engine / motors : 0
+      if (brake > 0 || locked) {
+        const force = locked
+          ? grip * 0.75
+          : t.brake * b.mass * i.share * brake * (i.front ? 1.12 : 0.88)
+        along += clamp(-(roll - GRAVITY * h * fy) * stop, Math.min(force, grip * 1.05))
+      }
+      if (locked) across *= t.slide
+      const total = Math.hypot(along, across)
+      let over = 0
+      if (total > grip && grip > 0) {
+        over = Math.min(1, (total / grip - 1) * 1.4)
+        const k2 = grip / total
+        along *= k2
+        across *= k2
+      }
+      const skid = Math.abs(slide) > 1.4 ? Math.min(1, Math.max(0, (angle - peak) * 3.2)) : 0
+      i.slip = Math.max(
+        over * (Math.abs(roll) > 1 || drive ? 1 : 0),
+        skid,
+        locked && Math.abs(roll) > 1.5 ? 0.9 : 0
+      )
+      worst = Math.max(worst, i.slip)
+      const lift = high
+      b.impulse(
+        (fx * along + lx * across) * h,
+        (fy * along + ly * across) * h,
+        (fz * along + lz * across) * h,
+        i.at.x + u.x * lift,
+        i.at.y + u.y * lift,
+        i.at.z + u.z * lift
+      )
+      i.spin += locked
+        ? 0
+        : (roll / i.r + (i.driven && over > 0.05 ? Math.sign(drive) * over * 22 : 0)) * h
+    }
+    this.slip += (worst - this.slip) * Math.min(1, h * 12)
+
+    // Rolling and air resistance set the top speed.
+    if (this.grounded && !idle) {
+      const coast = drive === 0 ? 0.45 : 0
+      const s = Math.hypot(v.x, v.y, v.z)
+      if (s > 0.1) {
+        const r = Math.min((0.12 + coast + this.drag * s * s) * b.mass * h, s * b.mass * 0.5) / s
+        b.centre(-v.x * r, -v.y * r, -v.z * r)
+      }
+    }
+    this.balance(h, input, parked)
+    this.engine(h, speed, Math.abs(drive), parked)
+    this.settle(h, idle)
+  }
+
+  /** Keeps small bumps from flipping the car, damps tumbling, and rights it when it's stuck on its roof. */
+  protected balance(h: number, input: Input, parked: boolean) {
+    const { frame: b } = this
+    const lean = Math.asin(Math.max(-1, Math.min(1, b.l.y)))
+    if (this.grounded < this.wheels.length && b.u.y > 0.25 && Math.abs(lean) > 0.22)
+      b.spin(0, 0, -Math.sign(lean) * Math.min(1, Math.abs(lean) - 0.1) * 9 * h)
+    if (!this.grounded) {
+      const k = Math.min(1, 0.6 * h)
+      b.spin(-b.about(b.l) * k, -b.about(b.u) * k, -b.about(b.f) * k)
+      if (!parked && b.u.y > 0) b.spin(input.throttle * 0.9 * h, -input.steer * 0.7 * h, 0)
+    }
+    const slow = Math.hypot(b.v.x, b.v.y, b.v.z) < 1.6
+    const wants = !parked && (Math.abs(input.throttle) > 0.1 || Math.abs(input.steer) > 0.1)
+    this.stuck = b.u.y < 0.4 && slow && wants ? this.stuck + h : Math.max(0, this.stuck - h)
+    if (this.stuck > 1.2) {
+      // Roll back over the nearer side, with a hop to clear the ground.
+      const over = Math.sign(b.l.y || 1)
+      if (b.v.y < 1.2) b.centre(0, b.mass * GRAVITY * 1.25 * h, 0)
+      b.spin(0, 0, (-over * 3.4 - b.about(b.f)) * Math.min(1, h * 8))
+      if (b.u.y > 0.35) this.stuck = 0
+    }
+  }
+
+  protected engine(h: number, speed: number, pedal: number, parked: boolean) {
+    const n = this.tuning.gears
+    const v = Math.abs(speed)
+    if (parked) {
+      this.gear = 'P'
+      this.rpm += (0 - this.rpm) * Math.min(1, h * 4)
+      return
+    }
+    let gear = 1
+    let low = 0
+    let high = this.top
+    // Gears are spaced so that lower ones are short.
+    for (let g = 1; g <= n; g++) {
+      const end = this.top * (g / n) ** 1.35
+      if (v <= end || g === n) {
+        gear = g
+        high = end
+        break
+      }
+      low = end * 0.62
+    }
+    const turn = 0.16 + 0.84 * Math.min(1, Math.max(0, (v - low * 0.6) / (high - low * 0.6)))
+    const want = v < 1.5 ? 0.16 + pedal * 0.5 : Math.max(0.16, turn * (0.72 + 0.28 * pedal))
+    this.rpm += (Math.min(1, want + this.slip * pedal * 0.25) - this.rpm) * Math.min(1, h * 7)
+    this.gear = this.reversing ? 'R' : v < 0.4 && pedal < 0.05 ? 'N' : String(gear)
+  }
+
+  /** Lets a vehicle that has stopped go to sleep, so it costs nothing and can't creep. */
+  protected settle(h: number, idle: boolean) {
+    const { frame: b } = this
+    const v = Math.hypot(b.v.x, b.v.y, b.v.z)
+    const w = Math.hypot(b.w.x, b.w.y, b.w.z)
+    this.still =
+      idle && v < 0.12 && w < 0.12 && (this.grounded > 1 || b.u.y < 0.5) ? this.still + h : 0
+    if (this.still > 0.5) {
+      this.still = 0
+      ZERO.x = ZERO.y = ZERO.z = 0
+      b.body.setLinvel(ZERO, false)
+      b.body.setAngvel(ZERO, false)
+      b.body.sleep()
+    }
+  }
+}
+
+const NORMALS: { x: number; y: number; z: number }[] = []
+const ZERO = { x: 0, y: 0, z: 0 }
+const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v))
+
+/** Motorcycles and scooters: two wheels in line, held up by balance instead of width. */
+export class Bike extends Wheels {
+  /** Lean to the left in radians. */
+  lean = 0
+  /** Down after a crash, until someone picks it up. */
+  fallen = false
+  private rear = 0
+
+  step(h: number, input: Input, parked: boolean, boost: number) {
+    const { frame: b, tuning: t, wheels } = this
+    const { u, l, f, v, com } = b
+    if (this.fallen) {
+      this.grounded = 0
+      this.rpm *= 1 - Math.min(1, h * 3)
+      if (!parked) this.fallen = false
+      else {
+        super.balance(h, input, true)
+        return
+      }
+    }
+    const speed = b.speed
+    this.springs(h)
+    let drive = 0
+    let brake = 0
+    if (parked) brake = 1
+    else if (input.throttle > 0) speed < -0.6 ? (brake = input.throttle) : (drive = input.throttle)
+    else if (input.throttle < 0)
+      speed > 0.5 ? (brake = -input.throttle) : (drive = input.throttle * 0.28)
+    const idle = parked || (Math.abs(input.throttle) < 0.03 && Math.abs(speed) < 0.7)
+    if (idle) brake = Math.max(brake, 0.4)
+    this.braking = brake > 0.05 && !parked
+    this.reversing = drive < 0 || speed < -0.6
+    const cap = drive < 0 ? 2.2 : this.top * (1 + boost * 0.1)
+    const fade = Math.min(1, Math.max(0, (cap - Math.abs(speed)) / (cap * 0.05)))
+    const pull = Math.min(
+      t.pull * (1 + boost * 0.3),
+      (t.power * (1 + boost * 0.4)) / Math.max(1, Math.abs(speed))
+    )
+
+    const lock = this.lock(speed)
+    const want = parked ? 0.35 : -input.steer * lock
+    this.steer += Math.max(-4.2 * h, Math.min(4.2 * h, want - this.steer))
+    const wheelOn = wheels.filter(i => i.touching).length
+    const loose = wheels.reduce((s, i) => s + (i.touching ? i.loose : 0), 0) / Math.max(1, wheelOn)
+    const grip = t.grip * (1 - t.loose * loose) * GRAVITY
+    const rearOn = wheels.some(i => !i.front && i.touching)
+    const frontOn = wheels.some(i => i.front && i.touching)
+
+    // Turn rate the front wheel asks for, held within what the tyres can take.
+    const ask = (speed * Math.tan(this.steer)) / this.base
+    const most = (grip * 0.95) / Math.max(1.5, Math.abs(speed))
+    const turn = Math.max(-most, Math.min(most, ask))
+    if (wheelOn) {
+      const yaw = b.about(b.u)
+      const kick = input.handbrake && !parked && Math.abs(speed) > 4 ? 1.5 : 1
+      b.spin(0, (turn * kick - yaw) * Math.min(1, h * (frontOn ? 11 : 4)), 0)
+      // Side grip cancels the slide. A locked rear wheel lets the tail step out.
+      const flat = Math.hypot(l.x, l.z) || 1
+      const [lx, lz] = [l.x / flat, l.z / flat]
+      const slide = v.x * lx + v.z * lz
+      const hold = grip * (input.handbrake && !parked ? 0.45 : 1) * b.mass * h
+      const across = clamp(-slide * b.mass * 0.7, hold)
+      b.centre(lx * across, 0, lz * across)
+      const long = Math.hypot(f.x, f.z) || 1
+      const [fx, fz] = [f.x / long, f.z / long]
+      const slope = f.y / long
+      let force = rearOn ? drive * pull * fade * b.mass : 0
+      const roll = v.x * fx + v.z * fz
+      const stopping = Math.max(brake * t.brake, input.handbrake && !parked ? t.brake * 0.55 : 0)
+      if (stopping)
+        force += clamp(
+          (-(roll - GRAVITY * h * slope) * b.mass * 0.8) / h,
+          Math.min(stopping, grip) * b.mass
+        )
+      const slow = drive === 0 && !idle ? 0.35 : 0
+      force -=
+        Math.sign(roll) *
+        Math.min(
+          (0.1 + slow + this.drag * roll * roll) * b.mass,
+          (Math.abs(roll) * b.mass * 0.5) / h
+        )
+      // Pushing below the centre of mass dips the front under braking and lifts it under power.
+      const low = this.high * 0.32
+      b.impulse(
+        fx * force * h,
+        slope * force * h,
+        fz * force * h,
+        com.x - u.x * low,
+        com.y - u.y * low,
+        com.z - u.z * low
+      )
+      const spare = Math.abs(slide) > 1.2 ? Math.min(1, Math.abs(slide) / 4) : 0
+      this.rear = Math.max(spare, input.handbrake && !parked && Math.abs(roll) > 2 ? 0.8 : 0)
+    } else this.rear = 0
+    this.slip += (this.rear - this.slip) * Math.min(1, h * 12)
+    for (const i of wheels) {
+      i.slip = i.front ? 0 : this.rear
+      i.spin += (input.handbrake && !i.front && !parked ? 0 : speed / i.r) * h
+    }
+
+    // Balance: lean into the turn, stand on the side stand when parked.
+    this.lean = Math.asin(clamp(-l.y, 1))
+    const target = parked
+      ? 0.14
+      : clamp(
+          Math.atan((speed * turn) / GRAVITY) + (Math.abs(speed) < 1 ? -input.steer * 0.05 : 0),
+          0.82
+        )
+    if (wheelOn || b.u.y > 0.3) {
+      const rate = b.about(f)
+      b.spin(0, 0, -((target - this.lean) * 95 + rate * 17) * h)
+    }
+    // Hold a pop wheelie near 17 degrees while boosting from low speed.
+    const nose = Math.asin(clamp(f.y, 1))
+    if (boost > 0 && drive > 0.6 && rearOn && speed > 1.5 && speed < 17)
+      b.spin(-((0.3 - nose) * 26 + b.about(l) * 5) * h, 0, 0)
+    else if (!frontOn && rearOn) b.spin(3.2 * h, 0, 0)
+    if (!wheelOn) {
+      const k = Math.min(1, 1.6 * h)
+      b.spin(-b.about(l) * k + (parked ? 0 : input.throttle * 0.8 * h), -b.about(u) * k, 0)
+    } else b.spin(-b.about(l) * Math.min(1, 1.2 * h), 0, 0)
+    this.engine(h, speed, Math.abs(drive), parked)
+    this.settle(h, idle)
+  }
+}

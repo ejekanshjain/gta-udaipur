@@ -1,0 +1,684 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import { GROUP } from '../game/physics'
+import { Copter, Plane } from './air'
+import { type Env, Frame } from './body'
+import type { Model } from './models'
+import { SPECS, TUNING, WATERLINE } from './specs'
+import type { Input, Mode, VehicleKind, VehicleSpec } from './types'
+import { Hull } from './water'
+import { Bike, Wheels } from './wheels'
+
+/** Half sizes and centres of the boxes that stand in for each shape. */
+type Shape = [half: [number, number, number], at: [number, number, number]]
+
+function shapes(kind: VehicleKind, spec: VehicleSpec, m: Model): Shape[] {
+  const { x: w, y: h, z: l } = spec.size
+  const mid = (m.box[5] + m.box[2]) / 2
+  switch (kind) {
+    case 'truck':
+      return [
+        [
+          [w * 0.45, 1.15, 1.05],
+          [0, 1.85, 3.05]
+        ],
+        [
+          [w * 0.44, 0.75, 3.1],
+          [0, 1.6, -1.05]
+        ],
+        [
+          [w * 0.4, 0.2, l * 0.48],
+          [0, 0.72, 0]
+        ]
+      ]
+    case 'tractor':
+      return [
+        [
+          [0.42, 0.5, 1.7],
+          [0, 1.02, 0.1]
+        ],
+        [
+          [0.85, 0.42, 0.45],
+          [0, 0.72, -0.59]
+        ],
+        [
+          [0.98, 0.36, 1.55],
+          [0, 1.14, -4]
+        ]
+      ]
+    case 'plane':
+      return [
+        [
+          [0.55, 0.55, 3.2],
+          [0, 1.25, 0.3]
+        ],
+        [
+          [5.2, 0.07, 0.75],
+          [0, 1.02, 0.95]
+        ],
+        [
+          [1.9, 0.06, 0.4],
+          [0, 1.36, -3.1]
+        ],
+        [
+          [0.05, 0.6, 0.5],
+          [0, 2.1, -3]
+        ]
+      ]
+    case 'heli':
+      return [
+        [
+          [0.9, 0.75, 1.9],
+          [0, 1.25, 2.2]
+        ],
+        [
+          [0.18, 0.25, 2.6],
+          [0, 1.7, -2.2]
+        ],
+        [
+          [1.05, 0.05, 1.45],
+          [0, 0.05, 1.75]
+        ]
+      ]
+    case 'airliner':
+      return [
+        [
+          [1.95, 1.95, 18.3],
+          [0, 3.45, 0]
+        ],
+        [
+          [16.5, 0.2, 2.2],
+          [0, 2.6, 0.5]
+        ],
+        [
+          [6.6, 0.9, 2],
+          [0, 1.4, 5]
+        ]
+      ]
+    default:
+  }
+  if (spec.class === 'bike')
+    return [
+      [
+        [0.17, 0.3, l * 0.43],
+        [0, 0.62, 0]
+      ]
+    ]
+  if (spec.class === 'boat')
+    return [
+      [
+        [w * 0.4, 0.42, l * 0.46],
+        [0, (WATERLINE[kind] ?? 0) + 0.05, mid]
+      ]
+    ]
+  if (spec.class === 'heavy')
+    return [
+      [
+        [w * 0.46, h * 0.41, l * 0.485],
+        [0, h * 0.53, mid]
+      ]
+    ]
+  const low = kind === 'sports' ? 0.16 : 0.27
+  const tall = kind === 'auto' || kind === 'ambulance' ? 0.46 : 0.3
+  return [
+    [
+      [w * 0.48, h * 0.21, l * 0.485],
+      [0, low + h * 0.21, mid]
+    ],
+    [
+      [w * 0.42, h * 0.24, l * tall],
+      [0, h * 0.72, mid - l * (kind === 'tempo' ? -0.24 : 0.06)]
+    ]
+  ]
+}
+
+const V = new THREE.Vector3()
+const W = new THREE.Vector3()
+const X = new THREE.Vector3()
+const Y = new THREE.Vector3()
+const Z = new THREE.Vector3()
+const M = new THREE.Matrix4()
+const Q = new THREE.Quaternion()
+const PULL = { x: 0, y: 0, z: 0 }
+
+export type Sim = Wheels | Hull | Copter
+
+/** One vehicle. Create them with Fleet.spawn. */
+export class Vehicle {
+  readonly spec: VehicleSpec
+  readonly body: RAPIER.RigidBody
+  readonly input: Input = {
+    throttle: 0,
+    steer: 0,
+    handbrake: false,
+    up: 0,
+    pitch: 0,
+    roll: 0,
+    yaw: 0,
+    boost: false
+  }
+  /** Smoothed pose for drawing and cameras. */
+  readonly position = new THREE.Vector3()
+  readonly quaternion = new THREE.Quaternion()
+  health = 1
+  burning = false
+  wrecked = false
+  engineOn = false
+  lights = false
+  siren = false
+  indicator: -1 | 0 | 1 = 0
+  braking = false
+  /** Called on hard hits with the sudden change of speed in m/s, and the collider that was hit when it's known. */
+  onCrash: ((force: number, other: number | null) => void) | null = null
+
+  /** Everything below is for the fleet's own use. */
+  readonly sim: Sim
+  readonly frame: Frame
+  readonly handles: number[] = []
+  readonly doors = new Map<number, { part: number; want: number; now: number }>()
+  readonly before = new THREE.Vector3()
+  readonly turnBefore = new THREE.Quaternion()
+  readonly now = new THREE.Vector3()
+  readonly turnNow = new THREE.Quaternion()
+  dents = 0
+  /** Smashed lamps: head left and right, tail left and right. */
+  readonly broken = [0, 0, 0, 0]
+  /** Trolley angle behind a tractor. */
+  hitch = 0
+  hitchSpin = 0
+  /** How far braking or pulling away pitches a traffic vehicle, and how far it rolls or leans. */
+  dip = 0
+  sway = 0
+  railSpin = 0
+  railSteer = 0
+  /** Set while nobody controls a vehicle that was knocked off its rail. */
+  dazed = false
+  level = -1
+  smoke = 0
+  /** Last tyre mark of each wheel. */
+  readonly trail: { x: number; y: number; z: number; dark: number }[] = []
+  private state: Mode
+  private readonly last = { x: 0, y: 0, z: 0 }
+  private moved = false
+  private fresh = true
+  private readonly target = { x: 0, y: 0, z: 0, heading: 0, speed: 0 }
+  private readonly slope = { pitch: 0, roll: 0, x: 1e9, z: 0 }
+  private calm = 0
+
+  constructor(
+    private readonly world: RAPIER.World,
+    private readonly env: Env,
+    readonly kind: VehicleKind,
+    readonly model: Model,
+    readonly slot: number,
+    readonly seed: number,
+    readonly color: number,
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    mode: Mode
+  ) {
+    const spec = SPECS[kind]
+    this.spec = spec
+    const tuning = TUNING[kind]
+    this.state = mode
+    if (spec.class === 'boat') {
+      const top = env.water(x, z)
+      if (top !== -Infinity) y = top - (WATERLINE[kind] ?? 0)
+    }
+    Object.assign(this.target, { x, y, z, heading })
+    this.lie(x, y, z, heading, 0, 1)
+    const q = this.turnNow
+    if (spec.class === 'bike' && mode === 'rest')
+      q.multiply(Q.setFromAxisAngle(Z.set(0, 0, 1), -0.14))
+    const desc = (
+      kind === 'airliner'
+        ? RAPIER.RigidBodyDesc.fixed()
+        : mode === 'rail'
+          ? RAPIER.RigidBodyDesc.kinematicPositionBased()
+          : RAPIER.RigidBodyDesc.dynamic()
+    )
+      .setTranslation(x, y, z)
+      .setRotation(q)
+      .setCanSleep(true)
+      .setCcdEnabled(mode === 'driven')
+    const { x: w, y: h, z: l } = spec.size
+    const m = spec.mass
+    const bulk = spec.class === 'bike' ? 1.5 : 1
+    const span = kind === 'plane' ? 5 : w
+    const inertia = {
+      x: ((m * (h * h + l * l)) / 12) * bulk,
+      y: ((m * (span * span + l * l)) / 12) * bulk,
+      z: ((m * (span * span + h * h)) / 12) * (spec.class === 'bike' ? 1.2 : 1.25)
+    }
+    desc.setAdditionalMassProperties(m, { x: 0, y: tuning.mass, z: 0 }, inertia, {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 1
+    })
+    this.body = world.createRigidBody(desc)
+    for (const [half, at] of shapes(kind, spec, model)) {
+      const r = Math.min(0.07, half[1] * 0.4)
+      const c = world.createCollider(
+        RAPIER.ColliderDesc.roundCuboid(half[0] - r, half[1] - r, half[2] - r, r)
+          .setTranslation(at[0], at[1], at[2])
+          .setDensity(0)
+          .setFriction(spec.class === 'bike' ? 0.6 : 0.3)
+          .setRestitution(0.12)
+          .setCollisionGroups(GROUP.vehicle),
+        this.body
+      )
+      this.handles.push(c.handle)
+    }
+    this.frame = new Frame(this.body, m, inertia)
+    if (spec.class === 'boat')
+      this.sim = new Hull(
+        env,
+        this.frame,
+        tuning,
+        spec.topSpeed,
+        WATERLINE[kind] ?? 0,
+        spec.size,
+        kind
+      )
+    else if (kind === 'heli') this.sim = new Copter(this.frame, spec.topSpeed)
+    else {
+      const Kind = spec.class === 'bike' ? Bike : kind === 'plane' ? Plane : Wheels
+      this.sim = new Kind(world, env, this.frame, tuning, spec.topSpeed, model.parts, tuning.mass)
+    }
+    spec.seats.forEach((s, i) => {
+      if (Math.abs(s.pos.x) < 0.1) return
+      const row = spec.seats.some(
+        (o, k) => k !== i && Math.sign(o.pos.x) === Math.sign(s.pos.x) && o.pos.z > s.pos.z + 0.4
+      )
+      const part = model.parts.findIndex(
+        p => p.name === `door${row ? 'R' : 'F'}${s.pos.x > 0 ? 'L' : 'R'}`
+      )
+      if (part > 0) this.doors.set(i, { part, want: 0, now: 0 })
+    })
+    this.now.set(x, y, z)
+    this.before.copy(this.now)
+    this.position.copy(this.now)
+    this.turnBefore.copy(this.turnNow)
+    this.quaternion.copy(this.turnNow)
+    this.quaternionStep.copy(this.turnNow)
+    if (mode === 'rest' && spec.class !== 'boat' && kind !== 'airliner') this.body.sleep()
+    this.engineOn = mode !== 'rest'
+  }
+
+  get mode() {
+    return this.state
+  }
+
+  set mode(m: Mode) {
+    this.dazed = false
+    if (m === this.state || this.kind === 'airliner') return
+    const was = this.state
+    this.state = m
+    if (m === 'rail') {
+      const { x, y, z } = this.position
+      Object.assign(this.target, { x, y, z, heading: this.heading, speed: 0 })
+      this.now.copy(this.position)
+      this.quaternionStep.copy(this.quaternion)
+      this.turnNow.copy(this.quaternion)
+      this.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
+    } else if (was === 'rail') this.release()
+    this.body.enableCcd(m === 'driven')
+    if (m === 'driven') {
+      this.engineOn = !this.wrecked
+      if (this.sim instanceof Bike && this.sim.fallen) this.pickUp()
+      this.body.wakeUp()
+    }
+    this.fresh = true
+  }
+
+  /** Turns rail traffic into a free body that keeps its speed. */
+  private release() {
+    const { target: t, body } = this
+    body.setBodyType(RAPIER.RigidBodyType.Dynamic, true)
+    PULL.x = Math.sin(t.heading) * t.speed
+    PULL.y = 0
+    PULL.z = Math.cos(t.heading) * t.speed
+    body.setLinvel(PULL, true)
+    PULL.x = PULL.y = PULL.z = 0
+    body.setAngvel(PULL, true)
+    this.fresh = true
+  }
+
+  /** Knocks traffic off its rail just before a hard hit, so both vehicles share the blow. */
+  knock() {
+    if (this.state !== 'rail') return
+    this.mode = 'driven'
+    this.dazed = true
+  }
+
+  private pickUp() {
+    const f = this.frame
+    f.read()
+    const a = Math.atan2(f.f.x, f.f.z) / 2
+    PULL.x = f.p.x
+    PULL.y = f.p.y + 0.1
+    PULL.z = f.p.z
+    this.body.setTranslation(PULL, true)
+    this.body.setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }, true)
+    ;(this.sim as Bike).fallen = false
+  }
+
+  /** Works out pitch and roll from the ground under the wheels. Bridges sit above the terrain, so there it follows its own climb. */
+  private lie(x: number, y: number, z: number, heading: number, climb: number, ease: number) {
+    const { slope: s, spec, env } = this
+    const [fx, fz] = [Math.sin(heading), Math.cos(heading)]
+    if ((x - s.x) ** 2 + (z - s.z) ** 2 > 0.6 || ease === 1) {
+      s.x = x
+      s.z = z
+      if (spec.class === 'boat' || spec.class === 'air') s.pitch = s.roll = 0
+      else if (Math.abs(env.ground(x, z) - y) < 1) {
+        const a = spec.size.z * 0.32
+        const b = Math.max(0.3, spec.size.x * 0.4)
+        s.pitch = Math.atan2(
+          env.ground(x + fx * a, z + fz * a) - env.ground(x - fx * a, z - fz * a),
+          a * 2
+        )
+        s.roll =
+          spec.class === 'bike'
+            ? 0
+            : Math.atan2(
+                env.ground(x + fz * b, z - fx * b) - env.ground(x - fz * b, z + fx * b),
+                b * 2
+              )
+        s.pitch = THREE.MathUtils.clamp(s.pitch, -0.42, 0.42)
+        s.roll = THREE.MathUtils.clamp(s.roll, -0.25, 0.25)
+      } else {
+        s.pitch = climb
+        s.roll = 0
+      }
+    }
+    Z.set(fx * Math.cos(s.pitch), Math.sin(s.pitch), fz * Math.cos(s.pitch))
+    X.set(fz * Math.cos(s.roll), Math.sin(s.roll), -fx * Math.cos(s.roll))
+    Y.crossVectors(Z, X).normalize()
+    X.crossVectors(Y, Z)
+    Q.setFromRotationMatrix(M.makeBasis(X, Y, Z))
+    if (ease === 1) this.turnNow.copy(Q)
+    else this.turnNow.slerp(Q, ease)
+  }
+
+  /** Target pose for traffic at the next step. The vehicle works out its own pitch and roll. */
+  moveTo(x: number, y: number, z: number, heading: number, speed: number) {
+    const t = this.target
+    const h = 1 / 60
+    const turn = Math.atan2(Math.sin(heading - t.heading), Math.cos(heading - t.heading))
+    const pull = (speed - t.speed) / h
+    this.dip += (THREE.MathUtils.clamp(pull * 0.006, -0.035, 0.03) - this.dip) * 0.08
+    const rate = Math.abs(speed) > 0.5 ? turn / h : 0
+    const side = THREE.MathUtils.clamp((rate * speed) / 9.81, -0.7, 0.7)
+    this.sway += ((this.spec.class === 'bike' ? Math.atan(side) : -side * 0.07) - this.sway) * 0.12
+    const base = 'base' in this.sim ? this.sim.base : 2.5
+    const steer = Math.abs(speed) > 0.8 ? Math.atan((rate * base) / speed) : this.railSteer
+    this.railSteer += (THREE.MathUtils.clamp(steer, -0.6, 0.6) - this.railSteer) * 0.15
+    const way = Math.hypot(x - t.x, z - t.z)
+    this.lie(x, y, z, heading, way > 0.01 ? Math.atan2(y - t.y, way) : this.slope.pitch, 0.14)
+    t.x = x
+    t.y = y
+    t.z = z
+    t.heading = heading
+    t.speed = speed
+    this.moved = true
+  }
+
+  /** Before each physics step. */
+  step(h: number) {
+    const { body, frame: f, sim } = this
+    if (this.kind === 'airliner') return
+    if (this.state === 'rail') {
+      this.before.copy(this.now)
+      this.turnBefore.copy(this.quaternionStep)
+      this.quaternionStep.copy(this.turnNow)
+      this.railSpin += this.target.speed * h
+      if (this.moved) {
+        this.now.set(this.target.x, this.target.y, this.target.z)
+        body.setNextKinematicTranslation(this.now)
+        body.setNextKinematicRotation(this.turnNow)
+        this.moved = false
+      }
+      return
+    }
+    f.read()
+    this.before.set(f.p.x, f.p.y, f.p.z)
+    this.turnBefore.set(f.q.x, f.q.y, f.q.z, f.q.w)
+    const parked = this.state === 'rest' || this.dazed || this.wrecked
+    if (body.isSleeping()) {
+      const { input: i } = this
+      if (
+        parked ||
+        !(i.throttle || i.steer || i.up || (sim instanceof Plane && sim.lever > 0.03))
+      ) {
+        this.fresh = true
+        return
+      }
+      body.wakeUp()
+    }
+    this.crash()
+    f.push.x = f.push.y = f.push.z = 0
+    const boost = this.input.boost && !parked ? 1 : 0
+    if (sim instanceof Copter) sim.step(h, this.input, parked, boost, this.touching(h))
+    else sim.step(h, this.input, parked, boost)
+    if (!(sim instanceof Copter)) this.braking = sim.braking
+    // Remember where our own forces and gravity should leave the velocity. Anything else is a crash.
+    this.last.x = f.v.x + f.push.x / f.mass
+    this.last.y = f.v.y + f.push.y / f.mass - (body.isSleeping() ? 0 : 9.81 * h)
+    this.last.z = f.v.z + f.push.z / f.mass
+    this.fresh = false
+    if (this.kind === 'tractor') this.tow(h)
+    if ((sim instanceof Hull && !sim.afloat) || sim instanceof Copter) this.rest(h, parked)
+    else if (sim instanceof Hull && parked && f.v.x ** 2 + f.v.z ** 2 < 1e-3) this.calm += h
+  }
+  private readonly quaternionStep = this.turnNow.clone()
+
+  /** Puts things without wheels to sleep once they lie still. */
+  private rest(h: number, parked: boolean) {
+    const { v, w } = this.frame
+    const spun = this.sim instanceof Copter && this.sim.spool > 0.01
+    const still =
+      parked && !spun && Math.hypot(v.x, v.y, v.z) < 0.08 && Math.hypot(w.x, w.y, w.z) < 0.08
+    this.calm = still ? this.calm + h : 0
+    if (this.calm > 0.6) this.body.sleep()
+  }
+
+  /** True when the skids rest on something. */
+  private touching(_h: number) {
+    let hit = false
+    const c = this.world.getCollider(this.handles[2])
+    this.world.contactPairsWith(c, () => {
+      hit = true
+    })
+    return hit
+  }
+
+  private crash() {
+    if (this.fresh) return
+    const { v } = this.frame
+    const [dx, dy, dz] = [v.x - this.last.x, v.y - this.last.y, v.z - this.last.z]
+    const hit = Math.hypot(dx, dy, dz)
+    if (hit < 1.4) return
+    let other: number | null = null
+    for (const h of this.handles)
+      this.world.contactPairsWith(this.world.getCollider(h), c => {
+        other ??= c.handle
+      })
+    // The blow came from the side the vehicle was thrown away from.
+    const { l, u, f } = this.frame
+    V.set(
+      -(dx * l.x + dy * l.y + dz * l.z),
+      -(dx * u.x + dy * u.y + dz * u.z),
+      -(dx * f.x + dy * f.y + dz * f.z)
+    ).divideScalar(hit)
+    const { size } = this.spec
+    const k = Math.min(
+      (size.x * 0.46) / Math.max(0.01, Math.abs(V.x)),
+      (size.z * 0.48) / Math.max(0.01, Math.abs(V.z)),
+      (size.y * 0.5) / Math.max(0.01, Math.abs(V.y))
+    )
+    V.multiplyScalar(k)
+    V.y += size.y * 0.42
+    V.z += (this.model.box[5] + this.model.box[2]) / 2
+    if (hit > 2.6 && Math.abs(dy) < hit * 0.93) {
+      this.dent(V, Math.min(0.32, 0.03 + (hit - 2.6) * 0.017))
+      const tough = this.spec.class === 'heavy' ? 60 : this.spec.class === 'bike' ? 34 : 38
+      this.hurt(((hit - 2.6) / tough) ** 1.15)
+    }
+    if (this.sim instanceof Bike && hit > 5.2) this.sim.fallen = true
+    this.crashAt.set(0, 0, 0).copy(V).applyQuaternion(this.turnBefore).add(this.before)
+    this.crashed = hit
+    this.onCrash?.(hit, other)
+  }
+  /** Set for one frame after a hit, for sparks and sound. */
+  crashed = 0
+  readonly crashAt = new THREE.Vector3()
+
+  /** Pushes metal in at a point in body space. */
+  dent(at: THREE.Vector3, depth: number) {
+    this.onDent?.(this.dents++, at, depth)
+    const [front, back] = [this.model.box[5], this.model.box[2]]
+    const end = at.z > front - 0.7 ? 0 : at.z < back + 0.7 ? 2 : -1
+    if (end >= 0 && depth > 0.05) {
+      if (at.x > -0.35) this.broken[end] = 1
+      if (at.x < 0.35) this.broken[end + 1] = 1
+    }
+  }
+  onDent: ((n: number, at: THREE.Vector3, depth: number) => void) | null = null
+
+  /** Hurts the vehicle. amount is a share of full health. at is where, in the world. */
+  damage(amount: number, at?: THREE.Vector3) {
+    if (at) {
+      W.copy(at).sub(this.position).applyQuaternion(Q.copy(this.quaternion).invert())
+      this.dent(W, Math.min(0.2, amount * 0.5))
+    }
+    this.hurt(amount)
+  }
+
+  private hurt(amount: number) {
+    if (this.wrecked || !(amount > 0)) return
+    this.health = Math.max(0, this.health - amount)
+    if (this.health < 0.22) this.burning = true
+  }
+
+  /** The trolley follows the hook like any trailer: it swings to line up with the way it's pulled. */
+  private tow(h: number) {
+    const { frame: f } = this
+    const speed = f.speed
+    const pull = (speed * Math.sin(this.hitch)) / 2.6
+    this.hitch = THREE.MathUtils.clamp(
+      this.hitch - (f.about(f.u) + (speed > 0 ? pull : pull * 0.35)) * h,
+      -1.25,
+      1.25
+    )
+    this.hitchSpin += (speed / 0.44) * h
+    const c = this.world.getCollider(this.handles[2])
+    const a = this.hitch
+    PULL.x = Math.sin(a) * -2.22
+    PULL.y = 1.14
+    PULL.z = -1.78 + Math.cos(a) * -2.22
+    c.setTranslationWrtParent(PULL)
+    c.setRotationWrtParent({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) })
+  }
+
+  /** Signed speed along the nose in m/s. */
+  get speed() {
+    if (this.state === 'rail') return this.target.speed
+    this.body.linvel(PULL)
+    V.set(0, 0, 1).applyQuaternion(this.quaternion)
+    return V.x * PULL.x + V.y * PULL.y + V.z * PULL.z
+  }
+
+  /** Compass angle: the nose points to (sin, 0, cos). */
+  get heading() {
+    V.set(0, 0, 1).applyQuaternion(this.quaternion)
+    return Math.atan2(V.x, V.z)
+  }
+
+  set heading(a: number) {
+    Q.setFromAxisAngle(Y.set(0, 1, 0), a - this.heading).multiply(this.quaternion)
+    this.body.setRotation(Q, true)
+    this.quaternion.copy(Q)
+    this.turnBefore.copy(Q)
+    this.turnNow.copy(Q)
+    this.target.heading = a
+    this.fresh = true
+  }
+
+  /** Engine speed from 0 to 1. */
+  get rpm() {
+    if (!this.engineOn) return 0
+    return this.state === 'rail'
+      ? 0.16 + 0.5 * Math.min(1, Math.abs(this.target.speed) / (this.spec.topSpeed * 0.6))
+      : this.sim.rpm
+  }
+
+  get gear() {
+    return this.state === 'rail' ? 'D' : this.sim.gear
+  }
+
+  /** Tyre slip from 0 to 1. */
+  get slip() {
+    return this.state === 'rail' ? 0 : this.sim.slip
+  }
+
+  openDoor(seat: number, open: boolean) {
+    const d = this.doors.get(seat)
+    if (d) d.want = open ? 1 : 0
+  }
+
+  /** World transform of a seat's cushion. */
+  seatMatrix(i: number, out: THREE.Matrix4) {
+    const seat = this.spec.seats[i] ?? this.spec.seats[0]
+    V.copy(seat.pos).applyQuaternion(this.quaternion).add(this.position)
+    return out.compose(V, this.quaternion, ONE)
+  }
+
+  /** Blends the last two physics poses for drawing. */
+  smooth(alpha: number) {
+    if (this.kind === 'airliner') return
+    if (this.state === 'rail') {
+      this.position.lerpVectors(this.before, this.now, alpha)
+      this.quaternion.slerpQuaternions(this.turnBefore, this.quaternionStep, alpha)
+      if (this.dip || this.sway) {
+        this.quaternion
+          .multiply(Q.setFromAxisAngle(X.set(1, 0, 0), -this.dip))
+          .multiply(Q.setFromAxisAngle(Z.set(0, 0, 1), -this.sway))
+      }
+      return
+    }
+    const { body, now, turnNow } = this
+    body.translation(now)
+    body.rotation(turnNow)
+    if (body.isSleeping()) {
+      this.position.copy(now)
+      this.quaternion.copy(turnNow)
+      return
+    }
+    this.position.lerpVectors(this.before, now, alpha)
+    this.quaternion.slerpQuaternions(this.turnBefore, turnNow, alpha)
+  }
+
+  /** Moves the vehicle at once, for example after a respawn. */
+  place(x: number, y: number, z: number, heading: number) {
+    this.lie(x, y, z, heading, 0, 1)
+    this.now.set(x, y, z)
+    this.before.copy(this.now)
+    this.position.copy(this.now)
+    this.turnBefore.copy(this.turnNow)
+    this.quaternionStep.copy(this.turnNow)
+    this.quaternion.copy(this.turnNow)
+    this.body.setTranslation(this.now, true)
+    this.body.setRotation(this.turnNow, true)
+    PULL.x = PULL.y = PULL.z = 0
+    this.body.setLinvel(PULL, true)
+    this.body.setAngvel(PULL, true)
+    Object.assign(this.target, { x, y, z, heading, speed: 0 })
+    this.fresh = true
+  }
+}
+
+const ONE = new THREE.Vector3(1, 1, 1)

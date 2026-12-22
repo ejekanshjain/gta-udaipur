@@ -1,0 +1,236 @@
+{
+  "bullet": {
+    "title": "Yamaha Sports650 XS1 1970",
+    "author": "freeReef",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/a72bb4dc5bd2484d88b3a7fdaeaaa8c8",
+    "uid": "a72bb4dc5bd2484d88b3a7fdaeaaa8c8",
+    "path": "glbs/000-134/a72bb4dc5bd2484d88b3a7fdaeaaa8c8.glb",
+    "sha256": "e2c643d407d7e45d12dcefa5e58d07ec577ef882dd5dac9eaafe94aec436699e"
+  },
+  "commuter": {
+    "title": "125cc Naked Motorcycle",
+    "author": "drydoctoregg",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/c8c2a4c00c464c99969b1fc7503b14d2",
+    "uid": "c8c2a4c00c464c99969b1fc7503b14d2",
+    "path": "glbs/000-064/c8c2a4c00c464c99969b1fc7503b14d2.glb",
+    "sha256": "10d7aea1911eddbd5f231138fb379503fcfbaf85bcc558a61553f3445eda071f"
+  },
+  "scooter": {
+    "title": "scooter",
+    "author": "hadiamirudin",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/c1cd90e4a11c43b0bcab34a6fac6c9c7",
+    "uid": "c1cd90e4a11c43b0bcab34a6fac6c9c7",
+    "path": "glbs/000-051/c1cd90e4a11c43b0bcab34a6fac6c9c7.glb",
+    "sha256": "72deaddf1ed27b6fa153596417969ed3cf28251ba14681a058c1abdcace0c0f7"
+  },
+  "oldScooter": {
+    "title": "Vespa 200 Rally",
+    "author": "fakevalerie",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/e3bfc0046bcf4ecea6e1b291311b8280",
+    "uid": "e3bfc0046bcf4ecea6e1b291311b8280",
+    "path": "glbs/000-067/e3bfc0046bcf4ecea6e1b291311b8280.glb",
+    "sha256": "22569a096736f2893cf4a0d61b174c38d3e08ed80dac6dc85463bbf2decec932"
+  },
+  "auto": {
+    "title": "Tuk Tuk",
+    "author": "hariharan.htmfx",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/22f4f16b3d30497b827b74c5a2931099",
+    "uid": "22f4f16b3d30497b827b74c5a2931099",
+    "path": "glbs/000-011/22f4f16b3d30497b827b74c5a2931099.glb",
+    "sha256": "72d984b8ecd24133a6ecef5cf5ad2b857b4198e9aff4e6ce30d3144d8d25fda2"
+  },
+  "alto": {
+    "title": "Tata Nano",
+    "author": "BumpkinCZ",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6",
+    "uid": "b40695a12723449dbdc5976700c8f1b6",
+    "path": "glbs/000-045/b40695a12723449dbdc5976700c8f1b6.glb",
+    "sha256": "284168d5cd448d8bc4cd11cc8cc83b8d0265a7e3212a90c3808ec14933783255"
+  },
+  "hatch": {
+    "title": "Modern Hatchback - Low Poly model",
+    "author": "DanielZhabotinsky",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd",
+    "uid": "055ff8a21b8d4d279debca089e2fafcd",
+    "path": "glbs/000-125/055ff8a21b8d4d279debca089e2fafcd.glb",
+    "sha256": "ee239312a0f7f51f6a78c5fa09f60188347e85bcafc2f1f3177a8422467ba48f"
+  },
+  "sedan": {
+    "title": "Suzuki Esteem 1998",
+    "author": "temp0.crazy",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/d0ef65285179484191b75602d67804a1",
+    "uid": "d0ef65285179484191b75602d67804a1",
+    "path": "glbs/000-078/d0ef65285179484191b75602d67804a1.glb",
+    "sha256": "2c877c8d0d237cfff33e7f99c48e05ace9dec88c1b1c64585c1de49e72959168"
+  },
+  "taxi": {
+    "title": "Renault Logan 2004",
+    "author": "goooddenis",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/e4f9463f6e004b90bb977d12f6375b9c",
+    "uid": "e4f9463f6e004b90bb977d12f6375b9c",
+    "path": "glbs/000-128/e4f9463f6e004b90bb977d12f6375b9c.glb",
+    "sha256": "370dae417d84388fa4af68d9b24e704146149d5d6bb18f92ca823a4647a0384e"
+  },
+  "ambassador": {
+    "title": "Ambassador",
+    "author": "Rex172004",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/eafc990d622c4496af314b1f92105389",
+    "uid": "eafc990d622c4496af314b1f92105389",
+    "path": "glbs/000-088/eafc990d622c4496af314b1f92105389.glb",
+    "sha256": "8148f46c33211bb3b053285cc8f9bec41ab98190c2203ec90f63caeae6de1bcd"
+  },
+  "bolero": {
+    "title": "Range Rover Classic 1991 (low poly)",
+    "author": "IvOfficial",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/2c87d94df1324140898607df63eda695",
+    "uid": "2c87d94df1324140898607df63eda695",
+    "path": "glbs/000-148/2c87d94df1324140898607df63eda695.glb",
+    "sha256": "aac0aaca514aa9b1ec41ccaa0712c49e232acbf3fdda206b1b6fe23735566485"
+  },
+  "thar": {
+    "title": "Jeep Wrangler (free)",
+    "author": "3DFU_XXX",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/4528c95e2c0c425585fc3a3f49f6bad9",
+    "uid": "4528c95e2c0c425585fc3a3f49f6bad9",
+    "path": "glbs/000-122/4528c95e2c0c425585fc3a3f49f6bad9.glb",
+    "sha256": "58468496df8e1af2971b36897abd33b4a90e4fe354f9b8f318551ee13400a011"
+  },
+  "fortuner": {
+    "title": "2015 Audi Q7",
+    "author": "razor24",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/65917c52e0b24f1289126128600ed7aa",
+    "uid": "65917c52e0b24f1289126128600ed7aa",
+    "path": "glbs/000-099/65917c52e0b24f1289126128600ed7aa.glb",
+    "sha256": "8f40bd0d2fc6028c8e20dc7ad23cb39084ecf97ac2d730262b95cd9518e87ec9"
+  },
+  "sports": {
+    "title": "Fictional supercar - V12 Goblin",
+    "author": "ollitei",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/0a20e49ad5774d778567cb5c3f345786",
+    "uid": "0a20e49ad5774d778567cb5c3f345786",
+    "path": "glbs/000-112/0a20e49ad5774d778567cb5c3f345786.glb",
+    "sha256": "9e9c3e082c502bffc45b9313e9cfc1998a6a50339fda5763d9d04f6aedf129eb"
+  },
+  "bus": {
+    "title": "Generic Town Bus",
+    "author": "own.guest",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd",
+    "uid": "14fe03d792914d51b6c6250b393c44fd",
+    "path": "glbs/000-154/14fe03d792914d51b6c6250b393c44fd.glb",
+    "sha256": "a8750122cb211145706490e8fbd26ce821d6e8a4074f943974997b2331a02ab9"
+  },
+  "minibus": {
+    "title": "Bus PAZ",
+    "author": "slavashatrovoy",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/e36f7c642f344eaa849db4c0312ef7e2",
+    "uid": "e36f7c642f344eaa849db4c0312ef7e2",
+    "path": "glbs/000-043/e36f7c642f344eaa849db4c0312ef7e2.glb",
+    "sha256": "bd86754e1a101c42305d46f6958b459e8cdb15259198e4f23d61c6c298d7aa94"
+  },
+  "truck": {
+    "title": "TATA 2515",
+    "author": "danieljorge435",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/be4e08a68a0441f8a41619c3abd73a3a",
+    "uid": "be4e08a68a0441f8a41619c3abd73a3a",
+    "path": "glbs/000-007/be4e08a68a0441f8a41619c3abd73a3a.glb",
+    "sha256": "51493df41a9d507345fff20c6c3fbfb2c6f84bdeb2959a97584d75a543d4978c"
+  },
+  "tractor": {
+    "title": "Tractor_231220",
+    "author": "3DError404",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/f000c34e5d2a4d2399ccf1ebb83f956c",
+    "uid": "f000c34e5d2a4d2399ccf1ebb83f956c",
+    "path": "glbs/000-013/f000c34e5d2a4d2399ccf1ebb83f956c.glb",
+    "sha256": "839e2f7af5540c724deba7f39d50ff70f8bf7e111b81f327b636bc8b2a1193e3"
+  },
+  "tempo": {
+    "title": "Mini-Truck",
+    "author": "roy.gearloft.in",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/71e499219de548a7a1be74c237b6a2fb",
+    "uid": "71e499219de548a7a1be74c237b6a2fb",
+    "path": "glbs/000-159/71e499219de548a7a1be74c237b6a2fb.glb",
+    "sha256": "ee88fd80568cfc59085a79f22b80dfe3153f4fd97124fe179ff6ac55880e1e4f"
+  },
+  "ambulance": {
+    "title": "Suzuki Carry Minivan",
+    "author": "ProPolyModels",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/5c0007c0c6ed4d298b8c80646efa09d2",
+    "uid": "5c0007c0c6ed4d298b8c80646efa09d2",
+    "path": "glbs/000-032/5c0007c0c6ed4d298b8c80646efa09d2.glb",
+    "sha256": "d16b32f3e47dc8716217c46dee08b6afc8b38bb430d06f260b28344375d1b6ec"
+  },
+  "speedBoat": {
+    "title": "2008 212X Yamaha Wakeboard Boat",
+    "author": "boatusfoundation",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/df598113531f4c74ac48c6e0a530b6c0",
+    "uid": "df598113531f4c74ac48c6e0a530b6c0",
+    "path": "glbs/000-124/df598113531f4c74ac48c6e0a530b6c0.glb",
+    "sha256": "0f09513aee92857f817304ecdefa01219ad2cfa1908700b9ca050cce207516ad"
+  },
+  "policeBoat": {
+    "title": "Tow Boat",
+    "author": "boatusfoundation",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/86939cf48b914951aa3c6ed2bc8bb446",
+    "uid": "86939cf48b914951aa3c6ed2bc8bb446",
+    "path": "glbs/000-078/86939cf48b914951aa3c6ed2bc8bb446.glb",
+    "sha256": "1d3c24dd43554ed037b0493dd0bce237f40d1dd7f3e63b0a9593a5424de4aff5"
+  },
+  "plane": {
+    "title": "Piper Pa 28 \"Cadet\"",
+    "author": "helijah",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/ba310f1e1ba349c7a54ab9db92e48970",
+    "uid": "ba310f1e1ba349c7a54ab9db92e48970",
+    "path": "glbs/000-045/ba310f1e1ba349c7a54ab9db92e48970.glb",
+    "sha256": "2fb256a05ce90a122e134b9aa6ca3a1ef9daab08bfbb15f7925d13ceeeeff9f0"
+  },
+  "heli": {
+    "title": "Helicopter",
+    "author": "surveytown",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/5052016c9a3b4f3c82c206974aba3fbf",
+    "uid": "5052016c9a3b4f3c82c206974aba3fbf",
+    "path": "glbs/000-089/5052016c9a3b4f3c82c206974aba3fbf.glb",
+    "sha256": "5337890f0dfa83a7d3362becc012c8144dc18ce8f5ae14b94a80b2ea5128b7bd"
+  },
+  "airliner": {
+    "title": "A320-200 with cockpit (ver VIII)",
+    "author": "TonyWony",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/8006237df31a4b1c8fd5f692194328e9",
+    "uid": "8006237df31a4b1c8fd5f692194328e9",
+    "path": "glbs/000-102/8006237df31a4b1c8fd5f692194328e9.glb",
+    "sha256": "9bd3c7c91dbc551f5cfc1652dbad4d2d9d5b546b8968e0fc91b47dbeadffaae1"
+  },
+  "loco": {
+    "title": "Train",
+    "author": "MakerGamesStudios",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/e3307e04504f4e90a39c326212f5eeba",
+    "uid": "e3307e04504f4e90a39c326212f5eeba",
+    "path": "glbs/000-070/e3307e04504f4e90a39c326212f5eeba.glb",
+    "sha256": "69e0c2dbee295efc18881edda83db9dba9eb12e12855e6d2a6b6b714ad122297"
+  }
+}
