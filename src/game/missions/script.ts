@@ -333,7 +333,9 @@ export class Script {
     const dz = b.z - a.z
     const l = Math.hypot(dx, dz) || 1
     const look = new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.5, (a.z + b.z) / 2)
-    for (const far of [4.4, -4.4, 3.2, -3.2]) {
+    // Stand far enough back to fit both, however far apart they are.
+    const back = Math.max(4.4, l * 1.5 + 1)
+    for (const far of [back, -back, back * 0.75, back * -0.75]) {
       // Stand a little off the square, so neither face is a flat profile.
       const eye = new THREE.Vector3(
         look.x - (dz / l) * far + (dx / l) * 0.9,
