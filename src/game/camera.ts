@@ -138,27 +138,29 @@ export class GameCamera {
     const oy = this.at.y + up
     const oz = this.at.z + RIGHT.z * side
 
-    // Pull in front of walls. The camera returns more slowly than it closes in, which avoids popping.
-    this.ray.origin.x = ox
-    this.ray.origin.y = oy
-    this.ray.origin.z = oz
+    // Pull in front of walls. Two rays side by side must both hit, so lamp posts and wires never make the view jump.
     this.ray.dir.x = -fx
     this.ray.dir.y = -fy
     this.ray.dir.z = -fz
-    const hit = this.physics.world.castRay(
-      this.ray,
-      far + 0.35,
-      true,
-      undefined,
-      GROUP.rayShot,
-      undefined,
-      ignore ?? undefined
-    )
-    const room = hit ? Math.max(0.35, hit.timeOfImpact - 0.3) : far
-    this.reach =
-      room < this.reach
-        ? room
-        : this.reach + (Math.min(room, far) - this.reach) * Math.min(1, dt * 5)
+    let room = 0
+    for (const k of [-0.3, 0.3]) {
+      this.ray.origin.x = ox + RIGHT.x * k
+      this.ray.origin.y = oy
+      this.ray.origin.z = oz + RIGHT.z * k
+      const hit = this.physics.world.castRay(
+        this.ray,
+        far + 0.35,
+        true,
+        undefined,
+        GROUP.rayWorld,
+        undefined,
+        ignore ?? undefined
+      )
+      room = Math.max(room, hit ? Math.max(0.35, hit.timeOfImpact - 0.3) : far)
+    }
+    // It closes in fast and eases back out.
+    this.reach +=
+      (Math.min(room, far) - this.reach) * Math.min(1, dt * (room < this.reach ? 24 : 4))
     EYE.set(ox - fx * this.reach, oy - fy * this.reach, oz - fz * this.reach)
 
     this.shake *= Math.exp(-dt * 7)

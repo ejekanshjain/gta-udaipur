@@ -145,7 +145,11 @@ export class Player {
       t.speed = v.speed
       return t
     }
-    const p = this.state === 'down' || this.state === 'dead' ? this.person.position : this.pos
+    // Follow the drawn position. The physics one moves in 60 Hz steps, which makes the hero judder.
+    const p =
+      this.state === 'down' || this.state === 'dead'
+        ? this.person.position
+        : this.person.root.position
     t.x = p.x
     t.y = p.y
     t.z = p.z

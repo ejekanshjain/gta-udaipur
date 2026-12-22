@@ -118,6 +118,10 @@ export class Water {
   private readonly camera = new THREE.PerspectiveCamera()
   private readonly lakes: { mesh: THREE.Mesh; level: number; box: THREE.Box3 }[] = []
   private readonly on = { value: 0 }
+  /** Asks the graphics card whether any water pixel was drawn. */
+  private query: WebGLQuery | null = null
+  private asking = false
+  private seen = true
   mirror = true
 
   constructor(lakes: Lake[]) {
@@ -164,9 +168,44 @@ export class Water {
         mesh.position.set(o[0], l.level, o[1])
         mesh.updateMatrixWorld()
         mesh.layers.set(1)
+        // Draw after the city, so hidden water costs nothing and counts as unseen.
+        mesh.renderOrder = 2
+        mesh.onBeforeRender = r => this.ask(r, mesh)
+        mesh.onAfterRender = r => this.asked(r, mesh)
         this.group.add(mesh)
         this.lakes.push({ mesh, level: l.level, box: new THREE.Box3().setFromObject(mesh) })
       }
+  }
+
+  private nearest: THREE.Mesh | null = null
+
+  private ask(r: THREE.WebGLRenderer, mesh: THREE.Mesh) {
+    if (mesh !== this.nearest || this.asking) return
+    const gl = r.getContext() as WebGL2RenderingContext
+    this.query ??= gl.createQuery()
+    if (this.query) gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, this.query)
+  }
+
+  private asked(r: THREE.WebGLRenderer, mesh: THREE.Mesh) {
+    if (mesh !== this.nearest || this.asking || !this.query) return
+    const gl = r.getContext() as WebGL2RenderingContext
+    gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
+    this.asking = true
+    this.drawn = true
+  }
+  private drawn = false
+
+  /** Reads the answer once it is ready. Water outside the view was never drawn, so it counts as unseen. */
+  private visible(r: THREE.WebGLRenderer) {
+    if (this.asking && this.query) {
+      const gl = r.getContext() as WebGL2RenderingContext
+      if (gl.getQueryParameter(this.query, gl.QUERY_RESULT_AVAILABLE)) {
+        this.seen = !!gl.getQueryParameter(this.query, gl.QUERY_RESULT)
+        this.asking = false
+      }
+    } else if (!this.drawn) this.seen = false
+    this.drawn = false
+    return this.seen
   }
 
   /** Renders the mirrored skyline when a lake is close enough to matter. */
@@ -183,10 +222,11 @@ export class Water {
       if (d < best) {
         best = d
         level = l.level
+        this.nearest = l.mesh
       }
     }
     this.on.value = this.mirror && best < 900 && cam.position.y > level ? 1 : 0
-    if (!this.on.value) return
+    if (!this.on.value || !this.visible(renderer)) return
     const c = this.camera
     c.copy(cam, false)
     // three.js sets this flag lazily, which would overwrite the skewed plane below.

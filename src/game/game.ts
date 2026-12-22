@@ -99,7 +99,7 @@ export class Game {
   private overAt = 0
   private frames = 0
   private fpsAt = 0
-  private adapt = 1
+  private smooth = 0
   readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   private readonly ball = new RAPIER.Ball(0.26)
 
@@ -229,6 +229,8 @@ export class Game {
     }
     this.loading = false
     this.streamer.rush = false
+    // Build every shader now. Compiling one mid-game freezes the picture for an instant.
+    this.view.renderer.compile(this.view.scene, this.view.camera)
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
     this.traffic.populate()
     this.crowd.populate()
@@ -669,7 +671,7 @@ export class Game {
     setVibration(s.vibration)
     this.sound.volume({ master: s.master, music: s.music, effects: s.effects })
     if (q) {
-      this.adapt = 1
+      this.view.adapt = 1
       this.view.setQuality(s.quality)
     }
     this.traffic.target = s.quality === 'low' ? 18 : s.quality === 'medium' ? 28 : 38
@@ -1006,13 +1008,16 @@ export class Game {
     if (this.settings.showFps || store.state.fps)
       store.set({ fps: this.settings.showFps ? Math.round(fps) : 0 })
     if (this.loading || document.hidden || store.state.screen !== 'play') return
-    const old = this.adapt
-    if (fps < 34) this.adapt = Math.max(0.6, this.adapt - 0.07)
-    else if (fps > 54) this.adapt = Math.min(1, this.adapt + 0.03)
-    if (Math.abs(old - this.adapt) > 0.001) {
-      this.view.output.scale = this.view.preset.scale * this.adapt
-      this.view.resize()
-    }
+    // Changing resolution costs a frame, so step down at once and only step up after a long smooth spell.
+    const { view } = this
+    this.smooth = fps > 56 ? this.smooth + 1 : 0
+    if (fps < 42 && view.adapt > 0.6)
+      view.adapt = Math.max(0.6, view.adapt - (fps < 30 ? 0.2 : 0.1))
+    else if (this.smooth > 10 && view.adapt < 1) {
+      view.adapt = Math.min(1, view.adapt + 0.1)
+      this.smooth = 0
+    } else return
+    view.resize()
   }
 }
 

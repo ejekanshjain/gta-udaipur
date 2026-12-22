@@ -71,6 +71,9 @@ export const PRESETS: Record<Quality, Preset> = {
   }
 }
 
+/** Most pixels the city is drawn at before it is scaled up, so big monitors stay smooth. */
+const PIXELS: Record<Quality, number> = { low: 6e5, medium: 1.05e6, high: 1.9e6 }
+
 /** The rendered world: renderer, city, sky, water, and trees. Game code moves the camera and adds actors. */
 export class View {
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 40000)
@@ -80,6 +83,9 @@ export class View {
   readonly focus = new THREE.Vector3()
   readonly clutter: Clutter
   readonly rain = new Rain()
+  /** Share of the preset resolution in use, lowered when frames run long. */
+  adapt = 1
+  private quality: Quality = 'medium'
   /** Lightning brightness, 0 to 1. */
   flash = 0
   private readonly lampCanvas = document.createElement('canvas')
@@ -172,13 +178,12 @@ export class View {
       quality
     )
   }
-
   setQuality(q: Quality) {
+    this.quality = q
     const p = PRESETS[q]
     this.preset = p
     this.output.bloom = p.bloom
     this.output.occlusion = q !== 'low'
-    this.output.scale = p.scale
     this.water.mirror = p.mirror
     this.streamer.options = { near: p.near, mid: p.mid, far: p.far }
     this.trees.farRange = p.trees
@@ -195,6 +200,8 @@ export class View {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(w, h, false)
+    const most = Math.sqrt(PIXELS[this.quality] / (w * h * dpr * dpr))
+    this.output.scale = Math.min(this.preset.scale, most) * this.adapt
     this.output.resize(w * dpr, h * dpr, this.preset.samples)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
