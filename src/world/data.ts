@@ -1,0 +1,426 @@
+/** Loads and indexes the packed world map built by tools/build_map.py. Runs on the main thread and in the mesh worker. */
+
+/** Road classes, widest first. Traffic uses 0 to 5. */
+export const ROAD = {
+  trunk: 0,
+  primary: 1,
+  secondary: 2,
+  tertiary: 3,
+  street: 4,
+  service: 5,
+  foot: 6,
+  track: 7,
+  rail: 8
+} as const
+
+export const BUILDING = {
+  oldHouse: 0,
+  oldShop: 1,
+  haveli: 2,
+  house: 3,
+  shop: 4,
+  apartment: 5,
+  office: 6,
+  industrial: 7,
+  village: 8,
+  institution: 9,
+  temple: 10,
+  mosque: 11
+} as const
+
+export const COVER = {
+  earth: 0,
+  urban: 1,
+  park: 2,
+  farm: 3,
+  forest: 4,
+  scrub: 5,
+  rock: 6,
+  water: 7,
+  sand: 8,
+  airfield: 9,
+  suburb: 10,
+  paved: 11,
+  river: 12
+} as const
+
+export type Point = [number, number]
+
+export interface Lake {
+  id: number
+  name: string
+  level: number
+  area: number
+  rings: Point[][]
+  holes: Point[][]
+}
+
+export interface Place {
+  x: number
+  z: number
+  name: string
+  kind: string
+}
+
+interface Header {
+  x0: number
+  z0: number
+  nx: number
+  nz: number
+  tile: number
+  hstep: number
+  fstep: number
+  hmin: number
+  hscale: number
+  edges: number
+  names: string[]
+  places: [number, number, string, string][]
+  signals: Point[]
+  lakes: Lake[]
+  airport: {
+    runway: Point[]
+    level: number
+    aprons: Point[][]
+    taxiways: Point[][]
+    stands: Point[][]
+    pad: Point[]
+    buildings: Point[][]
+    hangars: Point[][]
+    helipads: Point[][]
+  }
+  landmarks: Record<string, Point[]> & { station: Point[][] }
+  walls: Point[][]
+  piers: Point[][]
+  sections: Record<string, [number, number]>
+}
+
+export interface Building {
+  type: number
+  floors: number
+  /** Index of the wall that faces the road, or 255 when no road is near. */
+  front: number
+  /** Metres from the front wall to the road edge. */
+  setback: number
+  seed: number
+  /** World-space corners, wound so that outward normals are (dz, -dx). */
+  pts: Point[]
+}
+
+const SEG_CELL = 64
+
+/** The whole map: elevation, water, land cover, road graph, and building outlines. */
+export class World {
+  readonly h: Header
+  readonly height: Uint16Array
+  readonly shore: Int8Array
+  readonly lakeId: Uint8Array
+  readonly cover: Uint8Array
+  readonly nodes: Float32Array
+  readonly nodeCount: number
+  readonly edgeA: Uint32Array
+  readonly edgeB: Uint32Array
+  readonly edgeClass: Uint8Array
+  readonly edgeFlags: Uint8Array
+  readonly edgeName: Uint16Array
+  readonly edgeWidth: Float32Array
+  readonly edgeStart: Uint32Array
+  readonly edgeLen: Float32Array
+  readonly pts: Float32Array
+  /** 1 when the edge crosses water and needs a bridge deck. */
+  readonly deck: Uint8Array
+  readonly places: Place[]
+  readonly hw: number
+  readonly hh: number
+  readonly fw: number
+  readonly fh: number
+  private readonly bindex: Uint32Array
+  private readonly bview: DataView
+  private readonly segHead: Map<number, number[]> = new Map()
+  private readonly nodeEdges: number[][]
+  readonly levels: number[]
+
+  constructor(buf: ArrayBuffer) {
+    const n = new DataView(buf).getUint32(0, true)
+    const h: Header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)))
+    this.h = h
+    const at = (k: string) => 4 + n + h.sections[k][0]
+    const len = (k: string) => h.sections[k][1]
+    this.height = new Uint16Array(buf, at('height'), len('height') / 2)
+    this.shore = new Int8Array(buf, at('shore'), len('shore'))
+    this.lakeId = new Uint8Array(buf, at('lake'), len('lake'))
+    this.cover = new Uint8Array(buf, at('cover'), len('cover'))
+    this.nodes = new Float32Array(buf, at('nodes'), len('nodes') / 4)
+    this.nodeCount = this.nodes.length / 2
+    this.bindex = new Uint32Array(buf, at('bindex'), len('bindex') / 4)
+    this.bview = new DataView(buf, at('buildings'), len('buildings'))
+    this.hw = (h.nx * h.tile) / h.hstep + 1
+    this.hh = (h.nz * h.tile) / h.hstep + 1
+    this.fw = (h.nx * h.tile) / h.fstep + 1
+    this.fh = (h.nz * h.tile) / h.fstep + 1
+    this.places = h.places.map(([x, z, name, kind]) => ({ x, z, name, kind }))
+    this.levels = []
+    for (const l of h.lakes) this.levels[l.id] = l.level
+
+    const m = h.edges
+    this.edgeA = new Uint32Array(m)
+    this.edgeB = new Uint32Array(m)
+    this.edgeClass = new Uint8Array(m)
+    this.edgeFlags = new Uint8Array(m)
+    this.edgeName = new Uint16Array(m)
+    this.edgeWidth = new Float32Array(m)
+    this.edgeStart = new Uint32Array(m + 1)
+    this.edgeLen = new Float32Array(m)
+    this.deck = new Uint8Array(m)
+    const v = new DataView(buf, at('edges'), len('edges'))
+    const pts: number[] = []
+    let o = 0
+    for (let i = 0; i < m; i++) {
+      this.edgeA[i] = v.getUint32(o, true)
+      this.edgeB[i] = v.getUint32(o + 4, true)
+      this.edgeClass[i] = v.getUint8(o + 8)
+      this.edgeFlags[i] = v.getUint8(o + 9)
+      this.edgeName[i] = v.getUint16(o + 10, true)
+      this.edgeWidth[i] = v.getUint8(o + 12) / 10
+      const k = v.getUint8(o + 13)
+      o += 14
+      this.edgeStart[i] = pts.length / 2
+      for (let j = 0; j < k; j++, o += 8) pts.push(v.getFloat32(o, true), v.getFloat32(o + 4, true))
+    }
+    this.edgeStart[m] = pts.length / 2
+    this.pts = new Float32Array(pts)
+    this.nodeEdges = Array.from({ length: this.nodeCount }, () => [])
+    for (let i = 0; i < m; i++) {
+      this.nodeEdges[this.edgeA[i]].push(i)
+      if (this.edgeB[i] !== this.edgeA[i]) this.nodeEdges[this.edgeB[i]].push(i)
+      this.indexEdge(i)
+    }
+  }
+
+  /** Measures an edge, flags water crossings, and adds its segments to the spatial hash. */
+  private indexEdge(i: number) {
+    const { pts } = this
+    let total = 0
+    for (let p = this.edgeStart[i]; p < this.edgeStart[i + 1] - 1; p++) {
+      const ax = pts[p * 2]
+      const az = pts[p * 2 + 1]
+      const bx = pts[p * 2 + 2]
+      const bz = pts[p * 2 + 3]
+      const l = Math.hypot(bx - ax, bz - az)
+      total += l
+      if (this.edgeClass[i] <= ROAD.rail) {
+        const n = Math.max(1, Math.ceil(l / 8))
+        for (let s = 0; s <= n; s++) {
+          const x = ax + ((bx - ax) * s) / n
+          const z = az + ((bz - az) * s) / n
+          if (this.shoreAt(x, z) < 0.5 || this.coverAt(x, z) === COVER.river) this.deck[i] = 1
+        }
+      }
+      const pad = this.edgeWidth[i] / 2 + 10
+      const x1 = Math.floor((Math.max(ax, bx) + pad) / SEG_CELL)
+      const z1 = Math.floor((Math.max(az, bz) + pad) / SEG_CELL)
+      for (let cx = Math.floor((Math.min(ax, bx) - pad) / SEG_CELL); cx <= x1; cx++)
+        for (let cz = Math.floor((Math.min(az, bz) - pad) / SEG_CELL); cz <= z1; cz++) {
+          const key = cx * 4096 + cz
+          let a = this.segHead.get(key)
+          if (!a) this.segHead.set(key, (a = []))
+          a.push(i, p)
+        }
+    }
+    this.edgeLen[i] = total
+  }
+
+  edgesAt(node: number) {
+    return this.nodeEdges[node]
+  }
+
+  /** Flat list of [edge, point index] pairs for segments near a position. */
+  segmentsNear(x: number, z: number): readonly number[] {
+    return this.segHead.get(Math.floor(x / SEG_CELL) * 4096 + Math.floor(z / SEG_CELL)) ?? EMPTY
+  }
+
+  /** Edges with at least one segment near a rectangle. */
+  edgesIn(x0: number, z0: number, x1: number, z1: number) {
+    const out = new Set<number>()
+    for (let cx = Math.floor(x0 / SEG_CELL); cx <= Math.floor(x1 / SEG_CELL); cx++)
+      for (let cz = Math.floor(z0 / SEG_CELL); cz <= Math.floor(z1 / SEG_CELL); cz++) {
+        const a = this.segHead.get(cx * 4096 + cz)
+        if (a) for (let i = 0; i < a.length; i += 2) out.add(a[i])
+      }
+    return out
+  }
+
+  /** Closest point on the road network, or null when nothing is within range. */
+  nearestRoad(x: number, z: number, range: number, accept: (edge: number) => boolean) {
+    let best = range * range
+    let hit: { edge: number; x: number; z: number; s: number; dx: number; dz: number; d: number } | null = null
+    const seen = new Set<number>()
+    const r = Math.ceil(range / SEG_CELL)
+    const cx0 = Math.floor(x / SEG_CELL)
+    const cz0 = Math.floor(z / SEG_CELL)
+    for (let cx = cx0 - r; cx <= cx0 + r; cx++)
+      for (let cz = cz0 - r; cz <= cz0 + r; cz++) {
+        const a = this.segHead.get(cx * 4096 + cz)
+        if (!a) continue
+        for (let i = 0; i < a.length; i += 2) {
+          if (seen.has(a[i + 1]) || !accept(a[i])) continue
+          seen.add(a[i + 1])
+          const p = a[i + 1] * 2
+          const ax = this.pts[p]
+          const az = this.pts[p + 1]
+          const dx = this.pts[p + 2] - ax
+          const dz = this.pts[p + 3] - az
+          const l2 = dx * dx + dz * dz || 1e-9
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2))
+          const qx = ax + dx * t
+          const qz = az + dz * t
+          const d2 = (x - qx) ** 2 + (z - qz) ** 2
+          if (d2 < best) {
+            best = d2
+            const l = Math.sqrt(l2)
+            hit = { edge: a[i], x: qx, z: qz, s: this.lengthTo(a[i], a[i + 1]) + t * l, dx: dx / l, dz: dz / l, d: Math.sqrt(d2) }
+          }
+        }
+      }
+    return hit
+  }
+
+  private lengthTo(edge: number, point: number) {
+    let s = 0
+    for (let p = this.edgeStart[edge]; p < point; p++)
+      s += Math.hypot(this.pts[p * 2 + 2] - this.pts[p * 2], this.pts[p * 2 + 3] - this.pts[p * 2 + 1])
+    return s
+  }
+
+  /** Position and direction at a distance along an edge, measured from node A. */
+  along(edge: number, s: number, out: { x: number; z: number; dx: number; dz: number }) {
+    const { pts } = this
+    const end = this.edgeStart[edge + 1] - 1
+    let p = this.edgeStart[edge]
+    for (; p < end; p++) {
+      const ax = pts[p * 2]
+      const az = pts[p * 2 + 1]
+      const dx = pts[p * 2 + 2] - ax
+      const dz = pts[p * 2 + 3] - az
+      const l = Math.hypot(dx, dz)
+      if (s <= l || p === end - 1) {
+        const t = l > 1e-6 ? s / l : 0
+        out.x = ax + dx * t
+        out.z = az + dz * t
+        out.dx = l > 1e-6 ? dx / l : 1
+        out.dz = l > 1e-6 ? dz / l : 0
+        return out
+      }
+      s -= l
+    }
+    return out
+  }
+
+  /** Metres to the nearest lake shore: positive on land, negative on water. */
+  shoreAt(x: number, z: number) {
+    const fx = (x - this.h.x0) / this.h.fstep
+    const fz = (z - this.h.z0) / this.h.fstep
+    const ix = Math.max(0, Math.min(this.fw - 2, Math.floor(fx)))
+    const iz = Math.max(0, Math.min(this.fh - 2, Math.floor(fz)))
+    const tx = Math.max(0, Math.min(1, fx - ix))
+    const tz = Math.max(0, Math.min(1, fz - iz))
+    const i = iz * this.fw + ix
+    const s = this.shore
+    return (s[i] * (1 - tx) + s[i + 1] * tx) * (1 - tz) + (s[i + this.fw] * (1 - tx) + s[i + this.fw + 1] * tx) * tz
+  }
+
+  private cell(x: number, z: number) {
+    const ix = Math.max(0, Math.min(this.fw - 1, Math.round((x - this.h.x0) / this.h.fstep)))
+    const iz = Math.max(0, Math.min(this.fh - 1, Math.round((z - this.h.z0) / this.h.fstep)))
+    return iz * this.fw + ix
+  }
+
+  coverAt(x: number, z: number) {
+    return this.cover[this.cell(x, z)]
+  }
+
+  /** Surface level of the nearest lake within about 150 m, or -Infinity. */
+  waterLevel(x: number, z: number) {
+    const id = this.lakeId[this.cell(x, z)]
+    return id ? (this.levels[id] ?? Number.NEGATIVE_INFINITY) : Number.NEGATIVE_INFINITY
+  }
+
+  /** Smoothed elevation from the coarse grid, before shores and roads are cut in. */
+  rawHeight(x: number, z: number) {
+    const fx = (x - this.h.x0) / this.h.hstep
+    const fz = (z - this.h.z0) / this.h.hstep
+    const ix = Math.max(1, Math.min(this.hw - 3, Math.floor(fx)))
+    const iz = Math.max(1, Math.min(this.hh - 3, Math.floor(fz)))
+    const tx = Math.max(0, Math.min(1, fx - ix))
+    const tz = Math.max(0, Math.min(1, fz - iz))
+    // Uniform cubic B-spline: hills stay smooth between 32 m samples.
+    const wx = spline(tx, SX)
+    const wz = spline(tz, SZ)
+    let sum = 0
+    for (let j = 0; j < 4; j++) {
+      const row = (iz + j - 1) * this.hw + ix - 1
+      const g = this.height
+      sum += wz[j] * (wx[0] * g[row] + wx[1] * g[row + 1] + wx[2] * g[row + 2] + wx[3] * g[row + 3])
+    }
+    return this.h.hmin + sum * this.h.hscale
+  }
+
+  tileOf(x: number, z: number): [number, number] {
+    return [Math.floor((x - this.h.x0) / this.h.tile), Math.floor((z - this.h.z0) / this.h.tile)]
+  }
+
+  buildingCount(tx: number, tz: number) {
+    if (tx < 0 || tz < 0 || tx >= this.h.nx || tz >= this.h.nz) return 0
+    return this.bindex[(tz * this.h.nx + tx) * 2 + 1]
+  }
+
+  buildings(tx: number, tz: number): Building[] {
+    const n = this.buildingCount(tx, tz)
+    if (!n) return []
+    const out: Building[] = []
+    const v = this.bview
+    let o = this.bindex[(tz * this.h.nx + tx) * 2]
+    const ox = this.h.x0 + tx * this.h.tile
+    const oz = this.h.z0 + tz * this.h.tile
+    for (let i = 0; i < n; i++) {
+      const k = v.getUint8(o + 6)
+      const b: Building = {
+        type: v.getUint8(o),
+        floors: v.getUint8(o + 1),
+        front: v.getUint8(o + 2),
+        setback: v.getUint8(o + 3) / 4,
+        seed: v.getUint16(o + 4, true),
+        pts: []
+      }
+      o += 8
+      for (let j = 0; j < k; j++, o += 4) b.pts.push([ox + v.getInt16(o, true) / 10, oz + v.getInt16(o + 2, true) / 10])
+      out.push(b)
+    }
+    return out
+  }
+}
+
+const EMPTY: readonly number[] = []
+const SX = new Float64Array(4)
+const SZ = new Float64Array(4)
+
+function spline(t: number, o: Float64Array) {
+  const t2 = t * t
+  const t3 = t2 * t
+  o[0] = (1 - 3 * t + 3 * t2 - t3) / 6
+  o[1] = (4 - 6 * t2 + 3 * t3) / 6
+  o[2] = (1 + 3 * t + 3 * t2 - 3 * t3) / 6
+  o[3] = t3 / 6
+  return o
+}
+
+/** Downloads and unpacks the gzip map file. */
+export async function fetchWorld(url: string) {
+  const r = await fetch(url)
+  if (!r.ok || !r.body) throw new Error(`World map failed to load: ${r.status}. The game can't start.`)
+  const head = r.headers.get('content-encoding')
+  // Some hosts already unpack .bin.gz responses, so only unpack when the bytes are still compressed.
+  const raw = await r.arrayBuffer()
+  const packed = new Uint8Array(raw, 0, 2)
+  if (packed[0] !== 0x1f || packed[1] !== 0x8b || head === 'never') return raw
+  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}

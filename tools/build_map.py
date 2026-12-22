@@ -1,4 +1,4 @@
-"""Builds public/world/udaipur.bin from raw open data in claude-scratchpad.
+"""Builds public/world/udaipur.bin from open data in assets-src.
 
 Inputs: OpenStreetMap extracts, Microsoft building outlines, and Terrarium elevation tiles.
 Run from the project root: python3 -I tools/build_map.py
@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-RAW = Path('claude-scratchpad')
+RAW = Path('assets-src')
 OUT = Path('public/world')
 LAT0, LON0 = 24.5764, 73.6835
 KX, KZ = 111320 * math.cos(math.radians(24.58)), 110850
@@ -80,8 +80,8 @@ def distance(mask):
 
 # ---------------------------------------------------------------- load
 els = {}
-for f in ('osm/wide_q.json', 'osm/wide_b.json'):
-    for e in json.load(open(RAW / f))['elements']:
+for f in ('map/osm-features.json.gz', 'map/osm-buildings.json.gz'):
+    for e in json.load(gzip.open(RAW / f))['elements']:
         els[(e['type'], e['id'])] = e
 els = list(els.values())
 print('elements', len(els))
@@ -141,7 +141,7 @@ class Raster:
 
 
 # ---------------------------------------------------------------- elevation
-tiles = sorted(glob.glob(str(RAW / 'dem/*_*.png')))
+tiles = sorted(glob.glob(str(RAW / 'elevation/*_*.png')))
 tx = sorted({int(Path(t).stem.split('_')[0]) for t in tiles})
 ty = sorted({int(Path(t).stem.split('_')[1]) for t in tiles})
 dem = np.zeros((len(ty) * 256, len(tx) * 256))
@@ -367,7 +367,7 @@ alevel = flatten(pad)
 print('airport level', alevel)
 
 # ---------------------------------------------------------------- buildings
-bl = [json.loads(l) for l in open(RAW / 'ms/buildings.jsonl')]
+bl = [json.loads(l) for l in gzip.open(RAW / 'map/footprints.jsonl.gz')]
 print('footprints', len(bl))
 CELL = 48
 grid = collections.defaultdict(list)
