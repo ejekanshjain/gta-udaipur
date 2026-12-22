@@ -1,12 +1,14 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { BoxGeometry, Matrix3, Mesh, Vector3 } from 'three'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { BoxGeometry, Matrix3, Matrix4, Mesh, Vector3 } from 'three'
 import { ACTIONS, clipFor } from './actions'
 import { gripOf } from './arms'
 import { Clips, type Sex, unpack } from './clips'
 import { type LookInfo, recolour } from './look'
 import { type Host, Person } from './person'
+import { Ragdoll } from './ragdoll'
 import { Rest, Rig } from './rig'
 import { type Seat, seatPose } from './seats'
 import { BONE, NB, SLOTS } from './skeleton'
@@ -137,4 +139,54 @@ test('guns and sticks are told apart by shape', () => {
   expect(gripOf(box(0.1, 0.2, 0.1)).kind).toBe('pistol')
   expect(gripOf(box(0.12, 1, 0.2)).kind).toBe('long')
   expect(gripOf(box(0.032, 1.15, 0.38)).kind).toBe('stick')
+})
+
+test('a knocked down body stays near, bends the right way, and comes to rest', async () => {
+  await RAPIER.init()
+  const cases: [name: string, force: Vector3, dead: boolean][] = [
+    ['punch', new Vector3(0, 33, -90), false],
+    ['kick from behind', new Vector3(0, 60, 170), false],
+    ['fatal shot', new Vector3(0, 0, -130), true]
+  ]
+  for (const [name, force, dead] of cases) {
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+    world.timestep = 1 / 60
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(20, 1, 20)
+        .setTranslation(0, -1, 0)
+        .setCollisionGroups((1 << 16) | 0xffff)
+    )
+    const rig = new Rig(new Rest(clips.binds.m))
+    clips.sample(clips.list.m_idle, 0, rig.local, rig.hips, 1, false, 1)
+    rig.fk()
+    const doll = new Ragdoll(
+      world,
+      rig,
+      new Matrix4(),
+      1,
+      new Vector3(),
+      { bone: 'spine', force },
+      dead
+    )
+    const hips = new Vector3()
+    const before = new Vector3()
+    for (let i = 0; i < 240; i++) {
+      world.step()
+      doll.update(1 / 60)
+      doll.write(rig, new Matrix4(), 1)
+      if (i === 200) before.copy(doll.hips(hips))
+      for (const side of ['L', 'R']) {
+        const [hip, knee, ankle] = ['Thigh', 'Calf', 'Foot'].map(
+          n => new Vector3(...at(rig, `${side}_${n}`))
+        )
+        const bend = knee.clone().sub(hip).angleTo(ankle.clone().sub(knee))
+        expect(bend, `${name} knee`).toBeLessThan(2.9)
+      }
+      expect(Math.min(at(rig, 'Head')[1], at(rig, 'L_Foot')[1]), name).toBeGreaterThan(-0.05)
+    }
+    expect(Math.hypot(hips.x, hips.z), name).toBeLessThan(1.6)
+    expect(doll.hips(hips).distanceTo(before), name).toBeLessThan(0.02)
+    expect(hips.y, name).toBeLessThan(0.35)
+    world.free()
+  }
 })

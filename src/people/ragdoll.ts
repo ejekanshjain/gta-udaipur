@@ -57,7 +57,7 @@ const THIGH: Part = {
   radius: 0.068,
   mass: 9,
   parent: 0,
-  min: [-1.9, -0.45, -0.7],
+  min: [-1.6, -0.45, -0.7],
   max: [0.3, 0.45, 0.12],
   tone: 1
 }
@@ -347,6 +347,10 @@ export class Ragdoll {
   /** Seconds since the hips or chest met the ground, or -1. */
   private landed = -1
   private still = 0
+  /** Fastest speed downward so far. */
+  private plunge = 0
+  /** Seconds since a hard landing, or -1. */
+  private crash = -1
   /** Whether a vehicle or blast threw the body through the air. */
   private readonly thrown: boolean
   /** Which way the blow sends the person, from their own point of view: left and forward. */
@@ -538,6 +542,7 @@ export class Ragdoll {
     if (this.landed < 0) {
       if (this.touching()) this.landed = 0
     } else this.landed += dt
+    this.absorb(dt)
     this.steady()
     for (const i of HINGES) this.unbend(i)
 
@@ -550,6 +555,21 @@ export class Ragdoll {
     const brace = front < 0 ? BRACE.back : BRACE.front
     const side = left > 0 ? BRACE.left : BRACE.right
     const s = Math.abs(left) / sum
+
+    // Nobody balances on their seat or knees. A push on the chest lays them down, unless a wall holds it.
+    Q.copy(bodies[PELVIS].rotation() as THREE.Quaternion)
+    const upright = this.landed < 0 ? 0 : B.set(0, 1, 0).applyQuaternion(Q).y
+    if (dt > 0 && upright > 0.35 && this.landed > 0.05 && this.landed < 1.6) {
+      // Shins behind the hips mean kneeling, which tips forward. Legs in front tip backward.
+      const hip = bodies[PELVIS].translation()
+      const [r, l] = [bodies[R_CALF].translation(), bodies[L_CALF].translation()]
+      C.set(0, 0, 1).applyQuaternion(Q)
+      const ahead = ((r.x + l.x) / 2 - hip.x) * C.x + ((r.z + l.z) / 2 - hip.z) * C.z
+      C.setY(-0.1)
+        .normalize()
+        .multiplyScalar((ahead > 0.05 ? -1 : 1) * PARTS[CHEST].mass * 9 * dt)
+      bodies[CHEST].applyImpulse(C, true)
+    }
 
     // Muscles answer after a moment, then relax once the body is down.
     const react = this.dead ? smooth(0, 0.12, time) : smooth(0.04, 0.3, time)
@@ -579,8 +599,12 @@ export class Ragdoll {
       let power = p.tone * (this.dead ? (leg ? 70 : 9) : 170)
       // Knees give way first.
       if (leg && !this.dead) power *= (1 - 0.55 * react) * (i % 2 ? this.uneven : 2 - this.uneven)
+      // Legs fold under a hard landing.
+      if (leg && this.crash >= 0) power *= 0.1
       // Legs keep pulling until they lie flat, or people would come to rest on their knees.
-      const flatten = leg ? 24 + 70 * (1 - smooth(0.9, 1.5, this.landed)) * down : 12
+      const flatten = leg
+        ? 24 + 70 * (1 - smooth(0.3, 0.7, upright)) * (1 - smooth(0.9, 1.5, this.landed)) * down
+        : 12
       power = power * (1 - loose) + flatten * loose
       const drag = (leg ? 1.5 : 1.1) * Math.sqrt(power) + 1 + (leg ? 5 : 1.5) * down
       for (let k = 0; k < 3; k++) {
@@ -601,14 +625,35 @@ export class Ragdoll {
   /** Whether the hips, chest, or head rest on something. */
   private touching() {
     if (this.time < 0.12) return false
+    let hit = false
     for (const i of [PELVIS, CHEST, SKULL]) {
-      let hit = false
-      this.world.contactPairsWith(this.bodies[i].collider(0), () => {
-        hit = true
+      const own = this.bodies[i].collider(0)
+      // The world lists pairs that are only close, so ask for real contact points.
+      this.world.contactPairsWith(own, other => {
+        this.world.contactPair(own, other, m => {
+          for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < 0.01) hit = true
+        })
       })
       if (hit) return true
     }
     return false
+  }
+
+  /** Takes the spring out of a hard landing. Joints squeezed past their stops would throw the body back up. */
+  private absorb(dt: number) {
+    const fall = -this.bodies[PELVIS].linvel().y
+    this.plunge = Math.max(this.plunge, fall)
+    if (this.crash >= 0) this.crash += dt
+    else if (this.plunge > 4.5 && fall < this.plunge * 0.4) this.crash = 0
+    if (this.crash < 0 || this.crash > 0.6) return
+    for (const b of this.bodies) {
+      const v = b.linvel()
+      if (v.y > 0.3) b.setLinvel({ x: v.x, y: 0.3, z: v.z }, true)
+      const w = b.angvel()
+      const spin = Math.hypot(w.x, w.y, w.z)
+      if (spin > 5)
+        b.setAngvel({ x: (w.x / spin) * 5, y: (w.y / spin) * 5, z: (w.z / spin) * 5 }, true)
+    }
   }
 
   /** Stops somersaults. No fall turns the whole body faster than about half a turn a second. */

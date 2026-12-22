@@ -25,6 +25,8 @@ interface Scene {
   guard?: [x: number, z: number]
   /** Jumps while moving at this speed, from a ledge this high. */
   jump?: [speed: number, ledge: number]
+  /** Throws left, right, and a kick at the game's pace, sliding forward to reach a target that reels away. */
+  combo?: boolean
   /** Climbs a wall this high. */
   climb?: number
 }
@@ -57,6 +59,7 @@ const SCENES: Record<string, Scene> = {
   guard: { guard: [0, 0] },
   strafe: { guard: [1, 0] },
   retreat: { guard: [0, -1] },
+  combo: { combo: true },
   hop: { jump: [0, 0] },
   runJump: { jump: [5, 0] },
   jogJump: { jump: [3, 0] },
@@ -212,6 +215,20 @@ export async function falls(q: URLSearchParams) {
       car = { body, mesh, speed: s.car / 3.6 }
     }
     if (s.guard) p.guard = true
+    let foe: Person | null = null
+    const combo: [Action, number][] = [
+      ['punchL', 0.1],
+      ['punchR', 0.52],
+      ['kick', 0.94]
+    ]
+    let swung = 0
+    let landed = 0
+    if (s.combo) {
+      foe = people.create('kurta_1', 0.4)
+      foe.root.position.z = 1.9
+      foe.root.rotation.y = Math.PI
+      p.guard = true
+    }
 
     const camera = new THREE.PerspectiveCamera(q.get('cam') === 'game' ? 62 : 34, w / h, 0.05, 200)
     const hips = new THREE.Vector3()
@@ -230,7 +247,7 @@ export async function falls(q: URLSearchParams) {
       } else {
         const side = new THREE.Vector3(flat.z, 0, -flat.x)
         const far = s.climb ? 7.5 : s.jump?.[1] ? 10 : roof > 1 ? 13 : s.car ? 8.5 : num('far', 5.2)
-        const chase = s.jump ? 0.5 : s.car || roof > 1 ? 0.12 : 0.03
+        const chase = s.jump || foe ? 0.3 : s.car || roof > 1 ? 0.12 : 0.03
         focus.x += (hips.x - focus.x) * chase
         focus.z += (hips.z - focus.z) * chase
         if (s.jump?.[1]) focus.y = 2.4
@@ -271,7 +288,7 @@ export async function falls(q: URLSearchParams) {
             s.dead
           )
       }
-      if (length && slide < 1) {
+      if (length && slide < 1 && !foe) {
         // The game moves the root back while the person staggers.
         const next = Math.min(1, slide + STEP / length)
         const ease = (t: number) => 1 - (1 - t) ** 2
@@ -282,6 +299,37 @@ export async function falls(q: URLSearchParams) {
         p.root.position.x += s.guard[0] * STEP
         p.root.position.z += s.guard[1] * STEP
         p.locomote(Math.hypot(...s.guard) * Math.sign(s.guard[1] || 1))
+      }
+      if (foe) {
+        const next = combo[swung]
+        if (next && clock >= next[1]) {
+          p.play(next[0])
+          swung++
+        }
+        const last = combo[swung - 1]
+        const contact = last ? last[1] + (ACTIONS[last[0]].contact ?? 0.18) : 0
+        if (last && clock < contact + 0.12) {
+          const reach = last[0] === 'kick' ? 1.1 : 0.82
+          const gap = foe.root.position.z - p.root.position.z - reach
+          p.root.position.z += Math.max(-1.5 * STEP, Math.min(7 * STEP, gap))
+        }
+        if (last && landed < swung && clock >= contact) {
+          landed = swung
+          if (last[0] === 'kick')
+            foe.ragdoll(world, new THREE.Vector3(), {
+              bone: 'spine',
+              force: new THREE.Vector3(0, 34, 138)
+            })
+          else {
+            length = foe.stagger(new THREE.Vector3(0, 0, 1), 0.4)
+            slide = 0
+          }
+        }
+        if (length && slide < 1 && !foe.ragdolling) {
+          const step = Math.min(1, slide + STEP / length)
+          foe.root.position.z += 0.52 * (1 - (1 - step) ** 2 - (1 - (1 - slide) ** 2))
+          slide = step
+        }
       }
       if (s.jump) {
         // The same take-off speed and gravity as the hero.
@@ -369,6 +417,7 @@ export async function falls(q: URLSearchParams) {
       `${Math.hypot(at.x, at.z).toFixed(2)} m away after ${clock.toFixed(1)}s, ${frame} steps`
     p.dispose()
     attacker?.dispose()
+    foe?.dispose()
     world.free()
   }
   renderer.dispose()

@@ -43,7 +43,7 @@ export class Stagger {
   /** How strongly the arms come up to guard, from 0 to 1. */
   get arms() {
     const t = this.time / this.length
-    return smooth(0.18, 0.42, t) * (1 - smooth(0.72, 1, t)) * (0.7 + 0.3 * this.power)
+    return smooth(0.18, 0.4, t) * (1 - smooth(0.74, 1, t))
   }
 
   /** Advances the clock. Returns whether the reaction is still running. */

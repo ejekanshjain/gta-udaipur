@@ -34,6 +34,9 @@ export class Footwork {
   lift = 0.07
   /** How far a foot may fall behind before it steps, in metres. */
   slack = 0.1
+  /** How far a foot may trail at all, and how far the hips may sink to reach it. */
+  trail = 0.32
+  sink = 0.12
 
   /** Remembers where the feet are while something else moves them, so taking over never pops. */
   follow(rig: Rig, e: ArrayLike<number>, scale: number) {
@@ -107,6 +110,15 @@ export class Footwork {
         if (f.step >= 1) f.step = -1
         else busy = true
       }
+      // When the body shoots forward, both feet spring after it instead of staying behind.
+      const lag = Math.hypot(wx - f.x, wz - f.z)
+      if (lag > this.trail) {
+        if (f.step < 0) this.start(i)
+        const k = this.trail / lag
+        f.x = wx + (f.x - wx) * k
+        f.z = wz + (f.z - wz) * k
+        busy = true
+      }
       const off = Math.hypot(wx - f.x, wz - f.z) + Math.abs(wrap(yaw - f.yaw)) * 0.16
       if (f.step < 0 && off > worst) {
         worst = off
@@ -127,7 +139,7 @@ export class Footwork {
       drop = Math.max(drop, pos[h + 1] - high)
     }
     if (drop > 0) {
-      drop = Math.min(drop, 0.45)
+      drop = Math.min(drop, this.sink)
       rig.hips[1] -= drop
       for (let k = 1; k < pos.length; k += 3) pos[k] -= drop
     }

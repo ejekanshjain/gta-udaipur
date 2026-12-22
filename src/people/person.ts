@@ -1305,12 +1305,14 @@ export class Person {
     drift[2] = e[12]
     drift[3] = e[14]
     const speed = Math.hypot(drift[0], drift[1])
-    // A jump of the root is no movement.
-    const lead = speed > 7 ? 0 : 1
+    // A step never aims further than a stride ahead, even in a lunge.
+    const lead = Math.min(1, 1.5 / Math.max(0.1, speed))
     if (r.active) {
       f.pace = 0.24 - 0.05 * r.power
       f.lift = 0.05 + 0.05 * r.power
       f.slack = 0.09
+      f.trail = 0.42
+      f.sink = 0.2
       // Stumbling steps reach past the body to catch it.
       const reach = 0.13 * r.power * (1 - r.time / r.length)
       const t = f.pace * 0.55
@@ -1325,10 +1327,12 @@ export class Person {
       )
       return
     }
-    f.pace = clamp(0.24 - speed * 0.05, 0.14, 0.24)
+    f.pace = clamp(0.24 - speed * 0.05, 0.12, 0.24)
+    f.trail = 0.3
+    f.sink = 0.12
     f.lift = 0.05
     f.slack = clamp(0.07 + speed * 0.05, 0.07, 0.2)
-    const t = (f.pace * 0.9 + 0.05) * lead
+    const t = f.pace * 0.7 * lead
     f.apply(this.rig, e, this.scale, dt, drift[0] * t, drift[1] * t, this.host.ground)
   }
 
