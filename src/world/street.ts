@@ -16,6 +16,7 @@ import {
   cart,
   cellUv,
   charpai,
+  glow,
   haystack,
   hoarding,
   lights,
@@ -29,6 +30,7 @@ import {
   shrine,
   teaStall,
   toran,
+  wallLamp,
   wares,
   well,
   wire
@@ -205,7 +207,7 @@ export class Street {
         const a = point(k, h)
         const p = last[k]
         if (p && Math.hypot(p[0] - a[0], p[2] - a[2]) < 14)
-          for (let c = 0; c < 3; c++)
+          for (let c = 0; c < 2; c++)
             wire(
               m,
               [p[0], p[1] + c * 0.09, p[2]],
@@ -218,6 +220,13 @@ export class Street {
         last[k] = a
       }
       const [a, b] = sides
+      const k = a && (!b || spin < 0.5) ? 0 : 1
+      const lit = sides[k]
+      if (lit && lit.top - y > 4.6 && r() < 0.75) {
+        const side = k ? 1 : -1
+        const [x, , z] = point(k, 0)
+        wallLamp(m, { x, y: y + 3.7, z, dx: -o.dx * side, dz: -o.dz * side }, t.lamps)
+      }
       if (!a !== !b && r() < 0.42) this.corner(t, o, a ? 1 : -1, hw, r)
       if (!a && !b) continue
       const tops = [a, b].flatMap(q => (q ? [q.top - y - 0.3] : []))
@@ -241,7 +250,7 @@ export class Street {
           )
       }
       if (!old || span > 17) continue
-      const festive = mood < 0.66 || mood > 0.86
+      const festive = mood < 0.72 || mood > 0.86
       if (!a || !b) {
         // Where a side is open, a bamboo pole stands in for the wall.
         if (!festive || roll < 0.45) continue
@@ -253,7 +262,7 @@ export class Street {
         t.solid.box(p[0], g, p[2], 0.08, 3, 0.08, 1, 0)
       }
       if (mood < 0.4 && roll > 0.2) pennants(m, point(0, h), point(1, h + (spin - 0.5) * 0.5), r)
-      else if (mood < 0.66 && roll > 0.3) {
+      else if (mood < 0.72 && roll > 0.25) {
         lights(m, point(0, h), point(1, h), span * 0.05, spin < 0.4)
         if (a && b && spin < 0.5)
           lights(m, point(0, h, 3), point(1, h - 0.3, 0.6), span * 0.06, spin < 0.2)
@@ -270,7 +279,7 @@ export class Street {
           r
         )
       }
-      if (trade && roll > 0.7) t.lamps.push(...point(spin < 0.5 ? 0 : 1, 3))
+      if (trade && roll > 0.7) glow(t.lamps, ...point(spin < 0.5 ? 0 : 1, 3))
     }
   }
 
@@ -302,7 +311,7 @@ export class Street {
     const roll = r()
     if (roll < 0.26) {
       teaStall(t.m, s, r, t.solid)
-      t.lamps.push(x, s.y + 2.1, z)
+      glow(t.lamps, x, s.y + 2.1, z)
     } else if (roll < 0.36) shrine(t.m, s, t.solid)
     else if (roll < 0.62) {
       cart(t.m, s, r)
@@ -431,14 +440,14 @@ export class Street {
           }
         return true
       }
-      if (cls <= ROAD.primary && roll < 0.3) this.board(t, o, side, hw)
+      if (cls <= ROAD.secondary && roll < 0.26) this.board(t, o, side, hw)
       else if (!town && cls <= ROAD.secondary && roll < 0.62)
         this.milestone(m, spot(hw + 1.5), solid, r)
       else if (town && roll < 0.55) {
         const p = spot(hw + 2.6)
         if (free(p, 2.3, 0.9)) {
           shelter(m, p, r, solid)
-          t.lamps.push(p.x, p.y + 2.4, p.z)
+          glow(t.lamps, p.x, p.y + 2.4, p.z)
         }
       } else if (roll < 0.86) {
         const p = spot(hw + 4.2)

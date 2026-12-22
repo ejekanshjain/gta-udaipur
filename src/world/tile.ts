@@ -393,7 +393,7 @@ export class Tiler {
       shed ? L.TIN : L.CONCRETE,
       shed ? c : old ? [206, 192, 168] : [200, 194, 184]
     )
-    if (!clutter || area < 40 || shed || b.type > BUILDING.village) return
+    if (!clutter || area < 60 || shed || b.type > BUILDING.village) return
     const top = y + h
     const k = Math.floor(hash(b.seed, 45) * p.length)
     const at = (i: number, t: number): Point => [
@@ -405,7 +405,7 @@ export class Tiler {
     const dx = (e[0] - p[k][0]) / l
     const dz = (e[1] - p[k][1]) / l
     if (hasMast(b)) mast(m, cx, top, cz, 9 + b.floors, 0)
-    else if (hash(b.seed, 46) < 0.6) {
+    else if (b.floors > 1 && hash(b.seed, 46) < 0.45) {
       const [x, z] = at(k, 0.36)
       const big = area > 75 ? 1.9 : 1.3
       m.box(
@@ -421,7 +421,7 @@ export class Tiler {
         hash(b.seed, 47) < 0.4 ? base : shade(c, 0.94)
       )
     }
-    if (hash(b.seed, 48) < 0.55) {
+    if (hash(b.seed, 48) < 0.3) {
       const [x, z] = at(k + 1, 0.5)
       m.box(
         x,
@@ -763,7 +763,7 @@ export class Tiler {
               strip(-hw - 1.6, -hw, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
             }
           }
-          if (detail > 0 && cls <= ROAD.service && l > 3)
+          if (detail > 0 && (cls === ROAD.street || cls === ROAD.service) && l > 3)
             this.fray(m, ax, az, bx, bz, l, hw, ox, oz, grid)
           if (cls === ROAD.rail && detail > 0) this.rails(m, ax, az, bx, bz, l)
         }

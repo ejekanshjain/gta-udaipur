@@ -215,7 +215,7 @@ function pot(m: MeshBuilder, x: number, y: number, z: number, r: number, c: Rgb)
 
 /** Leaves for a planter: blades that arch out from the middle. */
 function shrub(m: MeshBuilder, x: number, y: number, z: number, r: number, c: Rgb, turn: number) {
-  const n = 7
+  const n = 5
   for (let i = 0; i < n; i++) {
     const a = turn + (i / n) * Math.PI * 2
     const long = r * (1.1 + ((i * 37) % 5) * 0.12)
@@ -406,12 +406,12 @@ export function wares(
   } else if (kind === 3) {
     // Water pots and brassware.
     const clay = r() < 0.6
-    for (let u = -half + 0.24; u < half - 0.1; u += 0.5) {
+    for (let u = -half + 0.24; u < half - 0.1; u += 0.6) {
       const [x, z] = at(s, u, d)
       const k = Math.min(0.2, d) * (0.75 + r() * 0.35)
       const c: Rgb = clay ? [178, 88, 52] : [206, 158, 66]
       pot(m, x, s.y, z, k, c)
-      if (r() < 0.6) pot(m, x, s.y + k * 1.5, z, k * 0.75, shade(c, 1.1))
+      if (r() < 0.35) pot(m, x, s.y + k * 1.5, z, k * 0.75, shade(c, 1.1))
     }
   } else {
     // Cartons, oil tins, and a drum.
@@ -569,10 +569,42 @@ function bulb(m: MeshBuilder, x: number, y: number, z: number, r: number, u: num
   m.tri(i + 1, i + 2, i + 3)
 }
 
+/**
+ * Adds a warm pool of light, unless another lamp already lights the spot. Pools add up, so crowding them burns out the street.
+ * The night map draws lamps cool where the whole part of x divides by four.
+ */
+export function glow(lamps: number[], x: number, y: number, z: number) {
+  for (let i = 0; i < lamps.length; i += 3)
+    if ((lamps[i] - x) ** 2 + (lamps[i + 2] - z) ** 2 < 130) return
+  lamps.push((Math.floor(x) & 3) === 0 ? x + 1 : x, y, z)
+}
+
+/** A bare bulb under a tin shade on a wall bracket. The spot's y is the height of the bracket. */
+export function wallLamp(m: MeshBuilder, s: Spot, lamps: number[]) {
+  const a = up(at(s, 0, 0), s.y)
+  const [x, z] = at(s, 0, 0.7)
+  m.bar(a, [x, s.y + 0.12, z], 0.018, DARK)
+  m.lathe(
+    x,
+    s.y - 0.06,
+    z,
+    [
+      [0.2, 0],
+      [0.05, 0.14],
+      [0.001, 0.15]
+    ],
+    6,
+    L.PAINT,
+    [70, 110, 96]
+  )
+  bulb(m, x, s.y - 0.1, z, 0.085, 0.5, 0.44)
+  glow(lamps, x, s.y - 0.1, z)
+}
+
 /** Festival lights: warm bulbs, or coloured ones. */
-export function lights(m: MeshBuilder, a: V3, b: V3, sag: number, coloured: boolean, gap = 0.8) {
+export function lights(m: MeshBuilder, a: V3, b: V3, sag: number, coloured: boolean, gap = 1) {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-  wire(m, a, b, sag, [40, 44, 40], 0.008)
+  wire(m, a, b, sag, [40, 44, 40], 0.008, 3)
   const [v0, v1] = bandV(coloured ? BAND.lights : BAND.bulb)
   along(a, b, sag, Math.max(2, Math.floor(len / gap)), (x, y, z, i) =>
     bulb(m, x, y - 0.06, z, 0.055, ((i % 8) + 0.5) / 8, (v0 + v1) / 2)
@@ -591,7 +623,7 @@ export function toran(m: MeshBuilder, a: V3, b: V3, swags: number, thick = 0.1) 
       a[2] + (b[2] - a[2]) * t
     ]
   }
-  const n = swags * 3
+  const n = swags * 2
   const len = Math.hypot(b[0] - a[0], b[2] - a[2])
   for (let i = 0; i < n; i++) {
     const q = p(i / n)
@@ -1074,7 +1106,7 @@ export function pumps(m: MeshBuilder, s: Spot, lamps: number[], solid: Solid) {
     )
     solid.box(x, y, z, 1.3, 1.6, 0.5, dx, dz)
     const [lx, lz] = at(s, u, 1.6)
-    lamps.push(lx, top - 0.1, lz)
+    glow(lamps, lx, top - 0.1, lz)
     const h = at(s, u, 0)
     m.box(h[0], top - 0.06, h[1], 1.1, 0.05, 0.4, dx, dz, L.OF_GLASS, WHITE, 1, false, true)
   }

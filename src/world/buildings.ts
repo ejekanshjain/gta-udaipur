@@ -6,6 +6,7 @@ import {
   CLOTH,
   cellUv,
   charpai,
+  glow,
   hangings,
   haystack,
   hoarding,
@@ -474,7 +475,27 @@ function flank(
       if (windows) quad(y + fh, top, 0, 0, floors - 1, main, wall, 255)
       else rub(y + fh, top)
     }
-    if (low !== main && r() < 0.55) skirting(m, a, d, nx, nz, y, 0.75 + r() * 0.35, s)
+    if (b.type === BUILDING.apartment || b.type === BUILDING.office) {
+      // Painted bands at the floor lines keep tall flanks from looking blank.
+      const tone = pick(BASE, hash(b.seed, 53))
+      const o = 0.02
+      for (let k = 1; k <= floors; k++)
+        m.wall(
+          a[0] + nx * o,
+          a[1] + nz * o,
+          d[0] + nx * o,
+          d[1] + nz * o,
+          y + k * fh - 0.26,
+          y + k * fh + 0.1,
+          0,
+          len / 3,
+          0,
+          0.12,
+          L.PLASTER,
+          tone
+        )
+    }
+    if (r() < 0.55) skirting(m, a, d, nx, nz, y, 0.5 + r() * 0.3, s)
   }
   if (road < 7 && len > 2.6 && r() < 0.5)
     bills(m, a, d, y + 0.95 + r() * 0.3, r, 3 + Math.floor(r() * 5))
@@ -637,12 +658,12 @@ function doorstep(c: BuildContext, s: Shape, f: Front, bay: number[], old: boole
     const [gx, gz] = on(f, mid, 0.3)
     const y = ground(gx, gz)
     const roll = r()
-    if (roll < 0.2)
-      for (let q = 0; q < 3; q++) {
-        const [x, z] = on(f, mid + (q - 1) * 0.5, 0.24)
+    if (roll < 0.15)
+      for (let q = 0; q < 2; q++) {
+        const [x, z] = on(f, mid + (q - 0.5) * 0.6, 0.24)
         planter(m, x, y, z, r)
       }
-    else if (roll < 0.32) seats(m, spotOn(f, mid, y), w * 0.4, r, solid)
+    else if (roll < 0.23) seats(m, spotOn(f, mid, y), w * 0.4, r, solid)
     else if (roll < 0.38) wares(m, spotOn(f, mid, y), w * 0.25, depth, 3, r)
     else if (roll < 0.45 && depth > 1) charpai(m, spotOn(f, mid, y, 0.55), r, solid)
     else if (roll < 0.65 && blank) bills(m, on(f, k * w, 0), on(f, (k + 1) * w, 0), s.y + 0.9, r, 4)
@@ -702,7 +723,7 @@ function jharokhas(c: BuildContext, s: Shape, f: Front) {
         y + 2.64,
         ez,
         CUPOLA.map(([q, h]) => [q * Math.min(w * 0.82, deep + 0.15), h * 0.6] as const),
-        8,
+        6,
         L.WHITE,
         col
       )
@@ -841,7 +862,7 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
       )
     }
   }
-  if (hash(s.b.seed, 33) < 0.5) c.lamps.push(...at3(on(f, f.len / 2, 1.4), s.y + 2.6))
+  if (hash(s.b.seed, 33) < 0.7) glow(c.lamps, ...at3(on(f, f.len / 2, 1.4), s.y + 2.6))
   let k = 0
   while (k < f.bays) {
     const span = Math.min(f.bays - k, s.r() < 0.35 ? 2 : 1)
@@ -975,7 +996,7 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
           s.r
         )
     }
-    if (s.r() < 0.16)
+    if (s.r() < 0.26)
       lights(
         m,
         at3(on(f, mid - half, 0.3), y - 0.02),
@@ -1230,7 +1251,7 @@ function roof(c: BuildContext, s: Shape) {
     for (let q = 0; q < Math.min(4, p.length); q++) {
       if (q && r() < 0.45) continue
       const [x, z] = spot(q, 0.78)
-      m.chhatri(x, top + h * 0.6, z, 0.85, 1.7, dx, dz, s.wall, r() < 0.7 ? 4 : 8, 10)
+      m.chhatri(x, top + h * 0.6, z, 0.85, 1.7, dx, dz, s.wall, r() < 0.7 ? 4 : 8, 8)
     }
   } else if (style < 0.36) {
     const u = spot(k0 + 2, 0.7)
@@ -1310,7 +1331,7 @@ function tank(m: MeshBuilder, x: number, y: number, z: number, r: () => number) 
       [0.24, 1.34],
       [0.001, 1.36]
     ],
-    8,
+    6,
     L.PAINT,
     k < 0.6 ? [38, 40, 44] : k < 0.8 ? [226, 226, 222] : k < 0.92 ? [58, 104, 160] : [196, 160, 60]
   )
@@ -1355,7 +1376,7 @@ function rooftopCafe(c: BuildContext, s: Shape, mid: Point, h: number, dx: numbe
     if (Math.hypot(d[0] - a[0], d[1] - a[1]) < 1.5) continue
     // Bulbs on short poles around the edge, lit after sunset.
     m.bar(at3(a, top), at3(a, top + h + 1.3), 0.025, [90, 84, 78])
-    lights(m, at3(a, top + h + 1.3), at3(d, top + h + 1.3), 0.25, false, 1)
+    lights(m, at3(a, top + h + 1.3), at3(d, top + h + 1.3), 0.25, false, 1.4)
     if (i === s.b.front)
       for (let q = 0; q < 4; q++) {
         const [x, z] = lerp(a, d, (q + 0.5) / 4)
@@ -1871,7 +1892,7 @@ function temple(c: BuildContext, s: Shape) {
     hz + dz * (hw + 0.1) + dx * v * 0.9 * k
   ]
   toran(m, e(1), e(-1), 5, 0.1)
-  c.lamps.push(hx, y + 2.4, hz)
+  glow(c.lamps, hx, y + 2.4, hz)
 }
 
 function mosque(c: BuildContext, s: Shape) {

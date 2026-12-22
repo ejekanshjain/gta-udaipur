@@ -328,8 +328,9 @@ export class MeshBuilder {
       for (let i = 0; i < seg; i++) {
         const a = start + j * (seg + 1) + i
         const b = a + seg + 1
-        this.tri(a, b, a + 1)
-        this.tri(a + 1, b, b + 1)
+        // Rings that close to a point need one triangle per side, not two.
+        if (profile[j][0] > 0.01) this.tri(a, b, a + 1)
+        if (profile[j + 1][0] > 0.01) this.tri(a + 1, b, b + 1)
       }
   }
 
