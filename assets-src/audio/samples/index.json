@@ -1,0 +1,1097 @@
+{
+  "bansuri": [
+    {
+      "file": "bansuri/0.ogg",
+      "midi": 58.18
+    },
+    {
+      "file": "bansuri/1.ogg",
+      "midi": 59.31
+    },
+    {
+      "file": "bansuri/2.ogg",
+      "midi": 63.13
+    },
+    {
+      "file": "bansuri/3.ogg",
+      "midi": 66.93
+    },
+    {
+      "file": "bansuri/4.ogg",
+      "midi": 69.1
+    },
+    {
+      "file": "bansuri/5.ogg",
+      "midi": 75.07
+    },
+    {
+      "file": "bansuri/6.ogg",
+      "midi": 77.21
+    },
+    {
+      "file": "bansuri/7.ogg",
+      "midi": 82.09
+    }
+  ],
+  "sarangi": [
+    {
+      "file": "sarangi/0.ogg",
+      "midi": 60.04
+    },
+    {
+      "file": "sarangi/1.ogg",
+      "midi": 74
+    },
+    {
+      "file": "sarangi/2.ogg",
+      "midi": 75.98
+    },
+    {
+      "file": "sarangi/3.ogg",
+      "midi": 79.95
+    }
+  ],
+  "harmonium": [
+    {
+      "file": "harmonium/0.ogg",
+      "midi": 43.06
+    },
+    {
+      "file": "harmonium/1.ogg",
+      "midi": 46.07
+    },
+    {
+      "file": "harmonium/2.ogg",
+      "midi": 49.04
+    },
+    {
+      "file": "harmonium/3.ogg",
+      "midi": 52.08
+    },
+    {
+      "file": "harmonium/4.ogg",
+      "midi": 55.07
+    },
+    {
+      "file": "harmonium/5.ogg",
+      "midi": 58.07
+    },
+    {
+      "file": "harmonium/6.ogg",
+      "midi": 61.07
+    },
+    {
+      "file": "harmonium/7.ogg",
+      "midi": 64.1
+    },
+    {
+      "file": "harmonium/8.ogg",
+      "midi": 67.07
+    },
+    {
+      "file": "harmonium/9.ogg",
+      "midi": 70.09
+    },
+    {
+      "file": "harmonium/10.ogg",
+      "midi": 73.08
+    }
+  ],
+  "airhorn": [
+    {
+      "file": "airhorn/0.ogg",
+      "midi": 68.3
+    }
+  ],
+  "tanpura": [
+    {
+      "file": "tanpura/0.ogg",
+      "midi": 39.69
+    }
+  ],
+  "fxPistol": [
+    {
+      "file": "fxPistol/0.ogg"
+    },
+    {
+      "file": "fxPistol/1.ogg"
+    },
+    {
+      "file": "fxPistol/2.ogg"
+    }
+  ],
+  "fxSmg": [
+    {
+      "file": "fxSmg/0.ogg"
+    },
+    {
+      "file": "fxSmg/1.ogg"
+    }
+  ],
+  "fxShotgun": [
+    {
+      "file": "fxShotgun/0.ogg"
+    },
+    {
+      "file": "fxShotgun/1.ogg"
+    }
+  ],
+  "fxDry": [
+    {
+      "file": "fxDry/0.ogg"
+    },
+    {
+      "file": "fxDry/1.ogg"
+    }
+  ],
+  "fxReload": [
+    {
+      "file": "fxReload/0.ogg"
+    },
+    {
+      "file": "fxReload/1.ogg"
+    }
+  ],
+  "fxRicochet": [
+    {
+      "file": "fxRicochet/0.ogg"
+    },
+    {
+      "file": "fxRicochet/1.ogg"
+    },
+    {
+      "file": "fxRicochet/2.ogg"
+    },
+    {
+      "file": "fxRicochet/3.ogg"
+    }
+  ],
+  "fxPunch": [
+    {
+      "file": "fxPunch/0.ogg"
+    },
+    {
+      "file": "fxPunch/1.ogg"
+    },
+    {
+      "file": "fxPunch/2.ogg"
+    },
+    {
+      "file": "fxPunch/3.ogg"
+    },
+    {
+      "file": "fxPunch/4.ogg"
+    }
+  ],
+  "fxWhoosh": [
+    {
+      "file": "fxWhoosh/0.ogg"
+    },
+    {
+      "file": "fxWhoosh/1.ogg"
+    },
+    {
+      "file": "fxWhoosh/2.ogg"
+    },
+    {
+      "file": "fxWhoosh/3.ogg"
+    }
+  ],
+  "fxCane": [
+    {
+      "file": "fxCane/0.ogg"
+    }
+  ],
+  "fxFall": [
+    {
+      "file": "fxFall/0.ogg"
+    },
+    {
+      "file": "fxFall/1.ogg"
+    }
+  ],
+  "fxCrash": [
+    {
+      "file": "fxCrash/0.ogg"
+    },
+    {
+      "file": "fxCrash/1.ogg"
+    },
+    {
+      "file": "fxCrash/2.ogg"
+    }
+  ],
+  "fxClank": [
+    {
+      "file": "fxClank/0.ogg"
+    },
+    {
+      "file": "fxClank/1.ogg"
+    }
+  ],
+  "fxScrape": [
+    {
+      "file": "fxScrape/0.ogg"
+    },
+    {
+      "file": "fxScrape/1.ogg"
+    },
+    {
+      "file": "fxScrape/2.ogg"
+    }
+  ],
+  "fxGlass": [
+    {
+      "file": "fxGlass/0.ogg"
+    },
+    {
+      "file": "fxGlass/1.ogg"
+    },
+    {
+      "file": "fxGlass/2.ogg"
+    }
+  ],
+  "fxBoom": [
+    {
+      "file": "fxBoom/0.ogg"
+    },
+    {
+      "file": "fxBoom/1.ogg"
+    },
+    {
+      "file": "fxBoom/2.ogg"
+    }
+  ],
+  "fxSplash": [
+    {
+      "file": "fxSplash/0.ogg"
+    },
+    {
+      "file": "fxSplash/1.ogg"
+    },
+    {
+      "file": "fxSplash/2.ogg"
+    }
+  ],
+  "fxDoorOpen": [
+    {
+      "file": "fxDoorOpen/0.ogg"
+    },
+    {
+      "file": "fxDoorOpen/1.ogg"
+    }
+  ],
+  "fxDoorClose": [
+    {
+      "file": "fxDoorClose/0.ogg"
+    },
+    {
+      "file": "fxDoorClose/1.ogg"
+    },
+    {
+      "file": "fxDoorClose/2.ogg"
+    }
+  ],
+  "fxStarter": [
+    {
+      "file": "fxStarter/0.ogg"
+    }
+  ],
+  "fxHorn": [
+    {
+      "file": "fxHorn/0.ogg"
+    },
+    {
+      "file": "fxHorn/1.ogg"
+    }
+  ],
+  "fxBus": [
+    {
+      "file": "fxBus/0.ogg"
+    }
+  ],
+  "fxCycle": [
+    {
+      "file": "fxCycle/0.ogg"
+    },
+    {
+      "file": "fxCycle/1.ogg"
+    }
+  ],
+  "fxTemple": [
+    {
+      "file": "fxTemple/0.ogg"
+    },
+    {
+      "file": "fxTemple/1.ogg"
+    }
+  ],
+  "fxMoo": [
+    {
+      "file": "fxMoo/0.ogg"
+    },
+    {
+      "file": "fxMoo/1.ogg"
+    }
+  ],
+  "fxBark": [
+    {
+      "file": "fxBark/0.ogg"
+    },
+    {
+      "file": "fxBark/1.ogg"
+    },
+    {
+      "file": "fxBark/2.ogg"
+    },
+    {
+      "file": "fxBark/3.ogg"
+    },
+    {
+      "file": "fxBark/4.ogg"
+    }
+  ],
+  "fxWings": [
+    {
+      "file": "fxWings/0.ogg"
+    }
+  ],
+  "fxCoo": [
+    {
+      "file": "fxCoo/0.ogg"
+    },
+    {
+      "file": "fxCoo/1.ogg"
+    }
+  ],
+  "fxPeacock": [
+    {
+      "file": "fxPeacock/0.ogg"
+    },
+    {
+      "file": "fxPeacock/1.ogg"
+    },
+    {
+      "file": "fxPeacock/2.ogg"
+    }
+  ],
+  "fxGasp": [
+    {
+      "file": "fxGasp/0.ogg"
+    },
+    {
+      "file": "fxGasp/1.ogg"
+    },
+    {
+      "file": "fxGasp/2.ogg"
+    },
+    {
+      "file": "fxGasp/3.ogg"
+    },
+    {
+      "file": "fxGasp/4.ogg"
+    }
+  ],
+  "fxShout": [
+    {
+      "file": "fxShout/0.ogg"
+    },
+    {
+      "file": "fxShout/1.ogg"
+    },
+    {
+      "file": "fxShout/2.ogg"
+    },
+    {
+      "file": "fxShout/3.ogg"
+    }
+  ],
+  "fxCheer": [
+    {
+      "file": "fxCheer/0.ogg"
+    }
+  ],
+  "fxStep": [
+    {
+      "file": "fxStep/0.ogg"
+    },
+    {
+      "file": "fxStep/1.ogg"
+    },
+    {
+      "file": "fxStep/2.ogg"
+    },
+    {
+      "file": "fxStep/3.ogg"
+    },
+    {
+      "file": "fxStep/4.ogg"
+    },
+    {
+      "file": "fxStep/5.ogg"
+    }
+  ],
+  "fxSlush": [
+    {
+      "file": "fxSlush/0.ogg"
+    },
+    {
+      "file": "fxSlush/1.ogg"
+    },
+    {
+      "file": "fxSlush/2.ogg"
+    },
+    {
+      "file": "fxSlush/3.ogg"
+    },
+    {
+      "file": "fxSlush/4.ogg"
+    }
+  ],
+  "fxHeel": [
+    {
+      "file": "fxHeel/0.ogg"
+    },
+    {
+      "file": "fxHeel/1.ogg"
+    }
+  ],
+  "fxCoins": [
+    {
+      "file": "fxCoins/0.ogg"
+    },
+    {
+      "file": "fxCoins/1.ogg"
+    }
+  ],
+  "fxCamera": [
+    {
+      "file": "fxCamera/0.ogg"
+    },
+    {
+      "file": "fxCamera/1.ogg"
+    }
+  ],
+  "fxSkid": [
+    {
+      "file": "fxSkid/0.ogg"
+    }
+  ],
+  "fxKoel": [
+    {
+      "file": "fxKoel/0.ogg"
+    },
+    {
+      "file": "fxKoel/1.ogg"
+    },
+    {
+      "file": "fxKoel/2.ogg"
+    }
+  ],
+  "bedTraffic": [
+    {
+      "file": "bedTraffic/0.ogg"
+    }
+  ],
+  "bedCrowd": [
+    {
+      "file": "bedCrowd/0.ogg"
+    }
+  ],
+  "bedWater": [
+    {
+      "file": "bedWater/0.ogg"
+    }
+  ],
+  "bedBirds": [
+    {
+      "file": "bedBirds/0.ogg"
+    },
+    {
+      "file": "bedBirds/1.ogg"
+    }
+  ],
+  "bedNight": [
+    {
+      "file": "bedNight/0.ogg"
+    }
+  ],
+  "bedTemple": [
+    {
+      "file": "bedTemple/0.ogg"
+    }
+  ],
+  "bedWild": [
+    {
+      "file": "bedWild/0.ogg"
+    }
+  ],
+  "bedAirport": [
+    {
+      "file": "bedAirport/0.ogg"
+    },
+    {
+      "file": "bedAirport/1.ogg"
+    }
+  ],
+  "enBullet": [
+    {
+      "file": "enBullet/0.ogg"
+    }
+  ],
+  "enBulletRev": [
+    {
+      "file": "enBulletRev/0.ogg"
+    }
+  ],
+  "enBike": [
+    {
+      "file": "enBike/0.ogg"
+    }
+  ],
+  "enBikeRev": [
+    {
+      "file": "enBikeRev/0.ogg"
+    }
+  ],
+  "enScooter": [
+    {
+      "file": "enScooter/0.ogg"
+    }
+  ],
+  "enScooterRev": [
+    {
+      "file": "enScooterRev/0.ogg"
+    }
+  ],
+  "enAuto": [
+    {
+      "file": "enAuto/0.ogg"
+    }
+  ],
+  "enPetrol": [
+    {
+      "file": "enPetrol/0.ogg"
+    }
+  ],
+  "enDiesel": [
+    {
+      "file": "enDiesel/0.ogg"
+    }
+  ],
+  "enSports": [
+    {
+      "file": "enSports/0.ogg"
+    }
+  ],
+  "enHeavy": [
+    {
+      "file": "enHeavy/0.ogg"
+    }
+  ],
+  "enTractor": [
+    {
+      "file": "enTractor/0.ogg"
+    }
+  ],
+  "enBoat": [
+    {
+      "file": "enBoat/0.ogg"
+    }
+  ],
+  "enProp": [
+    {
+      "file": "enProp/0.ogg"
+    }
+  ],
+  "conch": [
+    {
+      "file": "conch/0.ogg"
+    }
+  ],
+  "dholakbass": [
+    {
+      "file": "dholakbass/0.ogg"
+    }
+  ],
+  "fingercym": [
+    {
+      "file": "fingercym/0.ogg"
+    }
+  ],
+  "manjira": [
+    {
+      "file": "manjira/0.ogg"
+    }
+  ],
+  "chime": [
+    {
+      "file": "chime/0.ogg"
+    }
+  ],
+  "ghungroo": [
+    {
+      "file": "ghungroo/0.ogg"
+    },
+    {
+      "file": "ghungroo/1.ogg"
+    },
+    {
+      "file": "ghungroo/2.ogg"
+    },
+    {
+      "file": "ghungroo/3.ogg"
+    }
+  ],
+  "darbuka": [
+    {
+      "file": "darbuka/0.ogg"
+    },
+    {
+      "file": "darbuka/1.ogg"
+    },
+    {
+      "file": "darbuka/2.ogg"
+    },
+    {
+      "file": "darbuka/3.ogg"
+    },
+    {
+      "file": "darbuka/4.ogg"
+    },
+    {
+      "file": "darbuka/5.ogg"
+    },
+    {
+      "file": "darbuka/6.ogg"
+    },
+    {
+      "file": "darbuka/7.ogg"
+    },
+    {
+      "file": "darbuka/8.ogg"
+    },
+    {
+      "file": "darbuka/9.ogg"
+    }
+  ],
+  "conga": [
+    {
+      "file": "conga/0.ogg"
+    },
+    {
+      "file": "conga/1.ogg"
+    },
+    {
+      "file": "conga/2.ogg"
+    },
+    {
+      "file": "conga/3.ogg"
+    },
+    {
+      "file": "conga/4.ogg"
+    },
+    {
+      "file": "conga/5.ogg"
+    },
+    {
+      "file": "conga/6.ogg"
+    },
+    {
+      "file": "conga/7.ogg"
+    }
+  ],
+  "frame": [
+    {
+      "file": "frame/0.ogg"
+    },
+    {
+      "file": "frame/1.ogg"
+    },
+    {
+      "file": "frame/2.ogg"
+    },
+    {
+      "file": "frame/3.ogg"
+    }
+  ],
+  "bassdrum": [
+    {
+      "file": "bassdrum/0.ogg"
+    },
+    {
+      "file": "bassdrum/1.ogg"
+    },
+    {
+      "file": "bassdrum/2.ogg"
+    },
+    {
+      "file": "bassdrum/3.ogg"
+    }
+  ],
+  "claps": [
+    {
+      "file": "claps/0.ogg"
+    },
+    {
+      "file": "claps/1.ogg"
+    },
+    {
+      "file": "claps/2.ogg"
+    },
+    {
+      "file": "claps/3.ogg"
+    },
+    {
+      "file": "claps/4.ogg"
+    },
+    {
+      "file": "claps/5.ogg"
+    }
+  ],
+  "claves": [
+    {
+      "file": "claves/0.ogg"
+    },
+    {
+      "file": "claves/1.ogg"
+    }
+  ],
+  "wood": [
+    {
+      "file": "wood/0.ogg"
+    },
+    {
+      "file": "wood/1.ogg"
+    }
+  ],
+  "tambourine": [
+    {
+      "file": "tambourine/0.ogg"
+    },
+    {
+      "file": "tambourine/1.ogg"
+    },
+    {
+      "file": "tambourine/2.ogg"
+    },
+    {
+      "file": "tambourine/3.ogg"
+    }
+  ],
+  "shaker": [
+    {
+      "file": "shaker/0.ogg"
+    },
+    {
+      "file": "shaker/1.ogg"
+    },
+    {
+      "file": "shaker/2.ogg"
+    },
+    {
+      "file": "shaker/3.ogg"
+    }
+  ],
+  "nepalbell": [
+    {
+      "file": "nepalbell/0.ogg",
+      "midi": 84.44
+    },
+    {
+      "file": "nepalbell/1.ogg",
+      "midi": 80.73
+    },
+    {
+      "file": "nepalbell/2.ogg",
+      "midi": 82.63
+    }
+  ],
+  "gong": [
+    {
+      "file": "gong/0.ogg"
+    }
+  ],
+  "cymswell": [
+    {
+      "file": "cymswell/0.ogg"
+    },
+    {
+      "file": "cymswell/1.ogg"
+    }
+  ],
+  "erhu": [
+    {
+      "file": "erhu/0.ogg",
+      "midi": 61.9
+    },
+    {
+      "file": "erhu/1.ogg",
+      "midi": 64.01
+    },
+    {
+      "file": "erhu/2.ogg",
+      "midi": 65.92
+    },
+    {
+      "file": "erhu/3.ogg",
+      "midi": 68.06
+    },
+    {
+      "file": "erhu/4.ogg",
+      "midi": 70.03
+    },
+    {
+      "file": "erhu/5.ogg",
+      "midi": 72.15
+    },
+    {
+      "file": "erhu/6.ogg",
+      "midi": 74.21
+    },
+    {
+      "file": "erhu/7.ogg",
+      "midi": 75.99
+    },
+    {
+      "file": "erhu/8.ogg",
+      "midi": 78.06
+    },
+    {
+      "file": "erhu/9.ogg",
+      "midi": 80.16
+    }
+  ],
+  "guitar": [
+    {
+      "file": "guitar/0.ogg",
+      "midi": 39.96
+    },
+    {
+      "file": "guitar/1.ogg",
+      "midi": 39.97
+    },
+    {
+      "file": "guitar/2.ogg",
+      "midi": 43
+    },
+    {
+      "file": "guitar/3.ogg",
+      "midi": 43.01
+    },
+    {
+      "file": "guitar/4.ogg",
+      "midi": 46.01
+    },
+    {
+      "file": "guitar/5.ogg",
+      "midi": 45.99
+    },
+    {
+      "file": "guitar/6.ogg",
+      "midi": 48.9
+    },
+    {
+      "file": "guitar/7.ogg",
+      "midi": 48.9
+    },
+    {
+      "file": "guitar/8.ogg",
+      "midi": 52.08
+    },
+    {
+      "file": "guitar/9.ogg",
+      "midi": 52.07
+    },
+    {
+      "file": "guitar/10.ogg",
+      "midi": 55.04
+    },
+    {
+      "file": "guitar/11.ogg",
+      "midi": 55.03
+    },
+    {
+      "file": "guitar/12.ogg",
+      "midi": 58.07
+    },
+    {
+      "file": "guitar/13.ogg",
+      "midi": 58.07
+    },
+    {
+      "file": "guitar/14.ogg",
+      "midi": 61.02
+    },
+    {
+      "file": "guitar/15.ogg",
+      "midi": 61.02
+    },
+    {
+      "file": "guitar/16.ogg",
+      "midi": 64.02
+    },
+    {
+      "file": "guitar/17.ogg",
+      "midi": 64.02
+    },
+    {
+      "file": "guitar/18.ogg",
+      "midi": 67.02
+    },
+    {
+      "file": "guitar/19.ogg",
+      "midi": 67.02
+    },
+    {
+      "file": "guitar/20.ogg",
+      "midi": 69.99
+    },
+    {
+      "file": "guitar/21.ogg",
+      "midi": 70
+    },
+    {
+      "file": "guitar/22.ogg",
+      "midi": 72.98
+    },
+    {
+      "file": "guitar/23.ogg",
+      "midi": 72.98
+    }
+  ],
+  "bass": [
+    {
+      "file": "bass/0.ogg",
+      "midi": 25.01
+    },
+    {
+      "file": "bass/1.ogg",
+      "midi": 25.02
+    },
+    {
+      "file": "bass/2.ogg",
+      "midi": 28.17
+    },
+    {
+      "file": "bass/3.ogg",
+      "midi": 28.17
+    },
+    {
+      "file": "bass/4.ogg",
+      "midi": 30.03
+    },
+    {
+      "file": "bass/5.ogg",
+      "midi": 30.02
+    },
+    {
+      "file": "bass/6.ogg",
+      "midi": 32.97
+    },
+    {
+      "file": "bass/7.ogg",
+      "midi": 32.97
+    },
+    {
+      "file": "bass/8.ogg",
+      "midi": 36
+    },
+    {
+      "file": "bass/9.ogg",
+      "midi": 35.99
+    },
+    {
+      "file": "bass/10.ogg",
+      "midi": 39.01
+    },
+    {
+      "file": "bass/11.ogg",
+      "midi": 39
+    },
+    {
+      "file": "bass/12.ogg",
+      "midi": 41.98
+    },
+    {
+      "file": "bass/13.ogg",
+      "midi": 41.98
+    }
+  ],
+  "kick": [
+    {
+      "file": "kick/0.ogg"
+    },
+    {
+      "file": "kick/1.ogg"
+    },
+    {
+      "file": "kick/2.ogg"
+    }
+  ],
+  "snare": [
+    {
+      "file": "snare/0.ogg"
+    },
+    {
+      "file": "snare/1.ogg"
+    },
+    {
+      "file": "snare/2.ogg"
+    }
+  ],
+  "ghost": [
+    {
+      "file": "ghost/0.ogg"
+    },
+    {
+      "file": "ghost/1.ogg"
+    }
+  ],
+  "hat": [
+    {
+      "file": "hat/0.ogg"
+    },
+    {
+      "file": "hat/1.ogg"
+    },
+    {
+      "file": "hat/2.ogg"
+    },
+    {
+      "file": "hat/3.ogg"
+    }
+  ],
+  "hatopen": [
+    {
+      "file": "hatopen/0.ogg"
+    },
+    {
+      "file": "hatopen/1.ogg"
+    }
+  ],
+  "ride": [
+    {
+      "file": "ride/0.ogg"
+    },
+    {
+      "file": "ride/1.ogg"
+    }
+  ],
+  "crash": [
+    {
+      "file": "crash/0.ogg"
+    },
+    {
+      "file": "crash/1.ogg"
+    }
+  ],
+  "tom": [
+    {
+      "file": "tom/0.ogg"
+    },
+    {
+      "file": "tom/1.ogg"
+    }
+  ]
+}

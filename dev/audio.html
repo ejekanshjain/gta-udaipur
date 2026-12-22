@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audio test bench</title>
+    <style>
+      :root { color-scheme: dark; font: 14px/1.4 system-ui, sans-serif; background: #17120d; color: #f0e4d2 }
+      body { margin: 0; padding: 20px; max-width: 1200px }
+      h1 { font-size: 20px; margin: 0 0 4px }
+      h2 { font-size: 15px; margin: 24px 0 8px; color: #e9a24b }
+      button { background: #33261a; color: inherit; border: 1px solid #5b442c; border-radius: 6px; padding: 6px 10px; margin: 0 6px 6px 0; cursor: pointer }
+      button:hover, button[aria-pressed='true'] { background: #8a4b1c }
+      .row { display: grid; grid-template-columns: 90px 80px 1fr 1fr 1fr 1fr; gap: 12px; align-items: center; margin-bottom: 4px }
+      .mix { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 20px }
+      label { display: flex; gap: 8px; align-items: center }
+      label span { min-width: 70px }
+      input[type='range'] { flex: 1; min-width: 60px; accent-color: #e9a24b }
+      canvas { width: 100%; height: 160px; background: #0b0806; border-radius: 6px }
+      pre { margin: 8px 0 0 }
+    </style>
+  </head>
+  <body>
+    <h1>Audio Test Bench</h1>
+    <p>Click <b>Unlock</b> first. Use the listener sliders to hear distance, panning, and reverb.</p>
+    <div id="app"></div>
+    <script type="module" src="./audio.ts"></script>
+  </body>
+</html>
