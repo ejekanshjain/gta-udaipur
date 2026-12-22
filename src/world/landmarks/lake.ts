@@ -341,8 +341,14 @@ export function jagMandir(k: Kit, w: World) {
     [-432, 985],
     [-424, 985],
     [-428, 975],
-    [-428, 995]
+    [-428, 995],
+    [-441, 935]
   ])
+  // Ghat steps on the north-east wall run down into the lake, so boats can land and swimmers can climb out.
+  const dock = base.indexOf(nearest(base, -441, 935))
+  const wall = new Line(...base[dock], ...base[(dock + 1) % base.length])
+  k.stairs(wall, wall.len / 2 - 3.5, wall.len / 2 + 3.5, 9.8, level - 2, 0, y, buff, L.ASHLAR, 3)
+  for (const s of [-4.4, 4.4]) k.lamp(...wall.flat(wall.len / 2 + s, -0.8), 3.2, y)
   const p = new Plan(-478, 976, -0.12)
   gulMahal(k, p, y, stone)
   // The arcaded east front, with marble elephants standing in the water before it.
