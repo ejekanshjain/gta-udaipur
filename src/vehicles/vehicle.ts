@@ -460,6 +460,7 @@ export class Vehicle {
       }
       return
     }
+    if (!body.isEnabled()) this.revive()
     f.read()
     this.before.set(f.p.x, f.p.y, f.p.z)
     this.turnBefore.set(f.q.x, f.q.y, f.q.z, f.q.w)
@@ -494,6 +495,25 @@ export class Vehicle {
     else if (sim instanceof Hull && parked && f.v.x ** 2 + f.v.z ** 2 < 1e-3) this.calm += h
   }
   private readonly quaternionStep = this.turnNow.clone()
+
+  /**
+   * Rapier switches a body off when a collision gives it an impossible speed, for example against a tumbling bike.
+   * This puts the vehicle back where it was one step earlier, with most of its speed gone.
+   */
+  private revive() {
+    const { body, before, turnBefore: q, last } = this
+    body.setEnabled(true)
+    body.setTranslation(before, true)
+    body.setRotation(q, true)
+    const keep = Math.hypot(last.x, last.y, last.z) < 90 ? 0.4 : 0
+    PULL.x = last.x * keep
+    PULL.y = 0
+    PULL.z = last.z * keep
+    body.setLinvel(PULL, true)
+    PULL.x = PULL.z = 0
+    body.setAngvel(PULL, true)
+    this.fresh = true
+  }
 
   /** Puts things without wheels to sleep once they lie still. */
   private rest(h: number, parked: boolean) {
