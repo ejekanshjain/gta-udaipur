@@ -717,6 +717,13 @@ export class Tiler {
     }
   }
 
+  /** Whether a point beside an edge lies on another road. */
+  private meets(e: number, [x, , z]: [number, number, number]) {
+    const { w } = this
+    const r = w.nearestRoad(x, z, 14, q => q !== e && w.edgeClass[q] <= ROAD.foot)
+    return !!r && r.d < w.edgeWidth[r.edge] / 2 + 0.2
+  }
+
   private deck(
     m: MeshBuilder,
     solid: Solid | null,
@@ -773,6 +780,9 @@ export class Tiler {
         // Parapet and arched stone side of the causeway.
         const a = at(t0, o * w, y0 - 3)
         const b = at(t1, o * w, y1 - 3)
+        // Leave the wall out where another road joins or runs alongside.
+        if (this.meets(e, a) || this.meets(e, b) || this.meets(e, at((t0 + t1) / 2, o * w, 0)))
+          continue
         const q: [number, number, number][] =
           o > 0
             ? [b, a, [a[0], y0 + 0.9, a[2]], [b[0], y1 + 0.9, b[2]]]
