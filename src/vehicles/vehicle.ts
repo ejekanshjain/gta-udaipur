@@ -324,6 +324,8 @@ export class Vehicle {
 
   set mode(m: Mode) {
     this.dazed = false
+    // A bike that fell while it was ridden is still in this mode, so stand it up before anything else.
+    if (m === 'driven' && this.sim instanceof Bike && this.sim.fallen) this.pickUp()
     if (m === this.state || this.kind === 'airliner') return
     const was = this.state
     this.state = m
@@ -338,7 +340,6 @@ export class Vehicle {
     this.body.enableCcd(m === 'driven')
     if (m === 'driven') {
       this.engineOn = !this.wrecked
-      if (this.sim instanceof Bike && this.sim.fallen) this.pickUp()
       this.body.wakeUp()
     }
     this.fresh = true
@@ -614,6 +615,11 @@ export class Vehicle {
     this.body.linvel(PULL)
     V.set(0, 0, 1).applyQuaternion(this.quaternion)
     return V.x * PULL.x + V.y * PULL.y + V.z * PULL.z
+  }
+
+  /** True for a two-wheeler lying on its side. */
+  get fallen() {
+    return this.sim instanceof Bike && this.sim.fallen
   }
 
   /** Compass angle: the nose points to (sin, 0, cos). */
