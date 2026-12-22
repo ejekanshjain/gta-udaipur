@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { View } from '../src/render/view'
+import { onLandmark } from '../src/world/landmarks/clear'
 
 /**
  * Flies around the landmarks. Drag to look, WASD to move, Q and E for height, Shift for speed, C for collision shapes.
@@ -10,14 +11,44 @@ const status = document.getElementById('status') as HTMLParagraphElement
 const v = await View.load(canvas, 'high', label => {
   status.textContent = label
 })
+// Landmark trees join the tile trees here, and tile trees that stand on a landmark are left out.
+const tileTrees = v.streamer.trees.bind(v.streamer)
+const kept = new WeakMap<Float32Array, Float32Array>()
+const thin = (t: Float32Array) => {
+  let k = kept.get(t)
+  if (!k) {
+    const out: number[] = []
+    for (let i = 0; i < t.length; i += 6)
+      if (!onLandmark(t[i + 1], t[i + 3])) out.push(...t.subarray(i, i + 6))
+    k = new Float32Array(out)
+    kept.set(t, k)
+  }
+  return k
+}
+v.streamer.trees = function* () {
+  for (const t of tileTrees()) yield thin(t)
+  for (const d of v.streamer.landmarks) if (d.trees?.length) yield d.trees
+}
 const cam = v.camera
 let yaw = 0
 let pitch = 0
 const aim = () => cam.rotation.set(pitch, yaw, 0, 'YXZ')
 
 /** Puts the camera at x, z and height y (above ground or water when up is true), facing tx, ty, tz. */
-function look(x: number, y: number, z: number, tx: number, ty: number, tz: number, up = false, fov = 60) {
-  const ground = Math.max(v.ground.at(x, z), v.world.shoreAt(x, z) < 0 ? v.world.waterLevel(x, z) : -1e9)
+function look(
+  x: number,
+  y: number,
+  z: number,
+  tx: number,
+  ty: number,
+  tz: number,
+  up = false,
+  fov = 60
+) {
+  const ground = Math.max(
+    v.ground.at(x, z),
+    v.world.shoreAt(x, z) < 0 ? v.world.waterLevel(x, z) : -1e9
+  )
   cam.position.set(x, up ? ground + y : y, z)
   cam.fov = fov
   cam.updateProjectionMatrix()
@@ -47,7 +78,10 @@ const down = new THREE.Vector3(0, -1, 0)
 /** Heights of every collision surface under a point, highest first, ending with the ground. */
 function drop(x: number, z: number) {
   ray.set(new THREE.Vector3(x, 2000, z), down)
-  return [...ray.intersectObjects(solids).map(h => +h.point.y.toFixed(2)), +v.ground.at(x, z).toFixed(2)]
+  return [
+    ...ray.intersectObjects(solids).map(h => +h.point.y.toFixed(2)),
+    +v.ground.at(x, z).toFixed(2)
+  ]
 }
 
 const nav = document.getElementById('places') as HTMLElement

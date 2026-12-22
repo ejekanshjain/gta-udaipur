@@ -1,9 +1,21 @@
 import type { MeshData } from '../mesh'
 import type { Collision, Tiler } from '../tile'
+import { karniMata, monsoonPalace, neemachMata, ropewayLine } from './hills'
 import { Kit } from './kit'
 import { arsiVilas, jagMandir, lakePalace, mohanMandir } from './lake'
 import { cityPalace, palaceHotels } from './palace'
+import {
+  bund,
+  mall,
+  motiMagri,
+  nehruPark,
+  saheliyon,
+  solarObservatory,
+  stadium,
+  sukhadia
+} from './parks'
 import { cityGates, clockTower, gangaur, ghats, jagdish } from './town'
+import { airport, station } from './transport'
 
 export interface LandmarkData {
   name: string
@@ -18,6 +30,8 @@ export interface LandmarkData {
   near?: number
   /** Trees that belong to the site: kind, x, y, z, scale, turn, as in TileData.trees. */
   trees?: Float32Array
+  /** Light heads at the site: x, y, z, as in TileData.lamps. */
+  lamps?: Float32Array
 }
 
 interface Site {
@@ -109,7 +123,49 @@ const SITES: Site[] = [
     range: 1800,
     near: 150,
     build: k => clockTower(k, 205, -599, 0.6)
-  }
+  },
+  { name: 'Sajjangarh', x: -4453, z: -1862, range: 14000, near: 320, build: monsoonPalace },
+  {
+    name: 'Sukhadia Circle',
+    x: 811,
+    z: -2737.6,
+    range: 1800,
+    near: 180,
+    build: (k, t) => sukhadia(k, t.w)
+  },
+  { name: 'Saheliyon ki Bari', x: 190, z: -2950, range: 1800, near: 260, build: saheliyon },
+  { name: 'Moti Magri', x: -302, z: -2638, range: 3000, near: 160, build: motiMagri },
+  {
+    name: 'Nehru Park',
+    x: -1026,
+    z: -2197,
+    range: 4000,
+    near: 300,
+    build: (k, t) => nehruPark(k, t.w)
+  },
+  {
+    name: 'Solar Observatory',
+    x: -955,
+    z: -3106,
+    range: 4000,
+    near: 200,
+    build: (k, t) => solarObservatory(k, t.w)
+  },
+  { name: 'Fateh Sagar Bund', x: -440, z: -2660, range: 3500, near: 950, build: bund },
+  { name: 'Karni Mata Temple', x: 582, z: 1148, range: 4000, near: 180, build: karniMata },
+  { name: 'Karni Mata Ropeway', x: 437, z: 1055, range: 2500, near: 320, build: ropewayLine },
+  { name: 'Neemach Mata Temple', x: -766, z: -4063, range: 4000, near: 180, build: neemachMata },
+  {
+    name: 'Celebration Mall',
+    x: 1920,
+    z: -4000,
+    range: 2500,
+    near: 280,
+    build: (k, t) => mall(k, t.w)
+  },
+  { name: 'Bhupal Stadium', x: 575, z: -1801, range: 2500, near: 280, build: stadium },
+  { name: 'Airport', x: 21000, z: -4700, range: 16000, near: 1500, build: airport },
+  { name: 'Udaipur City Station', x: 1620, z: 948, range: 2500, near: 260, build: station }
 ]
 
 /** Builds every hand-shaped landmark once, at startup. */
@@ -129,7 +185,8 @@ export function buildLandmarks(t: Tiler): LandmarkData[] {
       mesh: full.m.build(),
       solid: full.s.build(),
       lod: coarse.m.build(),
-      trees: new Float32Array(full.trees)
+      trees: new Float32Array(full.trees),
+      lamps: new Float32Array(full.lamps)
     }
   })
 }

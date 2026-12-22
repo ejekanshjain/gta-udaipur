@@ -1,0 +1,74 @@
+/** Circles as [x, z, radius] where a landmark covers the ground. */
+const DISCS: readonly (readonly [number, number, number])[] = [
+  [41, 236, 46],
+  [-357, 125, 76],
+  [-225, -300, 14],
+  [-837, 192, 26],
+  [-302, -2638, 20],
+  [811, -2737.6, 58],
+  [-955, -3106, 32],
+  [582, 1148, 17],
+  [318, 990, 14],
+  [556, 1120, 14],
+  [-766, -4063, 19],
+  [415, -1144, 27],
+  [1168, -995, 22],
+  [1273, -341, 19],
+  [1600, 33, 16],
+  [829.5, 1002, 17],
+  [-166, -681, 15],
+  [-187, -532, 9],
+  [205, -599, 8],
+  [21037, -4992, 64],
+  [21288, -4941, 12]
+]
+
+/** Axis-aligned boxes as [x0, z0, x1, z1] where a landmark covers the ground. */
+const BOXES: readonly (readonly [number, number, number, number])[] = [
+  // City Palace, its slope to the lake, and the hotels.
+  [-50, -200, 86, -128],
+  [-120, -128, 100, 0],
+  [-108, 0, 112, 107],
+  [-62, 60, -44, 130],
+  [-26, 133, 20, 222],
+  // Jag Mandir and Nehru Park.
+  [-692, 898, -412, 1048],
+  [-1115, -2335, -930, -2070],
+  // Gangaur Ghat, Jagdish Temple, and the smaller ghats.
+  [-172, -434, -116, -333],
+  [-3, -374, 53, -343],
+  [-133, -281, -119, -254],
+  [-338, -508, -318, -476],
+  [-180, -500, -170, -468],
+  [-415, -195, -362, -141],
+  // Sajjangarh and Saheliyon ki Bari's courts.
+  [-4494, -1896, -4418, -1832],
+  [136, -2974, 194, -2921],
+  [142, -3022, 170, -2994],
+  [137, -2905, 161, -2880],
+  // Stadium field, mall, and station.
+  [508, -1898, 640, -1706],
+  [1833, -4050, 1996, -3946],
+  [1596, 812, 1664, 1086],
+  // Terminal, aprons, and hangars.
+  [20880, -4886, 21004, -4745],
+  [20862, -4790, 21145, -4568],
+  [21180, -4910, 21318, -4804]
+]
+
+/** The runway strip as start, unit direction, length, and half-width. */
+const RUNWAY = { x: 20400.7, z: -4395.7, dx: 0.98912, dz: -0.1471, len: 2278, half: 75 }
+
+/** True where a landmark stands, so the city mesher can keep trees, lamps, stalls, and parked cars off it. */
+export function onLandmark(x: number, z: number) {
+  if (x > 20300) {
+    const px = x - RUNWAY.x
+    const pz = z - RUNWAY.z
+    const s = px * RUNWAY.dx + pz * RUNWAY.dz
+    if (s > -240 && s < RUNWAY.len + 240 && Math.abs(px * RUNWAY.dz - pz * RUNWAY.dx) < RUNWAY.half)
+      return true
+  }
+  for (const [x0, z0, x1, z1] of BOXES) if (x > x0 && x < x1 && z > z0 && z < z1) return true
+  for (const [cx, cz, r] of DISCS) if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true
+  return false
+}

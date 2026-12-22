@@ -93,7 +93,7 @@ function island(
   rail: 'rail' | 'merlon' | 'none',
   gaps: readonly Point[] = []
 ) {
-  k.m.prism(p, level - 5, floor, L.PLASTER_WORN, tone, 1 / 4)
+  k.m.prism(p, level - 5, floor, L.PLASTER, tone, 1 / 4)
   k.m.prism(grow(p, 0.12), level - 5, level + 0.3, L.RUBBLE, hex('#8b8670'))
   k.m.cap(p, floor, L.PAVER, paving, 1 / 4)
   k.s.prism(p, level - 5, floor)
@@ -195,6 +195,17 @@ export function lakePalace(k: Kit, w: World) {
   k.m.cap(grow(pool, 0.4), y + 0.25, L.MARBLE, marble)
   k.m.cap(pool, y + 0.27, L.PAINT, hex('#3fa5b8'))
   k.s.prism(grow(pool, 0.4), y, y + 0.25)
+  for (const [u, v, r] of [
+    [-24, 34, 8],
+    [-36, 14, 6],
+    [-20, 48, 5]
+  ]) {
+    const [x, z] = p.at(u, v)
+    if (w.shoreAt(x, z) < 1) continue
+    k.m.prism(ring(x, z, r + 0.3, 24), y, y + 0.14, L.MARBLE, marble)
+    k.m.cap(ring(x, z, r + 0.3, 24), y + 0.14, L.LUSH, hex('#cfe0a0'))
+    k.s.prism(ring(x, z, r + 0.3, 12), y, y + 0.14)
+  }
   // The domed bays that bulge from the lake fronts.
   const kiosk: Storey[] = [
     { h: 0.7 },
@@ -402,6 +413,19 @@ export function jagMandir(k: Kit, w: World) {
       { tone: stone, trim: stone, layer: L.ASHLAR, dome: hex('#e0c38a'), turn: Math.PI / 8 }
     )
   }
+  // Lawn covers the west garden, crossed by paved walks.
+  const west = base.filter(q => q[0] < -556)
+  const green: Point[] = west.map(([x, z]): Point => {
+    const d = Math.hypot(x + 608, z - 978)
+    return [x - ((x + 608) / d) * 5, z - ((z - 978) / d) * 5]
+  })
+  k.m.cap(green, y + 0.03, L.LUSH, hex('#c6d79a'), 1 / 3)
+  for (const w of [
+    turned(-608, 978, 46, 1.5, 0),
+    turned(-606, 978, 1.5, 40, 0),
+    turned(-576, 968, 1.5, 36, 0.05)
+  ])
+    k.m.cap(w, y + 0.06, L.PAVER, paving)
   // The round lawn, its marble paths, and the fountains.
   const lawn: [number, number, number][] = [
     [-600, 978, 15],
@@ -459,7 +483,20 @@ export function jagMandir(k: Kit, w: World) {
     [-588, 966, TREE.flower, 1.2],
     [-588, 990, TREE.flower, 1.2],
     [-640, 948, TREE.palm, 1.2],
-    [-480, 948, TREE.neem, 1.1]
+    [-480, 948, TREE.neem, 1.1],
+    [-628, 940, TREE.neem, 1.2],
+    [-606, 936, TREE.banyan, 1.2],
+    [-590, 930, TREE.neem, 1.1],
+    [-656, 996, TREE.neem, 1.2],
+    [-640, 1024, TREE.neem, 1.2],
+    [-600, 1022, TREE.banyan, 1],
+    [-576, 1016, TREE.neem, 1.1],
+    [-548, 922, TREE.neem, 1.1],
+    [-544, 1008, TREE.neem, 1.1],
+    [-520, 990, TREE.neem, 1.1],
+    [-514, 950, TREE.neem, 1.2],
+    [-470, 1010, TREE.palm, 1.3],
+    [-452, 972, TREE.palm, 1.3]
   ])
     if (inside(x, z)) k.tree(kind, x, z, s, y)
 }
@@ -615,7 +652,7 @@ function gulMahal(k: Kit, p: Plan, y: number, stone: Rgb) {
       [0.4, 6.1]
     ],
     k.fine ? 28 : 12,
-    L.PLASTER_WORN,
+    L.PLASTER,
     dome
   )
   k.finial(p.x, t + 7.9, p.z, 0.75, stone)

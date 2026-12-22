@@ -243,6 +243,9 @@ export class Kit {
   /** Trees to plant here: kind, x, y, z, scale, turn, as in TileData.trees. */
   readonly trees: number[] = []
 
+  /** Light heads at this site: x, y, z, as in TileData.lamps. */
+  readonly lamps: number[] = []
+
   /** Plants a tree from the shared tree set, on the ground unless y is given. */
   tree(kind: number, x: number, z: number, scale = 1, y = this.g(x, z)) {
     this.trees.push(kind, x, y - 0.15, z, scale, (x * 1.7 + z * 2.3) % 6.28)
@@ -845,7 +848,7 @@ export class Kit {
           [p[i][0], first, p[i][1]],
           [p[j][0], first, p[j][1]],
           [d.dz, 0, -d.dx],
-          storeys[0].layer ?? o.layer ?? L.PLASTER_WORN,
+          storeys[0].layer ?? o.layer ?? L.PLASTER,
           storeys[0].tone ?? o.tone ?? TONE.buff,
           1 / 4,
           FOOT
@@ -1899,6 +1902,7 @@ export class Kit {
       L.PAINT,
       hex('#f4e6bf')
     )
+    this.lamps.push(x, y + h + 0.4, z)
     this.s.box(x, y, z, 0.12, h, 0.12, 1, 0)
   }
 

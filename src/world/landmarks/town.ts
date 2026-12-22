@@ -52,7 +52,7 @@ export function gangaur(k: Kit, t: Tiler) {
   )
   // The southern haveli drops straight into the lake.
   const low: Storey[] = [
-    { h: y + 1.2 - (level - 4), layer: L.PLASTER_WORN, band: true },
+    { h: y + 1.2 - (level - 4), layer: L.PLASTER, band: true },
     { h: 3.6, win: { ...maroon, gap: 3.6 }, band: true },
     { h: 3.6, win: { ...maroon, gap: 3.6 }, band: true, eave: 0.7 }
   ]
@@ -162,7 +162,7 @@ function bagore(k: Kit, f: Line, y: number) {
       y
     ) + 0.12
   const body: Storey[] = [
-    { h: 5, layer: L.PLASTER_WORN },
+    { h: 5, layer: L.PLASTER },
     {
       h: 4.4,
       win: { ...maroon, w: 1.7, h: 2.7, sill: 0.4, gap: 3, fill: 'dark', depth: 0.8 },
@@ -820,7 +820,7 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
       pol(k, new Line(1156, -1000, 1180.6, -1000), y, 11, {
         r: 3.8,
         sides: true,
-        tone: hex('#dfa27c')
+        tone: hex('#dfb791')
       })
       k.drape(rect(1149, -1008, 1187, -984), L.PAVER, paving)
       break
@@ -913,7 +913,7 @@ export function clockTower(k: Kit, x: number, z: number, a: number) {
     [
       {
         h: 4.6,
-        win: { w: 2.2, h: 3.4, sill: 0.2, gap: 6, fill: 'dark', depth: 0.7 },
+        win: { w: 2.2, h: 3.4, sill: 0.2, gap: 4.2, fill: 'dark', depth: 0.7 },
         band: true,
         eave: 1.3,
         layer: L.ASHLAR,
@@ -921,7 +921,7 @@ export function clockTower(k: Kit, x: number, z: number, a: number) {
       },
       {
         h: 4,
-        win: { w: 2, h: 2.6, sill: 0.9, gap: 6, fill: 'dark', depth: 0.6 },
+        win: { w: 2, h: 2.6, sill: 0.9, gap: 4.2, fill: 'dark', depth: 0.6 },
         band: true,
         eave: 1.2,
         layer: L.ASHLAR,
@@ -936,7 +936,11 @@ export function clockTower(k: Kit, x: number, z: number, a: number) {
     box(2.6),
     b,
     [
-      { h: 5.2, win: { w: 2.1, h: 3.8, sill: 0.5, gap: 5, fill: 'dark', depth: 0.7 }, band: true },
+      {
+        h: 5.2,
+        win: { w: 2.1, h: 3.8, sill: 0.5, gap: 3.6, fill: 'dark', depth: 0.7 },
+        band: true
+      },
       { h: 4.4, band: true },
       { h: 0.9, eave: 1.5 }
     ],
