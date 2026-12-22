@@ -8,6 +8,9 @@ These files are the inputs to the build scripts in `tools/`. The game loads only
 | `map/`       | `footprints.jsonl.gz`, 129,368 building outlines  | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), ODbL | `tools/build_map.py`     |
 | `elevation/` | Terrarium height tiles at zoom 13                 | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), SRTM public domain data               | `tools/build_map.py`     |
 | `materials/` | Ground, wall, and wood textures                   | [Poly Haven](https://polyhaven.com/license), CC0                                                         | `tools/bake_textures.py` |
+| `photos/` | Shop interiors and wall paintings | [Wikimedia Commons](https://commons.wikimedia.org/), CC BY and CC BY-SA, credited under Photographs | `tools/bake_textures.py` |
+| `skies/` | HDR skies | [Poly Haven](https://polyhaven.com/license), CC0 | `tools/bake_sky.py` |
+| `trees/` | Leaf cards and trunks baked from tree scans | [Poly Haven](https://polyhaven.com/license), CC0. `tools/fetch_trees.py` downloads the scans. | `tools/pack_trees.py` |
 | `audio/`     | Recorded instruments, engines, and street sounds  | Freesound, Versilian Studios, and Karoryfer Samples, all CC0. See [audio/CREDITS.md](audio/CREDITS.md).    | `assets-src/audio/build.ts` |
 | `people/bodies/`, `people/tex/` | 28 character models with colour and normal maps | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation | `tools/bake_people_*` |
 | `people/clips/` | Walks, idles, talking, and dancing (`m_*`, `f_*`) | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation | `tools/bake_people_clips.mjs` |
@@ -39,3 +42,73 @@ python3 tools/bake_people_textures.py veer meera
 - `bake_people_extract.mjs` and `bake_people_import.py` fill `people/` from original Rocketbox FBX and PNG files. You need them only to add an avatar or a clip.
 
 Open `dev/people.html` to check the result.
+
+## Vehicles
+
+`vehicles/models.json` lists the source models with their links, licences, and checksums. The bake downloads each one from the [Objaverse](https://huggingface.co/datasets/allenai/objaverse) copy of Sketchfab into `claude-scratchpad/vehicles/cache`, so the originals stay out of Git.
+
+```sh
+bun tools/bake_vehicles.ts              # bake everything
+bun tools/bake_vehicles.ts bus auto     # rebake these and reuse the rest
+bun tools/bake_vehicles.ts --list bus   # print a model's loose pieces
+```
+
+- `bake_vehicles_models.ts` says which pieces are wheels, doors, and lamps, and what gets removed or repainted.
+- `bake_vehicles_code.ts` builds the tourist boat, rickshaw hood, trolley, luggage racks, light bars, and railway coach.
+- `bake_vehicles_atlas.py` paints the signs and packs the textures.
+
+Every model below was changed: we removed maker's marks, recoloured the paint, simplified the mesh, and added Indian fittings. The game shows these credits.
+
+| Used For                  | Source Model                                                                                            | Author            | Licence   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------- | --------- |
+| Aravalli Thump 350        | [Yamaha Sports650 XS1 1970](https://sketchfab.com/3d-models/a72bb4dc5bd2484d88b3a7fdaeaaa8c8)           | freeReef          | CC BY 4.0 |
+| Mewar Dhavak 110          | [125cc Naked Motorcycle](https://sketchfab.com/3d-models/c8c2a4c00c464c99969b1fc7503b14d2)              | drydoctoregg      | CC BY 4.0 |
+| Pichola Sathi             | [scooter](https://sketchfab.com/3d-models/c1cd90e4a11c43b0bcab34a6fac6c9c7)                             | hadiamirudin      | CC BY 4.0 |
+| Hathi Chaal 150           | [Vespa 200 Rally](https://sketchfab.com/3d-models/e3bfc0046bcf4ecea6e1b291311b8280)                     | fakevalerie       | CC BY 4.0 |
+| Gangaur Auto              | [Tuk Tuk](https://sketchfab.com/3d-models/22f4f16b3d30497b827b74c5a2931099)                             | hariharan.htmfx   | CC BY 4.0 |
+| Chidiya 800               | [Tata Nano](https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6)                           | BumpkinCZ         | CC BY 4.0 |
+| Morni                     | [Modern Hatchback - Low Poly model](https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd)   | DanielZhabotinsky | CC BY 4.0 |
+| Fateh LX                  | [Suzuki Esteem 1998](https://sketchfab.com/3d-models/d0ef65285179484191b75602d67804a1)                  | temp0.crazy       | CC BY 4.0 |
+| Fateh Tour                | [Renault Logan 2004](https://sketchfab.com/3d-models/e4f9463f6e004b90bb977d12f6375b9c)                  | goooddenis        | CC BY 4.0 |
+| Rajdhani Mark 4           | [Ambassador](https://sketchfab.com/3d-models/eafc990d622c4496af314b1f92105389)                          | Rex172004         | CC BY 4.0 |
+| Dungar 4x2, Dungar Police | [Range Rover Classic 1991 (low poly)](https://sketchfab.com/3d-models/2c87d94df1324140898607df63eda695) | IvOfficial        | CC BY 4.0 |
+| Marudhar 4x4              | [Jeep Wrangler (free)](https://sketchfab.com/3d-models/4528c95e2c0c425585fc3a3f49f6bad9)                | 3DFU_XXX          | CC BY 4.0 |
+| Durbar V6                 | [2015 Audi Q7](https://sketchfab.com/3d-models/65917c52e0b24f1289126128600ed7aa)                        | razor24           | CC BY 4.0 |
+| Bijli GT                  | [Fictional supercar - V12 Goblin](https://sketchfab.com/3d-models/0a20e49ad5774d778567cb5c3f345786)     | ollitei           | CC BY 4.0 |
+| Rajasthan Transport bus   | [Generic Town Bus](https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd)                    | own.guest         | CC BY 4.0 |
+| Aravalli Yatra minibus    | [Bus PAZ](https://sketchfab.com/3d-models/e36f7c642f344eaa849db4c0312ef7e2)                             | slavashatrovoy    | CC BY 4.0 |
+| Mewar Goods Carrier       | [TATA 2515](https://sketchfab.com/3d-models/be4e08a68a0441f8a41619c3abd73a3a)                           | danieljorge435    | CC BY 4.0 |
+| Kisan 45                  | [Tractor_231220](https://sketchfab.com/3d-models/f000c34e5d2a4d2399ccf1ebb83f956c)                      | 3DError404        | CC BY 4.0 |
+| Gilehri Load              | [Mini-Truck](https://sketchfab.com/3d-models/71e499219de548a7a1be74c237b6a2fb)                          | roy.gearloft.in   | CC BY 4.0 |
+| Sewa Ambulance            | [Suzuki Carry Minivan](https://sketchfab.com/3d-models/5c0007c0c6ed4d298b8c80646efa09d2)                | ProPolyModels     | CC BY 4.0 |
+| Jal Bijli                 | [2008 212X Yamaha Wakeboard Boat](https://sketchfab.com/3d-models/df598113531f4c74ac48c6e0a530b6c0)     | boatusfoundation  | CC BY 4.0 |
+| Jal Police                | [Tow Boat](https://sketchfab.com/3d-models/86939cf48b914951aa3c6ed2bc8bb446)                            | boatusfoundation  | CC BY 4.0 |
+| Garuda Trainer            | [Piper Pa 28 "Cadet"](https://sketchfab.com/3d-models/ba310f1e1ba349c7a54ab9db92e48970)                 | helijah           | CC BY 4.0 |
+| Baaz 130                  | [Helicopter](https://sketchfab.com/3d-models/5052016c9a3b4f3c82c206974aba3fbf)                          | surveytown        | CC BY 4.0 |
+| Mewar Air jet             | [A320-200 with cockpit (ver VIII)](https://sketchfab.com/3d-models/8006237df31a4b1c8fd5f692194328e9)    | TonyWony          | CC BY 4.0 |
+| Diesel locomotive         | [Train](https://sketchfab.com/3d-models/e3307e04504f4e90a39c326212f5eeba)                               | MakerGamesStudios | CC BY 4.0 |
+
+Open `dev/vehicles.html` to check the result.
+
+## Photographs
+
+Each crop was colour-corrected and set into a wall texture. The results stay under the licence of the original.
+
+| File | Title | Author | Licence |
+| --- | --- | --- | --- |
+| `205174553.jpg` | [Rural Indian kirana grocery shop counter with jars and sachets, April 2020](https://commons.wikimedia.org/?curid=205174553) | Gautam Kumar Maurya | CC BY-SA 4.0 |
+| `22927343.jpg` | [New Market spice shops](https://commons.wikimedia.org/?curid=22927343) | McKay Savage from London, UK | CC BY 2.0 |
+| `26162802.jpg` | [India-6546 - Flickr - archer10 (Dennis)](https://commons.wikimedia.org/?curid=26162802) | Dennis G. Jarvis | CC BY-SA 2.0 |
+| `6373743.jpg` | [Rajasthan-Jodhpur-Sardar-Market-side-streets-Apr-2004-02](https://commons.wikimedia.org/?curid=6373743) | Acred99 | CC BY-SA 3.0 |
+| `64188533.jpg` | [Display of Bangles - Shimla - Himachal Pradesh - India (26434365032)](https://commons.wikimedia.org/?curid=64188533) | Adam Jones from Kelowna, BC, Canada | CC BY-SA 2.0 |
+| `75315007.jpg` | [India set-384 (5580856187)](https://commons.wikimedia.org/?curid=75315007) | Nico Crisafulli from USA | CC BY 2.0 |
+| `87571338.jpg` | [Old city in udaipur 06](https://commons.wikimedia.org/?curid=87571338) | Rakzika | CC BY-SA 4.0 |
+| `87571347.jpg` | [Old city in udaipur 08](https://commons.wikimedia.org/?curid=87571347) | Rakzika | CC BY-SA 4.0 |
+| `87571368.jpg` | [Old city in udaipur 14](https://commons.wikimedia.org/?curid=87571368) | Rakzika | CC BY-SA 4.0 |
+| `93914049.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7068 DxO](https://commons.wikimedia.org/?curid=93914049) | Jakub Hałun | CC BY-SA 4.0 |
+| `93914050.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7067](https://commons.wikimedia.org/?curid=93914050) | Jakub Hałun | CC BY-SA 4.0 |
+| `93914061.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0652 7072](https://commons.wikimedia.org/?curid=93914061) | Jakub Hałun | CC BY-SA 4.0 |
+
+## Fonts
+
+The interface fonts in `public/fonts/` use the SIL Open Font License. Each licence file sits beside its font.
