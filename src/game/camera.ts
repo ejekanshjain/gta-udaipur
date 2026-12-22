@@ -33,12 +33,34 @@ export class GameCamera {
   private idle = 0
   private shake = 0
   private reach = 5
+  /** A fixed film shot that replaces the follow camera: where it stands and what it frames. */
+  shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null
+  private readonly look = new THREE.Vector3()
+  private cut = false
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
     private readonly physics: Physics
   ) {}
+
+  /** Holds a film shot with a slow handheld drift. */
+  private film(dt: number, s: { eye: THREE.Vector3; look: THREE.Vector3; fov: number }) {
+    const c = this.camera
+    const q = performance.now() * 0.0006
+    const k = this.cut ? 1 - Math.exp(-dt * 5) : 1
+    this.cut = true
+    EYE.copy(s.eye)
+    EYE.x += Math.sin(q * 1.3) * 0.025
+    EYE.y += Math.sin(q * 1.9 + 1) * 0.018
+    c.position.lerp(EYE, k)
+    this.look.lerp(s.look, k)
+    c.lookAt(this.look)
+    if (Math.abs(c.fov - s.fov) > 0.1) {
+      c.fov = s.fov
+      c.updateProjectionMatrix()
+    }
+  }
 
   /** Adds a jolt from crashes, blasts, and gunfire. */
   jolt(v: number) {
@@ -67,6 +89,11 @@ export class GameCamera {
     aiming: boolean,
     ignore: RAPIER.RigidBody | null
   ) {
+    if (this.shot) {
+      this.film(dt, this.shot)
+      return
+    }
+    this.cut = false
     const k = (0.35 + s.sensitivity * 1.3) * (aiming ? 0.62 : 1)
     const dx = input.lookX * k
     const dy = input.lookY * k * (s.invertY ? -1 : 1)

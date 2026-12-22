@@ -363,7 +363,7 @@ function BottomCentre() {
   const who = subtitle?.who.toLowerCase()
   const color = who === 'veer' || who === 'meera' ? HEROES[who].color : '#5fe0d2'
   return (
-    <div className="absolute inset-x-0 bottom-[2.20rem] mx-auto flex w-[42rem] max-w-[46vw] flex-col items-center gap-4 text-center">
+    <div className="absolute inset-x-0 bottom-[4.6rem] mx-auto flex w-[42rem] max-w-[46vw] flex-col items-center gap-4 text-center">
       {prompt && (
         <div key={prompt} className="inked animate-[rise_.15s] text-[1.45rem]">
           <Keyed text={prompt} />
@@ -589,6 +589,13 @@ function Hurt() {
 }
 
 export function Hud() {
+  // During a conversation only the subtitles stay.
+  if (useGame(s => s.cinema))
+    return (
+      <div className="pointer-events-none absolute inset-0 z-10">
+        <BottomCentre />
+      </div>
+    )
   return (
     <div className="pointer-events-none absolute inset-0">
       <Hurt />

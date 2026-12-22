@@ -94,6 +94,8 @@ export class View {
     readonly trees: Vegetation,
     readonly scene: THREE.Scene,
     readonly sky: Sky,
+    /** The shared material behind every static building. */
+    readonly cityMaterial: THREE.Material,
     quality: Quality
   ) {
     this.preset = PRESETS[quality]
@@ -140,10 +142,11 @@ export class View {
     step('Laying 30,798 streets', 0.35)
     const world = new World(buf)
     const water = new Water(world.h.lakes)
+    const city = cityMaterial(atlas, preset.detail)
     const streamer = new Streamer(
       world,
       buf,
-      cityMaterial(atlas, preset.detail),
+      city,
       terrainMaterial(atlas, preset.detail),
       water.material
     )
@@ -161,6 +164,7 @@ export class View {
       trees,
       scene,
       await Sky.load(scene, renderer),
+      city,
       quality
     )
   }

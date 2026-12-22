@@ -477,7 +477,8 @@ export class Combat {
 
   /** A small burst of dust off a wall, the ground, or cloth. */
   private dust(at: THREE.Vector3, size: number) {
-    for (let i = 0; i < 4; i++) this.g.fleet.effects.puff('dust', at.x, at.y, at.z, size, 0, 0.7, 0, 1.1)
+    for (let i = 0; i < 4; i++)
+      this.g.fleet.effects.puff('dust', at.x, at.y, at.z, size, 0, 0.7, 0, 1.1)
   }
 
   private effects(dt: number) {
@@ -534,4 +535,3 @@ function capsule(o: THREE.Vector3, d: THREE.Vector3, feet: THREE.Vector3, height
   const y = o.y + d.y * t - feet.y
   return y > 0.02 && y < height ? t : null
 }
-

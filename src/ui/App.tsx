@@ -15,10 +15,26 @@ export function App() {
       {screen === 'loading' && <Loading />}
       {screen === 'title' && <Title />}
       {(screen === 'play' || screen === 'phone') && <Hud />}
+      <Letterbox />
       <MissionTitle />
       {screen === 'phone' && <Phone />}
       {(screen === 'pause' || screen === 'map') && <Pause />}
       <Cards />
     </div>
+  )
+}
+
+/** Black bars that close in during conversations. */
+function Letterbox() {
+  const on = useGame(s => s.cinema)
+  return (
+    <>
+      <div
+        className={`fixed inset-x-0 top-0 h-[11vh] bg-black transition-transform duration-300 ${on ? '' : '-translate-y-full'}`}
+      />
+      <div
+        className={`fixed inset-x-0 bottom-0 h-[11vh] bg-black transition-transform duration-300 ${on ? '' : 'translate-y-full'}`}
+      />
+    </>
   )
 }

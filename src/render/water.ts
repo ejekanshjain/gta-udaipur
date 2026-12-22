@@ -43,7 +43,7 @@ void main() {
   if (uMirrorOn > 0.5) {
     vec2 uv = vClip.xy / vClip.w * 0.5 + 0.5;
     uv.y = 1.0 - uv.y;
-    uv += w * vec2(0.55, -1.4);
+    uv += w * vec2(0.34, -0.8);
     vec4 m = texture2D(uMirror, clamp(uv, 0.002, 0.998));
     sky = mix(sky, m.rgb, 0.9);
   }

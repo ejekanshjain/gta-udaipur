@@ -186,7 +186,7 @@ export class Traffic {
         const z = cz + nz * off
         pts.push(
           x,
-          w.deck[e] ? ground.roadY(e, cx, cz, fwd ? s : len - s) + 0.05 : ground.at(x, z) + 0.05,
+          w.deck[e] ? ground.roadY(e, cx, cz, fwd ? s : len - s) + 0.012 : ground.at(x, z) + 0.012,
           z
         )
       }
@@ -197,7 +197,7 @@ export class Traffic {
       const x = (w.nodes[n * 2] + w.nodes[m * 2]) / 2
       const z = (w.nodes[n * 2 + 1] + w.nodes[m * 2 + 1]) / 2
       pts.length = 0
-      pts.push(x, w.deck[e] ? ground.roadY(e, x, z, len / 2) + 0.05 : ground.at(x, z) + 0.05, z)
+      pts.push(x, w.deck[e] ? ground.roadY(e, x, z, len / 2) + 0.012 : ground.at(x, z) + 0.012, z)
     }
     const L = c.path.length
     if (L >= 6 && pts.length >= 3) {
@@ -644,7 +644,7 @@ export class Traffic {
                 )
         this.parked.set(
           key,
-          fleet.spawn(kind, a[i], a[i + 1] + 0.05, a[i + 2], a[i + 3], { mode: 'rest' })
+          fleet.spawn(kind, a[i], a[i + 1] + 0.012, a[i + 2], a[i + 3], { mode: 'rest' })
         )
         made++
       }

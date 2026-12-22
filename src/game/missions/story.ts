@@ -707,7 +707,7 @@ export const STORY: MissionDef[] = [
         roll += dt
         // He taxis slowly at first, then opens the throttle.
         plane.input.throttle = roll < 9 ? 0.25 : 1
-        plane.input.up = roll > 26 ? 1 : 0
+        plane.input.pitch = roll > 26 ? 0.6 : 0
         const want = Math.atan2(b[0] - plane.position.x, b[1] - plane.position.z)
         plane.input.yaw = THREE.MathUtils.clamp(
           -Math.atan2(Math.sin(want - plane.heading), Math.cos(want - plane.heading)) * 3,

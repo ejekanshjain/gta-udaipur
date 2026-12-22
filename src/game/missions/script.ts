@@ -1,4 +1,4 @@
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { LookId } from '../../people'
 import type { Vehicle, VehicleKind } from '../../vehicles'
 import { Driver } from '../driver'
@@ -31,6 +31,8 @@ export interface MissionDef {
 }
 
 type Test = () => boolean
+
+const EYES = new THREE.Vector3()
 
 interface GoOptions {
   radius?: number
@@ -148,13 +150,84 @@ export class Script {
     store.set({ counter: of ? { label, value, of } : null })
   }
 
-  /** A line of dialogue, held long enough to read. */
+  private partner: Npc | null = null
+
+  /** A line of dialogue, held long enough to read. Close conversations get film shots, and E skips a line. */
   async say(who: string, text: string, speaker?: Npc | null) {
-    store.set({ subtitle: { who, text } })
-    speaker?.person.play('talk', { upper: true, loop: true })
-    await this.wait(1.4 + text.length * 0.048)
-    speaker?.person.stop('talk')
-    store.set({ subtitle: null })
+    const { g } = this
+    const p = g.player
+    if (speaker) this.partner = speaker
+    const other = this.partner
+    const film =
+      !!other &&
+      !other.gone &&
+      other.alive &&
+      !g.seats.has(other) &&
+      p.state === 'foot' &&
+      other.pos.distanceTo(p.pos) < 7 &&
+      !this.fighting
+    if (film && other)
+      this.frame(
+        speaker ? other.pos : p.pos,
+        speaker ? p.pos : other.pos,
+        speaker ? other.person.height : p.person.height
+      )
+    store.set({ subtitle: { who, text }, cinema: film })
+    const body = speaker?.person ?? (film ? p.person : null)
+    body?.play('talk', { upper: true, loop: true })
+    if (film) p.frozen = true
+    const until = this.clock + 1.4 + text.length * 0.048
+    const from = this.clock + 0.35
+    try {
+      await this.until(() => {
+        if (film && other) {
+          // Both turn to face each other while they talk.
+          other.face(p.pos.x, p.pos.z, 1 / 60)
+          p.turnTo(other.pos.x, other.pos.z)
+          other.person.lookAt(EYES.copy(p.pos).setY(p.pos.y + 1.62))
+          p.person.lookAt(EYES.copy(other.pos).setY(other.pos.y + other.person.height * 0.92))
+        }
+        return (
+          this.clock >= until || (this.clock > from && (g.input.hit('use') || g.input.hit('jump')))
+        )
+      })
+    } finally {
+      body?.stop('talk')
+      store.set({ subtitle: null })
+      if (film) {
+        // Hold the shot for a beat, in case another line follows.
+        const mine = g.camera.shot
+        g.later(0.12, () => {
+          if (g.camera.shot !== mine) return
+          g.camera.shot = null
+          p.frozen = false
+          store.set({ cinema: false })
+        })
+      }
+    }
+  }
+
+  private get fighting() {
+    return this.people.some(n => n.alive && this.g.gang.isAwake(n))
+  }
+
+  /** Frames one person over the other's shoulder, on whichever side has room. */
+  private frame(who: THREE.Vector3, from: THREE.Vector3, height: number) {
+    const dx = from.x - who.x
+    const dz = from.z - who.z
+    const l = Math.hypot(dx, dz) || 1
+    const look = new THREE.Vector3(who.x, who.y + height * 0.9, who.z)
+    let eye = new THREE.Vector3()
+    for (const side of [0.62, -0.62, 1.1, -1.1]) {
+      const reach = Math.min(1.75, l * 0.85)
+      eye = new THREE.Vector3(
+        who.x + (dx / l) * reach - (dz / l) * side,
+        who.y + height * 0.93,
+        who.z + (dz / l) * reach + (dx / l) * side
+      )
+      if (!this.g.solidAt(eye.x, eye.z, eye.y - 1.05)) break
+    }
+    this.g.camera.shot = { eye, look, fov: 34 }
   }
 
   /** Sends the player to a place, with a beacon and a route on the map. */
@@ -309,7 +382,8 @@ export class Script {
   dispose() {
     this.timer(null)
     this.counter('', 0, 0)
-    store.set({ objective: '', subtitle: null })
+    store.set({ objective: '', subtitle: null, cinema: false })
+    this.g.camera.shot = null
     for (const n of this.people) {
       this.g.unseat(n)
       this.g.gang.remove(n)

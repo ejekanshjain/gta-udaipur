@@ -172,9 +172,11 @@ export class Fauna {
     FLOCKS.forEach(([x, z, n], i) => {
       const d = Math.hypot(x - player.pos.x, z - player.pos.z)
       const f = this.flocks.get(i)
-      if (d < 130 && !f && this.g.view.sky.hour > 6 && this.g.view.sky.hour < 19)
-        this.flocks.set(i, animals.flock(x, z, n))
-      else if (d > 170 && f) {
+      if (d < 130 && !f && this.g.view.sky.hour > 6 && this.g.view.sky.hour < 19) {
+        const birds = animals.flock(x, z, n)
+        birds.onSound = (id, p) => this.g.sound.play(id, { at: p, gain: 0.8 })
+        this.flocks.set(i, birds)
+      } else if (d > 170 && f) {
         animals.remove(f)
         this.flocks.delete(i)
       }

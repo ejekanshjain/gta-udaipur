@@ -141,7 +141,7 @@ export class Sky {
     s.camera.right = s.camera.top = reach
     s.camera.near = 1
     s.camera.far = 520
-    s.bias = -0.0003
+    s.bias = -0.00006
     s.normalBias = 0.04
     s.radius = 2.2
     s.camera.updateProjectionMatrix()

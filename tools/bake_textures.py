@@ -752,6 +752,37 @@ def signs(k):
     return l
 
 
+ADS = [
+    ('मेवाड़ सीमेंट', 'पीढ़ियों का भरोसा', '#c8a21c', '#7c1512'), ('पिछोला चाय', 'एक कप झील किनारे', '#1f5c3a', '#f4e6b0'),
+    ('अरावली पेंट्स', 'रंग जो बोल उठें', '#1c4f8a', '#ffd84a'), ('चेतक मसाले', 'स्वाद में रफ़्तार', '#a51e1e', '#fff0c8'),
+    ('लहरिया साड़ी', 'घंटाघर, उदयपुर', '#b3246a', '#ffe9a8'), ('विद्या कोचिंग', 'डॉक्टर बनो इंजीनियर बनो', '#e9dfc6', '#14307a'),
+    ('गणगौर घी', 'माँ के हाथ का स्वाद', '#e07b1a', '#4a1206'), ('राणा पाइप्स', 'लीक नहीं, ठीक यही', '#2a7d86', '#ffffff')]
+
+
+def advert(k):
+    """Four hand-painted wall adverts per layer, faded into the plaster underneath."""
+    im = Image.new('RGB', (S, S))
+    d = ImageDraw.Draw(im)
+    H = S // 2
+    for i in range(4):
+        a, b, bg, fg = ADS[k * 4 + i]
+        x, y = i % 2 * H, i // 2 * H
+        d.rectangle([x, y, x + H, y + H], fill=bg)
+        d.rectangle([x + 14, y + 14, x + H - 15, y + H - 15], outline=fg, width=7)
+        f, bb = fit(a, HI, H * 0.8, H * 0.32)
+        # A drop shadow, the way sign painters letter a wall.
+        for o, c in ((7, '#1a1410'), (0, fg)):
+            d.text((x + H / 2 - (bb[0] + bb[2]) / 2 + o, y + H * 0.40 - (bb[1] + bb[3]) / 2 + o), a, font=f, fill=c)
+        f, bb = fit(b, HB, H * 0.74, H * 0.13)
+        d.rectangle([x + H * 0.1, y + H * 0.68, x + H * 0.9, y + H * 0.86], fill=fg)
+        d.text((x + H / 2 - (bb[0] + bb[2]) / 2, y + H * 0.77 - (bb[1] + bb[3]) / 2), b, font=f, fill=bg)
+    a = np.asarray(im).astype(np.float32) / 255
+    wall = plaster(70 + k, 0.6)
+    grain = tex('painted_plaster_wall').mean(-1)
+    worn = np.clip((fbm(720 + k, 7) - 0.52) * 5 + (grain.mean() - grain) * 6, 0, 0.85)[..., None]
+    return Layer(a * (0.78 + 0.3 * fbm(730 + k, 4)[..., None]) * (1 - worn) + wall.c * worn, h=wall.h, n=wall.n)
+
+
 LAYERS = [
     ('ROAD_TWO', lambda: road('two')), ('ROAD_ONE', lambda: road('one')), ('ROAD_OLD', lambda: road('old')), ('ZEBRA', lambda: road('zebra')),
     ('ASPHALT', lambda: flat('asphalt_02', mean=0.40, sat=0.5)), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
@@ -773,6 +804,7 @@ LAYERS = [
     ('SH_SHOES', lambda: sh_open(29, '75315007', (0.03, 0.36, 0.86, 0.98), 1.15)), ('SH_BANGLES', lambda: sh_open(30, '64188533', (0, 0, 1, 0.98), 0.9)),
     ('SH_CLOTH', lambda: sh_open(31, '87571338', (0.05, 0.05, 0.95, 0.95), 1.3)), ('SH_PUPPETS', lambda: sh_open(32, '26162802', (0.02, 0.02, 0.72, 0.98), 1.0)),
     ('HV_MURAL_B', lambda: hv_mural(33, '93914050', (0.08, 0.08, 0.80, 0.90))), ('HV_MURAL_C', lambda: hv_mural(34, '93914061', (0.10, 0.08, 0.90, 0.92))),
+    ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
     *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(6)]]
 
 if __name__ == '__main__':

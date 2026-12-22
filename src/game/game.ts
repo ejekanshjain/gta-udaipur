@@ -6,7 +6,7 @@ import { People, type Person } from '../people'
 import { shared } from '../render/shared'
 import { View } from '../render/view'
 import { Fleet, type Vehicle } from '../vehicles'
-import type { World } from '../world/data'
+import { COVER, type World } from '../world/data'
 import type { Ground } from '../world/ground'
 import { onLandmark } from '../world/landmarks/clear'
 import { Occupancy } from '../world/occupancy'
@@ -25,6 +25,7 @@ import { GROUP, Physics } from './physics'
 import { Player } from './player'
 import { Police } from './police'
 import { areaAt, Navigator, streetAt } from './roads'
+import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store } from './store'
 import { Traffic } from './traffic'
@@ -63,6 +64,7 @@ export class Game {
   readonly missions: Missions
   readonly fauna: Fauna
   readonly ambience: Ambience
+  private readonly cables: Ropeway
   settings: Settings
   /** Seconds of play, which stop while paused. */
   time = 0
@@ -120,6 +122,7 @@ export class Game {
     this.missions = new Missions(this)
     this.fauna = new Fauna(this)
     this.ambience = new Ambience(this)
+    this.cables = new Ropeway(this)
     const at = save ?? { ...START, hero: 'veer' as HeroId }
     this.player = new Player(this, at.hero, at.x, at.z, at.heading)
     view.scene.add(people.group, fleet.group, animals.group, this.combat.group, this.markers.group)
@@ -156,8 +159,16 @@ export class Game {
     const w = view.world
     const fleet = new Fleet(physics.world, {
       ground: (x, z) => view.ground.at(x, z),
-      water: (x, z) => (w.shoreAt(x, z) < 0 ? w.waterLevel(x, z) : Number.NEGATIVE_INFINITY)
+      water: (x, z) => (w.shoreAt(x, z) < 0 ? w.waterLevel(x, z) : Number.NEGATIVE_INFINITY),
+      firm: (x, z) => {
+        const r = w.nearestRoad(x, z, 9, e => w.edgeClass[e] <= 6)
+        if ((r && r.d < w.edgeWidth[r.edge] / 2 + 0.4) || onLandmark(x, z)) return 1
+        const c = w.coverAt(x, z)
+        return c === COVER.urban || c === COVER.paved ? 0.8 : 0
+      }
     })
+    // The evening express waits at platform 1, nose to the north.
+    fleet.addTrain(1650, view.ground.at(1650, 840) + 0.24, 840, Math.atan2(5, -74), 4)
     const save = loadSave()
     const g = new Game(view, physics, people, fleet, animals, new Sound(), canvas, save)
     store.send = c => g.command(c)
@@ -338,11 +349,13 @@ export class Game {
     this.combat.arm(this.player.person, 'hero', 'fists')
     this.police.lost(v)
     v.onCrash = (force, _other) => {
-      const k = Math.min(1, force)
+      // The force is the sudden change of speed in m/s.
+      const k = Math.min(1, force / 13)
+      if (k < 0.12) return
       this.camera.jolt(k * 0.9)
       this.sound.play(k > 0.45 ? 'crash' : 'crashSmall', { at: v.position, gain: 0.4 + k * 0.6 })
-      if (k > 0.5) this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12), null)
-      if (k > 0.55 && v.spec.class === 'bike' && this.player.vehicle === v) {
+      if (k > 0.45) this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12), null)
+      if (force > 6.5 && v.spec.class === 'bike' && this.player.vehicle === v) {
         const push = new THREE.Vector3(
           Math.sin(v.heading),
           0.55,
@@ -695,6 +708,7 @@ export class Game {
       this.fauna.update(dt)
       this.combat.update(dt)
       this.markers.update(dt)
+      this.cables.update()
       this.people.update(dt, view.camera)
       this.track(dt)
     } else if (screen === 'title' || screen === 'loading') {

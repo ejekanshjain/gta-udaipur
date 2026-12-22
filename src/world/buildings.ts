@@ -243,6 +243,19 @@ function walls(c: BuildContext, s: Shape) {
       )
     const hidden = !isFront && c.covered(mx + nx * 1.2, mz + nz * 1.2, b)
     const bays = Math.max(1, Math.round(len / (b.type === BUILDING.office ? 3.4 : 2.9)))
+    if (
+      !hidden &&
+      !isFront &&
+      len > 5.5 &&
+      floors > 1 &&
+      b.type <= BUILDING.apartment &&
+      s.r() < 0.4
+    ) {
+      // A blank side wall with a painted advert.
+      m.wall(a[0], a[1], d[0], d[1], y, top, 0, len / 3, 0, floors, L.PLASTER, wall, 180)
+      advert(m, a, d, len, nx, nz, y, s.r)
+      continue
+    }
     if (hidden || (!isFront && len < 2.2)) {
       m.wall(
         a[0],
@@ -365,6 +378,45 @@ function walls(c: BuildContext, s: Shape) {
     else if (b.type === BUILDING.house || b.type === BUILDING.apartment) balconies(c, s, f, trim)
     if (b.type === BUILDING.house && b.setback > 2.2 && b.setback < 9) compound(c, s, f)
   }
+}
+
+/** Paints one of the wall adverts onto a blank wall. */
+function advert(
+  m: MeshBuilder,
+  a: Point,
+  d: Point,
+  len: number,
+  nx: number,
+  nz: number,
+  y: number,
+  r: () => number
+) {
+  const w = Math.min(4.6, len - 1) / 2
+  const mid = 0.5 + (r() - 0.5) * (1 - (w * 2 + 0.6) / len)
+  const at = (t: number): Point => [
+    a[0] + (d[0] - a[0]) * t + nx * 0.02,
+    a[1] + (d[1] - a[1]) * t + nz * 0.02
+  ]
+  const p = at(mid - w / len)
+  const q = at(mid + w / len)
+  const slot = Math.floor(r() * 4)
+  const u = (slot % 2) / 2
+  const v = slot < 2 ? 0.5 : 0
+  const low = y + 1.1 + r() * 1.4
+  m.wall(
+    p[0],
+    p[1],
+    q[0],
+    q[1],
+    low,
+    low + w * 1.7,
+    u + 0.004,
+    u + 0.496,
+    v + 0.004,
+    v + 0.496,
+    r() < 0.5 ? L.AD_A : L.AD_B,
+    WHITE
+  )
 }
 
 interface Front {

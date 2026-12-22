@@ -117,6 +117,12 @@ export class Player {
     this.body.setTranslation({ x: this.pos.x, y: this.pos.y + HALF + RADIUS, z: this.pos.z }, false)
   }
 
+  /** Turns on the spot towards a point. */
+  turnTo(x: number, z: number) {
+    const d = Math.atan2(x - this.pos.x, z - this.pos.z) - this.heading
+    this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * 0.12
+  }
+
   get inVehicle() {
     return this.state === 'driving'
   }
@@ -409,11 +415,15 @@ export class Player {
     i.handbrake = !air && input.held('handbrake')
     i.boost = input.held('sprint')
     if (air) {
+      const climb = (input.held('up') ? 1 : 0) - (input.held('down') ? 1 : 0)
       i.throttle = input.moveY
-      i.pitch = input.moveY
-      i.roll = input.moveX
+      i.roll = v.kind === 'heli' ? 0 : input.moveX
+      i.steer = v.kind === 'heli' ? input.moveX : 0
       i.yaw = (input.held('yawRight') ? 1 : 0) - (input.held('yawLeft') ? 1 : 0)
-      i.up = (input.held('up') ? 1 : 0) - (input.held('down') ? 1 : 0)
+      // The helicopter lifts straight up. The plane raises its nose.
+      i.up = v.kind === 'heli' ? climb : 0
+      i.pitch = v.kind === 'heli' ? 0 : climb * 0.8
+      i.boost = false
     }
     v.lights = this.g.night > 0.35
   }

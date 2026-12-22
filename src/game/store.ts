@@ -137,6 +137,8 @@ export interface GameState {
   hit: { id: number; kill: boolean } | null
   /** True while the hero switch key is held. */
   heroOpen: boolean
+  /** True during a conversation: bars close in and the HUD hides. */
+  cinema: boolean
 }
 
 export interface Settings {
@@ -199,7 +201,8 @@ const initial: GameState = {
   messages: [],
   hurt: null,
   hit: null,
-  heroOpen: false
+  heroOpen: false,
+  cinema: false
 }
 
 /** What the interface can ask the game to do. */

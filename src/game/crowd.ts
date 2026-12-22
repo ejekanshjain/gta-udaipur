@@ -108,7 +108,8 @@ export class Crowd {
         this.g.solidAt(P.x, P.z, P.y - 1)
       )
         continue
-      const list = people.crowdFor(this.areaKind(P.x, P.z))
+      // shirt_3 comes in Veer's colours, so it stays out of the crowd.
+      const list = people.crowdFor(this.areaKind(P.x, P.z)).filter(l => l !== 'shirt_3')
       const hour = this.g.view.sky.hour
       const look = pick(
         list.filter(l => !people.info(l).child || (hour > 7 && hour < 19)),
@@ -241,6 +242,18 @@ export class Crowd {
       k.s = w.edgeA[next] === k.node ? 0.5 : w.edgeLen[next] - 0.5
       k.edge = next
       k.node = other(w, next, k.node)
+    }
+    // Step round the player instead of walking through them.
+    const p = this.g.player
+    if (!p.inVehicle) {
+      const dx = n.pos.x - p.pos.x
+      const dz = n.pos.z - p.pos.z
+      const near = Math.hypot(dx, dz)
+      if (near < 1.1 && near > 0.01) {
+        const push = ((1.1 - near) * 2.6 * dt) / near
+        n.pos.x += dx * push - dz * push
+        n.pos.z += dz * push + dx * push
+      }
     }
     // Aim a little ahead on the pavement, so corners are cut naturally.
     const ahead = THREE.MathUtils.clamp(k.s + (toB ? 1.8 : -1.8), 0, w.edgeLen[k.edge])

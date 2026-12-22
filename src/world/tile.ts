@@ -495,7 +495,7 @@ export class Tiler {
     solid: Solid | null
   ) {
     const { w } = this
-    const lift = detail > 0 ? 0.045 : detail === 0 ? 0.35 : 2.2
+    const lift = detail > 0 ? 0.01 : detail === 0 ? 0.35 : 2.2
     for (const e of w.edgesIn(ox, oz, ox + size - 1, oz + size - 1)) {
       const cls = w.edgeClass[e]
       if (detail === 0 && (cls === ROAD.foot || cls === ROAD.service)) continue
@@ -584,7 +584,7 @@ export class Tiler {
           strip(
             -hw,
             hw,
-            lift + (detail > 0 ? (8 - cls) * 0.003 : (8 - cls) * 0.02),
+            lift + (detail > 0 ? (8 - cls) * 0.0012 : (8 - cls) * 0.02),
             layer,
             col,
             0,
@@ -594,11 +594,11 @@ export class Tiler {
           if (urban && l > 1.5) {
             const cv = w.coverAt((ax + bx) / 2, (az + bz) / 2)
             if (cv === COVER.urban || cv === COVER.suburb || cv === COVER.paved) {
-              if (!one) strip(hw, hw + 1.7, 0.03, L.PAVER, [214, 200, 178], 0, 1, 1.7)
-              strip(-hw - 1.7, -hw, 0.03, L.PAVER, [214, 200, 178], 0, 1, 1.7)
+              if (!one) strip(hw, hw + 1.7, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
+              strip(-hw - 1.7, -hw, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
             } else {
-              strip(hw, hw + 1.6, 0.025, L.DIRT, [225, 212, 190], 0, 0.6, 3)
-              strip(-hw - 1.6, -hw, 0.025, L.DIRT, [225, 212, 190], 0, 0.6, 3)
+              strip(hw, hw + 1.6, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
+              strip(-hw - 1.6, -hw, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
             }
           }
           if (cls === ROAD.rail && detail > 0) this.rails(m, ax, az, bx, bz, l)
@@ -652,7 +652,7 @@ export class Tiler {
           size,
           grid,
           side,
-          lift + (detail > 0 ? 0.03 : 0.2),
+          lift + (detail > 0 ? 0.013 : 0.2),
           best >= ROAD.street ? L.ROAD_OLD : L.ASPHALT,
           WHITE
         )
@@ -754,10 +754,10 @@ export class Tiler {
       const w = hw + (detail < 0 ? 0 : 0.35)
       m.quad(
         [
-          at(t0, -hw, y0 + 0.05),
-          at(t0, hw, y0 + 0.05),
-          at(t1, hw, y1 + 0.05),
-          at(t1, -hw, y1 + 0.05)
+          at(t0, -hw, y0 + 0.012),
+          at(t0, hw, y0 + 0.012),
+          at(t1, hw, y1 + 0.012),
+          at(t1, -hw, y1 + 0.012)
         ],
         [
           [0, v0],
