@@ -213,6 +213,7 @@ export class Game {
   /** Waits until the streets around the player are built and solid. */
   private async ready(step?: (label: string, done: number) => void) {
     this.loading = true
+    this.streamer.rush = true
     const t0 = performance.now()
     const { people } = this
     // Load the looks this area needs now, so nobody pops in later.
@@ -227,6 +228,7 @@ export class Game {
       if ((p > 0.985 && solid) || performance.now() - t0 > 45000) break
     }
     this.loading = false
+    this.streamer.rush = false
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
     this.traffic.populate()
     this.crowd.populate()
@@ -290,6 +292,12 @@ export class Game {
   get safe() {
     return this.loading || store.state.screen !== 'play'
   }
+
+  /** Freezes the action for an instant when a blow lands, so it feels heavy. */
+  hitStop(seconds: number) {
+    this.stop = seconds
+  }
+  private stop = 0
 
   /** Runs something later in game time. */
   later(seconds: number, run: () => void) {
@@ -716,7 +724,8 @@ export class Game {
       screen === 'play' || screen === 'phone' || screen === 'wasted' || screen === 'busted'
     const { view, player, input } = this
     this.slow += (this.slowTo - this.slow) * Math.min(1, real * 6)
-    const dt = live && !this.loading ? real * this.slow : 0
+    this.stop = Math.max(0, this.stop - real)
+    const dt = live && !this.loading ? real * this.slow * (this.stop > 0 ? 0.08 : 1) : 0
     this.time += dt
     input.poll(real)
     if (screen === 'play') this.keys()

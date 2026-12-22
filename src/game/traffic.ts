@@ -29,6 +29,14 @@ interface Car {
   shiftTo: number
   riders: Person[]
   hitAt: number
+  /** Where the vehicle is, which way it points, and how sharply it turns, in radians a metre. */
+  x: number
+  y: number
+  z: number
+  heading: number
+  turn: number
+  /** Drives off in a panic until this time. */
+  scared: number
 }
 
 const M = new THREE.Matrix4()
@@ -308,7 +316,13 @@ export class Traffic {
         shift: 0,
         shiftTo: 0,
         riders: [],
-        hitAt: 0
+        hitAt: 0,
+        x: 0,
+        y: 0,
+        z: 0,
+        heading: 0,
+        turn: 0,
+        scared: 0
       }
       this.lay(c, hit.edge, start)
       if (c.path.length < 9) {
@@ -318,7 +332,7 @@ export class Traffic {
       c.s = this.pathLength(c) * (0.2 + Math.random() * 0.5)
       c.speed = c.cruise * 0.7
       this.seatRiders(c, crowd.areaKind(P.x, P.z))
-      this.place(c, 0)
+      this.board(c)
       this.cars.push(c)
       v.engineOn = true
       return
@@ -350,16 +364,84 @@ export class Traffic {
     return FRUSTUM.containsPoint(p)
   }
 
-  /** Writes the vehicle's pose for the next physics step. */
-  private place(c: Car, h: number) {
+  /** Puts the vehicle on its lane at once, facing along it. */
+  private board(c: Car) {
     this.sample(c, c.s, P, FWD)
-    const look = 1.6 + c.v.spec.size.z * 0.35
-    this.sample(c, c.s + look, S)
-    const dx = S.x - P.x
-    const dz = S.z - P.z
-    const heading = Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : c.v.heading
+    c.x = P.x + FWD.z * -c.shift
+    c.z = P.z + FWD.x * c.shift
+    c.y = P.y
+    c.heading = Math.atan2(FWD.x, FWD.z)
+    c.turn = 0
+    c.v.heading = c.heading
+    c.v.moveTo(c.x, c.y, c.z, c.heading, c.speed)
+  }
+
+  /** Steers towards a point further along the lane, within the vehicle's turning circle, and rolls forward. */
+  private steer(c: Car, h: number) {
+    const { spec } = c.v
     c.shift += (c.shiftTo - c.shift) * Math.min(1, h * 1.8)
-    c.v.moveTo(P.x + FWD.z * -c.shift, P.y, P.z + FWD.x * c.shift, heading, c.speed)
+    const look = 1.8 + spec.size.z * 0.3 + c.speed * 0.42
+    this.sample(c, c.s + look, S, FWD)
+    const dx = S.x + FWD.z * -c.shift - c.x
+    const dz = S.z + FWD.x * c.shift - c.z
+    const off = Math.atan2(dx, dz) - c.heading
+    const miss = Math.atan2(Math.sin(off), Math.cos(off))
+    const circle =
+      spec.class === 'bike' ? 2 : spec.class === 'heavy' ? 7.5 : spec.kind === 'auto' ? 2.6 : 4.4
+    // Turning back on a narrow street takes a tighter lock than the map leaves room for.
+    const lock = Math.abs(miss) > 1.3 ? 2.2 / circle : 1 / circle
+    const want = THREE.MathUtils.clamp(
+      (2 * Math.sin(miss)) / Math.max(1.5, Math.hypot(dx, dz)),
+      -lock,
+      lock
+    )
+    // The wheel takes a moment to turn.
+    const rate = (spec.class === 'heavy' ? 0.35 : 0.9) * h
+    c.turn += THREE.MathUtils.clamp(
+      (Math.abs(miss) > 1.5 ? Math.sign(miss) * lock : want) - c.turn,
+      -rate,
+      rate
+    )
+    c.heading += c.turn * c.speed * h
+    c.x += Math.sin(c.heading) * c.speed * h
+    c.z += Math.cos(c.heading) * c.speed * h
+    // Progress is how far along the lane the vehicle really got.
+    this.sample(c, c.s, P, FWD)
+    const gone = (c.x - P.x) * FWD.x + (c.z - P.z) * FWD.z
+    c.s += THREE.MathUtils.clamp(gone, 0, c.speed * h * 1.6 + 0.02)
+    const ground = this.g.ground.at(c.x, c.z) + 0.012
+    const y = Math.abs(P.y - ground) > 0.5 ? P.y : ground
+    c.y += (y - c.y) * Math.min(1, h * 14)
+    c.v.moveTo(c.x, c.y, c.z, c.heading, c.speed)
+  }
+
+  /** Takes the wheel again after a knock, from wherever the vehicle came to rest. */
+  private rejoin(c: Car) {
+    const { position: p } = c.v
+    let best = 1e9
+    let at = 0
+    for (let s = Math.max(0, c.s - 20); s < c.s + 30; s += 1) {
+      this.sample(c, s, S)
+      const d = Math.hypot(S.x - p.x, S.z - p.z)
+      if (d < best) {
+        best = d
+        at = s
+      }
+    }
+    if (best > 14) return false
+    Object.assign(c, {
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      heading: c.v.heading,
+      turn: 0,
+      speed: 0,
+      s: at,
+      hitAt: 0,
+      blocked: 0
+    })
+    c.v.mode = 'rail'
+    return true
   }
 
   /** Room ahead before the next vehicle, person, or animal, measured along the lane. */
@@ -370,7 +452,7 @@ export class Traffic {
     const reach = 7 + c.speed * 2.1
     const half = me.spec.size.x / 2
     let room = 99
-    let stuckBy: 'moving' | 'still' | null = null
+    let stuckBy: 'moving' | 'still' | 'oncoming' | null = null
     this.sample(c, c.s, P, FWD)
     const px = P.x
     const pz = P.z
@@ -381,13 +463,14 @@ export class Traffic {
       if (f < 0 || f > reach) return
       this.sample(c, c.s + f, S)
       const side = Math.hypot(x - S.x - -FWD.z * -c.shiftTo, z - S.z - FWD.x * c.shiftTo)
-      if (side > half + r + 0.25) return
-      // Oncoming vehicles keep to their own side, so they never block.
-      if (facing !== null && Math.cos(facing - me.heading) < -0.3 && !still) return
+      const oncoming = facing !== null && Math.cos(facing - me.heading) < -0.3
+      if (side > half + r + (oncoming ? -0.15 : 0.25)) return
+      // Oncoming vehicles keep to their own side, so they only block when they stand in the way.
+      if (oncoming && (!still || c.blocked > 5)) return
       const gap = f - me.spec.size.z / 2 - r
       if (gap < room) {
         room = gap
-        stuckBy = still ? 'still' : 'moving'
+        stuckBy = oncoming ? 'oncoming' : still ? 'still' : 'moving'
       }
     }
     for (const v of this.g.fleet.all) {
@@ -403,7 +486,7 @@ export class Traffic {
         v.heading
       )
     }
-    if (!player.inVehicle) test(player.pos.x, player.pos.z, 0.45, false, null)
+    if (!player.inVehicle) test(player.pos.x, player.pos.z, 0.45, player.speed < 0.3, null)
     for (const n of crowd.all)
       if (Math.abs(n.pos.x - px) < reach && Math.abs(n.pos.z - pz) < reach)
         test(n.pos.x, n.pos.z, 0.4, false, null)
@@ -415,7 +498,9 @@ export class Traffic {
     if (room < 2.5) {
       c.blocked += 0.16
       if (c.blocked > 1.4 && Math.random() < 0.06) this.honk(c)
-      if (c.blocked > 2.2 && stuckBy === 'still') {
+      // Two vehicles that meet in a narrow lane both squeeze to the left.
+      if (c.blocked > 0.6 && stuckBy === 'oncoming') c.shiftTo = -0.7
+      else if (c.blocked > 2.2 && stuckBy === 'still') {
         const to = c.shiftTo ? 0 : 2.1
         if (this.gapAt(c, to)) c.shiftTo = to
       }
@@ -464,12 +549,12 @@ export class Traffic {
       if (c.v.mode !== 'rail') continue
       if (time > c.thinkAt) this.think(c)
       const safe = Math.max(0, c.room - 1.6)
-      const want = Math.min(c.cruise, Math.sqrt(2 * 3.2 * safe), this.bend(c))
-      const rate = want < c.speed ? 7 : 1.9
+      const hurry = time < c.scared ? 1.7 : 1
+      const want = Math.min(c.cruise * hurry, Math.sqrt(2 * 3.2 * safe), this.bend(c) * hurry)
+      const rate = want < c.speed ? 7 : 1.9 * hurry
       c.speed += THREE.MathUtils.clamp(want - c.speed, -rate * h, rate * h)
       c.v.braking = want < c.speed - 0.4
-      c.s += c.speed * h
-      this.place(c, h)
+      this.steer(c, h)
     }
   }
 
@@ -496,11 +581,21 @@ export class Traffic {
       const c = this.cars[i]
       const d = c.v.position.distanceTo(player.pos)
       if (c.v.mode !== 'rail') {
-        // Knocked off its lane. The driver sits stunned, then gives up on the vehicle.
+        // Knocked off its lane. The driver brakes, recovers, and drives on if the vehicle still can.
         c.hitAt ||= time
         c.v.input.throttle = 0
         c.v.input.handbrake = true
-        if (time - c.hitAt > 3.5 && c.riders.length) this.abandon(c)
+        const since = time - c.hitAt
+        if (c.riders.length && since > 0.05) {
+          if (c.v.fallen) this.spill(c)
+          else if (c.v.health < 0.3 || c.v.wrecked) this.abandon(c, true)
+          else if (since > 1.5 && Math.abs(c.v.speed) < 0.5) {
+            const near = d < 14 && this.g.police.stars === 0
+            if (near && hash(i, Math.floor(c.hitAt)) < 0.3) this.abandon(c, false, true)
+            else if (since > 6 || !this.rejoin(c)) this.abandon(c)
+            else this.honk(c)
+          }
+        }
         if (!c.riders.length) {
           this.loose.add(c.v)
           this.cars.splice(i, 1)
@@ -584,13 +679,36 @@ export class Traffic {
     this.cars.splice(i, 1)
   }
 
+  /** Throws riders off a bike that went down. */
+  private spill(c: Car) {
+    const v = c.v.body.linvel()
+    for (const p of c.riders) {
+      const at = c.v.position
+      const n = this.g.crowd.add(new Npc(this.g, p.look, at.x, at.z, c.v.heading, p.seed))
+      n.speed = Math.min(6, Math.hypot(v.x, v.z))
+      n.hurt(12, 'other')
+      n.fall(S.set(v.x, 1, v.z).multiplyScalar(8))
+      p.dispose()
+    }
+    c.riders.length = 0
+  }
+
+  /** Drivers near trouble put their foot down. */
+  panic(at: THREE.Vector3, radius: number) {
+    for (const c of this.cars)
+      if (c.v.position.distanceTo(at) < radius) c.scared = this.g.time + 10 + Math.random() * 6
+  }
+
   /** Turns a vehicle's occupants into people on the street. */
-  private abandon(c: Car, scared = false) {
+  private abandon(c: Car, scared = false, angry = false) {
     c.riders.forEach((p, k) => {
       const door = P.copy(c.v.spec.seats[k].door).applyQuaternion(c.v.quaternion).add(c.v.position)
       const n = this.g.crowd.add(new Npc(this.g, p.look, door.x, door.z, c.v.heading, p.seed))
       if (scared) n.setMood('flee')
-      else {
+      else if (angry && k === 0) {
+        n.setMood('hunt')
+        this.g.sound.play('shout', { at: door })
+      } else {
         n.person.play('argue', { upper: true })
         n.setMood('calm')
       }

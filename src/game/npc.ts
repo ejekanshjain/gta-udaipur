@@ -5,6 +5,7 @@ import type { Game } from './game'
 export type Mood = 'calm' | 'flee' | 'cower' | 'hunt' | 'dead' | 'scripted'
 
 const V = new THREE.Vector3()
+const V2 = new THREE.Vector3()
 
 /** One person in the world who isn't the player: a body with health, simple steering, and a mood. */
 export class Npc {
@@ -23,6 +24,10 @@ export class Npc {
   keep = false
   team: 'civilian' | 'police' | 'gang' | 'friend' = 'civilian'
   armed = false
+  /** Seconds left of reeling from a blow. They can't act until it passes. */
+  stunned = 0
+  private slideX = 0
+  private slideZ = 0
   /** Runs when this person is hurt or killed. */
   onHurt: ((by: 'player' | 'other', dead: boolean) => void) | null = null
   private wall = 0
@@ -112,6 +117,44 @@ export class Npc {
   halt(dt: number) {
     this.speed *= Math.exp(-dt * 9)
     if (this.speed > 0.02) this.advance(dt)
+  }
+
+  /** Takes a punch, kick, or stick. dir is the way the blow travels. floor puts them on the ground. */
+  strike(amount: number, dir: THREE.Vector3, power: number, floor: boolean) {
+    if (!this.alive || this.person.isChild || this.downFor > 0) return
+    this.hurt(amount, 'player', V2.copy(dir).setY(0.2).multiplyScalar(80))
+    if (!this.alive) return
+    if (floor) {
+      this.fall(
+        V2.copy(dir)
+          .setY(0.25)
+          .multiplyScalar(60 + power * 90)
+      )
+      return
+    }
+    // The body reels back first. Whatever they decide to do comes after.
+    this.stunned = this.person.stagger(dir, power)
+    const k = (0.3 + power * 0.55) / this.stunned
+    this.slideX = dir.x * k * 2
+    this.slideZ = dir.z * k * 2
+    this.speed = 0
+    this.heading = Math.atan2(-dir.x, -dir.z)
+  }
+
+  /** Moves someone who reels back. Returns false once they have recovered. */
+  reel(dt: number) {
+    if (this.stunned <= 0) return false
+    this.stunned -= dt
+    const fade = Math.exp(-dt * 4)
+    const x = this.pos.x + this.slideX * dt
+    const z = this.pos.z + this.slideZ * dt
+    if (!this.g.solidAt(x, z, this.pos.y)) {
+      this.pos.x = x
+      this.pos.z = z
+    }
+    this.slideX *= fade
+    this.slideZ *= fade
+    return true
   }
 
   /** Applies damage and knocks the person down when it is enough. */

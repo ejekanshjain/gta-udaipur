@@ -391,6 +391,15 @@ export class Person {
     this.mood = mood
   }
 
+  /** Fists up, ready to fight. */
+  guard = false
+
+  /** Reels from a blow that travels along dir. power is 0 to 1. Returns its length in seconds. */
+  stagger(_dir: THREE.Vector3, power: number) {
+    this.play('hit')
+    return 0.4 + 0.5 * power
+  }
+
   lookAt(p: THREE.Vector3 | null) {
     if (p) this.target = this.targetAt.copy(p)
     else this.target = null

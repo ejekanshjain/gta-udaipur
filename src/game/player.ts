@@ -184,6 +184,9 @@ export class Player {
     this.wantSpeed =
       push *
       (this.aiming || input.held('crouch') ? WALK : sprint ? SPRINT : push < 0.6 ? WALK : JOG)
+    this.stunned = Math.max(0, this.stunned - dt)
+    // A blow or a punch of your own plants your feet.
+    if (this.stunned > 0 || this.g.combat.busy) this.wantSpeed *= 0.12
     if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7)
     if (input.hit('jump') && !this.frozen && !this.climb()) this.jumpAt = this.g.time
     if (input.hit('enter') && !this.frozen) this.tryBoard()
@@ -619,6 +622,18 @@ export class Player {
     else if (this.state === 'foot' && amount > 6)
       this.person.play('hit', { upper: this.speed > 0.5 })
   }
+
+  /** Takes a punch or a stick: reels back and drops whatever they were doing. */
+  strike(amount: number, from: THREE.Vector3) {
+    if (this.state !== 'foot' || this.g.safe) return
+    this.hurt(amount, from)
+    if (this.health <= 0) return
+    V.copy(this.pos).sub(from).setY(0).normalize()
+    this.stunned = this.person.stagger(V, 0.35) * 0.6
+    this.vel.addScaledVector(V, 1.6)
+  }
+  /** Seconds before the hero can act again after a blow. */
+  stunned = 0
 
   private die() {
     this.health = 0

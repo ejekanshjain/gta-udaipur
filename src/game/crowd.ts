@@ -191,6 +191,7 @@ export class Crowd {
 
   /** Sends people running from a point. */
   scare(at: THREE.Vector3, range: number) {
+    this.g.traffic.panic(at, range * 1.3)
     let near = 999
     for (const n of this.all) {
       const d = n.pos.distanceTo(at)
@@ -204,6 +205,7 @@ export class Crowd {
   private panic(n: Npc, from: THREE.Vector3) {
     this.walks.delete(n)
     this.fled.set(n, from.clone())
+    n.person.guard = false
     n.person.stop()
     const cower = n.person.seed % 1 < 0.22 && n.pos.distanceTo(from) < 16
     n.setMood(cower ? 'cower' : 'flee')
@@ -215,9 +217,12 @@ export class Crowd {
     if (victim.team === 'gang' && by === 'player' && !dead) return
     this.scare(victim.pos, dead ? 32 : 13)
     if (victim.alive && victim.team === 'civilian' && !victim.keep) {
-      // A few people hit back. Most run.
-      if (by === 'player' && victim.person.seed % 1 > 0.8) victim.setMood('hunt')
-      else this.panic(victim, this.g.player.pos)
+      // Some people hit back until they are badly hurt. The rest run.
+      if (by === 'player' && victim.person.seed % 1 > 0.6 && victim.health > 22) {
+        this.walks.delete(victim)
+        victim.setMood('hunt')
+        victim.since = 0
+      } else this.panic(victim, this.g.player.pos)
     }
   }
 
@@ -356,6 +361,10 @@ export class Crowd {
       }
       if (n.downFor === 0 && n.alive) {
         this.road(n)
+        if (n.reel(dt)) {
+          n.update(dt)
+          continue
+        }
         const k = this.walks.get(n)
         if (n.mood === 'calm') {
           if (k) this.walk(n, k, dt)
@@ -420,19 +429,34 @@ export class Crowd {
 
   /** An angry local who fights with bare hands. */
   brawl(n: Npc, dt: number, damage = 7) {
-    const p = this.g.player
+    const { player: p, time } = this.g
     const d = n.pos.distanceTo(p.pos)
     if (p.inVehicle || d > 28 || n.since > 22) {
+      n.person.guard = false
       if (n.team === 'civilian') n.setMood('flee')
       return
     }
-    if (d > 1.35) n.moveTo(p.pos.x, p.pos.z, d > 4 ? 4.6 : 2.4, dt)
+    // One attacker comes in at a time. The others circle just out of reach.
+    const mine =
+      this.attacker === n ||
+      !this.attacker?.alive ||
+      this.attacker.mood !== 'hunt' ||
+      time > this.attackerUntil
+    if (mine && this.attacker !== n) {
+      this.attacker = n
+      this.attackerUntil = time + 3.5
+    }
+    const want = mine ? 1.05 : 2.6
+    n.person.guard = d < 5
+    if (d > want + 0.25) n.moveTo(p.pos.x, p.pos.z, d > 4 ? 4.6 : 2, dt)
     else {
       n.halt(dt)
       n.face(p.pos.x, p.pos.z, dt)
-      this.swing(n, damage)
+      if (mine) this.swing(n, damage)
     }
   }
+  private attacker: Npc | null = null
+  private attackerUntil = 0
 
   private readonly swings = new WeakMap<Npc, number>()
 
@@ -448,8 +472,15 @@ export class Crowd {
     n.person.play(action)
     sound.play('whoosh', { at: n.pos })
     this.g.later(ACTIONS[action].contact ?? 0.18, () => {
-      if (!n.alive || n.downFor || n.pos.distanceTo(player.pos) > 1.95 || player.inVehicle) return
-      player.hurt(damage, n.pos)
+      if (
+        !n.alive ||
+        n.downFor ||
+        n.stunned > 0 ||
+        n.pos.distanceTo(player.pos) > 1.7 ||
+        player.inVehicle
+      )
+        return
+      player.strike(damage, n.pos)
       sound.play(action === 'swing' ? 'lathi' : 'punch', { at: player.pos })
       this.g.camera.jolt(0.22)
     })

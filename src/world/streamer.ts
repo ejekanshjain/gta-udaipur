@@ -34,6 +34,10 @@ export interface StreamOptions {
   far: number
 }
 
+const PRIMER = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+const NOWHERE = new THREE.Sphere()
+const SPECK = new THREE.BufferAttribute(new Float32Array(3), 3)
+
 /**
  * Keeps the right amount of city around the camera.
  * Near tiles have full detail, middle tiles are painted boxes, and far 1 km blocks hold hills and large buildings.
@@ -58,6 +62,12 @@ export class Streamer {
     done: (t: TileData) => void
   }[] = []
   private readonly ready: (() => void)[] = []
+  /** Pieces whose buffers are still on the way to the graphics card. */
+  private readonly warming: { buffers: THREE.BufferAttribute[]; show: () => void }[] = []
+  /** Never seen. Drawing it sends one buffer to the graphics card. */
+  private readonly primers: THREE.Mesh[] = []
+  /** Uploads everything at once, for loading screens. */
+  rush = true
   private nextId = 1
   private stamp = 0
   /** Runs when a near tile appears or goes, so physics and street life can follow. */
@@ -189,6 +199,51 @@ export class Streamer {
     return { group: g, data: t }
   }
 
+  /** Sends a new piece to the graphics card over a few frames, then runs show. One big upload would stall a frame. */
+  private warm(p: Piece, show: () => void) {
+    const buffers = new Set<THREE.BufferAttribute>()
+    for (const c of p.group.children) {
+      const { geometry } = c as THREE.Mesh
+      for (const k in geometry.attributes)
+        buffers.add(geometry.attributes[k] as THREE.BufferAttribute)
+      if (geometry.index) buffers.add(geometry.index)
+    }
+    this.warming.push({ buffers: [...buffers], show })
+  }
+
+  private upload() {
+    for (const m of this.primers) m.visible = false
+    let room = this.rush ? 4e8 : 9e5
+    let used = 0
+    while (this.warming.length && room > 0) {
+      const w = this.warming[0]
+      const b = w.buffers.pop()
+      if (!b) {
+        this.warming.shift()
+        w.show()
+        if (this.rush) continue
+        return
+      }
+      room -= b.array.byteLength
+      let m = this.primers[used++]
+      if (!m) {
+        m = new THREE.Mesh(new THREE.BufferGeometry(), PRIMER)
+        m.frustumCulled = false
+        m.matrixAutoUpdate = false
+        this.primers.push(m)
+        this.group.add(m)
+      }
+      m.geometry = new THREE.BufferGeometry()
+      m.geometry.setDrawRange(0, 0)
+      m.geometry.boundingSphere = NOWHERE
+      if (b.array instanceof Uint32Array || b.array instanceof Uint16Array) {
+        m.geometry.setAttribute('position', SPECK)
+        m.geometry.setIndex(b)
+      } else m.geometry.setAttribute('position', b)
+      m.visible = true
+    }
+  }
+
   private drop(p: Piece | null) {
     if (!p) return
     this.group.remove(p.group)
@@ -232,8 +287,11 @@ export class Streamer {
             tz: b.bz,
             d: 3000 + bd,
             done: t => {
-              b.pending = false
-              b.far = this.piece(t, 1024, false)
+              const p = this.piece(t, 1024, false)
+              this.warm(p, () => {
+                b.pending = false
+                b.far = p
+              })
             }
           })
         if (b.far && bd > far * 1.15) {
@@ -251,13 +309,13 @@ export class Streamer {
               tz: s.tz,
               d: k === 'near' ? d : 200 + d,
               done: t => {
-                s.pending.delete(k)
-                s[k] = this.piece(
-                  t,
-                  256,
-                  k === 'near' || this.dist(x0 + s.tx * 256, z0 + s.tz * 256, 256, x, z) < 300
-                )
-                this.onTrees?.()
+                const close = this.dist(x0 + s.tx * 256, z0 + s.tz * 256, 256, x, z) < 300
+                const p = this.piece(t, 256, k === 'near' || close)
+                this.warm(p, () => {
+                  s.pending.delete(k)
+                  s[k] = p
+                  this.onTrees?.()
+                })
               }
             })
           }
@@ -275,8 +333,9 @@ export class Streamer {
       this.queue.sort((a, b) => b.d - a.d)
     }
     this.dispatch()
-    // Upload at most one finished piece per frame to keep the frame rate even.
-    this.ready.shift()?.()
+    if (this.rush) for (const f of this.ready.splice(0)) f()
+    else if (!this.warming.length) this.ready.shift()?.()
+    this.upload()
     this.show()
   }
 

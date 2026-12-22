@@ -255,6 +255,7 @@ export class Combat {
       const w = WEAPONS[this.current]
       const a = this.ammo[this.current]
       const gun = w.clip > 0
+      player.person.guard = !gun && time - this.struckAt < 2.4 && time > 0
       const p = player.person
       if (player.aiming) {
         if (gun) this.assist(dt)
@@ -282,8 +283,13 @@ export class Combat {
         this.reloading = 1.35
         p.play('reload', { upper: true })
         this.g.sound.play('reload', { at: player.pos })
+      } else if (!gun && player.stunned <= 0) {
+        // A click during a blow queues the next one, so fast clicking never drops a punch.
+        if (input.hit('fire')) this.queued = true
+        if (this.queued && time > this.next) this.strike()
+        this.lunge(dt)
       } else if (time > this.next && (input.hit('fire') || (w.auto && input.held('fire')))) {
-        if (!gun) this.strike()
+        if (!gun) return
         else if (a.clip === 0) {
           this.next = time + 0.3
           this.g.sound.play('dryFire', { at: player.pos })
@@ -370,48 +376,94 @@ export class Combat {
     camera.pitch += (Math.atan2(D.y, Math.hypot(D.x, D.z)) - camera.pitch) * rate
   }
 
+  /** Swings at whoever you face, steps in to reach them, and lands the blow on the frame it connects. */
   private strike() {
-    const { player, time, crowd } = this.g
+    const { player, time, sound } = this.g
     const w = WEAPONS[this.current]
-    this.next = time + w.gap
-    this.combo = (this.combo + 1) % 3
-    // Turn to whoever is closest in front, so punches connect.
-    const t = crowd.nearest(
-      player.pos,
-      w.range + 0.9,
-      n => n.alive && n.downFor === 0 && !n.person.isChild && this.facing(n, 1.3)
-    )
+    const stick = this.current === 'lathi'
+    // A pause resets the combo: left, right, then a kick that floors them.
+    this.combo = time - this.struckAt > 1.1 ? 0 : (this.combo + 1) % 3
+    this.struckAt = time
+    this.queued = false
+    const t = this.pickFoe(w.range + 1.9)
     if (t) player.heading = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z)
-    const blow =
-      this.current === 'lathi'
-        ? 'swing'
-        : this.combo === 2
-          ? 'kick'
-          : this.combo === 1
-            ? 'punchR'
-            : 'punchL'
-    player.person.play(blow, { upper: player.speed > 1.2 })
-    this.g.sound.play('whoosh', { at: player.pos })
-    this.g.later(ACTIONS[blow].contact ?? 0.18, () => {
-      const n = t?.alive ? t : null
-      if (!n || n.pos.distanceTo(player.pos) > w.range + 0.4) return
-      F.set(Math.sin(player.heading), 0.35, Math.cos(player.heading)).multiplyScalar(
-        this.current === 'lathi' || this.combo === 2 ? 170 : 90
-      )
-      n.hurt(w.damage * (this.combo === 2 ? 1.35 : 1), 'player', F)
-      this.g.sound.play(this.current === 'lathi' ? 'lathi' : 'punch', { at: n.pos })
-      this.g.camera.jolt(0.12)
-      store.set({ hit: { id: performance.now(), kill: !n.alive } })
-      this.g.police.crime(n.team === 'police' ? 'hitCop' : 'assault', n.pos)
+    const last = this.combo === 2
+    const blow = stick ? 'swing' : last ? 'kick' : this.combo === 1 ? 'punchR' : 'punchL'
+    const contact = ACTIONS[blow].contact ?? 0.18
+    this.next = time + w.gap + (last ? 0.22 : 0)
+    this.busyUntil = time + contact + 0.12
+    this.foe = t
+    this.reach = stick ? 1.35 : last ? 1.1 : 0.82
+    player.person.play(blow)
+    sound.play('whoosh', { at: player.pos })
+    this.g.later(contact, () => {
+      if (!t?.alive || t.downFor > 0 || player.state !== 'foot') return
+      if (t.pos.distanceTo(player.pos) > w.range + 0.45) return
+      F.copy(t.pos).sub(player.pos).setY(0).normalize()
+      const power = stick ? 0.8 : last ? 0.9 : 0.4
+      const armed = t.team === 'police' || t.team === 'gang'
+      t.strike(w.damage * (last ? 1.35 : 1), F, power, last && (!armed || t.health < 60))
+      sound.play(stick ? 'lathi' : 'punch', { at: t.pos })
+      this.g.camera.jolt(0.1 + power * 0.14)
+      this.g.hitStop(0.045 + power * 0.04)
+      P.copy(t.pos).setY(t.pos.y + (last ? 1.05 : 1.5))
+      this.dust(P, 0.1)
+      store.set({ hit: { id: performance.now(), kill: !t.alive } })
+      this.g.police.crime(t.team === 'police' ? 'hitCop' : 'assault', t.pos)
     })
   }
+  private foe: Npc | null = null
+  private reach = 0.85
+  private struckAt = -9
+  private busyUntil = -9
+  private queued = false
 
-  /** Whether someone is ahead of the hero, or ahead of the camera when the hero looks elsewhere. */
-  private facing(n: Npc, limit: number) {
-    const p = this.g.player
-    const a = Math.atan2(n.pos.x - p.pos.x, n.pos.z - p.pos.z)
-    const near = (h: number) => Math.cos(a - h) > Math.cos(limit)
-    return near(p.heading) || near(this.g.camera.yaw)
+  /** True while a blow is under way. */
+  get busy() {
+    return this.g.time < this.busyUntil
+  }
+
+  /** Slides the hero to striking distance while the arm comes round. */
+  private lunge(dt: number) {
+    const { player } = this.g
+    const t = this.foe
+    if (!t || !this.busy) return
+    const dx = t.pos.x - player.pos.x
+    const dz = t.pos.z - player.pos.z
+    const d = Math.hypot(dx, dz)
+    if (d < 0.05) return
+    const step = THREE.MathUtils.clamp(d - this.reach, -1.5 * dt, 7 * dt)
+    player.push((dx / d) * step, (dz / d) * step)
+    player.heading = Math.atan2(dx, dz)
+  }
+
+  /** The best person to hit: close, in front of you or your camera, and still on their feet. */
+  private pickFoe(range: number) {
+    const { player, crowd, input, camera } = this.g
+    const moving = Math.hypot(input.moveX, input.moveY) > 0.3
+    let best: Npc | null = null
+    let score = 1e9
+    for (const n of crowd.all) {
+      if (
+        !n.alive ||
+        n.downFor > 0 ||
+        n.person.isChild ||
+        n.team === 'friend' ||
+        (n.mood === 'scripted' && n.team === 'civilian')
+      )
+        continue
+      const d = n.pos.distanceTo(player.pos)
+      if (d > range || Math.abs(n.pos.y - player.pos.y) > 1.2) continue
+      const a = Math.atan2(n.pos.x - player.pos.x, n.pos.z - player.pos.z)
+      const front = 1 - Math.max(Math.cos(a - player.heading), Math.cos(a - camera.yaw))
+      if (front > (moving ? 0.9 : 1.3) && d > 1) continue
+      const s = d + front * 1.4 - (n === this.foe ? 0.7 : 0) - (n.mood === 'hunt' ? 0.5 : 0)
+      if (s < score) {
+        score = s
+        best = n
+      }
+    }
+    return best
   }
 
   private shoot() {
