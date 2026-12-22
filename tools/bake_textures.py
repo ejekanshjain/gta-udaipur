@@ -3,10 +3,13 @@
 Inputs: CC0 materials in assets-src/materials and Wikimedia Commons photos in assets-src/photos.
 Outputs: albedo.webp, surface.webp (normal xy + roughness), glow.webp, height.webp, and src/world/layers.ts.
 Run from the project root: python3 -I tools/bake_textures.py
+Name layers to redo only those while you work, as in: ... bake_textures.py POSTER GOODS. Finish with a full run.
 
 A facade layer is one bay, 3.0 m wide, by one floor, 3.2 m tall. y runs down, so y=1 is the floor line.
 """
 import math
+import sys
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +20,6 @@ PHOTOS = Path('assets-src/photos')
 OUT = Path('public/textures')
 S, AL, NL = 1024, 512, 256
 MW, MH = 3.0, 3.2
-rng = np.random.default_rng(11)
 
 
 def load(name, k):
@@ -643,6 +645,9 @@ def sh_open(seed, key, box, gain=1.0, step=True):
 # ------------------------------------------------------------------ roads
 def road(kind):
     l = flat('asphalt_02' if kind != 'old' else 'asphalt_04', mean=0.40 if kind != 'old' else 0.47, sat=0.5)
+    # The photo's one long crack repeats every few metres, so it is filled most of the way.
+    even = blur(l.c, 26)
+    l.c = np.maximum(l.c, even * 0.74)
     y, x = np.mgrid[0:S, 0:S] / S
     wear = 0.9 + 0.2 * np.cos((x - 0.25) * 4 * math.pi) * 0.4
     dust = np.clip(1 - np.minimum(x, 1 - x) * 12, 0, 1) * (0.4 + 0.6 * fbm(41, 4))
@@ -770,17 +775,434 @@ def advert(k):
         d.rectangle([x, y, x + H, y + H], fill=bg)
         d.rectangle([x + 14, y + 14, x + H - 15, y + H - 15], outline=fg, width=7)
         f, bb = fit(a, HI, H * 0.8, H * 0.32)
-        # A drop shadow, the way sign painters letter a wall.
-        for o, c in ((7, '#1a1410'), (0, fg)):
+        # Pale letters get a drop shadow, the way sign painters letter a wall. Dark ones would blur into it.
+        for o, c in ((7, '#1a1410'), (0, fg)) if rgb(fg).mean() > 0.5 else ((0, fg),):
             d.text((x + H / 2 - (bb[0] + bb[2]) / 2 + o, y + H * 0.40 - (bb[1] + bb[3]) / 2 + o), a, font=f, fill=c)
         f, bb = fit(b, HB, H * 0.74, H * 0.13)
         d.rectangle([x + H * 0.1, y + H * 0.68, x + H * 0.9, y + H * 0.86], fill=fg)
         d.text((x + H / 2 - (bb[0] + bb[2]) / 2, y + H * 0.77 - (bb[1] + bb[3]) / 2), b, font=f, fill=bg)
     a = np.asarray(im).astype(np.float32) / 255
     wall = plaster(70 + k, 0.6)
-    grain = tex('painted_plaster_wall').mean(-1)
-    worn = np.clip((fbm(720 + k, 7) - 0.52) * 5 + (grain.mean() - grain) * 6, 0, 0.85)[..., None]
-    return Layer(a * (0.78 + 0.3 * fbm(730 + k, 4)[..., None]) * (1 - worn) + wall.c * worn, h=wall.h, n=wall.n)
+    # Sun has bleached the paint a little, and a few small chips are missing. The lettering stays readable.
+    chips = np.clip((fbm(720 + k, 44) * 0.75 + fbm(725 + k, 9) * 0.25 - 0.72) * 24, 0, 0.7)
+    worn = np.clip(chips + 0.07, 0, 0.85)[..., None]
+    return Layer(a * (0.86 + 0.2 * fbm(730 + k, 4)[..., None]) * (1 - worn) + wall.c * worn, h=wall.h, n=wall.n)
+
+
+# ------------------------------------------------------------------ side walls: 6 m wide by two floors, so the damage repeats rarely
+def fallen(l, m, brick):
+    """Plaster that has dropped off and shows the brick behind it."""
+    lip = np.clip(blur(m, 5) - m, 0, 1)
+    l.put(m, brick, h=-0.012, r=0.95)
+    l.c *= 1 - 0.22 * lip[..., None]
+
+
+def vent(l, x, y, w=0.05, h=0.045):
+    """A small bathroom ventilator with glass slats."""
+    stone(l, rects(l, (x - 0.008, y - 0.008, x + w + 0.008, y + h + 0.008)), '#cfc8ba', h=0.02)
+    l.put(rects(l, (x, y, x + w, y + h)), '#1d2224', h=-0.06, r=0.4, e=0.35)
+    metal(l, rects(l, *[(x, y + h * i / 4 - 0.002, x + w, y + h * i / 4 + 0.002) for i in range(1, 4)]), '#9fb0b4', h=-0.02, e=0.0)
+    stone(l, rects(l, (x - 0.02, y - 0.022, x + w + 0.02, y - 0.012)), '#cfc8ba', h=0.12)
+
+
+def pipe(l, x, y0=0.0, y1=1.0, w=0.007, tint='#a9a294'):
+    x_ = np.arange(S)[None, :] / S
+    y_ = np.arange(S)[:, None] / S
+    k = np.sqrt(np.clip(1 - ((x_ - x) / w) ** 2, 0, 1)) * ((y_ >= y0) & (y_ < y1))
+    metal(l, (k > 0).astype(np.float32), tint, h=0.03, e=0.0)
+    l.h += (k * 0.05).astype(np.float32)
+
+
+def old_side(seed):
+    """The flank of an old house: patched limewash, brick where it fell, ventilators, and drainpipes."""
+    l = plaster(seed, 1.0, '#eee7d8')
+    brick = tex('red_brick', scale=2) * 0.55 + rgb('#d8c0a0') * 0.5
+    fallen(l, np.clip((fbm(seed + 61, 3) * 0.72 + fbm(seed + 62, 18) * 0.28 - 0.655) * 34, 0, 1), brick)
+    # Cement repairs in a cooler grey.
+    fix = np.clip((fbm(seed + 71, 2) - 0.64) * 30, 0, 1)
+    l.put(fix * 0.55, tone(tex('concrete_wall_008', scale=2), '#b9b3a6'))
+    for x, y, shut in ((0.24, 0.13, 1), (0.71, 0.615, 0)):
+        stone(l, rects(l, (x - 0.012, y - 0.014, x + 0.142, y + 0.212)), '#ddd2ba', h=0.03)
+        room(l, rects(l, (x, y, x + 0.13, y + 0.20)), seed + int(x * 10), 0.9)
+        if shut:
+            louvre(l, x, y, x + 0.063, y + 0.20, '#4d7a80')
+            louvre(l, x + 0.067, y, x + 0.13, y + 0.20, '#4d7a80')
+            l.e *= 1 - rects(l, (x, y, x + 0.13, y + 0.20))
+        else:
+            metal(l, rects(l, *[(x + 0.13 * i / 7 - 0.0016, y, x + 0.13 * i / 7 + 0.0016, y + 0.2) for i in range(1, 7)]), '#3a3a38', h=0.01, e=0.0)
+        stone(l, rects(l, (x - 0.03, y - 0.03, x + 0.16, y - 0.018)), '#d5cab4', h=0.16)
+        stone(l, rects(l, (x - 0.02, y + 0.212, x + 0.15, y + 0.222)), '#d5cab4', h=0.08)
+    vent(l, 0.56, 0.12)
+    vent(l, 0.12, 0.60)
+    pipe(l, 0.925)
+    pipe(l, 0.60, 0.17, 1.0, 0.005, '#8f5a3c')
+    stone(l, rects(l, (0, 0.492, 1, 0.505)), '#d9ceb6', h=0.05)
+    return weather(l, 1.0)
+
+
+def md_side(seed):
+    """The unplastered flank of a newer building: brick between concrete beams and columns."""
+    b = tex('red_brick', scale=2)
+    l = Layer((b * 0.62 + 0.26) * (0.85 + 0.3 * fbm(seed, 3)[..., None]), n=np.tile(load('red_brick', 'n')[::2, ::2], (2, 2, 1)))
+    l.h -= 0.02
+    smear = np.clip((fbm(seed + 5, 4) - 0.56) * 8, 0, 0.75)
+    l.put(smear, tone(tex('concrete_wall_008', scale=2), '#b9b2a4'))
+    con = tone(tex('concrete_wall_008', scale=2), '#aaa396')
+    l.put(rects(l, (0, 0, 1, 0.05), (0, 0.5, 1, 0.55), (0, 0, 0.045, 1), (0.955, 0, 1, 1), (0.48, 0, 0.525, 1)), con, h=0.02, r=0.9)
+    vent(l, 0.20, 0.14)
+    vent(l, 0.70, 0.64)
+    vent(l, 0.28, 0.64)
+    pipe(l, 0.60, tint='#c9c5ba')
+    pipe(l, 0.63, 0.2, 1.0, 0.005, '#7d5a45')
+    return weather(l, 0.45)
+
+
+def sh_glass(seed):
+    """A modern showroom: glass front, bright ceiling, stocked shelves, and a glass door."""
+    R = np.random.default_rng(seed)
+    l = plaster(seed, 0.2)
+    y, x = np.mgrid[0:S, 0:S] / S
+    m = rects(l, (0.03, 0.10, 0.97, 0.985))
+    l.put(m, rgb('#d9d2c4') * (0.75 + 0.35 * np.clip(1 - y, 0, 1))[..., None], h=-0.38, r=0.6, e=0.9)
+    l.put(rects(l, (0.03, 0.10, 0.97, 0.20)), '#f3efe4', h=-0.3, e=1.0)
+    l.put(rects(l, *[(0.10 + i * 0.2, 0.135, 0.20 + i * 0.2, 0.155) for i in range(5)]), '#ffffff', e=1.0)
+    pal = ['#c9402e', '#e3a335', '#2f6f9c', '#d8d0c0', '#44855a', '#8c3f74', '#23303e', '#e07f8f']
+    for row in range(4):
+        y1 = 0.42 + row * 0.13
+        for i in range(26):
+            a = 0.05 + i * 0.035
+            t = R.uniform(0.045, 0.095)
+            l.put(rects(l, (a, y1 - t, a + 0.029, y1)), rgb(pal[R.integers(8)]) * R.uniform(0.7, 1.1), h=-0.34)
+        l.put(rects(l, (0.03, y1, 0.97, y1 + 0.012)), '#8a6b48', h=-0.31)
+    l.put(rects(l, (0.06, 0.80, 0.50, 0.985)), '#7a5a3c', h=-0.24)
+    l.put(rects(l, (0.06, 0.785, 0.50, 0.80)), '#e8e2d4', h=-0.2)
+    glare = np.clip(np.sin((x * 1.3 + y * 0.6) * 9) * 2 - 1.2, 0, 1) * m
+    l.c = l.c * (1 - 0.16 * m[..., None]) + rgb('#b9cdd4') * (0.10 * m + 0.10 * glare)[..., None]
+    l.r = l.r * (1 - m) + 0.12 * m
+    metal(l, rects(l, (0.02, 0.085, 0.98, 0.105), (0.02, 0.97, 0.98, 0.995), (0.02, 0.09, 0.036, 0.99), (0.964, 0.09, 0.98, 0.99), (0.57, 0.1, 0.582, 0.98), (0.875, 0.1, 0.887, 0.98), (0.57, 0.27, 0.887, 0.282)), '#c9ccce', h=0.02, e=0.0)
+    metal(l, rects(l, (0.60, 0.55, 0.608, 0.74)), '#e8e8e8', h=0.06, e=0.0)
+    return weather(l, 0.2)
+
+
+# ------------------------------------------------------------------ sheets of small prints. Each cell is cut out by its uv range
+def sheet(im, seed, glow=0.0, worn=0.25, rough=0.7):
+    a = np.asarray(im.convert('RGB').resize((S, S), Image.LANCZOS)).astype(np.float32) / 255
+    l = Layer(a * (1 - worn + 2 * worn * fbm(seed, 5)[..., None]).clip(0, 1.15), r=np.full((S, S), rough, np.float32))
+    l.e[:] = glow
+    return l
+
+
+def words(d, text, box, fill, bold=True):
+    """Centres text in a box given in pixels."""
+    x0, y0, x1, y1 = box
+    f, b = fit(text, (HI if bold else HB) if is_hi(text) else EN, x1 - x0, y1 - y0)
+    d.text(((x0 + x1) / 2 - (b[0] + b[2]) / 2, (y0 + y1) / 2 - (b[1] + b[3]) / 2), text, font=f, fill=fill)
+
+
+POSTERS = [
+    ('कठपुतली शो', 'रोज़ शाम 7 बजे', '#c2182b', '#ffe08a'), ('ग्रैंड सर्कस', 'गाँधी ग्राउंड', '#f4b400', '#a3123c'),
+    ('मेवाड़ का शेर', 'सिनेमाघर में', '#1d2a4d', '#ff7a2e'), ('TO LET', '2 कमरे किराये पर', '#f7f4ea', '#1a1a1a'),
+    ('योग शिविर', 'सुबह 6 बजे', '#e8f0d8', '#1c6b3c'), ('हरियाली मेला', 'सहेलियों की बाड़ी', '#1f7a3f', '#fff0b0'),
+    ('Spoken English', '30 दिन में', '#1b4fa0', '#ffffff'), ('दंगल', 'इनाम 51,000', '#ea6a1c', '#2a0d08')]
+
+
+def posters():
+    """Eight paper bills, four across and two down, with torn layers and paste marks."""
+    W, H = 384, 512
+    im = Image.new('RGB', (W * 4, H * 2))
+    d = ImageDraw.Draw(im)
+    for i, (a, b, bg, fg) in enumerate(POSTERS):
+        x, y = i % 4 * W, i // 4 * H
+        d.rectangle([x, y, x + W, y + H], fill=bg)
+        d.rectangle([x + 10, y + 10, x + W - 11, y + H - 11], outline=fg, width=5)
+        words(d, a, (x + 30, y + 26, x + W - 30, y + 130), fg)
+        cx, cy = x + W / 2, y + 270
+        if i in (0, 1, 7):
+            for k in range(16):
+                t = k * math.pi / 8
+                d.polygon([(cx, cy), (cx + 130 * math.cos(t), cy + 120 * math.sin(t)), (cx + 130 * math.cos(t + 0.2), cy + 120 * math.sin(t + 0.2))], fill=fg)
+            d.ellipse([cx - 62, cy - 62, cx + 62, cy + 62], fill=bg, outline=fg, width=6)
+            d.polygon([(cx - 34, cy + 40), (cx, cy - 46), (cx + 34, cy + 40)], fill=fg)
+        elif i == 2:
+            d.ellipse([cx - 120, cy - 120, cx + 120, cy + 120], fill='#e2571e')
+            d.ellipse([cx - 44, cy - 70, cx + 44, cy + 26], fill='#0d1224')
+            d.polygon([(cx - 110, cy + 122), (cx - 50, cy + 14), (cx + 50, cy + 14), (cx + 110, cy + 122)], fill='#0d1224')
+            d.polygon([(cx - 66, cy - 40), (cx, cy - 104), (cx + 66, cy - 40)], fill='#c2182b')
+        elif i == 5:
+            for k in range(5):
+                t = -math.pi / 2 + k * math.pi * 2 / 5
+                d.ellipse([cx + 62 * math.cos(t) - 48, cy + 62 * math.sin(t) - 48, cx + 62 * math.cos(t) + 48, cy + 62 * math.sin(t) + 48], fill='#f3b52c')
+            d.ellipse([cx - 34, cy - 34, cx + 34, cy + 34], fill='#c2182b')
+        elif i == 4:
+            d.ellipse([cx - 26, cy - 110, cx + 26, cy - 58], fill=fg)
+            d.polygon([(cx - 34, cy - 50), (cx + 34, cy - 50), (cx + 26, cy + 40), (cx - 26, cy + 40)], fill=fg)
+            d.ellipse([cx - 110, cy + 26, cx + 110, cy + 90], fill=fg)
+        else:
+            for k in range(6):
+                d.rectangle([x + 50, y + 170 + k * 32, x + W - 50 - (k * 37) % 90, y + 184 + k * 32], fill=fg)
+        d.rectangle([x + 22, y + 414, x + W - 23, y + 488], fill=fg)
+        words(d, b, (x + 34, y + 422, x + W - 34, y + 480), bg, False)
+    l = sheet(im, 840, worn=0.2, rough=0.9)
+    torn = np.clip((fbm(845, 13) * 0.7 + fbm(846, 40) * 0.3 - 0.63) * 22, 0, 1)
+    l.put(torn, '#d9d0bc')
+    return l
+
+
+def goods():
+    """Sixteen close-ups of what bazaar shops put out, four across and four down."""
+    R = np.random.default_rng(850)
+    C = 384
+    im = Image.new('RGB', (C * 4, C * 4))
+    d = ImageDraw.Draw(im)
+
+    def tint(h, k):
+        return tuple(int(min(255, max(0, v * 255 * k))) for v in rgb(h))
+
+    def heap(i, colours, r, back, shine=True):
+        """A pile of round things, seen from above."""
+        x, y = i % 4 * C, i // 4 * C
+        t = Image.new('RGB', (C, C), back)
+        g = ImageDraw.Draw(t)
+        step = r * 1.55
+        for row in range(int(C / step) + 2):
+            for col in range(int(C / step) + 2):
+                cx, cy = (col + (row % 2) / 2) * step + R.uniform(-3, 3), row * step * 0.9 + R.uniform(-3, 3)
+                c, k = colours[R.integers(len(colours))], R.uniform(0.75, 1.05)
+                g.ellipse([cx - r, cy - r, cx + r, cy + r], fill=tint(c, k * 0.5))
+                g.ellipse([cx - r * 0.92, cy - r * 0.97, cx + r * 0.88, cy + r * 0.8], fill=tint(c, k))
+                if shine:
+                    g.ellipse([cx - r * 0.45, cy - r * 0.6, cx - r * 0.05, cy - r * 0.25], fill=tint(c, k * 1.5))
+        im.paste(t, (x, y))
+
+    heap(0, ['#c8321f', '#d8492a', '#b5281c'], 30, '#3a120c')
+    heap(1, ['#ee8a1a', '#f29b2a'], 32, '#5a2a08')
+    heap(2, ['#5f8f33', '#78a83f', '#47752a', '#8fb553'], 22, '#1f2f12', False)
+    heap(3, ['#f08a10', '#f6b01e', '#e8700c'], 17, '#7a3a08', False)
+    # Folded cloth, packets, cartons, and brass.
+    x0, y0 = 0, C
+    pal = ['#c21e4a', '#e8a21e', '#1f7f8c', '#6b2f8a', '#e2571e', '#2f8a4a', '#f0e2c0', '#d1366b', '#2a4fa0']
+    y = 0
+    while y < C:
+        h = int(R.uniform(16, 34))
+        c = pal[R.integers(9)]
+        d.rectangle([x0, y0 + y, x0 + C, y0 + min(C, y + h)], fill=tint(c, R.uniform(0.8, 1.05)))
+        d.rectangle([x0, y0 + min(C, y + h - 4), x0 + C, y0 + min(C, y + h)], fill=tint(c, 0.35))
+        if R.random() < 0.5:
+            d.rectangle([x0, y0 + y + h // 2 - 2, x0 + C, y0 + min(C, y + h // 2 + 1)], fill='#e8c568')
+        y += h
+    x0 = C
+    for i in range(6):
+        for j in range(5):
+            c = ['#e23b2a', '#f2c21e', '#2a8a3f', '#2a5fb8', '#e8721e', '#8c2f8a', '#f0f0ea'][R.integers(7)]
+            a, b = x0 + i * 64, y0 + j * 77
+            k = pal[R.integers(9)]
+            d.rectangle([a, b, a + 64, b + 77], fill='#2a2826')
+            d.rectangle([a + 3, b + 2, a + 61, b + 75], fill=c)
+            d.polygon([(a + 3, b + 50), (a + 61, b + 34), (a + 61, b + 75), (a + 3, b + 75)], fill=k)
+            d.rectangle([a + 12, b + 18, a + 52, b + 30], fill='#fff3cc')
+            d.ellipse([a + 30, b + 46, a + 54, b + 66], fill='#e8b04a')
+            d.polygon([(a + 8, b + 4), (a + 16, b + 4), (a + 10, b + 73), (a + 5, b + 73)], fill=tint(c, 1.35))
+            for q in (2, 70):
+                d.rectangle([a + 3, b + q, a + 61, b + q + 5], fill='#d6d6ce')
+    x0 = C * 2
+    for j in range(5):
+        a = 0
+        while a < C:
+            w = int(R.uniform(50, 110))
+            c = ['#b98a54', '#caa06a', '#a5773f', '#d9d2c2', '#7e9ab5', '#c9543c'][R.integers(6)]
+            d.rectangle([x0 + a, y0 + j * 77, x0 + min(C, a + w), y0 + (j + 1) * 77], fill=tint(c, R.uniform(0.8, 1.05)), outline='#3a2a18', width=3)
+            d.rectangle([x0 + min(C, a + w * 0.25), y0 + j * 77 + 26, x0 + min(C, a + w * 0.75), y0 + j * 77 + 48], fill='#f1e6cc')
+            a += w
+    heap(7, ['#c9922e', '#b87a28', '#d8a94a', '#a8662c'], 38, '#2a180a')
+    # Hanging cloths: bandhani, lahariya, patchwork, and jute.
+    y0 = C * 2
+    d.rectangle([0, y0, C, y0 + C], fill='#b0162c')
+    for i in range(12):
+        for j in range(12):
+            a, b = 16 + i * 32 + (j % 2) * 16, y0 + 16 + j * 32
+            if a < C - 6:
+                d.ellipse([a - 5, b - 5, a + 5, b + 5], outline='#ffe9b8', width=2)
+    d.rectangle([0, y0, C, y0 + 34], fill='#d9a02c')
+    d.rectangle([0, y0 + C - 46, C, y0 + C], fill='#d9a02c')
+    for i in range(12):
+        d.polygon([(i * 32, y0 + C - 6), (i * 32 + 16, y0 + C - 40), (i * 32 + 32, y0 + C - 6)], fill='#7c0f22')
+    bands = ['#e8442a', '#f6b92c', '#f3efe0', '#1f9a8a', '#d1366b', '#2a5fb8']
+    t = Image.new('RGB', (C, C))
+    g = ImageDraw.Draw(t)
+    for i in range(-30, 40):
+        g.polygon([(i * 22, 0), (i * 22 + 22, 0), (i * 22 + 22 + C // 2, C // 2), (i * 22 + 22, C), (i * 22, C), (i * 22 + C // 2, C // 2)], fill=bands[i % 6])
+    im.paste(t, (C, y0))
+    for i in range(6):
+        for j in range(6):
+            a, b = C * 2 + i * 64, y0 + j * 64
+            c = pal[R.integers(9)]
+            d.rectangle([a, b, a + 64, b + 64], fill=c, outline='#2a1a12', width=3)
+            d.polygon([(a + 32, b + 8), (a + 56, b + 32), (a + 32, b + 56), (a + 8, b + 32)], fill=pal[R.integers(9)])
+            d.ellipse([a + 25, b + 25, a + 39, b + 39], fill='#e9eef0')
+    for i in range(48):
+        for j in range(48):
+            a, b = C * 3 + i * 8, y0 + j * 8
+            d.rectangle([a, b, a + 8, b + 8], fill=tint('#b0915c', (0.92 if (i + j) % 2 else 0.7) * R.uniform(0.9, 1.1)))
+    # Magazines, clay pots, rope webbing, and ground spice.
+    y0 = C * 3
+    for i in range(4):
+        for j in range(3):
+            a, b = i * 96, y0 + j * 128
+            c = pal[R.integers(9)]
+            d.rectangle([a, b, a + 96, b + 128], fill='#1a1816')
+            d.rectangle([a + 4, b + 4, a + 92, b + 124], fill=c)
+            d.rectangle([a + 10, b + 10, a + 86, b + 32], fill='#fff6d8')
+            d.ellipse([a + 26, b + 42, a + 70, b + 86], fill='#c98a5c')
+            d.polygon([(a + 14, b + 124), (a + 48, b + 76), (a + 82, b + 124)], fill=pal[R.integers(9)])
+    heap(13, ['#b4552c', '#a5482a', '#c4683a'], 44, '#2a120a', False)
+    d.rectangle([C * 2, y0, C * 3, y0 + C], fill='#3a2c1c')
+    for i in range(-24, 24):
+        for w, c in ((9, '#6e5836'), (5, '#d8c79c')):
+            d.line([(C * 2 + max(0, i * 16), y0 + max(0, -i * 16)), (C * 2 + min(C, i * 16 + C), y0 + min(C, C - i * 16))], fill=c, width=w)
+    for i in range(48):
+        d.line([(C * 2 + max(0, i * 16 - C), y0 + min(C, i * 16)), (C * 2 + min(C, i * 16), y0 + max(0, i * 16 - C))], fill='#c4b186', width=5)
+    for i, c in enumerate(('#c2321a', '#d99a1c', '#8a5a2c', '#6f7a34')):
+        a, b = C * 3 + i % 2 * C // 2, y0 + i // 2 * C // 2
+        d.rectangle([a, b, a + C // 2, b + C // 2], fill='#4a4038')
+        for q in range(9):
+            r = 90 - q * 9
+            d.ellipse([a + 96 - r, b + 96 - r - q * 2, a + 96 + r, b + 96 + r - q * 2], fill=tint(c, 0.6 + q * 0.07))
+    return sheet(im, 855, worn=0.12, rough=0.75)
+
+
+BAND = ['kerb', 'zebra', 'red', 'garland', 'bulb', 'lights', 'lahariya', 'zari']
+
+
+def bands():
+    """Eight strips that repeat along u: painted kerbs, garlands, lit bulbs, and cloth borders."""
+    im = Image.new('RGB', (S, S))
+    d = ImageDraw.Draw(im)
+    R = np.random.default_rng(860)
+    H = S // 8
+    for k, (a, b) in enumerate((('#e8b21c', '#1c1b1a'), ('#eeeae0', '#1c1b1a'), ('#eeeae0', '#b8261c'))):
+        d.rectangle([0, k * H, S // 2, k * H + H], fill=a)
+        d.rectangle([S // 2, k * H, S, k * H + H], fill=b)
+    y = 3 * H
+    d.rectangle([0, y, S, y + H], fill='#7a3a08')
+    for i in range(420):
+        x, q = R.integers(0, S), y + R.integers(0, H)
+        c = ['#f28a12', '#f6ad1c', '#ea7010', '#f28a12', '#f9c43a'][R.integers(5)]
+        for o in (-S, 0, S):
+            d.ellipse([x + o - 17, q - 17, x + o + 17, q + 17], fill=c, outline='#a84c08', width=2)
+    d.rectangle([0, 4 * H, S, 5 * H], fill='#ffc46a')
+    for i, c in enumerate(('#ff3b2a', '#ffb52a', '#3bff6a', '#3a7dff', '#ff4fc0', '#ffd24a', '#2ae0ff', '#ff6a2a')):
+        d.rectangle([i * S // 8, 5 * H, (i + 1) * S // 8, 6 * H], fill=c)
+    for i in range(-4, 36):
+        d.polygon([(i * 32, 6 * H), (i * 32 + 32, 6 * H), (i * 32 + 32 + H, 7 * H), (i * 32 + H, 7 * H)], fill=['#e8442a', '#f6b92c', '#f3efe0', '#1f9a8a'][i % 4])
+    d.rectangle([0, 7 * H, S, S], fill='#a3142c')
+    for i in range(16):
+        x = i * 64
+        d.polygon([(x + 4, S - 8), (x + 32, 7 * H + 40), (x + 60, S - 8)], fill='#e8b84a')
+        d.ellipse([x + 22, 7 * H + 12, x + 42, 7 * H + 32], fill='#e8b84a')
+    for q in (7 * H, 7 * H + 2, S - 5):
+        d.rectangle([0, q, S, q + 4], fill='#f2cf6a')
+    # The edges of a strip bleed into its neighbours in small mipmaps, so painting stops at sheet().
+    l = sheet(im, 861, worn=0.14, rough=0.7)
+    l.e[4 * H:6 * H] = 1.0
+    chip = np.clip((fbm(866, 26) - 0.64) * 9, 0, 0.6)
+    chip[3 * H:] = 0
+    l.put(chip, tone(tex('concrete_wall_008', scale=2), '#a39c90'))
+    return l
+
+
+BOARDS = [
+    ('सिटी पैलेस', 'City Palace'), ('फतेह सागर', 'Fateh Sagar'), ('रेलवे स्टेशन', 'Railway Station'), ('बस स्टैंड', 'Bus Stand'),
+    ('सुखाड़िया सर्कल', 'Sukhadia Circle'), ('हवाई अड्डा', 'Airport'), ('सज्जनगढ़', 'Sajjangarh'), ('हिरण मगरी', 'Hiran Magri'),
+    ('अहमदाबाद', 'Ahmedabad'), ('चित्तौड़गढ़', 'Chittaurgarh'), ('नाथद्वारा', 'Nathdwara'), ('चेतक सर्कल', 'Chetak Circle')]
+
+
+def boards():
+    """Road signs in two columns of eight. The last four cells hold arrows, a bus stop, pump lettering, and milestones."""
+    W, H = 768, 192
+    im = Image.new('RGB', (W * 2, H * 8), '#0b5a3a')
+    d = ImageDraw.Draw(im)
+    for i, (a, b) in enumerate(BOARDS):
+        x, y = i % 2 * W, i // 2 * H
+        words(d, a, (x + 24, y + 20, x + W - 24, y + 96), '#f4f4ee')
+        words(d, b, (x + 24, y + 108, x + W - 24, y + 168), '#f4f4ee')
+    y = 6 * H
+    for i, t in enumerate((math.pi, -math.pi / 2, 0)):
+        cx, cy = (i + 0.5) * H, y + H / 2
+        c, s = math.cos(t), math.sin(t)
+        at = lambda u, v: (cx + c * u - s * v, cy + s * u + c * v)
+        d.polygon([at(66, 0), at(8, -50), at(8, -18), at(-62, -18), at(-62, 18), at(8, 18), at(8, 50)], fill='#f4f4ee')
+    d.rectangle([W, y, W * 2, y + H], fill='#1b4f9c')
+    words(d, 'बस स्टॉप', (W + 24, y + 16, W * 2 - 24, y + 104), '#ffffff')
+    words(d, 'BUS STOP', (W + 24, y + 112, W * 2 - 24, y + 172), '#ffe14d')
+    y = 7 * H
+    d.rectangle([0, y, W, y + H], fill='#f4f1e8')
+    d.rectangle([0, y + H - 48, W, y + H], fill='#d8432a')
+    d.rectangle([0, y, W, y + 14], fill='#f2a51c')
+    words(d, 'मेवाड़ फ्यूल्स', (24, y + 26, W // 2, y + H - 60), '#c22a1c')
+    words(d, 'MEWAR FUELS', (W // 2 + 12, y + 34, W - 24, y + H - 66), '#14307a')
+    for i, (a, n) in enumerate((('उदयपुर', '5'), ('उदयपुर', '12'), ('नाथद्वारा', '46'), ('अहमदाबाद', '252'))):
+        x = W + i * W // 4
+        d.rectangle([x, y, x + W // 4, y + H], fill='#f1eee4')
+        d.rectangle([x, y, x + W // 4, y + 50], fill='#eab11c')
+        words(d, a, (x + 12, y + 64, x + W // 4 - 12, y + 108), '#1a1a1a')
+        words(d, n, (x + 30, y + 118, x + W // 4 - 30, y + 180), '#1a1a1a')
+    # Headlights light the paint, so boards glow a little at night.
+    return sheet(im, 870, glow=0.22, worn=0.1, rough=0.45)
+
+
+def hoarding():
+    """Four big printed adverts for made-up brands, two across and two down."""
+    W, H = 1024, 768
+    im = Image.new('RGB', (W * 2, H * 2))
+    d = ImageDraw.Draw(im)
+
+    def ramp(x, y, a, b):
+        t = np.linspace(0, 1, H)[:, None, None]
+        im.paste(Image.fromarray(((rgb(a) * (1 - t) + rgb(b) * t) * np.ones((H, W, 1)) * 255).astype(np.uint8)), (x, y))
+
+    ramp(0, 0, '#5fb3e0', '#fbe7b8')
+    for i, (x, w, h) in enumerate(((70, 150, 380), (240, 170, 480), (430, 140, 330))):
+        d.rectangle([x, 700 - h, x + w, 700], fill=('#e8dcc4', '#f6efe0', '#dccbb0')[i])
+        for r in range(h // 58):
+            for c in range(3):
+                d.rectangle([x + 16 + c * (w - 20) // 3, 720 - h + r * 58, x + 6 + (c + 1) * (w - 20) // 3, 752 - h + r * 58], fill='#4f7f98')
+    d.rectangle([0, 690, W, H], fill='#3f8a3c')
+    words(d, 'अरावली टॉवर्स', (560, 90, 1000, 230), '#7a1526')
+    words(d, '2 & 3 BHK', (600, 260, 960, 350), '#14307a')
+    words(d, 'हिरण मगरी, सेक्टर 11', (560, 390, 1000, 460), '#1a1a1a', False)
+    words(d, 'बुकिंग चालू', (610, 520, 950, 640), '#c22a1c')
+    ramp(W, 0, '#2a1208', '#8a3a12')
+    cx, cy = W + 270, 430
+    d.polygon([(cx - 150, cy - 110), (cx + 150, cy - 110), (cx + 100, cy + 200), (cx - 100, cy + 200)], fill='#b5613a')
+    d.ellipse([cx - 150, cy - 150, cx + 150, cy - 70], fill='#8f4526')
+    d.ellipse([cx - 128, cy - 140, cx + 128, cy - 82], fill='#c98f56')
+    for k in range(3):
+        d.arc([cx - 90 + k * 60, cy - 330, cx - 30 + k * 60, cy - 180], 90, 270, fill='#e8d8c0', width=8)
+    words(d, 'पिछोला चाय', (W + 480, 130, W * 2 - 40, 320), '#ffd98a')
+    words(d, 'एक कप, झील किनारे', (W + 490, 370, W * 2 - 50, 470), '#fff4e0', False)
+    words(d, 'PICHOLA TEA', (W + 540, 540, W * 2 - 100, 630), '#f2a51c')
+    ramp(0, H, '#5a0f2a', '#a8203e')
+    cx, cy = 280, H + 300
+    for k in range(23):
+        t = math.pi * (0.04 + 0.92 * k / 22)
+        for q, r in ((190, 17), (150, 12)):
+            x, y = cx + q * math.cos(t), cy + q * math.sin(t) * 1.15
+            d.ellipse([x - r, y - r, x + r, y + r], fill='#f2c650', outline='#a8741c', width=3)
+    d.ellipse([cx - 42, cy + 200, cx + 42, cy + 290], fill='#2f9a5a', outline='#f2c650', width=10)
+    words(d, 'गणगौर ज्वैलर्स', (500, H + 120, 990, H + 290), '#ffe08a')
+    words(d, 'शादी का सोना, भरोसे का सोना', (510, H + 340, 980, H + 430), '#ffffff', False)
+    words(d, 'Bapu Bazaar, Udaipur', (540, H + 520, 950, H + 600), '#ffe08a')
+    ramp(W, H, '#f6c21c', '#f08a12')
+    for k in range(4):
+        d.arc([W + 60 + k * 45, H + 200 + k * 45, W + 460 - k * 45, H + 600 - k * 45], 200, 340, fill='#14307a', width=26)
+    d.ellipse([W + 230, H + 390, W + 290, H + 450], fill='#14307a')
+    words(d, 'मेवाड़ टेलीकॉम', (W + 480, H + 120, W * 2 - 30, H + 280), '#14307a')
+    words(d, 'पहाड़ों में भी पूरा नेटवर्क', (W + 490, H + 330, W * 2 - 40, H + 420), '#3a0d08', False)
+    words(d, '5G', (W + 640, H + 470, W * 2 - 200, H + 660), '#c22a1c')
+    for x in (0, W):
+        for y in (0, H):
+            d.rectangle([x, y, x + W - 1, y + H - 1], outline='#e8e4da', width=8)
+    return sheet(im, 880, glow=0.7, worn=0.1, rough=0.5)
 
 
 LAYERS = [
@@ -797,15 +1219,39 @@ LAYERS = [
     ('HV_WIN', lambda: hv_win(3, 0, '#5e3222')), ('HV_WIN_SHUT', lambda: hv_win(4, 1, '#3f6f68', 0.7)), ('HV_PAIR', lambda: hv_pair(5)), ('HV_JALI', lambda: hv_jali(6)),
     ('HV_ARCADE', lambda: hv_arcade(7)), ('HV_MURAL', lambda: hv_mural(8, '93914049', (0.04, 0.10, 0.97, 0.93))), ('HV_DOOR', lambda: hv_door(9)), ('HV_BLANK', lambda: hv_blank(10)),
     ('MD_WIN', lambda: md_win(12)), ('MD_WIN_B', lambda: md_win(13, '#54706b', 0.65)), ('MD_SLIDE', lambda: md_slide(14)), ('MD_BALC', lambda: md_balc(15)), ('MD_DOOR', lambda: md_door(16)),
-    ('MD_BLANK', lambda: md_blank(17)), ('AP_WIN', lambda: ap_win(18)), ('OF_GLASS', lambda: of_glass(19)), ('OF_STRIP', lambda: of_strip(20)), ('IND_WIN', lambda: ind_win(21)),
+    ('MD_BLANK', lambda: md_blank(17)), ('OLD_SIDE', lambda: old_side(41)), ('MD_SIDE', lambda: md_side(42)), ('AP_WIN', lambda: ap_win(18)), ('OF_GLASS', lambda: of_glass(19)), ('OF_STRIP', lambda: of_strip(20)), ('IND_WIN', lambda: ind_win(21)),
     ('SH_SHUT_A', lambda: sh_shut(22, '#7d8f9b')), ('SH_SHUT_B', lambda: sh_shut(23, '#4c6f5d')), ('SH_SPICE', lambda: sh_open(24, '22927343', (0, 0, 1, 0.94))),
     ('SH_KIRANA', lambda: sh_open(25, '205174553', (0.05, 0.03, 0.95, 0.88), 1.05)), ('SH_SHOWROOM', lambda: sh_open(26, '6373743', (0.33, 0.02, 0.80, 0.42), 1.0)),
-    ('SH_CRAFT', lambda: sh_open(27, '87571368', (0, 0, 0.72, 0.98), 1.15)), ('SH_BAGS', lambda: sh_open(28, '87571347', (0.02, 0, 0.98, 0.98), 0.95)),
+    ('SH_GLASS', lambda: sh_glass(43)), ('SH_CRAFT', lambda: sh_open(27, '87571368', (0, 0, 0.72, 0.98), 1.15)), ('SH_BAGS', lambda: sh_open(28, '87571347', (0.02, 0, 0.98, 0.98), 0.95)),
     ('SH_SHOES', lambda: sh_open(29, '75315007', (0.03, 0.36, 0.86, 0.98), 1.15)), ('SH_BANGLES', lambda: sh_open(30, '64188533', (0, 0, 1, 0.98), 0.9)),
     ('SH_CLOTH', lambda: sh_open(31, '87571338', (0.05, 0.05, 0.95, 0.95), 1.3)), ('SH_PUPPETS', lambda: sh_open(32, '26162802', (0.02, 0.02, 0.72, 0.98), 1.0)),
     ('HV_MURAL_B', lambda: hv_mural(33, '93914050', (0.08, 0.08, 0.80, 0.90))), ('HV_MURAL_C', lambda: hv_mural(34, '93914061', (0.10, 0.08, 0.90, 0.92))),
     ('AD_A', lambda: advert(0)), ('AD_B', lambda: advert(1)),
-    *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(6)]]
+    *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(6)],
+    ('POSTER', posters), ('GOODS', goods), ('BANDS', bands), ('BOARD', boards), ('HOARD', hoarding)]
+
+
+def bake(i):
+    """Renders one layer to its colour, surface, glow, and depth cells."""
+    l = LAYERS[i][1]()
+    occl = np.clip((blur(l.h, 14) - l.h) * 2.2, 0, 0.4) + np.clip((blur(l.h, 4) - l.h) * 4, 0, 0.3)
+    c = (l.c * (1 - occl[..., None].clip(0, 0.6))).clip(0, 1)
+    h = blur(l.h, 1.6)
+    gx = (np.roll(h, -2, 1) - np.roll(h, 2, 1)) / (4 * MW / S)
+    gy = (np.roll(h, -2, 0) - np.roll(h, 2, 0)) / (4 * MH / S)
+    nx, ny = (-gx * 0.6).clip(-3, 3), (gy * 0.6).clip(-3, 3)
+    if l.n is not None:
+        flatw = np.clip(1 - np.abs(blur(l.h, 3)) * 12, 0.2, 1)
+        nx += (l.n[..., 0] * 2 - 1) * flatw
+        ny += (l.n[..., 1] * 2 - 1) * flatw
+    s = np.sqrt(nx * nx + ny * ny + 1)
+    n = np.stack([nx / s * 0.5 + 0.5, ny / s * 0.5 + 0.5, l.r], -1).clip(0, 1)
+
+    def cell(a, size):
+        return Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((size, size), Image.LANCZOS)
+    # Depth in metres is stored so that 0.2 is white and -0.6 is black.
+    return cell(c * 255, AL), cell(n * 255, NL), cell(l.e.clip(0, 1) * 255, NL), cell(solid(l.h), NL)
+
 
 if __name__ == '__main__':
     COLS = 8
@@ -814,26 +1260,18 @@ if __name__ == '__main__':
     N = Image.new('RGB', (COLS * NL, rows * NL))
     G = Image.new('L', (COLS * NL, rows * NL))
     D = Image.new('L', (COLS * NL, rows * NL))
-    for i, (name, make) in enumerate(LAYERS):
-        l = make()
-        x, y = i % COLS, i // COLS
-        occl = np.clip((blur(l.h, 14) - l.h) * 2.2, 0, 0.4) + np.clip((blur(l.h, 4) - l.h) * 4, 0, 0.3)
-        c = (l.c * (1 - occl[..., None].clip(0, 0.6))).clip(0, 1)
-        A.paste(Image.fromarray((c * 255).astype(np.uint8)).resize((AL, AL), Image.LANCZOS), (x * AL, y * AL))
-        # Height in metres, stored so that 0.2 is white and -0.6 is black.
-        D.paste(Image.fromarray(solid(l.h).clip(0, 255).astype(np.uint8)).resize((NL, NL), Image.LANCZOS), (x * NL, y * NL))
-        h = blur(l.h, 1.6)
-        gx = (np.roll(h, -2, 1) - np.roll(h, 2, 1)) / (4 * MW / S)
-        gy = (np.roll(h, -2, 0) - np.roll(h, 2, 0)) / (4 * MH / S)
-        nx, ny = (-gx * 0.6).clip(-3, 3), (gy * 0.6).clip(-3, 3)
-        if l.n is not None:
-            flatw = np.clip(1 - np.abs(blur(l.h, 3)) * 12, 0.2, 1)
-            nx += (l.n[..., 0] * 2 - 1) * flatw
-            ny += (l.n[..., 1] * 2 - 1) * flatw
-        s = np.sqrt(nx * nx + ny * ny + 1)
-        n = np.stack([nx / s * 0.5 + 0.5, ny / s * 0.5 + 0.5, l.r], -1).clip(0, 1)
-        N.paste(Image.fromarray((n * 255).astype(np.uint8)).resize((NL, NL), Image.LANCZOS), (x * NL, y * NL))
-        G.paste(Image.fromarray((l.e.clip(0, 1) * 255).astype(np.uint8)).resize((NL, NL), Image.LANCZOS), (x * NL, y * NL))
+    ONLY = sys.argv[1:]
+    if ONLY:
+        for im, name in ((A, 'albedo'), (N, 'surface'), (G, 'glow'), (D, 'height')):
+            im.paste(Image.open(OUT / f'{name}.webp').convert(im.mode))
+    todo = [i for i, (n, _) in enumerate(LAYERS) if not ONLY or n in ONLY]
+    with Pool(4) as pool:
+        for i, (c, n, g, d) in zip(todo, pool.imap(bake, todo)):
+            x, y = i % COLS, i // COLS
+            A.paste(c, (x * AL, y * AL))
+            N.paste(n, (x * NL, y * NL))
+            G.paste(g, (x * NL, y * NL))
+            D.paste(d, (x * NL, y * NL))
     OUT.mkdir(parents=True, exist_ok=True)
     A.save(OUT / 'albedo.webp', quality=88, method=6)
     N.save(OUT / 'surface.webp', quality=88, method=6)

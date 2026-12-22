@@ -362,7 +362,21 @@ export class MeshBuilder {
       c,
       seg >= 12 ? 0.09 : 0
     )
-    if (finial)
+    if (finial && r < 1.2)
+      this.lathe(
+        cx,
+        y + r * 1.08,
+        cz,
+        [
+          [r * 0.17, 0],
+          [r * 0.08, r * 0.22],
+          [0.001, r * 0.55]
+        ],
+        4,
+        L.PAINT,
+        GOLD
+      )
+    else if (finial)
       this.lathe(
         cx,
         y + r * 1.08,

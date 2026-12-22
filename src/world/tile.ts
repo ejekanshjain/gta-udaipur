@@ -1,4 +1,14 @@
-import { addBuilding, baseHeight, buildingHeight, facadeLayer, flag, wallColor } from './buildings'
+import {
+  addBuilding,
+  baseColor,
+  baseHeight,
+  buildingHeight,
+  facadeLayer,
+  hasHoarding,
+  hasMast,
+  roughSide,
+  wallColor
+} from './buildings'
 import { BUILDING, type Building, COVER, type Point, ROAD, type World } from './data'
 import { Ground, SIDE, STEP, sample } from './ground'
 import { onLandmark } from './landmarks/clear'
@@ -14,7 +24,9 @@ import {
   WHITE
 } from './mesh'
 import { Occupancy } from './occupancy'
+import { cart, cellUv, mast, panel } from './props'
 import { hash, noise, pick, random } from './rand'
+import { Street } from './street'
 
 export const TREE = {
   neem: 0,
@@ -123,16 +135,24 @@ const FIELD = [
 export class Tiler {
   readonly ground: Ground
   private readonly built: Occupancy
+  private readonly street: Street
 
   constructor(readonly w: World) {
     this.ground = new Ground(w)
     this.built = new Occupancy(w)
+    this.street = new Street(w, this.ground, this.built, (x, z) => this.roadGap(x, z))
   }
 
   private roadGap(x: number, z: number) {
     const s = this.w.segmentsNear(x, z)
     let best = 1e9
+    let e = -1
+    let hw = 0
     for (let i = 0; i < s.length; i += 2) {
+      if (s[i] !== e) {
+        e = s[i]
+        hw = this.w.edgeWidth[e] / 2
+      }
       const p = s[i + 1] * 2
       const ax = this.w.pts[p]
       const az = this.w.pts[p + 1]
@@ -142,10 +162,9 @@ export class Tiler {
         0,
         Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9))
       )
-      best = Math.min(
-        best,
-        Math.hypot(x - ax - dx * t, z - az - dz * t) - this.w.edgeWidth[s[i]] / 2
-      )
+      const qx = x - ax - dx * t
+      const qz = z - az - dz * t
+      best = Math.min(best, Math.sqrt(qx * qx + qz * qz) - hw)
     }
     return best
   }
@@ -160,13 +179,23 @@ export class Tiler {
     const grid = this.ground.tile(tx, tz)
     const g = (x: number, z: number) => this.ground.at(x, z)
     this.roads(m, ox, oz, 256, grid, SIDE, 1, solid)
+    const lamps: number[] = []
+    const site = {
+      m,
+      ground: g,
+      covered: (x: number, z: number, s: Building) => this.built.at(x, z, s),
+      gap: (x: number, z: number) => this.roadGap(x, z),
+      solid,
+      lamps
+    }
     for (const b of this.built.list(tx, tz)) {
-      addBuilding({ m, ground: g, covered: (x, z, s) => !!this.built.at(x, z, s) }, b)
+      addBuilding(site, b)
       let low = 1e9
       for (const [x, z] of b.pts) low = Math.min(low, g(x, z))
       solid.prism(b.pts, low - 1, baseHeight(b, g) + buildingHeight(b))
     }
-    const lamps: number[] = []
+    const within = (x: number, z: number) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256
+    this.street.dress({ m, solid, lamps, within }, ox, oz)
     const parking: number[] = []
     const stalls: number[] = []
     this.furniture(m, solid, ox, oz, lamps, parking, stalls)
@@ -213,7 +242,7 @@ export class Tiler {
         grid[j * side + i] = this.ground.at(ox + i * step, oz + j * step)
     this.roads(m, ox, oz, 256, grid, side, 0, null)
     const g = (x: number, z: number) => sample(grid, side, (x - ox) / step, (z - oz) / step)
-    for (const b of this.built.list(tx, tz)) this.simple(m, b, g)
+    for (const b of this.built.list(tx, tz)) this.simple(m, b, g, true)
     return {
       tx,
       tz,
@@ -250,7 +279,7 @@ export class Tiler {
             const q = b.pts[(k + 1) % b.pts.length]
             a += p[0] * q[1] - q[0] * p[1]
           }
-          if (a / 2 > 130 || hash(b.seed, k0) < 0.3) this.simple(m, b, g)
+          if (a / 2 > 130 || hash(b.seed, k0) < 0.3) this.simple(m, b, g, false)
         }
     return {
       tx: bx,
@@ -266,43 +295,176 @@ export class Tiler {
     }
   }
 
-  private simple(m: MeshBuilder, b: Building, g: (x: number, z: number) => number) {
+  /** A building as painted walls. clutter adds what breaks up its roofline and tells the storeys apart. */
+  private simple(
+    m: MeshBuilder,
+    b: Building,
+    g: (x: number, z: number) => number,
+    clutter: boolean
+  ) {
     m.seed = b.seed & 255
     const p = b.pts
     let low = 1e9
-    for (const [x, z] of p) low = Math.min(low, g(x, z))
+    let cx = 0
+    let cz = 0
+    let area = 0
+    for (let i = 0; i < p.length; i++) {
+      const [x, z] = p[i]
+      const [u, v] = p[(i + 1) % p.length]
+      low = Math.min(low, g(x, z))
+      cx += x / p.length
+      cz += z / p.length
+      area += (x * v - u * z) / 2
+    }
     const y = low + 0.1
     const h = buildingHeight(b)
     const c = wallColor(b)
+    const base = baseColor(b)
     const layer = facadeLayer(b)
     const floors = Math.max(1, Math.round(h / 3.15))
+    const fh = h / floors
+    const home = b.type <= BUILDING.apartment
+    const old = b.type <= BUILDING.haveli
+    const rail = 0.4 + hash(b.seed, 43) * 0.6
+    const shop = b.type === BUILDING.oldShop || b.type === BUILDING.shop
     for (let i = 0; i < p.length; i++) {
       const a = p[i]
       const d = p[(i + 1) % p.length]
       const l = Math.hypot(d[0] - a[0], d[1] - a[1])
       if (l < 0.6) continue
-      const plain = i !== b.front && b.type < BUILDING.apartment && (i + b.seed) % 3 === 0
+      const rough = home && i !== b.front && (i + b.seed) % 3 === 0
+      const n = Math.max(1, Math.round(l / 3))
+      if (rough) {
+        const side = roughSide(b)
+        const tone: Rgb =
+          side === L.OLD_SIDE ? c : [(c[0] + 255) / 2, (c[1] + 255) / 2, (c[2] + 255) / 2]
+        m.wall(
+          a[0],
+          a[1],
+          d[0],
+          d[1],
+          y - 1.5,
+          y + h + rail,
+          0,
+          l / 6,
+          -0.24,
+          (h + rail) / fh / 2,
+          side,
+          tone
+        )
+        continue
+      }
+      // The street floor of shops and repainted houses differs from the storeys above.
+      const split = clutter && home && i === b.front && (shop || base !== c)
+      if (split)
+        m.wall(
+          a[0],
+          a[1],
+          d[0],
+          d[1],
+          y - 1.5,
+          y + fh,
+          0,
+          n,
+          -0.45,
+          1,
+          shop ? pick(MID_SHOPS, hash(b.seed, 44)) : old ? L.HV_DOOR : L.MD_DOOR,
+          shop ? c : base
+        )
       m.wall(
         a[0],
         a[1],
         d[0],
         d[1],
-        y - 1.5,
-        y + h + 0.6,
+        split ? y + fh : y - 1.5,
+        y + h + rail,
         0,
-        Math.max(1, Math.round(l / 3)),
-        -0.45,
-        floors + 0.18,
-        plain ? L.PLASTER : layer,
+        n,
+        split ? 1 : -0.45,
+        floors + rail / fh,
+        layer,
         c
       )
     }
+    const shed = b.type === BUILDING.industrial
     m.cap(
       p,
       y + h + 0.05,
-      b.type === BUILDING.industrial ? L.TIN : L.CONCRETE,
-      b.type === BUILDING.industrial ? c : [214, 208, 197]
+      shed ? L.TIN : L.CONCRETE,
+      shed ? c : old ? [206, 192, 168] : [200, 194, 184]
     )
+    if (!clutter || area < 40 || shed || b.type > BUILDING.village) return
+    const top = y + h
+    const k = Math.floor(hash(b.seed, 45) * p.length)
+    const at = (i: number, t: number): Point => [
+      cx + (p[i % p.length][0] - cx) * t,
+      cz + (p[i % p.length][1] - cz) * t
+    ]
+    const e = p[(k + 1) % p.length]
+    const l = Math.hypot(e[0] - p[k][0], e[1] - p[k][1]) || 1
+    const dx = (e[0] - p[k][0]) / l
+    const dz = (e[1] - p[k][1]) / l
+    if (hasMast(b)) mast(m, cx, top, cz, 9 + b.floors, 0)
+    else if (hash(b.seed, 46) < 0.6) {
+      const [x, z] = at(k, 0.36)
+      const big = area > 75 ? 1.9 : 1.3
+      m.box(
+        x,
+        top,
+        z,
+        big,
+        2.6,
+        1.4,
+        dx,
+        dz,
+        old ? L.MD_WIN_B : L.PLASTER_WORN,
+        hash(b.seed, 47) < 0.4 ? base : shade(c, 0.94)
+      )
+    }
+    if (hash(b.seed, 48) < 0.55) {
+      const [x, z] = at(k + 1, 0.5)
+      m.box(
+        x,
+        top,
+        z,
+        0.6,
+        1.9,
+        0.6,
+        dx,
+        dz,
+        L.PAINT,
+        hash(b.seed, 49) < 0.7 ? [40, 42, 46] : [70, 112, 164]
+      )
+    }
+    if (hasHoarding(b)) {
+      const a = p[b.front]
+      const d = p[(b.front + 1) % p.length]
+      const w = Math.hypot(d[0] - a[0], d[1] - a[1])
+      const f = (t: number): Point => [a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t]
+      if (w > 6.5) {
+        const q = Math.min(7, w - 1) / 2
+        const uv = cellUv(Math.floor(hash(b.seed, 42) * 4), 2, 2)
+        panel(
+          m,
+          f(0.5 - q / w),
+          f(0.5 + q / w),
+          top + rail + 0.4,
+          top + rail + 0.4 + q * 1.4,
+          uv,
+          L.HOARD
+        )
+        panel(
+          m,
+          f(0.5 + q / w),
+          f(0.5 - q / w),
+          top + rail + 0.4,
+          top + rail + 0.4 + q * 1.4,
+          [0, 0, 1, 1],
+          L.TIN,
+          [120, 118, 112]
+        )
+      }
+    }
   }
 
   private terrain(
@@ -601,6 +763,8 @@ export class Tiler {
               strip(-hw - 1.6, -hw, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
             }
           }
+          if (detail > 0 && cls <= ROAD.service && l > 3)
+            this.fray(m, ax, az, bx, bz, l, hw, ox, oz, grid)
           if (cls === ROAD.rail && detail > 0) this.rails(m, ax, az, bx, bz, l)
         }
         s += l
@@ -656,6 +820,48 @@ export class Tiler {
           best >= ROAD.street ? L.ROAD_OLD : L.ASPHALT,
           WHITE
         )
+      }
+  }
+
+  /** Tongues of grit that break the straight edge of the tarmac. */
+  private fray(
+    m: MeshBuilder,
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    l: number,
+    hw: number,
+    ox: number,
+    oz: number,
+    grid: Float32Array
+  ) {
+    const dx = (bx - ax) / l
+    const dz = (bz - az) / l
+    for (let s = 1.5; s < l - 1.5; s += 5.5)
+      for (const side of [-1, 1]) {
+        const k = hash(Math.round((ax + dx * s) * 10), Math.round((az + dz * s) * 10), side + 2)
+        const x = ax + dx * s
+        const z = az + dz * s
+        if (k > 0.5 || x < ox || x >= ox + 256 || z < oz || z >= oz + 256) continue
+        const half = 1.6 + k * 5
+        const cover = this.w.coverAt(x, z)
+        const c: Rgb =
+          cover === COVER.urban || cover === COVER.paved ? [198, 194, 196] : [226, 216, 200]
+        const p = (u: number, d: number) => {
+          const qx = x + dx * u - dz * (hw - d) * side
+          const qz = z + dz * u + dx * (hw - d) * side
+          return [qx, qz, qx / 3.1, qz / 3.1]
+        }
+        const poly = [
+          p(-half, -0.3),
+          p(-half * 0.7, 0.06 + k * 0.2),
+          p(-half * 0.25, 0.14 + k * 0.7),
+          p(half * 0.15, 0.18 + k * 0.6),
+          p(half * 0.65, 0.05 + k * 0.4),
+          p(half, -0.3)
+        ]
+        this.drape(m, side > 0 ? poly : poly.reverse(), ox, oz, 256, grid, SIDE, 0.019, L.SAND, c)
       }
   }
 
@@ -991,7 +1197,7 @@ export class Tiler {
       w.along(e, s, o)
       const cover = w.coverAt(o.x, o.z)
       const busy = cover === COVER.urban || cover === COVER.suburb
-      if (!busy || onLandmark(o.x, o.z)) continue
+      if (!busy || onLandmark(o.x, o.z) || this.street.taken(o.x, o.z)) continue
       const px = (d: number): Point => [o.x - o.dz * d * side, o.z + o.dx * d * side]
       if (roll < 0.34) {
         const small = roll < 0.22
@@ -1013,7 +1219,8 @@ export class Tiler {
         const [x, z] = px(hw + (main ? 0.7 : -0.1))
         if (!within(x, z) || this.built.at(x, z)) continue
         const y = ground.at(x, z)
-        cart(m, x, y, z, o.dx, o.dz, side, r)
+        // The cart's outward side faces the road.
+        cart(m, { x, y, z, dx: -o.dx * side, dz: -o.dz * side }, r)
         solid.box(x, y, z, 0.95, 1, 0.55, o.dx, o.dz)
         const [vx, vz] = px(hw + (main ? 1.75 : 0.75))
         if (!this.built.at(vx, vz))
@@ -1131,6 +1338,7 @@ export class Tiler {
     const put = (k: number, x: number, z: number, s: number) => {
       if (
         onLandmark(x, z) ||
+        this.street.taken(x, z) ||
         w.shoreAt(x, z) < 2.5 ||
         this.roadGap(x, z) < (k === TREE.bush || k === TREE.dry ? 0.8 : 1.5)
       )
@@ -1215,6 +1423,7 @@ export class Tiler {
 
 const NONE = new Float32Array(0)
 const k0 = 41
+const MID_SHOPS = [L.SH_KIRANA, L.SH_SHUT_A, L.SH_SHOWROOM, L.SH_CLOTH, L.SH_SHUT_B, L.SH_BAGS]
 
 /** Keeps the part of a [x, z, u, v] polygon where nx*x + nz*z >= d. */
 function clip(p: readonly number[][], nx: number, nz: number, d: number) {
@@ -1237,90 +1446,3 @@ function clip(p: readonly number[][], nx: number, nz: number, d: number) {
   }
   return out
 }
-
-const PRODUCE = ['#d8432f', '#e9a22b', '#6f9a3a', '#f0d24a', '#8a4f9e', '#c96a2e', '#efe3c8'].map(
-  hex
-)
-
-/** A four-wheeled vendor's cart with produce and a patched umbrella. */
-function cart(
-  m: MeshBuilder,
-  x: number,
-  y: number,
-  z: number,
-  dx: number,
-  dz: number,
-  side: number,
-  r: () => number
-) {
-  m.box(x, y + 0.78, z, 0.95, 0.07, 0.52, dx, dz, L.WOOD, [205, 160, 110], 1, true, true)
-  for (const u of [-0.7, 0.7])
-    for (const v of [-0.46, 0.46]) {
-      const wx = x + dx * u - dz * v
-      const wz = z + dz * u + dx * v
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI
-        const c = Math.cos(a) * 0.32
-        const s = Math.sin(a) * 0.32
-        m.bar(
-          [wx - dx * c, y + 0.33 - s, wz - dz * c],
-          [wx + dx * c, y + 0.33 + s, wz + dz * c],
-          0.013,
-          [70, 60, 52]
-        )
-      }
-      m.bar([wx, y + 0.4, wz], [wx, y + 0.78, wz], 0.03, [120, 90, 62])
-    }
-  const kind = r()
-  for (let i = 0; i < 5; i++)
-    for (let j = 0; j < 2; j++) {
-      const u = -0.74 + i * 0.37
-      const v = -0.24 + j * 0.48
-      const c = kind < 0.6 ? pick(PRODUCE, r()) : shade(pick(PRODUCE, r()), 0.8)
-      m.lathe(
-        x + dx * u - dz * v,
-        y + 0.85,
-        z + dz * u + dx * v,
-        [
-          [0.17, 0],
-          [0.13, 0.09],
-          [0.001, 0.16]
-        ],
-        6,
-        L.GRAVEL,
-        c
-      )
-    }
-  if (r() < 0.75) {
-    const c = pick(PRODUCE, r())
-    m.bar([x, y + 0.8, z], [x, y + 2.3, z], 0.022, [130, 130, 130])
-    m.lathe(
-      x - dz * 0.1 * side,
-      y + 2.05,
-      z + dx * 0.1 * side,
-      [
-        [1.25, 0],
-        [0.75, 0.24],
-        [0.001, 0.38]
-      ],
-      8,
-      L.STRIPE,
-      c
-    )
-    m.lathe(
-      x - dz * 0.1 * side,
-      y + 2.04,
-      z + dx * 0.1 * side,
-      [
-        [0.001, 0.37],
-        [0.75, 0.23],
-        [1.25, 0]
-      ],
-      8,
-      L.STRIPE,
-      shade(c, 0.55)
-    )
-  } else flag(m, x, y + 1.5, z, 0.3, 0.2, c0)
-}
-
-const c0: Rgb = [240, 120, 40]
