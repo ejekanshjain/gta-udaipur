@@ -168,7 +168,7 @@ export class Game {
     })
     fleet.onExplode = (v, at) => {
       if (v === this.player.vehicle) this.player.exit(true)
-      this.combat.explode(at)
+      this.combat.explode(at, v.spec.class === 'bike' ? 3.5 : 7)
     }
     if (save) this.restore(save)
   }

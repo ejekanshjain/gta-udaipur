@@ -568,7 +568,10 @@ export class Vehicle {
     if (hit > 2.6 && Math.abs(dy) < hit * 0.93) {
       this.dent(V, Math.min(0.32, 0.03 + (hit - 2.6) * 0.017))
       const tough = this.spec.class === 'heavy' ? 60 : this.spec.class === 'bike' ? 34 : 38
-      this.hurt(((hit - 2.6) / tough) ** 1.15)
+      const harm = ((hit - 2.6) / tough) ** 1.15
+      // A bump dents parked vehicles and two-wheelers, but only fire or bullets blow them up.
+      const spare = this.state === 'rest' || this.dazed || this.spec.class === 'bike'
+      this.hurt(spare ? Math.min(harm, this.health - 0.25) : harm)
     }
     // A hit this hard also throws the rider, so nobody is left sitting on a bike that lies on its side.
     if (this.sim instanceof Bike && hit > 6.5 && !this.sim.fallen) {

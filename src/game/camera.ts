@@ -37,7 +37,7 @@ export class GameCamera {
   /** A fixed film shot that replaces the follow camera: where it stands and what it frames. */
   shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null
   private readonly look = new THREE.Vector3()
-  private cut = false
+  private filming: object | null = null
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
 
   constructor(
@@ -49,8 +49,9 @@ export class GameCamera {
   private film(dt: number, s: { eye: THREE.Vector3; look: THREE.Vector3; fov: number }) {
     const c = this.camera
     const q = performance.now() * 0.0006
-    const k = this.cut ? 1 - Math.exp(-dt * 5) : 1
-    this.cut = true
+    // A new shot is a hard cut. The same shot follows its subject softly.
+    const k = this.filming === s ? 1 - Math.exp(-dt * 5) : 1
+    this.filming = s
     EYE.copy(s.eye)
     EYE.x += Math.sin(q * 1.3) * 0.025
     EYE.y += Math.sin(q * 1.9 + 1) * 0.018
@@ -100,7 +101,7 @@ export class GameCamera {
       this.film(dt, this.shot)
       return
     }
-    this.cut = false
+    this.filming = null
     const k = (0.35 + s.sensitivity * 1.3) * (aiming ? 0.62 : 1)
     const dx = input.lookX * k
     const dy = input.lookY * k * (s.invertY ? -1 : 1)

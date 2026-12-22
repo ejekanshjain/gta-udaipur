@@ -121,6 +121,21 @@ export class Player {
     this.body.setTranslation({ x: this.pos.x, y: this.pos.y + HALF + RADIUS, z: this.pos.z }, false)
   }
 
+  /** Finds the closest open spot when a fall ends inside a wall. */
+  private unwedge() {
+    const { g, pos } = this
+    if (!g.solidAt(pos.x, pos.z, pos.y - 0.3)) return
+    for (let r = 0.6; r < 6; r += 0.6)
+      for (let a = 0; a < 6.28; a += 0.52) {
+        const x = pos.x + Math.sin(a) * r
+        const z = pos.z + Math.cos(a) * r
+        if (g.solidAt(x, z, g.surface(x, z, pos.y)) || g.occupancy.blocked(x, z)) continue
+        pos.x = x
+        pos.z = z
+        return
+      }
+  }
+
   /** Turns on the spot towards a point. */
   turnTo(x: number, z: number) {
     const d = Math.atan2(x - this.pos.x, z - this.pos.z) - this.heading
@@ -377,6 +392,7 @@ export class Player {
       this.down += dt
       this.pos.copy(p.position)
       if (this.down > 2.4 && this.health > 0) {
+        this.unwedge()
         this.place(
           this.pos.x,
           this.pos.z,
@@ -384,7 +400,11 @@ export class Player {
           Math.max(this.g.surface(this.pos.x, this.pos.z), this.pos.y - 0.9)
         )
         this.stunned = p.recover()
-        this.pos.copy(p.root.position)
+        this.pos.x = p.root.position.x
+        this.pos.z = p.root.position.z
+        this.unwedge()
+        p.root.position.x = this.pos.x
+        p.root.position.z = this.pos.z
         this.last.copy(this.pos)
         this.syncBody()
         this.heading = p.root.rotation.y
