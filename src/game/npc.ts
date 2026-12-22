@@ -145,13 +145,14 @@ export class Npc {
       this.pos.copy(this.person.position)
       if (this.alive && this.downFor > 3.2) {
         this.downFor = 0
-        this.pos.y = this.g.surface(this.pos.x, this.pos.z)
+        this.pos.y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
         this.person.recover()
         this.speed = 0
       }
       return
     }
-    const y = this.g.surface(this.pos.x, this.pos.z)
+    // Look down from their own height, so people keep to their floor when you stand on another.
+    const y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
     this.pos.y += (y - this.pos.y) * Math.min(1, dt * 14)
     this.person.locomote(this.speed)
     this.sync()
