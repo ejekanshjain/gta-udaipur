@@ -40,6 +40,39 @@ export interface Blip {
   pinned?: boolean
 }
 
+/** One row in the mission list. */
+export interface MissionInfo {
+  id: string
+  title: string
+  /** Who gives the mission, such as "Kaka Bhanwar". */
+  giver: string
+  /** One or two sentences shown when the row is selected. */
+  brief: string
+  status: 'locked' | 'open' | 'active' | 'done'
+  hero?: HeroId
+  reward: number
+  /** Where it starts. Lets the list set a waypoint. */
+  x?: number
+  z?: number
+}
+
+export interface Contact {
+  id: string
+  name: string
+  /** What they do for you, such as "Fixes cars and flats". */
+  role: string
+}
+
+export interface Message {
+  id: number
+  /** A contact id. */
+  from: string
+  text: string
+  /** Minutes since midnight. */
+  at: number
+  read: boolean
+}
+
 /** Everything the interface shows. The game writes it, and React reads it. */
 export interface GameState {
   screen: Screen
@@ -89,6 +122,21 @@ export interface GameState {
   /** Flat x, z list of the driving route to the objective or waypoint. */
   route: Float32Array | null
   fps: number
+  /** The values the menus show. The game loads them from the save and applies `settings` commands. */
+  settings: Settings
+  /** Turns on Continue on the title screen. */
+  hasSave: boolean
+  missions: MissionInfo[]
+  /** Label and value pairs for the Stats page, such as ["Distance driven", "212 km"]. */
+  stats: [string, string][]
+  contacts: Contact[]
+  messages: Message[]
+  /** Set on each hit you take. angle is the world bearing of the attacker, clockwise from north. */
+  hurt: { id: number; angle: number } | null
+  /** Set on each hit you land. Draws the crosshair hit marker. */
+  hit: { id: number; kill: boolean } | null
+  /** True while the hero switch key is held. */
+  heroOpen: boolean
 }
 
 export interface Settings {
@@ -100,6 +148,17 @@ export interface Settings {
   effects: number
   showFps: boolean
   subtitles: boolean
+}
+
+export const defaults: Settings = {
+  quality: 'medium',
+  sensitivity: 0.5,
+  invertY: false,
+  master: 0.8,
+  music: 0.6,
+  effects: 0.8,
+  showFps: false,
+  subtitles: true
 }
 
 const initial: GameState = {
@@ -131,7 +190,16 @@ const initial: GameState = {
   blips: [],
   waypoint: null,
   route: null,
-  fps: 0
+  fps: 0,
+  settings: defaults,
+  hasSave: false,
+  missions: [],
+  stats: [],
+  contacts: [],
+  messages: [],
+  hurt: null,
+  hit: null,
+  heroOpen: false
 }
 
 /** What the interface can ask the game to do. */
@@ -149,6 +217,15 @@ export type Command =
   | { do: 'callTaxi'; x: number; z: number }
   | { do: 'pickWeapon'; id: WeaponId }
   | { do: 'settings'; settings: Settings }
+  | { do: 'switchHero'; id: HeroId }
+  /** You rang a contact from the phone. */
+  | { do: 'call'; id: string }
+  /** You opened the messages from one contact. Mark them read. */
+  | { do: 'readMessages'; from: string }
+  /** You pressed the shutter in the phone camera. */
+  | { do: 'photo' }
+  /** A menu sound to play. */
+  | { do: 'sound'; id: 'move' | 'ok' | 'back' | 'tab' | 'shutter' }
 
 /** A tiny external store. Fields change often, so components subscribe to one slice each. */
 class Store {

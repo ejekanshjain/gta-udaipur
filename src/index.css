@@ -1,11 +1,71 @@
 @import "tailwindcss";
 
+/* Latin and Hindi share one family for reading, and one painted-sign pair for titles. */
+@font-face {
+  font-family: "Anek";
+  src: url("/fonts/anek-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
+  font-display: block;
+  ascent-override: 94%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Anek";
+  src: url("/fonts/anek-devanagari.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
+  font-display: block;
+  ascent-override: 94%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+  unicode-range: U+0900-097F, U+200C-200D, U+20B9, U+25CC;
+}
+@font-face {
+  font-family: "Sign";
+  src: url("/fonts/shrikhand-latin.woff2") format("woff2");
+  font-display: block;
+  ascent-override: 94%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sign";
+  src: url("/fonts/rozha-devanagari.woff2") format("woff2");
+  font-display: block;
+  ascent-override: 94%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+  unicode-range: U+0900-097F, U+200C-200D, U+20B9, U+25CC;
+}
+
+/* Pigments from Mewar miniature painting. */
+@theme {
+  --color-raat: #0b1034;
+  --color-neel: #15205c;
+  --color-nila: #26388c;
+  --color-haldi: #ffb91f;
+  --color-sindoor: #ea3a24;
+  --color-rani: #ff2f7d;
+  --color-mor: #14b8aa;
+  --color-chuna: #fff3dc;
+  --color-dhool: #b9bfe6;
+  --font-body: "Anek", sans-serif;
+  --font-sign: "Sign", "Anek", serif;
+}
+
+/* One unit follows the window, so every screen keeps its proportions from a phone to 1440p. */
+html {
+  font-size: clamp(10.5px, min(1vw, 1.7778vh), 30px);
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #120d0a;
+  background: #0b1034;
 }
 
 #view {
@@ -14,4 +74,263 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.ui {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-stretch: 88%;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-chuna);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  /* Text over the live city gets a painted ink edge, as on truck lettering. */
+  .inked {
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.2em var(--color-raat);
+  }
+  .figures {
+    font-variant-numeric: tabular-nums;
+  }
+  .tight {
+    font-stretch: 75%;
+  }
+  /* The Hindi display face is upright, so it leans to match the Latin. */
+  .lean {
+    display: inline-block;
+    transform: skewX(-9deg);
+  }
+
+  /* A solid painted board with a hashiya, the ruled margin around a miniature. */
+  .board {
+    background: var(--color-neel);
+    box-shadow:
+      inset 0 0 0 0.25rem var(--color-sindoor),
+      inset 0 0 0 0.38rem var(--color-raat),
+      inset 0 0 0 0.46rem var(--color-haldi);
+  }
+
+  /* Leheriya: the zigzag tie-dye of Rajasthani turbans. */
+  .leheriya {
+    background-color: var(--color-rani);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' viewBox='0 0 48 24'%3E%3Cg fill='none' stroke-linejoin='round'%3E%3Cpath d='M-12 4 0 -8 12 4 24 -8 36 4 48 -8 60 4M-12 28 0 16 12 28 24 16 36 28 48 16 60 28' stroke='%23ffb91f' stroke-width='4'/%3E%3Cpath d='M-12 12 0 0 12 12 24 0 36 12 48 0 60 12' stroke='%23fff3dc' stroke-width='1.6'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 3rem 1.5rem;
+  }
+
+  .ribbon {
+    position: relative;
+    isolation: isolate;
+    outline: none;
+  }
+  .ribbon::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--color-rani);
+    border-left: 0.45rem solid var(--color-haldi);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.8rem) 50%, 100% 100%, 0 100%);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .ribbon:focus::before,
+  .ribbon[aria-pressed="true"]::before,
+  .ribbon[aria-current="true"]::before {
+    transform: none;
+  }
+  .ribbon[aria-current="true"]:not(:focus)::before,
+  .ribbon[aria-pressed="true"]:not(:focus)::before {
+    background: var(--color-nila);
+  }
+
+  .ribbon:focus .text-dhool {
+    color: var(--color-chuna);
+  }
+
+  .focusable {
+    outline: 0.18rem solid transparent;
+    outline-offset: 0.15rem;
+  }
+  .focusable:focus {
+    outline-color: var(--color-haldi);
+  }
+
+  .cap {
+    font-family: var(--font-body);
+    font-stretch: 88%;
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.55em;
+    height: 1.55em;
+    padding: 0 0.4em;
+    margin: 0 0.12em;
+    background: var(--color-chuna);
+    color: var(--color-raat);
+    font-weight: 800;
+    font-size: 0.88em;
+    line-height: 1;
+    border-radius: 0.22em;
+    box-shadow:
+      0 0.18em 0 var(--color-sindoor),
+      0 0 0 0.12em var(--color-raat),
+      0 0.18em 0 0.12em var(--color-raat);
+    -webkit-text-stroke: 0;
+    white-space: nowrap;
+  }
+
+  .range {
+    appearance: none;
+    height: 1.6rem;
+    background: transparent;
+    outline: none;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 0.5rem;
+    background: linear-gradient(
+      90deg,
+      var(--color-haldi) var(--fill),
+      var(--color-raat) var(--fill)
+    );
+  }
+  .range::-moz-range-track {
+    height: 0.5rem;
+    background: linear-gradient(
+      90deg,
+      var(--color-haldi) var(--fill),
+      var(--color-raat) var(--fill)
+    );
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: -0.3rem;
+    background: var(--color-chuna);
+    transform: rotate(45deg);
+    box-shadow: 0 0 0 0.16rem var(--color-raat);
+  }
+  .range::-moz-range-thumb {
+    width: 1rem;
+    height: 1rem;
+    border: 0;
+    border-radius: 0;
+    background: var(--color-chuna);
+    transform: rotate(45deg);
+    box-shadow: 0 0 0 0.16rem var(--color-raat);
+  }
+
+  .scroll {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-haldi) transparent;
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translate3d(var(--dx, 0), var(--dy, 0), 0);
+  }
+}
+@keyframes sway {
+  from {
+    transform: translate3d(-0.6%, 0, 0);
+  }
+  to {
+    transform: translate3d(0.6%, 0, 0);
+  }
+}
+@keyframes flap {
+  50% {
+    transform: scaleY(0.35);
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0.18;
+  }
+}
+@keyframes unroll {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.2rem);
+  }
+}
+@keyframes slidein {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 2rem));
+  }
+}
+@keyframes linger {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--from, 1.5rem));
+  }
+  9%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes burst {
+  from {
+    opacity: 1;
+    transform: scale(1.5);
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui *,
+  .ui *::before {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01s !important;
+  }
+  /* Timed messages keep their full reading time and lose only the movement. */
+  .ui .timed {
+    animation-duration: var(--stay, 5s) !important;
+    --from: 0;
+  }
 }
