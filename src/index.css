@@ -165,6 +165,11 @@ body {
     outline-color: var(--color-haldi);
   }
 
+  .pad,
+  .pad * {
+    cursor: none !important;
+  }
+
   .cap {
     font-family: var(--font-body);
     font-stretch: 88%;

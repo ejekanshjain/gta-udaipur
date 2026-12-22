@@ -77,7 +77,8 @@ export class Output {
     this.ao = pass(
       `varying vec2 vUv; uniform vec2 px; ${depthRead}
       uniform vec2 full;
-      vec3 at(vec2 uv) { uv = (floor(uv * full) + 0.5) / full; float z = dist(uv); return vec3((uv * 2.0 - 1.0) * proj.xy * z, z); }
+      // Half-size pixels sit on the corner of four depth pixels. The nudge always picks the same one, which avoids bands.
+      vec3 at(vec2 uv) { uv = (floor(uv * full + 0.25) + 0.5) / full; float z = dist(uv); return vec3((uv * 2.0 - 1.0) * proj.xy * z, z); }
       void main() {
         vec3 p = at(vUv);
         if (p.z > 180.0) { gl_FragColor = vec4(1.0); return; }
@@ -109,12 +110,13 @@ export class Output {
       }
     )
     this.aoBlur = pass(
-      `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; ${depthRead}
+      `varying vec2 vUv; uniform sampler2D t; uniform vec2 px, px2; ${depthRead}
       void main() {
-        float z = dist(vUv), s = 0.0, w = 0.0;
+        vec2 mid = vUv + px2 * 0.25;
+        float z = dist(mid), s = 0.0, w = 0.0;
         for (int i = -3; i <= 3; i++) {
           vec2 uv = vUv + px * float(i);
-          float k = exp(-float(i * i) * 0.14) * exp(-abs(dist(uv) - z) * 14.0 / z);
+          float k = exp(-float(i * i) * 0.14) * exp(-abs(dist(uv + px2 * 0.25) - z) * 14.0 / z);
           s += texture2D(t, uv).r * k; w += k;
         }
         gl_FragColor = vec4(s / w);
@@ -123,6 +125,7 @@ export class Output {
         t: { value: null },
         d: { value: null },
         px: { value: new THREE.Vector2() },
+        px2: { value: new THREE.Vector2() },
         proj: { value: new THREE.Vector4() },
         nf: { value: new THREE.Vector2() }
       }
@@ -218,8 +221,8 @@ export class Output {
   }
 
   resize(width: number, height: number, samples = this.samples) {
-    const w = Math.max(2, Math.round(width * this.scale))
-    const h = Math.max(2, Math.round(height * this.scale))
+    const w = 2 * Math.max(1, Math.round((width * this.scale) / 2))
+    const h = 2 * Math.max(1, Math.round((height * this.scale) / 2))
     if (w === this.w && h === this.h && samples === this.samples) return
     this.w = w
     this.h = h
@@ -258,6 +261,7 @@ export class Output {
       }
       this.ao.uniforms.px.value.set(1 / this.w, 1 / this.h)
       this.ao.uniforms.full.value.set(this.w, this.h)
+      this.aoBlur.uniforms.px2.value.set(1 / this.w, 1 / this.h)
       this.draw(this.ao, this.aoA)
       for (const [from, to, x, y] of [
         [this.aoA, this.aoB, 1, 0],

@@ -415,12 +415,32 @@ export class Traffic {
     if (room < 2.5) {
       c.blocked += 0.16
       if (c.blocked > 1.4 && Math.random() < 0.06) this.honk(c)
-      if (c.blocked > 2.2 && stuckBy === 'still') c.shiftTo = c.shiftTo ? 0 : 2.1
+      if (c.blocked > 2.2 && stuckBy === 'still') {
+        const to = c.shiftTo ? 0 : 2.1
+        if (this.gapAt(c, to)) c.shiftTo = to
+      }
     } else {
       c.blocked = Math.max(0, c.blocked - 0.3)
-      if (c.shiftTo && Math.random() < 0.03) c.shiftTo = 0
+      if (c.shiftTo && Math.random() < 0.03 && this.gapAt(c, 0)) c.shiftTo = 0
       if (Math.random() < 0.0035) this.honk(c)
     }
+  }
+
+  /** Checks the mirrors: true when no vehicle is beside this one in the strip it wants to move to. */
+  private gapAt(c: Car, shift: number) {
+    const me = c.v
+    this.sample(c, c.s, P, FWD)
+    for (const v of this.g.fleet.all) {
+      if (v === me) continue
+      const dx = v.position.x - P.x
+      const dz = v.position.z - P.z
+      const long = (me.spec.size.z + v.spec.size.z) / 2
+      const f = dx * FWD.x + dz * FWD.z
+      if (f < -long - 3 || f > long + 1.5) continue
+      const side = dz * FWD.x - dx * FWD.z
+      if (Math.abs(side - shift) < (me.spec.size.x + v.spec.size.x) / 2 + 0.2) return false
+    }
+    return true
   }
 
   private honk(c: Car) {

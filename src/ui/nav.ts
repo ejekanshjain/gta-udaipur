@@ -1,5 +1,6 @@
 /** Menu control for keyboard, mouse, and gamepad. The top menu on the stack owns all input. */
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { gamepad, onPad, padBrand, padInUse, setPadInUse } from '../game/gamepad'
 import { store } from '../game/store'
 
 export type Action = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'prev' | 'next' | 'alt'
@@ -106,7 +107,7 @@ function act(a: Action, fromPad: boolean) {
 }
 
 window.addEventListener('keydown', e => {
-  setPad(false)
+  setPadInUse(false)
   const a = KEYS[e.code]
   if (!stack.length || !a || e.ctrlKey || e.altKey || e.metaKey) return
   const button = document.activeElement instanceof HTMLButtonElement
@@ -122,7 +123,7 @@ window.addEventListener('keydown', e => {
 })
 
 window.addEventListener('pointermove', e => {
-  if (e.movementX || e.movementY) setPad(false)
+  if (e.movementX || e.movementY) setPadInUse(false)
   const menu = stack.at(-1)
   if (!menu || e.pointerType === 'touch') return
   const t = (e.target as Element).closest?.<HTMLElement>(FOCUSABLE)
@@ -131,23 +132,11 @@ window.addEventListener('pointermove', e => {
     t.focus({ preventScroll: true })
 })
 
-let pad = false
-const padSubs = new Set<() => void>()
-function setPad(on: boolean) {
-  if (pad === on) return
-  pad = on
-  for (const f of padSubs) f()
-}
-
 /** True while the last input came from a gamepad, so key hints show pad buttons. */
-export const usePad = () =>
-  useSyncExternalStore(
-    f => {
-      padSubs.add(f)
-      return () => padSubs.delete(f)
-    },
-    () => pad
-  )
+export const usePad = () => useSyncExternalStore(onPad, padInUse)
+
+/** The controller in your hands, so hints show its own symbols. */
+export const usePadBrand = () => useSyncExternalStore(onPad, padBrand)
 
 const BUTTONS: [number, Action][] = [
   [0, 'ok'],
@@ -155,6 +144,8 @@ const BUTTONS: [number, Action][] = [
   [2, 'alt'],
   [4, 'prev'],
   [5, 'next'],
+  [8, 'back'],
+  [9, 'back'],
   [12, 'up'],
   [13, 'down'],
   [14, 'left'],
@@ -162,8 +153,6 @@ const BUTTONS: [number, Action][] = [
 ]
 const held = new Map<Action, number>()
 let first = true
-
-export const gamepad = () => navigator.getGamepads().find(p => p?.connected) ?? null
 
 function poll() {
   const p = gamepad()
@@ -178,7 +167,7 @@ function poll() {
       if (p.axes[0] < -0.6) down.add('left')
       if (p.axes[0] > 0.6) down.add('right')
     }
-    if (down.size) setPad(true)
+    if (down.size) setPadInUse(true)
     for (const a of down) {
       const next = held.get(a)
       if (next === undefined) {
@@ -195,13 +184,6 @@ function poll() {
   first = false
   if (stack.length) requestAnimationFrame(poll)
 }
-
-/** Watches for gamepad use during play, when no menu is polling. */
-setInterval(() => {
-  if (stack.length || pad) return
-  const p = gamepad()
-  if (p && (p.buttons.some(b => b.pressed) || p.axes.some(a => Math.abs(a) > 0.6))) setPad(true)
-}, 250)
 
 /** Makes an element a menu. It takes focus on open and gives it back on close. */
 export function useMenu<T extends HTMLElement>(on: Handler) {

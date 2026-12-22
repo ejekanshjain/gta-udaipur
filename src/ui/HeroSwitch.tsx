@@ -24,15 +24,16 @@ function Overlay() {
   useAim(x => choose(x < 0 ? 'veer' : 'meera'))
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') choose('veer')
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') choose('meera')
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') setPick('veer')
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') setPick('meera')
     }
     window.addEventListener('keydown', key)
     return () => {
       window.removeEventListener('keydown', key)
+      // Letting go of the key closes the overlay and switches to the window you point at.
       if (chosen.current !== store.state.hero) store.send({ do: 'switchHero', id: chosen.current })
     }
-  })
+  }, [])
   return (
     <div className="bg-raat/70 absolute inset-0 grid animate-[appear_.12s] place-items-center">
       <div

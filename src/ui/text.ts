@@ -164,7 +164,7 @@ export const TIPS: { hindi: string; text: string }[] = [
   }
 ]
 
-/** Key and gamepad bindings by situation. `pad` uses Xbox names. */
+/** Key and gamepad bindings by situation. `pad` uses Xbox names, with L3 and R3 for pressing a stick. */
 export const CONTROLS: { group: string; rows: [action: string, key: string, pad: string][] }[] = [
   {
     group: 'On Foot',
@@ -189,7 +189,7 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Accelerate', 'W', 'RT'],
       ['Brake or reverse', 'S', 'LT'],
       ['Handbrake', 'Space', 'RB'],
-      ['Horn', 'H', 'LS'],
+      ['Horn', 'H', 'L3'],
       ['Change station', 'Q', 'D-Left']
     ]
   },
@@ -209,14 +209,14 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Pause', 'Esc', 'Start'],
       ['Map', 'M', 'Back'],
       ['Phone', 'T', 'D-Up'],
-      ['Change camera', 'V', 'RS'],
+      ['Change camera', 'V', 'R3'],
       ['Look behind', 'C', ''],
       ['Switch hero', 'X', 'D-Down']
     ]
   }
 ]
 
-/** Gamepad names for the keys that appear in prompts. */
+/** Controller buttons, by Xbox name, for the keys that appear in prompts. */
 export const PAD_KEYS: Record<string, string> = {
   F: 'Y',
   E: 'D-Right',
@@ -225,16 +225,17 @@ export const PAD_KEYS: Record<string, string> = {
   T: 'D-Up',
   X: 'D-Down',
   Q: 'D-Left',
-  H: 'LS',
+  H: 'L3',
   Tab: 'LB',
   Esc: 'B',
   Enter: 'A',
   Space: 'X',
   Shift: 'A',
   Ctrl: 'LT',
-  V: 'RS',
+  V: 'R3',
   W: 'RT',
   'W A S D': 'LS',
+  'W S': 'LS',
   Mouse: 'RS',
   'Right Mouse': 'LT',
   'Left Mouse': 'RT'

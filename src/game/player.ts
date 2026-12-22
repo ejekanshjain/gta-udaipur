@@ -42,7 +42,7 @@ export class Player {
   private grounded = true
   private airFrom = 0
   private readonly last = new THREE.Vector3()
-  private readonly vel = new THREE.Vector3()
+  readonly vel = new THREE.Vector3()
   private readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
   private readonly mover: RAPIER.KinematicCharacterController
@@ -85,8 +85,8 @@ export class Player {
     this.mover.enableSnapToGround(0.35)
     this.mover.setMaxSlopeClimbAngle((52 * Math.PI) / 180)
     this.mover.setMinSlopeSlideAngle((60 * Math.PI) / 180)
-    this.mover.setApplyImpulsesToDynamicBodies(true)
-    this.mover.setCharacterMass(70)
+    // One person can't shove a parked car.
+    this.mover.setApplyImpulsesToDynamicBodies(false)
     this.place(x, z, heading)
   }
 
@@ -102,6 +102,7 @@ export class Player {
     this.grounded = true
     this.airFrom = this.pos.y
     this.state = 'foot'
+    this.body.setEnabled(true)
     this.syncBody()
     this.person.root.position.copy(this.pos)
     this.person.root.rotation.set(0, heading, 0)
@@ -223,24 +224,23 @@ export class Player {
     const was = this.grounded
     this.mover.computeColliderMovement(
       this.collider,
-      { x: this.vel.x * h, y: this.vy * h, z: this.vel.z * h },
+      { x: this.vel.x * h + this.pushX, y: this.vy * h, z: this.vel.z * h + this.pushZ },
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       GROUP.person
     )
+    this.pushX = this.pushZ = 0
     const m = this.mover.computedMovement()
     this.pos.x += m.x
     this.pos.y += m.y
     this.pos.z += m.z
     this.grounded = this.mover.computedGrounded()
-    // Never let a gap in the collision mesh drop you out of the world.
-    const floor = this.g.ground.at(this.pos.x, this.pos.z)
-    if (
-      this.pos.y < floor - 0.6 &&
-      this.state === 'foot' &&
-      this.g.deckY(this.pos.x, this.pos.z) === null
-    ) {
-      this.pos.y = floor + 0.02
-      this.grounded = true
+    // The physics engine sometimes misses the ground on steep streets, so the true height is a hard floor.
+    if (this.state === 'foot') {
+      const floor = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
+      if (this.pos.y < floor + 0.005 && floor - this.pos.y < 1.5) {
+        this.pos.y = floor + 0.005
+        this.grounded = true
+      }
     }
     if (this.grounded) {
       if (!was) this.land()
@@ -488,12 +488,22 @@ export class Player {
     this.state = 'foot'
   }
 
+  /** Moves the hero aside in the next step. Walls still stop them. */
+  push(x: number, z: number) {
+    this.pushX += x
+    this.pushZ += z
+  }
+  private pushX = 0
+  private pushZ = 0
+
   /** Throws the hero to the ground. */
   knock(force: THREE.Vector3, velocity?: THREE.Vector3) {
     if (this.state === 'down' || this.state === 'dead') return
     if (this.vehicle) this.leave()
     this.state = 'down'
     this.down = 0
+    // The ragdoll takes the blows from here, not the standing body.
+    this.body.setEnabled(false)
     this.person.ragdoll(this.g.physics.world, velocity ?? this.vel, { bone: 'spine', force })
     this.g.sound.play('bodyFall', { at: this.pos })
   }

@@ -1,9 +1,11 @@
 /** The weapon wheel, drawn as an open lotus with one petal per weapon. */
+
 import { useEffect, useRef, useState } from 'react'
+import { gamepad } from '../game/gamepad'
 import { store, useGame, type WeaponId } from '../game/store'
 import { useFrame } from './frame'
 import { WeaponArt } from './icons'
-import { gamepad, sound } from './nav'
+import { sound } from './nav'
 import { WEAPON_NAMES } from './text'
 
 const ORDER: WeaponId[] = ['fists', 'lathi', 'pistol', 'shotgun', 'smg']

@@ -354,7 +354,6 @@ export class Vehicle {
     body.setLinvel(PULL, true)
     PULL.x = PULL.y = PULL.z = 0
     body.setAngvel(PULL, true)
-    this.fresh = true
   }
 
   /** Knocks traffic off its rail just before a hard hit, so both vehicles share the blow. */
@@ -362,6 +361,12 @@ export class Vehicle {
     if (this.state !== 'rail') return
     this.mode = 'driven'
     this.dazed = true
+    // The hit that follows counts from the speed it had on its lane.
+    const { target: t } = this
+    this.last.x = Math.sin(t.heading) * t.speed
+    this.last.y = 0
+    this.last.z = Math.cos(t.heading) * t.speed
+    this.fresh = false
   }
 
   private pickUp() {
@@ -464,7 +469,9 @@ export class Vehicle {
         parked ||
         !(i.throttle || i.steer || i.up || (sim instanceof Plane && sim.lever > 0.03))
       ) {
-        this.fresh = true
+        // A sleeping body stands still, so whatever wakes it shows up as a sudden change of speed.
+        this.last.x = this.last.y = this.last.z = 0
+        this.fresh = false
         return
       }
       body.wakeUp()

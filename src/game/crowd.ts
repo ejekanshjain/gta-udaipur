@@ -292,6 +292,15 @@ export class Crowd {
           n.hurt(harm, mine ? 'player' : 'other', F)
           n.fall(F)
           this.g.sound.play('bodyFall', { at: n.pos })
+          if (sp > 4) {
+            this.g.sound.play('crashSmall', { at: n.pos, gain: 0.35 })
+            v.damage(Math.min(0.03, sp * 0.001))
+            if (v.mode === 'driven') {
+              const l = v.body.linvel()
+              const k = v.spec.class === 'bike' ? 0.72 : v.spec.class === 'heavy' ? 0.98 : 0.93
+              v.body.setLinvel({ x: l.x * k, y: l.y, z: l.z * k }, true)
+            }
+          }
           if (mine) {
             this.g.camera.jolt(0.2)
             this.g.police.crime(
@@ -302,7 +311,8 @@ export class Crowd {
         }
         return
       }
-      if (f > 0 && f < 3 + sp * 0.75 && Math.abs(side) < hx + 0.5 && n.mood === 'calm' && sp > 4) {
+      // Some people look up later than others, so not everyone gets clear.
+      if (f > 0 && f < 1.5 + sp * (0.22 + (n.person.seed % 1) * 0.5) && Math.abs(side) < hx + 0.5 && n.mood === 'calm' && sp > 4) {
         // Hop to the near side.
         const k = side > 0 ? 1 : -1
         n.heading = Math.atan2(-c * k, s * k)

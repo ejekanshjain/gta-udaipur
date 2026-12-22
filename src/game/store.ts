@@ -150,6 +150,7 @@ export interface Settings {
   effects: number
   showFps: boolean
   subtitles: boolean
+  vibration: boolean
 }
 
 export const defaults: Settings = {
@@ -160,7 +161,8 @@ export const defaults: Settings = {
   music: 0.6,
   effects: 0.8,
   showFps: false,
-  subtitles: true
+  subtitles: true,
+  vibration: true
 }
 
 const initial: GameState = {

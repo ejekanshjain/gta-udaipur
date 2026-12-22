@@ -14,8 +14,10 @@ import type { Streamer } from '../world/streamer'
 import { Ambience } from './ambience'
 import { GameCamera } from './camera'
 import { Combat } from './combat'
+import { Contacts } from './contact'
 import { Crowd } from './crowd'
 import { Fauna } from './fauna'
+import { brandOf, setVibration } from './gamepad'
 import { Gang } from './gang'
 import { Hints } from './hints'
 import { Input } from './input'
@@ -68,6 +70,7 @@ export class Game {
   readonly ambience: Ambience
   readonly weather: Weather
   private readonly hints: Hints
+  private readonly contacts: Contacts
   private readonly cables: Ropeway
   settings: Settings
   /** Seconds of play, which stop while paused. */
@@ -95,7 +98,7 @@ export class Game {
   private frames = 0
   private fpsAt = 0
   private adapt = 1
-  private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+  readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   private readonly ball = new RAPIER.Ball(0.26)
 
   private constructor(
@@ -112,6 +115,7 @@ export class Game {
     this.ground = view.ground
     this.streamer = view.streamer
     this.settings = loadSettings()
+    setVibration(this.settings.vibration)
     this.nav = new Navigator(view.world)
     this.occupancy = new Occupancy(view.world)
     this.input = new Input(canvas)
@@ -127,7 +131,21 @@ export class Game {
     this.fauna = new Fauna(this)
     this.ambience = new Ambience(this)
     this.weather = new Weather(this)
+    window.addEventListener('gamepadconnected', e => {
+      if (e.gamepad.mapping === 'standard')
+        this.notify(
+          `${brandOf(e.gamepad.id) === 'xbox' ? 'Xbox' : 'PlayStation'} Controller Connected`,
+          'Button hints now match it.'
+        )
+      else
+        this.notify(
+          'Controller Not Supported Here',
+          'This browser can’t read its buttons. Try Chrome or Edge.',
+          'bad'
+        )
+    })
     this.hints = new Hints(this)
+    this.contacts = new Contacts(this)
     this.cables = new Ropeway(this)
     const at = save ?? { ...START, hero: 'veer' as HeroId }
     this.player = new Player(this, at.hero, at.x, at.z, at.heading)
@@ -633,6 +651,7 @@ export class Game {
     this.settings = s
     storeSettings(s)
     store.set({ settings: s })
+    setVibration(s.vibration)
     this.sound.volume({ master: s.master, music: s.music, effects: s.effects })
     if (q) {
       this.adapt = 1
@@ -711,6 +730,7 @@ export class Game {
       this.fleet.update(dt, alpha, view.camera, this.night)
       player.update(dt, alpha)
       this.crowd.update(dt)
+      this.contacts.update()
       this.traffic.update(dt)
       this.rideAlong()
       this.fauna.update(dt)
@@ -772,7 +792,7 @@ export class Game {
     else if (input.hit('map')) this.pause('map')
     else if (input.hit('phone')) this.pause('phone')
     if (input.hit('camera')) this.camera.cycle()
-    const wheel = input.held('wheel')
+    const wheel = input.held('wheel') && this.player.vehicle?.spec.class !== 'air'
     if (wheel !== store.state.wheelOpen) store.set({ wheelOpen: wheel })
     const hero = input.held('hero') && !this.missions.active
     if (hero !== store.state.heroOpen) store.set({ heroOpen: hero })

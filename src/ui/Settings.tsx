@@ -129,6 +129,10 @@ export function Settings() {
             set={invertY => change({ invertY })}
           />
         </Row>
+        <h3 className="font-sign text-haldi mt-6 mb-1 text-[1.7rem]">Controller</h3>
+        <Row label="Vibration">
+          <Switch label="Vibration" on={s.vibration} set={vibration => change({ vibration })} />
+        </Row>
       </section>
       <section>
         <h3 className="font-sign text-haldi mb-1 text-[1.7rem]">Sound</h3>

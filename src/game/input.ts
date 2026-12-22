@@ -1,3 +1,5 @@
+import { gamepad, watchPad } from './gamepad'
+
 export type Button =
   | 'jump'
   | 'sprint'
@@ -44,8 +46,8 @@ const KEYS: Record<string, Button[]> = {
 
 /** Standard gamepad layout: button index to actions. */
 const PAD: Button[][] = [
-  ['sprint'],
-  ['reload'],
+  ['sprint', 'up'],
+  ['reload', 'down'],
   ['jump'],
   ['enter'],
   ['wheel', 'yawLeft'],
@@ -167,8 +169,18 @@ export class Input {
     this.moveY = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')
     this.gas = on('KeyW', 'ArrowUp')
     this.brake = on('KeyS', 'ArrowDown')
-    const pad = navigator.getGamepads?.().find(p => p?.mapping === 'standard')
-    if (!pad || !this.active) return
+    watchPad()
+    const pad = gamepad()
+    if (!pad) return
+    if (!this.active) {
+      // The press that closes a menu must not also act in the game.
+      PAD.forEach((list, i) => {
+        for (const b of list)
+          if ((pad.buttons[i]?.value ?? 0) > 0.4) this.padDown.add(b)
+          else this.padDown.delete(b)
+      })
+      return
+    }
     const x = dead(pad.axes[0])
     const y = dead(pad.axes[1])
     if (x || y) {

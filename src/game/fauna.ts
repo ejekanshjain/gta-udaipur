@@ -3,6 +3,7 @@ import type { Animal, AnimalKind, Flock } from '../animals'
 import { COVER, ROAD } from '../world/data'
 import { pick } from '../world/rand'
 import type { Game } from './game'
+import { GROUP } from './physics'
 
 /** Places where pigeons always gather. */
 const FLOCKS: [number, number, number][] = [
@@ -17,6 +18,13 @@ const LANGURS: [number, number][] = [
   [-4450, -1905],
   [590, 1120],
   [-3300, -1700]
+]
+/** Streets where langurs sit on roofs and walls above the crowd. */
+const ROOFS: [number, number][] = [
+  [-105, -400],
+  [55, -360],
+  [40, -150],
+  [330, -470]
 ]
 /** Decorated animals that wait for visitors. */
 const SHOW: [AnimalKind, number, number, number][] = [
@@ -204,9 +212,45 @@ export class Fauna {
       for (let k = 0; k < 3; k++)
         keep(`l${i}${k}`, 'langur', x + k * 3 - 3, z + (k % 2) * 2.5, k * 2, 'idle')
     })
+    ROOFS.forEach(([x, z], i) => {
+      for (let k = 0; k < 2; k++) {
+        const key = `r${i}${k}`
+        const a = this.fixed.get(key)
+        if (a?.perch === null) this.climb(a)
+        keep(key, 'langur', x, z, k * 3, 'still')
+      }
+    })
     SHOW.forEach(([k, x, z, h], i) => {
       keep(`s${i}`, k, x, z, h, 'still')
     })
+  }
+
+  /** Seats a langur on the edge of a random roof or wall nearby, facing the street. */
+  private climb(a: Animal) {
+    const { g } = this
+    const { x, z } = a.position
+    const ground = g.ground.at(x, z)
+    const { ray } = g
+    const h = Math.random() * Math.PI * 2
+    const top = (d: number) => {
+      ray.origin.x = x + Math.sin(h) * d
+      ray.origin.y = ground + 14
+      ray.origin.z = z + Math.cos(h) * d
+      ray.dir.x = ray.dir.z = 0
+      ray.dir.y = -1
+      const hit = g.physics.world.castRay(ray, 13, true, undefined, GROUP.rayWorld)
+      return hit ? 14 - hit.timeOfImpact : 0
+    }
+    // Walk outward until the first wall rises, then sit on its edge.
+    for (let d = 3; d < 22; d += 0.4) {
+      const y = top(d)
+      if (y < 2) continue
+      if (y > 11 || Math.abs(top(d + 0.3) - y) > 0.1) return
+      a.position.set(x + Math.sin(h) * (d + 0.1), ground + y, z + Math.cos(h) * (d + 0.1))
+      a.perch = ground + y
+      a.heading = h + Math.PI
+      return
+    }
   }
 
   clear() {

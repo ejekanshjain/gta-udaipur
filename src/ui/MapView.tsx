@@ -1,10 +1,12 @@
 /** The full painted map. Drag, scroll, pinch, arrow keys, and the stick all move it. */
+
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { gamepad } from '../game/gamepad'
 import { type Blip, store, useGame } from '../game/store'
 import { fitCanvas, reducedMotion, useFrame } from './frame'
 import { BLIPS, blipSprite, Icon } from './icons'
-import { Cap } from './Keys'
-import { gamepad, sound, usePad } from './nav'
+import { Cap, PadCap } from './Keys'
+import { sound, usePad } from './nav'
 import { artSprite, LABELS, type Label } from './places'
 import { drawMap, getWorld, type MapFrame, onMapChange, toScreen } from './worldMap'
 
@@ -588,13 +590,13 @@ export function MapHints() {
   return pad ? (
     <>
       <span>
-        <Cap k="LS" /> Move
+        <PadCap k="LS" /> Move
       </span>
       <span>
-        <Cap k="LT" /> <Cap k="RT" /> Zoom
+        <PadCap k="LT" /> <PadCap k="RT" /> Zoom
       </span>
       <span>
-        <Cap k="A" /> Set Waypoint
+        <PadCap k="A" /> Set Waypoint
       </span>
     </>
   ) : (

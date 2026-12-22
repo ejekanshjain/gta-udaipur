@@ -2,9 +2,9 @@
 import { useState } from 'react'
 import { type MissionInfo, store, useGame } from '../game/store'
 import { Icon } from './icons'
-import { Cap } from './Keys'
+import { Cap, PadCap } from './Keys'
 import { MapHints, MapView, setWaypoint } from './MapView'
-import { sound, useMenu } from './nav'
+import { sound, useMenu, usePadBrand } from './nav'
 import { FACES, faceOf, Portrait } from './Portrait'
 import { Settings } from './Settings'
 import { Frieze } from './Skyline'
@@ -230,6 +230,7 @@ function Stats() {
 }
 
 export function Controls() {
+  const brand = usePadBrand()
   return (
     <div className="columns-2 gap-x-[4.5rem]">
       {CONTROLS.map(g => (
@@ -238,7 +239,7 @@ export function Controls() {
             <h3 className="font-sign text-haldi text-[1.7rem] leading-none">{g.group}</h3>
             <div className="text-dhool flex text-[1.05rem]">
               <span className="w-[9.5rem] text-right">Keyboard</span>
-              <span className="w-[7.5rem] text-right">Gamepad</span>
+              <span className="w-[7.5rem] text-right">{brand === 'xbox' ? 'Xbox' : 'PS5'}</span>
             </div>
           </div>
           {g.rows.map(([action, key, pad]) => (
@@ -256,15 +257,17 @@ export function Controls() {
                   .split(' ')
                   .filter(Boolean)
                   .map(k => (
-                    <kbd key={k} className="cap">
-                      {k}
-                    </kbd>
+                    <PadCap key={k} k={k} />
                   ))}
               </span>
             </div>
           ))}
         </section>
       ))}
+      <p className="text-dhool break-inside-avoid text-[1.15rem] leading-snug">
+        Connect a PS5 or Xbox controller by USB or Bluetooth, then press any button. The names above
+        change to match it.
+      </p>
     </div>
   )
 }

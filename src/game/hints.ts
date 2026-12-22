@@ -26,7 +26,7 @@ const HINTS: Hint[] = [
   },
   {
     id: 'plane',
-    text: 'Hold {W} for power. Past 100 km/h, hold {Shift} to take off',
+    text: 'Use {W S} for power. Past 100 km/h, hold {Shift} to take off',
     when: g => air(g) && g.player.vehicle?.kind !== 'heli'
   },
   {

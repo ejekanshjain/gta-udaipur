@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { rumble } from './gamepad'
 import type { Input } from './input'
 import { GROUP, type Physics } from './physics'
 import type { Settings } from './store'
@@ -64,6 +65,7 @@ export class GameCamera {
 
   /** Adds a jolt from crashes, blasts, and gunfire. */
   jolt(v: number) {
+    rumble(v * 1.1, v * 0.8, 90 + v * 260)
     this.shake = Math.min(1.4, this.shake + v)
   }
 

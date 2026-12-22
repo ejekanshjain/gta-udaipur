@@ -1,0 +1,164 @@
+import * as THREE from 'three'
+import type { Vehicle } from '../vehicles'
+import type { Game } from './game'
+import type { Npc } from './npc'
+
+const BODY = 0.3
+const F = new THREE.Vector3()
+const V = new THREE.Vector3()
+/** Where a point lies inside a vehicle's outline, and the shortest way out. */
+const OUT = { x: 0, z: 0 }
+
+/** Finds whether a person overlaps a vehicle. Pushes along the side that needs the smallest move. */
+function overlap(v: Vehicle, p: THREE.Vector3, pad: number) {
+  const dx = p.x - v.position.x
+  const dz = p.z - v.position.z
+  const { x: w, y: h, z: l } = v.spec.size
+  const reach = l / 2 + 1
+  if (Math.abs(dx) > reach || Math.abs(dz) > reach) return false
+  // Standing on the roof, or on another floor.
+  const up = p.y - v.position.y
+  if (up > h * 0.55 || up < -1.6) return false
+  const s = Math.sin(v.heading)
+  const c = Math.cos(v.heading)
+  const ahead = dx * s + dz * c
+  const side = dx * c - dz * s
+  const x = w / 2 + pad - Math.abs(side)
+  const z = l / 2 + pad - Math.abs(ahead)
+  if (x <= 0 || z <= 0) return false
+  if (x < z) {
+    const k = side < 0 ? -x : x
+    OUT.x = c * k
+    OUT.z = -s * k
+  } else {
+    const k = ahead < 0 ? -z : z
+    OUT.x = s * k
+    OUT.z = c * k
+  }
+  return true
+}
+
+/** Stops people from passing through each other, animals, and vehicles, and decides who falls over. */
+export class Contacts {
+  private readonly bumped = new WeakMap<Npc, number>()
+
+  constructor(private readonly g: Game) {}
+
+  update() {
+    const { player, crowd } = this.g
+    const foot = player.state === 'foot'
+    if (foot) {
+      this.traffic()
+      this.animals()
+    }
+    const all = crowd.all
+    for (let i = 0; i < all.length; i++) {
+      const n = all[i]
+      if (n.downFor > 0 || !n.alive || this.g.seats.has(n)) continue
+      if (foot) this.meet(n)
+      if (n.mood === 'scripted') continue
+      this.parked(n)
+      for (let j = i + 1; j < all.length; j++) this.jostle(n, all[j])
+    }
+  }
+
+  /** A vehicle throws you down when it hits you fast enough. */
+  private traffic() {
+    const { player, fleet, sound, camera } = this.g
+    for (const v of fleet.all) {
+      const speed = Math.abs(v.speed)
+      // Reach ahead of the bumper. The hero's own body would stop the vehicle like a post.
+      if (speed < 2.6 || !overlap(v, player.pos, BODY + 0.1 + speed * 0.05)) continue
+      const way = v.heading + (v.speed < 0 ? Math.PI : 0)
+      // Someone running into the side of a passing car only bounces off.
+      const front =
+        Math.sin(way) * (player.pos.x - v.position.x) +
+        Math.cos(way) * (player.pos.z - v.position.z)
+      if (front < v.spec.size.z * 0.18) continue
+      V.set(Math.sin(way), 0.12, Math.cos(way)).multiplyScalar(speed * 0.6)
+      F.set(Math.sin(way), 0.4, Math.cos(way)).multiplyScalar(Math.min(700, speed * 30))
+      sound.play('crashSmall', { at: player.pos, gain: 0.35 + Math.min(0.5, speed / 30) })
+      camera.jolt(Math.min(1, 0.25 + speed * 0.05))
+      player.hurt(Math.max(3, (speed - 3) * 4.2), v.position)
+      if (player.health > 0) player.knock(F, V)
+      return
+    }
+  }
+
+  /** Cows and camels don't move for you. */
+  private animals() {
+    const { player, animals } = this.g
+    for (const a of animals.all) {
+      if (a.radius < 0.25) continue
+      const dx = player.pos.x - a.position.x
+      const dz = player.pos.z - a.position.z
+      const min = a.radius + BODY
+      const d = Math.hypot(dx, dz)
+      if (d > min || d < 0.01 || Math.abs(player.pos.y - a.position.y) > 1.2) continue
+      player.push((dx / d) * (min - d), (dz / d) * (min - d))
+    }
+  }
+
+  /** You shoulder past people when you walk, and knock them over when you sprint. */
+  private meet(n: Npc) {
+    const { player, sound, time } = this.g
+    const dx = n.pos.x - player.pos.x
+    const dz = n.pos.z - player.pos.z
+    const min = BODY * 2
+    const d = Math.hypot(dx, dz)
+    if (d > min || d < 0.01 || Math.abs(n.pos.y - player.pos.y) > 1.3) return
+    const [ux, uz] = [dx / d, dz / d]
+    const gap = min - d
+    const closing = player.vel.x * ux + player.vel.z * uz
+    // Story characters stand their ground.
+    if (n.mood === 'scripted') {
+      player.push(-ux * gap, -uz * gap)
+      return
+    }
+    n.pos.x += ux * gap * 0.7
+    n.pos.z += uz * gap * 0.7
+    player.push(-ux * gap * 0.3, -uz * gap * 0.3)
+    if (closing < 1.2 || time < (this.bumped.get(n) ?? 0)) return
+    this.bumped.set(n, time + 2.5)
+    sound.play('gasp', { at: n.pos, gain: 0.5 })
+    if (closing > 5 && !n.person.isChild && n.team !== 'friend') {
+      n.fall(F.set(ux, 0.15, uz).multiplyScalar(closing * 24))
+      sound.play('punch', { at: n.pos, gain: 0.5 })
+      this.g.camera.jolt(0.14)
+      player.vel.multiplyScalar(0.45)
+    } else n.person.play('hit', { upper: true })
+  }
+
+  /** Two people never share a spot. */
+  private jostle(a: Npc, b: Npc) {
+    const dx = b.pos.x - a.pos.x
+    const dz = b.pos.z - a.pos.z
+    const min = BODY * 1.7
+    if (Math.abs(dx) > min || Math.abs(dz) > min) return
+    const d = Math.hypot(dx, dz)
+    if (d > min || Math.abs(a.pos.y - b.pos.y) > 1.2) return
+    if (b.downFor > 0 || !b.alive || this.g.seats.has(b)) return
+    // Exact overlaps have no direction, so pick one.
+    const [ux, uz] = d > 0.01 ? [dx / d, dz / d] : [1, 0]
+    const gap = (min - d) * 0.25
+    const fixed = b.mood === 'scripted'
+    a.pos.x -= ux * gap * (fixed ? 2 : 1)
+    a.pos.z -= uz * gap * (fixed ? 2 : 1)
+    if (fixed) return
+    b.pos.x += ux * gap
+    b.pos.z += uz * gap
+  }
+
+  /** Walks people round parked and slow vehicles. Fast ones knock them down instead. */
+  private parked(n: Npc) {
+    for (const v of this.g.fleet.all) {
+      if (Math.abs(v.speed) > 2.2 || !overlap(v, n.pos, 0.2)) continue
+      n.pos.x += OUT.x * 0.5
+      n.pos.z += OUT.z * 0.5
+      // Sliding along the side keeps a walker moving instead of marching on the spot.
+      n.pos.x += OUT.z * 0.12
+      n.pos.z -= OUT.x * 0.12
+      return
+    }
+  }
+}
