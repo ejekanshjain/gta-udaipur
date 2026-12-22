@@ -507,13 +507,17 @@ def facial_hair(look, base, xx, yy):
     layers = []
     if s:
         a = np.maximum(jaw * (0.75 + 0.25 * smooth(0.14, 0.05, np.abs(xx - 0.5))), lip)
+        # Fades out over the cheek and below the sideburn, or it reads as a mask.
+        a = blur(a, 11 * xx.shape[0] / 1024) * (0.25 + 0.75 * smooth(0.32, 0.385, yy)) * smooth(1, 1.25, np.hypot((xx - 0.5) / 0.045, (yy - 0.394) / 0.018))
         layers.append((a, s * 0.9, int(52000 * s + 3000), 0.0042))
     if k.get('beard'):
         layers.append((jaw_area(xx, yy, 1), 0.75, 42000, 0.009))
     if k.get('moustache'):
         layers.append((lip, 0.7, 9000, 0.008))
     want = rgb(look['skin'])
+    rough = np.zeros(xx.shape, np.float32)
     for a, dark, count, long in layers:
+        rough = np.maximum(rough, a * min(1, dark * 3))
         grey = look.get('beardGrey', look.get('greying', {}))
         ink = rgb(grey.get('dark', look.get('beard') or look.get('hair') or '#17110e'))
         if grey.get('share', 0) > 0.5:
@@ -524,7 +528,7 @@ def facial_hair(look, base, xx, yy):
         base = base * (1 - k2) + tint * (lum(base) / max(lum(want), 0.05))[..., None] ** 0.6 * k2
         h = (bristles(a, count, long, 5 + len(layers)) * min(1, 0.45 + dark))[..., None]
         base = base * (1 - h) + ink * h
-    return base
+    return base, rough
 
 
 def hair_mask(look):
@@ -572,7 +576,8 @@ def heads(at, look):
         sock = np.exp(-(((np.abs(xx - 0.5) - 0.06) / 0.04) ** 2 + ((yy - 0.287) / 0.022) ** 2))
         base *= 1 - 0.13 * sock[..., None] * np.array([0.8, 1.0, 1.1])
     if look.get('skin') and 'strands' in look:
-        base = facial_hair(look, base, xx, yy)
+        base, rough = facial_hair(look, base, xx, yy)
+        cover = np.maximum(cover, 0.85 * rough)
     if look.get('kajal'):
         k = np.exp(-(((np.abs(xx - 0.5) - 0.06) / 0.034) ** 4 + ((yy - 0.281) / 0.0105) ** 4)) * look['kajal']
         base *= 1 - k[..., None] * 0.75
@@ -916,13 +921,6 @@ def tiles(at, look):
                     g, k = cloth(x, y, q), smooth(q['wide'] / 2, q['wide'] / 2 * 0.95, d)
                 c = c * (1 - k[..., None]) + g * k[..., None]
                 slot *= 1 - k
-        if t.get('buttons'):
-            by = (y - 7) % 7.5 - 3.75
-            d = np.hypot(x - W * 0.5 - 0.9, by)
-            seam = smooth(0.35, 0.1, np.abs(x - W * 0.5 + 0.4)) * (v > 0.14)
-            c = c * (1 - 0.5 * seam[..., None])
-            k = (smooth(0.75, 0.6, d) * (v > 0.17))[..., None]
-            c = c * (1 - k) + rgb(t['buttons']) * (1.15 - 0.6 * (d / 0.75))[..., None] * k
         if t.get('border'):
             q = t['border']
             d = np.minimum(y, H - y)

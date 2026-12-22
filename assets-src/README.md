@@ -38,11 +38,19 @@ bun tools/bake_people_mesh.mjs veer meera
 python3 tools/bake_people_textures.py veer meera
 ```
 
-- `bake_people_mesh.mjs` mixes a body, head, and face, simulates the cloth, and writes three detail levels.
-- `bake_people_textures.py` paints the atlas and the mask that lets each person wear different colours.
-- `bake_people_extract.mjs` and `bake_people_import.py` fill `people/` from original Rocketbox FBX and PNG files. You need them only to add an avatar or a clip.
+- `bake_people_mesh.mjs` mixes a body, head, and face, reshapes the face, simulates the cloth, and writes three detail levels.
+- `bake_people_hair.mjs` grows moustaches, beards, brows, lashes, and scalp hair as cards on the skin. The mesh script calls it.
+- `bake_people_textures.py` paints the atlas and the mask that lets each person wear different colours. The mesh script also runs it with `--hair` to find the hairline.
+- `bake_people_strands.py` draws the hair clumps that every card shares. Run it only after you change them.
+- `bake_people_extract.mjs` and `bake_people_import.py` fill `people/` from original Rocketbox FBX and PNG files. You need them only to add an avatar, a clip, or a normal map.
 
-Open `dev/people.html` to check the result.
+These fields in `bake_people_looks.mjs` shape a face:
+
+- `sculpt` moves the nose, jaw, cheeks, brow, and lips by millimetres.
+- `face` takes the shape of another avatar's face, and `paintFace` takes its skin.
+- `strands` picks the haircut, beard, and moustache. `greying` sets the share of pale hairs.
+
+Open `dev/people.html` to check the result. `dev/people.html?view=portrait&look=retainer&hours=13,17.5,21&dist=0.75` frames faces in the game's own light.
 
 ## Vehicles
 

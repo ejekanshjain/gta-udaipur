@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { ACTIONS, type Action, clipFor } from './actions'
-import { carry, type Grip, gripOf } from './arms'
+import { carry, type Grip, gripOf, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
 import type { Look, LookId } from './look'
 import { Ragdoll } from './ragdoll'
@@ -281,6 +281,11 @@ export class Person {
   /** Total height in metres, headwear included. */
   get height() {
     return this.asset.height * this.scale
+  }
+
+  /** Height of the eyes above the feet, for cameras and for looking at someone. Hats and turbans do not count. */
+  get eyeHeight() {
+    return (this.asset.eyes[0]?.[1] ?? 1.65) * this.scale
   }
 
   get isChild() {
@@ -1328,9 +1333,9 @@ export class Person {
       const i = BONE[`${s}_Finger1`] * 3
       const l = BONE[`${s}_Finger4`] * 3
       AX.set(pos[m] - x, pos[m + 1] - y, pos[m + 2] - z)
-      x += AX.x * 0.82
-      y += AX.y * 0.82
-      z += AX.z * 0.82
+      x += AX.x * PALM_AT
+      y += AX.y * PALM_AT
+      z += AX.z * PALM_AT
       AX.normalize()
       AY.set(pos[i] - pos[l], pos[i + 1] - pos[l + 1], pos[i + 2] - pos[l + 2])
       AZ.crossVectors(AY, AX).normalize()

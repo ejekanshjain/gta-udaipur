@@ -41,8 +41,7 @@ export async function portraits(q: URLSearchParams) {
   wall.position.set(0, BASE + 4.5, -9)
   scene.add(floor, wall)
   // A lamp overhead, as in the lit streets of the old city.
-  const lamp = new Uint8Array(4).fill(150)
-  lamp[2] = 90
+  const lamp = new Uint8Array([170, 128, 78, 255])
   shared.uLamps.value = new THREE.DataTexture(lamp, 1, 1)
   shared.uLamps.value.needsUpdate = true
   shared.uLampRect.value.set(-500, -500, 1 / 1000)

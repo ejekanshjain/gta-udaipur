@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { Matrix3, Vector3 } from 'three'
+import { BoxGeometry, Matrix3, Mesh, Vector3 } from 'three'
 import { ACTIONS, clipFor } from './actions'
-import { Clips, type Sex } from './clips'
+import { gripOf } from './arms'
+import { Clips, type Sex, unpack } from './clips'
 import { type LookInfo, recolour } from './look'
+import { type Host, Person } from './person'
 import { Rest, Rig } from './rig'
 import { type Seat, seatPose } from './seats'
-import { BONE, NB } from './skeleton'
+import { BONE, NB, SLOTS } from './skeleton'
 
 const dir = path.resolve(import.meta.dirname, '../../public/people')
 const read = (f: string) => new Uint8Array(readFileSync(path.join(dir, f))).buffer
@@ -78,4 +80,61 @@ test('recolouring turns the painted colour into the wanted one and keeps white t
   const m = recolour(new Matrix3(), '#b3202f', '#1f6f7d')
   const white = new Vector3(1, 1, 1).applyMatrix3(m)
   expect(white.distanceTo(new Vector3(1, 1, 1))).toBeLessThan(1e-4)
+})
+
+test('every skin weight adds up to 255, or points would drift towards the feet', () => {
+  for (const id of Object.keys(index)) {
+    const { array } = unpack(read(`${id}.bin`))
+    const [si, sw] = [array('si'), array('sw')]
+    let off = 0
+    for (let v = 0; v < sw.length; v += 4)
+      if (sw[v] + sw[v + 1] + sw[v + 2] + sw[v + 3] !== 255) off++
+    expect(off, id).toBe(0)
+    expect(Math.max(...si), id).toBeLessThan(SLOTS)
+  }
+})
+
+test('planted feet stay put while the body walks and runs over them', () => {
+  const rests = new Map<Sex, Rest>()
+  const host = {
+    clips,
+    ragdolls: [],
+    ground: () => 0,
+    remove: () => {},
+    rest: (s: Sex) => rests.get(s) ?? rests.set(s, new Rest(clips.binds[s])).get(s),
+    look: (id: string) => ({ info: index[id], eyes: [], load: () => new Promise(() => {}) })
+  } as unknown as Host
+  for (const speed of [1.4, 3.1, 5.8]) {
+    const p = new Person(host, 'veer', 0.3)
+    p.distance = 3
+    p.locomote(speed)
+    // The rig is private, because only tests look at single joints.
+    const inside = p as unknown as { rig: Rig; steps: { down: boolean }[] }
+    let slip = 0
+    let frames = 0
+    let last: number | null = null
+    for (let i = 0; i < 400; i++) {
+      p.root.position.z += speed / 60
+      p.root.updateMatrixWorld(true)
+      p.animate(1 / 60)
+      const z = inside.steps[0].down
+        ? p.root.position.z + inside.rig.pos[BONE.L_Toe0 * 3 + 2] * p.scale
+        : null
+      if (i > 120 && z !== null && last !== null) {
+        slip += Math.abs(z - last) * 60
+        frames++
+      }
+      last = z
+    }
+    expect(frames, `${speed} m/s`).toBeGreaterThan(20)
+    expect(slip / frames, `${speed} m/s`).toBeLessThan(0.1)
+  }
+})
+
+test('guns and sticks are told apart by shape', () => {
+  const box = (h: number, l: number, z: number) =>
+    new Mesh(new BoxGeometry(0.03, h, l).translate(0, 0, z))
+  expect(gripOf(box(0.1, 0.2, 0.1)).kind).toBe('pistol')
+  expect(gripOf(box(0.12, 1, 0.2)).kind).toBe('long')
+  expect(gripOf(box(0.032, 1.15, 0.38)).kind).toBe('stick')
 })

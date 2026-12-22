@@ -1951,10 +1951,11 @@ function build(look) {
   }
   // Moustaches and beards sit on the face, so the volume test calls them buried.
   const [hx, hy, hw, hh] = layout(look).hair.map(v => v / 1024)
-  const [jx, jy, jw, jh] = (layout(look).jacket ?? [2, 2, 0, 0]).map(v => v / 1024)
+  // Wraps shade each other in the folds, but never to black.
+  const [tx, ty, tw, th] = (layout(look).turban ?? [2, 2, 0, 0]).map(v => v / 1024)
   for (let v = 0; v < ao.length; v++) {
-    if (uv[v * 2] >= jx && uv[v * 2 + 1] >= jy && uv[v * 2] <= jx + jw && uv[v * 2 + 1] <= jy + jh)
-      ao[v] = Math.max(ao[v], 0.85)
+    if (uv[v * 2] >= tx && uv[v * 2 + 1] >= ty && uv[v * 2] <= tx + tw && uv[v * 2 + 1] <= ty + th)
+      ao[v] = Math.max(ao[v], 0.62)
     const [s, t] = [uv[v * 2], uv[v * 2 + 1]]
     // Two necks overlap where a head joins another body, and each would shade the other.
     if (skinJoin(v)) ao[v] = Math.max(ao[v], 0.92)

@@ -5,6 +5,11 @@ import { BONE } from './skeleton'
 /** How an object is held: one hand on a pistol, two on a long gun, or a stick carried low. */
 export type Grip = 'pistol' | 'long' | 'stick'
 
+/** Where a closed hand holds an object, as a share of the way from the wrist to the knuckles. */
+export const PALM_AT = 0.5
+/** The same distance in metres. */
+const PALM = 0.047
+
 const BOX = new THREE.Box3()
 const PART = new THREE.Box3()
 const INV = new THREE.Matrix4()
@@ -62,9 +67,9 @@ function place(
   const l = Math.hypot(F[0], F[1], F[2]) || 1
   const m = Math.hypot(N[0], N[1], N[2]) || 1
   // The wrist sits a palm's length behind the grip and a little off its surface.
-  const wx = x - (F[0] / l) * 0.075 - (N[0] / m) * 0.03
-  const wy = y - (F[1] / l) * 0.075 - (N[1] / m) * 0.03
-  const wz = z - (F[2] / l) * 0.075 - (N[2] / m) * 0.03
+  const wx = x - (F[0] / l) * PALM - (N[0] / m) * 0.03
+  const wy = y - (F[1] / l) * PALM - (N[1] / m) * 0.03
+  const wz = z - (F[2] / l) * PALM - (N[2] / m) * 0.03
   rig.reach(BONE[`${s}_UpperArm`], wx, wy, wz, s === 'L' ? out : -out, -1, -0.25, weight)
   rig.aimHand(s, F, N, weight)
 }
@@ -152,7 +157,7 @@ export function carry(
   const left = Math.hypot(pos[m] - pos[l], pos[m + 1] - pos[l + 1], pos[m + 2] - pos[l + 2])
   if (left > 0.68) return
   for (let k = 0; k < 3; k++) {
-    AT[k] = pos[w + k] * 0.12 + pos[m + k] * 0.88 + S[k] * 0.038 - U[k] * 0.035
+    AT[k] = pos[w + k] * 0.45 + pos[m + k] * 0.55 + S[k] * 0.045 - U[k] * 0.03
     F[k] = D[k] * 0.9 - S[k] * 0.35 + U[k] * 0.25
     N[k] = -S[k]
   }
