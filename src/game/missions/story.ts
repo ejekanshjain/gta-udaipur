@@ -176,7 +176,7 @@ export const STORY: MissionDef[] = [
       )
       const scooter = m.vehicle('scooter', 230.5, -583.4, -1.98)
       m.failIf(() => scooter.wrecked, 'The scooter is finished, and so are the kachori.')
-      m.tough(scooter)
+      m.tough(scooter, 0.5, 0.25)
       await m.board(scooter, 'Get on the delivery scooter')
       const stops: [string, number, number, string][] = [
         ['Delhi Gate', 1137, -965, 'Garma garam! Bless you, beta.'],
@@ -585,7 +585,7 @@ export const STORY: MissionDef[] = [
         [sx + uz * side - ux * back, sz - ux * side - uz * back, Math.atan2(ux, uz)] as const
       const bike = m.vehicle('bullet', ...grid(-1.2, 0))
       m.failIf(() => bike.wrecked, 'Your Bullet is wrecked.')
-      m.tough(bike)
+      m.tough(bike, 0.5, 0.25)
       await m.board(bike, 'Get on the Bullet')
       const top = g.nav.nodeNear(-4420, -1892)
       const finish: [number, number] = [g.world.nodes[top * 2], g.world.nodes[top * 2 + 1]]
@@ -766,7 +766,7 @@ export const STORY: MissionDef[] = [
       g.sound.play('bell')
       for (const n of guards) g.gang.wake(n)
       const ride = m.vehicle('thar', 28.8, -231, Math.PI - 0.12)
-      m.tough(ride, 0.6)
+      m.tough(ride, 0.6, 0.25)
       m.objective('Run to the jeep on the street outside the palace gate')
       m.failIf(() => ride.wrecked, 'The jeep is wrecked, and so is the plan.')
       g.police.set(2)
@@ -816,7 +816,7 @@ export const STORY: MissionDef[] = [
       g.player.armour = 100
       g.combat.select('shotgun')
       const jeep = m.vehicle('bolero', 5154, -624, 1.6)
-      m.tough(jeep)
+      m.tough(jeep, 0.6, 0.25)
       await m.board(jeep, 'Get in Kaka’s jeep')
       // The trucks stand in the open yard south of the road, clear of traffic.
       const spots = [
@@ -895,7 +895,7 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'I borrowed something fast. Don’t ask from whom.', meera, 'happy')
       m.seat(meera, car, 1)
       m.failIf(() => car.wrecked, 'You wrecked the car.')
-      m.tough(car, 0.75)
+      m.tough(car, 0.75, 0.25)
       await m.board(car, 'Get in the sports car')
       if (!g.combat.ammo.smg.owned) g.combat.give('smg', 180)
       const rw = g.world.h.airport.runway

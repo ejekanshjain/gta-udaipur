@@ -163,6 +163,9 @@ export class Vehicle {
   health = 1
   burning = false
   wrecked = false
+  /** Share of every hit that is shrugged off, and the health that hits can't take. Missions set them. */
+  soak = 0
+  least = 0
   engineOn = false
   lights = false
   siren = false
@@ -603,7 +606,10 @@ export class Vehicle {
 
   private hurt(amount: number) {
     if (this.wrecked || !(amount > 0)) return
-    this.health = Math.max(0, this.health - amount)
+    this.health = Math.max(
+      Math.min(this.least, this.health),
+      this.health - amount * (1 - this.soak)
+    )
     if (this.health < 0.22) this.burning = true
   }
 

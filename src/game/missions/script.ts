@@ -535,18 +535,10 @@ export class Script {
     return d
   }
 
-  /** Takes part of the damage off a vehicle, so bumps do not end a long drive. It never falls below least. */
+  /** Takes a share of the damage off a vehicle, so bumps do not end a long drive. It never falls below least. */
   tough(v: Vehicle, soak = 0.5, least = 0) {
-    let last = v.health
-    this.always(() => {
-      if (v.wrecked) return
-      if (v.health < last) {
-        v.health = Math.max(least, v.health + (last - v.health) * soak)
-        // The hit may have lit a fire before this cushion took hold.
-        if (v.health > 0.22) v.burning = false
-      }
-      last = v.health
-    })
+    v.soak = soak
+    v.least = least
   }
 
   /** Takes the driver out of a vehicle and parks it. */
@@ -593,6 +585,7 @@ export class Script {
 
   /** Lets a vehicle stay in the world after the mission. */
   keepVehicle(v: Vehicle) {
+    v.soak = v.least = 0
     const i = this.vehicles.indexOf(v)
     if (i >= 0) this.vehicles.splice(i, 1)
     this.g.traffic.loose.add(v)
@@ -617,6 +610,7 @@ export class Script {
       }
     }
     for (const v of this.vehicles) {
+      v.soak = v.least = 0
       this.halt(v)
       this.g.traffic.loose.add(v)
     }
