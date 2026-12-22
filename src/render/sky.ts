@@ -1,51 +1,44 @@
 import * as THREE from 'three'
-import { shared } from './shared'
+import { SKY_GLSL, shared } from './shared'
+import { SKIES } from './skies'
 
 interface Phase {
-  /** Sun height, -1 to 1. */
+  /** Sun height in degrees. */
   h: number
-  top: THREE.Color
-  low: THREE.Color
+  sky: number
+  gain: number
   sun: THREE.Color
-  sunPower: number
-  ambient: number
+  /** Strength of the sun, or of the moon after dark. */
+  power: number
   fog: number
+  exposure: number
 }
 
 const phase = (
   h: number,
-  top: string,
-  low: string,
+  sky: number,
+  gain: number,
   sun: string,
-  sunPower: number,
-  ambient: number,
-  fog: number
-): Phase => ({
-  h,
-  top: new THREE.Color(top),
-  low: new THREE.Color(low),
-  sun: new THREE.Color(sun),
-  sunPower,
-  ambient,
-  fog
-})
+  power: number,
+  fog: number,
+  exposure: number
+): Phase => ({ h, sky, gain, sun: new THREE.Color(sun), power, fog, exposure })
 
-/** Udaipur light through the day: dusty gold at the horizon, pale blue at noon, violet dusk. */
+/** The day in Udaipur, from deep night to noon. */
 const PHASES = [
-  phase(-0.3, '#0a1226', '#1c2a44', '#8fa6d8', 0.5, 1.5, 0.00011),
-  phase(-0.1, '#26345c', '#8a6a66', '#8fa6d8', 0.3, 1.2, 0.00013),
-  phase(0.0, '#4c6591', '#f0a56a', '#ff8a4a', 0.7, 0.8, 0.00014),
-  phase(0.13, '#5d84ad', '#e9cba6', '#ffbf80', 2.2, 1.15, 0.00012),
-  phase(0.35, '#5088bd', '#d6d9d4', '#ffe6c4', 3.2, 1.45, 0.0001),
-  phase(1.0, '#4a86bf', '#cbd8dd', '#fff4e2', 3.7, 1.6, 0.00009)
+  phase(-16, 0, 0.02, '#9db4e8', 0.22, 0.00009, 2.6),
+  phase(-7, 0, 0.16, '#9db4e8', 0.12, 0.00011, 1.7),
+  phase(1.5, 1, 0.62, '#ff8d4a', 1.4, 0.00013, 0.82),
+  phase(15, 2, 1.0, '#ffc58c', 6.2, 0.00012, 0.54),
+  phase(42, 3, 1.05, '#fff0dc', 8.6, 0.00009, 0.44),
+  phase(90, 3, 1.1, '#fff5e8', 9.2, 0.00008, 0.42)
 ]
 
 const VERT = /* glsl */ `
 varying vec3 vDir;
 void main() {
   vDir = position;
-  vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-  gl_Position = p;
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
   #ifdef USE_REVERSED_DEPTH_BUFFER
     gl_Position.z = 0.0;
   #else
@@ -55,68 +48,84 @@ void main() {
 
 const FRAG = /* glsl */ `
 varying vec3 vDir;
-uniform vec3 uSkyTop, uSkyLow, uSunDir, uSunColor;
-uniform float uTime, uNight, uCloud;
+uniform vec3 uSunDir, uSunColor, uHaze, uHazeSun;
+uniform float uNight, uDisc;
+uniform vec3 uBounce;
+${SKY_GLSL}
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
 void main() {
   vec3 d = normalize(vDir);
-  float up = max(d.y, 0.0);
-  vec3 c = mix(uSkyLow, uSkyTop, pow(clamp(up * 1.9, 0.0, 1.0), 0.55));
-  float s = max(dot(d, uSunDir), 0.0);
-  c += uSunColor * (pow(s, 8.0) * 0.05 + pow(s, 90.0) * 0.16) * (1.0 - uNight * 0.7);
-  if (d.y > 0.02) {
-    vec2 p = d.xz / (d.y + 0.12) * 1.15 + uTime * 0.004;
-    float n = fbm(p);
-    float k = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.34, n) * smoothstep(0.02, 0.2, d.y);
-    float light = fbm(p + uSunDir.xz * 0.18);
-    vec3 cc = mix(uSunColor * 0.30 + uSkyLow * 0.75, uSkyTop * 0.55 + uSkyLow * 0.35, smoothstep(0.35, 0.75, light));
-    c = mix(c, cc, k * 0.85);
+  vec3 c = skyPhoto(d);
+  // Dust hangs low over the city, so the horizon melts into the haze that covers the hills.
+  float s = max(dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5)), 0.0);
+  vec3 hz = mix(uHaze, uHazeSun, s * s * s);
+  c = mix(hz, c, smoothstep(-0.01, 0.16, d.y));
+  if (uNight > 0.3 && d.y > 0.0) {
+    vec3 q = d * 240.0;
+    vec3 id = floor(q);
+    float st = h21(id.xy + id.z * 17.3);
+    float r = length(fract(q) - 0.5);
+    c += vec3(0.75, 0.85, 1.0) * step(0.9965, st) * smoothstep(0.32, 0.0, r) * (uNight - 0.3) * 0.35 * smoothstep(0.02, 0.35, d.y) * (0.3 + 0.7 * h21(id.yz));
   }
-  if (uNight > 0.4) {
-    vec2 g = vec2(atan(d.z, d.x) * 90.0, d.y * 130.0);
-    float st = h21(floor(g));
-    float tw = step(0.9955, st) * smoothstep(0.16, 0.0, length(fract(g) - 0.5));
-    c += tw * (uNight - 0.4) * 1.6 * smoothstep(0.05, 0.3, d.y);
-  }
-  c += uSunColor * smoothstep(0.99955, 0.9998, s) * mix(7.0, 1.2, uNight);
+  float m = dot(d, uSunDir);
+  float disc = smoothstep(0.99988, 0.99996, m);
+  c += uSunColor * (disc * mix(9.0, 5.0, uNight) + pow(max(m, 0.0), 900.0) * 0.12) * uDisc;
+  // Only light probes see below the horizon: sunlit dust and walls glow back into the shade.
+  if (d.y < 0.0) c = mix(c, uBounce, smoothstep(0.0, -0.08, d.y));
   gl_FragColor = vec4(c, 1.0);
 }`
+
+/** Loads one square-root encoded sky photo. */
+async function photo(name: string) {
+  const t = await new THREE.TextureLoader().loadAsync(`/skies/${name}.webp`)
+  t.wrapS = THREE.RepeatWrapping
+  t.colorSpace = THREE.NoColorSpace
+  t.minFilter = THREE.LinearFilter
+  t.generateMipmaps = false
+  return t
+}
 
 /** Sun, moon, ambient light, haze, and the sky dome, all driven by the hour of the day. */
 export class Sky {
   readonly mesh: THREE.Mesh
   readonly sun = new THREE.DirectionalLight('#fff', 3)
-  readonly ambient = new THREE.HemisphereLight('#fff', '#8a7a62', 1)
   readonly fog = new THREE.FogExp2('#cfd9dc', 0.0001)
-  private readonly cloud = { value: 0.42 }
+  private readonly disc = { value: 1 }
+  private readonly bounce = { value: new THREE.Color() }
+  private readonly pmrem: THREE.PMREMGenerator
+  private readonly domeScene = new THREE.Scene()
+  private env: THREE.WebGLRenderTarget | null = null
+  private envAt = 1e9
   /** Local time in hours. */
   hour = 16.5
   haze = 1
+  exposure = 0.5
 
-  constructor(scene: THREE.Scene) {
-    this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(100, 32, 20),
-      new THREE.ShaderMaterial({
-        uniforms: { ...shared, uCloud: this.cloud },
-        vertexShader: VERT,
-        fragmentShader: FRAG,
-        side: THREE.BackSide,
-        depthWrite: false,
-        fog: false
-      })
-    )
+  constructor(
+    private readonly scene: THREE.Scene,
+    renderer: THREE.WebGLRenderer,
+    private readonly photos: THREE.Texture[]
+  ) {
+    const material = new THREE.ShaderMaterial({
+      uniforms: { ...shared, uDisc: this.disc, uBounce: this.bounce },
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    })
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), material)
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = -10
-    scene.add(this.mesh, this.sun, this.sun.target, this.ambient)
+    this.domeScene.add(new THREE.Mesh(this.mesh.geometry, material))
+    this.pmrem = new THREE.PMREMGenerator(renderer)
+    scene.add(this.mesh, this.sun, this.sun.target)
     scene.fog = this.fog
     this.sun.castShadow = true
   }
 
-  set clouds(v: number) {
-    this.cloud.value = v
+  static async load(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+    return new Sky(scene, renderer, await Promise.all(SKIES.map(s => photo(s.name))))
   }
 
   setShadow(size: number, reach: number) {
@@ -132,39 +141,79 @@ export class Sky {
     s.camera.right = s.camera.top = reach
     s.camera.near = 1
     s.camera.far = 520
-    s.bias = -0.0004
-    s.normalBias = 0.05
+    s.bias = -0.0003
+    s.normalBias = 0.04
+    s.radius = 2.2
     s.camera.updateProjectionMatrix()
   }
 
-  /** Moves the sun, blends colours, and centres the shadow on a point. */
+  /** Moves the sun, blends the skies, and centres the shadow on a point. */
   update(center: THREE.Vector3) {
     const a = ((this.hour - 6) / 12) * Math.PI
-    const h = Math.sin(a)
-    // The sun crosses the southern sky (+z), since Udaipur is at 24.6° north.
-    const dir = shared.uSunDir.value.set(Math.cos(a), Math.sin(a) * 0.86, 0.5).normalize()
+    const h = Math.sin(a) * 66
+    const el = (h * Math.PI) / 180
+    // East is +x. The sun crosses the southern sky (+z), since Udaipur is at 24.6 degrees north.
+    const az = Math.atan2(0.55 * Math.max(0.12, Math.sin(a)), Math.cos(a))
+    const dir = shared.uSunDir.value
     let i = 0
     while (i < PHASES.length - 2 && h > PHASES[i + 1].h) i++
     const p = PHASES[i]
     const q = PHASES[i + 1]
-    const t = Math.max(0, Math.min(1, (h - p.h) / (q.h - p.h)))
-    const mix = (k: 'sunPower' | 'ambient' | 'fog') => p[k] + (q[k] - p[k]) * t
-    shared.uNight.value = Math.max(0, Math.min(1, (0.06 - h) / 0.16))
-    shared.uSkyTop.value.lerpColors(p.top, q.top, t)
-    shared.uSkyLow.value.lerpColors(p.low, q.low, t)
-    shared.uSunColor.value.lerpColors(p.sun, q.sun, t)
-    // After dark the light comes from a moon on the opposite side.
-    if (h < -0.03) dir.set(-Math.cos(a) * 0.6, 0.62, 0.5).normalize()
-    this.sun.color.copy(shared.uSunColor.value)
-    this.sun.intensity = mix('sunPower')
-    this.ambient.color.lerpColors(shared.uSkyTop.value, shared.uSkyLow.value, 0.55)
-    this.ambient.groundColor
-      .copy(shared.uSunColor.value)
-      .lerp(shared.uSkyLow.value, 0.5)
+    const t = THREE.MathUtils.clamp((h - p.h) / (q.h - p.h), 0, 1)
+    const mix = (x: number, y: number) => x + (y - x) * t
+    shared.uNight.value = THREE.MathUtils.clamp((3 - h) / 9, 0, 1)
+    shared.uSkyA.value = this.photos[p.sky]
+    shared.uSkyB.value = this.photos[q.sky]
+    shared.uSkyMix.value = t
+    shared.uSkyGain.value.set(p.gain, q.gain)
+    shared.uSkyTurn.value = az
+    if (h > -3) dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el))
+    // After dark a high moon takes over.
+    else dir.set(-0.45, 0.72, 0.52)
+    dir.normalize()
+    // Fade through zero while the light swaps from sun to moon.
+    const swap = THREE.MathUtils.clamp(Math.abs(h + 3) / 3, 0, 1)
+    this.sun.color.lerpColors(p.sun, q.sun, t)
+    this.sun.intensity = mix(p.power, q.power) * swap
+    shared.uSunColor.value.copy(this.sun.color).multiplyScalar(this.sun.intensity)
+    this.exposure = mix(p.exposure, q.exposure)
+    const A = SKIES[p.sky]
+    const B = SKIES[q.sky]
+    for (const [u, k] of [
+      ['uHaze', 'away'],
+      ['uHazeSun', 'near']
+    ] as const)
+      shared[u].value.setRGB(
+        mix(A[k][0] * p.gain, B[k][0] * q.gain),
+        mix(A[k][1] * p.gain, B[k][1] * q.gain),
+        mix(A[k][2] * p.gain, B[k][2] * q.gain)
+      )
+    this.fog.color.copy(shared.uHaze.value)
+    this.fog.density = mix(p.fog, q.fog) * this.haze
+    this.placeShadow(center, dir)
+  }
+
+  /** Re-renders reflections for cars and glass when the light has clearly changed. */
+  refreshReflections() {
+    if (Math.abs(this.hour - this.envAt) < 0.25) return
+    this.envAt = this.hour
+    this.disc.value = 0.12
+    const sun = shared.uSunColor.value
+    const up = Math.max(0.15, shared.uSunDir.value.y)
+    this.bounce.value
+      .copy(shared.uHaze.value)
+      .multiplyScalar(0.5)
+      .add(TMP.copy(sun).multiplyScalar(up / Math.PI))
       .multiply(GROUND)
-    this.ambient.intensity = mix('ambient') * 1.9
-    this.fog.color.copy(shared.uSkyLow.value).lerp(shared.uSkyTop.value, 0.12)
-    this.fog.density = mix('fog') * this.haze
+    const old = this.env
+    this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000)
+    this.scene.environment = this.env.texture
+    this.scene.environmentIntensity = 1.25
+    this.disc.value = 1
+    old?.dispose()
+  }
+
+  private placeShadow(center: THREE.Vector3, dir: THREE.Vector3) {
     const cam = this.sun.shadow.camera
     const texel = (cam.right - cam.left) / this.sun.shadow.mapSize.x
     // Snapping the shadow box to whole texels stops edges from shimmering as you move.
@@ -179,7 +228,9 @@ export class Sky {
   }
 }
 
-const GROUND = new THREE.Color('#c2ab88')
+const TMP = new THREE.Color()
+/** Average colour of streets and pale walls. */
+const GROUND = new THREE.Color(0.62, 0.52, 0.4)
 const ORIGIN = new THREE.Matrix4()
 const INV = new THREE.Matrix4()
 const V = new THREE.Vector3()

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Lake, Point } from '../world/data'
-import { shared } from './shared'
+import { HAZE_GLSL, SKY_GLSL, shared } from './shared'
 
 const VERT = /* glsl */ `
 #include <common>
@@ -22,8 +22,10 @@ varying vec3 vWorld;
 varying vec4 vClip;
 uniform sampler2D uWaves, uMirror, uLamps;
 uniform vec3 uLampRect;
-uniform vec3 uSkyTop, uSkyLow, uSunDir, uSunColor;
+uniform vec3 uSunDir, uSunColor;
 uniform float uTime, uNight, uMirrorOn;
+${SKY_GLSL}
+${HAZE_GLSL}
 void main() {
   vec2 p = vWorld.xz;
   float dist = length(cameraPosition - vWorld);
@@ -37,7 +39,7 @@ void main() {
   float f = 0.03 + 0.97 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
   vec3 r = reflect(-v, n);
   r.y = abs(r.y);
-  vec3 sky = mix(uSkyLow, uSkyTop, pow(clamp(r.y * 1.9, 0.0, 1.0), 0.55));
+  vec3 sky = skyPhoto(normalize(vec3(r.x, r.y + 0.03, r.z)));
   if (uMirrorOn > 0.5) {
     vec2 uv = vClip.xy / vClip.w * 0.5 + 0.5;
     uv.y = 1.0 - uv.y;
@@ -47,12 +49,12 @@ void main() {
   }
   // Pichola runs green-brown near the ghats and darker in the middle.
   vec3 deep = mix(vec3(0.050, 0.075, 0.048), vec3(0.030, 0.056, 0.050), smoothstep(-0.2, 0.3, c.x));
-  vec3 body = deep * (uSkyLow * 0.9 + uSunColor * max(uSunDir.y, 0.0) * 0.8) * (1.0 - uNight * 0.6);
+  vec3 body = deep * (uHaze * 1.4 + uSunColor * max(uSunDir.y, 0.0) * 0.32);
   vec3 col = mix(body, sky, clamp(f * 1.05 + 0.05, 0.0, 1.0));
   float s = max(dot(r, uSunDir), 0.0);
-  col += uSunColor * (pow(s, 420.0) * 5.0 + pow(s, 60.0) * 0.22) * (1.0 - uNight * 0.8);
+  col += uSunColor * (pow(s, 600.0) * 1.6 + pow(s, 70.0) * 0.05);
   gl_FragColor = vec4(col, 1.0);
-  #include <fog_fragment>
+  gl_FragColor.rgb = haze(col, vWorld - cameraPosition, vFogDepth, fogDensity);
 }`
 
 /** Tileable ripple normals built from summed sine waves. */

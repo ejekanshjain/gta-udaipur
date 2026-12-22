@@ -1,0 +1,148 @@
+<!doctype html>
+<script type="module">
+  // Runs inside tools/bake_trees.mjs. Turns million-triangle scans into small models that share one texture sheet.
+  import { MeshoptSimplifier } from 'meshoptimizer'
+  import * as THREE from 'three'
+  import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+
+  const CELL = 512
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+  renderer.setPixelRatio(1)
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  const rand = (s => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917)), ((s ^= s >>> 16) >>> 0) / 4294967296))(12345)
+
+  const unlit = map =>
+    new THREE.ShaderMaterial({
+      uniforms: { map: { value: map }, gain: { value: 1 } },
+      side: THREE.DoubleSide,
+      vertexShader: 'attribute float shade; varying vec2 u; varying float s; varying vec3 n; void main() { u = uv; s = shade; n = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; uniform float gain; varying vec2 u; varying float s; varying vec3 n; void main() { vec3 c = texture2D(map, u).rgb * gain; float k = 0.72 + 0.28 * abs(normalize(n).y * 0.7 + normalize(n).z * 0.7); gl_FragColor = vec4(c * s * k, 1.0); \n#include <colorspace_fragment>\n }'
+    })
+
+  /** Collects world-space triangles per material. */
+  function parts(scene) {
+    const out = []
+    scene.updateMatrixWorld(true)
+    scene.traverse(o => {
+      if (!o.isMesh) return
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld)
+      out.push({ name: o.material.name, map: o.material.map, pos: g.attributes.position.array, nrm: g.attributes.normal.array, uv: g.attributes.uv.array, index: g.index.array })
+    })
+    return out
+  }
+
+  /** Builds a mesh from the triangles that pass a test, darkened towards the crown's core. */
+  function pick(p, test, shade) {
+    const pos = [], nrm = [], uv = [], sh = []
+    for (let i = 0; i < p.index.length; i += 3) {
+      const a = p.index[i] * 3
+      if (!test(p.pos[a], p.pos[a + 1], p.pos[a + 2])) continue
+      for (let k = 0; k < 3; k++) {
+        const v = p.index[i + k]
+        const [x, y, z] = [p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]]
+        pos.push(x, y, z)
+        nrm.push(p.nrm[v * 3], p.nrm[v * 3 + 1], p.nrm[v * 3 + 2])
+        uv.push(p.uv[v * 2], p.uv[v * 2 + 1])
+        sh.push(shade(x, y, z))
+      }
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    g.setAttribute('shade', new THREE.Float32BufferAttribute(sh, 1))
+    return new THREE.Mesh(g, unlit(p.map))
+  }
+
+  function render(meshes, cam, w, h) {
+    const s = new THREE.Scene()
+    for (const m of meshes) s.add(m)
+    renderer.setSize(w * 2, h * 2, false)
+    renderer.setClearColor(0, 0)
+    renderer.render(s, cam)
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    const g = c.getContext('2d')
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(renderer.domElement, 0, 0, w, h)
+    return c
+  }
+
+  window.bake = async (name, o) => {
+    const scene = (await new GLTFLoader().loadAsync(`/claude-scratchpad/trees/${name}/${name}.gltf`)).scene
+    const all = parts(scene)
+    const leaves = all.filter(p => /lea[fv]/.test(p.name))
+    const wood = all.filter(p => !/lea[fv]/.test(p.name))
+    // Keep the main plant when a file holds several side by side.
+    const range = o.range ?? [-1e9, 1e9]
+    const inR = x => x >= range[0] && x <= range[1]
+    const box = new THREE.Box3()
+    for (const p of all) for (let i = 0; i < p.pos.length; i += 30) if (inR(p.pos[i])) box.expandByPoint(new THREE.Vector3(p.pos[i], p.pos[i + 1], p.pos[i + 2]))
+    const H = box.max.y
+    // Leaf centroids, thinned.
+    const pts = []
+    for (const p of leaves) for (let i = 0; i < p.index.length; i += 3 * Math.max(1, Math.floor(p.index.length / 90000))) {
+      const v = p.index[i] * 3
+      if (inR(p.pos[v])) pts.push([p.pos[v], p.pos[v + 1], p.pos[v + 2]])
+    }
+    const mid = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0])
+    const R = pts.reduce((m, p) => Math.max(m, Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])), 0)
+    // Farthest-point sampling spreads clusters evenly through the crown.
+    const centres = [pts[0]]
+    const dist = new Float32Array(pts.length).fill(1e9)
+    while (centres.length < o.cards) {
+      const c = centres[centres.length - 1]
+      let best = 0, at = 0
+      for (let i = 0; i < pts.length; i++) {
+        const d = (pts[i][0] - c[0]) ** 2 + (pts[i][1] - c[1]) ** 2 + (pts[i][2] - c[2]) ** 2
+        if (d < dist[i]) dist[i] = d
+        if (dist[i] > best) { best = dist[i]; at = i }
+      }
+      centres.push(pts[at])
+    }
+    // Pull centres to the local average so cards sit inside the leaves.
+    const cr = R * o.radius
+    for (const c of centres) {
+      let n = 0, s = [0, 0, 0]
+      for (const p of pts) if (Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < cr) { s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; n++ }
+      if (n) { c[0] = s[0] / n; c[1] = s[1] / n; c[2] = s[2] / n; c[3] = n }
+    }
+    const dense = [...centres].sort((a, b) => (b[3] ?? 0) - (a[3] ?? 0)).slice(0, Math.ceil(centres.length / 3))
+    const sprites = []
+    for (let k = 0; k < 2; k++) {
+      const c = dense[Math.floor((k + 0.3) * dense.length / 2)]
+      const test = (x, y, z) => { const d = Math.hypot(x - c[0], y - c[1], z - c[2]); return d < cr * (0.82 + 0.18 * Math.sin(x * 37 + y * 23 + z * 31)) }
+      const near = (x, y, z) => 0.55 + 0.5 * Math.min(1, Math.hypot(x - c[0], y - c[1], z - c[2]) / cr) + (y - c[1]) / cr * 0.12
+      const cam = new THREE.OrthographicCamera(-cr, cr, cr, -cr, 0.01, cr * 8)
+      const a = Math.atan2(c[2] - mid[2], c[0] - mid[0]) + 0.4
+      cam.position.set(c[0] + Math.cos(a) * cr * 3, c[1] + cr * 0.8, c[2] + Math.sin(a) * cr * 3)
+      cam.lookAt(c[0], c[1], c[2])
+      sprites.push(render(leaves.map(p => pick(p, test, near)), cam, CELL, CELL))
+    }
+    const half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2
+    const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2
+    // Trunk and boughs, simplified from the scan.
+    await MeshoptSimplifier.ready
+    const solids = []
+    for (const p of wood) {
+      if (/twig/.test(p.name)) continue
+      const target = Math.round((/branch/.test(p.name) ? o.boughs : o.trunk) * 3)
+      const idx = new Uint32Array(p.index)
+      const [r] = MeshoptSimplifier.simplifySloppy(idx, p.pos, 3, null, target, 1)
+      const map = new Map(), pos = [], nrm = [], uv = [], index = []
+      for (const v of r) {
+        if (!map.has(v)) { map.set(v, pos.length / 3); pos.push(p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]); nrm.push(p.nrm[v * 3], p.nrm[v * 3 + 1], p.nrm[v * 3 + 2]); uv.push(p.uv[v * 2], p.uv[v * 2 + 1]) }
+        index.push(map.get(v))
+      }
+      solids.push({ pos, nrm, uv, index, kind: /branch/.test(p.name) ? 'bough' : 'trunk' })
+    }
+    const bark = document.createElement('canvas')
+    bark.width = bark.height = 256
+    const main = wood.find(p => !/branch|twig/.test(p.name)) ?? wood[0]
+    bark.getContext('2d').drawImage(main.map.image, 0, 0, 256, 256)
+    const url = c => c.toDataURL('image/png')
+    return { name, height: H, half, centre: [cx, cz], mid, radius: R, card: cr, centres: centres.map(c => c.slice(0, 3)), solids, sprites: sprites.map(url), bark: url(bark) }
+  }
+  window.ready = true
+</script>

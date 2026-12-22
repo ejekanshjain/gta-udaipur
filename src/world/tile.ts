@@ -13,7 +13,8 @@ export const TREE = {
   banyan: 4,
   bush: 5,
   flower: 6,
-  dry: 7
+  dry: 7,
+  fig: 8
 } as const
 /** Values per tree in TileData.trees: kind, x, y, z, scale, turn. */
 export const TREE_STRIDE = 6
@@ -1209,7 +1210,7 @@ export class Tiler {
             else if (a < 0.25) put(TREE.flower, x, z, s)
             break
           case COVER.urban:
-            if (a < 0.07) put(a < 0.05 ? TREE.neem : TREE.banyan, x, z, s * 0.8)
+            if (a < 0.07) put(a < 0.04 ? TREE.neem : TREE.fig, x, z, s * 0.8)
             break
           case COVER.airfield:
             if (a < 0.05) put(TREE.dry, x, z, s)
@@ -1224,7 +1225,8 @@ export class Tiler {
       const cls = w.edgeClass[e]
       if (cls > ROAD.street || w.deck[e]) continue
       const q = random(e * 17 + 3)
-      const kind = q() < 0.62 ? TREE.neem : q() < 0.5 ? TREE.ashoka : TREE.banyan
+      const kind =
+        q() < 0.5 ? TREE.neem : q() < 0.4 ? TREE.ashoka : q() < 0.7 ? TREE.fig : TREE.banyan
       const step = cls <= ROAD.tertiary ? 17 : 26
       for (let s = 8 + q() * 9; s < w.edgeLen[e] - 6; s += step) {
         const roll = q()

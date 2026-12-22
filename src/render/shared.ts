@@ -5,27 +5,49 @@ export const shared = {
   uTime: { value: 0 },
   /** 0 in daylight, 1 at night. */
   uNight: { value: 0 },
-  uSkyTop: { value: new THREE.Color() },
-  uSkyLow: { value: new THREE.Color() },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  /** Sun or moon colour times its strength. */
   uSunColor: { value: new THREE.Color() },
+  /** Two photographed skies and how far between them the light is. */
+  uSkyA: { value: null as THREE.Texture | null },
+  uSkyB: { value: null as THREE.Texture | null },
+  uSkyMix: { value: 0 },
+  uSkyGain: { value: new THREE.Vector2(1, 1) },
+  /** Compass direction of the sun, which the sky photos are turned to match. */
+  uSkyTurn: { value: 0 },
+  /** Haze colour away from and towards the sun. */
+  uHaze: { value: new THREE.Color() },
+  uHazeSun: { value: new THREE.Color() },
   /** Top-down map of street-lamp pools around the player. */
   uLamps: { value: null as THREE.Texture | null },
   /** x and z of the lamp map's corner, then 1 / its size. */
   uLampRect: { value: new THREE.Vector3(0, 0, 1) }
 }
 
-// Distance haze: blue light scatters first, so far hills turn blue-grey before they fade.
-THREE.ShaderChunk.fog_fragment = /* glsl */ `
-#ifdef USE_FOG
-  vec3 fogKeep = exp(-vFogDepth * fogDensity * vec3(0.82, 1.0, 1.22));
-  gl_FragColor.rgb = gl_FragColor.rgb * fogKeep + fogColor * (1.0 - fogKeep);
-#endif
-`
+/** GLSL that reads the sky photo in any direction. Include after declaring the shared uniforms. */
+export const SKY_GLSL = /* glsl */ `
+uniform sampler2D uSkyA; uniform sampler2D uSkyB; uniform float uSkyMix; uniform vec2 uSkyGain; uniform float uSkyTurn;
+vec3 skyPhoto(vec3 d) {
+  float u = fract((atan(d.z, d.x) - uSkyTurn) / 6.2831853 + 0.5);
+  float v = 1.0 - clamp(0.5 - asin(clamp(d.y, 0.0, 1.0)) / 3.14159265, 0.0, 0.5) * (1024.0 / 528.0);
+  // Explicit gradients stop a seam where the angle wraps.
+  vec2 q = vec2(u, v), gx = dFdx(d.xz) * 0.16, gy = dFdy(d.xz) * 0.16;
+  vec3 a = textureGrad(uSkyA, q, gx, gy).rgb, b = textureGrad(uSkyB, q, gx, gy).rgb;
+  return mix(a * a * uSkyGain.x, b * b * uSkyGain.y, uSkyMix) * 4.0;
+}`
+
+/** GLSL haze: blue light scatters first, and the air glows towards the sun. */
+export const HAZE_GLSL = /* glsl */ `
+uniform vec3 uHaze; uniform vec3 uHazeSun;
+vec3 haze(vec3 c, vec3 toPoint, float dist, float density) {
+  float s = max(dot(normalize(toPoint.xz + 1e-5), normalize(uSunDir.xz + 1e-5)), 0.0);
+  vec3 keep = exp(-dist * density * vec3(0.82, 1.0, 1.25));
+  return c * keep + mix(uHaze, uHazeSun, s * s * s) * (1.0 - keep);
+}`
 
 type Shader = THREE.WebGLProgramParametersWithUniforms
 
-/** Adds lamp-light and any extra code to a built-in three.js material. */
+/** Adds haze, lamp light, and any extra code to a built-in three.js material. */
 export function patch(
   m: THREE.Material,
   key: string,
@@ -38,7 +60,7 @@ export function patch(
     normal?: string
     emissive?: string
     lamps?: boolean
-  }
+  } = {}
 ) {
   m.onBeforeCompile = (s: Shader) => {
     Object.assign(s.uniforms, shared, extra.uniforms)
@@ -63,9 +85,10 @@ export function patch(
         `#include <common>
         varying vec3 vWorld;
         uniform float uNight; uniform float uTime;
-        uniform vec3 uSkyTop; uniform vec3 uSkyLow; uniform vec3 uSunDir; uniform vec3 uSunColor;
+        uniform vec3 uSunDir; uniform vec3 uSunColor;
         uniform sampler2D uLamps; uniform vec3 uLampRect;
-        `
+        ${SKY_GLSL}
+        ${HAZE_GLSL}`
       )
       .replace('void main() {', `${extra.fragmentHead ?? ''}\nvoid main() {`)
       .replace('#include <map_fragment>', extra.map ?? '#include <map_fragment>')
@@ -81,10 +104,16 @@ export function patch(
           vec2 luv = (vWorld.xz - uLampRect.xy) * uLampRect.z;
           if (all(greaterThan(luv, vec2(0.0))) && all(lessThan(luv, vec2(1.0)))) {
             vec3 pool = texture2D(uLamps, luv).rgb;
-            totalEmissiveRadiance += diffuseColor.rgb * pool * pool * 2.4 * uNight;
+            totalEmissiveRadiance += diffuseColor.rgb * pool * pool * 1.1 * uNight;
           }
         }`
         }`
+      )
+      .replace(
+        '#include <fog_fragment>',
+        `#ifdef USE_FOG
+          gl_FragColor.rgb = haze(gl_FragColor.rgb, vWorld - cameraPosition, vFogDepth, fogDensity);
+        #endif`
       )
   }
   m.customProgramCacheKey = () => key

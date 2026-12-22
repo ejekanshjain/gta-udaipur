@@ -64,16 +64,14 @@ export const PRESETS: Record<Quality, Preset> = {
     mid: 1300,
     far: 16000,
     trees: 1700,
-    samples: 4
+    samples: 0
   }
 }
 
 /** The rendered world: renderer, city, sky, water, and trees. Game code moves the camera and adds actors. */
 export class View {
-  readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 40000)
   readonly output: Output
-  readonly sky: Sky
   /** Objects to leave out of lake reflections. */
   readonly noMirror: THREE.Object3D[] = []
   readonly focus = new THREE.Vector3()
@@ -91,11 +89,12 @@ export class View {
     readonly streamer: Streamer,
     readonly water: Water,
     readonly trees: Vegetation,
+    readonly scene: THREE.Scene,
+    readonly sky: Sky,
     quality: Quality
   ) {
     this.preset = PRESETS[quality]
     this.output = new Output(renderer, this.preset.samples)
-    this.sky = new Sky(this.scene)
     this.scene.add(streamer.group, water.group, trees.group)
     this.noMirror.push(...trees.group.children.slice(0, -1))
     this.lampCanvas.width = this.lampCanvas.height = 512
@@ -146,14 +145,26 @@ export class View {
     step('Raising palaces', 0.5)
     await streamer.loadLandmarks()
     step('Planting neem and palms', 0.6)
-    const trees = new Vegetation(renderer)
-    return new View(renderer, world, new Ground(world), streamer, water, trees, quality)
+    const trees = await Vegetation.load(renderer)
+    const scene = new THREE.Scene()
+    return new View(
+      renderer,
+      world,
+      new Ground(world),
+      streamer,
+      water,
+      trees,
+      scene,
+      await Sky.load(scene, renderer),
+      quality
+    )
   }
 
   setQuality(q: Quality) {
     const p = PRESETS[q]
     this.preset = p
     this.output.bloom = p.bloom
+    this.output.occlusion = q !== 'low'
     this.output.scale = p.scale
     this.water.mirror = p.mirror
     this.streamer.options = { near: p.near, mid: p.mid, far: p.far }
@@ -228,7 +239,8 @@ export class View {
     }
     cam.updateMatrixWorld()
     if (this.frame++ % 2 === 0) this.water.reflect(this.renderer, this.scene, cam, this.noMirror)
-    this.output.exposure = 0.86 + shared.uNight.value * 0.6
+    this.output.exposure = this.sky.exposure
+    this.sky.refreshReflections()
     this.output.render(this.scene, cam)
   }
 }
