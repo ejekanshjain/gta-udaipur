@@ -1,0 +1,1008 @@
+import { type Point, ROAD } from '../data'
+import { L } from '../layers'
+import { hex, type Rgb, shade } from '../mesh'
+import { type Tiler, TREE } from '../tile'
+import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
+import { cloister, Plan } from './lake'
+import { arch } from './palace'
+
+const { buff, cream, pale, white } = TONE
+const stone = hex('#c9bda2')
+const slate = hex('#a39a88')
+const paving = hex('#e6d9c0')
+const maroon: Win = { w: 1.15, h: 1.9, sill: 0.8, gap: 3.3, fill: 'shutter', hood: true }
+
+/** Gangaur Ghat and Bagore ki Haveli: the lakefront wall of gate, bastion, haveli, and turrets above stepped stone. */
+export function gangaur(k: Kit, t: Tiler) {
+  const f = new Line(-138, -335, -150, -428)
+  const level = t.w.waterLevel(-160, -370)
+  // The ghat narrows from a wide platform at the gate to a ledge by the southern haveli.
+  const pave: Point[] = [
+    f.flat(97, -7),
+    f.flat(20, -1),
+    f.flat(20, 2.4),
+    f.flat(36, 6),
+    f.flat(62, 12),
+    f.flat(80, 17),
+    f.flat(97, 17)
+  ]
+  const y =
+    Math.max(
+      k.high([f.flat(97, 0), f.flat(40, 0), f.flat(97, 16)].map((p): Point => p)),
+      level + 1.5
+    ) + 0.1
+  k.ghat(pave.reverse(), y, level - 1.6, L.PAVER, paving)
+  gate(k, f, y)
+  bastion(k, f, y)
+  bagore(k, f, y)
+  // Grey turret with a ribbed dome.
+  const grey = hex('#b9b3a4')
+  const [tx, tz] = f.flat(21, 0.6)
+  k.tower(
+    tx,
+    tz,
+    3,
+    level - 4,
+    [
+      { h: 6.6 + y - level - 1.5, layer: L.ASHLAR, tone: buff, band: true },
+      { h: 3.8, win: { ...maroon, w: 0.7, h: 1, kind: 'rect' }, band: true, tone: grey, eave: 0.6 },
+      { h: 4.2, win: { ...maroon, w: 0.9, fill: 'jali' }, band: true, tone: grey, eave: 0.9 }
+    ],
+    { dome: hex('#cdbf9b'), trim: grey }
+  )
+  // The southern haveli drops straight into the lake.
+  const low: Storey[] = [
+    { h: y + 1.2 - (level - 4), layer: L.PLASTER_WORN, band: true },
+    { h: 3.6, win: { ...maroon, gap: 3.6 }, band: true },
+    { h: 3.6, win: { ...maroon, gap: 3.6 }, band: true, eave: 0.7 }
+  ]
+  const south: Point[] = [f.flat(0), f.flat(19), f.flat(19, -13), f.flat(0, -13)]
+  k.mass(south, level - 4, low, { crown: 'rail', tone: hex('#e3c88f') })
+  const top = y + 1.2 + 7.2
+  k.jharokha(f, 9.5, y + 4.9, 4.2, 2.6, 1.7, cream, { bays: 3, roof: 'bangla' })
+  k.chhatri(...at3(f, 9.5, -1.6, top), 2.3, 2.6, cream, {
+    roof: 'bangla',
+    hz: 1.5,
+    turn: Math.atan2(f.dz, f.dx)
+  })
+  for (const s of [2.5, 16.5]) k.chhatri(...at3(f, s, -1.6, top), 1.3, 2.2, cream)
+  // White kiosk standing in the water.
+  const [wx, wz] = f.flat(1, 6)
+  k.slab(ring(wx, wz, 1.5, 12), level - 5, level + 1.6, L.MARBLE, white, L.WHITE)
+  k.chhatri(wx, level + 1.6, wz, 0.95, 2, white, { sides: 6, dome: white })
+  // Shrines and the big trees north of the gate.
+  const [sx, sz] = f.flat(94, 6)
+  shrine(k, sx, sz, y, 1.7, 5.4, white, -Math.PI / 2)
+  k.tree(TREE.banyan, ...f.flat(92, 12), 0.9, y)
+}
+
+const at3 = (f: Line, s: number, o: number, y: number): [number, number, number] => {
+  const [x, z] = f.flat(s, o)
+  return [x, y, z]
+}
+
+/** Tripolia of Gangaur Ghat: three tall cusped arches below two storeys of balconies. */
+function gate(k: Kit, f: Line, y: number) {
+  const g = f.part(67, 85)
+  const h = 8.2
+  arch(
+    k,
+    g,
+    y,
+    7,
+    [
+      [3.6, 3.9, 6.4],
+      [9, 5, 6.8],
+      [14.4, 3.9, 6.4]
+    ],
+    h,
+    stone,
+    false,
+    L.ASHLAR
+  )
+  const up: Storey[] = [
+    { h: 4.2, win: { ...maroon, gap: 3 }, band: true },
+    { h: 3.2, win: { ...maroon, w: 0.9, h: 1.4, gap: 4.4, fill: 'jali' }, band: true, eave: 0.7 }
+  ]
+  const deck: Point[] = [g.flat(0), g.flat(18), g.flat(18, -7), g.flat(0, -7)]
+  k.mass(deck, y + h - 0.02, up, { crown: 'rail', tone: hex('#e8d3a4') })
+  k.eave(g, 0, 18, y + h + 0.3, 1.5, cream, 1.5, 0, [0.6, 0.6])
+  k.jharokha(g, 9, y + h + 0.5, 4.4, 2.7, 1.2, cream, { bays: 3, roof: 'flat', back: 'shutter' })
+  for (const s of [3.4, 14.6])
+    k.jharokha(g, s, y + h + 0.5, 1.8, 2.7, 1, cream, { bays: 1, roof: 'flat', back: 'shutter' })
+  const roof = y + h + 7.4
+  const a = Math.atan2(g.dz, g.dx)
+  k.chhatri(...at3(g, 9, -1.4, roof - 2.6), 2.3, 4.6, cream, {
+    roof: 'bangla',
+    hz: 1.4,
+    turn: a,
+    solid: false
+  })
+  for (const s of [3.4, 14.6])
+    k.chhatri(...at3(g, s, -1.2, roof - 2.6), 1.05, 4.2, cream, { turn: a, solid: false })
+  // Half bastion on the north side.
+  const [x, z] = f.flat(88.5, -1.5)
+  k.tower(
+    x,
+    z,
+    4.4,
+    y - 3,
+    [
+      { h: 11, layer: L.ASHLAR, tone: stone, band: true },
+      { h: 4.6, win: { ...maroon, w: 1.3, h: 2.3, fill: 'glass' }, band: true, eave: 0.8 }
+    ],
+    { dome: null }
+  )
+  k.crown(new Line(x - 2.8, z - 2.8, x + 2.8, z - 2.8), 0, 5.6, y + 12.6, 'rail', cream)
+}
+
+/** The great octagonal bastion: grey ashlar below, plaster and tall windows above. */
+function bastion(k: Kit, f: Line, y: number) {
+  const [x, z] = f.flat(60.3, -2.2)
+  const p = ring(x, z, 7.4, 8, Math.PI / 8 - 0.13)
+  k.mass(
+    p,
+    y - 4,
+    [
+      { h: 12.4, layer: L.ASHLAR, tone: slate, band: true },
+      { h: 5, win: { ...maroon, w: 1.3, h: 2.6, gap: 4, fill: 'glass' }, band: true, eave: 0.8 }
+    ],
+    { crown: 'plain', tone: hex('#e8d6ab') }
+  )
+}
+
+/** The haveli around its court: a balconied lake front, an entrance passage, and arcades inside. */
+function bagore(k: Kit, f: Line, y: number) {
+  const tone = hex('#e8cd97')
+  const front = f.part(24.3, 53.5)
+  const n = front.len
+  const court =
+    Math.max(
+      k.high([front.flat(4, -6), front.flat(26, -6), front.flat(26, -15), front.flat(4, -15)]),
+      y
+    ) + 0.12
+  const body: Storey[] = [
+    { h: 5, layer: L.PLASTER_WORN },
+    {
+      h: 4.4,
+      win: { ...maroon, w: 1.7, h: 2.7, sill: 0.4, gap: 3, fill: 'dark', depth: 0.8 },
+      band: true,
+      eave: 0.9
+    },
+    { h: 4.2, win: { ...maroon, w: 1.3, gap: 2.5 }, band: true, eave: 0.8 }
+  ]
+  const quad = (a: number, b: number, c: number, d: number): Point[] => [
+    front.flat(a, b),
+    front.flat(c, b),
+    front.flat(c, d),
+    front.flat(a, d)
+  ]
+  const o = { crown: 'rail' as const, tone }
+  k.mass(quad(0, 0, n - 5, -5.5), y - 3, [{ ...body[0], h: 7.6 }, ...body.slice(1)], o)
+  arch(k, front.part(n - 5, n), y, 5.5, [[2.5, 3, 3.6]], 4.7, tone, false)
+  k.mass(quad(n - 5, 0, n, -5.5), y + 4.6, body.slice(1), o)
+  // Carved gallery along the first floor.
+  const g = front.part(3, n - 7)
+  k.bar(g, 0, g.len, y + 4.3, y + 4.6, 0, 1.4, L.WHITE, slate)
+  for (let s = 0.4; s < g.len; s += 1.7) k.bracket(g, s, y + 4.3, 1.1, 1, 0.1, slate)
+  k.arcade(g, 0.1, g.len - 0.1, y + 4.6, y + 7.6, 11, 1.4, 0.2, slate, {
+    r: 0.09,
+    rail: 0.95,
+    solid: false
+  })
+  k.eave(g, 0, g.len, y + 8, 2, cream, 0, 0, [0.5, 0.5])
+  k.block(g, 0, g.len, y + 4.3, y + 5.5, 0, 1.4)
+  // Red signboard over the roof line.
+  k.bar(front, 5, 14, y + 14.6, y + 16.4, -0.6, -0.4, L.PAINT, hex('#b8323a'))
+  // Court and the ranges around it.
+  k.slab(quad(0, -5.5, n, -16), y - 2, court, L.PAVER, paving, L.RUBBLE)
+  const inn: Storey[] = [
+    { h: court - y + 3 },
+    { h: 3.9, win: { ...maroon, w: 1.5, h: 2.7, sill: 0.1, fill: 'dark' }, band: true },
+    { h: 3.8, win: maroon, band: true, eave: 0.7 }
+  ]
+  k.mass(quad(0, -16, n, -20.5), y - 3, inn, o)
+  k.mass(quad(0, -5.5, 4, -16), y - 3, inn, { ...o, blank: [0, 2] })
+  k.mass(quad(n - 3, -5.5, n, -16), y - 3, inn, { ...o, blank: [0, 2] })
+  const c0 = front.flat(4, -5.5)
+  const c1 = front.flat(n - 3, -5.5)
+  const c2 = front.flat(n - 3, -16)
+  const c3 = front.flat(4, -16)
+  cloister(k, new Line(...c3, ...c2), court, 3.3, 2, 7, cream)
+  cloister(k, new Line(...c1, ...c0), court, 3.3, 1.8, 7, cream)
+  // A short stair joins the entrance passage to the court.
+  if (court - y > 0.15)
+    k.stairs(
+      front.part(n - 5, n, -5.5),
+      1.1,
+      3.9,
+      (court - y) * 1.9,
+      y,
+      0,
+      court,
+      paving,
+      L.PAVER,
+      0.5
+    )
+  k.tree(TREE.neem, ...front.flat(15, -10.7), 0.55, court)
+}
+
+/** Lal Ghat, Hanuman Ghat, Ambrai Ghat, and the smaller steps along the old lakefront. */
+export function ghats(k: Kit, t: Tiler) {
+  const { w } = t
+  const step = (p: Point[], tone = paving) => {
+    const level = w.waterLevel(...p[0])
+    const y = Math.max(k.high(p), level + 1) + 0.08
+    k.ghat(p, y, level - 1.6, L.PAVER, tone)
+    return { y, level }
+  }
+  const lal = step(rect(-127.5, -278, -121.8, -257))
+  for (const z of [-275, -266, -258]) {
+    k.slab(ring(-131.4, z, 1.25, 12), lal.level - 4, lal.level + 1.7, L.MARBLE, white, L.WHITE)
+    k.chhatri(-131.4, lal.level + 1.7, z, 0.85, 1.9, white, { sides: 6, dome: hex('#b9c6cc') })
+  }
+  k.tree(TREE.banyan, -124, -262, 0.8, lal.y)
+  const han = step(rect(-331, -506, -321, -479))
+  shrine(k, -326.5, -484, han.y, 2, 6.5, white, Math.PI / 2)
+  k.chhatri(-322.5, han.y, -503, 1.3, 2.3, cream)
+  k.tree(TREE.banyan, -327, -498, 1.1, han.y)
+  const kes = step(rect(-177, -497, -171.6, -471))
+  k.chhatri(-175.6, kes.y, -495, 1.2, 2.2, cream)
+  k.chhatri(-175.6, kes.y, -473, 1.2, 2.2, cream)
+  // Ambrai Ghat: a broad paved point that faces City Palace.
+  const amb = rect(-411, -191, -366, -145)
+  const level = w.waterLevel(-390, -130)
+  const y = level + 2.75
+  k.ghat(amb, y, level - 1.6, L.PAVER, paving, 0.36)
+  for (const [x, z] of [
+    [-408.5, -188],
+    [-368.5, -188],
+    [-368.5, -148],
+    [-408.5, -148]
+  ])
+    k.chhatri(x, y, z, 1.7, 2.6, cream, { dome: pale })
+  shrine(k, -384, -157, y, 2.6, 8.5, hex('#f2e6cc'), 0)
+  for (const [x, z] of [
+    [-378, -172],
+    [-398, -170],
+    [-396, -183]
+  ]) {
+    k.slab(ring(x, z, 2.2, 10), y, y + 0.6, L.MARBLE, pale)
+    k.tree(TREE.banyan, x, z, 1.15, y + 0.5)
+  }
+  for (const [x, z] of [
+    [-404, -176],
+    [-404, -160],
+    [-374, -180],
+    [-374, -160],
+    [-389, -148]
+  ])
+    k.lamp(x, z, 3.4, y)
+}
+
+/** A small stone shrine: cella, porch, and curved spire. heading points from its door outward. */
+export function shrine(
+  k: Kit,
+  x: number,
+  z: number,
+  y: number,
+  half: number,
+  h: number,
+  tone: Rgb,
+  heading: number,
+  flag = true
+) {
+  const a = -heading
+  const p = turned(x, z, half, half, a)
+  k.slab(grow(p, half * 0.45), y, y + 0.5, L.MARBLE, shade(tone, 0.95))
+  k.loft(
+    p,
+    x,
+    z,
+    y + 0.5,
+    [
+      [1.12, 0],
+      [1.12, 0.25],
+      [1, 0.4],
+      [1, half * 1.5],
+      [1.14, half * 1.56],
+      [1.14, half * 1.68],
+      [1, half * 1.75]
+    ],
+    L.WHITE,
+    tone
+  )
+  k.s.prism(p, y, y + h * 0.7)
+  spire(k, x, z, y + 0.5 + half * 1.7, half * 0.96, h - half * 1.7, tone, a, 9, flag)
+  // Doorway with a tiny porch.
+  const dx = Math.sin(heading)
+  const dz = Math.cos(heading)
+  const f = new Line(
+    x + dx * half + dz * half,
+    z + dz * half - dx * half,
+    x + dx * half - dz * half,
+    z + dz * half + dx * half
+  )
+  k.wall(
+    f,
+    half * 0.35,
+    half * 1.65,
+    y + 0.5,
+    y + 0.5 + half * 1.4,
+    [
+      {
+        s: half,
+        w: half * 0.72,
+        y: y + 0.55,
+        top: y + 0.4 + half * 1.25,
+        kind: 'cusp',
+        fill: 'dark',
+        depth: half * 0.12
+      }
+    ],
+    L.WHITE,
+    tone,
+    tone,
+    half * 0.13
+  )
+  k.eave(f, half * 0.2, half * 1.8, y + 0.6 + half * 1.45, half * 0.5, tone, 0, half * 0.1)
+}
+
+/** Plan of a stepped, many-cornered shikhara with half-width r. */
+function ratha(x: number, z: number, r: number, a: number, plain = false): Point[] {
+  const q: Point[] = []
+  const side: [number, number][] = plain
+    ? [
+        [-0.82, 0.82],
+        [-0.4, 0.98],
+        [0.4, 0.98]
+      ]
+    : [
+        [-0.8, 0.8],
+        [-0.56, 0.8],
+        [-0.56, 0.9],
+        [-0.28, 0.9],
+        [-0.28, 1],
+        [0.28, 1],
+        [0.28, 0.9],
+        [0.56, 0.9],
+        [0.56, 0.8]
+      ]
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  // North side first, so the ring matches the winding of rect().
+  for (let e = 0; e < 4; e++)
+    for (const [u, v] of side) {
+      const [px, pz] = e === 0 ? [u, -v] : e === 1 ? [v, u] : e === 2 ? [-u, v] : [-v, -u]
+      q.push([x + (px * c - pz * s) * r, z + (px * s + pz * c) * r])
+    }
+  return q
+}
+
+/** The curved, banded tower of a Nagara temple with its ribbed disc, pot, and pennant. */
+export function spire(
+  k: Kit,
+  x: number,
+  z: number,
+  y: number,
+  r: number,
+  h: number,
+  tone: Rgb,
+  a: number,
+  courses: number,
+  flag = false,
+  crown = true
+) {
+  const body = h * (crown ? 0.8 : 0.9)
+  const n = k.fine ? courses : Math.max(3, Math.round(courses / 4))
+  const curve = (t: number) => 1 - 0.72 * t ** 1.55
+  const rings: [number, number][] = []
+  for (let i = 0; i < n; i++) {
+    const s = curve(i / n)
+    rings.push([s, (body * i) / n], [curve((i + 0.72) / n) * 1.0, (body * (i + 0.72)) / n])
+    if (k.fine) rings.push([curve((i + 0.72) / n) * 0.93, (body * (i + 0.8)) / n])
+  }
+  rings.push([curve(1), body])
+  k.loft(ratha(x, z, r, a, r < 3), x, z, y, rings, L.WHITE, tone)
+  const c = r * curve(1)
+  k.m.lathe(
+    x,
+    y + body,
+    z,
+    [
+      [c * 0.7, 0],
+      [c * 0.7, c * 0.3],
+      [c * 1.25, c * 0.5],
+      [c * 1.25, c * 0.8],
+      [c * 0.6, c * 1.05]
+    ],
+    k.fine ? 16 : 8,
+    L.WHITE,
+    tone,
+    k.fine ? 0.12 : 0
+  )
+  k.finial(x, y + body + c * 1.05, z, c * 0.42, crown ? TONE.brass : tone)
+  if (flag) k.flag(x + c * 0.4, y + body, z, h * 0.32, hex('#e0651f'))
+}
+
+/** Jagdish Temple on its high plinth: 32 steps guarded by elephants, a pillared hall, and a tall carved spire. */
+export function jagdish(k: Kit) {
+  const tone = hex('#d9ccb0')
+  const pale2 = hex('#e6dcc6')
+  const ground = k.g(47, -359)
+  const y = ground + 6.1
+  const cz = -357.5
+  const yard = rect(0, -371, 41, -345.5)
+  const foot = k.low(yard) - 1
+  k.m.prism(yard, foot, y, L.RUBBLE, hex('#d8ccb4'), 1 / 3)
+  k.m.cap(yard, y, L.PAVER, hex('#e9dfcb'), 1 / 3)
+  k.s.prism(yard, foot, y)
+  for (const h of [y - 0.35, y - 3.2]) k.m.prism(grow(yard, 0.14), h, h + 0.3, L.WHITE, tone)
+  for (let i = 0; i < 4; i++) {
+    const f = new Line(...yard[i], ...yard[(i + 1) % 4])
+    if (i === 1) {
+      k.crown(f, 0, 9, y, 'plain', pale2)
+      k.crown(f, 15, f.len, y, 'plain', pale2)
+    } else k.crown(f, 0, f.len, y, 'plain', pale2)
+  }
+  // Steps up from the chowk.
+  const east = new Line(41, -371, 41, -345.5)
+  k.stairs(east, 9.2, 14.8, 9.6, ground, 0, y, tone, L.MARBLE)
+  for (const s of [8.5, 15.5]) {
+    k.bar(east, s - 0.7, s + 0.7, ground - 1, ground + 3, 0, 8, L.ASHLAR, tone, false)
+    k.bar(east, s - 0.7, s + 0.7, ground + 3, y - 0.2, 0, 3.6, L.ASHLAR, tone, false)
+    k.block(east, s - 0.7, s + 0.7, ground - 1, ground + 3, 0, 8)
+    k.block(east, s - 0.7, s + 0.7, ground + 3, y - 0.2, 0, 3.6)
+    const [ex, ez] = east.flat(s, 1.8)
+    k.elephant(ex, y - 0.2, ez, Math.PI / 2, 1.7, hex('#c3b89f'))
+    const [bx, bz] = east.flat(s, 6)
+    k.elephant(bx, ground + 3, bz, Math.PI / 2, 1.25, hex('#c3b89f'))
+  }
+  // White painted entrance gate.
+  const g = east.part(8.2, 15.8, -0.6)
+  k.wall(
+    g,
+    0,
+    7.6,
+    y,
+    y + 4.2,
+    [{ s: 3.8, w: 2.6, y, top: y + 3.1, kind: 'cusp', fill: 'open', depth: 0.5 }],
+    L.WHITE,
+    white
+  )
+  k.wall(
+    g.flip(),
+    0,
+    7.6,
+    y,
+    y + 4.2,
+    [{ s: 3.8, w: 2.6, y, top: y + 3.1, kind: 'cusp', fill: 'open', depth: 0.5 }],
+    L.WHITE,
+    white,
+    white,
+    1
+  )
+  for (const s of [0, 7.6]) k.bar(g, s - 0.02, s + 0.02, y, y + 4.2, -1, 0, L.WHITE, white, false)
+  k.bar(g, -0.2, 7.8, y + 4.2, y + 4.5, -1.2, 0.2, L.WHITE, hex('#b9433a'))
+  k.bangla(...at3(g, 3.8, -0.5, y + 4.5), 1.7, 0.6, 1.3, Math.PI / 2, white)
+  k.block(g, 0, 2.5, y, y + 4.2, -1, 0)
+  k.block(g, 5.1, 7.6, y, y + 4.2, -1, 0)
+  // The temple on its own moulded platform, with the spire at the west end.
+  const deck: Point[] = [
+    [5.5, -364.5],
+    [33.5, -364.5],
+    [33.5, -350.5],
+    [5.5, -350.5]
+  ]
+  const mx = 19.5
+  k.loft(
+    deck,
+    mx,
+    cz,
+    y,
+    [
+      [1.04, 0],
+      [1.04, 0.35],
+      [1, 0.5],
+      [1, 0.95],
+      [1.03, 1.05],
+      [1.03, 1.3],
+      [1, 1.4],
+      [1, 1.8]
+    ],
+    L.ASHLAR,
+    tone
+  )
+  k.s.prism(deck, y, y + 1.8)
+  const b = y + 1.8
+  k.stairs(new Line(33.5, -360, 33.5, -355), 0.6, 4.4, 3.2, y, 0, b, tone, L.MARBLE)
+  // Sanctum walls carry bands of figures below the spire.
+  const sx = 13
+  const core = ratha(sx, cz, 6.4, 0)
+  k.loft(
+    core,
+    sx,
+    cz,
+    b,
+    [
+      [1.08, 0],
+      [1.08, 0.3],
+      [1.02, 0.5],
+      [1.06, 0.8],
+      [1, 1],
+      [1, 3],
+      [1.05, 3.15],
+      [1.05, 3.4],
+      [1, 3.5],
+      [1, 5.3],
+      [1.1, 5.5],
+      [1.1, 5.75],
+      [1, 6]
+    ],
+    L.WHITE,
+    tone
+  )
+  k.s.prism(core, b, b + 14)
+  if (k.fine) {
+    for (let e = 0; e < core.length; e++) {
+      const f = new Line(...core[e], ...core[(e + 1) % core.length])
+      if (f.len < 1.2) continue
+      const n = Math.max(1, Math.round(f.len / 1.1))
+      for (let i = 0; i < n; i++)
+        for (const [h, s] of [
+          [1.1, 1.75],
+          [3.6, 1.6]
+        ])
+          figure(k, ...at3(f, (f.len * (i + 0.5)) / n, 0.12, b + h), s, pale2)
+    }
+  }
+  const s0 = b + 6
+  spire(k, sx, cz, s0, 6, 17, tone, 0, 24, true)
+  // Half spires that cling to the main tower.
+  for (let e = 0; e < 4; e++) {
+    const a = (e * Math.PI) / 2
+    for (const [d, r, h] of [
+      [4.1, 2.6, 9.6],
+      [5.3, 1.7, 5.4]
+    ])
+      spire(k, sx + Math.cos(a) * d, cz + Math.sin(a) * d, s0, r, h, pale2, 0, 11, false, false)
+    for (const o of [-1, 1])
+      spire(
+        k,
+        sx + Math.cos(a) * 4 - Math.sin(a) * 3.3 * o,
+        cz + Math.sin(a) * 4 + Math.cos(a) * 3.3 * o,
+        s0,
+        1.2,
+        3.8,
+        pale2,
+        0,
+        7,
+        false,
+        false
+      )
+  }
+  // Two open storeys of pillars under a stepped, bell-studded roof.
+  const hall = rect(20, -363, 32.5, -352)
+  for (const [i, h] of [
+    [0, 3.7],
+    [1, 2.8]
+  ]) {
+    const base = b + i * 4
+    for (let e = 0; e < 4; e++) {
+      if (e === 3) continue
+      const f = new Line(...hall[e], ...hall[(e + 1) % 4])
+      k.arcade(f, 0.2, f.len - 0.2, base, base + h, e === 1 ? 3 : 4, 0, 0.5, tone, {
+        r: 0.24,
+        kind: 'round',
+        layer: L.ASHLAR,
+        rail: i || e !== 1 ? 0.8 : 0
+      })
+      k.eave(f, 0, f.len, base + h + 0.35, 1.3, pale2, 1.6, 0, [1.2, 1.2])
+      if (e === 1 && !i)
+        for (const s of [2.2, f.len - 2.2]) k.block(f, s - 2, s + 2, base, base + 0.8, -0.3, 0)
+    }
+    k.m.prism(hall, base + h, base + h + 0.3, L.WHITE, tone)
+    k.m.cap(hall, base + h + 0.3, L.MARBLE, tone)
+    k.ceiling(hall, base + h, tone)
+    k.s.prism(hall, base + h, base + h + 0.3)
+  }
+  for (const x of [23.5, 29])
+    for (const z of [-360, -355]) k.pillar(x, b, z, 0.32, 3.7, tone, true, L.ASHLAR)
+  const roof = b + 7.1
+  const tiers = k.fine ? 8 : 3
+  const mid: Point = [26.2, cz]
+  const rings: [number, number][] = []
+  for (let i = 0; i < tiers; i++)
+    rings.push(
+      [1.06 - (i / tiers) * 0.95, (i / tiers) * 5],
+      [1.02 - (i / tiers) * 0.95, ((i + 0.6) / tiers) * 5]
+    )
+  k.loft(hall, ...mid, roof, rings, L.WHITE, tone)
+  if (k.fine)
+    for (let i = 0; i < 5; i++) {
+      const p = grow(hall, 0).map(
+        ([x, z]): Point => [
+          mid[0] + (x - mid[0]) * (1 - i * 0.18),
+          mid[1] + (z - mid[1]) * (1 - i * 0.18)
+        ]
+      )
+      for (let e = 0; e < 4; e++) {
+        const f = new Line(...p[e], ...p[(e + 1) % 4])
+        const n = Math.max(1, 5 - i)
+        for (let q = 0; q < n; q++) {
+          const [x, z] = f.flat((f.len * (q + 0.5)) / n, -0.35)
+          k.m.lathe(
+            x,
+            roof + i * 0.95 + 0.3,
+            z,
+            [
+              [0.5, 0],
+              [0.52, 0.25],
+              [0.3, 0.55],
+              [0.12, 0.65],
+              [0.001, 0.95]
+            ],
+            6,
+            L.WHITE,
+            pale2
+          )
+        }
+      }
+    }
+  k.finial(...mid3(mid, roof + 5), 0.5, tone)
+  // Porch and the brass Garuda under its canopy.
+  k.chhatri(37, y, cz, 1.35, 2.5, tone, { roof: 'dome' })
+  figure(k, 37, y + 0.3, cz, 1.7, TONE.brass, 2)
+  for (const [x, z, h] of [
+    [4, -368, Math.PI / 2],
+    [36.5, -368, Math.PI / 2],
+    [4, -349, Math.PI / 2],
+    [36.5, -349, Math.PI / 2]
+  ])
+    shrine(k, x, z, y, 1.55, 7.2, tone, h)
+}
+
+const mid3 = (p: Point, y: number): [number, number, number] => [p[0], y, p[1]]
+
+/** A carved standing figure about h metres tall, for friezes. */
+export function figure(k: Kit, x: number, y: number, z: number, h: number, tone: Rgb, wide = 1) {
+  k.m.lathe(
+    x,
+    y,
+    z,
+    [
+      [h * 0.13 * wide, 0],
+      [h * 0.09 * wide, h * 0.3],
+      [h * 0.13 * wide, h * 0.48],
+      [h * 0.15 * wide, h * 0.72],
+      [h * 0.05, h * 0.8],
+      [h * 0.09, h * 0.9],
+      [0.001, h]
+    ],
+    5,
+    L.WHITE,
+    tone
+  )
+}
+
+/** A round bastion with a sloping foot, a moulded lip, and battlements. */
+function drum(
+  k: Kit,
+  x: number,
+  z: number,
+  y: number,
+  r: number,
+  h: number,
+  tone: Rgb,
+  dome: boolean,
+  layer: number = L.PLASTER
+) {
+  const n = 12
+  k.m.lathe(
+    x,
+    y - 2.5,
+    z,
+    [
+      [r * 1.16, 0],
+      [r * 1.1, 3.4],
+      [r, 5],
+      [r, h + 2.5]
+    ],
+    k.fine ? 18 : 10,
+    layer,
+    tone
+  )
+  k.m.lathe(
+    x,
+    y + h - 1.9,
+    z,
+    [
+      [r, 0],
+      [r + 0.2, 0.08],
+      [r + 0.2, 0.3],
+      [r, 0.38]
+    ],
+    k.fine ? 18 : 10,
+    L.WHITE,
+    cream
+  )
+  k.m.cap(ring(x, z, r, 18), y + h, L.CONCRETE, TONE.grey)
+  k.s.prism(ring(x, z, r * 1.06, n), y - 2.5, y + h)
+  const p = ring(x, z, r + 0.05, n)
+  for (let i = 0; i < n; i++) {
+    const f = new Line(...p[i], ...p[(i + 1) % n])
+    k.crown(f, 0, f.len, y + h, 'merlon', cream)
+  }
+  if (dome) k.chhatri(x, y + h, z, r * 0.52, 2.6, cream, { sides: 8, dome: pale })
+}
+
+/** A walled-city gate: a clear arched passage between bastions, with rooms and battlements above. f is its outer face. */
+function pol(
+  k: Kit,
+  f: Line,
+  y: number,
+  deep: number,
+  o: {
+    w?: number
+    h?: number
+    tall?: number
+    r?: number
+    tone?: Rgb
+    sides?: boolean
+    both?: boolean
+    dome?: boolean
+    layer?: number
+  }
+) {
+  const w = o.w ?? 5.4
+  const h = o.h ?? 6.2
+  const tall = o.tall ?? 11.5
+  const r = o.r ?? 3.8
+  const tone = o.tone ?? buff
+  const mid = f.len / 2
+  const passages: [number, number, number][] = [[mid, w, h]]
+  if (o.sides) passages.push([mid - w / 2 - 4.2, 3, 4], [mid + w / 2 + 4.2, 3, 4])
+  arch(k, f, y, deep, passages, tall, tone, true, o.layer)
+  // Heavy timber doors stand folded back inside the passage.
+  for (const e of [-1, 1]) {
+    const s = mid + e * (w / 2 - 0.1)
+    k.bar(f, s - 0.09, s + 0.09, y + 0.1, y + h * 0.72, -1.5 - w / 2, -1.5, L.WOOD, hex('#b5835a'))
+    for (let i = 0; i < 4 && k.fine; i++)
+      k.bar(
+        f,
+        s - e * 0.12 - 0.05,
+        s - e * 0.12 + 0.05,
+        y + 0.6 + i * 1.05,
+        y + 0.75 + i * 1.05,
+        -1.5 - w / 2,
+        -1.5,
+        L.PAINT,
+        TONE.iron
+      )
+  }
+  for (const s of [0, f.len]) {
+    drum(k, ...f.flat(s, -r * 0.3), y, r, tall - 1.5, tone, o.dome ?? true, o.layer)
+    if (o.both) drum(k, ...f.flat(s, -deep + r * 0.3), y, r, tall - 1.5, tone, false, o.layer)
+  }
+  k.chhatri(...at3(f, mid, -deep / 2, y + tall), 2.4, 2.8, cream, {
+    roof: 'bangla',
+    hz: 1.7,
+    turn: Math.atan2(f.dz, f.dx),
+    dome: pale
+  })
+}
+
+/** The surviving gates of the old city wall, each with a passage at least 5 m wide. */
+export function cityGates(k: Kit, t: Tiler, name: string) {
+  const { ground, w } = t
+  switch (name) {
+    case 'Hathi Pol': {
+      const y = ground.at(415, -1144)
+      pol(k, new Line(402, -1151, 428, -1151), y, 13, {
+        r: 4.4,
+        tall: 12.5,
+        both: true,
+        tone: hex('#e6c98d'),
+        sides: true
+      })
+      for (const x of [407.5, 422.5]) {
+        k.slab(turned(x, -1153.6, 1.2, 2.1, 0), y - 1, y + 0.7, L.ASHLAR, stone)
+        k.elephant(x, y + 0.7, -1153.6, Math.PI, 2.3, hex('#8f8c86'), {
+          howdah: hex('#c4453a'),
+          trunkUp: true
+        })
+      }
+      k.drape(turned(415, -1144, 24, 11, 0), L.PAVER, paving)
+      break
+    }
+    case 'Delhi Gate': {
+      const y = ground.at(1168, -995)
+      pol(k, new Line(1156, -1000, 1180.6, -1000), y, 11, {
+        r: 3.8,
+        sides: true,
+        tone: hex('#dfa27c')
+      })
+      k.drape(rect(1149, -1008, 1187, -984), L.PAVER, paving)
+      break
+    }
+    case 'Suraj Pol': {
+      const y = ground.at(1273, -341)
+      pol(k, new Line(1278, -352, 1278, -330), y, 10, { r: 3.6, tone: hex('#e4c288') })
+      k.drape(rect(1264, -358, 1292, -324), L.PAVER, paving)
+      break
+    }
+    case 'Udaipol': {
+      const y = ground.at(1600, 33)
+      pol(k, new Line(1603.8, 22, 1603.8, 43.4), y, 7.6, {
+        r: 3.2,
+        tall: 10.5,
+        tone: hex('#e3bf86')
+      })
+      k.drape(rect(1590, 18, 1610, 48), L.PAVER, paving)
+      break
+    }
+    case 'Kishan Pol': {
+      const p = new Plan(829.5, 1002, -0.21)
+      const y = ground.at(829.5, 1002)
+      pol(k, p.line(9, -10, 9, 10), y, 15, {
+        r: 4,
+        tall: 11.5,
+        both: true,
+        layer: L.PLASTER_WORN,
+        tone: hex('#d9bd86')
+      })
+      break
+    }
+    case 'Chand Pol': {
+      const near = w.nearestRoad(-166, -681, 12, e => w.deck[e] === 1 && w.edgeClass[e] < ROAD.foot)
+      const y = near ? ground.roadY(near.edge, near.x, near.z, near.s) : ground.at(-162, -681)
+      const x = near?.x ?? -166
+      const z = near?.z ?? -681
+      const dx = near?.dx ?? 1
+      const dz = near?.dz ?? 0
+      const s = Math.sign(dx) || 1
+      // The outer face looks west over the bridge.
+      const f = new Line(
+        x - dx * s * 4 - dz * s * 11,
+        z - dz * s * 4 + dx * s * 11,
+        x - dx * s * 4 + dz * s * 11,
+        z - dz * s * 4 - dx * s * 11
+      )
+      pol(k, f, y, 8, { w: 6.2, r: 3.6, tall: 11, tone: hex('#ead7ad') })
+      for (const [px, pz] of [f.flat(0, -4), f.flat(f.len, -4)])
+        k.m.prism(ring(px, pz, 4.2, 12), y - 7, y - 2.4, L.RUBBLE, stone)
+      break
+    }
+    case 'Daiji Bridge Pol': {
+      const near = w.nearestRoad(
+        -187,
+        -532,
+        12,
+        e => w.edgeClass[e] === ROAD.foot && w.edgeLen[e] > 40
+      )
+      const y = near ? ground.roadY(near.edge, near.x, near.z, near.s) : ground.at(-187, -532)
+      const x = near?.x ?? -187
+      const z = near?.z ?? -534
+      const dx = Math.abs(near?.dx ?? 1)
+      const dz = (near?.dz ?? 0) * Math.sign(near?.dx ?? 1)
+      const f = new Line(
+        x - dx * 2.5 - dz * 6,
+        z - dz * 2.5 + dx * 6,
+        x - dx * 2.5 + dz * 6,
+        z - dz * 2.5 - dx * 6
+      )
+      pol(k, f, y, 5, { w: 3.4, h: 4, tall: 7.4, r: 2.2, tone: hex('#ecdcb6') })
+      for (const [px, pz] of [f.flat(0, -2), f.flat(f.len, -2)])
+        k.m.prism(ring(px, pz, 2.6, 10), y - 6, y - 2.4, L.RUBBLE, stone)
+      k.m.prism(turned(x, z, 2.4, 5.6, Math.atan2(dz, dx)), y - 6, y - 0.4, L.RUBBLE, stone)
+      break
+    }
+  }
+}
+
+/** Ghanta Ghar: a dark stone base with balconies, a white belfry with four clock faces, and a bracketed roof. */
+export function clockTower(k: Kit, x: number, z: number, a: number) {
+  const y = k.g(x, z)
+  const p = new Plan(x, z, a)
+  const dark = hex('#a3937a')
+  const box = (h: number) => p.rect(-h, -h, h, h)
+  k.slab(box(4.1), y - 1, y + 0.5, L.ASHLAR, stone)
+  k.mass(
+    box(3.4),
+    y + 0.4,
+    [
+      {
+        h: 4.6,
+        win: { w: 2.2, h: 3.4, sill: 0.2, gap: 6, fill: 'dark', depth: 0.7 },
+        band: true,
+        eave: 1.3,
+        layer: L.ASHLAR,
+        tone: dark
+      },
+      {
+        h: 4,
+        win: { w: 2, h: 2.6, sill: 0.9, gap: 6, fill: 'dark', depth: 0.6 },
+        band: true,
+        eave: 1.2,
+        layer: L.ASHLAR,
+        tone: dark
+      }
+    ],
+    { crown: 'none', trim: hex('#b7a88c') }
+  )
+  const b = y + 9
+  for (const f of sides(box(3.4))) k.crown(f, 0, f.len, b, 'rail', hex('#d9ccb2'))
+  k.mass(
+    box(2.6),
+    b,
+    [
+      { h: 5.2, win: { w: 2.1, h: 3.8, sill: 0.5, gap: 5, fill: 'dark', depth: 0.7 }, band: true },
+      { h: 4.4, band: true },
+      { h: 0.9, eave: 1.5 }
+    ],
+    { tone: white, trim: pale, crown: 'none', layer: L.WHITE }
+  )
+  const c = b + 5.2
+  for (const f of sides(box(2.6))) {
+    // Clock faces with raised rims and hands at ten past ten.
+    dial(k, f, f.len / 2, c + 2.3, 1.15)
+    for (let s = 0.4; s < f.len; s += 1.05) k.bracket(f, s, b + 9.9, 1.1, 1.1, 0.09, pale)
+    k.jharokha(f, f.len / 2, b + 0.3, 2.6, 0.01, 0.7, pale, { roof: 'flat', bays: 1 })
+  }
+  k.loft(
+    box(2.7),
+    x,
+    z,
+    b + 10.5,
+    [
+      [1.15, 0],
+      [0.75, 0.9],
+      [0.45, 1.7],
+      [0.1, 2.4]
+    ],
+    L.WHITE,
+    pale
+  )
+  k.finial(x, b + 12.8, z, 0.4)
+}
+
+const sides = (p: readonly Point[]) => p.map((q, i) => new Line(...q, ...p[(i + 1) % p.length]))
+
+function dial(k: Kit, f: Line, s: number, y: number, r: number) {
+  const n = k.fine ? 20 : 8
+  const disc = (rr: number, o: number, tone: Rgb) => {
+    const m = f.at(s, y, o)
+    for (let i = 0; i < n; i += 2) {
+      const q = (j: number): [number, number, number] => {
+        const a = (j / n) * Math.PI * 2
+        return f.at(s + Math.cos(a) * rr, y + Math.sin(a) * rr, o)
+      }
+      k.face(m, q(i), q(i + 1), q(i + 2), [f.dz, 0, -f.dx], L.PAINT, tone)
+    }
+  }
+  disc(r * 1.14, 0.06, hex('#5a4634'))
+  disc(r, 0.09, hex('#fbf8ee'))
+  for (let i = 0; i < 12 && k.fine; i++) {
+    const a = (i / 12) * Math.PI * 2
+    k.panel(
+      f,
+      s + Math.cos(a) * r * 0.82 - 0.04,
+      s + Math.cos(a) * r * 0.82 + 0.04,
+      y + Math.sin(a) * r * 0.82 - 0.09,
+      y + Math.sin(a) * r * 0.82 + 0.09,
+      0.11,
+      L.PAINT,
+      TONE.black
+    )
+  }
+  for (const [a, l] of [
+    [2.62, 0.5],
+    [0.52, 0.72]
+  ])
+    k.m.bar(
+      f.at(s, y, 0.13),
+      f.at(s + Math.cos(a) * r * l, y + Math.sin(a) * r * l, 0.13),
+      0.035,
+      TONE.black
+    )
+}
