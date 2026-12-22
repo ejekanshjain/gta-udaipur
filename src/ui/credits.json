@@ -5,9 +5,14 @@
     "licence": "ODbL"
   },
   {
-    "name": "Microsoft Global ML Building Footprints",
-    "work": "Building outlines",
-    "licence": "ODbL"
+    "name": "Google Open Buildings",
+    "work": "Building outlines and heights",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "name": "EOX Sentinel-2 cloudless 2016, contains modified Copernicus Sentinel data 2016",
+    "work": "Ground colour",
+    "licence": "CC BY 4.0"
   },
   {
     "name": "AWS Terrain Tiles, SRTM",

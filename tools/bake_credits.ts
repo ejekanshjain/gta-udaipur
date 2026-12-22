@@ -13,7 +13,12 @@ const plain = (s: string) =>
 
 const rows = [
   ['OpenStreetMap contributors', 'Roads, lakes, places, and buildings', 'ODbL'],
-  ['Microsoft Global ML Building Footprints', 'Building outlines', 'ODbL'],
+  ['Google Open Buildings', 'Building outlines and heights', 'CC BY 4.0'],
+  [
+    'EOX Sentinel-2 cloudless 2016, contains modified Copernicus Sentinel data 2016',
+    'Ground colour',
+    'CC BY 4.0'
+  ],
   ['AWS Terrain Tiles, SRTM', 'Hills and elevation', 'Public domain'],
   ['Poly Haven', 'Ground, walls, trees, and skies', 'CC0'],
   ['Microsoft Rocketbox', 'Character models and motion', 'MIT'],

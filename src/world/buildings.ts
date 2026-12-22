@@ -1,4 +1,4 @@
-import { BUILDING, type Building, type Point } from './data'
+import { BUILDING, type Building, type Point, USE, ZONE } from './data'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import {
@@ -24,9 +24,6 @@ import {
 } from './props'
 import { hash, pick, random } from './rand'
 import type { Solid } from './tile'
-
-/** Usual storey height. floorHeight varies it, so rooflines step up and down along a street. */
-const FLOOR = 3.15
 
 /** Old-city walls: limewash whites and creams, with the odd pastel. */
 const OLD = [
@@ -81,10 +78,25 @@ const NEW = [
   '#e7d7c4',
   '#c9d6df'
 ].map(hex)
+/** The lakefront: old limewash and palace cream, almost nothing else. */
+const LAKE = [
+  '#ffffff',
+  '#fbf8ef',
+  '#fdfbf4',
+  '#f6ecd2',
+  '#f3e2bd',
+  '#fffdf6',
+  '#efe0c0',
+  '#f8f3e6'
+].map(hex)
+/** Villas around Fatehpura and Saheli Marg. */
+const VILLA = ['#ffffff', '#f6f1e6', '#eee4d2', '#f3e9d8', '#e4d8c6', '#f8f6f0', '#dfe3e2'].map(hex)
 const VILLAGE = ['#efe6d2', '#d8c19a', '#cfe0e6', '#e6d3b0', '#bfa27a', '#f3efe4', '#c8d8c0'].map(
   hex
 )
 const TRIM = ['#8c3b2c', '#5a6f7c', '#b98a3e', '#7a4f3a', '#3f6e63', '#9a5a6a', '#c26a3a'].map(hex)
+/** Ground floors of schools, hospitals, and offices. */
+const CIVIC = ['#c98a6a', '#d8b36a', '#8fb0a4', '#c9c2b2'].map(hex)
 const STONE = hex('#e9d9b4')
 const SHOPS = [
   L.SH_SPICE,
@@ -113,7 +125,47 @@ const NEW_SHOPS = [
   L.SH_BAGS
 ]
 const MURALS = [L.HV_MURAL, L.HV_MURAL_B, L.HV_MURAL_C]
-const SIGN_LAYERS = [L.SIGN_0, L.SIGN_1, L.SIGN_2, L.SIGN_3, L.SIGN_4, L.SIGN_5]
+const SIGN_LAYERS = [L.SIGN_0, L.SIGN_1, L.SIGN_2, L.SIGN_3, L.SIGN_4, L.SIGN_5, L.SIGN_6]
+/** Boards by number, eight to a layer, that suit what each shopfront shows. */
+const TRADE: Record<number, readonly number[]> = {
+  [L.SH_SPICE]: [3, 45, 18, 5],
+  [L.SH_KIRANA]: [3, 0, 5, 36, 45, 18],
+  [L.SH_CRAFT]: [1, 6, 21, 22, 43],
+  [L.SH_BANGLES]: [28, 39, 42],
+  [L.SH_SHOWROOM]: [4, 14, 24, 1],
+  [L.SH_SHOES]: [29, 12],
+  [L.SH_BAGS]: [12, 29],
+  [L.SH_CLOTH]: [4, 14, 1, 24],
+  [L.SH_PUPPETS]: [21, 1],
+  [L.SH_GLASS]: [13, 35, 7, 38, 15, 31, 20, 33, 27, 9],
+  [L.MD_DOOR]: [47, 34, 26, 37]
+}
+const ANY = [2, 8, 10, 11, 13, 15, 16, 19, 23, 25, 26, 30, 33, 37, 40, 41, 43, 44, 46]
+const BY_USE: Record<number, readonly number[]> = {
+  [USE.hotel]: [32, 51, 55],
+  [USE.school]: [48],
+  [USE.hospital]: [49, 53],
+  [USE.bank]: [17],
+  [USE.food]: [2, 19, 40, 8, 0, 30],
+  [USE.chemist]: [9],
+  [USE.mall]: [52],
+  [USE.office]: [50, 54],
+  [USE.hall]: [52]
+}
+
+/** Fixes a board to a wall. a is the right end seen from the street. */
+function board(m: MeshBuilder, a: Point, b: Point, y: number, h: number, n: number) {
+  const slot = n % 8
+  panel(
+    m,
+    a,
+    b,
+    y,
+    y + h,
+    [0, (7 - slot) / 8 + 0.004, 1, (8 - slot) / 8 - 0.004],
+    SIGN_LAYERS[Math.floor(n / 8)]
+  )
+}
 
 export interface BuildContext {
   m: MeshBuilder
@@ -146,8 +198,8 @@ const lerp = (a: Point, b: Point, t: number): Point => [
   a[1] + (b[1] - a[1]) * t
 ]
 
-/** Height of one storey, between 2.95 m and 3.5 m. */
-const floorHeight = (b: Building) => FLOOR * (0.94 + hash(b.seed, 11) * 0.17)
+/** Height of one storey: the measured height shared between the floors. */
+const floorHeight = (b: Building) => Math.max(2.7, Math.min(3.9, b.height / b.floors))
 
 /** How far the ground floor stands above the street. Old houses and shops sit on plinths. */
 const plinth = (b: Building) =>
@@ -157,7 +209,7 @@ const plinth = (b: Building) =>
 
 /** Total height above the front step, shared with collision and distant versions. */
 export function buildingHeight(b: Building) {
-  if (b.type === BUILDING.industrial) return 5.5 + b.floors * 1.6 + hash(b.seed) * 2
+  if (b.type === BUILDING.industrial) return Math.max(4.6, b.height)
   if (b.type === BUILDING.village) return 2.9 * b.floors
   if (b.type === BUILDING.temple) return 4
   if (b.type === BUILDING.mosque) return 6
@@ -167,20 +219,26 @@ export function buildingHeight(b: Building) {
 /** Colour of the walls, shared by near and distant versions. */
 export function wallColor(b: Building): Rgb {
   const r = hash(b.seed, 3)
+  if (b.zone === ZONE.lakefront) return pick(LAKE, r)
   if (b.type <= BUILDING.haveli) return pick(OLD, r)
   if (b.type === BUILDING.village) return pick(VILLAGE, r)
+  if (b.use === USE.hospital) return pick([WHITE, hex('#f2f6f4'), hex('#f4efe2')], r)
   if (b.type === BUILDING.institution)
-    return pick([hex('#f0e3c6'), hex('#e6c9a0'), hex('#f5f1e6'), hex('#e0b694')], r)
+    return pick([hex('#f0dcae'), hex('#e9bfa0'), hex('#f5f1e6'), hex('#efcf9a')], r)
   if (b.type === BUILDING.industrial)
     return pick([hex('#c9d2d6'), hex('#b8c7cf'), hex('#d8d2c2'), hex('#9fb3bd')], r)
   if (b.type >= BUILDING.temple) return WHITE
-  return pick(NEW, r)
+  return pick(b.zone === ZONE.villas ? VILLA : NEW, r)
 }
 
 /** Paint of the ground floor: usually the wall colour, sometimes a stronger one. */
 export function baseColor(b: Building): Rgb {
   const r = hash(b.seed, 21)
-  return b.type <= BUILDING.apartment && r < 0.34 ? shade(pick(BASE, r / 0.34), 1.12) : wallColor(b)
+  if (b.type === BUILDING.institution) return shade(pick(CIVIC, r), 1.1)
+  const often = b.zone === ZONE.lakefront ? 0.1 : b.zone === ZONE.villas ? 0.12 : 0.34
+  return b.type <= BUILDING.apartment && r < often
+    ? shade(pick(BASE, r / often), 1.12)
+    : wallColor(b)
 }
 
 /** The street-facing base height: the lowest corner of the front wall. */
@@ -224,13 +282,13 @@ export function facadeLayer(b: Building) {
     case BUILDING.shop:
       return r < 0.4 ? L.MD_SLIDE : r < 0.7 ? L.OF_STRIP : L.MD_WIN
     case BUILDING.apartment:
-      return r < 0.7 ? L.AP_WIN : L.MD_SLIDE
+      return b.use === USE.hotel ? L.MD_BALC : r < 0.7 ? L.AP_WIN : L.MD_SLIDE
     case BUILDING.office:
       return r < 0.6 ? L.OF_GLASS : L.OF_STRIP
     case BUILDING.industrial:
       return r < 0.6 ? L.TIN : L.IND_WIN
     case BUILDING.institution:
-      return r < 0.5 ? L.MD_SLIDE : L.MD_WIN
+      return b.use === USE.hospital && r < 0.5 ? L.OF_STRIP : r < 0.6 ? L.MD_SLIDE : L.MD_WIN
     default:
       return L.MD_WIN
   }
@@ -274,12 +332,11 @@ function longest(p: readonly Point[]) {
 
 function walls(c: BuildContext, s: Shape) {
   const { m } = c
-  const { b, y, top, floors, wall, fh } = s
+  const { b, y } = s
   const p = b.pts
   const front = b.front < p.length ? b.front : longest(p)
   const main = facadeLayer(b)
   const old = b.type <= BUILDING.haveli
-  const shop = b.type === BUILDING.oldShop || b.type === BUILDING.shop || b.type === BUILDING.office
   const trim = pick(TRIM, s.r())
   const second = s.r() < 0.4 ? main : facadeLayer({ ...b, seed: b.seed + 17 })
   for (let i = 0; i < p.length; i++) {
@@ -311,79 +368,113 @@ function walls(c: BuildContext, s: Shape) {
       )
     const bays = Math.max(1, Math.round(len / (b.type === BUILDING.office ? 3.4 : 2.9)))
     if (!isFront) {
-      flank(c, s, a, d, len, nx, nz, bays, main, c.covered(mx + nx * 1.2, mz + nz * 1.2, b))
+      const next = c.covered(mx + nx * 1.2, mz + nz * 1.2, b)
+      // The side of a corner house faces a street too.
+      if (!next && len > 3.2 && b.type <= BUILDING.office && b.front < 200 && c.gap(mx, mz) < 3.2)
+        frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, false)
+      else flank(c, s, a, d, len, nx, nz, bays, main, next)
       continue
     }
-    // Ground floor, one quad per bay.
-    const doorBay = Math.floor(s.r() * bays)
-    const bay: number[] = []
-    for (let k = 0; k < bays; k++) {
-      const u = lerp(a, d, k / bays)
-      const w = lerp(a, d, (k + 1) / bays)
-      let layer: number
-      if (shop)
-        layer =
-          s.r() < 0.06
-            ? L.MD_DOOR
-            : b.type === BUILDING.office && s.r() < 0.6
-              ? L.SH_SHOWROOM
-              : pick(b.type === BUILDING.oldShop ? SHOPS : NEW_SHOPS, s.r())
-      else if (old)
-        layer =
-          k === doorBay
-            ? L.HV_DOOR
-            : s.r() < 0.12
-              ? pick(MURALS, s.r())
-              : s.r() < 0.5
-                ? L.HV_WIN_SHUT
-                : L.HV_BLANK
-      else if (b.type === BUILDING.institution) layer = k === doorBay ? L.MD_DOOR : main
-      else
-        layer =
-          k === doorBay
-            ? L.MD_DOOR
-            : s.r() < 0.55
-              ? L.MD_WIN
-              : s.r() < 0.4
-                ? L.SH_SHUT_A
-                : L.MD_BLANK
-      m.wall(u[0], u[1], w[0], w[1], y, y + fh, 0, 1, 0, 1, layer, shop ? wall : s.low, 175)
-      bay.push(layer)
-    }
-    if (floors > 1) {
-      const arcadeTop = b.type === BUILDING.haveli || (old && s.r() < 0.16)
-      const upTo = floors - (arcadeTop && floors > 2 ? 1 : 0)
-      if (s.r() < 0.5 && bays > 1) {
-        for (let k = 0; k < bays; k++) {
-          const u = lerp(a, d, k / bays)
-          const w = lerp(a, d, (k + 1) / bays)
-          m.wall(
-            u[0],
-            u[1],
-            w[0],
-            w[1],
-            y + fh,
-            y + upTo * fh,
-            0,
-            1,
-            0,
-            upTo - 1,
-            k % 2 ? second : main,
-            wall
-          )
-        }
-      } else m.wall(a[0], a[1], d[0], d[1], y + fh, y + upTo * fh, 0, bays, 0, upTo - 1, main, wall)
-      if (upTo < floors)
-        m.wall(a[0], a[1], d[0], d[1], y + upTo * fh, top, 0, bays, 0, 1, L.HV_ARCADE, wall)
-    }
-    const f: Front = { a, d, len, nx, nz, dx: (d[0] - a[0]) / len, dz: (d[1] - a[1]) / len, bays }
-    if (shop) shopFront(c, s, f, bay)
-    else doorstep(c, s, f, bay, old)
-    ledges(c, s, f, old ? wall : s.r() < 0.5 ? trim : shade(wall, 0.92))
-    if (old) jharokhas(c, s, f)
-    else if (b.type === BUILDING.house || b.type === BUILDING.apartment) balconies(c, s, f, trim)
-    if (b.type === BUILDING.house && b.setback > 2.2 && b.setback < 9) compound(c, s, f)
+    frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, true)
   }
+}
+
+/** A wall that faces a street: doors or shops below, windows above, and everything fixed to it. */
+function frontage(
+  c: BuildContext,
+  s: Shape,
+  a: Point,
+  d: Point,
+  len: number,
+  nx: number,
+  nz: number,
+  bays: number,
+  main: number,
+  second: number,
+  trim: Rgb,
+  first: boolean
+) {
+  const { m } = c
+  const { b, y, top, floors, wall, fh } = s
+  const old = b.type <= BUILDING.haveli
+  const shop = b.type === BUILDING.oldShop || b.type === BUILDING.shop || b.type === BUILDING.office
+  // Ground floor, one quad per bay.
+  const doorBay = Math.floor(s.r() * bays)
+  const bay: number[] = []
+  for (let k = 0; k < bays; k++) {
+    const u = lerp(a, d, k / bays)
+    const w = lerp(a, d, (k + 1) / bays)
+    let layer: number
+    if (shop)
+      layer =
+        s.r() < 0.06
+          ? L.MD_DOOR
+          : b.type === BUILDING.office && s.r() < 0.6
+            ? L.SH_SHOWROOM
+            : pick(b.type === BUILDING.oldShop ? SHOPS : NEW_SHOPS, s.r())
+    else if (old)
+      layer =
+        k === doorBay
+          ? L.HV_DOOR
+          : s.r() < 0.12
+            ? pick(MURALS, s.r())
+            : s.r() < 0.5
+              ? L.HV_WIN_SHUT
+              : L.HV_BLANK
+    else if (b.type === BUILDING.institution) layer = k === doorBay ? L.MD_DOOR : main
+    else
+      layer =
+        k === doorBay ? L.MD_DOOR : s.r() < 0.55 ? L.MD_WIN : s.r() < 0.4 ? L.SH_SHUT_A : L.MD_BLANK
+    m.wall(u[0], u[1], w[0], w[1], y, y + fh, 0, 1, 0, 1, layer, shop ? wall : s.low, 175)
+    bay.push(layer)
+  }
+  if (floors > 1) {
+    const arcadeTop = b.type === BUILDING.haveli || (old && s.r() < 0.16)
+    const upTo = floors - (arcadeTop && floors > 2 ? 1 : 0)
+    if (s.r() < 0.5 && bays > 1) {
+      for (let k = 0; k < bays; k++) {
+        const u = lerp(a, d, k / bays)
+        const w = lerp(a, d, (k + 1) / bays)
+        m.wall(
+          u[0],
+          u[1],
+          w[0],
+          w[1],
+          y + fh,
+          y + upTo * fh,
+          0,
+          1,
+          0,
+          upTo - 1,
+          k % 2 ? second : main,
+          wall
+        )
+      }
+    } else m.wall(a[0], a[1], d[0], d[1], y + fh, y + upTo * fh, 0, bays, 0, upTo - 1, main, wall)
+    if (upTo < floors)
+      m.wall(a[0], a[1], d[0], d[1], y + upTo * fh, top, 0, bays, 0, 1, L.HV_ARCADE, wall)
+  }
+  const f: Front = { a, d, len, nx, nz, dx: (d[0] - a[0]) / len, dz: (d[1] - a[1]) / len, bays }
+  if (shop) shopFront(c, s, f, bay)
+  else if (b.type === BUILDING.institution)
+    civic(c, s, f, Math.floor(((bay.indexOf(L.MD_DOOR) + 0.5) / bays) * 1e3) / 1e3)
+  else doorstep(c, s, f, bay, old)
+  if (first && b.use && !shop && b.type !== BUILDING.institution) {
+    const h = Math.min(0.9, len * 0.1)
+    const w = Math.min(len * 0.4, h * 3.6)
+    board(
+      m,
+      on(f, len / 2 - w, 0.1),
+      on(f, len / 2 + w, 0.1),
+      y + fh - 0.25,
+      h,
+      pick(BY_USE[b.use], s.r())
+    )
+  }
+  ledges(c, s, f, old ? wall : s.r() < 0.5 ? trim : shade(wall, 0.92))
+  if (old) jharokhas(c, s, f)
+  else if (b.type === BUILDING.house || b.type === BUILDING.apartment) balconies(c, s, f, trim)
+  if (first && b.type === BUILDING.house && b.setback > 2.2 && b.setback < 9) compound(c, s, f)
 }
 
 /** Texture of an uncared-for side: worn plaster, or bare brick on a third of the newer buildings. */
@@ -671,6 +762,43 @@ function doorstep(c: BuildContext, s: Shape, f: Front, bay: number[], old: boole
   if (r() < 0.45) meters(m, spotOn(f, 0.3 + r() * 0.3, s.y), s.y + s.fh + 0.4, r)
 }
 
+/** The front of a school, hospital, or office: a porch, a name board, a flag, and a wall along the road. */
+function civic(c: BuildContext, s: Shape, f: Front, door: number) {
+  const { m, ground, solid } = c
+  const { b, y, fh } = s
+  const t = f.len * door
+  const w = Math.min(2.4, f.len * 0.2)
+  if (b.setback > 2.6) {
+    const [x, z] = on(f, t, 1.1)
+    m.box(x, y + fh - 0.3, z, w, 0.22, 1.1, f.dx, f.dz, L.WHITE, s.low, 1 / 3, true, true)
+    for (const e of [-w + 0.2, w - 0.2]) {
+      const [px, pz] = on(f, t + e, 2)
+      const g = ground(px, pz) - 0.2
+      m.box(px, g, pz, 0.16, y + fh - 0.3 - g, 0.16, f.dx, f.dz, L.WHITE, WHITE, 1, false)
+      solid.box(px, g, pz, 0.16, 2.6, 0.16, f.dx, f.dz)
+    }
+  }
+  if (b.use) {
+    const h = Math.min(1.1, f.len * 0.09)
+    const half = Math.min(f.len * 0.42, h * 3.8)
+    const mid = Math.max(half + 0.1, Math.min(f.len - half - 0.1, t))
+    board(
+      m,
+      on(f, mid - half, 0.08),
+      on(f, mid + half, 0.08),
+      y + fh + 0.02,
+      h,
+      pick(BY_USE[b.use], s.r())
+    )
+  }
+  if (b.use === USE.school && b.setback > 3) {
+    const [x, z] = on(f, Math.min(f.len - 0.5, t + 4), 2.6)
+    const g = ground(x, z)
+    m.bar([x, g, z], [x, g + 7, z], 0.035, [226, 226, 222])
+  }
+  if (b.setback > 3 && b.setback < 24) compound(c, s, f)
+}
+
 /** Projecting sunshades at each floor line. */
 function ledges(c: BuildContext, s: Shape, f: Front, col: Rgb) {
   const depth = s.b.type <= BUILDING.haveli ? 0.38 : 0.55
@@ -868,8 +996,7 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
     const span = Math.min(f.bays - k, s.r() < 0.35 ? 2 : 1)
     const mid = (k + span / 2) * w
     const half = (span * w) / 2 - 0.12
-    const slot = Math.floor(s.r() * 8)
-    const layer = pick(SIGN_LAYERS, s.r())
+    const sign = pick((k === 0 && BY_USE[s.b.use]) || TRADE[bay[k]] || ANY, s.r())
     const h = Math.min(0.95, half * 0.32)
     const y = s.y + 2.72
     const l = on(f, mid - half, 0.16)
@@ -885,20 +1012,7 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
       [70, 66, 60],
       1
     )
-    m.wall(
-      l[0],
-      l[1],
-      r[0],
-      r[1],
-      y,
-      y + h,
-      0,
-      1,
-      (7 - slot) / 8 + 0.004,
-      (8 - slot) / 8 - 0.004,
-      layer,
-      WHITE
-    )
+    board(m, l, r, y, h, sign)
     if (s.r() < 0.5) {
       const col = pick(CLOTH, s.r())
       const o = 1.25 + s.r() * 0.5
@@ -1021,21 +1135,7 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
     const half = Math.min(4.4, f.len / 2 - 0.4)
     const l = on(f, f.len / 2 - half, 0.3)
     const r = on(f, f.len / 2 + half, 0.3)
-    const slot = Math.floor(s.r() * 8)
-    m.wall(
-      l[0],
-      l[1],
-      r[0],
-      r[1],
-      s.top + 0.1,
-      s.top + 0.1 + h,
-      0,
-      1,
-      (7 - slot) / 8 + 0.004,
-      (8 - slot) / 8 - 0.004,
-      pick(SIGN_LAYERS, s.r()),
-      WHITE
-    )
+    board(m, l, r, s.top + 0.1, h, pick(BY_USE[s.b.use] || ANY, s.r()))
   }
 }
 

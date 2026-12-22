@@ -131,6 +131,21 @@ const FIELD = [
   hex('#e0cfa4')
 ]
 
+/** How far the satellite overrules the mapped cover, for covers that are open ground. */
+const WILD: Record<number, number> = {
+  [COVER.earth]: 1,
+  [COVER.farm]: 0.8,
+  [COVER.forest]: 0.7,
+  [COVER.scrub]: 1,
+  [COVER.rock]: 1,
+  [COVER.suburb]: 0.75,
+  [COVER.sand]: 0.6
+}
+/** Typical satellite colours of bare soil and of trees, which stand for the untinted ground textures. */
+const BARE = [128, 106, 84]
+const LEAFY = [64, 80, 62]
+const SOIL: [number, number, number] = [0, 0, 0]
+
 /** Turns map data into render and physics geometry. Lives in the mesh worker. */
 export class Tiler {
   readonly ground: Ground
@@ -507,6 +522,22 @@ export class Tiler {
           b += c[2] / 4
         }
         const v = 0.86 + noise(x / 37, z / 37, 5) * 0.16 + noise(x / 9, z / 9, 6) * 0.08
+        // Outside parks and paving, the satellite decides how green the ground is and what colour the soil takes.
+        const mid = this.w.coverAt(x, z)
+        if (WILD[mid]) {
+          const veg = this.w.greenAt(x, z)
+          const soil = this.w.soilAt(x, z, SOIL)
+          const open = look[0] + look[1]
+          const green = open * (0.08 + veg * 0.84)
+          look[1] += (green - look[1]) * WILD[mid]
+          look[0] = open - look[1]
+          const ref = (k: number) => BARE[k] + (LEAFY[k] - BARE[k]) * veg
+          const t = (k: number) =>
+            1 + (Math.max(0.72, Math.min(1.45, soil[k] / ref(k))) - 1) * 0.85 * WILD[mid]
+          r *= t(0)
+          gr *= t(1)
+          b *= t(2)
+        }
         // Steep ground sheds soil and shows rock.
         const steep = Math.max(0, Math.min(1, (1 - (2 * e) / l) * 7 - 0.35))
         const rock = steep * (255 - look[2]) * 0.75
@@ -1353,14 +1384,16 @@ export class Tiler {
         const x = ox + (i + r()) * size
         const z = oz + (j + r()) * size
         const cv = w.coverAt(x, z)
-        const a = r()
+        const veg = w.greenAt(x, z)
+        // Bare ground skips most of its trees, and ground that looks green from space gets more.
+        const a = r() / (0.35 + veg * 1.5)
         const s = 0.75 + r() * 0.6
         const clump = noise(x / 70, z / 70, 9)
         switch (cv) {
           case COVER.forest:
             if (a < 0.4) put(TREE.acacia, x, z, s * 1.05)
             else if (a < 0.72) put(TREE.neem, x, z, s * 0.85)
-            else put(a < 0.86 ? TREE.bush : TREE.dry, x, z, s * 1.3)
+            else if (a < 1.3) put(a < 0.86 ? TREE.bush : TREE.dry, x, z, s * 1.3)
             if (clump > 0.45) put(TREE.acacia, x + 7, z + 5, s)
             break
           case COVER.scrub:
@@ -1396,7 +1429,7 @@ export class Tiler {
         }
         // Lakeside promenades are lined with palms and neem.
         const d = w.shoreAt(x, z)
-        if (d > 3 && d < 14 && a > 0.72) put(a > 0.86 ? TREE.palm : TREE.neem, x, z, s)
+        if (d > 3 && d < 14 && r() > 0.72) put(r() > 0.5 ? TREE.palm : TREE.neem, x, z, s)
       }
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
     for (const e of w.edgesIn(ox, oz, ox + 255, oz + 255)) {

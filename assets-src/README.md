@@ -4,8 +4,9 @@ These files are the inputs to the build scripts in `tools/`. The game loads only
 
 | Folder       | Contents                                          | Source and licence                                                                                       | Used by                  |
 | ------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `map/`       | Roads, lakes, places, and OpenStreetMap buildings | [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. The game shows a credit.                 | `tools/build_map.py`     |
-| `map/`       | `footprints.jsonl.gz`, 129,368 building outlines  | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), ODbL | `tools/build_map.py`     |
+| `map/`       | Roads, lakes, places, businesses, and OpenStreetMap buildings | [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. The game shows a credit.                 | `tools/build_map.py`     |
+| `map/`       | `buildings.bin.gz`, 325,887 building outlines with measured heights | [Google Open Buildings v3 and 2.5D Temporal](https://sites.research.google/gr/open-buildings/), CC BY 4.0. `tools/fetch_buildings.py` downloads and packs them. | `tools/build_map.py`     |
+| `map/`       | `ground.webp`, the natural colour of the land at 17 m | [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus Sentinel data 2016, CC BY 4.0 | `tools/build_map.py`     |
 | `elevation/` | Terrarium height tiles at zoom 13                 | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), SRTM public domain data               | `tools/build_map.py`     |
 | `materials/` | Ground, wall, and wood textures                   | [Poly Haven](https://polyhaven.com/license), CC0                                                         | `tools/bake_textures.py` |
 | `photos/` | Shop interiors and wall paintings | [Wikimedia Commons](https://commons.wikimedia.org/), CC BY and CC BY-SA, credited under Photographs | `tools/bake_textures.py` |

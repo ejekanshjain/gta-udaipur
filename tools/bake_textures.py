@@ -718,7 +718,11 @@ SIGNS = [
     ('Haldighati Dhaba', 'शुद्ध शाकाहारी', '#1b5e20', '#ffeb3b'), ('Singh Motor Garage', 'गैराज', '#37474f', '#ffca28'),
     ('Pari Beauty Parlour', 'ब्यूटी पार्लर', '#f06292', '#ffffff'), ('बर्तन भंडार', 'Steel & Copper', '#9e2a2b', '#fff3b0'),
     ('Gangaur Ice Cream', 'आइसक्रीम', '#fce4ec', '#ad1457'), ('नमकीन महल', 'Bikaneri Bhujia', '#ff8f00', '#4a0d0d'),
-    ('Mewar Kite House', 'पतंग मांझा', '#29b6f6', '#b71c1c'), ('Doctor Clinic', 'डॉक्टर क्लिनिक', '#ffffff', '#d50000')]
+    ('Mewar Kite House', 'पतंग मांझा', '#29b6f6', '#b71c1c'), ('Doctor Clinic', 'डॉक्टर क्लिनिक', '#ffffff', '#d50000'),
+    ('राजकीय विद्यालय', 'Government School', '#f3d9a0', '#7a1f14'), ('सेवा हॉस्पिटल', '24 Hours Emergency', '#ffffff', '#c1121f'),
+    ('सरकारी कार्यालय', 'Government Office', '#e9e2cf', '#1c2f5a'), ('Hotel Jheel Vilas', 'होटल झील विलास', '#5a1f12', '#ffe1a0'),
+    ('Mewar Square', 'मेवाड़ स्क्वेयर', '#101820', '#ffb703'), ('आयुर्वेद चिकित्सालय', 'Dispensary', '#e8f3e4', '#1b6b3a'),
+    ('डाकघर', 'Post Office', '#b3131b', '#ffe14d'), ('Haveli Pichola', 'Lake View Rooms', '#f6ecd2', '#7a3b12')]
 
 
 def fit(text, path, w, h):
@@ -1228,7 +1232,7 @@ LAYERS = [
     ('SH_SHOES', lambda: sh_open(29, '75315007', (0.03, 0.36, 0.86, 0.98), 1.15)), ('SH_BANGLES', lambda: sh_open(30, '64188533', (0, 0, 1, 0.98), 0.9)),
     ('SH_CLOTH', lambda: sh_open(31, '87571338', (0.05, 0.05, 0.95, 0.95), 1.3)), ('SH_PUPPETS', lambda: sh_open(32, '26162802', (0.02, 0.02, 0.72, 0.98), 1.0)),
     ('HV_MURAL_B', lambda: hv_mural(33, '93914050', (0.08, 0.08, 0.80, 0.90))), ('HV_MURAL_C', lambda: hv_mural(34, '93914061', (0.10, 0.08, 0.90, 0.92))),
-    *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(6)],
+    *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(7)],
     ('POSTER', posters), ('GOODS', goods), ('BANDS', bands), ('BOARD', boards), ('HOARD', hoarding)]
 
 

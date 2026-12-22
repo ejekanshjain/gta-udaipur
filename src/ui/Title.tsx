@@ -15,8 +15,9 @@ function Credits() {
   return (
     <div>
       <p className="mb-5 max-w-[46rem] text-[1.3rem] leading-snug font-medium">
-        The map uses data from OpenStreetMap contributors and Microsoft, available under the Open
-        Database License. Characters, shops, and companies in the story are fictional.
+        The map uses data from OpenStreetMap contributors, available under the Open Database
+        License, with building data from Google Open Buildings and ground colour from EOX.
+        Characters, shops, and companies in the story are fictional.
       </p>
       <dl className="grid grid-cols-2 gap-x-[4rem] max-[950px]:grid-cols-1">
         {CREDITS.map(c => (

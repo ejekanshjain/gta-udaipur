@@ -28,6 +28,31 @@ export const BUILDING = {
   mosque: 11
 } as const
 
+/** What a building is used for, as mapped. */
+export const USE = {
+  none: 0,
+  hotel: 1,
+  school: 2,
+  hospital: 3,
+  bank: 4,
+  food: 5,
+  chemist: 6,
+  mall: 7,
+  office: 8,
+  hall: 9
+} as const
+
+/** Neighbourhoods that build in their own way. */
+export const ZONE = {
+  city: 0,
+  old: 1,
+  lakefront: 2,
+  sector: 3,
+  villas: 4,
+  industry: 5,
+  village: 6
+} as const
+
 export const COVER = {
   earth: 0,
   urban: 1,
@@ -96,7 +121,13 @@ interface Header {
 
 export interface Building {
   type: number
+  /** Metres from the front step to the roof, measured from space. */
+  height: number
   floors: number
+  /** A value of USE. */
+  use: number
+  /** A value of ZONE. */
+  zone: number
   /** Index of the wall that faces the road, or 255 when no road is near. */
   front: number
   /** Metres from the front wall to the road edge. */
@@ -112,6 +143,8 @@ const SEG_CELL = 64
 export class World {
   readonly h: Header
   readonly height: Uint16Array
+  /** Satellite ground colour in sRGB, three bytes a sample on the height grid. */
+  readonly soil: Uint8Array
   readonly shore: Int8Array
   readonly lakeId: Uint8Array
   readonly cover: Uint8Array
@@ -146,6 +179,7 @@ export class World {
     const at = (k: string) => 4 + n + h.sections[k][0]
     const len = (k: string) => h.sections[k][1]
     this.height = new Uint16Array(buf, at('height'), len('height') / 2)
+    this.soil = new Uint8Array(buf, at('soil'), len('soil'))
     this.shore = new Int8Array(buf, at('shore'), len('shore'))
     this.lakeId = new Uint8Array(buf, at('lake'), len('lake'))
     this.cover = new Uint8Array(buf, at('cover'), len('cover'))
@@ -386,6 +420,30 @@ export class World {
     return this.h.hmin + sum * this.h.hscale
   }
 
+  /** Satellite ground colour at a point, blended between samples, as sRGB 0 to 255. */
+  soilAt(x: number, z: number, out: [number, number, number]) {
+    const fx = Math.max(0, Math.min(this.hw - 1.001, (x - this.h.x0) / this.h.hstep))
+    const fz = Math.max(0, Math.min(this.hh - 1.001, (z - this.h.z0) / this.h.hstep))
+    const ix = Math.floor(fx)
+    const iz = Math.floor(fz)
+    const tx = fx - ix
+    const tz = fz - iz
+    const o = (iz * this.hw + ix) * 3
+    const row = this.hw * 3
+    const s = this.soil
+    for (let k = 0; k < 3; k++)
+      out[k] =
+        (s[o + k] * (1 - tx) + s[o + 3 + k] * tx) * (1 - tz) +
+        (s[o + row + k] * (1 - tx) + s[o + row + 3 + k] * tx) * tz
+    return out
+  }
+
+  /** How green the satellite sees a point: 0 for bare earth or roofs, 1 for full tree cover. */
+  greenAt(x: number, z: number) {
+    const [r, g] = this.soilAt(x, z, SOIL)
+    return Math.max(0, Math.min(1, ((g - r) / (g + r) + 0.07) / 0.17))
+  }
+
   tileOf(x: number, z: number): [number, number] {
     return [Math.floor((x - this.h.x0) / this.h.tile), Math.floor((z - this.h.z0) / this.h.tile)]
   }
@@ -407,12 +465,16 @@ export class World {
       const k = v.getUint8(o + 6)
       const b: Building = {
         type: v.getUint8(o),
-        floors: v.getUint8(o + 1),
+        height: v.getUint8(o + 1) * 0.3,
+        floors: 0,
+        use: v.getUint8(o + 7) & 15,
+        zone: v.getUint8(o + 7) >> 4,
         front: v.getUint8(o + 2),
         setback: v.getUint8(o + 3) / 4,
         seed: v.getUint16(o + 4, true),
         pts: []
       }
+      b.floors = Math.max(1, Math.round(b.height / 3.25))
       o += 8
       for (let j = 0; j < k; j++, o += 4)
         b.pts.push([ox + v.getInt16(o, true) / 10, oz + v.getInt16(o + 2, true) / 10])
@@ -422,6 +484,7 @@ export class World {
   }
 }
 
+const SOIL: [number, number, number] = [0, 0, 0]
 const EMPTY: readonly number[] = []
 const SX = new Float64Array(4)
 const SZ = new Float64Array(4)

@@ -1,6 +1,6 @@
 """Builds public/world/udaipur.bin from open data in assets-src.
 
-Inputs: OpenStreetMap extracts, Microsoft building outlines, and Terrarium elevation tiles.
+Inputs: OpenStreetMap extracts, Google Open Buildings outlines and heights, Sentinel-2 ground colour, and Terrarium elevation tiles.
 Run from the project root: python3 -I tools/build_map.py
 
 World axes: x is metres east and z is metres south of City Palace. Heights are metres above sea level.
@@ -10,6 +10,7 @@ import glob
 import gzip
 import json
 import math
+import re
 import struct
 from pathlib import Path
 
@@ -80,7 +81,7 @@ def distance(mask):
 
 # ---------------------------------------------------------------- load
 els = {}
-for f in ('map/osm-features.json.gz', 'map/osm-buildings.json.gz'):
+for f in ('map/osm-features.json.gz', 'map/osm-buildings.json.gz', 'map/osm-pois.json.gz'):
     for e in json.load(gzip.open(RAW / f))['elements']:
         els[(e['type'], e['id'])] = e
 els = list(els.values())
@@ -367,18 +368,16 @@ alevel = flatten(pad)
 print('airport level', alevel)
 
 # ---------------------------------------------------------------- buildings
-bl = [json.loads(l) for l in gzip.open(RAW / 'map/footprints.jsonl.gz')]
-print('footprints', len(bl))
-CELL = 48
-grid = collections.defaultdict(list)
-for ei, e in enumerate(edges):
-    if e['c'] == 6 and not e['st']:
-        pass
-    for a, b in zip(e['p'], e['p'][1:]):
-        r = e['w'] / 2 + 14
-        for cx in range(int((min(a[0], b[0]) - r - X0) // CELL), int((max(a[0], b[0]) + r - X0) // CELL) + 1):
-            for cz in range(int((min(a[1], b[1]) - r - Z0) // CELL), int((max(a[1], b[1]) + r - Z0) // CELL) + 1):
-                grid[(cx, cz)].append((a, b, e['w'] / 2, e['c'], ei))
+def read_buildings():
+    """Outlines from tools/fetch_buildings.py as (ring, confidence 0..1, height in metres, presence 0..1)."""
+    d = gzip.open(RAW / 'map/buildings.bin.gz').read()
+    n, o = struct.unpack_from('<I', d)[0], 4
+    for _ in range(n):
+        lon, lat, k, conf, high, there = struct.unpack_from('<iiBBBB', d, o)
+        rest = struct.unpack_from(f'<{(k - 1) * 2}h', d, o + 12)
+        o += 12 + (k - 1) * 4
+        ring = [(lon, lat)] + [(lon + rest[i], lat + rest[i + 1]) for i in range(0, len(rest), 2)]
+        yield [xy(a / 1e7, b / 1e7) for a, b in ring], conf / 250, high / 4, there / 250
 
 
 def seg_dist(p, a, b):
@@ -417,46 +416,78 @@ def near_segs(poly):
 
 # Imagery and map can disagree by a few metres. Find the shift that puts the fewest building corners on roads.
 rng = np.random.default_rng(7)
-raw = []
-for b in bl:
-    p = [xy(*c) for c in b['c'][:-1]]
-    raw.append(p)
+raw, info = [], []
+for ring_, conf, high, there in read_buildings():
+    # Doubtful outlines that the 2023 height model can't see are sheds, trucks, or mistakes.
+    if there < 0.08 and conf < 0.78 or there < 0.02 and conf < 0.85:
+        continue
+    raw.append(ring_)
+    info.append((conf, high, there))
+print('outlines', len(raw))
 
 
-def best_shift(sample):
-    best = None
-    for dx in range(-6, 7, 2):
-        for dz in range(-6, 7, 2):
-            hit = 0
-            for p in sample:
-                c = (sum(q[0] for q in p) / len(p) + dx, sum(q[1] for q in p) / len(p) + dz)
-                for a, b, hw, cl, _ in grid.get((int((c[0] - X0) // CELL), int((c[1] - Z0) // CELL)), ()):
-                    if cl < 6:
-                        d = seg_dist(c, a, b)[0]
-                        if d < hw + 3:
-                            hit += 1
-                            break
-            if best is None or (hit, abs(dx) + abs(dz)) < best[0]:
-                best = ((hit, abs(dx) + abs(dz)), dx, dz)
-    return best
+def corners(polys, step=2.0):
+    """Points along every outline, for scoring a shift."""
+    out = []
+    for p in polys:
+        for a, b in zip(p, p[1:] + p[:1]):
+            k = max(1, int(math.dist(a, b) / step))
+            out += [(a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k) for i in range(k)]
+    return np.array(out)
 
+
+# Roads painted on a 2 m grid, to count how many walls stand on tarmac.
+tar = Image.new('L', (W // 2, H // 2), 0)
+tar_d = ImageDraw.Draw(tar)
+for e in edges:
+    if e['c'] < 6:
+        tar_d.line([((x - X0) / 2, (z - Z0) / 2) for x, z in e['p']], fill=1, width=max(1, round((e['w'] + 1) / 2)))
+TAR = np.asarray(tar)
 
 # Shifts are found per district because each image strip has its own error.
-DIST = 1536
+DIST = 1024
 groups = collections.defaultdict(list)
 for i, p in enumerate(raw):
     groups[(int((p[0][0] - X0) // DIST), int((p[0][1] - Z0) // DIST))].append(i)
 shifts = {}
 for k, idx in groups.items():
     if len(idx) < 150:
-        shifts[k] = (0, 0)
         continue
-    pick = rng.choice(idx, min(450, len(idx)), replace=False)
-    b = best_shift([raw[i] for i in pick])
-    shifts[k] = (b[1], b[2])
-print('shifts', collections.Counter(shifts.values()).most_common(8))
+    pick = rng.choice(idx, min(900, len(idx)), replace=False)
+    q = corners([raw[i] for i in pick])
+    best = None
+    for dx in range(-7, 8):
+        for dz in range(-7, 8):
+            i = ((q[:, 1] + dz - Z0) / 2).astype(int).clip(0, TAR.shape[0] - 1)
+            j = ((q[:, 0] + dx - X0) / 2).astype(int).clip(0, TAR.shape[1] - 1)
+            score = TAR[i, j].mean() + 0.0012 * math.hypot(dx, dz)
+            if best is None or score < best[0]:
+                best = (score, dx, dz)
+    shifts[k] = best[1:]
 
-exclude = []  # landmark footprints: the game builds these by hand
+
+def shift(x, z):
+    """The local shift, blended between district centres so that no seam shows."""
+    fx, fz = (x - X0) / DIST - 0.5, (z - Z0) / DIST - 0.5
+    ix, iz = math.floor(fx), math.floor(fz)
+    sx = sz = sw = 0.0
+    for a in (0, 1):
+        for b in (0, 1):
+            v = shifts.get((ix + a, iz + b))
+            if v:
+                w = (1 - abs(fx - ix - a)) * (1 - abs(fz - iz - b)) + 1e-6
+                sx, sz, sw = sx + v[0] * w, sz + v[1] * w, sw + w
+    return (sx / sw, sz / sw) if sw else (0, 0)
+
+
+print('shifts', collections.Counter(shifts.values()).most_common(8))
+for i, p in enumerate(raw):
+    sx, sz = shift(*p[0])
+    raw[i] = [(a + sx, b + sz) for a, b in p]
+
+# ---------------------------------------------------------------- lanes
+# Mapped centre lines wander a few metres. Slide each one to the middle of the real gap between houses, and measure the gap.
+# Roads that pass hand-built landmarks stay where the models expect them.
 LANDMARK_CIRCLES = [
     (-4461, -1866, 60), (-347, 116, 85), (26, -356, 26), (205, -599, 9), (-168, -682, 16), (408, -1146, 14),
     (1167, -996, 20), (1275, -341, 22), (1599, 30, 16), (832, 995, 20), (-187, -534, 14), (808, -2737, 60),
@@ -464,6 +495,114 @@ LANDMARK_CIRCLES = [
     (415, -1144, 24), (-505, 1017, 9), (145, -2950, 30), (-148, -414, 14), (-130, -352, 20), (-133, -283, 8),
     (1633, 835, 26), (1618, 1075, 20), (512, -1845, 22), (512, -1800, 22), (508, -1768, 14), (560, -1900, 25),
     (560, -1712, 25), (318, 992, 14), (556, 1118, 14), (-225, -299, 16)]
+CHUNK, PAD, REACH = 1024, 32, 14
+OFFS = np.arange(-5, 5.01, 0.5)
+at = collections.defaultdict(list)
+for i, p in enumerate(raw):
+    for cx in {int((q - X0 + o) // CHUNK) for q in (p[0][0],) for o in (-PAD - 40, 0, PAD + 40)}:
+        for cz in {int((q - Z0 + o) // CHUNK) for q in (p[0][1],) for o in (-PAD - 40, 0, PAD + 40)}:
+            at[(cx, cz)].append(i)
+samples = collections.defaultdict(list)
+for ei, e in enumerate(edges):
+    if not 2 <= e['c'] <= 5 or e['br'] or e['a'] == e['b']:
+        continue
+    run = 0.0
+    for a, b in zip(e['p'], e['p'][1:]):
+        L = math.dist(a, b)
+        if L < 0.5:
+            continue
+        nx, nz = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+        k = max(1, round(L / 5))
+        for i in range(k):
+            t = (i + 0.5) / k
+            x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            samples[(int((x - X0) // CHUNK), int((z - Z0) // CHUNK))].append((ei, run + L * t, x, z, nx, nz))
+        run += L
+found = collections.defaultdict(list)
+for key, ss in samples.items():
+    if len(at[key]) < 40:
+        continue
+    ox, oz = X0 + key[0] * CHUNK - PAD, Z0 + key[1] * CHUNK - PAD
+    n = CHUNK + 2 * PAD
+    im = Image.new('L', (n, n), 0)
+    d_ = ImageDraw.Draw(im)
+    for i in at[key]:
+        d_.polygon([(x - ox, z - oz) for x, z in raw[i]], fill=1)
+    solid = np.asarray(im) > 0
+    clear = np.zeros((n, n), np.float32)
+    grow = solid.copy()
+    for ring_ in range(REACH):
+        clear[~grow] += 1
+        g2 = grow.copy()
+        g2[1:] |= grow[:-1]
+        g2[:-1] |= grow[1:]
+        g2[:, 1:] |= grow[:, :-1]
+        g2[:, :-1] |= grow[:, 1:]
+        if ring_ % 2:  # alternating plus and square kernels keep the distance close to round
+            g2[1:, 1:] |= grow[:-1, :-1]
+            g2[:-1, :-1] |= grow[1:, 1:]
+            g2[1:, :-1] |= grow[:-1, 1:]
+            g2[:-1, 1:] |= grow[1:, :-1]
+        grow = g2
+    S_ = np.array([q[2:] for q in ss])
+    X_ = S_[:, 0:1] + S_[:, 2:3] * OFFS
+    Z_ = S_[:, 1:2] + S_[:, 3:4] * OFFS
+    c_ = clear[(Z_ - oz).astype(int).clip(0, n - 1), (X_ - ox).astype(int).clip(0, n - 1)]
+    pick = (np.minimum(c_, 7) - 0.22 * np.abs(OFFS)).argmax(1)
+    for q, k, w in zip(ss, pick, c_[np.arange(len(ss)), pick]):
+        found[q[0]].append((q[1], OFFS[k], w))
+move = collections.defaultdict(list)
+new = {}
+for ei, f in found.items():
+    e = edges[ei]
+    f.sort()
+    s_, o_, w_ = (np.array(v) for v in zip(*f))
+    if len(o_) > 2:
+        o_ = np.array([np.median(o_[max(0, i - 2):i + 3]) for i in range(len(o_))])
+    if e['c'] <= 3:
+        o_ = o_.clip(-3, 3)
+    P_ = e['p']
+    if any(math.hypot(q[0] - x, q[1] - z) < r_ + 14 for q in (P_[0], P_[len(P_) // 2], P_[-1]) for x, z, r_ in LANDMARK_CIRCLES):
+        o_ = o_ * 0
+    run, pts = 0.0, []
+    for i, p in enumerate(P_):
+        a, b = P_[max(0, i - 1)], P_[min(len(P_) - 1, i + 1)]
+        L = math.dist(a, b) or 1
+        o = float(np.interp(run, s_, o_))
+        pts.append((p[0] - (b[1] - a[1]) / L * o, p[1] + (b[0] - a[0]) / L * o))
+        if i + 1 < len(P_):
+            run += math.dist(p, P_[i + 1])
+    new[ei] = pts
+    move[e['a']].append((pts[0][0] - P_[0][0], pts[0][1] - P_[0][1]))
+    move[e['b']].append((pts[-1][0] - P_[-1][0], pts[-1][1] - P_[-1][1]))
+    # Lanes take the width that the houses leave. Highways and avenues keep theirs.
+    gap = float(np.percentile(w_, 35)) * 2
+    if e['c'] == 4:
+        e['w'] = round(min(max(gap - 0.6, 3.6), 6.5 if gap > 9 else 5.6), 1)
+    elif e['c'] == 5:
+        e['w'] = round(min(max(gap - 0.6, 3.0), 4.2), 1)
+    else:
+        e['w'] = round(min(max(gap - 1.6, 6.0), e['w']), 1)
+for ei, pts in new.items():
+    edges[ei]['p'] = pts
+step = {n_: (sum(v[0] for v in m) / len(m), sum(v[1] for v in m) / len(m)) for n_, m in move.items()}
+nodes = [(x + step[i][0], z + step[i][1]) if i in step else (x, z) for i, (x, z) in enumerate(nodes)]
+for e in edges:
+    if e['a'] in step or e['b'] in step:
+        e['p'] = [nodes[e['a']]] + list(e['p'][1:-1]) + [nodes[e['b']]]
+off = [math.hypot(*v) for v in step.values()]
+print('lanes moved', len(new), 'median', round(float(np.median(off)), 2), 'most', round(max(off), 2), 'widths', np.percentile([e['w'] for e in edges if e['c'] == 4], [5, 25, 50, 75, 95]))
+
+CELL = 48
+grid = collections.defaultdict(list)
+for ei, e in enumerate(edges):
+    for a, b in zip(e['p'], e['p'][1:]):
+        r = e['w'] / 2 + 14
+        for cx in range(int((min(a[0], b[0]) - r - X0) // CELL), int((max(a[0], b[0]) + r - X0) // CELL) + 1):
+            for cz in range(int((min(a[1], b[1]) - r - Z0) // CELL), int((max(a[1], b[1]) + r - Z0) // CELL) + 1):
+                grid[(cx, cz)].append((a, b, e['w'] / 2, e['c'], ei))
+
+exclude = []  # Outlines of places the game builds by hand.
 for e in els:
     n_ = e.get('tags', {}).get('name:en') or e.get('tags', {}).get('name')
     if e['type'] == 'way' and (n_ in ('City Palace', 'Jagmandir Island', 'Jagniwas Island', 'Nerhu Island Park', 'Celebration Mall', 'Jagdish Mandir')):
@@ -486,101 +625,118 @@ for e in els:
 instA, indA = inst.arr() > 0, industrial.arr() > 0
 
 dens = np.zeros((H // 128 + 1, W // 128 + 1))
-for p in raw:
+for p, (conf, high, there) in zip(raw, info):
     i, j = int((p[0][1] - Z0) // 128), int((p[0][0] - X0) // 128)
-    if 0 <= i < dens.shape[0] and 0 <= j < dens.shape[1]:
-        dens[i, j] += 1
+    if 0 <= i < dens.shape[0] and 0 <= j < dens.shape[1] and abs(area(p)) > 35:
+        dens[i, j] += 0.55
 dens = blur(dens, 1.2)
 
+# What a building is used for. The game picks its front, sign, and roof from this.
+USE = {'hotel': 1, 'school': 2, 'hospital': 3, 'bank': 4, 'food': 5, 'chemist': 6, 'mall': 7, 'office': 8, 'hall': 9, 'fuel': 10}
+KIND = {'hotel': 'hotel', 'guest_house': 'hotel', 'hostel': 'hotel', 'motel': 'hotel', 'school': 'school', 'college': 'school', 'university': 'school',
+        'kindergarten': 'school', 'hospital': 'hospital', 'clinic': 'hospital', 'doctors': 'hospital', 'nursing_home': 'hospital', 'bank': 'bank',
+        'restaurant': 'food', 'cafe': 'food', 'fast_food': 'food', 'bar': 'food', 'pharmacy': 'chemist', 'mall': 'mall', 'department_store': 'mall',
+        'supermarket': 'mall', 'police': 'office', 'courthouse': 'office', 'townhall': 'office', 'post_office': 'office', 'library': 'office',
+        'public_building': 'office', 'government': 'office', 'museum': 'office', 'cinema': 'hall', 'theatre': 'hall', 'events_venue': 'hall',
+        'community_centre': 'hall', 'conference_centre': 'hall', 'commercial': None}
+RANK = ['mall', 'hospital', 'school', 'hotel', 'bank', 'office', 'hall', 'chemist', 'food']
+
+
+def use_of(t):
+    for k in ('tourism', 'amenity', 'healthcare', 'shop', 'building', 'office'):
+        u = KIND.get(t.get(k))
+        if u:
+            return u
+    return None
+
+
+pois, campus, levels = [], [], []
+for e in els:
+    t = e.get('tags', {})
+    g_ = geom(e) if e['type'] == 'way' else []
+    u = use_of(t)
+    if u:
+        if len(g_) > 3:
+            campus.append((u, g_))
+        elif 'lat' in e:
+            pois.append((RANK.index(u), u, xy(e['lon'], e['lat'])))
+    if t.get('building') and len(g_) > 3:
+        try:
+            up = float(t['height'].split()[0]) if 'height' in t else float(t['building:levels']) * 3.2
+            levels.append((g_, up))
+        except (KeyError, ValueError):
+            pass
+
+
 def facing(p, segs):
-    """Index of the wall that faces the nearest road, its distance, and that road's class."""
-    front, fd, fcl = 255, 1e9, 9
+    """Index of the wall that faces the nearest road, its distance, and that road's class and edge."""
+    front, fd, fcl, fe = 255, 1e9, 9, -1
     for qi, (q0, q1) in enumerate(zip(p, p[1:] + p[:1])):
-        if math.dist(q0, q1) < 2.2:
+        if math.dist(q0, q1) < 2.0:
             continue
         m = ((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2)
-        for a, b, hw, cl, _ in segs:
+        for a, b, hw, cl, ei in segs:
             if cl > 6:
                 continue
             d = seg_dist(m, a, b)[0] - hw + (2.5 if cl == 6 else 0)
+            # A wall that looks at the road beats a side wall that is a little closer.
+            ln = math.dist(q0, q1)
+            out = ((q1[1] - q0[1]) / ln, -(q1[0] - q0[0]) / ln)
+            k = seg_dist(m, a, b)[1]
+            to = (a[0] + (b[0] - a[0]) * k - m[0], a[1] + (b[1] - a[1]) * k - m[1])
+            tl = math.hypot(*to) or 1
+            d += 3 * (1 - (out[0] * to[0] + out[1] * to[1]) / tl)
             if d < fd:
-                front, fd, fcl = qi, d, cl
-    return front, fd, fcl
+                front, fd, fcl, fe = qi, d, cl, ei
+    return front, fd, fcl, fe
 
 
-def split(p, target):
-    """Cuts a polygon across its long axis until each piece is near the target area."""
-    A = area(p)
-    if A < target * 1.6 or len(p) < 3:
-        return [p] if A > 14 else []
-    best, u = 0, (1, 0)
-    for a, b in zip(p, p[1:] + p[:1]):
-        L = math.dist(a, b)
-        if L > best:
-            best, u = L, ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
-    w = (-u[1], u[0])
-    ex = [q[0] * u[0] + q[1] * u[1] for q in p]
-    ez = [q[0] * w[0] + q[1] * w[1] for q in p]
-    if max(ez) - min(ez) > max(ex) - min(ex):
-        u, ex = w, ez
-    d = min(ex) + (max(ex) - min(ex)) * rng.uniform(0.4, 0.6)
-    out = []
-    for q in (clip(p, u[0], u[1], d), clip(p, -u[0], -u[1], -d)):
-        if len(q) > 2:
-            q = simplify(q + [q[0]], 0.15)[:-1]
-            if len(q) > 2:
-                out += split(q, target)
-    return out
+# Neighbourhoods with their own look. Outlines are in world metres.
+WEST = [(-760, -860), (-240, -860), (-150, -760), (-215, -560), (-225, -130), (-440, -130), (-620, -420)]
+VILLAS = [[(-100, -4300), (1500, -4300), (1700, -2950), (700, -2450), (-150, -2500)], [(-1700, -1700), (-500, -1900), (-400, -1000), (-1500, -700)]]
+SECTORS = [[(2300, 300), (4600, 300), (4900, 4200), (1200, 4600), (1500, 1500)], [(5200, -2400), (8200, -2600), (8200, -900), (5200, -700)]]
+ZONE = {'city': 0, 'old': 1, 'lakefront': 2, 'sector': 3, 'villas': 4, 'industry': 5, 'village': 6}
+BAZAAR = re.compile('bazaar|bazar|market|mandi|chowk|chohatta|ghanta|jagdish|bohrwadi|mochi', re.I)
 
-
-def add(p, ty_, fl, front, fd):
-    c = (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
-    stats[ty_] += 1
-    if OX0 < c[0] < OX0 + ON and OZ0 < c[1] < OZ0 + ON:
-        occ_d.polygon([(x - OX0, z - OZ0) for x, z in p], fill=1)
-    out_b[(int((c[1] - Z0) // TILE), int((c[0] - X0) // TILE))].append(
-        (ty_, fl, front, min(255, int(max(0, fd) * 4)), int(rng.integers(0, 65536)), p))
-
-
-# One-metre occupancy over the old city, used to fill gaps in the outline data.
-OX0, OZ0, ON = -600, -1500, 2700
-occ = Image.new('L', (ON, ON), 0)
-occ_d = ImageDraw.Draw(occ)
-for e in edges:
-    if e['c'] != 6 or e['st']:
-        occ_d.line([(x - OX0, z - OZ0) for x, z in e['p']], fill=1, width=round(e['w'] + 1), joint='curve')
-
+stack = collections.defaultdict(list)
 out_b, stats, drop = collections.defaultdict(list), collections.Counter(), collections.Counter()
-for i, p in enumerate(raw):
-    k = (int((p[0][0] - X0) // DIST), int((p[0][1] - Z0) // DIST))
-    sx, sz = shifts[k]
-    p = [(a + sx, b + sz) for a, b in p]
+keep = []
+order_ = sorted(range(len(raw)), key=lambda i: -abs(area(raw[i])))
+for i in order_:
+    p = raw[i]
+    conf, high, there = info[i]
     if not all(inb(q) for q in p):
         continue
     if area(p) < 0:
         p = p[::-1]
-    p = simplify(p + [p[0]], 0.7)[:-1]
+    p = simplify(p + [p[0]], 0.5)[:-1]
     if len(p) < 3:
         continue
     A0 = area(p)
     c = (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
-    if A0 < 9:
+    dn = dens[min(dens.shape[0] - 1, int((c[1] - Z0) // 128)), min(dens.shape[1] - 1, int((c[0] - X0) // 128))]
+    if A0 < (10 if dn < 14 else 14):
         drop['tiny'] += 1
         continue
     ci, cj = int((c[1] - Z0) // FSTEP), int((c[0] - X0) // FSTEP)
-    if sdf[ci, cj] < 2 or riv[ci, cj]:
+    if sdf[ci, cj] < 1 or riv[ci, cj]:
         drop['water'] += 1
         continue
     if inside(c, pad) and not any(inside(c, t) for t in termb) and abs(float(np.dot(np.array(c) - a0, v))) < 160:
         drop['runway'] += 1
         continue
-    if any(math.hypot(c[0] - x, c[1] - z) < r for x, z, r in LANDMARK_CIRCLES) or any(inside(c, q) for q in exclude):
+    if any(math.hypot(c[0] - x, c[1] - z) < r_ for x, z, r_ in LANDMARK_CIRCLES) or any(inside(c, q) for q in exclude):
         drop['landmark'] += 1
+        continue
+    # The model sometimes outlines one roof twice.
+    cell = (int(c[0] // 24), int(c[1] // 24))
+    if any(inside(c, q) for a in (-1, 0, 1) for b in (-1, 0, 1) for q in stack[(cell[0] + a, cell[1] + b)]):
+        drop['twice'] += 1
         continue
     segs = near_segs(p)
     ok = True
     for a, b, hw, cl, ei in segs:
-        if cl == 6 and A0 > 60 or (cl == 5 and A0 > 900):
+        if cl == 6 and A0 > 60 or (cl == 5 and A0 > 900) or cl == 7:
             continue
         dx, dz = b[0] - a[0], b[1] - a[1]
         L = math.hypot(dx, dz)
@@ -588,25 +744,16 @@ for i, p in enumerate(raw):
             continue
         nx, nz = -dz / L, dx / L
         # Only corners beside this segment matter, or a road that crosses the outline.
-        hit = False
-        for q0, q1 in zip(p, p[1:] + p[:1]):
-            for t in (0, 0.25, 0.5, 0.75):
-                q = (q0[0] + (q1[0] - q0[0]) * t, q0[1] + (q1[1] - q0[1]) * t)
-                if seg_dist(q, a, b)[0] < hw + 0.35:
-                    hit = True
-                    break
-            if hit:
-                break
+        hit = any(seg_dist((q0[0] + (q1[0] - q0[0]) * t, q0[1] + (q1[1] - q0[1]) * t), a, b)[0] < hw + 0.3
+                  for q0, q1 in zip(p, p[1:] + p[:1]) for t in (0, 0.25, 0.5, 0.75))
         if not hit:
-            for t in (0, 0.25, 0.5, 0.75, 1):
-                if inside((a[0] + dx * t, a[1] + dz * t), p):
-                    hit = True
+            hit = any(inside((a[0] + dx * t, a[1] + dz * t), p) for t in (0, 0.25, 0.5, 0.75, 1))
         if not hit:
             continue
         d0 = nx * a[0] + nz * a[1]
         side = 1 if nx * c[0] + nz * c[1] >= d0 else -1
-        p = clip(p, nx * side, nz * side, d0 * side + hw + 0.5)
-        if len(p) < 3 or area(p) < max(9, A0 * 0.3):
+        p = clip(p, nx * side, nz * side, d0 * side + hw + 0.45)
+        if len(p) < 3 or area(p) < max(10, A0 * 0.3):
             ok = False
             break
         c = (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
@@ -614,134 +761,104 @@ for i, p in enumerate(raw):
         drop['road'] += 1
         continue
     p = simplify(p + [p[0]], 0.3)[:-1]
-    if len(p) < 3:
+    if len(p) < 3 or area(p) < 10:
+        drop['road'] += 1
         continue
-    if len(p) > 24:
-        p = simplify(p + [p[0]], 2)[:-1][:24]
-    A = area(p)
-    c = (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
-    # Front edge: the longest-facing wall nearest a drivable road.
-    front, fd, fcl = 255, 1e9, 9
-    for qi, (q0, q1) in enumerate(zip(p, p[1:] + p[:1])):
-        if math.dist(q0, q1) < 2.2:
-            continue
-        m = ((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2)
-        for a, b, hw, cl, _ in segs:
-            if cl > 6:
-                continue
-            d = seg_dist(m, a, b)[0] - hw + (2.5 if cl == 6 else 0)
-            if d < fd:
-                front, fd, fcl = qi, d, cl
-    old = inside(c, OLD)
-    dn = dens[min(dens.shape[0] - 1, int((c[1] - Z0) // 128)), min(dens.shape[1] - 1, int((c[0] - X0) // 128))]
+    p = p[:60]
+    stack[cell].append(p)
+    keep.append([p, c, area(p), high, there, dn, segs])
+
+# Hand each mapped business to the building it stands in, or to the largest one beside it.
+near_b = collections.defaultdict(list)
+for i, k in enumerate(keep):
+    near_b[(int(k[1][0] // 32), int(k[1][1] // 32))].append(i)
+uses = {}
+
+
+def around(q):
+    return [i for a in (-1, 0, 1) for b in (-1, 0, 1) for i in near_b[(int(q[0] // 32) + a, int(q[1] // 32) + b)]]
+
+
+for _, u, q in sorted(pois):
+    best = None
+    for i in around(q):
+        p, c, A = keep[i][:3]
+        d = 0 if inside(q, p) else min(seg_dist(q, a, b)[0] for a, b in zip(p, p[1:] + p[:1]))
+        if d < 14 and i not in uses and A > 45:
+            score = d - min(A, 400) / 60
+            if best is None or score < best[0]:
+                best = (score, i)
+    if best:
+        uses[best[1]] = u
+for u, g_ in campus:
+    x0_, x1_, z0_, z1_ = min(q[0] for q in g_), max(q[0] for q in g_), min(q[1] for q in g_), max(q[1] for q in g_)
+    for a in range(int(x0_ // 32), int(x1_ // 32) + 1):
+        for b in range(int(z0_ // 32), int(z1_ // 32) + 1):
+            for i in near_b[(a, b)]:
+                if keep[i][2] > 70 and i not in uses and inside(keep[i][1], g_):
+                    uses[i] = u
+print('uses', collections.Counter(uses.values()))
+tall = {}
+for g_, up in levels:
+    m = (sum(q[0] for q in g_) / len(g_), sum(q[1] for q in g_) / len(g_))
+    for i in around(m):
+        if inside(keep[i][1], g_) or inside(m, keep[i][0]):
+            tall[i] = up
+
+for i, (p, c, A, high, there, dn, segs) in enumerate(keep):
+    front, fd, fcl, fe = facing(p, segs)
+    fd = max(0, fd)
+    ci, cj = int((c[1] - Z0) // FSTEP), int((c[0] - X0) // FSTEP)
+    old, west = inside(c, OLD), inside(c, WEST)
+    u = uses.get(i)
     r = rng.random()
-    ww = [m for x, z, m in worship if abs(x - c[0]) < 18 and abs(z - c[1]) < 18 and math.hypot(x - c[0], z - c[1]) < 16]
-    if ww and A < 700:
-        ty_, fl = (11 if ww[0] else 10), 1
-        worship = [w for w in worship if math.hypot(w[0] - c[0], w[1] - c[1]) > 40]
-    elif old:
-        core = c[0] < 760
-        if A > 170:
-            ty_ = 2 if r < (0.75 if core else 0.35) else 1
-        elif fd < 4 and (fcl <= 3 or r < 0.55):
+    # Roofs measured from space run about half a metre low on narrow plots.
+    h = tall.get(i) or max(3.2, high + 0.5) if there > 0.05 else 3.2 + r * 0.6
+    if A < 22:
+        h = min(h, 7)
+    street = names[edges[fe]['n']] if fe >= 0 else ''
+    zone = 'old' if old else 'lakefront' if west else None
+    if zone and sdf[ci, cj] < 90 and c[0] < 200:
+        zone = 'lakefront'
+    ww = [m for x, z, m in worship if abs(x - c[0]) < 14 and abs(z - c[1]) < 14]
+    if ww and A < 420 and A > 24:
+        ty_ = 11 if ww[0] else 10
+        worship = [q for q in worship if math.hypot(q[0] - c[0], q[1] - c[1]) > 25]
+    elif zone:
+        if u in ('school', 'hospital', 'office') and A > 160:
+            ty_ = 9
+        elif (fd < 4 and A < 260 and u != 'hotel'
+              and (fcl <= 3 or r < (0.85 if BAZAAR.search(street) else 0.3 if fcl == 4 else 0.12))):
             ty_ = 1
         else:
-            ty_ = 0
-        fl = int(rng.choice([2, 3, 4, 5], p=[0.3, 0.42, 0.22, 0.06])) if A > 28 else int(rng.choice([1, 2, 3]))
-        if ty_ == 2:
-            fl = int(rng.choice([2, 3, 4]))
-    elif indA[ci, cj] and A > 140:
-        ty_, fl = 7, 1 if A < 2500 else 2
-    elif instA[ci, cj]:
-        ty_, fl = 9, int(rng.choice([1, 2, 3, 4], p=[0.2, 0.35, 0.3, 0.15])) if A > 120 else 1
-    elif dn < 3.5:
-        ty_, fl = (7, 1) if A > 700 else (8, 1 if r < 0.7 else 2)
-    elif fd < 9 and fcl <= 2:
-        if A > 260:
-            ty_, fl = 6, int(rng.choice([3, 4, 5, 6], p=[0.3, 0.35, 0.22, 0.13]))
-        else:
-            ty_, fl = 4, int(rng.choice([1, 2, 3, 4], p=[0.18, 0.37, 0.32, 0.13]))
-    elif fd < 6 and fcl == 3 and r < 0.75:
-        ty_, fl = 4, int(rng.choice([1, 2, 3, 4], p=[0.25, 0.4, 0.27, 0.08]))
-    elif A > 340 and dn > 14 and r < 0.6:
-        ty_, fl = 5, int(rng.choice([4, 5, 6, 7, 9], p=[0.35, 0.27, 0.2, 0.13, 0.05]))
-    elif A > 1200:
-        ty_, fl = (6, 3) if fcl <= 3 else (7, 1)
+            ty_ = 2 if A > 150 and r < 0.75 or u == 'hotel' else 0
+    elif indA[ci, cj] and A > 130 and h < 13:
+        ty_ = 7
+    elif instA[ci, cj] or u in ('school', 'hospital', 'office', 'hall') and A > 90:
+        ty_ = 9
+    elif u == 'mall' and A > 300:
+        ty_ = 6
+    elif dn < 5 and A > 650 and h < 11:
+        ty_ = 7
+    elif dn < 5 and h < 7.5 and A < 220 and not (fd < 9 and fcl <= 2):
+        ty_ = 8
+    elif h > 13.5 and A > 120:
+        ty_ = 6 if fd < 16 and fcl <= 2 and r < 0.3 or u in ('bank',) else 5
+    elif fd < 11 and fcl <= 2 or fd < 6 and fcl == 3 and r < 0.75 or u in ('bank', 'chemist', 'mall') or BAZAAR.search(street) and fd < 5:
+        ty_ = 4
+    elif A > 1300 and h < 9:
+        ty_ = 7 if fcl > 2 else 4
     else:
-        ty_, fl = 3, int(rng.choice([1, 2, 3], p=[0.35, 0.48, 0.17])) if A > 40 else 1
-        if fd < 4 and r < 0.12:
-            ty_ = 4
-    # The outline data merges packed neighbours. Split large blobs back into plots.
-    target = {0: 95, 1: 85, 2: 240, 3: 170, 4: 130}.get(ty_)
-    if target and A > target * 1.8 and not (ty_ == 3 and r > 0.8):
-        for q in split(p, target):
-            f2, d2_, c2 = facing(q, segs)
-            t2 = ty_
-            if old:
-                t2 = 2 if ty_ == 2 and rng.random() < 0.5 else (1 if d2_ < 4 and rng.random() < 0.7 else 0)
-            elif ty_ == 4 and d2_ > 8:
-                t2 = 3
-            add(q, t2, max(1, fl + int(rng.integers(-1, 2))), f2, d2_)
-    else:
-        add(p, ty_, fl, front, fd)
-# Fill empty old-city street fronts with row houses, up to four plots deep.
-for e in els:
-    n_ = e.get('tags', {}).get('name:en') or e.get('tags', {}).get('name') or ''
-    t = e.get('tags', {})
-    if e['type'] == 'way' and (n_ == 'City Palace' or t.get('leisure') in ('park', 'garden', 'pitch') or t.get('landuse') in ('grass', 'forest', 'recreation_ground') or t.get('natural') in ('water', 'wood')):
-        g_ = [(x - OX0, z - OZ0) for x, z in geom(e)]
-        if len(g_) > 2:
-            occ_d.polygon(g_, fill=1)
-for x, z, r in LANDMARK_CIRCLES:
-    occ_d.ellipse([x - r - OX0, z - r - OZ0, x + r - OX0, z + r - OZ0], fill=1)
-O = np.array(occ)
-infill = 0
-for row in range(4):
-    for ei, e in enumerate(edges):
-        if e['c'] > 5 or not inside(e['p'][len(e['p']) // 2], OLD):
-            continue
-        for a, b in zip(e['p'], e['p'][1:]):
-            L = math.dist(a, b)
-            if L < 4:
-                continue
-            ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
-            for side in (1, -1):
-                nx, nz = -uz * side, ux * side
-                s = 0.0
-                while s < L - 3.5:
-                    w = min(rng.uniform(4.8, 9.5), L - s)
-                    placed = False
-                    for depth in (rng.uniform(10, 15), 8, 5.5):
-                        o = e['w'] / 2 + 0.7 + row * 12.5
-                        gs = np.arange(0.4, w - 0.1, 0.9)
-                        gd = np.arange(0.4, depth, 0.9)
-                        S_, D_ = np.meshgrid(gs, gd)
-                        xx = a[0] + ux * (s + S_) + nx * (o + D_)
-                        zz = a[1] + uz * (s + S_) + nz * (o + D_)
-                        ii, jj = (zz - OZ0).astype(int), (xx - OX0).astype(int)
-                        if ii.min() < 0 or jj.min() < 0 or ii.max() >= ON or jj.max() >= ON or O[ii, jj].any():
-                            continue
-                        mid = (a[0] + ux * (s + w / 2) + nx * (o + depth / 2), a[1] + uz * (s + w / 2) + nz * (o + depth / 2))
-                        if not inside(mid, OLD) or sdf[int((mid[1] - Z0) // FSTEP), int((mid[0] - X0) // FSTEP)] < 6:
-                            continue
-                        if row and rng.random() < 0.12:
-                            break
-                        q = [(a[0] + ux * (s + i * w) + nx * (o + j * depth), a[1] + uz * (s + i * w) + nz * (o + j * depth)) for i, j in ((0, 0), (1, 0), (1, 1), (0, 1))]
-                        fr = 0
-                        if area(q) < 0:
-                            q = [q[1], q[0], q[3], q[2]]
-                        r = rng.random()
-                        ty_ = (1 if r < 0.6 else 2 if r > 0.9 else 0) if row == 0 else 0
-                        add(q, ty_, int(rng.choice([2, 3, 4, 5], p=[0.3, 0.42, 0.23, 0.05])), fr if row == 0 else 255, 0.7 if row == 0 else 60)
-                        O[ii, jj] = 1
-                        for k in (0.95,):
-                            O[np.clip(ii + 1, 0, ON - 1), jj] = 1
-                        infill += 1
-                        placed = True
-                        break
-                    s += w if placed else 1.6
-print('infill', infill)
-print('kept', sum(stats.values()), dict(stats), 'dropped', dict(drop))
+        ty_ = 4 if fd < 3 and r < 0.1 else 3
+    if not zone:
+        zone = ('industry' if ty_ == 7 else 'village' if ty_ == 8 or dn < 5 else 'sector' if any(inside(c, q) for q in SECTORS)
+                else 'villas' if any(inside(c, q) for q in VILLAS) else 'city')
+    if fd > 26:
+        front = 255
+    stats[ty_] += 1
+    out_b[(int((c[1] - Z0) // TILE), int((c[0] - X0) // TILE))].append(
+        (ty_, min(255, round(h / 0.3)), front, min(255, int(fd * 4)), int(rng.integers(0, 65536)), USE.get(u, 0) | ZONE[zone] << 4, p))
+print('kept', sum(stats.values()), dict(stats), 'dropped', dict(drop), 'most in a tile', max(map(len, out_b.values())))
 
 # ---------------------------------------------------------------- final land cover
 cover = lc.arr()
@@ -806,6 +923,18 @@ put('height', np.round((base - hmin) * 50).clip(0, 65535).astype('<u2').tobytes(
 put('shore', np.round(np.clip(sdf, -126, 126)).astype(np.int8).tobytes())
 put('lake', near.astype(np.uint8).tobytes())
 put('cover', cover.astype(np.uint8).tobytes())
+# Real ground colour every 32 m. The satellite image spans the box that tools/fetch_buildings.py downloads, in Web Mercator.
+photo = Image.open(RAW / 'map/ground.webp').convert('RGB')
+merc = lambda la: math.asinh(math.tan(math.radians(la)))
+gw, gh = W // HSTEP + 1, H // HSTEP + 1
+lon_ = LON0 + (X0 + np.arange(gw) * HSTEP) / KX
+lat_ = LAT0 - (Z0 + np.arange(gh) * HSTEP) / KZ
+px = ((lon_ - 73.595) / 0.34 * photo.width).clip(0, photo.width - 1).astype(int)
+top_, low_ = merc(24.685), merc(24.485)
+py = np.array([(top_ - merc(la)) / (top_ - low_) * photo.height for la in lat_]).clip(0, photo.height - 1).astype(int)
+soil = np.stack([blur(np.asarray(photo)[..., k].astype(float), 0.8) for k in range(3)], -1)[py][:, px]
+# Five bits a channel keeps the file small, and the mesh blends between samples anyway.
+put('soil', (np.round(soil / 8) * 8).clip(0, 248).astype(np.uint8).tobytes())
 put('nodes', np.array(nodes, '<f4').tobytes())
 eb = bytearray()
 for e in edges:
@@ -821,8 +950,8 @@ for (tz_, tx_), items in sorted(out_b.items()):
         continue
     index[tz_ * NX + tx_] = (len(bb), len(items))
     ox, oz = X0 + tx_ * TILE, Z0 + tz_ * TILE
-    for ty_, fl, front, fd, seed, p in items:
-        bb += struct.pack('<BBBBHBB', ty_, fl, front, fd, seed, len(p), 0)
+    for ty_, high, front, fd, seed, use, p in items:
+        bb += struct.pack('<BBBBHBB', ty_, high, front, fd, seed, len(p), use)
         for x, z in p:
             bb += struct.pack('<hh', round((x - ox) * 10), round((z - oz) * 10))
 put('bindex', index.tobytes())
