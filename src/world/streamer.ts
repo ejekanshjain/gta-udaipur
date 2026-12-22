@@ -1,0 +1,308 @@
+import * as THREE from 'three'
+import { type terrainMaterial, toGeometry } from '../render/materials'
+import type { World } from './data'
+import type { LandmarkData } from './landmarks'
+import type { TileData } from './tile'
+import type { Job } from './worker'
+
+interface Piece {
+  group: THREE.Group
+  data: TileData
+}
+
+interface Slot {
+  tx: number
+  tz: number
+  near: Piece | null
+  mid: Piece | null
+  want: 'near' | 'mid' | null
+  pending: Set<string>
+}
+
+interface Block {
+  bx: number
+  bz: number
+  far: Piece | null
+  pending: boolean
+  slots: Slot[]
+  split: boolean
+}
+
+export interface StreamOptions {
+  near: number
+  mid: number
+  far: number
+}
+
+/**
+ * Keeps the right amount of city around the camera.
+ * Near tiles have full detail, middle tiles are painted boxes, and far 1 km blocks hold hills and large buildings.
+ */
+export class Streamer {
+  readonly group = new THREE.Group()
+  readonly landmarks: LandmarkData[] = []
+  private readonly landmarkMeshes: { mesh: THREE.Mesh; d: LandmarkData }[] = []
+  private readonly blocks: Block[] = []
+  private readonly workers: Worker[] = []
+  private readonly busy: number[] = []
+  private readonly jobs = new Map<number, (d: never) => void>()
+  private readonly queue: {
+    kind: 'near' | 'mid' | 'far'
+    tx: number
+    tz: number
+    d: number
+    done: (t: TileData) => void
+  }[] = []
+  private readonly ready: (() => void)[] = []
+  private nextId = 1
+  private stamp = 0
+  /** Runs when a near tile appears or goes, so physics and street life can follow. */
+  onNear: ((t: TileData, shown: boolean) => void) | null = null
+  onTrees: (() => void) | null = null
+  options: StreamOptions = { near: 150, mid: 1150, far: 15000 }
+
+  constructor(
+    private readonly w: World,
+    buf: ArrayBuffer,
+    private readonly city: THREE.Material,
+    private readonly land: ReturnType<typeof terrainMaterial>,
+    private readonly riverMat: THREE.Material
+  ) {
+    const n = Math.max(2, Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2)))
+    for (let i = 0; i < n; i++) {
+      const k = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+      const copy = buf.slice(0)
+      k.postMessage({ init: copy }, [copy])
+      k.onmessage = (e: MessageEvent<{ id: number; data: never }>) => {
+        this.busy[i]--
+        const f = this.jobs.get(e.data.id)
+        this.jobs.delete(e.data.id)
+        f?.(e.data.data)
+      }
+      k.onerror = e => {
+        this.busy[i] = Math.max(0, this.busy[i] - 1)
+        console.error('A mesh worker failed. Some tiles stay empty.', e.message)
+      }
+      this.workers.push(k)
+      this.busy.push(0)
+    }
+    for (let bz = 0; bz < Math.ceil(w.h.nz / 4); bz++)
+      for (let bx = 0; bx < Math.ceil(w.h.nx / 4); bx++) {
+        const slots: Slot[] = []
+        for (let j = 0; j < 4; j++)
+          for (let i = 0; i < 4; i++) {
+            const tx = bx * 4 + i
+            const tz = bz * 4 + j
+            if (tx < w.h.nx && tz < w.h.nz)
+              slots.push({ tx, tz, near: null, mid: null, want: null, pending: new Set() })
+          }
+        this.blocks.push({ bx, bz, far: null, pending: false, slots, split: false })
+      }
+  }
+
+  private send(i: number, job: Job, done: (d: never) => void) {
+    this.jobs.set(job.id, done)
+    this.busy[i]++
+    this.workers[i].postMessage(job)
+  }
+
+  loadLandmarks() {
+    return new Promise<void>(res => {
+      this.send(0, { id: this.nextId++, kind: 'landmarks' }, ((list: LandmarkData[]) => {
+        for (const d of list) {
+          const mesh = new THREE.Mesh(toGeometry(d.mesh), this.city)
+          mesh.position.set(d.x, 0, d.z)
+          mesh.castShadow = mesh.receiveShadow = true
+          mesh.matrixAutoUpdate = false
+          mesh.updateMatrix()
+          this.group.add(mesh)
+          this.landmarks.push(d)
+          this.landmarkMeshes.push({ mesh, d })
+        }
+        res()
+      }) as never)
+    })
+  }
+
+  private dist(x0: number, z0: number, size: number, x: number, z: number) {
+    const dx = Math.max(x0 - x, 0, x - x0 - size)
+    const dz = Math.max(z0 - z, 0, z - z0 - size)
+    return Math.hypot(dx, dz)
+  }
+
+  private piece(t: TileData, size: number, shadow: boolean): Piece {
+    const g = new THREE.Group()
+    const { x0, z0 } = this.w.h
+    g.position.set(x0 + t.tx * size, 0, z0 + t.tz * size)
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => {
+      const mesh = new THREE.Mesh(geo, m)
+      mesh.castShadow = cast && shadow
+      mesh.receiveShadow = shadow
+      mesh.matrixAutoUpdate = false
+      g.add(mesh)
+    }
+    if (t.city.index.length) add(toGeometry(t.city), this.city, true)
+    add(toGeometry(t.terrain), this.land, false)
+    if (t.river) {
+      const geo = new THREE.BufferGeometry()
+      const p = t.river
+      for (let i = 0; i < p.length; i += 3) {
+        p[i] -= g.position.x
+        p[i + 2] -= g.position.z
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(p, 3))
+      add(geo, this.riverMat, false)
+      // Water sits on its own layer so it never appears in its own reflection.
+      g.children[g.children.length - 1].layers.set(1)
+    }
+    g.updateMatrixWorld()
+    g.visible = false
+    this.group.add(g)
+    return { group: g, data: t }
+  }
+
+  private drop(p: Piece | null) {
+    if (!p) return
+    this.group.remove(p.group)
+    for (const c of p.group.children) (c as THREE.Mesh).geometry.dispose()
+  }
+
+  /** Percentage of wanted near and middle tiles that are on screen, for the loading bar. */
+  progress(x: number, z: number) {
+    let want = 0
+    let have = 0
+    for (const b of this.blocks)
+      for (const s of b.slots) {
+        if (
+          !s.want ||
+          this.dist(this.w.h.x0 + s.tx * 256, this.w.h.z0 + s.tz * 256, 256, x, z) > 700
+        )
+          continue
+        want++
+        if (s.want === 'near' ? s.near : s.mid) have++
+      }
+    return want ? have / want : 0
+  }
+
+  update(x: number, z: number, y: number) {
+    const { near, mid, far } = this.options
+    const { x0, z0 } = this.w.h
+    // From the air, near detail is wasted. Drop it as you climb.
+    const high = Math.max(0, y - 140)
+    const nearR = high > 260 ? -1 : near
+    this.stamp++
+    if (this.stamp % 6 === 1) {
+      this.queue.length = 0
+      for (const b of this.blocks) {
+        const bd = this.dist(x0 + b.bx * 1024, z0 + b.bz * 1024, 1024, x, z)
+        b.split = bd < mid
+        const wantFar = !b.split && bd < far
+        if (wantFar && !b.far && !b.pending)
+          this.queue.push({
+            kind: 'far',
+            tx: b.bx,
+            tz: b.bz,
+            d: 3000 + bd,
+            done: t => {
+              b.pending = false
+              b.far = this.piece(t, 1024, false)
+            }
+          })
+        if (b.far && bd > far * 1.15) {
+          this.drop(b.far)
+          b.far = null
+        }
+        for (const s of b.slots) {
+          const d = this.dist(x0 + s.tx * 256, z0 + s.tz * 256, 256, x, z)
+          s.want = !b.split ? null : d < nearR ? 'near' : 'mid'
+          if (s.want && !s[s.want] && !s.pending.has(s.want)) {
+            const k = s.want
+            this.queue.push({
+              kind: k,
+              tx: s.tx,
+              tz: s.tz,
+              d: k === 'near' ? d : 200 + d,
+              done: t => {
+                s.pending.delete(k)
+                s[k] = this.piece(
+                  t,
+                  256,
+                  k === 'near' || this.dist(x0 + s.tx * 256, z0 + s.tz * 256, 256, x, z) < 300
+                )
+                this.onTrees?.()
+              }
+            })
+          }
+          if (s.near && d > near + 90) {
+            this.onNear?.(s.near.data, false)
+            this.drop(s.near)
+            s.near = null
+          }
+          if (s.mid && bd > mid * 1.3) {
+            this.drop(s.mid)
+            s.mid = null
+          }
+        }
+      }
+      this.queue.sort((a, b) => b.d - a.d)
+    }
+    this.dispatch()
+    // Upload at most one finished piece per frame to keep the frame rate even.
+    this.ready.shift()?.()
+    this.show()
+  }
+
+  private dispatch() {
+    for (let i = 0; i < this.workers.length; i++) {
+      while (this.busy[i] < 2 && this.queue.length) {
+        const q = this.queue.pop()
+        if (!q) break
+        const b =
+          this.blocks[
+            Math.floor(q.kind === 'far' ? q.tz : q.tz / 4) * Math.ceil(this.w.h.nx / 4) +
+              Math.floor(q.kind === 'far' ? q.tx : q.tx / 4)
+          ]
+        if (q.kind === 'far') b.pending = true
+        else b.slots.find(s => s.tx === q.tx && s.tz === q.tz)?.pending.add(q.kind)
+        this.send(i, { id: this.nextId++, kind: q.kind, tx: q.tx, tz: q.tz }, ((t: TileData) => {
+          this.ready.push(() => q.done(t))
+        }) as never)
+      }
+    }
+  }
+
+  private show() {
+    for (const b of this.blocks) {
+      let whole = b.split
+      if (b.split) for (const s of b.slots) if (!s.near && !s.mid) whole = false
+      if (b.far) b.far.group.visible = !whole
+      for (const s of b.slots) {
+        const on = whole || (b.split && !b.far)
+        const n = on && s.near && (s.want === 'near' || !s.mid) ? s.near : null
+        if (s.near && !!n !== s.near.group.visible) {
+          s.near.group.visible = !!n
+          this.onNear?.(s.near.data, !!n)
+        }
+        if (s.mid) s.mid.group.visible = !!on && !n
+      }
+    }
+  }
+
+  cullLandmarks(x: number, z: number) {
+    for (const { mesh, d } of this.landmarkMeshes)
+      mesh.visible = Math.hypot(d.x - x, d.z - z) < d.range
+  }
+
+  *trees() {
+    for (const b of this.blocks)
+      for (const s of b.slots) {
+        const p = s.mid ?? s.near
+        if (p?.data.trees.length) yield p.data.trees
+      }
+  }
+
+  *nearTiles() {
+    for (const b of this.blocks)
+      for (const s of b.slots) if (s.near?.group.visible) yield s.near.data
+  }
+}

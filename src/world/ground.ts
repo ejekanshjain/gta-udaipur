@@ -45,7 +45,11 @@ export class Ground {
     const ya = this.nodeY(a)
     const yb = this.nodeY(b)
     const t = s / Math.max(1, w.edgeLen[edge])
-    return ya + (yb - ya) * t + Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * Math.min(1.2, w.edgeLen[edge] * 0.008)
+    return (
+      ya +
+      (yb - ya) * t +
+      Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * Math.min(1.2, w.edgeLen[edge] * 0.008)
+    )
   }
 
   /** Bridge abutments and junction decks sit at least 1.6 m above a lake. */
@@ -76,7 +80,10 @@ export class Ground {
       const az = w.pts[p + 1]
       const dx = w.pts[p + 2] - ax
       const dz = w.pts[p + 3] - az
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9)))
+      const t = Math.max(
+        0,
+        Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9))
+      )
       const qx = ax + dx * t
       const qz = az + dz * t
       const d = Math.hypot(x - qx, z - qz)
@@ -84,7 +91,8 @@ export class Ground {
       const k = 1 - smooth(hw + 1.5, hw + 8, d)
       if (k <= 0) continue
       if (w.deck[e]) {
-        if (d < hw + 6) cap = Math.min(cap, Math.max(this.nodeY(w.edgeA[e]), this.nodeY(w.edgeB[e])) - 0.5)
+        if (d < hw + 6)
+          cap = Math.min(cap, Math.max(this.nodeY(w.edgeA[e]), this.nodeY(w.edgeB[e])) - 0.5)
         continue
       }
       const g = (k * k) / (d + 1)
@@ -104,7 +112,8 @@ export class Ground {
     g = new Float32Array(SIDE * SIDE)
     const ox = this.w.h.x0 + tx * 256
     const oz = this.w.h.z0 + tz * 256
-    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) g[j * SIDE + i] = this.vertex(ox + i * STEP, oz + j * STEP)
+    for (let j = 0; j < SIDE; j++)
+      for (let i = 0; i < SIDE; i++) g[j * SIDE + i] = this.vertex(ox + i * STEP, oz + j * STEP)
     if (this.cache.size > 260) {
       const first = this.cache.keys().next().value
       if (first !== undefined) this.cache.delete(first)

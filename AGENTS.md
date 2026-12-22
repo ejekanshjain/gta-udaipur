@@ -1,0 +1,72 @@
+# AGENTS.md
+
+GTA Udaipur is an open-world browser game set in a 1:1 map of Udaipur, Rajasthan. It uses TypeScript, three.js (WebGL2), Rapier physics, React for the interface, Vite, and Bun.
+
+The bar is a polished, realistic game. Everything must look, move, and sound like Udaipur, not a generic Indian or Western city.
+
+## Commands
+
+```sh
+bun install
+bun run dev         # dev server
+bun run typecheck
+bun run test
+bun run check       # Biome lint and format. Run it on files you touch.
+bun run build
+bun tools/shoot.mjs my_script.mjs   # headless screenshots on the real GPU
+```
+
+Look at your work. After any visual change, take screenshots with `tools/shoot.mjs` and view them. Fix what looks wrong before you call it done.
+
+## Layout
+
+| Path            | Contents                                                                 |
+| --------------- | ------------------------------------------------------------------------ |
+| `assets-src/`   | Tracked inputs for the build scripts, with licences in its README        |
+| `tools/`        | Scripts that turn `assets-src/` into `public/`                           |
+| `public/`       | Files the browser loads: map, textures, characters                       |
+| `dev/`          | Standalone test pages for one subsystem each, such as `dev/people.html`  |
+| `src/world/`    | Map data, ground heights, tile and landmark meshing (runs in a worker)   |
+| `src/render/`   | Renderer, materials, sky, water, trees, post-processing                  |
+| `src/people/`   | Character models, clothing, animation, ragdolls                          |
+| `src/vehicles/` | Vehicle models, driving physics, damage, boats, and aircraft             |
+| `src/audio/`    | Sound effects, engines, ambience, and radio, all synthesised             |
+| `src/game/`     | Player, camera, input, traffic, crowds, police, weapons, missions, saves |
+| `src/ui/`       | React HUD, maps, menus, phone                                            |
+
+`claude-scratchpad/` is ignored by Git. Use it for throwaway files only. Anything needed to rebuild the game belongs in `assets-src/` or `tools/`.
+
+## World Conventions
+
+- Units are metres. x is east, y is up, z is south. The origin is City Palace. The map spans about x -8448 to 25088 and z -11520 to 9472.
+- y is height above sea level. The old city sits near 600 m, so never assume the ground is at y = 0.
+- `World` (`src/world/data.ts`) holds the road graph, buildings, lakes, and land cover. `Ground.at(x, z)` is the only source of ground height. Meshes, physics, and characters must all use it.
+- Building outlines are wound so that the outward normal of edge a to b is (dz, -dx).
+- Traffic keeps left. A one-way edge runs from node A to node B.
+- An object's forward axis is +z at rotation 0. Heading h means forward = (sin h, 0, cos h).
+- Everything static in the city draws with one material. `MeshBuilder` vertices carry a texture layer from `src/world/layers.ts` and an sRGB tint. Add layers in `tools/bake_textures.py`, never by hand.
+- Dynamic meshes that should react to street lamps and haze must pass their material through `patch()` in `src/render/shared.ts`.
+
+## Performance Budget
+
+The reference machine has Intel UHD 730 graphics. Aim for 40 fps or more at 1600x900 on medium.
+
+- Keep a frame under 400 draw calls and 1.5 million triangles, shadows included.
+- Never allocate in per-frame code. Reuse vectors and matrices.
+- Merge and instance. One character is one or two draw calls. Traffic of one kind is instanced.
+- Anything over 8 ms belongs in a worker or gets spread across frames.
+
+## Content Rules
+
+- Story characters, shops, and companies are fictional. Use real place names, never real people or brands.
+- Temples, mosques, and shrines are peaceful places. No missions put combat inside them.
+- Third-party assets must be CC0, MIT, or CC BY / CC BY-SA with credit in `assets-src/README.md`.
+
+## Code Style
+
+- No semicolons, single quotes, no trailing commas, 2-space indent, no parentheses around a lone arrow parameter.
+- Describe what classes and functions do above their definitions. Comment only tricky lines inside them.
+- Keep it small. No unused options, wrappers, or speculative abstractions.
+- Tests cover logic that can break silently, such as the road graph, missions, and saves. Skip smoke tests.
+- UI and error text: active voice, short sentences, sentence case for body and Title Case for headings and buttons. No em dashes.
+- Commit subjects are lowercase imperative sentences. Stage only your own paths, because several agents may share this checkout.

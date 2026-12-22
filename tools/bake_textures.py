@@ -545,7 +545,7 @@ def sh_open(seed, kind):
 
 # ------------------------------------------------------------------ roads
 def road(kind):
-    l = flat('asphalt_02' if kind != 'old' else 'asphalt_04', mean=0.30 if kind != 'old' else 0.40, sat=0.5)
+    l = flat('asphalt_02' if kind != 'old' else 'asphalt_04', mean=0.40 if kind != 'old' else 0.47, sat=0.5)
     y, x = np.mgrid[0:S, 0:S] / S
     wear = 0.9 + 0.2 * np.cos((x - 0.25) * 4 * math.pi) * 0.4
     dust = np.clip(1 - np.minimum(x, 1 - x) * 12, 0, 1) * (0.4 + 0.6 * fbm(41, 4))
@@ -563,7 +563,7 @@ def road(kind):
         l.put(l.rect(0.938, 0, 0.952, 1) * worn, yellow)
     if kind == 'old':
         patch = (fbm(91, 5) > 0.58).astype(np.float32)
-        l.c = l.c * (1 - 0.28 * blur(patch, 3)[..., None])
+        l.c = l.c * (1 - 0.14 * blur(patch, 6)[..., None])
     if kind == 'zebra':
         for i in range(8):
             l.put(l.rect(0.06 + i * 0.113, 0.08, 0.06 + i * 0.113 + 0.06, 0.92) * worn, white)
@@ -657,9 +657,9 @@ def signs(k):
 
 LAYERS = [
     ('ROAD_TWO', lambda: road('two')), ('ROAD_ONE', lambda: road('one')), ('ROAD_OLD', lambda: road('old')), ('ZEBRA', lambda: road('zebra')),
-    ('ASPHALT', lambda: flat('asphalt_02', mean=0.30, sat=0.5)), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
-    ('DIRT', lambda: flat('dry_ground_rocks', tint='#b39468')), ('GRASS', lambda: flat('withered_grass', tint='#a89a62')), ('LUSH', lambda: flat('leafy_grass', tint='#728244')),
-    ('ROCK', lambda: flat('rock_face_03', tint='#9b8264')), ('FARM', lambda: flat('farm_soil', tint='#97784f')), ('CONCRETE', lambda: flat('concrete_wall_008', tint='#b5b0a4')),
+    ('ASPHALT', lambda: flat('asphalt_02', mean=0.40, sat=0.5)), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
+    ('DIRT', lambda: flat('dry_ground_rocks', tint='#b5a07e')), ('GRASS', lambda: flat('withered_grass', tint='#aaa070')), ('LUSH', lambda: flat('leafy_grass', tint='#7c8a52')),
+    ('ROCK', lambda: flat('rock_face_03', tint='#a08d74')), ('FARM', lambda: flat('farm_soil', tint='#97784f')), ('CONCRETE', lambda: flat('concrete_wall_008', tint='#b5b0a4')),
     ('GRAVEL', lambda: flat('gravel_floor_02', tint='#9f968a')), ('SAND', lambda: flat('sand_01', tint='#c4ad80')),
     ('PLASTER', lambda: plaster(1, 0.35)), ('PLASTER_WORN', lambda: plaster(2, 1.3)), ('BRICK', lambda: flat('red_brick', mean=0.42)),
     ('ASHLAR', lambda: flat('sandstone_blocks_08', tint='#d8cbb0')), ('RUBBLE', lambda: flat('rustic_stone_wall', tint='#a69a86')), ('MARBLE', lambda: flat('marble_01', tint='#e6e2d8')),

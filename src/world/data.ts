@@ -252,7 +252,15 @@ export class World {
   /** Closest point on the road network, or null when nothing is within range. */
   nearestRoad(x: number, z: number, range: number, accept: (edge: number) => boolean) {
     let best = range * range
-    let hit: { edge: number; x: number; z: number; s: number; dx: number; dz: number; d: number } | null = null
+    let hit: {
+      edge: number
+      x: number
+      z: number
+      s: number
+      dx: number
+      dz: number
+      d: number
+    } | null = null
     const seen = new Set<number>()
     const r = Math.ceil(range / SEG_CELL)
     const cx0 = Math.floor(x / SEG_CELL)
@@ -277,7 +285,15 @@ export class World {
           if (d2 < best) {
             best = d2
             const l = Math.sqrt(l2)
-            hit = { edge: a[i], x: qx, z: qz, s: this.lengthTo(a[i], a[i + 1]) + t * l, dx: dx / l, dz: dz / l, d: Math.sqrt(d2) }
+            hit = {
+              edge: a[i],
+              x: qx,
+              z: qz,
+              s: this.lengthTo(a[i], a[i + 1]) + t * l,
+              dx: dx / l,
+              dz: dz / l,
+              d: Math.sqrt(d2)
+            }
           }
         }
       }
@@ -287,7 +303,10 @@ export class World {
   private lengthTo(edge: number, point: number) {
     let s = 0
     for (let p = this.edgeStart[edge]; p < point; p++)
-      s += Math.hypot(this.pts[p * 2 + 2] - this.pts[p * 2], this.pts[p * 2 + 3] - this.pts[p * 2 + 1])
+      s += Math.hypot(
+        this.pts[p * 2 + 2] - this.pts[p * 2],
+        this.pts[p * 2 + 3] - this.pts[p * 2 + 1]
+      )
     return s
   }
 
@@ -325,7 +344,10 @@ export class World {
     const tz = Math.max(0, Math.min(1, fz - iz))
     const i = iz * this.fw + ix
     const s = this.shore
-    return (s[i] * (1 - tx) + s[i + 1] * tx) * (1 - tz) + (s[i + this.fw] * (1 - tx) + s[i + this.fw + 1] * tx) * tz
+    return (
+      (s[i] * (1 - tx) + s[i + 1] * tx) * (1 - tz) +
+      (s[i + this.fw] * (1 - tx) + s[i + this.fw + 1] * tx) * tz
+    )
   }
 
   private cell(x: number, z: number) {
@@ -392,7 +414,8 @@ export class World {
         pts: []
       }
       o += 8
-      for (let j = 0; j < k; j++, o += 4) b.pts.push([ox + v.getInt16(o, true) / 10, oz + v.getInt16(o + 2, true) / 10])
+      for (let j = 0; j < k; j++, o += 4)
+        b.pts.push([ox + v.getInt16(o, true) / 10, oz + v.getInt16(o + 2, true) / 10])
       out.push(b)
     }
     return out
@@ -416,11 +439,14 @@ function spline(t: number, o: Float64Array) {
 /** Downloads and unpacks the gzip map file. */
 export async function fetchWorld(url: string) {
   const r = await fetch(url)
-  if (!r.ok || !r.body) throw new Error(`World map failed to load: ${r.status}. The game can't start.`)
+  if (!r.ok || !r.body)
+    throw new Error(`World map failed to load: ${r.status}. The game can't start.`)
   const head = r.headers.get('content-encoding')
   // Some hosts already unpack .bin.gz responses, so only unpack when the bytes are still compressed.
   const raw = await r.arrayBuffer()
   const packed = new Uint8Array(raw, 0, 2)
   if (packed[0] !== 0x1f || packed[1] !== 0x8b || head === 'never') return raw
-  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  return new Response(
+    new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
+  ).arrayBuffer()
 }
