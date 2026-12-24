@@ -1396,7 +1396,7 @@ export const STORY: MissionDef[] = [
     hour: 16.8,
     after: ['deeds'],
     goals: [
-      minutes(12),
+      minutes(14),
       { text: 'Keep the plane in one piece', met: m => m.harm.ride < 0.05 },
       { text: 'Land at the end', met: m => m.slips === 0 }
     ],
