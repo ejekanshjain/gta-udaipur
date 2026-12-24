@@ -682,7 +682,7 @@ export const STORY: MissionDef[] = [
     hour: 16.6,
     after: ['pichola'],
     goals: [
-      minutes(8),
+      unhurt(25),
       { text: 'Never let his suspicion pass half', met: m => m.slips === 0 },
       gentle('the hatchback')
     ],
@@ -696,7 +696,7 @@ export const STORY: MissionDef[] = [
         return v
       }
       const stop = { x: -540, z: -2340 }
-      const end = { x: -1200, z: -1771 }
+      const end = { x: -505, z: -1700 }
       let halfway = false
       const car = await m.part(
         async () => {
@@ -722,7 +722,7 @@ export const STORY: MissionDef[] = [
       d.ram = false
       d.rails = true
       d.nerve = 0.78
-      d.pace = 2.1
+      d.pace = 1.6
       const mark = m.track(rocky, 'enemy', 'Rocky')
       let near = 0
       let far = 0
@@ -782,7 +782,7 @@ export const STORY: MissionDef[] = [
       )
       to = end
       await m.wait(halfway ? 2 : 6)
-      await m.say('Meera', 'He is taking Rani Road, round the quiet side of the lake.')
+      await m.say('Meera', 'He is going round the south end of the lake. There is nothing there to buy. Stay with him.')
       const turned = m.clock
       await m.until(() => dist(rocky.position, end) < 24 || (d.arrived && m.clock > turned + 20))
       on = false
