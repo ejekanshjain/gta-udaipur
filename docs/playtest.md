@@ -395,4 +395,16 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Stop at one star with an officer on the far side of the car | They open your door | They walked into the car for ever. Now they walk round it in about 2 s, a hint says to drive off, and then they pull you out | game | fixed |
 | Come out of the hospital | You see yourself and the street | You stood by a wall that hid the hero. You now stand at the edge of the street, looking along it | game | fixed |
 | Save at two stars, reload the page | A fair fresh start | No stars, and no officers | game | fine |
-| Drive 11 km through the city, 733 s of game time | No errors, no stuck cars | None. 93 parked vehicles appeared in view, 41 to 100 m ahead. New ones now appear out of view or beyond 105 m, not measured again | fast | open |
+| Drive 11 km through the city, 733 s of game time | No errors, no stuck cars | None. 93 parked vehicles appeared in view, 41 to 100 m ahead. New ones now appear out of view or beyond 105 m. Measured again outside the city: 3 of 3,536 vehicles appeared in view | fast | fixed |
+| Drive 23 km from the city to the airport road, 19 minutes of game time | No errors, no stuck cars, steady memory | None. 26 to 48 vehicles, 456 to 549 MB with no steady rise | fast | fine |
+| Change clothes, or change the vehicle, out of sight at two stars | They lose you sooner | Stars gone after 7 s and 8 s. Without a change they still searched after 60 s | fast | fine |
+| Two stars during a mission, then an arrest | The mission offers another try, and the stars go | Both happen | fast | fine |
+| Helicopter: land on a 22 m roof, step out, get back in, take off | All by keys, without damage | All of that | fast | fine |
+| Walk away at one or two stars on foot | A chase | The stars went out after 16 to 23 s because no officer ever saw you. Bystanders now point the way for the first 11 s, officers can sprint, and one who catches you grabs you | fast | fixed |
+| Brush a wall at 30 degrees and 40 km/h | You scrape along it | The hatchback fell to 15 km/h and the Bullet threw its rider. Now both keep more than 30 km/h | rig | fixed |
+| Lake road for 22 s in traffic | Lively, not deafening | 100 hoots. Drivers now take turns | game | fixed |
+| Crash at 40 km/h | The view closes in softly | It jumped by almost a metre in one frame | game | fixed |
+| Stop or drive under a tree | You see your car | Leaves filled the screen twice in a minute. Leaves near the camera now thin out | game | fixed |
+| Officers catch a thrown rider at two stars | They arrest you | They beat you to death in 39 s. The lathi now puts you down for an arrest and never kills | fast | fixed |
+| Power poles at (67, -374) and (75, -394) in the old city | Clear of the lane | They stand where a car drives, and stop it dead | game | open, world |
+| Awnings over old-city lanes | The view stays clear | One filled the screen for a moment | game | open, world |

@@ -1201,10 +1201,10 @@ export class Player {
     if (by === 'police') {
       // However many officers fire, full health lasts long enough to turn, duck, or drive off.
       const { time, police } = this.g
-      const drain = (this.speed > 7 ? 3.4 : 5) + police.stars * 0.9
+      const drain = this.speed > 5 ? 2 + police.stars * 0.35 : 3.5 + police.stars * 0.6
       this.volley = Math.max(0, this.volley - (time - this.volleyAt) * drain)
       this.volleyAt = time
-      amount = Math.min(amount, 20 - this.volley)
+      amount = Math.min(amount, 16 - this.volley)
       if (amount < 0.5) return
       this.volley += amount
     }

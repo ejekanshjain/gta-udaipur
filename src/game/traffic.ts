@@ -194,7 +194,7 @@ const SEEN: number[] = []
 const CROSSING = 1
 const LIVING = 2
 /** Pauses between hoots, in seconds. */
-const HOOTS = [[0], [0, 0.17], [0, 0.15, 0.3], [0, 0.32], [0, 0.13, 0.26, 0.6]]
+const HOOTS = [[0], [0], [0, 0.17], [0, 0.32], [0, 0.13, 0.26]]
 
 /** Everyday traffic and parked vehicles around the player. */
 export class Traffic {
@@ -819,8 +819,38 @@ export class Traffic {
     return true
   }
 
+  /** Seconds the player has stood behind other traffic. */
+  private waited = 0
+
+  /**
+   * Nobody likes a queue in a game. Once the player has waited a moment, those ahead cut their stops short, keep left,
+   * and squeeze out of whatever knot they are in. A hoot counts as two more seconds.
+   */
+  private relieve(dt: number) {
+    const { player, time } = this.g
+    const v = player.inVehicle ? player.vehicle : null
+    if (!v || v.spec.class === 'boat' || v.spec.class === 'air' || Math.abs(v.speed) > 2.5) {
+      this.waited = Math.max(0, this.waited - dt * 2)
+      return
+    }
+    this.waited += dt
+    if (this.waited < 2.5) return
+    this.waited = 2
+    const [s, k] = [Math.sin(v.heading), Math.cos(v.heading)]
+    for (const c of this.cars) {
+      const [dx, dz] = [c.v.position.x - v.position.x, c.v.position.z - v.position.z]
+      const f = dx * s + dz * k
+      if (f < -2 || f > 60 || Math.abs(dx * k - dz * s) > 7) continue
+      c.halt = Math.min(c.halt, time)
+      c.stopAt = Math.max(c.stopAt, time + 30)
+      c.bold = Math.max(c.bold, time + 3)
+      if (Math.cos(c.heading - v.heading) > 0.4) c.yields = time + 3
+    }
+  }
+
   /** Someone hoots: vehicles just ahead of them keep left and hurry up. */
   hooted(by: Vehicle) {
+    if (by === this.g.player.vehicle) this.waited += 2
     const [s, k] = [Math.sin(by.heading), Math.cos(by.heading)]
     for (const c of this.cars) {
       const dx = c.v.position.x - by.position.x
@@ -855,7 +885,7 @@ export class Traffic {
     const { time, player } = this.g
     if (time < this.hootAt || c.v.position.distanceToSquared(player.pos) > 10000) return
     // The street hoots all day, but in turns.
-    this.hootAt = time + 0.9 + Math.random() * 1.4
+    this.hootAt = time + 1.6 + Math.random() * 2.4
     const k = c.v.spec
     const id =
       k.class === 'bike' || k.kind === 'auto'
@@ -999,6 +1029,7 @@ export class Traffic {
       }
     }
     this.reckless.update(this.cars)
+    this.relieve(dt)
     this.wail()
     if (!this.enabled) return
     this.berths.update(false)

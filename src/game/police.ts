@@ -779,7 +779,9 @@ export class Police {
     if (held && !still) this.patience -= dt * 2
     else if (held) this.patience -= dt * 0.25
     const down = player.state === 'down'
-    if (held && (still || down) && !(lethal && combat.dangerous && !down)) this.cuffs += dt
+    if (held && (still || down) && !(lethal && combat.dangerous && !down))
+      // A rider on an animal is harder to get hold of.
+      this.cuffs += dt * (player.state === 'riding' ? 0.6 : 1)
     else {
       this.cuffs = Math.max(0, this.cuffs - dt * 2)
       if (!this.cuffs) this.hauled = false
