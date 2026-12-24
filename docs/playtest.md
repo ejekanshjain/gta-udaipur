@@ -171,4 +171,4 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Rally and Gangaur procession | Walk in line with flags, or idols on heads | The idols were too large | game | fixed |
 | Holi colours | Clouds you can see through | Solid blobs | game | fixed |
 | Ride a motorbike fast through Delhi Gate | A driver you cut up shouts from his vehicle | As it should, with voice and subtitle | game | fine |
-| 60 seconds of city life in the chowk and the bazaar | 60 fps | 60 fps, 322 and 396 draw calls | game | fine |
+| Frame rate with city life in the chowk and the bazaar, short bench | 60 fps | 60 fps, 322 and 396 draw calls | game | fine |
