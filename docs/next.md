@@ -59,7 +59,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Door pictures on old houses: five exist. Camel, peacock, parrots, lotus, and wedding greetings need new painted textures in `tools/bake_textures.py`.
 - Jag Mandir: four hedged lawns stand in the east court. The ground round Gul Mahal is still open paving, where the real island has courts and restaurant wings.
 - Open ground round Court Circle, Fatehpura, and Savina is still bare sand behind the roadside plots. Real plots have walls, sheds, and parked lorries.
-- Hiran Magri main road, University Road, Saheli Marg, and Rani Road were looked at from the driver's seat at two points each, and not driven. Long stretches of open sand still lie behind the kerb.
+- Hiran Magri, University Road, Saheli Marg, and Pratap Nagar have more boundary walls, stalls, and trees. Long stretches of open sand remain, and nobody has looked at 100 Feet Road: the map has a `120 feet road` and an `80 Feet Road`, but no road by that name.
 
 ## Voices
 

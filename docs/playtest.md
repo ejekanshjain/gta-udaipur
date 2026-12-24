@@ -686,3 +686,4 @@ Played with `tools/play/session.mjs` at normal speed through real keys, with a p
 | Walk the lake road past the new restaurant and under Fateh Prakash, up into Shiv Niwas, and through the palace door into Mor Chowk | Free way, no pits | All four walked with real keys | game | fine |
 | Play The Sun of Mewar, the stealth mission in Manek Chowk | Passed | Passed in 6:49 by the test player: past the guards, out of the gate, and back to Kaka | test player | fine |
 | Play Monsoon Climb | Passed | The test player lost the race once, with 7 falls. Not looked into | test player | open |
+| Drive the Fateh Sagar road, Hiran Magri main road, University Road, and Pratap Nagar for 14 s each after the new trees and walls | Free way, no damage | Nothing hit on any of them, up to 74 km/h | test player | fine |
