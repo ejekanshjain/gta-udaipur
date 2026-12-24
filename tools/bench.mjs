@@ -254,7 +254,7 @@ async function measure(s, seconds) {
   const hitches = []
   // New shader programs, textures, and meshes that reached the graphics card since the last frame.
   const loaded = () => [info.programs.length, info.memory.textures, info.memory.geometries]
-  const had = loaded()
+  let had = loaded()
   let before = { ...cpu }
   let calls = 0
   let tris = 0
@@ -270,12 +270,15 @@ async function measure(s, seconds) {
           .map(k => [k, +(cpu[k] - before[k]).toFixed(1)])
           .filter(e => e[1] >= 1)
           .sort((a, b) => b[1] - a[1])
+        const have = loaded()
         hitches.push({
           ms: Math.round(now - last),
           at: Math.round(now - end + seconds * 1000),
+          new: have.map((n, i) => n - had[i]).join('/'),
           ...Object.fromEntries(top)
         })
       }
+      had = loaded()
       before = { ...cpu }
       last = now
       calls += info.render.calls

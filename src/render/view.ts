@@ -4,6 +4,7 @@ import { Ground } from '../world/ground'
 import { Occupancy } from '../world/occupancy'
 import { Streamer } from '../world/streamer'
 import { type Atlas, loadAtlas } from './atlas'
+import { Blobs } from './blobs'
 import { Clutter } from './clutter'
 import { Lamps } from './lamps'
 import { cityMaterial, terrainMaterial } from './materials'
@@ -103,6 +104,8 @@ export class View {
   readonly focus = new THREE.Vector3()
   readonly clutter: Clutter
   readonly rain = new Rain()
+  /** Contact shadows under people, animals, and vehicles. The game fills them each frame. */
+  readonly blobs = new Blobs()
   readonly shadows: Shadows
   /** Trims the drawing size when frames run long. */
   readonly pace: Pace
@@ -136,7 +139,14 @@ export class View {
     this.pace = new Pace(renderer)
     this.clutter = new Clutter(world, ground, new Occupancy(world), trees.sheet, trees.cells)
     this.noMirror.push(this.clutter.group)
-    this.scene.add(this.rain.mesh, this.clutter.group, streamer.group, water.group, trees.group)
+    this.scene.add(
+      this.rain.mesh,
+      this.blobs.mesh,
+      this.clutter.group,
+      streamer.group,
+      water.group,
+      trees.group
+    )
     this.noMirror.push(...trees.group.children.slice(0, -1))
     streamer.onTrees = () => {
       trees.dirty = true

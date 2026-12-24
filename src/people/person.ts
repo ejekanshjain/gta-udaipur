@@ -752,6 +752,11 @@ export class Person {
     return !!this.doll
   }
 
+  /** True while a seat or a saddle holds this person off the ground. */
+  get carried() {
+    return this.seat !== null || this.mount !== null
+  }
+
   private readonly at = new THREE.Vector3()
   /** Hips while ragdolling, else the root, in world space. */
   get position() {

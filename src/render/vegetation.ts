@@ -246,7 +246,8 @@ function buildTree(kind: number, f: TreeFile) {
       }
       break
     case TREE.bush:
-      t.wood(m.searsia_lucida, 0.85, bark, 0, true)
+      // The scanned bush has flat twigs that read as brown shards up close, so bushes keep only the stem.
+      t.wood(m.searsia_lucida, 0.85, bark, 0, false)
       crown(
         t,
         m.searsia_lucida,
@@ -258,7 +259,7 @@ function buildTree(kind: number, f: TreeFile) {
       )
       break
     case TREE.flower:
-      t.wood(m.searsia_lucida, 1.25, bark, 0, true)
+      t.wood(m.searsia_lucida, 1.25, bark, 0, false)
       crown(
         t,
         m.searsia_lucida,
@@ -270,7 +271,7 @@ function buildTree(kind: number, f: TreeFile) {
       )
       break
     default:
-      t.wood(m.searsia_lucida, 0.6, bark, 0, true)
+      t.wood(m.searsia_lucida, 0.6, bark, 0, false)
       crown(t, m.searsia_lucida, 0.6, [cells.searsia_lucida1], '#f0d8a0', r, 0.9)
   }
   return t.geometry()

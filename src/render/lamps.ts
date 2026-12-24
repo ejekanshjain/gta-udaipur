@@ -44,7 +44,7 @@ export class Lamps {
   private readonly attribute = new THREE.InstancedBufferAttribute(this.spots, 3)
   private readonly mesh: THREE.Mesh
   private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.Camera()
+  private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private readonly rect = { value: new THREE.Vector3() }
   private readonly base = { value: 0 }
 

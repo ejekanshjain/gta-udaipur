@@ -93,6 +93,11 @@ export class People {
     await Promise.all(ids.map(id => this.host.look(id).load()))
   }
 
+  /** Everyone alive in the scene right now. */
+  get live(): readonly Person[] {
+    return this.people
+  }
+
   /** Every look, for galleries and tests. */
   get all() {
     return [...this.looks.keys()]

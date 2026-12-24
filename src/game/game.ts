@@ -440,6 +440,38 @@ export class Game {
     if (n > 0) this.sound.play('cash')
   }
 
+  /** Lays a soft contact shadow under everyone and everything that stands on the ground. */
+  private grounding() {
+    const { blobs, camera } = this.view
+    const eye = camera.position
+    blobs.begin()
+    for (const p of this.people.live) {
+      if (!p.root.visible || p.carried) continue
+      const at = p.position
+      if ((at.x - eye.x) ** 2 + (at.z - eye.z) ** 2 > 22500) continue
+      // The ground under a jump stays put. Everyone else stands where their feet are.
+      const y = p.ragdolling || p === this.player.person ? this.surface(at.x, at.z, at.y) : at.y
+      blobs.disc(at.x, y, at.z, p.ragdolling ? 0.6 : 0.4, 0.42 * (1 - Math.min(1, (at.y - y) / 2.5)))
+    }
+    for (const v of this.fleet.all) {
+      const c = v.spec.class
+      const at = v.position
+      if (c === 'boat' || (at.x - eye.x) ** 2 + (at.z - eye.z) ** 2 > 22500) continue
+      const y = this.surface(at.x, at.z, at.y)
+      const lift = Math.max(0, at.y - y - 1.2)
+      const { x, z } = v.spec.size
+      if (c === 'bike') blobs.disc(at.x, y, at.z, z * 0.42, 0.4 * (1 - Math.min(1, lift / 3)))
+      else blobs.slab(at.x, y, at.z, v.quaternion, x, z, 0.62 * (1 - Math.min(1, lift / 4)))
+    }
+    for (const a of this.animals.all) {
+      const at = a.position
+      if ((at.x - eye.x) ** 2 + (at.z - eye.z) ** 2 > 22500) continue
+      const y = this.surface(at.x, at.z, at.y)
+      blobs.disc(at.x, y, at.z, a.radius * 1.15, 0.4 * (1 - Math.min(1, Math.abs(at.y - y) / 1.5)))
+    }
+    blobs.end()
+  }
+
   /** Walkable height at a point: terrain, bridge decks, and landmark floors. */
   surface(x: number, z: number, from?: number) {
     const g = this.ground.at(x, z)
@@ -1009,6 +1041,7 @@ export class Game {
     if (screen === 'title') view.focus.copy(view.camera.position)
     this.hearing(dt)
     this.publish()
+    this.grounding()
     view.render(screen === 'pause' || screen === 'map' ? 0 : real)
     input.end()
     this.measure(now)
