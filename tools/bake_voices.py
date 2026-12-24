@@ -135,7 +135,9 @@ def main():
     for l in lines:
         if not l.get('talk'):
             said.setdefault(l['voice'], []).append(l['id'])
-    whole = {(v, c) for v, ids in said.items() for c in CASTS if not c or sum(i + c in files for i in ids) >= 0.9 * len(ids)}
+    whole = {(v, c) for v, ids in said.items() for c in CASTS[1:] if sum(i + c in files for i in ids) >= 0.9 * len(ids)}
+    # The first cast always counts. Story characters have nothing but conversations.
+    whole |= {(l['voice'], '') for l in lines}
     jobs = [(l, cast, l['id'] + cast) for l in lines for cast in CASTS if (l['voice'], cast) in whole and l['id'] + cast in files]
     CACHE.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(3) as pool:
@@ -160,7 +162,7 @@ def main():
     print(f'Packed {len(cues)} recordings of {len(lines)} lines into {len(packs)} files, {size:.1f} MB.')
     slow = [k for k, v in cues.items() if v[3] > 6]
     missing = [l['id'] for l in lines if l['id'] not in files]
-    partial = [i + c for v, c in whole for i in said[v] if i + c not in files]
+    partial = [i + c for v, c in whole if c for i in said[v] if i + c not in files]
     waiting = sorted({v + c for v, ids in said.items() for c in CASTS for i in ids if i + c in files and (v, c) not in whole})
     known = {l['id'] + c for l in lines for c in CASTS}
     for label, ids in (('Missing', missing), ('Missing in a second or third cast', partial), ('Casts that wait for more lines', waiting), ('Silent or broken', silent),
