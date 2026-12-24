@@ -496,20 +496,23 @@ export class Script {
     const dz = from.z - who.z
     const l = Math.hypot(dx, dz) || 1
     const look = new THREE.Vector3(who.x, who.y + eyes - 0.04, who.z)
-    const reach = Math.min(1.75, l * 0.85)
-    let first: THREE.Vector3 | null = null
-    for (const side of [0.62, -0.62, 1.1, -1.1, 1.7, -1.7]) {
+    // Two people who stand close would fill the shot with the back of a head, so go wider round them.
+    const tight = l < 1.7
+    const reach = tight ? 1.5 : Math.min(1.75, l * 0.85)
+    const sides = tight ? [1.2, -1.2, 1.7, -1.7, 2.2, -2.2] : [0.62, -0.62, 1.1, -1.1, 1.7, -1.7]
+    let best: THREE.Vector3 | null = null
+    for (const side of sides) {
       const eye = new THREE.Vector3(
         who.x + (dx / l) * reach - (dz / l) * side,
         who.y + eyes + 0.02,
         who.z + (dz / l) * reach + (dx / l) * side
       )
-      first ??= eye
       if (!this.clear(eye, look)) continue
-      first = eye
+      best = eye
       break
     }
-    if (first) this.g.camera.shot = { eye: first, look, fov: 34 }
+    // With no clear view of the face, the picture stays behind the hero.
+    this.g.camera.shot = best && { eye: best, look, fov: 34 }
   }
 
   /** A wide shot of two people from the side, which leaves the sky free for the title card. */

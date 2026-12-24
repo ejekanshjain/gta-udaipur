@@ -297,7 +297,11 @@ export class Missions {
     }
     if (g.police.stars) g.police.reset()
     // A checkpoint keeps the light it had. The sky moves on while you play.
-    if (def.hour !== undefined && !from) await clearSky(g, def.hour)
+    if (def.hour !== undefined && !from) {
+      await clearSky(g, def.hour)
+      // The time-lapse may pass a misty dawn, and the weather holds still during a mission.
+      g.weather.set('clear', 600, true)
+    }
     if (!this.busy) return
     // Going back to a checkpoint keeps what you did before it.
     if (!from) g.cheats.begin()
