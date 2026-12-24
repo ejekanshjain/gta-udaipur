@@ -52,6 +52,10 @@ export const play: Activity['run'] = async (m, a) => {
   p.place(bat.x + s.x * 0.45, bat.z + s.z * 0.45, h - 0.5)
   p.frozen = true
   g.combat.arm(p.person, 'cricket', 'bat')
+  m.after(() => {
+    g.combat.arm(p.person, 'cricket', 'fists')
+    g.combat.select(g.combat.current)
+  })
 
   // A strip of rolled earth, and no tall grass.
   g.view.clutter.enabled = false

@@ -8,7 +8,7 @@ import { live } from '../types'
 import { canLeave, fence, film, solid } from './stage'
 
 const FOES: [name: string, look: string, power: number, wits: number][] = [
-  ['Chhotu', 'student_m', 0.55, 0.95],
+  ['Chhotu', 'shirt_1', 0.55, 0.95],
   ['Gopal Doodhwala', 'tshirt', 0.75, 0.82],
   ['Raghu Pahalwan', 'shirt_2', 0.95, 0.7],
   ['Bhim Singh', 'kurta_1', 1.15, 0.6],
@@ -85,8 +85,8 @@ const bouts: Activity['run'] = async (m, a, keep) => {
     'shopkeeper'
   ]
   for (let i = 0; i < 8; i++) {
-    // Leave the camera's side open.
-    const t = 0.5 + (i / 7) * 3.3
+    // They stand in the far half, where the camera sees them.
+    const t = -0.4 + (i / 7 - 0.5) * 3
     const n = m.actor(looks[i], cx + Math.cos(t) * 6.2, cz + Math.sin(t) * 6.2, 0)
     n.heading = Math.atan2(cx - n.pos.x, cz - n.pos.z)
     n.person.play('clap', { loop: true })
@@ -164,7 +164,7 @@ const bouts: Activity['run'] = async (m, a, keep) => {
       // He leans on you all the time, less when he is out of breath.
       grip -= dt * power * (tired ? 0.02 : 0.085)
       if (input.hit('jump') || input.hit('fire')) {
-        const force = mine > 0.12 ? (tired ? 0.085 : 0.042) : 0.008
+        const force = mine > 0.12 ? (tired ? 0.052 : 0.036) : 0.008
         grip += force / (0.7 + power * 0.4)
         his -= tired ? 0.02 : 0.05
         mine -= 0.085

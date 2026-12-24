@@ -121,6 +121,8 @@ export class Hints {
   /** The hint to show now, or an empty string. */
   text() {
     const { g } = this
+    // Games and scenes that hold you in place bring their own hints.
+    if (g.player.frozen) return ''
     if (this.now && (g.time > this.until || !this.now.when(g))) {
       this.now = null
       this.until = g.time + GAP

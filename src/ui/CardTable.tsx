@@ -6,7 +6,7 @@ import { Keyed } from './Keys'
 const count = new Intl.NumberFormat('en-IN')
 
 function Card({ card, small, turn }: { card: number | null; small?: boolean; turn: number }) {
-  const size = small ? 'h-[4.3rem] w-[3rem]' : 'h-[9.4rem] w-[6.6rem]'
+  const size = small ? 'h-[3.3rem] w-[2.3rem]' : 'h-[6.6rem] w-[4.6rem]'
   const lean = { transform: `rotate(${turn}deg)` }
   if (card === null)
     return (
@@ -27,12 +27,12 @@ function Card({ card, small, turn }: { card: number | null; small?: boolean; tur
       aria-label={`${rank} ${suit}`}
     >
       <span
-        className={`tight absolute top-[0.1em] left-[0.25em] leading-none ${small ? 'text-[1.5rem]' : 'text-[2.6rem]'}`}
+        className={`tight absolute top-[0.1em] left-[0.25em] leading-none ${small ? 'text-[1.2rem]' : 'text-[1.9rem]'}`}
       >
         {rank}
       </span>
       <span
-        className={`absolute right-[0.18em] bottom-0 leading-none ${small ? 'text-[2.1rem]' : 'text-[4.8rem]'}`}
+        className={`absolute right-[0.18em] bottom-0 leading-none ${small ? 'text-[1.6rem]' : 'text-[3.3rem]'}`}
       >
         {suit}
       </span>
@@ -42,7 +42,7 @@ function Card({ card, small, turn }: { card: number | null; small?: boolean; tur
 
 function Rival({ p }: { p: CardPlayer }) {
   return (
-    <div className={`w-[14rem] ${p.packed ? 'opacity-45' : ''}`}>
+    <div className={`w-[11rem] ${p.packed ? 'opacity-45' : ''}`}>
       <div
         className={`bg-raat px-3 py-1.5 ${p.turn ? 'shadow-[inset_0_-0.3rem_0_var(--color-haldi)]' : ''}`}
       >
@@ -84,11 +84,11 @@ export default function CardTable({ table: t }: { table: Table }) {
       <div className="absolute top-[1.4rem] left-[1.7rem]">
         <div className="bg-haldi text-raat px-4 py-1.5">
           <div className="text-[1.1rem] leading-tight font-extrabold">Pot</div>
-          <div className="figures font-sign text-[2.6rem] leading-none">{count.format(t.pot)}</div>
+          <div className="figures font-sign text-[1.9rem] leading-none">{count.format(t.pot)}</div>
         </div>
         <div className="bg-raat text-dhool mt-1 px-4 py-1 text-[1.15rem]">Hand {t.deal}</div>
       </div>
-      <div className="absolute inset-x-0 bottom-[1.8rem] flex flex-col items-center">
+      <div className="absolute inset-x-0 bottom-[1.3rem] flex flex-col items-center">
         <div className="mb-2 flex items-end gap-2">
           {(me.cards ?? [null, null, null]).map((c, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a hand is three fixed places.
@@ -96,20 +96,20 @@ export default function CardTable({ table: t }: { table: Table }) {
           ))}
         </div>
         <div className="flex items-stretch gap-2">
-          <div className="bg-raat grid min-w-[12rem] place-items-center px-4 py-1">
+          <div className="bg-raat grid min-w-[9rem] place-items-center px-4 py-1">
             <span className="text-dhool text-[1.05rem]">
               {me.packed ? 'Packed' : t.hand || 'Blind'}
             </span>
-            <span className="figures tight text-haldi text-[1.8rem] leading-none font-extrabold">
+            <span className="figures tight text-haldi text-[1.4rem] leading-none font-extrabold">
               {count.format(me.chips)} chips
             </span>
           </div>
           {t.moves.map((m, i) => (
             <div
               key={m.id}
-              className={`px-5 py-1.5 text-center ${i === t.pick ? 'bg-rani text-chuna' : 'bg-haldi text-raat'}`}
+              className={`px-4 py-1 text-center ${i === t.pick ? 'bg-rani text-chuna' : 'bg-haldi text-raat'}`}
             >
-              <div className="text-[1.35rem] leading-tight font-extrabold">{m.label}</div>
+              <div className="text-[1.15rem] leading-tight font-extrabold">{m.label}</div>
               <div className="figures text-[1.1rem] leading-tight">
                 {m.cost ? count.format(m.cost) : 'Free'}
               </div>

@@ -8,8 +8,8 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     hindi: 'गली क्रिकेट',
     brief:
       'Twelve balls, three wickets, and a boundary marked with slippers. Time the swing and pick your side.',
-    x: 1060,
-    z: 370,
+    x: 1016,
+    z: 600,
     unit: 'runs',
     medals: [40, 28, 14],
     reward: 900,
@@ -92,11 +92,11 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     title: 'Teen Patti Night',
     hindi: 'तीन पत्ती',
     brief:
-      'Ten hands with play money and three liars. Play blind to pay half. Nobody here has ever folded a pair.',
+      'Seven hands with play money and three liars. Play blind to pay half. Nobody here has ever folded a pair.',
     x: 4,
     z: -520,
     unit: 'chips',
-    medals: [2600, 1700, 1100],
+    medals: [2200, 1500, 1050],
     reward: 1200,
     keys: [
       ['Choose', 'A D'],

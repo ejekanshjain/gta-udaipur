@@ -297,7 +297,9 @@ function Meter({ label, band }: { label: string; band?: readonly [number, number
   const mark = useRef<HTMLDivElement>(null)
   useFrame(() => {
     if (needle.current) needle.current.style.left = `${Math.max(0, Math.min(1, live.meter)) * 100}%`
-    if (mark.current) mark.current.style.left = `${Math.max(0, Math.min(1, live.mark)) * 100}%`
+    if (!mark.current) return
+    mark.current.style.left = `${Math.max(0, Math.min(1, live.mark)) * 100}%`
+    mark.current.hidden = !live.mark
   })
   return (
     <div className="w-[17rem] max-w-[60vw]">

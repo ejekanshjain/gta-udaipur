@@ -566,7 +566,7 @@ export const EVENTS: { id: string; title: string; look: string; tale: Tale }[] =
   },
   {
     id: 'ev-phone',
-    title: 'A snatched phone',
+    title: 'A snatched phone.',
     look: 'tourist_f',
     tale: async (m, who) => {
       const { g } = m
@@ -629,7 +629,7 @@ export const EVENTS: { id: string; title: string; look: string; tale: Tale }[] =
   },
   {
     id: 'ev-fight',
-    title: 'A fight over parking',
+    title: 'A fight over parking.',
     look: 'shirt_2',
     tale: async (m, who) => {
       const { g } = m
@@ -682,13 +682,13 @@ export const EVENTS: { id: string; title: string; look: string; tale: Tale }[] =
   },
   {
     id: 'ev-push',
-    title: 'An auto that will not start',
+    title: 'An auto that will not start.',
     look: 'driver',
     tale: rickshaw
   },
   {
     id: 'ev-spill',
-    title: 'Coins all over the road',
+    title: 'Coins all over the road.',
     look: 'sadhu',
     tale: async (m, who) => {
       const { g } = m

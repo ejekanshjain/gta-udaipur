@@ -7,7 +7,7 @@ import { canLeave, fence, film, solid } from './stage'
 
 const START = 1000
 const BOOT = 20
-const DEALS = 10
+const DEALS = 7
 /** Height of the drum they play on. */
 const TABLE = 0.56
 /** The most one bet can be. */
@@ -29,7 +29,7 @@ const FOLD = ['Bas, I am out.', 'My wife will ask. Pack.', 'These cards insult m
 const RAISE = ['Double. Look at my face.', 'More! It is only money.', 'Chaal. A big one.']
 const CALL = ['Chaal.', 'I am still here.', 'Continue, continue.']
 
-/** Ten hands on a mat with three people who all claim to be losing. */
+/** Seven hands on a mat with three people who all claim to be losing. */
 export const play: Activity['run'] = async (m, a) => {
   const { g } = m
   const p = g.player
@@ -229,7 +229,8 @@ export const play: Activity['run'] = async (m, a) => {
           }
         } else {
           publish()
-          await m.wait(0.8 + Math.random() * 0.9)
+          // Nobody waits for you once you packed.
+          await m.wait((0.8 + Math.random() * 0.9) * (me.packed ? 0.3 : 1))
           if (!s.seen && (round > 1 || Math.random() < 0.4 - s.nerve * 0.3)) s.seen = true
           const k = s.seen ? strength(s.cards) : 0.5 + s.nerve * 0.1
           const heat = Math.min(0.4, stake / 700 + round * 0.02)
@@ -249,7 +250,7 @@ export const play: Activity['run'] = async (m, a) => {
             say(i, (up ? RAISE : CALL)[Math.floor(Math.random() * 3)])
           }
           publish()
-          await m.wait(0.5)
+          await m.wait(me.packed ? 0.15 : 0.5)
           for (const n of men) n.person.stop('talk')
         }
       }
@@ -279,7 +280,7 @@ export const play: Activity['run'] = async (m, a) => {
       )
     }
     publish()
-    await m.wait(3.2)
+    await m.wait(me.packed ? 1.8 : 3.2)
     p.person.stop('clap')
     for (const n of men) {
       n.person.stop('talk')
