@@ -127,7 +127,7 @@ export class Look {
   hair: THREE.BufferGeometry | null = null
   hairMaterial: THREE.MeshStandardMaterial | null = null
   /** Hair above this bind-pose plane hides under a turban. Zero hides nothing. */
-  readonly lid = { value: new THREE.Vector4() }
+  readonly lid = { value: new THREE.Vector4(0, 0, 0, 0) }
   /** 0 for bare hands, then 1 to 3 for ever richer henna. Only Meera's looks draw it. */
   readonly mehndi = { value: 0 }
   /** Middle and radius of the left and right eyeball in the bind pose. */

@@ -490,7 +490,7 @@ const pyjama = color => ({
 /** What makes the heroes who they are. Every outfit in their wardrobe shares it. */
 const VEER = {
   sculpt: { noseHook: 1.5, jaw: 2, cheekbone: 1.5, chin: 2, eyes: -0.1 },
-  strands: { scalp: { comb: 'crop', long: 0.034, puff: 0.007, per: 2 } },
+  strands: { scalp: { comb: 'crop', long: 0.044, puff: 0.016, per: 2.4, messy: 0.45 } },
   cards: false,
   hero: true,
   atlas: 2048,
@@ -522,7 +522,10 @@ export const CUTS = {
 }
 const MEERA = {
   sculpt: { eyes: 0.03, noseLong: -1, lips: 0.8, cheekbone: 1.5, wide: -0.02 },
-  strands: { lashes: { long: 0.0095 }, scalp: { comb: 'part', long: 0.06, puff: 0.003 } },
+  strands: {
+    lashes: { long: 0.0095 },
+    scalp: { comb: 'part', long: 0.07, puff: 0.009, messy: 0.7 }
+  },
   cards: false,
   hero: true,
   atlas: 2048,
@@ -801,7 +804,7 @@ export const LOOKS = [
       shapeBody: sleeves,
       wear: [
         ['trim'],
-        ['braid', { long: 0.5 }],
+        ['braid', { long: 0.54, size: 1.28, tie: 0.84 }],
         ['earrings', { drop: 0.026 }],
         ['nosepin'],
         ['bangles', { count: 3, arms: ['L'] }],
@@ -833,7 +836,7 @@ export const LOOKS = [
         }
       ],
       shapeBody: sleeves,
-      wear: [['trim'], ['braid', { long: 0.5 }], ['nosepin']],
+      wear: [['trim'], ['braid', { long: 0.54, size: 1.28, tie: 0.84 }], ['nosepin']],
       variants: [
         {},
         { a: '#2f8a8a', b: '#d9d3dc' },
@@ -1054,18 +1057,20 @@ export const LOOKS = [
     },
     strands: {
       scalp: { comb: 'back', long: 0.03 },
-      beard: { long: 0.026, side: 0.024, part: 0.5 },
-      moustache: { style: 'rajput', size: 1.15, dense: 1.3 }
+      beard: { long: 0.042, side: 0.032, part: 0.9, puff: 0.008, wide: 0.007 },
+      moustache: { style: 'rajput', size: 1.3, dense: 1.4 }
     },
-    greying: { pale: '#e4e0d8', share: 0.85 },
-    beardGrey: { dark: '#8d877e', share: 0.8 },
+    greying: { pale: '#d6d1c6', share: 0.7 },
+    // Iron grey, parted at the chin and brushed up to the ears in the Rajput way.
+    beardGrey: { dark: '#3f3a35', pale: '#cbc5b8', share: 0.55 },
     ...kurta({ color: '#e2d6bd', slot: undefined }),
     head: 'Male_Adult_05',
+    face: 'Male_Adult_21',
     elder: true,
     cards: false,
     normal: 512,
     hair: WHITE,
-    beard: '#e6e2da',
+    beard: '#8f897e',
     gait: 'm_stroll',
     beads: '#e8dcc0',
     tiles: {
@@ -1696,11 +1701,13 @@ export const LOOKS = [
     sculpt: { noseLong: 3, hollow: 5, cheekbone: 3, brow: 3, long: 3, eyes: -0.08 },
     strands: {
       scalp: { comb: 'back', long: 0.04 },
-      beard: { long: 0.2, side: 0.05, per: 3, wide: 0.009 },
-      moustache: { style: 'droop', size: 1.05 }
+      beard: { long: 0.24, side: 0.07, per: 4, wide: 0.011, puff: 0.007 },
+      moustache: { style: 'droop', size: 1.25, dense: 1.2 }
     },
     greying: { share: 0.8 },
-    beardGrey: { dark: '#8a8378', share: 0.75 },
+    // Long, uncut, and yellowed by woodsmoke.
+    beardGrey: { dark: '#7d7158', pale: '#d2c7ac', share: 0.6 },
+    face: 'Male_Adult_15',
     areas: ['old', 'tourist'],
     body: 'Male_Adult_21',
     head: 'Male_Adult_05',
@@ -1709,7 +1716,7 @@ export const LOOKS = [
     elder: true,
     skin: SKIN.brown,
     hair: WHITE,
-    beard: '#d6cfc0',
+    beard: '#b3a88e',
     tilak: '#d8431c',
     gait: 'm_stroll',
     size: 0.94,
@@ -2834,18 +2841,19 @@ export const LOOKS = [
     sculpt: { noseLong: 3.5, noseHook: 2.5, hollow: 4, cheekbone: 2, brow: 2, long: 2, eyes: -0.1 },
     strands: {
       scalp: { comb: 'back', long: 0.03 },
-      beard: { long: 0.075, side: 0.03, per: 4 },
-      moustache: { style: 'chevron', size: 0.85 }
+      beard: { long: 0.085, side: 0.012, per: 5, wide: 0.007 },
+      moustache: { style: 'chevron', size: 0.6, dense: 0.6 }
     },
-    greying: { pale: '#e4e0d8', share: 0.9 },
-    beardGrey: { dark: '#8d877e', share: 0.85 },
+    greying: { pale: '#dedad2', share: 0.9 },
+    // A neat white beard a fist long at the chin, with the cheeks and the lip kept short.
+    beardGrey: { dark: '#77736c', pale: '#dcd9d2', share: 0.72 },
     ...kurta({ color: '#b9c2c4', slot: undefined }, '#d9d6cc', waistcoat('#3a3b3f', '#8a8478')),
     head: 'Male_Adult_05',
     elder: true,
     cards: false,
     skin: SKIN.dusk,
     hair: WHITE,
-    beard: '#e2ded6',
+    beard: '#a9a59d',
     gait: 'm_stroll',
     size: 0.91,
     shapeBody: (p, n, d) => raised(p, n) + girth(-0.012)(p, n, d),
