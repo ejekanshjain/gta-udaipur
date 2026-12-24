@@ -2310,3 +2310,25 @@ export const LOOKS = [
     wear: [['bag', { size: 0.85 }]]
   }
 ]
+
+/** The cut of the clothes on each source body, which decides how they fold. A look may name its own in `drape`. */
+const DRAPE = {
+  Male_Adult_08: { top: 'shirt', bottom: 'jeans' },
+  Male_Adult_09: { top: 'tee', bottom: 'jeans' },
+  Male_Adult_15: { top: 'kurta', bottom: 'pyjama' },
+  Female_Adult_03: { top: 'shirt', bottom: 'jeans' },
+  Medical_Female_01: { top: 'kurta', bottom: 'pyjama' },
+  Female_Party_01: { top: 'tight', bottom: 'tight' },
+  Wood_Male_01: { top: 'shirt', bottom: 'jeans' },
+  Male_Adult_06: { top: 'tee', bottom: 'jeans' },
+  Male_Adult_21: { top: 'robe', bottom: 'pyjama' },
+  Female_Adult_06: { top: 'robe', bottom: 'pyjama' },
+  Female_Adult_14: { top: 'knit', bottom: 'jeans' },
+  Female_Adult_10: { top: 'robe', bottom: 'pyjama' },
+  Male_Adult_05: { top: 'coat', bottom: 'trousers' },
+  Male_Adult_20: { top: 'knit', bottom: 'jeans' },
+  Female_Adult_12: { top: 'knit', bottom: 'jeans' },
+  Male_Child_01: { top: 'tee', bottom: 'jeans' },
+  Female_Child_01: { top: 'tee', bottom: 'jeans' }
+}
+for (const l of LOOKS) if (l.body) l.drape = { ...DRAPE[l.body], ...l.drape }

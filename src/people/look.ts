@@ -210,7 +210,7 @@ export class Look {
       vertexHead: `attribute float ao; varying float vAo; varying vec4 vEye; ${henna ? 'varying vec3 vBind;' : ''}`,
       // Eyeballs hang on their own two bones. Their rest direction says where the iris goes.
       vertex: `vAo = ao; vEye = vec4(normal, skinIndex.x == ${BONE.LEye}.0 || skinIndex.x == ${BONE.REye}.0 ? 1.0 : 0.0);`,
-      fragmentHead: `varying float vAo; varying vec4 vEye; float skin, relief, woven; ${henna ? MEHNDI : ''}
+      fragmentHead: `varying float vAo; varying vec4 vEye; float skin, relief, woven, fold; ${henna ? MEHNDI : ''}
         uniform sampler2D tMask; uniform mat3 uSlotA; uniform mat3 uSlotB; uniform mat3 uSlotC; uniform float uRest; uniform vec3 uIris;
         // Drawn from the direction on the ball, so an eye stays sharp at any distance.
         vec3 eyeball(vec3 d) {
@@ -232,6 +232,8 @@ export class Look {
         skin = clamp(3.0 - mask.a * 4.0, 0.0, 1.0) * (1.0 - vEye.w);
         woven = clamp(mask.a * 4.0 - 3.0, 0.0, 1.0);
         relief = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
+        // The alpha of cloth holds the height of its folds: 9 mm either side of 0.775.
+        fold = (texel.a - 0.775) * 0.04 * woven;
         // Threads cross about every three millimetres. They fade out before they are too small to draw.
         vec2 thread = vMapUv * 1150.0;
         float fine = woven * smoothstep(0.75, 0.25, max(fwidth(thread.x), fwidth(thread.y)));
@@ -243,6 +245,11 @@ export class Look {
         texel.rgb *= mix(0.42, 1.0, smoothstep(0.1, 0.95, vAo));
         // Sunlit cotton is about 60 percent reflective. Brighter paint would burn out in the bloom pass.
         texel.rgb *= mix(1.0, 0.66, smoothstep(0.3, 0.85, dot(texel.rgb, vec3(0.3, 0.59, 0.11))));
+        // A valley between folds is dark and keeps more of its colour. A ridge catches a little more light.
+        float crease = fold / (0.0028 + abs(fold)), dip = max(-crease, 0.0), pale = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
+        texel.rgb = mix(vec3(pale), texel.rgb, 1.0 + 0.3 * dip) * (1.0 - dip * mix(0.5, 0.7, smoothstep(0.2, 0.55, pale)) + 0.14 * max(crease, 0.0));
+        // Shade on white cotton takes the blue of the sky.
+        texel.rgb *= mix(vec3(1.0), vec3(0.94, 0.98, 1.04), dip * smoothstep(0.3, 0.55, pale));
         // Painted skin carries its own shading, which reads as near black in the shade. Lift the darkest skin the most.
         texel.rgb *= mix(1.0, clamp(pow(dot(texel.rgb, vec3(0.3, 0.59, 0.11)) + 0.004, -0.22) * 0.82, 1.0, 1.9), min(1.0, skin));
         if (vEye.w > 0.5) texel.rgb = eyeball(normalize(vEye.xyz));
@@ -255,7 +262,7 @@ export class Look {
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1) * faceDirection;
-          float high = relief * mix(0.0022, 0.006, skin) + weave * 0.001;
+          float high = relief * mix(0.0022, 0.006, skin) + weave * 0.001${this.normal ? '' : ' + fold * 2.4'};
           vec2 dh = vec2(dFdx(high), dFdy(high)) * bump;
           normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }

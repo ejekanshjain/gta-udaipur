@@ -17,6 +17,9 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np
 from PIL import Image, ImageDraw
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bake_people_folds as cloth_folds
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEX = os.path.join(ROOT, 'assets-src/people/tex')
 CACHE = os.path.join(ROOT, 'node_modules/.cache/people')
@@ -483,7 +486,7 @@ class Atlas:
         return P
 
     def body_maps(self, size):
-        """Rasterises the body rectangle: position, island kind, and bone per texel."""
+        """Rasterises the body rectangle: position, island kind, bone, and island number per texel."""
         m = self.mesh
         x0, y0, w, h = (v / 1024 for v in self.look['rects']['body'])
         uv = (m['uv'].reshape(-1, 2) - [x0, y0]) / [w, h]
@@ -525,6 +528,7 @@ class Atlas:
         P = np.zeros((size, size, 3), np.float32)
         K = np.zeros((size, size), np.uint8)
         B = np.zeros((size, size), np.uint8)
+        C = np.zeros((size, size), np.int32)
         px = uv * size - 0.5
         for t in tri:
             a, b, c = px[t]
@@ -544,7 +548,8 @@ class Atlas:
             P[s][q] = p[q]
             K[s][q] = kind[t[0]]
             B[s][q] = main[t[0]]
-        return P, K, B
+            C[s][q] = root[t[0]] + 1
+        return P, K, B, C
 
     def save(self):
         """Fills the gaps between islands with nearby colour, then writes the files."""
@@ -552,7 +557,7 @@ class Atlas:
         name = os.path.join(OUT, look['id'])
         im = np.dstack([self.col, self.a])
         Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8)).save(
-            name + '.webp', quality=look.get('quality', 84), alpha_quality=80, exact=True, method=5
+            name + '.webp', quality=look.get('quality', 84), alpha_quality=100, exact=True, method=5
         )
         # Alpha says what a texel is made of: a half for skin, three quarters for leather, hair, and metal, one for cloth.
         # It stays above a half, because browsers may drop the colour of clear texels.
@@ -574,6 +579,19 @@ def fill_black(c, passes=(2, 4, 8, 16)):
         w = blur(ok, r)
         s = blur(c * ok[..., None], r) / np.maximum(w, 1e-4)[..., None]
         k = (done < 0.5) & (w > 0.02)
+        out[k] = s[k]
+        done[k] = 1
+    return out
+
+
+def spread(h, inside, passes=(2, 5, 12, 30, 80)):
+    """Carries a height map past the edges of its islands, so that no step appears along a seam."""
+    ok = inside.astype(np.float32)
+    out, done = h * ok, ok.copy()
+    for r in passes:
+        w = blur(ok, r)
+        s = blur(h * ok, r) / np.maximum(w, 1e-4)
+        k = (done < 0.5) & (w > 0.01)
         out[k] = s[k]
         done[k] = 1
     return out
@@ -992,7 +1010,7 @@ def body(at, look):
     src = load_tex(look['body'], 'body', 1024 if not look.get('hero') else 2048)[..., :3].copy()
     src = erase(src, look.get('erase', []), src.shape[0])
     c = np.asarray(Image.fromarray((src * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS), np.float32) / 255
-    P, K, B = at.body_maps(size)
+    P, K, B, C = at.body_maps(size)
     R = regions(look, c, P, K, B, size)
     out = c.copy()
     m = np.zeros((size, size, 3), np.float32)
@@ -1054,8 +1072,6 @@ def body(at, look):
     # Spread the mask past island edges, or seams keep the old colour.
     inside = (K > 0).astype(np.float32)
     m = np.where((K > 0)[..., None], m, blur(m, 2.2) / np.maximum(blur(inside, 2.2), 1e-3)[..., None])
-    out = np.where((K > 0)[..., None], out, 0)
-    out = fill_black(np.clip(out, 0, 1))
     n = None
     if look.get('normal'):
         # Some bodies come without a normal map. Their cloth stays flat, and the face keeps its detail.
@@ -1066,7 +1082,19 @@ def body(at, look):
         )
         n = np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS), np.float32) / 255
     skin = np.clip(R['skin'] * (1 - painted), 0, 1)
-    at.put('body', out, mask=m, nrm=n, skin=skin, weave=woven * (1 - skin) * (K > 0) * (K != 3))
+    weave = woven * (1 - skin) * (K > 0) * (K != 3)
+    # Folds go on last, over every print and seam, and their height goes into the alpha for the light to find.
+    H, slope, fine = cloth_folds.folds(look, P, K, B, C, R, weave, BONES)
+    out = out * cloth_folds.shade(H, slope, weave > 0.3, cloth_folds.density(P, weave > 0.3), blur)[..., None]
+    out = fill_black(np.clip(np.where((K > 0)[..., None], out, 0), 0, 1))
+    H = spread(H, K > 0)
+    if n is not None:
+        # A look with a normal map carries its folds there, where slopes keep their precision up close.
+        f = cloth_folds.normals(H + fine, P, K > 0)
+        n = n * 2 - 1
+        n = np.dstack([n[..., :2] + f[..., :2], n[..., 2:]])
+        n = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4) * 0.5 + 0.5
+    at.put('body', out, alpha=cloth_folds.encode(H), mask=m, nrm=n, skin=skin, weave=weave)
 
 
 def opacity(at, look):
@@ -1183,7 +1211,9 @@ def tiles(at, look):
         m = np.zeros((h, w, 3), np.float32)
         if t.get('slot'):
             m[..., 'abc'.index(t['slot'])] = slot
-        at.put(name, c, mask=m, weave=0 if t.get('hard') else 1)
+        high, slope = cloth_folds.drape(kind, u, v, [W, H], sum(map(ord, look['id'] + name)))
+        c = c * (1 - 0.3 * np.clip(slope, -0.7, 0.7))[..., None]
+        at.put(name, c, alpha=cloth_folds.encode(high), mask=m, weave=0 if t.get('hard') else 1)
 
 
 def bake(look):

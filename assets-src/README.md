@@ -53,6 +53,7 @@ python3 tools/bake_people_textures.py veer meera
 - `bake_people_mesh.mjs` mixes a body, head, and face, reshapes the face, simulates the cloth, and writes three detail levels.
 - `bake_people_hair.mjs` grows moustaches, beards, brows, lashes, and scalp hair as cards on the skin. The mesh script calls it.
 - `bake_people_textures.py` paints the atlas and the mask that lets each person wear different colours. The mesh script also runs it with `--hair` to find the hairline.
+- `bake_people_folds.py` lays folds over the clothes. The texture script calls it.
 - `bake_people_strands.py` draws the hair clumps that every card shares. Run it only after you change them.
 - `bake_people_extract.mjs` and `bake_people_import.py` fill `people/` from original Rocketbox FBX and PNG files. You need them only to add an avatar, a clip, or a normal map.
 
@@ -63,6 +64,8 @@ Cloth comes from these parts of `bake_people_looks.mjs` and `bake_people_texture
 - `print` names a fabric: `bandhani`, `leheriya`, `mothra`, `block`, `buti`, `jaal`, `dabu`, `ajrakh`, `doria`, `zari`, `mirror`, `stripe`, `check`, `plaid`, `khadi`, or `knit`. `colors` lists its ground and motif colours, and `scale` resizes it.
 - `stitch`, `placket`, `pocket`, and `hems` paint seams and buttons at places on the body. A `shade` entry darkens cloth and keeps its colour choice.
 - `girth` makes a person stout or thin. Pass it as `shapeBody`.
+- `drape` names the cut, which decides the folds: `top` is `shirt`, `tee`, `kurta`, `robe`, `knit`, `tight`, or `coat`, and `bottom` is `jeans`, `trousers`, `pyjama`, `churidar`, or `tight`. `DRAPE` holds the cut of each source body. `sharp` from 0 to 1 pinches the valleys, and `more` scales one recipe, such as `{ fall: 1.4 }`.
+- The alpha of the atlas stores the fold height of cloth, 9 mm either side of 0.775. Looks with a normal map get their folds there too.
 - A gold border is gota patti. Give a tile `border` or `bands` with a `gold` colour.
 
 These fields in `bake_people_looks.mjs` shape a face:
