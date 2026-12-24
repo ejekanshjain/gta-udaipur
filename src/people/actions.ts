@@ -69,6 +69,8 @@ export type Action =
   | 'tread'
   | 'startle'
   | 'dodge'
+  | 'stomp'
+  | 'beatDown'
 
 /** A bone that things can hang on. */
 export type Anchor = 'head' | 'handR' | 'handL' | 'spine' | 'hips'
@@ -197,7 +199,10 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   tread: { clips: ['tread'], loop: true, fade: 0.4 },
   // In front of a vehicle: a flinch that holds, and a headlong dive that ends on the ground.
   startle: { clips: ['startle'], fade: 0.08, holds: true },
-  dodge: { clips: ['dodge'], fade: 0.08, holds: true },
+  dodge: { clips: ['dodge'], fade: 0.06, holds: true },
+  // On someone who lies on the ground.
+  stomp: { clips: ['stomp', 'kickLow'], fade: 0.06, contact: 0.27, violent: true },
+  beatDown: { clips: ['beatDown'], fade: 0.06, contact: 0.25, violent: true },
   die: { clips: ['die'], fade: 0.12, violent: true, holds: true }
 }
 

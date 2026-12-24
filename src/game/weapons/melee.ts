@@ -428,12 +428,14 @@ export class Melee {
     const at = n.person.position
     player.heading = Math.atan2(at.x - player.pos.x, at.z - player.pos.z)
     const bare = combat.current === 'fists'
-    const blow = act(bare ? 'stomp' : 'swingDown', bare ? 'kick' : 'swing')
+    const blow = act(bare ? 'stomp' : 'beatDown', bare ? 'kick' : 'swing')
     const contact = ACTIONS[blow].contact ?? 0.2
     player.person.play(blow)
     this.next = time + 0.62
     this.busyUntil = time + contact + 0.1
-    this.foe = null
+    // Steps in, so the foot comes down on them.
+    this.foe = n
+    this.reach = 0.55
     sound.play('whoosh', { at: player.pos })
     this.g.later(contact, () => {
       if (!n.alive || n.gone) return

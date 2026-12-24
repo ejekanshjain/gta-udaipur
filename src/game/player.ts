@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Animal } from '../animals'
 import type { Person } from '../people'
+import type { Cause } from '../people/ragdoll'
 import type { Vehicle } from '../vehicles'
 import { ROAD } from '../world/data'
 import { Boarding } from './boarding'
@@ -22,6 +23,8 @@ const SPRINT = 6.4
 const V = new THREE.Vector3()
 const M = new THREE.Matrix4()
 const S = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
+const TURN = new THREE.Quaternion()
 
 /** What can hurt the hero. */
 export type Harm =
@@ -91,9 +94,15 @@ export class Player {
   private readonly collider: RAPIER.Collider
   private readonly mover: RAPIER.KinematicCharacterController
   private boarding: Boarding | null = null
+  /** Whether you push to move while a scripted move still plays, which cuts its end short. */
+  eager = false
+  /** When the hero last stepped out, so a second tap on the key does not climb straight back in. */
+  private outAt = -9
   private down = 0
   hurtAt = -99
   private stepAt = 0
+  /** Whether the stick or keys were let go since the walk to a door began. */
+  private let = false
   private wantX = 0
   private wantZ = 0
   private wantSpeed = 0
@@ -286,7 +295,14 @@ export class Player {
       this.g.riding.control(dt)
       return
     }
-    if (this.state === 'boarding' || this.state === 'down' || this.state === 'climb') return
+    this.eager = !this.frozen && Math.hypot(input.moveX, input.moveY) > 0.4
+    if (this.state === 'boarding') {
+      // Letting go and pushing again calls off the walk to a door.
+      if (!this.eager) this.let = true
+      else if (this.let && this.boarding?.walking) this.place(this.pos.x, this.pos.z, this.heading)
+      return
+    }
+    if (this.state === 'down' || this.state === 'climb') return
     this.aiming = !this.frozen && input.held('aim') && this.state === 'foot'
     // On the back of a lorry there is nowhere to walk, climb, or board.
     if (this.carried) return
@@ -327,11 +343,12 @@ export class Player {
       )
     this.stunned = Math.max(0, this.stunned - dt)
     // A blow or a punch of your own plants your feet.
-    if (this.person.getUpTime > 0) this.wantSpeed = 0
+    if (this.person.getUpTime > 0.24) this.wantSpeed = 0
     else if (this.stunned > 0 || this.g.combat.busy) this.wantSpeed *= 0.12
     if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7) * this.g.cheats.swim
     else if (sprint) this.wantSpeed *= this.g.cheats.run
     this.breathe(dt, input.held('crouch') && !this.frozen)
+    if (this.state === 'swim') this.haul(dt)
     const { cover } = this.g.combat
     if (cover.active) {
       const w = this.want
@@ -364,7 +381,7 @@ export class Player {
       return
     }
     if (free && input.hit('jump') && !this.climb()) this.jumpAt = this.g.time
-    if (input.hit('enter') && !this.frozen) this.tryBoard()
+    if (input.hit('enter') && !this.frozen && this.g.time - this.outAt > 0.45) this.tryBoard()
   }
 
   /** Starts a roll the way the hero moves. */
@@ -376,6 +393,20 @@ export class Player {
     this.stamina = Math.max(0, this.stamina - 0.1)
     this.person.play('roll', { rate: 1.75 })
     this.g.sound.play('land', { at: this.pos, gain: 0.5 })
+  }
+
+  /** Seconds a swimmer has pushed against a bank, and how far the body tips down or up on its way through the water. */
+  private pressing = 0
+  private tip = 0
+
+  /** Pulls a swimmer out onto a bank, a jetty, or a step that they swim against. */
+  private haul(dt: number) {
+    const { x, z } = this.pos
+    const blocked = this.wantSpeed > 0.5 && this.speed < this.wantSpeed * 0.45
+    this.pressing = blocked && this.depth < 0.3 ? this.pressing + dt : 0
+    if (this.pressing < 0.22 || this.g.world.waterLevel(x, z) - this.pos.y > 1.5) return
+    this.pressing = 0
+    this.climb()
   }
 
   /** Spends air under water and gets it back at the surface. dive holds the swimmer down. */
@@ -491,24 +522,22 @@ export class Player {
     if (drop === null) return false
     const ground = top + 0.25 - drop
     if (ground > top - 0.45) return false
-    Object.assign(this.ledge, {
-      x: x + sx * far,
-      y: ground,
-      z: z + sz * far,
-      fromX: x,
-      fromY: y,
-      fromZ: z,
-      t: 0,
-      time: 0.52 + (far - 1) * 0.2,
-      over: top
-    })
+    this.swingOver(a, x + sx * far, ground, z + sz * far, 0.52 + (far - 1) * 0.2, top)
+    return true
+  }
+
+  /** Swings the hero to a point over something whose top is at a height, facing heading a. */
+  private swingOver(a: number, x: number, y: number, z: number, time: number, top: number) {
+    const { pos } = this
+    Object.assign(this.ledge, { x, y, z, t: 0, time, over: top })
+    Object.assign(this.ledge, { fromX: pos.x, fromY: pos.y, fromZ: pos.z })
+    this.last.copy(pos)
     this.state = 'climb'
     this.heading = a
     this.aiming = false
-    this.person.play('vault', { rate: 0.7 / this.ledge.time })
-    this.g.sound.play('jump', { at: this.pos })
+    this.person.play('vault', { rate: 0.7 / time })
+    this.g.sound.play('jump', { at: pos })
     this.g.talk.cry(this, 'effort', 0.35)
-    return true
   }
 
   /** Pulls the hero up the wall first, then over the edge. A vault swings across in one arc. */
@@ -538,6 +567,7 @@ export class Player {
     this.syncBody()
     if (k < 1) return
     this.state = 'foot'
+    this.body.setEnabled(true)
     this.person.stop('climb')
     this.vy = 0
     const go = l.over ? 2.8 : 1.6
@@ -582,7 +612,8 @@ export class Player {
       : this.wantSpeed > JOG + 0.5 && now > JOG * 0.8
         ? 5
         : 11
-    const k = this.grounded ? 1 - Math.exp(-h * rate) : 1 - Math.exp(-h * 1.6)
+    const grip = this.grounded ? rate : this.state === 'swim' ? 2.6 : 1.6
+    const k = 1 - Math.exp(-h * grip)
     if (!this.pivot(h, now) && !this.curve(h, now, k)) {
       this.vel.x += (this.wantX * this.wantSpeed - this.vel.x) * k
       this.vel.z += (this.wantZ * this.wantSpeed - this.vel.z) * k
@@ -596,7 +627,8 @@ export class Player {
     } else if (!deep && this.state === 'swim' && (this.grounded || this.pos.y > water - 0.35))
       this.state = 'foot'
     if (this.state === 'swim') {
-      this.vy += ((water - this.float - this.depth - this.pos.y) * 5 - this.vy) * Math.min(1, h * 4)
+      const off = water - this.float - this.depth - this.pos.y
+      this.vy += (THREE.MathUtils.clamp(off * 4, -2, 1.9) - this.vy) * Math.min(1, h * 9)
       this.airFrom = this.pos.y
     } else {
       if (this.grounded && this.g.time - this.jumpAt < 0.14) {
@@ -761,7 +793,9 @@ export class Player {
     else if (this.state === 'down') {
       this.down += dt
       this.pos.copy(p.position)
-      if (this.down > 2.4 && this.health > 0) {
+      // You are up again as soon as the body lies still, and sooner still when you push to move.
+      const wait = this.eager ? 0.55 : 1.1
+      if (this.health > 0 && ((p.resting && this.down > wait) || this.down > 6)) {
         this.unwedge()
         this.place(
           this.pos.x,
@@ -769,7 +803,7 @@ export class Player {
           this.heading,
           Math.max(this.g.surface(this.pos.x, this.pos.z), this.pos.y - 0.9)
         )
-        this.stunned = p.recover()
+        this.stunned = Math.max(0, p.recover(this.eager ? 1.7 : 1.4) - 0.24)
         this.pos.x = p.root.position.x
         this.pos.z = p.root.position.z
         this.unwedge()
@@ -805,7 +839,19 @@ export class Player {
       }
       p.root.position.lerpVectors(this.last, this.pos, alpha)
       p.root.rotation.set(0, this.heading, 0)
-      if (this.state === 'swim') {
+      const swims = this.state === 'swim'
+      const under = swims && this.depth > 0.2
+      // Head first on the way down, and nose up on the way back to the air.
+      const tip = under ? THREE.MathUtils.clamp(-this.vy * 0.55, -0.7, 1.05) : 0
+      this.tip += (tip - this.tip) * Math.min(1, dt * 5)
+      if (Math.abs(this.tip) > 0.01) {
+        // The body tips about its middle, not its feet.
+        TURN.setFromAxisAngle(V.set(Math.cos(this.heading), 0, -Math.sin(this.heading)), this.tip)
+        p.root.quaternion.premultiply(TURN)
+        p.root.position.y += 0.9
+        p.root.position.add(V.set(0, -0.9, 0).applyQuaternion(TURN))
+      }
+      if (swims) {
         // Still swimmers tread water.
         const stroke = this.wantSpeed > 0.3 || this.depth > 0.3 ? 'swim' : 'tread'
         if (!p.playing(stroke)) p.play(stroke, { loop: true })
@@ -907,6 +953,7 @@ export class Player {
     if (!near) return
     const driver = this.g.traffic.release(near.v, true)
     this.boarding = new Boarding(this.g, this, near.v, undefined, driver)
+    this.let = false
     this.state = 'boarding'
     this.settle()
   }
@@ -927,7 +974,10 @@ export class Player {
     if (done === 'in') {
       this.sit(b.vehicle)
       this.settling = b
-    } else if (done) this.place(this.pos.x, this.pos.z, this.heading)
+    } else if (done) {
+      this.place(this.pos.x, this.pos.z, this.heading, this.pos.y)
+      this.outAt = this.g.time
+    }
   }
 
   /** The move that still finishes after the hero took the wheel, such as pulling the door shut. */
@@ -1124,56 +1174,95 @@ export class Player {
   }
   private thudAt = 0
 
-  /** Steps out beside the vehicle, on whichever side is clear. now skips the climb out, for crashes and blasts. */
-  exit(now = false) {
-    const v = this.vehicle
-    if (!v) return
-    const seat = this.seat
-    const sky =
-      v.spec.class === 'air' && v.position.y - this.g.surface(v.position.x, v.position.z) > 25
-    const fast = Math.abs(v.speed) > 7 && !sky
-    const door = v.spec.seats[this.seat].door
+  /** Whether a person fits at a point: no wall, and no vehicle other than v. */
+  private fits(v: Vehicle, at: THREE.Vector3) {
+    if (this.g.solidAt(at.x, at.z, v.position.y)) return false
+    for (const o of this.g.fleet.all) if (o !== v && !o.dead && o.gap(at) < 0.25) return false
+    return true
+  }
+
+  /** The best open spot to step out to, and whether it lies beside a door, so the hero can walk out of it. */
+  private outside(v: Vehicle, seat: number, flat: boolean) {
+    const { world } = this.g
+    const door = v.spec.seats[seat].door
+    const away = flat ? Math.max(v.spec.size.y, v.spec.size.x) * 0.5 + 0.8 : 0
+    const turn = flat ? TURN.setFromAxisAngle(UP, v.heading) : v.quaternion
     let best: THREE.Vector3 | null = null
     for (const [sx, sz] of [
       [1, 0],
       [-1, 0],
       [1, -2.2],
       [-1, -2.2],
-      [0, -v.spec.size.z * 0.5 - 0.7]
+      [0, -v.spec.size.z * 0.5 - 0.7],
+      [0, v.spec.size.z * 0.5 + 0.7]
     ]) {
-      const p = V.set(sx ? door.x * sx : 0, 0, sx ? door.z + sz : sz)
-        .applyQuaternion(v.quaternion)
+      const x = flat ? sx * Math.sign(door.x || 1) * away : door.x * sx
+      const p = V.set(x, 0, sx ? door.z + sz : sz)
+        .applyQuaternion(turn)
         .add(v.position)
-      if (this.g.solidAt(p.x, p.z, v.position.y)) continue
+      if (!this.fits(v, p)) continue
       // Out of a boat, the hero takes the side that is closer to land.
-      if (best && this.g.world.shoreAt(p.x, p.z) <= this.g.world.shoreAt(best.x, best.z)) continue
+      if (best && world.shoreAt(p.x, p.z) <= world.shoreAt(best.x, best.z)) continue
       best = p.clone()
-      if (v.spec.class !== 'boat') break
+      if (v.spec.class !== 'boat') return { at: best, door: !flat && sz === 0 }
     }
-    const vel = new THREE.Vector3(Math.sin(v.heading), 0, Math.cos(v.heading)).multiplyScalar(
-      v.speed
-    )
+    if (best) return { at: best, door: true }
+    // Hemmed in on all sides: the nearest gap further off, or the roof.
+    for (let r = 2; r < 9; r += 0.7)
+      for (let a = 0; a < 6.28; a += 0.45) {
+        V.set(Math.sin(a) * r, 0, Math.cos(a) * r).add(v.position)
+        const y = this.g.surface(V.x, V.z, v.position.y)
+        if (Math.abs(y - v.position.y) > 2.5 || v.gap(V) < 0.3 || !this.fits(v, V)) continue
+        return { at: V.clone(), door: false }
+      }
+    return { at: null, door: false }
+  }
+
+  /** Steps out beside the vehicle, on whichever side is clear. now skips the climb out, for crashes and blasts. */
+  exit(now = false) {
+    const v = this.vehicle
+    if (!v) return
+    const seat = this.seat
+    const { world } = this.g
+    const surface = (x: number, z: number) => this.g.surface(x, z, v.position.y)
+    const sky = v.spec.class === 'air' && v.position.y - surface(v.position.x, v.position.z) > 25
+    const fast = Math.abs(v.speed) > 7 && !sky
+    const tipped = V.set(0, 1, 0).applyQuaternion(v.quaternion).y < 0.8
+    const { at: spot, door } = this.outside(v, seat, tipped)
+    const vel = new THREE.Vector3().copy(v.body.linvel() as THREE.Vector3)
     const h = v.heading
+    const from = this.person.root.position.clone()
     this.leave()
-    const at = best ?? v.position
-    const y =
-      v.spec.class === 'air' && v.position.y - this.g.surface(at.x, at.z) > 3
-        ? v.position.y
-        : Math.max(
-            this.g.surface(at.x, at.z),
-            this.g.world.shoreAt(at.x, at.z) < 0 ? this.g.world.waterLevel(at.x, at.z) - 1 : -1e9
-          )
-    if (!now && !fast && y - v.position.y < 1.5 && v.position.y - y < 1.5) {
+    const at = spot ?? v.position
+    let y = Math.max(
+      surface(at.x, at.z),
+      world.shoreAt(at.x, at.z) < 0 ? world.waterLevel(at.x, at.z) - 1 : -1e9
+    )
+    if (!spot) y = Math.max(y, v.position.y + v.spec.size.y * 0.6)
+    if (v.spec.class === 'air' && v.position.y - y > 3) y = v.position.y
+    const level = Math.abs(y - v.position.y)
+    if (!now && !fast && level < 1.5 && door) {
       this.state = 'boarding'
       this.body.setEnabled(false)
       this.heading = h
       this.boarding = new Boarding(this.g, this, v, { at: V.set(at.x, y, at.z), seat })
       return
     }
+    if (!now && !fast && level < 4) {
+      // Out of the top of a vehicle that lies on its side or is hemmed in, and down beside it.
+      this.pos.copy(from)
+      const top = Math.max(from.y, y) + (tipped ? 1.1 : 1.5)
+      this.swingOver(Math.atan2(at.x - from.x, at.z - from.z), at.x, y, at.z, 0.8, top)
+      this.body.setEnabled(false)
+      this.outAt = this.g.time + 0.8
+      return
+    }
     this.place(at.x, at.z, h, y)
     if (fast) {
       this.hurt(Math.abs(v.speed) * 0.9, null, 'jump')
-      if (this.health > 0) this.knock(vel.multiplyScalar(12), vel)
+      const out = V.set(at.x - from.x, 0, at.z - from.z).normalize()
+      vel.addScaledVector(out, 1.5)
+      if (this.health > 0) this.knock(vel.clone().multiplyScalar(12), vel, { spill: v.body.handle })
     }
   }
 
@@ -1210,15 +1299,19 @@ export class Player {
   private pushX = 0
   private pushZ = 0
 
-  /** Throws the hero to the ground. */
-  knock(force: THREE.Vector3, velocity?: THREE.Vector3) {
+  /** Throws the hero to the ground. how tells what did it: a vehicle, or a bike or animal that threw them. */
+  knock(force: THREE.Vector3, velocity?: THREE.Vector3, how?: Cause) {
     if (this.state === 'down' || this.state === 'dead') return
     if (this.vehicle || this.state === 'riding') this.leave()
     this.state = 'down'
     this.down = 0
     // The ragdoll takes the blows from here, not the standing body.
     this.body.setEnabled(false)
-    this.person.ragdoll(this.g.physics.world, velocity ?? this.vel, { bone: 'spine', force })
+    this.person.ragdoll(this.g.physics.world, velocity ?? this.vel, {
+      bone: 'spine',
+      force,
+      ...how
+    })
     this.g.sound.play('bodyFall', { at: this.pos })
     this.g.talk.cry(this, (velocity ?? this.vel).length() > 9 ? 'plunge' : 'hit')
   }

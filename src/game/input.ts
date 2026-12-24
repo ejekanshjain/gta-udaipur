@@ -189,7 +189,8 @@ export class Input {
 
   private set(b: Button, on: boolean) {
     if (on) {
-      if (!this.down.has(b)) this.edge.add(b)
+      // The browser can lose a release, so every fresh press counts even when the button still seems to be down.
+      this.edge.add(b)
       this.down.add(b)
     } else this.down.delete(b)
   }

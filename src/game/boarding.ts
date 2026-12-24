@@ -540,7 +540,7 @@ export class Boarding {
     if (t > 0.74 && d && d.now > 0.25 && v.handle(this.via, V))
       person.reachFor(hand, this.world(V.x, V.y, V.z, V))
     else person.reachFor(hand, null)
-    if (t < 1.02) return null
+    if (t < (p.eager ? 0.84 : 1.02)) return null
     this.release()
     return 'out'
   }
@@ -634,7 +634,7 @@ export class Boarding {
     if (t > 1.08 && d && d.now > 0.25 && v.handle(this.via, V))
       person.reachFor(hand, this.world(V.x, V.y, V.z, V))
     else person.reachFor(hand, null)
-    if (t < 1.42) return null
+    if (t < (p.eager ? 1.36 : 1.42)) return null
     this.release()
     return 'out'
   }
@@ -810,7 +810,7 @@ export class Boarding {
     // The far foot finds the ground first, and the body stands on it while the other leg comes over.
     this.swing(prop, this.rest(prop, C), this.foot(prop), span(t, 0, 0.2), 0.05)
     this.swing(over, this.rest(over, C), this.foot(over), span(t, 0.14, 0.7), 0, B)
-    if (t < 0.76) return null
+    if (t < (p.eager ? 0.68 : 0.76)) return null
     this.release()
     return 'out'
   }

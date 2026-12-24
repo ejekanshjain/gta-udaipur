@@ -457,7 +457,7 @@ export class Riding {
     force = force.clone()
     this.let()
     player.state = 'foot'
-    player.knock(force, velocity)
+    player.knock(force, velocity, { spill: -1 })
   }
 
   /** Lets the animal go and clears everything the ride set. The hero's place is up to the caller. */

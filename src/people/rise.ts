@@ -244,6 +244,7 @@ export class Rise {
   /** Seconds the whole move takes. 0 means nobody is getting up. */
   length = 0
   time = 0
+  private rate = 1
   private keys = WAYS.back
   /** The lying pose. */
   private readonly from = new Float32Array(NB * 4)
@@ -251,19 +252,25 @@ export class Rise {
   /** Where the move takes place, in case the game puts the person elsewhere meanwhile. */
   private readonly place = { x: 0, y: 0, z: 0, yaw: 0 }
 
+  /** Seconds left until the person stands. */
+  get left() {
+    return this.active ? (this.length - this.time) / this.rate : 0
+  }
+
   get active() {
     return this.length > 0
   }
 
   /** The rig must hold the lying pose, seen from the root that the person will stand on. */
-  start(rig: Rig, faceUp: boolean, x: number, y: number, z: number, yaw: number) {
+  start(rig: Rig, faceUp: boolean, x: number, y: number, z: number, yaw: number, rate = 1) {
+    this.rate = rate
     this.keys = faceUp ? WAYS.back : WAYS.front
     this.length = this.keys[this.keys.length - 1][0]
     this.time = 0
     this.from.set(rig.local)
     for (let k = 0; k < 3; k++) this.hips[k] = rig.hips[k]
     Object.assign(this.place, { x, y, z, yaw })
-    return this.length
+    return this.length / rate
   }
 
   /**
@@ -277,7 +284,7 @@ export class Rise {
     scale: number,
     ground: ((x: number, z: number) => number) | undefined
   ) {
-    this.time += dt
+    this.time += dt * this.rate
     const { time: t, keys, place } = this
     if (t >= this.length) {
       this.length = 0

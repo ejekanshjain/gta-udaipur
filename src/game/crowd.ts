@@ -460,7 +460,9 @@ export class Crowd {
           n.pos.z += (side > 0 ? s : -s) * 0.4
           this.panic(n, v.position)
         } else {
-          n.hurt(harm, mine ? 'player' : 'other', F, 'spine', { speed: sp, out: side < 0 ? -1 : 1 })
+          n.hurt(harm, mine ? 'player' : 'other', F, 'spine', {
+            car: { speed: sp, out: side < 0 ? -1 : 1, by: v.body.handle }
+          })
           this.g.sound.play('carHit', { at: n.pos, gain: Math.min(1.2, 0.5 + sp * 0.05) })
           if (sp > 4) {
             this.g.sound.play('crashSmall', { at: n.pos, gain: 0.35 })

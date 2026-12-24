@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { HOOKS } from '../src/game/physics'
 import { ACTIONS, type Action, People, type Person } from '../src/people'
 
 /** One thing that can happen to a person. Forces match what the game sends. */
@@ -17,6 +18,8 @@ interface Scene {
   /** Vehicle speed in km/h. */
   car?: number
   roof?: number
+  /** Thrown by a bike or an animal, with the velocity as the throw. */
+  spill?: boolean
   slope?: number
   wall?: number
   /** Gets up again after this many seconds. */
@@ -49,6 +52,12 @@ const SCENES: Record<string, Scene> = {
   car30: { force: [0, 0.32, 1, 540], car: 30 },
   car60: { force: [1, 0.32, 0, 945], car: 60 },
   car60front: { force: [0, 0.32, -1, 945], car: 60 },
+  car25: { force: [1, 0.32, 0, 430], car: 25 },
+  car45: { force: [1, 0.32, 0, 775], car: 45 },
+  car70: { force: [1, 0.32, 0, 900], car: 70 },
+  bike30: { force: [0, 0.55, 1, 380], velocity: [0, 0, 8], spill: true, up: 1.4 },
+  bike60: { force: [0, 0.55, 1, 500], velocity: [0, 0, 14], spill: true },
+  camel: { force: [1, 0.78, 0, 145], velocity: [2.6, 3.2, 1.5], roof: 1.6, spill: true },
   blast: { force: [1, 1, 0.2, 420] },
   roof: { force: [0, 0.35, 1, 180], roof: 6 },
   drop: { force: [0, -1, 0, 60], velocity: [0, -10, 2], roof: 0.3 },
@@ -284,7 +293,12 @@ export async function falls(q: URLSearchParams) {
           p.ragdoll(
             world,
             v,
-            { bone: s.bone ?? 'spine', force: dir.clone().multiplyScalar(s.force[3]) },
+            {
+              bone: s.bone ?? 'spine',
+              force: dir.clone().multiplyScalar(s.force[3]),
+              ...(car && { car: { speed: car.speed, out: 1, by: car.body.handle } }),
+              ...(s.spill && { spill: -1 })
+            },
             s.dead
           )
       }
@@ -381,10 +395,10 @@ export async function falls(q: URLSearchParams) {
           y: t.y,
           z: t.z + flat.z * car.speed * STEP
         })
-        world.step()
+        world.step(undefined, HOOKS)
         car.mesh.position.copy(car.body.translation() as THREE.Vector3)
         car.mesh.quaternion.copy(car.body.rotation() as THREE.Quaternion)
-      } else world.step()
+      } else world.step(undefined, HOOKS)
       scene.updateMatrixWorld()
       place()
       people.update(STEP, camera)

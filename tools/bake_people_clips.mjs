@@ -567,6 +567,15 @@ function scene(seconds, edit, fps = 20) {
           pitch(g, BONE.Neck, -lean * 0.6)
           twist(g, BONE.Neck, -turn * 0.7)
         },
+        // Tips the whole body forward about the hips, straight from head to heel at tip 1.57.
+        lay(down, tip, z = 0, roll = 0) {
+          g.hips[0] = 0
+          g.hips[1] = rest.m.hipHeight - down
+          g.hips[2] = z
+          g.fk()
+          pitch(g, BONE.Pelvis, tip)
+          if (roll) twist(g, BONE.Spine1, roll)
+        },
         head(down = 0, turn = 0) {
           pitch(g, BONE.Neck, down)
           twist(g, BONE.Head, turn)
@@ -964,19 +973,96 @@ put(
   }),
   once
 )
-// A headlong dive out of the way: a low push off both legs, then the body goes flat behind the hands.
+// A headlong dive out of the way: a crouch, a drive off one leg, then the whole body flat in the air behind the hands.
 put(
   'dodge',
-  scene(0.5, (p, t) => {
-    const k = ease(Math.min(1, t * 1.6))
-    const fly = ease(Math.max(0, Math.min(1, t * 2.2 - 0.9)))
-    p.body(0.2 * k + 0.12 * fly, 0.35 * k + 0.8 * fly, -0.2 * fly, 0, 0.1 * fly, 0.25 * fly)
-    p.leg('L', 0.12, 0.1 + 0.35 * fly, -0.1 * k - 0.5 * fly, 0.2, 0.3, 1)
-    p.leg('R', -0.12, 0.1 + 0.12 * fly, 0.2 * k - 0.45 * fly, -0.2, 0.3, 1)
-    p.arm('L', 0.22, lerp(0.9, 0.95, k) - 0.3 * fly, lerp(0.1, 0.5, k) + 0.35 * fly)
-    p.arm('R', -0.2, lerp(0.9, 1.15, k) - 0.35 * fly, lerp(0.1, 0.45, k) + 0.4 * fly)
-    p.head(-0.35 * fly)
-  }),
+  scene(
+    0.46,
+    (p, t) => {
+      const s = t * 0.46
+      const [down, tip, z, hy, hz, fy, fz, spread, neck] = keys(
+        [
+          [0, 0, 0, 0, 0.95, 0.15, 0.1, 0, 0, 0],
+          [0.1, 0.24, 0.75, 0.04, 0.75, 0.55, 0.12, -0.12, 0.05, -0.2],
+          [0.2, 0.12, 1.25, 0.12, 1.0, 1.0, 0.5, -0.7, 0.1, -0.6],
+          [0.32, 0.26, 1.5, 0.12, 0.72, 1.12, 0.78, -0.76, 0.06, -0.7],
+          [0.46, 0.55, 1.62, 0.12, 0.28, 1.08, 0.52, -0.76, 0.06, -0.8]
+        ],
+        s
+      )
+      p.lay(down, tip, z, 0.12 * Math.min(1, t * 2))
+      p.leg('L', 0.1 + spread, fy + spread * 0.6, fz, 0.1, -1, 0.1)
+      p.leg('R', -0.1, fy - spread, fz + spread * 0.8, -0.1, -1, 0.1)
+      p.arm('L', 0.2, hy, hz, 0.9, -0.2, -0.3)
+      p.arm('R', -0.18, hy + 0.05, hz + 0.05, -0.9, -0.2, -0.3)
+      p.palm('L', [0.1, 0.1, 1], [0, -1, 0])
+      p.palm('R', [-0.1, 0.1, 1], [0, -1, 0])
+      p.head(neck)
+    },
+    30
+  ),
+  once
+)
+
+// For someone who lies on the ground.
+const LOW = [0.05, ...R0, ...L0]
+// A stamp: the knee comes right up and the heel drives down.
+put(
+  'stomp',
+  blow(
+    0.72,
+    [
+      [0, 0, 0.02, 0, 0, ...LOW, -0.12, 0.1, -0.14],
+      [0.14, 0.02, 0, 0, 0.1, -0.1, -0.36, -0.1, 0.16, 0.38, -0.06, 0.18, -0.12, 0.66, 0.34],
+      [0.2, 0.03, 0, 0, 0.1, -0.06, -0.4, -0.02, 0.1, 0.42, 0, 0.12, -0.12, 0.7, 0.42],
+      [0.28, 0.16, 0.1, 0.1, -0.1, 0.32, -0.34, -0.34, -0.04, 0.36, -0.3, 0, -0.1, 0.24, 0.52],
+      [0.38, 0.16, 0.1, 0.1, -0.1, 0.32, -0.34, -0.34, -0.04, 0.36, -0.3, 0, -0.1, 0.22, 0.52],
+      [0.54, 0.06, 0.04, 0, 0, 0.12, -0.24, -0.22, 0.16, 0.24, -0.18, 0.2, -0.12, 0.34, 0.2],
+      [0.72, 0, 0.02, 0, 0, ...LOW, -0.12, 0.1, -0.14]
+    ],
+    { foot: true }
+  ),
+  once
+)
+// A low kick into the ribs, swung from the hip with the back straight.
+put(
+  'kickLow',
+  blow(
+    0.72,
+    [
+      [0, 0, 0.02, 0, 0, ...LOW, -0.12, 0.1, -0.14],
+      [0.14, -0.02, 0.04, -0.3, 0.3, 0.12, -0.2, -0.2, 0.3, 0.36, -0.2, 0.1, -0.16, 0.36, -0.5],
+      [0.28, 0.12, 0.06, 0.35, -0.35, -0.14, -0.4, -0.3, -0.12, 0.3, -0.16, 0.3, -0.06, 0.2, 0.82],
+      [0.38, 0.13, 0.05, 0.4, -0.4, -0.18, -0.42, -0.3, -0.14, 0.3, -0.16, 0.3, -0.02, 0.34, 0.9],
+      [0.54, 0.05, 0.04, 0.1, -0.1, 0, -0.26, -0.2, 0.14, 0.24, -0.12, 0.26, -0.12, 0.26, 0.2],
+      [0.72, 0, 0.02, 0, 0, ...LOW, -0.12, 0.1, -0.14]
+    ],
+    { foot: true }
+  ),
+  once
+)
+// A stick brought straight down on someone who lies there, with the knees bent into it.
+put(
+  'beatDown',
+  blow(
+    0.8,
+    [
+      [0, 0, 0.02, 0, 0, 0.05, -0.26, -0.3, 0.26, ...L0, ...F0],
+      [0.13, -0.04, 0, -0.2, -0.35, -0.15, -0.24, 0.3, 0, 0.28, -0.05, 0.36, ...F0],
+      [0.27, 0.14, 0.26, 0.2, 0.3, 0.75, -0.1, -0.5, 0.5, 0.34, -0.3, 0.1, ...F0],
+      [0.4, 0.14, 0.28, 0.2, 0.3, 0.78, -0.08, -0.54, 0.46, 0.34, -0.3, 0.1, ...F0],
+      [0.8, 0, 0.02, 0, 0, 0.05, -0.26, -0.3, 0.26, ...L0, ...F0]
+    ],
+    {
+      stick: [
+        [0, 0.1, 0.9, 0.35],
+        [0.13, 0.1, 0.6, -0.8],
+        [0.27, 0.05, -0.45, 0.9],
+        [0.4, 0.05, -0.55, 0.84],
+        [0.8, 0.1, 0.9, 0.35]
+      ]
+    }
+  ),
   once
 )
 

@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import { GROUP } from '../game/physics'
+import { GROUP, PASSING } from '../game/physics'
 import type { Rest, Rig } from './rig'
 import { BONE, NB } from './skeleton'
 
@@ -110,8 +110,6 @@ const PARTS: Part[] = [
 ]
 const [PELVIS, CHEST, SKULL, R_ARM, L_ARM, R_FORE, L_FORE, R_THIGH, L_THIGH, R_CALF, L_CALF] =
   PARTS.keys()
-/** A body in flight over the vehicle that threw it: it meets the ground and walls only. */
-const FLUNG = (GROUP.ragdoll & ~0xffff) | 0x0001
 const HINGES = [R_FORE, L_FORE, R_CALF, L_CALF]
 const MASS = PARTS.reduce((s, p) => s + p.mass, 0)
 
@@ -431,10 +429,15 @@ export interface Blow {
   force: THREE.Vector3
   /**
    * Set when a vehicle did it: its speed in metres a second, and out as 1 or -1 for the side of its nose the person
-   * stood on, measured along (-force.z, force.x).
+   * stood on, measured along (-force.z, force.x). by is the vehicle's body, which the person passes over.
    */
-  car?: { speed: number; out: number }
+  car?: { speed: number; out: number; by?: number }
+  /** Set when a bike or an animal threw its rider: the body it leaves, or -1. The velocity carries the throw. */
+  spill?: number
 }
+
+/** What knocked someone over, apart from the blow itself. */
+export type Cause = Pick<Blow, 'car' | 'spill'>
 
 /** Joint settings that the typed joint classes leave out. */
 interface RawJoints {
@@ -475,7 +478,7 @@ export class Ragdoll {
   private readonly thrown: boolean
   /** Fastest turn of the whole body while it flies, in radians a second. Vehicles raise it. */
   private tumble = 0
-  /** Seconds until the body meets vehicles again. A thrown body would otherwise wedge against the bumper. */
+  /** Seconds until the body meets the vehicle that struck it again. It would otherwise wedge against the bumper. */
   private clear = 0
   private readonly shapes: RAPIER.Collider[] = []
   /** Which way the blow sends the person, from their own point of view: left and forward. */
@@ -505,7 +508,7 @@ export class Ragdoll {
     const turn = R.setFromRotationMatrix(matrix).clone()
     const force = blow?.force ?? DOWN
     const hit = blow ? force.length() : 0
-    this.thrown = !!blow?.car || hit > 240 || velocity.length() > 7
+    this.thrown = !!blow?.car || blow?.spill !== undefined || hit > 240 || velocity.length() > 7
     PARTS.forEach((p, i) => {
       const b = BONE[p.bone] * 4
       // Every body's own axes are the person's axes in the rest pose.
@@ -548,7 +551,7 @@ export class Ragdoll {
       this.joints.push(joint)
       this.turnOf(i, this.start, i * 3)
     })
-    this.strike(velocity, force, hit, blow?.bone ?? 'spine', turn, blow?.car)
+    this.strike(velocity, force, hit, blow?.bone ?? 'spine', turn, blow)
     this.update(0)
   }
 
@@ -577,8 +580,9 @@ export class Ragdoll {
     hit: number,
     bone: string,
     turn: THREE.Quaternion,
-    car?: Blow['car']
+    blow?: Blow
   ) {
+    const car = blow?.car
     const flat = Math.hypot(force.x, force.z)
     const head = /head|neck/i.test(bone)
     let [dx, dz] = [0, 0]
@@ -613,19 +617,26 @@ export class Ragdoll {
     let spin: number
     if (flat <= 1) {
       speed = 0
-      spin = 2
+      // Someone who already lies flat in the air, as in a dive, only drops.
+      const upright = this.bodies[CHEST].translation().y - this.bodies[PELVIS].translation().y
+      spin = 2 * clamp(upright / 0.25, 0, 1)
     } else if (car) {
       // A slow bumper sweeps the legs and the body drops beside the car. A fast one sends it up and over the roof.
       const k = smooth(5.5, 19.5, car.speed)
       speed = car.speed * (1.12 - 0.42 * k) - along
-      rise = 1.2 + 4 * k
+      // Height grows with the square of this, so 45 km/h stays low and 70 km/h goes over the roof.
+      rise = 1 + 0.6 * k + 3.6 * k ** 3
       aside = (2.2 - 1.2 * k) * car.out
-      spin = -2 - 3 * k
+      spin = -2 - 3 * k * k
       this.tumble = -spin
-      if (k > 0.05) {
-        this.clear = 0.85
-        for (const c of this.shapes) c.setCollisionGroups(FLUNG)
-      }
+      if (k > 0.05 && car.by !== undefined) this.pass(car.by, 0.85)
+    } else if (blow?.spill !== undefined) {
+      // Head first over the bars or the shoulder, with the speed they already had.
+      speed = 0
+      rise = Math.max(0, clamp(1.1 + 0.12 * along, 1.1, 2.6) - velocity.y)
+      spin = 2.4 + 0.08 * Math.min(12, along)
+      this.tumble = spin
+      if (blow.spill >= 0) this.pass(blow.spill, 0.6)
     } else if (this.thrown) {
       speed = clamp(Math.max(hit / 130, along) - along, 0, 8)
       rise = Math.min(
@@ -666,6 +677,17 @@ export class Ragdoll {
     })
   }
 
+  /** Lets the body through one vehicle for some seconds. It still meets every other one. */
+  private pass(by: number, seconds: number) {
+    this.clear = seconds
+    for (const b of this.bodies) PASSING.set(b.handle, by)
+    for (const c of this.shapes) c.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS)
+  }
+
+  private meet() {
+    for (const b of this.bodies) PASSING.delete(b.handle)
+  }
+
   /** Writes how far a joint has turned from rest, about its own axes. */
   private turnOf(i: number, out: Float32Array, at: number) {
     const f = this.frame.axes[i]
@@ -687,7 +709,7 @@ export class Ragdoll {
     const { time, want, start, bodies } = this
     if (this.clear > 0 && time >= this.clear) {
       this.clear = 0
-      for (const c of this.shapes) c.setCollisionGroups(GROUP.ragdoll)
+      this.meet()
     }
     if (this.asleep(dt)) return
     if (this.landed < 0) {
@@ -968,6 +990,13 @@ export class Ragdoll {
     return hit ? p.y + 0.4 - hit.timeOfImpact : null
   }
 
+  /** Whether the body has come down and nearly stopped. */
+  get resting() {
+    if (this.frozen || this.still < 0) return true
+    const v = this.bodies[PELVIS].linvel()
+    return this.landed > 0.25 && Math.hypot(v.x, v.y, v.z) < 0.9
+  }
+
   /** Whether the body lies on its back rather than on its front. */
   get faceUp() {
     return B.set(0, 0, 1).applyQuaternion(this.last[CHEST].q).y > 0
@@ -992,6 +1021,7 @@ export class Ragdoll {
 
   private drop() {
     this.frozen = true
+    this.meet()
     for (const b of this.bodies) this.world.removeRigidBody(b)
     this.bodies = []
     this.joints = []

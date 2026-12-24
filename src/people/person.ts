@@ -770,9 +770,9 @@ export class Person {
 
   /**
    * Gets up from where the body lies. The root moves to where the person will stand, so read its position and heading
-   * afterwards. Returns the seconds until they are on their feet.
+   * afterwards. rate speeds it up. Returns the seconds until they are on their feet.
    */
-  recover() {
+  recover(rate = 1) {
     const d = this.doll
     if (!d) return 0
     this.syncDoll(d)
@@ -794,7 +794,7 @@ export class Person {
     this.root.updateWorldMatrix(true, false)
     // The lying pose, seen from the new root.
     d.write(this.rig, this.root.matrixWorld, this.scale)
-    const time = this.rise.start(this.rig, d.faceUp, world.x, world.y, world.z, yaw)
+    const time = this.rise.start(this.rig, d.faceUp, world.x, world.y, world.z, yaw, rate)
     d.remove()
     const i = this.host.ragdolls.indexOf(d)
     if (i >= 0) this.host.ragdolls.splice(i, 1)
@@ -805,7 +805,12 @@ export class Person {
 
   /** Seconds left until someone who is getting up stands. */
   get getUpTime() {
-    return this.rise.active ? this.rise.length - this.rise.time : 0
+    return this.rise.left
+  }
+
+  /** Whether a fall is over and the body lies almost still. */
+  get resting() {
+    return this.doll?.resting ?? true
   }
 
   get ragdolling() {

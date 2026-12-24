@@ -1281,12 +1281,14 @@ export class Traffic {
   private spill(c: Car) {
     const v = c.v.body.linvel()
     for (const p of c.riders) {
-      const at = c.v.position
-      const n = this.g.crowd.add(new Npc(this.g, p.look, at.x, at.z, c.v.heading, p.seed))
-      n.speed = Math.min(6, Math.hypot(v.x, v.z))
-      n.hurt(12, 'other')
-      n.fall(S.set(v.x, 1, v.z).multiplyScalar(8))
-      p.dispose()
+      // The same body flies off from where it sat, so nobody pops.
+      const [at, turn] = [p.root.position.clone(), p.root.quaternion.clone()]
+      const n = this.g.crowd.add(new Npc(this.g, p.look, at.x, at.z, c.v.heading, p.seed, p))
+      p.root.position.copy(at)
+      p.root.quaternion.copy(turn)
+      n.health -= 12
+      const by = { spill: c.v.body.handle }
+      n.fall(S.set(v.x, 0.3, v.z).multiplyScalar(12), 'spine', by, P.set(v.x, v.y, v.z))
     }
     c.riders.length = 0
   }

@@ -19,6 +19,14 @@ export const GROUP = {
   rayShot: bits(0xffff, 0x0013)
 }
 
+/** Ragdoll parts that a vehicle struck, by body handle, and that vehicle's body. The two don't touch while the entry lasts. */
+export const PASSING = new Map<number, number>()
+export const HOOKS: RAPIER.PhysicsHooks = {
+  filterContactPair: (_a, _b, a, b) =>
+    PASSING.get(a) === b || PASSING.get(b) === a ? null : RAPIER.SolverFlags.COMPUTE_IMPULSE,
+  filterIntersectionPair: () => true
+}
+
 /** Indices of a static shape that go in at once. Building the search tree for them takes about 2 ms. */
 const PIECE = 6000
 
@@ -93,7 +101,7 @@ export class Physics {
   /** Makes shapes added since the last step visible to ray casts, without moving anything. */
   refresh() {
     this.world.timestep = 1e-6
-    this.world.step(this.events)
+    this.world.step(this.events, HOOKS)
     this.world.timestep = Physics.STEP
   }
 
@@ -102,7 +110,7 @@ export class Physics {
     this.left = Math.min(this.left + dt, Physics.STEP * 3)
     while (this.left >= Physics.STEP) {
       before(Physics.STEP)
-      this.world.step(this.events)
+      this.world.step(this.events, HOOKS)
       this.left -= Physics.STEP
     }
     return this.left / Physics.STEP

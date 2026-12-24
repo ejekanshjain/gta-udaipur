@@ -613,8 +613,10 @@ export class Game {
           Math.cos(v.heading)
         ).multiplyScalar(260 + Math.abs(v.speed) * 14)
         const vel = new THREE.Vector3().copy(v.body.linvel() as THREE.Vector3)
+        // The rider keeps the speed that the crash took from the bike.
+        vel.addScaledVector(push.clone().setY(0).normalize(), Math.min(force, 16) * 0.6)
         this.player.exit(true)
-        if (this.player.health > 0) this.player.knock(push, vel)
+        if (this.player.health > 0) this.player.knock(push, vel, { spill: v.body.handle })
       }
     }
     if (v.spec.class !== 'boat') this.sound.radio(this.sound.stations[this.station]?.id ?? null)
@@ -1146,8 +1148,9 @@ export class Game {
 
   private readonly frame = (now: number) => {
     requestAnimationFrame(this.frame)
-    // The browser can stamp a frame a little before the clock that set last.
-    const real = Math.max(0, Math.min(0.1, (now - this.last) / 1000))
+    // The browser can stamp a frame a little before the clock that set last. A frame without time would drop its key presses.
+    if (now <= this.last) return
+    const real = Math.min(0.1, (now - this.last) / 1000)
     this.last = now
     const screen = store.state.screen
     const live =

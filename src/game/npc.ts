@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { LookId, Person } from '../people'
-import type { Blow } from '../people/ragdoll'
+import type { Cause } from '../people/ragdoll'
 import type { Game } from './game'
 
 export type Mood = 'calm' | 'flee' | 'cower' | 'hunt' | 'dead' | 'scripted'
@@ -22,6 +22,8 @@ export class Npc {
   since = 0
   /** Set while the ragdoll is live. */
   downFor = 0
+  /** Seconds they stay down. Some shake it off sooner than others. */
+  private readonly lie = 2.4 + Math.random() * 2.2
   gone = false
   /** Marks story characters that crowds and cleanup must leave alone. */
   keep = false
@@ -172,13 +174,7 @@ export class Npc {
   }
 
   /** Applies damage and knocks the person down when it is enough. */
-  hurt(
-    amount: number,
-    by: 'player' | 'other',
-    push?: THREE.Vector3,
-    bone = 'spine',
-    car?: Blow['car']
-  ) {
+  hurt(amount: number, by: 'player' | 'other', push?: THREE.Vector3, bone = 'spine', how?: Cause) {
     if (!this.alive || this.person.isChild) return
     this.full = Math.max(this.full, this.health)
     if (by === 'player') this.g.foes.hit(this)
@@ -188,7 +184,7 @@ export class Npc {
       this.mood = 'dead'
       this.since = 0
     }
-    if (dead || (push && push.length() > 160)) this.fall(push, bone, car)
+    if (dead || (push && push.length() > 160)) this.fall(push, bone, how)
     else this.person.play('hit', { upper: this.speed > 0.5 })
     const flies = !!push && push.length() > 420
     this.g.talk.cry(this, dead ? 'dying' : flies ? 'plunge' : 'hit', dead || flies ? 0.85 : 0.8)
@@ -196,15 +192,16 @@ export class Npc {
     this.g.crowd.witness(this, by, dead)
   }
 
-  /** Drops into a ragdoll. car describes the vehicle that did it. */
-  fall(push?: THREE.Vector3, bone = 'spine', car?: Blow['car']) {
+  /** Drops into a ragdoll. how tells what did it, and velocity how they move when it is not a walk. */
+  fall(push?: THREE.Vector3, bone = 'spine', how?: Cause, velocity?: THREE.Vector3) {
     if (this.downFor > 0 || this.person.isChild) return
     this.downFor = 0.001
-    V.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(this.speed)
+    if (velocity) V.copy(velocity)
+    else V.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(this.speed)
     this.person.ragdoll(
       this.g.physics.world,
       V,
-      push ? { bone, force: push, car } : undefined,
+      push ? { bone, force: push, ...how } : undefined,
       !this.alive
     )
   }
@@ -215,7 +212,7 @@ export class Npc {
     if (this.downFor > 0) {
       this.downFor += dt
       this.pos.copy(this.person.position)
-      if (this.alive && this.downFor > 3.2) {
+      if (this.alive && this.downFor > this.lie && (this.person.resting || this.downFor > 7)) {
         this.downFor = 0
         this.pos.y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
         // They take part again only once they are back on their feet.
