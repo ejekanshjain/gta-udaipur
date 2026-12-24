@@ -198,6 +198,7 @@ export class Water {
     this.drawn = true
   }
   private drawn = false
+  private readonly shown: boolean[] = []
 
   /** Reads the answer once it is ready. Water outside the view was never drawn, so it counts as unseen. */
   private visible(r: THREE.WebGLRenderer) {
@@ -252,8 +253,10 @@ export class Water {
     // Clip everything below the surface with a skewed near plane.
     const plane = P.set(N.set(0, 1, 0), -level + 0.15).applyMatrix4(c.matrixWorldInverse)
     clipNear(c.projectionMatrix, plane, c.far, renderer.capabilities.reversedDepthBuffer)
-    const shown = hide.map(h => h.visible)
-    for (const h of hide) h.visible = false
+    for (let i = 0; i < hide.length; i++) {
+      this.shown[i] = hide[i].visible
+      hide[i].visible = false
+    }
     this.group.visible = false
     city.simplify(true)
     const auto = renderer.shadowMap.autoUpdate
@@ -265,17 +268,15 @@ export class Water {
     renderer.shadowMap.autoUpdate = auto
     city.simplify(false)
     this.group.visible = true
-    hide.forEach((h, i) => {
-      h.visible = shown[i]
-    })
+    for (let i = 0; i < hide.length; i++) hide[i].visible = this.shown[i]
   }
 }
 
 /** Replaces the near plane of a projection matrix with an arbitrary view-space plane (Lengyel's method). */
 function clipNear(m: THREE.Matrix4, plane: THREE.Plane, far: number, reversed: boolean) {
   const e = m.elements
-  const c = new THREE.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
-  const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, 0)
+  const c = C.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
+  const q = Q.set((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, 0)
   if (reversed) {
     // Near maps to 1 here, so the third row is the w row minus the plane.
     q.w = 1 / far
@@ -297,3 +298,5 @@ function clipNear(m: THREE.Matrix4, plane: THREE.Plane, far: number, reversed: b
 const V = new THREE.Vector3()
 const N = new THREE.Vector3()
 const P = new THREE.Plane()
+const C = new THREE.Vector4()
+const Q = new THREE.Vector4()

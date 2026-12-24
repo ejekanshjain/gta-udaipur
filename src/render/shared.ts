@@ -188,7 +188,7 @@ export function patch(
               float rise = vWorld.y - uLampBase - pool.a / sum;
               float reach = smoothstep(3.5, 0.2, rise) * smoothstep(-16.0, -8.0, rise) * 0.95 + 0.05;
               vec3 lit = min(pool.rgb, vec3(1.25));
-              totalEmissiveRadiance += diffuseColor.rgb * lit * lit * (1.1 * uNight * reach);
+              totalEmissiveRadiance += diffuseColor.rgb * lit * lit * (0.72 * uNight * reach);
             }
           }
           if (uFilm.w > 0.01) {

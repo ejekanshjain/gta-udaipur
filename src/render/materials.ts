@@ -134,7 +134,8 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
         nw = normalize(nw + ripple);
         vec3 r = reflect(-toEye, nw);
         float f = 0.12 + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 4.0);
-        vec3 sky = skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
+        // After dark the sky holds no detail worth the texture reads.
+        vec3 sky = uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
         totalEmissiveRadiance += sky * f * gloss * 0.75 + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
       }
       if (uNight > 0.01 && tex.a > 0.04) {
@@ -183,7 +184,7 @@ export function terrainMaterial(atlas: Atlas, detail: boolean) {
         vec3 nw = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix) + ripple);
         vec3 r = reflect(-toEye, nw);
         float f = 0.05 + 0.95 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 5.0);
-        totalEmissiveRadiance += skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z)) * f * gloss * 0.8;
+        totalEmissiveRadiance += (uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z))) * f * gloss * 0.8;
       }`,
     normal: detail
       ? /* glsl */ `if (far < 0.35) {
