@@ -161,7 +161,8 @@ function crown(
       const a = r() * Math.PI + q * 1.5
       const n = v3(Math.cos(a), (r() - 0.3) * 0.9, Math.sin(a)).normalize()
       const s = m.card * scale * size * (0.85 + r() * 0.3)
-      const bright = (0.5 + 0.5 * depth) * (0.82 + 0.26 * Math.max(0, d.y)) * (0.92 + r() * 0.16)
+      const bright =
+        (0.3 + 0.7 * depth * depth) * (0.82 + 0.26 * Math.max(0, d.y)) * (0.92 + r() * 0.16)
       t.card(p, n, v3(0, 1, 0), s, s, cells[(i + q) % cells.length], c, soft, bright)
     }
   })
@@ -296,8 +297,8 @@ ${cover('vUvLeaf', 2048, 2048)}
 vec4 leaf = texture2D(uLeaf, vUvLeaf);
 leaf.a *= keep;
 if (vLeaf.w > 0.5 && leaf.a < 0.38) discard;
-// Dust and dry air leave Udaipur's leaves olive, not lime.
-diffuseColor.rgb = mix(vec3(dot(leaf.rgb, vec3(0.3, 0.59, 0.11))), leaf.rgb, 0.8) * vLeaf.rgb * mix(vec3(1.0), vec3(1.0, 0.9, 0.86), vLeaf.w);`
+// Dust and dry air leave Udaipur's leaves a dark green that leans blue, not lime.
+diffuseColor.rgb = mix(vec3(dot(leaf.rgb, vec3(0.3, 0.59, 0.11))), leaf.rgb, 0.8) * vLeaf.rgb * mix(vec3(1.0), vec3(0.6, 0.68, 0.72), vLeaf.w);`
 
 /** Leaves right in front of the camera thin out, so a branch never blocks the view. */
 const NEAR_FADE = /* glsl */ `

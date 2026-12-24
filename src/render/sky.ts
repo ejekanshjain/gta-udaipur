@@ -30,12 +30,12 @@ const phase = (
 const PHASES = [
   phase(-16, 0, 0.03, '#9db4e8', 0.34, 0.00009, 1.5),
   phase(-7, 0, 0.16, '#9db4e8', 0.16, 0.00011, 1.5),
-  phase(1.5, 1, 0.62, '#ff8f40', 7.5, 0.00013, 0.86),
-  phase(8, 2, 0.9, '#ffb270', 6.6, 0.00012, 0.9),
-  phase(16, 2, 1.0, '#ffd3a8', 6.6, 0.00011, 0.76),
-  phase(26, 3, 1.0, '#ffead4', 7.6, 0.0001, 0.48),
-  phase(42, 3, 1.05, '#fff4e6', 8.2, 0.00009, 0.4),
-  phase(90, 3, 1.1, '#fff7ee', 8.6, 0.00008, 0.37)
+  phase(1.5, 1, 0.62, '#ffa25e', 7.5, 0.00013, 0.66),
+  phase(8, 2, 0.9, '#ffc898', 6.6, 0.00012, 0.66),
+  phase(16, 2, 1.0, '#ffe0c4', 6.6, 0.00011, 0.62),
+  phase(26, 3, 1.0, '#ffeedc', 7.6, 0.0001, 0.6),
+  phase(42, 3, 1.05, '#fff6ec', 8.2, 0.00009, 0.53),
+  phase(90, 3, 1.1, '#fffaf3', 8.6, 0.00008, 0.5)
 ]
 
 const VERT = /* glsl */ `
@@ -62,13 +62,13 @@ void main() {
   vec3 d = normalize(vDir);
   vec3 c = skyPhoto(d);
   // A low sun deepens the colours.
-  c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.45, 1.0, max(uPale.x, max(smoothstep(0.5, 1.0, uNight), uCloudy)))));
+  c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.15, 1.0, max(uPale.x, max(smoothstep(0.5, 1.0, uNight), uCloudy)))));
   // Dust hangs low over the city, so the horizon melts into the haze that covers the hills.
   float s = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5));
   float t = max(s, 0.0);
   vec3 hz = mix(uHaze, uHazeSun, t * t * t);
   // Film holds the colour round a low sun, where the photo burns out to white.
-  c /= 1.0 + 0.28 * dot(c, vec3(0.3, 0.59, 0.11)) * (1.0 - uPale.x);
+  c /= 1.0 + 0.45 * dot(c, vec3(0.3, 0.59, 0.11)) * (1.0 - uPale.x);
   c = mix(hz, c, smoothstep(-0.01, mix(0.16, 0.05, uPale.x), d.y));
   if (uGold > 0.0 && d.y > 0.0) {
     // The low sun gilds the lower sky, most of all on its own side.
@@ -140,6 +140,8 @@ export class Sky {
   readonly mesh: THREE.Mesh
   readonly sun = new THREE.DirectionalLight('#fff', 3)
   readonly fog = new THREE.FogExp2('#cfd9dc', 0.0001)
+  /** What a lived-in city throws back after dark: lit dust overhead, and lamp and window light off the ground. */
+  private readonly glow = new THREE.HemisphereLight('#000', '#000', 0)
   private readonly disc = { value: 1 }
   private readonly bounce = { value: new THREE.Color() }
   private readonly wall = { value: new THREE.Color(0, 0, 0) }
@@ -147,8 +149,6 @@ export class Sky {
   private readonly flashGlow = { value: 0 }
   private readonly gold = { value: 0 }
   private driftAt = 0
-  /** How much of the clear day sky shows, 0 to 1. */
-  private pale = 0
   private readonly pmrem: THREE.PMREMGenerator
   private readonly domeScene = new THREE.Scene()
   private env: THREE.WebGLRenderTarget | null = null
@@ -204,7 +204,7 @@ export class Sky {
     this.mesh.renderOrder = 1.5
     this.domeScene.add(new THREE.Mesh(this.mesh.geometry, material))
     this.pmrem = new THREE.PMREMGenerator(renderer)
-    scene.add(this.mesh, this.sun, this.sun.target)
+    scene.add(this.mesh, this.sun, this.sun.target, this.glow)
     scene.fog = this.fog
     this.sun.castShadow = true
     // Any layer above 0 makes three.js use this list, which leaves out the static city. Its shadows are cached.
@@ -290,8 +290,16 @@ export class Sky {
     const deep = THREE.MathUtils.smoothstep(-h, 13, 31)
     shared.uDeep.value = deep
     // The drawn night sky is far darker than the dusk photo. Lifting its light keeps the streets as bright as before.
+    // While the sun is up the sky gives a fifth of the light, so shade stays clearly darker than sunlit stone.
+    // A grey sky is one soft lamp as wide as the sky, so the street under it is evenly lit and never black.
+    const sunny = THREE.MathUtils.smoothstep(h, -1, 8) * (1 - wet)
     this.scene.environmentIntensity =
-      1.75 * (1 + deep * 3 + this.pale * 0.45) + this.flash * (2 + 14 * shared.uNight.value)
+      1.75 * (1 + deep * 3) * (1 - 0.36 * sunny) * (1 + 0.7 * wet) +
+      this.flash * (2 + 14 * shared.uNight.value)
+    // No street is black at 9 pm. Cloud holds the city's light down, so a wet night is greyer and no darker.
+    this.glow.intensity = shared.uNight.value
+    this.glow.color.setRGB(0.2, 0.26, 0.4).lerp(TMP.setRGB(0.34, 0.31, 0.3), wet)
+    this.glow.groundColor.setRGB(0.17, 0.13, 0.09)
     const now = shared.uTime.value
     const dt = Math.min(0.1, Math.max(0, now - this.driftAt))
     this.driftAt = now
@@ -302,10 +310,11 @@ export class Sky {
     shared.uCloud.value.z = this.cloud
     shared.uMist.value.set(this.mistLevel + 5, this.mist * 0.022, 1 / 9)
     const lit = THREE.MathUtils.smoothstep(h, -2, 12)
+    // A low sun leaves whole streets in shade, so the picture opens further there than at noon.
+    const open = 0.3 + 0.3 * (1 - THREE.MathUtils.smoothstep(h, 12, 30))
     this.exposure =
-      mix(p.exposure, q.exposure) * (1 + wet * 0.35) * (1 + this.shade * (1 - wet) * lit * 0.3)
+      mix(p.exposure, q.exposure) * (1 + wet * 0.35) * (1 + this.shade * (1 - wet) * lit * open)
     const haze = THREE.MathUtils.smoothstep(h, 12, 27) * (1 - wet) * (1 - this.dust)
-    this.pale = haze
     // The haze keeps the same brightness on screen as the exposure changes through the day.
     const white = 1 / mix(p.exposure, q.exposure)
     shared.uPale.value.set(haze, white)
@@ -338,7 +347,7 @@ export class Sky {
       )
       .multiplyScalar(1 / Math.PI)
     // The glow of a low sun spreads over the whole lake.
-    high.lerp(shared.uHazeSun.value, 0.3)
+    high.lerp(shared.uHazeSun.value, 0.18)
     // At dusk the lake is the brightest thing below the skyline.
     high.multiplyScalar(1 + 1.6 * n)
     // Dry haze and mist wash the blue out. Far hills fade into the warm dust at the horizon.
@@ -349,7 +358,7 @@ export class Sky {
     CLEAR.copy(DUSTY).multiplyScalar(white)
     shared.uHaze.value.lerp(CLEAR, haze)
     shared.uHazeSun.value.lerp(shared.uHaze.value, 0.35).lerp(CLEAR.multiplyScalar(1.25), haze)
-    high.lerp(TMP.setRGB(0.0016, 0.0028, 0.0075), deep)
+    high.lerp(TMP.setRGB(0.003, 0.005, 0.011), deep)
     shared.uHaze.value.lerp(TMP.setRGB(0.0095, 0.0092, 0.0125), deep)
     shared.uHazeSun.value.lerp(TMP.setRGB(0.0125, 0.0112, 0.0125), deep)
     const grey = SKIES[4].away
@@ -388,6 +397,8 @@ export class Sky {
       .multiplyScalar(0.5)
       .add(TMP.copy(sun).multiplyScalar(up / Math.PI))
       .multiply(GROUND)
+      // Streets are darker than the pale walls above them, and half of what they throw back meets another wall first.
+      .multiplyScalar(0.6)
     // The lower the sun, the more of it lands on walls instead of the ground.
     this.wall.value
       .copy(sun)

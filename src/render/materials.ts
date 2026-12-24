@@ -37,7 +37,7 @@ const WET = /* glsl */ `
         // Blurred copies of two ground textures give soft puddle shapes over about a fifth of the ground.
         float dip = texture(uAlbedo, vec3(vWorld.xz / 13.0, ${L.GRASS}.0), 3.0).g * 0.6 + texture(uAlbedo, vec3(vWorld.xz / 3.7, ${L.DIRT}.0), 3.0).g * 0.4;
         float pool = smoothstep(0.24, 0.212, dip) * uWet;
-        diffuseColor.rgb *= mix(1.0, mix(0.5, 0.26, pool), uWet * max(flatness, 0.3));
+        diffuseColor.rgb *= mix(1.0, mix(0.66, 0.4, pool), uWet * max(flatness, 0.3));
         gloss = max(gloss, flatness * uWet * (0.22 + 0.7 * pool));
         if (pool > 0.05 && flatness > 0.5) {
           vec2 cell = floor(vWorld.xz * 3.0), f = fract(vWorld.xz * 3.0) - 0.5;
@@ -153,7 +153,9 @@ export function cityMaterial(
         float m1 = textureLod(uAlbedo, vec3(wp / 23.0, ${L.GRASS}.0), log2(away * 0.045 + 1.0)).g, m2 = textureLod(uAlbedo, vec3(wp / 7.3 + 0.31, ${L.DIRT}.0), log2(away * 0.14 + 1.0)).g;
         diffuseColor.rgb *= mix(vec3(0.87, 0.85, 0.81), vec3(1.09), smoothstep(0.18, 0.42, m1 * 0.6 + m2 * 0.4));
       }
-      vec4 surf = textureGrad(uSurface, vec3(tile, layer), gx, gy);`,
+      vec4 surf = textureGrad(uSurface, vec3(tile, layer), gx, gy);
+      // Sky light does not reach into a recess or under an eave, so both read as dark from across the lake.
+      diffuseColor.rgb *= (1.0 - 0.5 * smoothstep(0.72, 0.3, surf.a)) * mix(0.55, 1.0, smoothstep(-0.9, -0.2, inverseTransformDirection(normalize(vNormal), viewMatrix).y));`,
     normal: detail
       ? /* glsl */ `if (-vViewPosition.z > -90.0) normal = bump(normal, vTile, (surf.rg * 2.0 - 1.0) * 0.9);`
       : '',
@@ -218,6 +220,11 @@ export function terrainMaterial(
       // A second, larger sample breaks up visible tiling.
       float macro = dot(mat(gp.yx / 61.0 + 0.37, ${L.GRASS}.0), vec3(0.333));
       c *= mix(1.0, 0.55 + macro * 1.4, 0.6);
+      // Open land is never one colour: dry straw and greener hollows lie in patches from a few metres to a field wide.
+      // Blurred copies of two ground textures give the patches, as they give the puddles.
+      float patchy = smoothstep(0.19, 0.27, textureLod(uAlbedo, vec3(gp / 233.0, ${L.GRASS}.0), 6.0).g * 0.6 + textureLod(uAlbedo, vec3(gp.yx / 517.0 + 0.31, ${L.DIRT}.0), 5.0).g * 0.4);
+      vec3 straw = mix(c, dot(c, vec3(0.3, 0.59, 0.11)) * vec3(1.25, 1.08, 0.78), 0.65);
+      c = mix(c, mix(c * vec3(0.6, 0.72, 0.62), straw, patchy), w.x + w.y);
       diffuseColor.rgb = c * pow(vTint.rgb, vec3(2.2)) * 1.2;
       // Past the reach of the drawn trees, hillsides keep their thorn scrub as dark clumps, thicker in the gullies.
       float away = length(vViewPosition);

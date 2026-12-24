@@ -73,7 +73,9 @@ void main() {
   // The facets you see lean towards you, so they mirror a higher and darker part of the sky.
   float up = abs(r.y) + rough * 1.5 * (1.0 - v.y);
   float s = max(dot(normalize(r.xz + 1e-5), normalize(uSunDir.xz + 1e-5)), 0.0);
-  vec3 sky = mix(uSkyHigh, mix(uHaze, uHazeSun, s * s * s), exp(-up * 3.2));
+  vec3 sky = mix(uSkyHigh, mix(uHaze, uHazeSun, s * s * s), exp(-up * 4.5));
+  // After dark the lit city hangs as a warm band over the far bank. Without the mirror it also stands in for the lamps.
+  sky += vec3(0.055, 0.032, 0.015) * exp(-up * 8.5) * uNight * (uMirrorOn.x > 0.5 ? 0.6 : 1.1);
   float hidden = 0.0;
   if (uMirrorOn.x > 0.5 && abs(vWorld.y - uMirrorOn.y) < 0.6) {
     vec2 uv = vClip.xy / vClip.w * 0.5 + 0.5;

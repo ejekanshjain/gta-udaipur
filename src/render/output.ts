@@ -156,8 +156,11 @@ export class Output {
         // A broken pixel must not spread through the bloom.
         if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0);
         // High sun looks white, not yellow. A low sun pulls the whole picture warm, as film balanced for noon does.
-        vec3 balance = mix(vec3(1.0, 1.0, 1.02), vec3(1.13, 1.0, 0.8), uWarm);
+        vec3 balance = mix(vec3(1.0, 1.0, 1.02), vec3(1.05, 1.0, 0.92), uWarm);
         c = pow(aces(c * uExposure * balance), vec3(1.0 / 2.2));
+        // Film loses colour before it loses detail, so sunlit white and cream stay apart instead of both turning yellow.
+        float top = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(c, vec3(top), 0.5 * smoothstep(0.5, 1.0, top));
         // Shaded creases also pick up a little warmth from the surfaces around them.
         if (uAo > 0.5) c *= pow(vec3(mix(1.0, texture2D(ao, vUv).r, 0.95)), vec3(0.62, 0.7, 0.76));
         if (uBloom > 0.5) {
@@ -223,9 +226,9 @@ export class Output {
         float l = lum(c);
         c = mix(vec3(l), c, 1.06);
         c += mix(vec3(-0.006, 0.002, 0.01), vec3(0.012, 0.005, -0.01), smoothstep(0.1, 0.8, l));
-        // Neem and acacia are a dusty olive, never a bright green.
+        // Neem and banyan crowns are a dark, dusty green, never lime.
         float leaf = max(c.g - max(c.r, c.b), 0.0);
-        c += vec3(0.1, -0.34, 0.02) * leaf;
+        c += vec3(-0.02, -0.26, 0.04) * leaf;
         c = (c - 0.5) * 1.05 + 0.5;
         vec2 q = vUv / uUse - 0.5;
         c *= 1.0 - dot(q, q) * 0.24;
