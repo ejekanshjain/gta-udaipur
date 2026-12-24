@@ -170,6 +170,8 @@ export class Missions {
   /** Lights the start markers of open missions. */
   refresh() {
     this.publish()
+    // Whoever opens a mission must stand there in its first shot.
+    void this.g.people.preload(['retainer', 'meera', 'veer'])
     for (const m of STORY) {
       const on = this.open(m) && !this.active
       const off = this.lights.get(m.id)
