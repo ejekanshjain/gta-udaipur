@@ -235,3 +235,27 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Changed quality in the settings during play, or resized the window | New picture, no error | Not played since the shadow and upscaling rewrite | none | open |
 | Fateh Sagar promenade at (-540, -2330) | Boats on the water | A speedboat stands on the road | shots | open |
 | Zebra crossing at Gangaur Ghat | White stripes | Black stripes with leaf-like specks, and a hard seam between tarmac and pavers | shots | open |
+
+## Weapons, Fights, and Cheats
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Hold and aim 12 guns, seen from both sides | Both hands on the gun, stock at the shoulder | Stocks came through the upper arm | game | fixed |
+| Load 10 guns, frame by frame | The left hand carries each magazine, shell, or rocket | Magazines hung in the air at the belt, and the hand went into the body | game | fixed |
+| Fire the pistol, rifle, pump gun, and .303 at a wall with the mouse | Holes, dust, brass, a climb that settles, one round used | As expected, but the flash burned the whole wall white | game | fixed |
+| Rocket launcher at a wall 8 m away | It hurts you too | It killed the hero | game | fine |
+| Three punches in a row | Left, right, then a kick | As expected | game | fine |
+| Attack as a lathi swings at you | You counter, and they lose the lathi | As expected, no harm to you | game | fine |
+| Hold block as a lathi swings at you | The blow stops on your arms | As expected, no harm to you | game | fine |
+| Grab someone, knee them, throw them | They stay in your hands, then fly | They stood too far from your hands | game | fixed |
+| Sneak up behind someone and attack | A silent takedown | It worked, but the hero stayed crouched under a standing man | game | fixed |
+| Kick someone who is down | Damage | It works, with a standing kick in place of a stamp | game | open |
+| Take cover on a wall, slide to its end, aim, fire, fire blind | You lean out, shoot, and go back | The camera went into the wall, and an inside corner counted as an end | game | fixed |
+| Throw a sutli bomb, a Molotov, and smoke | Blast, spreading fire, a pink cloud | As expected. The dotted arc was too faint | game | fixed |
+| Shoot a hatchback's side window, tyre, and rear | Glass falls out, the tyre goes flat, damage | As expected | game | fine |
+| Rocket at a car | It flies up, burns, and leaves a scorch | As expected | game | fine |
+| Weapon wheel, step through a class with E, scroll on foot | The weapon changes | As expected | game | fine |
+| Shop: walk up, press E, buy a lathi and a pistol, leave with Esc | Money goes down once, the weapon is in hand | As expected | game | fine |
+| Dial KHAMMAGHANI on the phone keypad | Full health and armour | As expected | game | fine |
+| Type 53 codes one after another | Each works or explains why not | All did. Speedboat refused away from water, waypoint refused without one | game | fine |
+| Turn every lasting cheat off again | Nothing stays on | 0 left on | game | fine |

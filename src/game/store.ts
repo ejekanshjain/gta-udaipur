@@ -220,6 +220,8 @@ export interface GameState {
   weapons: WeaponRow[]
   /** How far shots may stray, in radians. The crosshair opens with it. */
   spread: number
+  /** While you sneak: who could notice you, where they look as a heading, how far they see, and whether they see you. */
+  watchers: { x: number; z: number; heading: number; reach: number; seen: boolean }[]
   /** True while you look through a scope. */
   scope: boolean
   /** Codes you know, codes that are on, and whether the menu shows them all. */
@@ -371,6 +373,7 @@ const initial: GameState = {
   weapons: [{ id: 'fists', clip: 0, spare: 0, fitted: [], paint: 'plain' }],
   spread: 0,
   scope: false,
+  watchers: [],
   cheats: { found: [], on: [], reveal: false, used: 0 },
   wheelOpen: false,
   aiming: false,

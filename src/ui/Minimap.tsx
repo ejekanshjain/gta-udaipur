@@ -67,6 +67,7 @@ export function Minimap() {
     seen: '',
     dirty: true,
     blips: null as GameState['blips'] | null,
+    watchers: null as GameState['watchers'] | null,
     route: null as Float32Array | null,
     path: new Path2D()
   })
@@ -113,7 +114,16 @@ export function Minimap() {
     m.mpp = moved ? next : m.mpp
     const pulse = s.blips.some(b => b.kind === 'police') ? Math.floor(now / 260) % 2 : 0
     const key = `${s.me.x.toFixed(1)},${s.me.z.toFixed(1)},${s.me.heading.toFixed(2)},${s.view.toFixed(3)},${pulse},${c.width}`
-    if (!m.dirty && !moved && key === m.key && s.blips === m.blips && s.route === m.route) return
+    if (
+      !m.dirty &&
+      !moved &&
+      key === m.key &&
+      s.blips === m.blips &&
+      s.route === m.route &&
+      s.watchers === m.watchers
+    )
+      return
+    m.watchers = s.watchers
     m.key = key
     m.dirty = false
     m.blips = s.blips
@@ -175,6 +185,21 @@ export function Minimap() {
         kind === 'enemy' ? size * 0.72 : kind === 'police' ? size * (pulse ? 1.05 : 0.85) : size
       const lift = kind === 'waypoint' && d <= edge ? k * 0.42 : 0
       x.drawImage(blipSprite(kind, Math.round(size * 1.3)), at.x - k / 2, at.y - k / 2 - lift, k, k)
+    }
+    // Sight cones, while you sneak.
+    for (const n of s.watchers) {
+      x.beginPath()
+      toScreen(frame, n.x, n.z, at)
+      x.moveTo(at.x, at.y)
+      for (let a = -1; a <= 1.01; a += 0.2) {
+        const far = n.reach * (Math.abs(a) > 0.6 ? 0.6 : 1)
+        const h = n.heading + a
+        toScreen(frame, n.x + Math.sin(h) * far, n.z + Math.cos(h) * far, at)
+        x.lineTo(at.x, at.y)
+      }
+      x.closePath()
+      x.fillStyle = n.seen ? 'rgb(255 59 47 / .5)' : 'rgb(79 155 255 / .38)'
+      x.fill()
     }
     for (const b of s.blips) blip(b.kind, b.x, b.z, !!b.pinned)
     if (s.waypoint) blip('waypoint', s.waypoint.x, s.waypoint.z, true)

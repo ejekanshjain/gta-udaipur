@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { COVER } from '../../world/data'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
+import { store } from '../store'
 
 const V = new THREE.Vector3()
 const BUSHES = new Set<number>([COVER.park, COVER.farm, COVER.forest, COVER.scrub])
@@ -47,8 +48,38 @@ export class Stealth {
     if (this.sneaking && BUSHES.has(world.coverAt(player.pos.x, player.pos.z)) && !player.onRoad)
       see *= 0.6
     if (player.speed > 3) see *= 1.25
+    this.publish()
     this.shown += (Math.min(1, see) - this.shown) * Math.min(1, dt * 4)
   }
+
+  /** Sends the sight cones of nearby enemies and police to the minimap while you sneak. */
+  private publish() {
+    if (this.g.time < this.showAt) return
+    this.showAt = this.g.time + 0.12
+    if (!this.sneaking) {
+      if (store.state.watchers.length) store.set({ watchers: [] })
+      return
+    }
+    const { player, crowd } = this.g
+    store.set({
+      watchers: crowd.all
+        .filter(
+          n =>
+            (n.team === 'police' || n.team === 'gang') &&
+            n.alive &&
+            n.downFor === 0 &&
+            n.pos.distanceTo(player.pos) < 70
+        )
+        .map(n => ({
+          x: n.pos.x,
+          z: n.pos.z,
+          heading: n.heading,
+          reach: this.reach,
+          seen: this.seenBy(n)
+        }))
+    })
+  }
+  private showAt = 0
 
   /** How far away someone who isn't looking for you would notice you. */
   get reach() {

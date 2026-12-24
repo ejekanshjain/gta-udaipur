@@ -12,7 +12,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Climb, vault, mantle, ladders, roof to roof jumps | basic | animation |
 | Swim, dive, underwater breath, climb out | basic | animation |
 | Fall damage, ragdoll, get up, limp when hurt | basic | animation |
-| Stealth: quiet walk, sight cones, takedowns, hiding | none | weapons |
+| Stealth: quiet walk, sight cones, takedowns, hiding | done | weapons |
 | Parachute and base jumps from Sajjangarh | done | activities |
 | First-person view on foot and in vehicles | basic | driving |
 | Two heroes with a sky-high switch and lives of their own | done | economy |
@@ -23,13 +23,17 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Weapon classes, wheel, attachments, holsters | basic | weapons |
-| Recoil, scope, reload, impact effects, bullet holes | basic | weapons |
-| Cover, blind fire, peeking | none | weapons |
-| Combos, blocks, counters, grabs, disarms | basic | weapons |
-| Fire that spreads, explosions, breakable glass and tyres | basic | weapons |
+| Weapon classes, wheel, attachments, holsters | done | weapons |
+| Recoil, scope, reload, impact effects, bullet holes | done | weapons |
+| Cover, blind fire, peeking | done | weapons |
+| Combos, blocks, counters, grabs, disarms | done | weapons |
+| Fire that spreads, explosions, breakable glass and tyres | done | weapons |
 | Hold people up, rob them, they hand over cash or fight back | done | economy |
-| Cheats by code, phone, and controller | none | weapons |
+| Cheats by code, phone, and controller | done | weapons |
+| Teleport to any place on the map, by cheat | done | weapons |
+| Weapon shop with parts, paint, and armour | done | weapons |
+| Dropped weapons you can pick up | done | weapons |
+| Gunmen who take cover, reload, fire blind, and surrender | done | weapons |
 
 ## Vehicles
 
