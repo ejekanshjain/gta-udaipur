@@ -44,7 +44,7 @@ export class Crowd {
   private readonly walks = new Map<Npc, Walk>()
   private readonly posts = new Map<string, Npc>()
   private readonly fled = new Map<Npc, THREE.Vector3>()
-  target = 26
+  target = 40
   enabled = true
   /** True while the world is hidden, so people may appear close by and in view. */
   private hidden = false
@@ -135,7 +135,7 @@ export class Crowd {
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2
       // Most people belong to the streets round you, not to the far end of the quarter.
-      const r = (this.hidden ? 5 : 18) + Math.random() ** 1.35 * 62
+      const r = (this.hidden ? 5 : 18) + Math.random() ** 1.7 * 58
       const hit = w.nearestRoad(
         player.pos.x + Math.cos(a) * r,
         player.pos.z + Math.sin(a) * r,
@@ -723,7 +723,12 @@ export class Crowd {
             ? 0.8
             : 0.25
     // The bazaars are the fullest streets in the city.
-    return busy * this.g.life.bustle * (inBazaar(x, z) ? 1.7 : 1)
+    return (
+      busy *
+      this.g.life.bustle *
+      (inBazaar(x, z) ? 1.6 : 1) *
+      (this.g.settings.quality === 'low' ? 0.65 : 1)
+    )
   }
 
   private forget(n: Npc) {

@@ -354,7 +354,7 @@ export class Player {
     if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7) * this.g.cheats.swim
     else if (sprint) this.wantSpeed *= this.g.cheats.run
     this.breathe(dt, input.held('crouch') && !this.frozen)
-    if (this.state === 'swim') this.haul(dt)
+    this.haul(dt)
     const { cover } = this.g.combat
     if (cover.active) {
       const w = this.want
@@ -422,11 +422,14 @@ export class Player {
   /** Pulls a swimmer out onto a bank, a jetty, or a step that they swim against. */
   private haul(dt: number) {
     const { x, z } = this.pos
+    const deep = this.g.world.waterLevel(x, z) - this.pos.y
+    // Someone who stands up to the waist in water before a wall gets out the same way.
+    if (this.state !== 'swim' && (this.state !== 'foot' || deep < 0.6)) return
     const blocked = this.wantSpeed > 0.5 && this.speed < this.wantSpeed * 0.45
     this.pressing = blocked && this.depth < 0.3 ? this.pressing + dt : 0
-    if (this.pressing < 0.22 || this.g.world.waterLevel(x, z) - this.pos.y > 1.5) return
+    if (this.pressing < 0.22 || deep > 1.5) return
     this.pressing = 0
-    this.climb()
+    this.climb(0.6, 3.2)
   }
 
   /** The ladder the hero is on or swings onto, and when they last let go of one. */
