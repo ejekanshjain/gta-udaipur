@@ -2,9 +2,10 @@ import { beforeAll, expect, test } from 'bun:test'
 import { JOBS } from '../game/activities/jobs.data'
 import { RACES } from '../game/activities/races.data'
 import { STRANGERS } from '../game/activities/tales'
+import { GATE, SITE } from '../game/missions/site'
 import { STORY } from '../game/missions/story'
 import { ROAD, World } from './data'
-import { onLandmark } from './landmarks/clear'
+import { onLandmark, onYard } from './landmarks/clear'
 import { inside, Occupancy } from './occupancy'
 import { type Plot, plotCorners, unpackPlots } from './plot'
 import { PLOTS } from './plots'
@@ -70,4 +71,10 @@ test('no filled plot covers a mission, race, job, or stranger', () => {
     )
   )
   expect(hit).toEqual([])
+  // Rocky's yard goes up only while its missions run, so no other check knows about it.
+  const yard = plots.filter(
+    p => p.x > SITE.x - 30 && p.x < GATE.x + 34 && Math.abs(p.z - SITE.z) < 30
+  )
+  expect(yard).toEqual([])
+  for (const q of [SITE, GATE]) expect(onYard(q.x, q.z)).toBe(true)
 })

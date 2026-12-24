@@ -119,6 +119,12 @@ const BOXES: readonly (readonly [number, number, number, number])[] = [
 export const underAwning = (x: number, z: number) =>
   GROUNDS.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < (r + 4.5) ** 2)
 
+/** Yards that a mission builds while it runs, with the way in from the road, as [x0, z0, x1, z1]. No wall or stall closes them. */
+const YARDS: readonly (readonly [number, number, number, number])[] = [[-2050, -1484, -1970, -1432]]
+
+export const onYard = (x: number, z: number) =>
+  YARDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
+
 /** The runway strip as start, unit direction, length, and half-width. */
 const RUNWAY = { x: 20400.7, z: -4395.7, dx: 0.98912, dz: -0.1471, len: 2278, half: 75 }
 

@@ -11,7 +11,7 @@
  */
 import { BUILDING, COVER, inOldCity, type Point, ROAD, USE, World, ZONE } from '../src/world/data'
 import { Ground } from '../src/world/ground'
-import { onLandmark } from '../src/world/landmarks/clear'
+import { onLandmark, onYard } from '../src/world/landmarks/clear'
 import { inside, Occupancy } from '../src/world/occupancy'
 import { type Plot, packPlots, plotCorners } from '../src/world/plot'
 import { pick, random } from '../src/world/rand'
@@ -64,10 +64,11 @@ const keep = (x: number, z: number, r: number) => {
 for await (const f of new Bun.Glob('src/{game,world}/**/*.ts').scan('.')) {
   if (/plots\.ts|houses\.ts|lakerow\.ts|clear\.ts|\.test\.ts/.test(f)) continue
   const text = await Bun.file(f).text()
+  // Missions and side jobs need room around their places for people and vehicles.
   for (const m of text.matchAll(
     /(?:x:\s*)?(-?\d{2,4}(?:\.\d+)?),\s*(?:z:\s*)?(-?\d{2,4}(?:\.\d+)?)(?![\d.])/g
   ))
-    keep(+m[1], +m[2], 9)
+    keep(+m[1], +m[2], /missions|activities/.test(f) ? 15 : 9)
 }
 for (const p of w.h.tanks) keep(p[0], p[1], 7)
 for (const l of w.h.lines) for (const p of l) keep(p[0], p[1], 6)
@@ -260,7 +261,14 @@ function free(p: Plot, back: number) {
       const u = (i / nu - 0.5) * (p.width + 0.7)
       const x = p.x + nx * v - nz * u
       const z = p.z + nz * v + nx * u
-      if (kept.has(cell(x, z)) || built.at(x, z) || onLandmark(x, z) || room(x, z) < 0) return false
+      if (
+        kept.has(cell(x, z)) ||
+        built.at(x, z) ||
+        onLandmark(x, z) ||
+        onYard(x, z) ||
+        room(x, z) < 0
+      )
+        return false
     }
   for (let i = 0; i < 4; i++) {
     const [a, b] = [wide[i], wide[(i + 1) % 4]]
