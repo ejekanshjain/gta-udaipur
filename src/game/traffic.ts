@@ -789,8 +789,10 @@ export class Traffic {
           : 0
       )
     }
+    // Nobody on the road minds a player who flies over it or stands on a roof.
+    const level = Math.abs(player.pos.y - P.y) < 4
     // The player shoots across or comes head-on: brake and dodge.
-    const mine = player.inVehicle ? player.vehicle : null
+    const mine = player.inVehicle && level ? player.vehicle : null
     if (mine && time > c.dodge && c.speed > 1) {
       const [vx, vz] = [mine.position.x - px, mine.position.z - pz]
       const f = vx * sx + vz * sz
@@ -813,7 +815,7 @@ export class Traffic {
     }
     // What stands right in front of the bumper, however the lane bends. Drivers brake for it whatever line they chose.
     let bumper = 99
-    if (!player.inVehicle) {
+    if (!player.inVehicle && level) {
       const [hs, hc] = [Math.sin(c.heading), Math.cos(c.heading)]
       // Someone who walks is seen where they are and where two more steps take them.
       const steps = player.speed < 0.5 ? 1 : 3

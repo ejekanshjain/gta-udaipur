@@ -111,7 +111,7 @@ export const SLIDES: {
   },
   {
     id: 'slide-pal',
-    title: 'Swaroop Sagar Slide',
+    title: 'Fateh Sagar Slide',
     hindi: 'फिसलन',
     stops: [
       [-324, -2312],

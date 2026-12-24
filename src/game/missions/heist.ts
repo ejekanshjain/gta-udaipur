@@ -227,7 +227,7 @@ export const HEIST: MissionDef[] = [
         m.counter('Photos', n++, shots.length)
         await m.goTo(x, z, {
           radius: 6,
-          text: `Get close to ${name}. Leave the scooter if you have to.`,
+          text: `Walk close to ${name}. Crouch with {Ctrl|L3} so the guards notice you less.`,
           label: 'Viewpoint',
           kind: 'photo'
         })

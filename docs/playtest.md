@@ -784,3 +784,8 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Drive the Rani Road causeway | A dry road | Its south end lay under water, because an arm of the lake had a level of its own. Joined waters now share one level, and a test guards it | game | fixed |
 | Cross the Chandpol bridge | A bridge over the lake | Swaroop Sagar stood 4 m above Lake Pichola and covered it. Both now have one level | game | fixed |
 | Look at the crossroads near -582, -3597 | Streets | A strip of water hung over the roofs, and a street ran 4.8 m below it | game | fixed |
+| Creep past a fruit cart at 8 km/h and touch someone | They step aside and complain | Three stars at once. Someone touched at 8 to 9 km/h neither fell nor moved, so every frame counted as a new crime. Below 11 km/h it is a nudge now | game | fixed |
+| Fly 270 m above a road in Udaan | Nobody below minds | A rickshaw driver braked and shouted at the plane. Drivers now mind only a player at their own height | game | fixed |
+| Udaan, fly over Udai Sagar | The lake below you while Meera talks about it | The landmark stood on a hill 1.5 km past the lake. It moved to the middle of the water | game | fixed |
+| Udaan, from the railway bend to Fateh Sagar | A calm flight over the city | City Palace, Jag Mandir, Ambrai, and both lakes pass below, 30 to 40 s apart. The leg before it takes 145 s with little to see | game | fine |
+| Eyes on the Hotel, the hint for the photos | You know how to stay unseen | It only said to leave the scooter. It now says to crouch, and names the key | game | fixed |

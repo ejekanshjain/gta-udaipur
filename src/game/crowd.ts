@@ -492,8 +492,8 @@ export class Crowd {
         F.set(s, 0.32, c).multiplyScalar(Math.min(900, sp * 62))
         n.speed = 0
         const harm = Math.max(0, (sp - 3.5) * 6.5)
-        if (!mine && sp < 4.5 && n.mood === 'calm') {
-          // Creeping traffic only makes people step aside.
+        if (mine ? sp < 3 : sp < 4.5 && n.mood === 'calm') {
+          // A creeping vehicle only makes people step aside. From you it is a nudge, not a crime.
           n.pos.x += (side > 0 ? -c : c) * 0.12
           n.pos.z += (side > 0 ? s : -s) * 0.12
           this.g.talk.cry(n, 'gasp', 0.02)

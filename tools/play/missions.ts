@@ -179,45 +179,53 @@ special.dabok = (s, _dt) => {
   return true
 }
 
+/** A flat field south of the Monsoon Palace, and the way in: from the west, straight along it. */
+const FIELD = { x: -4600, z: 1450, h: 1.18 }
+let lined = false
 special.udaan = (_s, _dt) => {
   const p = g.player
   const v = p.vehicle
   if (!p.inVehicle || !v) return false
-  const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
-  const up = v.position.y - g.ground.at(v.position.x, v.position.z)
-  const axis = (x: number, z: number) =>
-    Math.asin(THREE.MathUtils.clamp(AT.set(x, 0, z).applyQuaternion(v.quaternion).y, -1, 1))
+  const { x, z } = v.position
+  const up = v.position.y - g.ground.at(x, z)
+  const axis = (ax: number, az: number) =>
+    Math.asin(THREE.MathUtils.clamp(AT.set(ax, 0, az).applyQuaternion(v.quaternion).y, -1, 1))
   const bank = axis(1, 0)
   const nose = axis(0, 1)
   const land = objective(/Land/)
   const lever = (v.sim as unknown as { lever: number }).lever
-  key('KeyW', !land && lever < 0.98)
-  key('KeyS', land && lever > (up < 12 ? 0 : 0.35))
-  const want = goal
-    ? Math.atan2(
-        Math.sin(Math.atan2(goal.x - v.position.x, goal.z - v.position.z) - v.heading),
-        Math.cos(Math.atan2(goal.x - v.position.x, goal.z - v.position.z) - v.heading)
-      )
-    : 0
+  let goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
+  // Metres still to fly to the near end of the field.
+  const [fx, fz] = [Math.sin(FIELD.h), Math.cos(FIELD.h)]
+  const along = (FIELD.x - x) * fx + (FIELD.z - z) * fz
+  if (land) {
+    const gate = { x: FIELD.x - fx * 2600, z: FIELD.z - fz * 2600 }
+    if (Math.hypot(gate.x - x, gate.z - z) < 420) lined = true
+    // On the way in, aim at a point on the centre line a little ahead.
+    const on = lined ? Math.max(-880, along - 350) : 0
+    goal = lined ? { x: FIELD.x - fx * on, z: FIELD.z - fz * on } : gate
+  }
+  const low = land && lined
+  const gas = low ? (up < 9 ? 0 : v.speed > 40 ? 0.15 : 0.45) : 0.98
+  key('KeyW', lever < gas - 0.04)
+  key('KeyS', lever > gas + 0.04)
+  const h = goal ? Math.atan2(goal.x - x, goal.z - z) - v.heading : 0
+  const want = Math.atan2(Math.sin(h), Math.cos(h))
   // Too close to turn onto: fly on, and come round from further out.
-  const near = goal && Math.hypot(goal.x - v.position.x, goal.z - v.position.z) < 1300
+  const near = goal && !low && Math.hypot(goal.x - x, goal.z - z) < 1300
   const turn = near && Math.abs(want) > 0.9 ? 0 : want
-  const lean = up < 40 || land ? 0 : THREE.MathUtils.clamp(turn * 1.2, -0.6, 0.6)
-  const roll = up < 12 ? 0 : -(lean + bank)
+  const lean = up < 25 ? 0 : THREE.MathUtils.clamp(turn * 1.2, -0.6, 0.6)
+  const roll = up < 2 ? 0 : -(lean + bank)
   key('KeyD', roll > 0.06)
   key('KeyA', roll < -0.06)
   let high = 0
   for (const d of [0, 300, 700, 1200, 2000, 3000])
-    high = Math.max(
-      high,
-      g.ground.at(v.position.x + Math.sin(v.heading) * d, v.position.z + Math.cos(v.heading) * d)
-    )
-  const climb = land
-    ? up > 30
-      ? -0.12
-      : up > 8
-        ? -0.05
-        : 0.04
+    high = Math.max(high, g.ground.at(x + Math.sin(v.heading) * d, z + Math.cos(v.heading) * d))
+  const glide = g.ground.at(FIELD.x, FIELD.z) + Math.max(0, along) * 0.075
+  const climb = low
+    ? up < 14
+      ? 0.03
+      : THREE.MathUtils.clamp((glide - v.position.y) * 0.006 - 0.05, -0.17, 0.06)
     : up < 3 && v.speed < 27
       ? 0
       : THREE.MathUtils.clamp((high + 240 - v.position.y) * 0.002 + 0.02, -0.12, 0.2)
@@ -400,7 +408,7 @@ special.recce = (s, dt) => {
     }
     return true
   }
-  if (!objective(/^Get close/) || !goal) return false
+  if (!objective(/^Walk close/) || !goal) return false
   if (p.inVehicle) {
     if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) > 45) return false
     if (Math.abs(p.speed) > 1) key('KeyS', true)

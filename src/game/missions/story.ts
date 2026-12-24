@@ -1476,7 +1476,7 @@ export const STORY: MissionDef[] = [
       )
       const over: [string, number, number, string][] = [
         ['Dabok village', 18300, -4000, 'Every roof has someone waving. Did you tell them?'],
-        ['Udai Sagar', 11600, 1700, 'Udai Sagar. My grandfather swore it had crocodiles.'],
+        ['Udai Sagar', 13000, 700, 'Udai Sagar. My grandfather swore it had crocodiles.'],
         ['the railway bend', 3000, 500, 'From here the whole city looks like spilled sugar.'],
         ['City Palace', -120, 60, 'There it is. Every window of it.'],
         ['Fateh Sagar', -1130, -2440, 'I sold corn on that wall when I was nine.'],
