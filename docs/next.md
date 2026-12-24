@@ -71,6 +71,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Invented shops share about 90 printed boards, so the same name can show twice on one road. More boards need new layers in `tools/bake_textures.py`.
 - A mission that builds something only while it runs, such as Rocky's yard, must list its ground in `YARDS` in `src/world/landmarks/clear.ts`. Otherwise a wall or a house may stand in its way.
 - Lake Palace: a check of the ground finds courts of 340 to 550 square metres with no way in on foot, near -398, 86 and -330, 146. Find out whether they need doors.
+- Play Eyes on the Hotel by hand. The test player reached all three photo spots, but the guards saw it on its last try, so the ride away was not checked after the new houses.
 - Six circles have invented centres: Court Chouraha, Fatehpura, Shastri Circle, Udaipole, Reti Stand, and Rithas Circle. Compare them when a photo turns up.
 - Door pictures on old houses: five exist. Camel, peacock, parrots, lotus, and wedding greetings need new painted textures in `tools/bake_textures.py`.
 - Jag Mandir: hedged courts lie on both sides of Gul Mahal, and grass panels line the north walk. The real restaurant wings are still missing.
