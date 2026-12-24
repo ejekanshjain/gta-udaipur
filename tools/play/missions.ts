@@ -48,6 +48,30 @@ special.lathi = (_s, dt) => {
   return near.length > 0 && fight(near, dt, { melee: true })
 }
 
+// Off the boat, up the lake stairs, and round the guards to the ledger.
+let stairs: [number, number][] | null = null
+special.pichola = (_s, dt) => {
+  if (!objective(/^Leave the boat/)) {
+    stairs = null
+    return false
+  }
+  const p = g.player
+  if (p.inVehicle) {
+    hopOut()
+    return true
+  }
+  if (p.state === 'boarding' || foes(42).length) return false
+  stairs ??= [
+    [-428.5, 934.3],
+    [-435, 942.5]
+  ]
+  while (stairs.length && Math.hypot(stairs[0][0] - p.pos.x, stairs[0][1] - p.pos.z) < 1.4)
+    stairs.shift()
+  if (!stairs.length) return false
+  walk(stairs[0][0], stairs[0][1], dt, { near: 0.6 })
+  return true
+}
+
 // Down the quiet side of the courtyard, crouched when a guard is near.
 let route: [number, number][] | null = null
 special.sun = (_s, dt) => {

@@ -7,6 +7,7 @@
  * RETRY=n   after a failure, tries again from the checkpoint this many times.
  * FROM=1    carries on from the checkpoint that the last run kept in claude-scratchpad/runs/.
  * HACK      a script file that runs in the page before each mission, to break things on purpose.
+ * KEYS=1    drives with the keyboard. Otherwise vehicles are driven with a controller.
  * TRACE=n   logs where the driver is every n seconds.
  * SHOTS=n   takes a picture every n seconds. BUDGET is milliseconds of game steps for each picture drawn, 0 for real time.
  */
@@ -24,7 +25,7 @@ export default async ({ page, shot, sleep, base }) => {
   await page.goto(`${base}/`)
   await page.waitForFunction('window.game', { timeout: 60000 })
   await page.evaluate(
-    async trace => {
+    async (trace, keys) => {
       const P = await import('/tools/play/pilot.ts')
       window.P = P
       await import('/tools/play/missions.ts')
@@ -34,8 +35,10 @@ export default async ({ page, shot, sleep, base }) => {
       g.command({ do: 'start', fresh: true })
       while (store.state.screen !== 'play') await new Promise(r => setTimeout(r, 50))
       P.trace.every = trace
+      P.pad.analog = !keys
     },
-    Number(env.TRACE ?? 0)
+    Number(env.TRACE ?? 0),
+    !!env.KEYS
   )
   const end = Date.now() + Number(env.REAL ?? 70) * 1000
   for (const id of ids) {

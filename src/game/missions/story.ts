@@ -625,8 +625,9 @@ export const STORY: MissionDef[] = [
           )
           const v = launch()
           await m.board(v, 'Take the speedboat')
-          await m.goTo(-426, 931, {
-            radius: 13,
+          // Close enough to step onto the stairs. Beside them the walls are too high to climb.
+          await m.goTo(-425, 930, {
+            radius: 7,
             stop: true,
             vehicle: v,
             text: 'Cross Lake Pichola to the steps at Jag Mandir',
@@ -636,13 +637,13 @@ export const STORY: MissionDef[] = [
         },
         async last => {
           const v = launch()
-          if (last) await m.resume(-426, 931, v, 2.6)
+          if (last) await m.resume(-425, 930, v, 2.6)
           return v
         }
       )
       await m.part(
         () => steal(m, boat),
-        () => m.resume(-426, 931, boat, 2.6)
+        () => m.resume(-425, 930, boat, 2.6)
       )
       const boats = [
         m.vehicle('speedBoat', -330, 1010, -2.4),
@@ -851,7 +852,7 @@ export const STORY: MissionDef[] = [
     z: -1588,
     hour: 6.9,
     after: ['kachori'],
-    goals: [minutes(6), gentle('the Bullet', 0.2), unhurt(30)],
+    goals: [minutes(7), gentle('the Bullet', 0.2), unhurt(30)],
     run: async m => {
       const { g } = m
       // The road is closed to traffic for the race, and the police look the other way.

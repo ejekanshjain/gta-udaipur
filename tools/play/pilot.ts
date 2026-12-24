@@ -83,6 +83,7 @@ export function click(every: number) {
 export function letGo() {
   for (const c of [...down]) key(c, false)
   for (const b of [...mice]) mouse(b, false)
+  unhand()
 }
 
 /** Turns the view with the mouse, no faster than a hand would. */
@@ -99,7 +100,33 @@ export function look(yaw: number, pitch: number, dt: number, rate = 9) {
 
 /** Presses A or D for part of the time, as a person does with a keyboard. */
 let duty = 0
+/** With analog on, vehicles are driven with a controller instead of the keyboard. */
+export const pad = { analog: true }
+const sticks = {
+  connected: true,
+  index: 0,
+  mapping: 'standard',
+  id: 'Xbox test controller',
+  axes: [0, 0, 0, 0],
+  buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
+}
+const press = (i: number, value: number) =>
+  Object.assign(sticks.buttons[i], { value, pressed: value > 0.4 })
+navigator.getGamepads = () => (pad.analog ? [sticks as unknown as Gamepad] : [])
+/** Lets go of the controller, so that it does not fight the keyboard on foot. */
+function unhand() {
+  sticks.axes[0] = 0
+  press(5, 0)
+  press(6, 0)
+  press(7, 0)
+}
 function steer(want: number) {
+  if (pad.analog) {
+    const v = clamp(want, -1, 1)
+    // The game ignores the first 16% of the stick.
+    sticks.axes[0] = Math.abs(v) < 0.01 ? 0 : Math.sign(v) * (0.16 + Math.abs(v) * 0.84)
+    return
+  }
   duty += clamp(want, -1, 1)
   const right = duty > 0.5
   const left = duty < -0.5
@@ -110,6 +137,11 @@ function steer(want: number) {
 }
 let gasDuty = 0
 function pedal(want: number) {
+  if (pad.analog) {
+    press(7, clamp(want, 0, 1))
+    press(6, clamp(-want, 0, 1))
+    return
+  }
   gasDuty += clamp(want, -1, 1)
   const go = gasDuty > 0.5
   const stop = gasDuty < -0.5
@@ -173,7 +205,8 @@ export function drive(
   d.update(dt, x, z, o.speed ?? 0)
   steer(input.steer)
   pedal(input.throttle)
-  key('Space', input.handbrake && v.speed > 3)
+  if (pad.analog) press(5, input.handbrake && v.speed > 3 ? 1 : 0)
+  else key('Space', input.handbrake && v.speed > 3)
 }
 
 // ---- Walking ----
@@ -483,6 +516,7 @@ export function board(v: Vehicle, dt: number) {
 export function hopOut() {
   const v = g.player.vehicle
   if (!v) return
+  unhand()
   key('KeyW', false)
   key('KeyA', false)
   key('KeyD', false)
@@ -654,6 +688,8 @@ const was = {
 }
 let rest = { x: 0, z: 0, at: 0, told: 0 }
 let lastTime = 0
+/** Speed of the vehicle in the last step. */
+let lastSpeed = 0
 export const hooks: ((dt: number) => void)[] = []
 /** Set to false to only watch. */
 export const auto = { on: true }
@@ -670,10 +706,12 @@ function before() {
   if (p.state !== was.state) {
     if (p.state === 'down') {
       report.falls++
-      say('knocked down')
+      unhand()
+      say(`knocked down at ${(lastSpeed * 3.6).toFixed(0)} km/h. ${around()}`)
     }
     was.state = p.state
   }
+  if (p.inVehicle) lastSpeed = p.vehicle?.speed ?? 0
   if (p.health < was.health - 12) say(`lost ${(was.health - p.health).toFixed(0)}% health at once`)
   was.health = p.health
   if (st.objective !== was.objective) {
