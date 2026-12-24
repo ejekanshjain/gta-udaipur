@@ -530,3 +530,14 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Load a save from before the new vehicles | Your cars are still there | Every old kind keeps its name in the save, so nothing changes. Not played | code | open |
 | Get into, drive, and leave the premium SUV, open jeep, bus, city minibus, tanker, digger, and Bullet | You climb in by the right door and it drives like its size | As expected, 25 to 59 km/h after 2.6 s. The chase view goes inside the bus for a moment as you leave it | film | fine |
 | Frame rate at Fateh Sagar and on the city drive, before and after | 60 | 60 and 60 both times, slowest 1 percent 45 to 48 | bench | fine |
+
+## Voices and Sound
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Run, jump, and fist fight in the bazaar for 20 s | Everyone hit cries out in their own voice, and nobody repeats without a break | Seven kinds of people cried out, each in their own voice, and the hero too. Victims also spoke over their own cry | sound log | fixed |
+| Time 112 recorded grunts of pain | They start with the blow | Half started 170 ms late or more. Now half start within about 20 ms | measured | fixed |
+| Compare the pitch of men and women in 880 recordings | Men sound lower | Speech 178 against 242 Hz. Falls and screams of men were as high as those of women, so the game lowers them by 12 percent | measured | fixed |
+| Drive with the radio on, crash, and use the horn | Speech stays above the engine | Engine 9 to 18 dB under speech, except while speech pauses | sound log | fine |
+| Stand at the aarti, ghat, station, night bazaar, and in a storm | Each place has its own background | As expected, and nothing clips at the default volume | sound log | fine |
+| Fall 14 m | A scream on the way down, then the landing | As expected | sound log | fine |
