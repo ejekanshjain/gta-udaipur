@@ -52,10 +52,21 @@ def tidy(a, level):
     return a
 
 
+def seamless(a, level):
+    """Blends the end of a loop into its start, and repeats 100 ms on both sides, because a codec blurs the edges."""
+    a = a[int(0.05 * RATE):-int(0.05 * RATE)] - a.mean()
+    n = min(RATE, len(a) // 4)
+    t = np.linspace(0, np.pi / 2, n)
+    a = np.concatenate([a[:n] * np.sin(t) + a[-n:] * np.cos(t), a[n:-n]])
+    a *= 10 ** (level / 20) / np.sqrt((a ** 2).mean())
+    pad = RATE // 10
+    return np.tanh(np.concatenate([a[-pad:], a, a[:pad]]))
+
+
 def bake(job):
     path, w = job
     try:
-        a = tidy(read(path), next(db for start, db in LEVELS if w['id'].startswith(start)))
+        a = seamless(read(path), -22) if w['loop'] else tidy(read(path), next(db for start, db in LEVELS if w['id'].startswith(start)))
     except subprocess.CalledProcessError:
         a = None
     if a is None:
@@ -69,7 +80,7 @@ def bake(job):
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'claude-scratchpad/sfx/raw'
     wanted = json.loads((Path(__file__).parent / 'wanted.json').read_text('utf8'))
-    jobs = [(f, w) for w in wanted if not w['loop'] for f in sorted(folder.glob(f"{w['id']}_[0-9]*.mp3"))]
+    jobs = [(f, w) for w in wanted for f in sorted(folder.glob(f"{w['id']}_[0-9]*.mp3"))]
     with ThreadPoolExecutor(3) as pool:
         done = list(pool.map(bake, jobs))
     packs, takes, bad = {}, {}, []

@@ -172,7 +172,14 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
         () => mid.x,
         () => mid.z
       )
-    s.tick = () => s.t > 240
+    let clink = 3
+    s.tick = () => {
+      if (s.t > clink) {
+        clink = s.t + between(4, 11)
+        s.g.sound.play('chaiGlass', { at: guests[0].pos })
+      }
+      return s.t > 240
+    }
   },
 
   cards: s => {

@@ -55,7 +55,10 @@ export const FRESH = {
   thunder: ['thunder', 'explosion', 0.55, 0.7],
   firecracker: ['firecracker', 'explosion', 1.6, 0.6],
   splashCar: ['splash_car', 'splash'],
-  crowdPanic: ['crowd_panic', 'shout']
+  crowdPanic: ['crowd_panic', 'shout'],
+  // Nothing we have comes close to these, so they stay silent until they are recorded.
+  chaiGlass: ['chai_glass', 'glass', 1, 0],
+  coppersmith: ['coppersmith', 'bell', 1, 0]
 } as const satisfies Record<
   string,
   readonly [recording: string, clip: Clip, speed?: number, level?: number]
@@ -101,6 +104,20 @@ const BETTER: Partial<Record<Clip, string>> = {
   koel: 'koel_call'
 }
 
+/** Recordings for loops, by the name the game calls them. */
+const LOOPS = {
+  minigun: 'gun_minigun',
+  fire: 'fire_car',
+  skid: 'skid_loop',
+  rain: 'rain_street_loop',
+  fry: 'cook_fry_loop',
+  men: 'murmur_men_loop',
+  women: 'murmur_women_loop'
+} as const
+export type FreshLoop = keyof typeof LOOPS
+/** Seconds repeated at both ends of a loop, outside of what plays. */
+const PAD = 0.1
+
 /** Most seconds of decoded sound to keep. At 48 kHz, 100 s take about 19 MB. */
 const KEEP = 100
 
@@ -137,6 +154,20 @@ export class FreshClips {
     this.ready.delete(best)
     this.ready.set(best, buffer)
     return buffer
+  }
+
+  /** The recording of a loop and the part to repeat, or null while there is none. The first call starts loading. */
+  loop(id: string): { buffer: AudioBuffer; clip: [start: number, length: number] } | null {
+    const take = id in LOOPS ? takes[LOOPS[id as FreshLoop]]?.[0] : undefined
+    if (!take) return null
+    const buffer = this.ready.get(take)
+    if (buffer === undefined) void this.decode(take)
+    return buffer ? { buffer, clip: [PAD, take[3] - PAD * 2] } : null
+  }
+
+  /** Whether a loop has a recording at all. */
+  has(id: FreshLoop) {
+    return !!takes[LOOPS[id]]
   }
 
   /** Decodes some sounds before anyone needs them. */

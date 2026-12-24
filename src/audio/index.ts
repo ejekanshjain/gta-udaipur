@@ -3,7 +3,7 @@ import { AnimalCalls } from './animals'
 import { Bank, download, type Space } from './bank'
 import clips from './clips.json'
 import { Engine, type EngineState, move, panner, thin } from './engine'
-import { FRESH, type Fresh, FreshClips } from './fresh'
+import { FRESH, type Fresh, FreshClips, type FreshLoop } from './fresh'
 import { type Clip, MIX } from './mix'
 import { Music, STATIONS } from './music'
 import { Band, type Tune } from './street'
@@ -86,7 +86,7 @@ export interface Ambience {
 /** The recording of an evening aarti belongs to one temple, so it is a loop with a place. */
 const BEDS = Object.keys(clips.beds).filter(k => k !== 'aarti') as (keyof Ambience)[]
 /** Single sounds that drift in around the listener: which bed calls for them, chance a second, and loudness. */
-const PASSING: [Clip, keyof Ambience, number, number][] = [
+const PASSING: [Clip | Fresh, keyof Ambience, number, number][] = [
   ['horn', 'traffic', 0.2, 0.3],
   ['hornBike', 'traffic', 0.26, 0.3],
   ['hornTruck', 'traffic', 0.05, 0.28],
@@ -101,6 +101,7 @@ const PASSING: [Clip, keyof Ambience, number, number][] = [
   ['templeBell', 'temple', 0.09, 0.5],
   ['conch', 'temple', 0.012, 0.4],
   ['bell', 'bazaar', 0.09, 0.5],
+  ['coppersmith', 'bazaar', 0.05, 0.45],
   ['pigeons', 'ghat', 0.05, 0.6],
   ['templeBell', 'ghat', 0.02, 0.35],
   ['trainHorn', 'station', 0.03, 0.5]
@@ -129,7 +130,10 @@ const LOOPS = {
   minigun: { fade: 0.018, near: 13 },
   motor: { fade: 0.05, near: 4 },
   fire: { fade: 0.35, near: 3.5 },
-  aarti: { fade: 0.8, near: 9, free: true }
+  aarti: { fade: 0.8, near: 9, free: true },
+  fry: { fade: 0.6, near: 2.2 },
+  men: { fade: 0.9, near: 6 },
+  women: { fade: 0.9, near: 6 }
 }
 
 /** A looping sound with a level, such as tyre squeal. It frees its nodes after two silent seconds. */
@@ -148,7 +152,9 @@ class Held {
     private readonly file: string,
     private readonly clip: number[],
     private readonly o: { fade: number; near?: number; free?: boolean },
-    private readonly out: GainNode = bank.world
+    private readonly out: GainNode = bank.world,
+    /** A newer recording. While it loads, the loop stays silent and starts a moment later. */
+    private readonly own?: () => ReturnType<FreshClips['loop']>
   ) {}
 
   set(level: number, at?: { x: number; y: number; z: number }, rate = 1) {
@@ -156,10 +162,11 @@ class Held {
     this.level = level < 0.004 ? 0 : level
     if (!this.source) {
       if (!this.level) return
-      const buffer = this.bank.buffer(this.file)
+      const own = this.own?.()
+      const buffer = own?.buffer ?? (this.file ? this.bank.buffer(this.file) : null)
       if (!buffer) return
       const { ctx } = this.bank
-      const [start, length] = this.clip
+      const [start, length] = own?.clip ?? this.clip
       this.source = new AudioBufferSourceNode(ctx, {
         buffer,
         loop: true,
@@ -205,7 +212,7 @@ class Held {
     this.pan = undefined
     this.sent = -1
     this.rate = 1
-    if (this.o.free) this.bank.drop(this.file)
+    if (this.o.free && this.file) this.bank.drop(this.file)
   }
 }
 
@@ -277,12 +284,19 @@ export class Sound {
     const [siren, skid, wind] = [clips.loops.siren, clips.loops.skid, clips.loops.wind]
     this.held = {
       siren: new Held(bank, 'effects', siren, { fade: 0.08, near: 14 }),
-      skid: new Held(bank, 'effects', skid, { fade: 0.04 }),
+      skid: new Held(bank, 'effects', skid, { fade: 0.04 }, bank.world, this.newer('skid')),
       wind: new Held(bank, 'effects', wind, { fade: 0.15 }),
       beds: Object.fromEntries(
         BEDS.map(k => [
           k,
-          new Held(bank, `bed-${k}`, [0.15, clips.beds[k]], { fade: 0.9, free: true }, bank.beds)
+          new Held(
+            bank,
+            `bed-${k}`,
+            [0.15, clips.beds[k]],
+            { fade: 0.9, free: true },
+            bank.beds,
+            this.newer(k)
+          )
         ])
       ) as Record<keyof Ambience, Held>
     }
@@ -465,6 +479,12 @@ export class Sound {
     return this.bank ? new Band(this.bank, tune) : null
   }
 
+  private newer = (name: string) => () => this.fresh?.loop(name) ?? null
+  /** Whether a loop has a recording of its own. */
+  has(loop: FreshLoop) {
+    return !!this.fresh?.has(loop)
+  }
+
   /** Holds a loop for whoever makes it. Call it when the level changes, and with 0 to end it. */
   loop(name: keyof typeof LOOPS, who: string, level: number, at: THREE.Vector3, rate = 1) {
     if (!this.bank) return
@@ -475,7 +495,14 @@ export class Sound {
       l =
         name === 'aarti'
           ? new Held(this.bank, 'bed-aarti', [0.15, clips.beds.aarti], LOOPS.aarti)
-          : new Held(this.bank, 'guns', clips.guns.loops[name], LOOPS[name])
+          : new Held(
+              this.bank,
+              name in clips.guns.loops ? 'guns' : '',
+              (clips.guns.loops as Record<string, number[]>)[name] ?? [0, 0],
+              LOOPS[name],
+              this.bank.world,
+              this.newer(name)
+            )
       this.loops.set(key, l)
     }
     l.set(level, at, rate)
