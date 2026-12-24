@@ -61,7 +61,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     x: -156,
     z: 2030,
     unit: 'points',
-    medals: [420, 280, 150],
+    medals: [1600, 900, 400],
     reward: 1000,
     keys: [
       ['Aim', 'Right Mouse'],

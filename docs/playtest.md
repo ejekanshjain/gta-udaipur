@@ -229,6 +229,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Sell a stolen saloon for scrap, and collect a motorcycle from the tow yard | Cash, and the vehicle in front of you | ₹1,480, and the motorcycle | game | fine |
 | Save, reload the page, continue | Money, bank, and vehicles come back | The same figures | game | fine |
 | Frame rate with stalls, homes, and garages near | 60 fps | Not measured | game | open |
+| Buy the Lal Ghat room at 22:00 and go in | A lit room and a clear yard | The room was almost black, and a street transformer blocked the door | fast | fixed, not looked at again |
+| Garage: repair, pearl paint, art, all parts, horn, lamps, papers, insurance | Paid once and kept | All of it, for ₹13,780 | game | fine |
 
 ## Picture, Weather, and Frame Rate
 
@@ -309,7 +311,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
 | Rani Road Sprint to the end with a ₹100 bet | Rivals race, a result card shows, the bet pays or is lost | Rivals averaged about 75 km/h. I came in too late, lost ₹100, and Try Again worked | game | fine |
-| Win a race | First place, gold, triple bet | Not played | | open |
+| Win Rani Road Sprint with a ₹100 bet | First place, gold, triple bet | First in 3:10, gold, ₹1,200 paid | fast | fine |
 | Old city autos, hill climb, regatta, Badi rally, first 20 s of each | Grid, countdown, rivals drive the course | All raced. Badi rivals drove too fast out of sight. Slowed, not raced again | game | open |
 | Tractor race in the Bargaon lanes | Room to pass | Tractors jammed. The course moved to a wider road, not raced again | game | open |
 | Stunt jump from Badi in the sports car | Slow side camera, the car lands on its wheels | It tumbled at first. With a flatter ramp and a steadier flight it flew level. The landing was off screen | game | open |
@@ -335,3 +337,11 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Old-city corner by the palace in the hatchback and auto | Round it without touching a wall | Taken at 22 to 28 km/h | game | fine |
 | Move the mouse a little while driving | The view keeps following | Any movement froze the view for a second. Small ones no longer count, and it turns with the car meanwhile | code | fixed |
 | Reverse for a moment, as in a three-point turn | The view stays put | It swung round at once. It now waits 1.2 s | code | fixed |
+| Twelve balls of gully cricket | Fair scores and a clean end | 39 runs, silver. A tree blocked the view, and the bat stayed in the hero's hand | fast | fixed, new pitch not looked at |
+| All five kushti bouts | Later wrestlers are harder | Each fell in 10 s, the crowd stood behind the camera, and a walking hint showed | fast | fixed, harder bouts not replayed |
+| Teen patti, 8 hands | Chips on the table, fair rivals | 3,700 chips. Chips were hidden inside the table, and 10 hands took 5 min | fast | fixed: 7 hands, faster once you pack |
+| Kites until the third line is cut | Cutting takes timing | Random darting won 6 kites and silver | fast | fixed, higher targets |
+| Fishing for 3 min | Fish of every size, open view | 32 kg with a steady hand, but a house filled a third of the picture | fast | fixed, new bank not looked at |
+| Shooting range, 90 s | Gold takes skill | Perfect aim scored 5,740, and gold needed only 420 | fast | fixed, gold is now 1,600 |
+| 300 games of carrom by simulation | An average player wins about half | 4%. Winning without gold also lost the bet | code | fixed |
+| Start and result cards | Small and at the edge | Large boards over a dimmed picture | game | fixed |
