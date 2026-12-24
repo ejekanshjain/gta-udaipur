@@ -52,6 +52,21 @@ test('races are 1 to 12 km long, and boats keep clear of the shore', () => {
   }
 })
 
+test('no race starts on a bridge, where the grid could end up underneath', () => {
+  const at = spot()
+  const bad = RACES.filter(r => {
+    if (r.open) return false
+    const c = lay({ world: w, nav }, r)
+    for (let s = 0; s < 80; s += 5) {
+      c.at(s, at)
+      const road = w.nearestRoad(at.x, at.z, 5, () => true)
+      if (road && w.deck[road.edge]) return true
+    }
+    return false
+  }).map(r => r.id)
+  expect(bad).toEqual([])
+})
+
 test('ramps point downhill over open ground, and the train has 4 km of track', () => {
   const o = new Occupancy(w)
   for (const [id, , x, z, h] of JUMPS)

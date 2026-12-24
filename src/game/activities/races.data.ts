@@ -86,16 +86,16 @@ export const RACES: RaceSpec[] = [
     title: 'Full Circle',
     hindi: 'पूरा चक्कर',
     brief: 'The whole way round Fateh Sagar in the fastest cars in the city. 10 km, flat out.',
-    x: -335,
-    z: -2329,
+    x: -1919,
+    z: -2912,
     reward: 2600,
     stops: [
+      [-1821, -2957],
+      [-1076, -3572],
       [-545, -2360],
       [-1173, -1764],
       [-1914, -2113],
-      [-1821, -2957],
-      [-1076, -3572],
-      [-545, -2360]
+      [-1821, -2957]
     ],
     ride: 'sports',
     own: ['sports', 'fortuner'],
