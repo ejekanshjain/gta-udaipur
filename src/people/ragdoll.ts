@@ -110,6 +110,8 @@ const PARTS: Part[] = [
 ]
 const [PELVIS, CHEST, SKULL, R_ARM, L_ARM, R_FORE, L_FORE, R_THIGH, L_THIGH, R_CALF, L_CALF] =
   PARTS.keys()
+/** A body in flight over the vehicle that threw it: it meets the ground and walls only. */
+const FLUNG = (GROUP.ragdoll & ~0xffff) | 0x0001
 const HINGES = [R_FORE, L_FORE, R_CALF, L_CALF]
 const MASS = PARTS.reduce((s, p) => s + p.mass, 0)
 
@@ -257,6 +259,119 @@ const LIE_FRONT = pose({
   apart: 0.14,
   feet: 0.6
 })
+/** Swaps the sides of a pose. */
+function flip(p: Pose): Pose {
+  const out = new Float32Array(p.length)
+  const put = (to: number, from: number) => {
+    out[to * 3] = p[from * 3]
+    out[to * 3 + 1] = -p[from * 3 + 1]
+    out[to * 3 + 2] = -p[from * 3 + 2]
+  }
+  put(CHEST, CHEST)
+  put(SKULL, SKULL)
+  for (let i = R_ARM; i < PARTS.length; i += 2) {
+    put(i, i + 1)
+    put(i + 1, i)
+  }
+  return out
+}
+/** Turns a thigh about its own length, so a bent knee falls outwards. */
+const splay = (p: Pose, right: number, left: number) => {
+  p[R_THIGH * 3 + 1] = -right
+  p[L_THIGH * 3 + 1] = left
+  return p
+}
+/** Other ways to end up on the back: no two bodies lie alike. */
+const SPRAWL = [
+  // One arm thrown up past the head, a hand on the belly, and a knee fallen open.
+  splay(
+    pose({
+      chest: [0.03, 0.06, 0],
+      head: [0.05, -0.45, 0],
+      arms: [
+        [-0.55, 0.75, 0.05],
+        [0.35, -0.75, 0.5]
+      ],
+      elbows: [1.15, 1.35],
+      hips: [-0.75, -0.08],
+      knees: [1.25, 0.12],
+      apart: 0.3,
+      feet: 0.35
+    }),
+    0.4,
+    0.15
+  ),
+  // Arms wide and legs apart, one knee up.
+  splay(
+    pose({
+      chest: [0.02, -0.05, 0],
+      head: [0.1, 0.5, 0.1],
+      arms: [
+        [-0.97, -0.12, 0.04],
+        [0.93, -0.3, 0.04]
+      ],
+      elbows: [0.45, 0.95],
+      hips: [-0.12, -0.6],
+      knees: [0.2, 1.0],
+      apart: 0.32,
+      feet: 0.4
+    }),
+    0.2,
+    0.3
+  ),
+  // Curled a little to one side, with the hands near the chest.
+  splay(
+    pose({
+      chest: [0.25, 0.3, 0.12],
+      head: [0.3, 0.3, 0.15],
+      arms: [
+        [-0.2, -0.7, 0.6],
+        [0.6, -0.7, 0.3]
+      ],
+      elbows: [1.5, 1.0],
+      hips: [-0.55, -0.85],
+      knees: [0.9, 1.3],
+      apart: 0.1,
+      feet: 0.3
+    }),
+    -0.3,
+    0.4
+  )
+]
+/** Other ways to end up on the front. */
+const SPRAWL_FRONT = [
+  // One arm up by the head and the other along the side, with a leg out.
+  pose({
+    chest: [-0.04, 0.08, 0],
+    head: [-0.08, -0.6, 0],
+    arms: [
+      [-0.5, 0.8, 0.2],
+      [0.45, -0.85, 0.1]
+    ],
+    elbows: [1.0, 0.3],
+    hips: [0.04, -0.06],
+    knees: [0.05, 0.3],
+    apart: 0.34,
+    feet: 0.6
+  }),
+  // Both hands up near the face.
+  pose({
+    chest: [-0.06, 0, 0],
+    head: [-0.05, 0.65, 0],
+    arms: [
+      [-0.75, 0.45, 0.3],
+      [0.7, 0.55, 0.3]
+    ],
+    elbows: [1.5, 1.35],
+    hips: [0.05, 0.02],
+    knees: [0.25, 0.04],
+    apart: 0.2,
+    feet: 0.6
+  })
+]
+const LIES = [LIE, flip(LIE), ...SPRAWL, ...SPRAWL.map(flip)]
+const LIES_FRONT = [LIE_FRONT, flip(LIE_FRONT), ...SPRAWL_FRONT, ...SPRAWL_FRONT.map(flip)]
+
 /** Arms swing out and forward when the body is knocked from under them. */
 const FLAIL = pose({
   arms: [
@@ -314,6 +429,11 @@ export interface Blow {
   /** Where it lands: head, spine, hips, or a bone's own name. */
   bone: string
   force: THREE.Vector3
+  /**
+   * Set when a vehicle did it: its speed in metres a second, and out as 1 or -1 for the side of its nose the person
+   * stood on, measured along (-force.z, force.x).
+   */
+  car?: { speed: number; out: number }
 }
 
 /** Joint settings that the typed joint classes leave out. */
@@ -353,11 +473,21 @@ export class Ragdoll {
   private crash = -1
   /** Whether a vehicle or blast threw the body through the air. */
   private readonly thrown: boolean
+  /** Fastest turn of the whole body while it flies, in radians a second. Vehicles raise it. */
+  private tumble = 0
+  /** Seconds until the body meets vehicles again. A thrown body would otherwise wedge against the bumper. */
+  private clear = 0
+  private readonly shapes: RAPIER.Collider[] = []
   /** Which way the blow sends the person, from their own point of view: left and forward. */
   private readonly way = [0, 0]
   private readonly uneven = 0.85 + Math.random() * 0.3
   /** The side a dead body slumps to: 1 for left and -1 for right. */
   private readonly slump = Math.random() < 0.5 ? -1 : 1
+  /** How this body comes to lie, on its back and on its front. */
+  private readonly rest = [
+    LIES[Math.floor(Math.random() * LIES.length)],
+    LIES_FRONT[Math.floor(Math.random() * LIES_FRONT.length)]
+  ]
 
   constructor(
     private readonly world: RAPIER.World,
@@ -375,7 +505,7 @@ export class Ragdoll {
     const turn = R.setFromRotationMatrix(matrix).clone()
     const force = blow?.force ?? DOWN
     const hit = blow ? force.length() : 0
-    this.thrown = hit > 240 || velocity.length() > 7
+    this.thrown = !!blow?.car || hit > 240 || velocity.length() > 7
     PARTS.forEach((p, i) => {
       const b = BONE[p.bone] * 4
       // Every body's own axes are the person's axes in the rest pose.
@@ -398,7 +528,9 @@ export class Ragdoll {
           .setAdditionalSolverIterations(6)
           .setCcdEnabled(i < 3)
       )
-      world.createCollider(this.shape(i).setMass(p.mass).setCollisionGroups(GROUP.ragdoll), body)
+      this.shapes.push(
+        world.createCollider(this.shape(i).setMass(p.mass).setCollisionGroups(GROUP.ragdoll), body)
+      )
       this.bodies.push(body)
       this.last.push({ p: mid.clone(), q: q.clone() })
       if (p.parent < 0) return
@@ -416,7 +548,7 @@ export class Ragdoll {
       this.joints.push(joint)
       this.turnOf(i, this.start, i * 3)
     })
-    this.strike(velocity, force, hit, blow?.bone ?? 'spine', turn)
+    this.strike(velocity, force, hit, blow?.bone ?? 'spine', turn, blow?.car)
     this.update(0)
   }
 
@@ -444,7 +576,8 @@ export class Ragdoll {
     force: THREE.Vector3,
     hit: number,
     bone: string,
-    turn: THREE.Quaternion
+    turn: THREE.Quaternion,
+    car?: Blow['car']
   ) {
     const flat = Math.hypot(force.x, force.z)
     const head = /head|neck/i.test(bone)
@@ -474,11 +607,25 @@ export class Ragdoll {
     // Speed gained in metres a second.
     let speed: number
     let rise = 0
+    // Speed to the side, along (-dz, dx).
+    let aside = 0
     // Radians a second, tipping the head the way of the blow.
     let spin: number
     if (flat <= 1) {
       speed = 0
       spin = 2
+    } else if (car) {
+      // A slow bumper sweeps the legs and the body drops beside the car. A fast one sends it up and over the roof.
+      const k = smooth(5.5, 19.5, car.speed)
+      speed = car.speed * (1.12 - 0.42 * k) - along
+      rise = 1.2 + 4 * k
+      aside = (2.2 - 1.2 * k) * car.out
+      spin = -2 - 3 * k
+      this.tumble = -spin
+      if (k > 0.05) {
+        this.clear = 0.85
+        for (const c of this.shapes) c.setCollisionGroups(FLUNG)
+      }
     } else if (this.thrown) {
       speed = clamp(Math.max(hit / 130, along) - along, 0, 8)
       rise = Math.min(
@@ -508,9 +655,9 @@ export class Ragdoll {
       const y = p.y - middle
       const z = p.z - mz
       B.set(
-        velocity.x + dx * speed + yaw * z - wz * y,
+        velocity.x + dx * speed - dz * aside + yaw * z - wz * y,
         velocity.y + rise + wz * x - wx * z,
-        velocity.z + dz * speed + wx * y - yaw * x
+        velocity.z + dz * speed + dx * aside + wx * y - yaw * x
       )
       b.setLinvel(B, true)
       b.setAngvel(C.set(wx, yaw, wz), true)
@@ -538,6 +685,10 @@ export class Ragdoll {
     if (this.frozen) return
     this.time += dt
     const { time, want, start, bodies } = this
+    if (this.clear > 0 && time >= this.clear) {
+      this.clear = 0
+      for (const c of this.shapes) c.setCollisionGroups(GROUP.ragdoll)
+    }
     if (this.asleep(dt)) return
     if (this.landed < 0) {
       if (this.touching()) this.landed = 0
@@ -576,7 +727,7 @@ export class Ragdoll {
     const down = this.landed < 0 ? 0 : smooth(0.05, this.dead ? 0.35 : 0.6, this.landed)
     const tired = this.dead ? smooth(0.2, 0.55, time) : smooth(1.3, 2.4, time)
     const loose = Math.max(down, tired)
-    const lie = A.z > 0 ? LIE_FRONT : LIE
+    const lie = this.rest[A.z > 0 ? 1 : 0]
     const flail = this.dead ? 0 : smooth(0.02, 0.14, time) * (1 - smooth(0.22, 0.42, time))
     for (let k = 0; k < want.length; k++) {
       let goal = this.dead ? CRUMPLE[k] : brace[k] * (1 - s) + side[k] * s
@@ -683,7 +834,7 @@ export class Ragdoll {
     }
     C.set(lx, ly, lz).divideScalar(inertia || 1)
     const spin = C.length()
-    const most = this.landed < 0 ? (this.time < 0.5 ? 3 : 1.8) : 2.2
+    const most = this.landed < 0 ? Math.max(this.tumble, this.time < 0.5 ? 3 : 1.8) : 2.2
     if (spin <= most) return
     C.multiplyScalar(most / spin - 1)
     for (const b of bodies) {

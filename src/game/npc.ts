@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { LookId, Person } from '../people'
+import type { Blow } from '../people/ragdoll'
 import type { Game } from './game'
 
 export type Mood = 'calm' | 'flee' | 'cower' | 'hunt' | 'dead' | 'scripted'
@@ -171,7 +172,13 @@ export class Npc {
   }
 
   /** Applies damage and knocks the person down when it is enough. */
-  hurt(amount: number, by: 'player' | 'other', push?: THREE.Vector3, bone = 'spine') {
+  hurt(
+    amount: number,
+    by: 'player' | 'other',
+    push?: THREE.Vector3,
+    bone = 'spine',
+    car?: Blow['car']
+  ) {
     if (!this.alive || this.person.isChild) return
     this.full = Math.max(this.full, this.health)
     if (by === 'player') this.g.foes.hit(this)
@@ -181,21 +188,21 @@ export class Npc {
       this.mood = 'dead'
       this.since = 0
     }
-    if (dead || (push && push.length() > 160)) this.fall(push, bone)
+    if (dead || (push && push.length() > 160)) this.fall(push, bone, car)
     else this.person.play('hit', { upper: this.speed > 0.5 })
     this.onHurt?.(by, dead)
     this.g.crowd.witness(this, by, dead)
   }
 
-  /** Drops into a ragdoll. */
-  fall(push?: THREE.Vector3, bone = 'spine') {
+  /** Drops into a ragdoll. car describes the vehicle that did it. */
+  fall(push?: THREE.Vector3, bone = 'spine', car?: Blow['car']) {
     if (this.downFor > 0 || this.person.isChild) return
     this.downFor = 0.001
     V.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(this.speed)
     this.person.ragdoll(
       this.g.physics.world,
       V,
-      push ? { bone, force: push } : undefined,
+      push ? { bone, force: push, car } : undefined,
       !this.alive
     )
   }

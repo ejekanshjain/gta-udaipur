@@ -23,7 +23,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 ## Still to Build
 
 - Heat haze, dogs fighting each other, langurs grooming, and egrets on buffaloes.
-- The branch `t3/overhaul-character-animation` holds one `wip:` commit. Dragging a driver out is merged. Its varied poses for fallen people are not: film them before you merge them.
 
 ## City
 

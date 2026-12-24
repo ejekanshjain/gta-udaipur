@@ -508,3 +508,8 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Step off a 6.5 m drop, and run off a 3.5 m drop | Arms and legs work in the air from the start | Stood stiff for the first 0.5 s. Now the arms go out and the knees come up after 0.25 s, and the running drop ends in a roll | film | fixed |
 | Walk round a bus to its door with the game camera | The hero stays in view | The camera went behind the bus. Now it stays on the hero's side until the door | film | fixed |
 | Step into the open off-roader over the sill | No door, one step in | Works from the driver's side | film | fine |
+| Drive a car at a standing person at 20, 45, and 70 km/h | Legs swept at low speed, over the car at speed, then lying or getting up | The body draped on the nose and rode the car for seconds, and at 70 it lifted the car. Now it drops beside the car at 20 and goes over the roof and tumbles at 45 and 70 | film | fixed |
+| Drive at people who freeze, who dive late, and who dive in time | A flinch with the hands half up, then a headlong dive | They stood and stared or ran sideways. Now they flinch, and those who jump throw themselves flat. A hit ends the dive | film | fixed |
+| Punch a bystander three times, knock them down, wait | Blows land on the head, the body falls and gets up | Jab, cross, and kick land. They fall on their back, lie 3 s, sit up, and stand | film | fine |
+| An angry man punches the hero | The head snaps back and the guard comes up | As expected | film | fine |
+| Knock eight people over in eight directions | Different lying poses | Backs, fronts, and sides, with limbs spread or curled | film | fine |

@@ -32,7 +32,8 @@ export function leapDelay(speed: number, left: number, r: number) {
   // A slow vehicle gives everyone time. At speed few people see it coming.
   const quick = speed < 7 ? 0.6 : speed < 13 ? 0.28 : 0.15
   if (r <= quick) return Math.min(0.12, left * 0.2)
-  // Some jump, but too late to get fully clear.
+  // A few throw themselves clear at the last moment. More jump too late to get fully clear.
+  if (r < quick + 0.08) return Math.max(0.1, left - 0.5)
   return r < quick + 0.3 ? Math.max(0.1, left - 0.22) : Number.POSITIVE_INFINITY
 }
 
@@ -395,8 +396,27 @@ export class Crowd {
     if (d > 6) k.s -= (toB ? 1 : -1) * k.pace * dt
   }
 
-  /** What someone decided when a vehicle came at them: when they jump, and to which side. */
-  private readonly wits = new WeakMap<Npc, { until: number; jump: number; way: number }>()
+  /**
+   * What someone decided when a vehicle came at them: when they jump, to which side, and whether they dive, which
+   * ends at land. shown is the pose they hold: 1 for the flinch and 2 for the dive.
+   */
+  private readonly wits = new WeakMap<
+    Npc,
+    { until: number; jump: number; way: number; dive: boolean; land: number; shown: number }
+  >()
+
+  /** Carries a dive towards heading h until it lands, then leaves the person on the ground for a moment. */
+  private dive(n: Npc, w: { land: number; shown: number }, h: number, dt: number) {
+    if (this.g.time < w.land) {
+      n.turn(h, dt, 18)
+      n.speed = Math.max(n.speed, 2.5)
+      n.moveTo(n.pos.x + Math.sin(h) * 4, n.pos.z + Math.cos(h) * 4, 5.4, dt)
+      return
+    }
+    w.shown = 0
+    n.fall()
+    this.g.sound.play('bodyFall', { at: n.pos, gain: 0.5 })
+  }
 
   /** Freezes or jumps clear of vehicles, and gets knocked down. Returns true while it moves the person. */
   private road(n: Npc, dt: number) {
@@ -415,6 +435,9 @@ export class Crowd {
       const hz = v.spec.size.z / 2 + 0.2
       if (Math.abs(side) < hx && Math.abs(f) < hz) {
         const mine = v === player.vehicle
+        // Whatever they were doing about it ends here.
+        const wit = this.wits.get(n)
+        if (wit) wit.shown = 0
         F.set(s, 0.32, c).multiplyScalar(Math.min(900, sp * 62))
         n.speed = 0
         const harm = Math.max(0, (sp - 3.5) * 6.5)
@@ -424,8 +447,7 @@ export class Crowd {
           n.pos.z += (side > 0 ? s : -s) * 0.4
           this.panic(n, v.position)
         } else {
-          n.hurt(harm, mine ? 'player' : 'other', F)
-          n.fall(F)
+          n.hurt(harm, mine ? 'player' : 'other', F, 'spine', { speed: sp, out: side < 0 ? -1 : 1 })
           this.g.sound.play('bodyFall', { at: n.pos })
           if (sp > 4) {
             this.g.sound.play('crashSmall', { at: n.pos, gain: 0.35 })
@@ -451,20 +473,47 @@ export class Crowd {
       // People make up their mind once, so you can read them and hit those who freeze.
       let w = this.wits.get(n)
       if (!w || time > w.until) {
-        const jump = leapDelay(sp, f / sp, v === player.vehicle ? Math.random() : 0)
-        w = { until: time + 3, jump: time + jump, way: side > 0 ? 1 : -1 }
+        if (w?.shown) n.person.stop(w.shown === 1 ? 'startle' : 'dodge', 0.2)
+        const left = f / sp
+        const jump = leapDelay(sp, left, v === player.vehicle ? Math.random() : 0)
+        // Whoever jumps late throws themselves flat. The others have time to run.
+        const dive = jump > left * 0.25 && jump < 9
+        w = { until: time + 3, jump: time + jump, way: side > 0 ? 1 : -1, dive, land: 0, shown: 0 }
         this.wits.set(n, w)
         if (Math.random() < 0.3) this.g.sound.play('gasp', { at: n.pos, gain: 0.5 })
       }
       n.person.lookAt(P.copy(v.position).setY(v.position.y + 1))
+      const h = Math.atan2(-c * w.way, s * w.way)
       if (time < w.jump) {
         n.halt(dt)
         n.face(v.position.x, v.position.z, dt)
-      } else {
-        const h = Math.atan2(-c * w.way, s * w.way)
-        n.moveTo(n.pos.x + Math.sin(h) * 3, n.pos.z + Math.cos(h) * 3, 3.6, dt)
-      }
+        // Only those who wait long enough to be seen flinch.
+        if (!w.shown && w.jump - time > 0.15) {
+          w.shown = 1
+          n.person.play('startle')
+        }
+      } else if (!w.dive) {
+        if (w.shown) n.person.stop('startle', 0.12)
+        w.shown = 0
+        n.moveTo(n.pos.x + Math.sin(h) * 3, n.pos.z + Math.cos(h) * 3, 4.2, dt)
+      } else if (w.shown < 2) {
+        if (w.shown) n.person.stop('startle', 0.08)
+        w.shown = 2
+        w.land = time + 0.42
+        n.person.play('dodge')
+      } else this.dive(n, w, h, dt)
       return true
+    }
+    const w = this.wits.get(n)
+    // A dive goes on to the ground even once the vehicle has passed.
+    if (w?.shown === 2) {
+      this.dive(n, w, n.heading, dt)
+      return true
+    }
+    // The danger has passed, so the hands come down.
+    if (w?.shown) {
+      n.person.stop('startle', 0.3)
+      w.shown = 0
     }
     return false
   }
