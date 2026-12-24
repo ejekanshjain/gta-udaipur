@@ -759,7 +759,8 @@ export class Combat {
     }
     this.fx.flash(at, 0.28 + w.kick * 0.75)
     // Held back from the muzzle, or a wall in front of it would burn out.
-    this.glow(at.x - D.x * 0.5, at.y + 0.25, at.z - D.z * 0.5, 7 + w.kick * 16, 0.05)
+    const room = Math.max(0.12, this.shots.reach(at, D, 1.6) / 1.6)
+    this.glow(at.x - D.x * 0.5, at.y + 0.25, at.z - D.z * 0.5, (7 + w.kick * 16) * room, 0.05)
     const smoke = 1 + Math.round(w.kick * 4)
     for (let i = 0; i < smoke; i++)
       this.g.fleet.effects.puff(

@@ -62,6 +62,13 @@ export class Physics {
     return this.statics.has(key)
   }
 
+  /** Makes shapes added since the last step visible to ray casts, without moving anything. */
+  refresh() {
+    this.world.timestep = 1e-6
+    this.world.step(this.events)
+    this.world.timestep = Physics.STEP
+  }
+
   /** Runs as many fixed steps as the frame needs. before runs ahead of each step. Returns the leftover fraction for smoothing. */
   step(dt: number, before: (h: number) => void) {
     this.left = Math.min(this.left + dt, Physics.STEP * 4)

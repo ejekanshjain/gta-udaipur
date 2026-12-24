@@ -55,6 +55,7 @@ export class Cover {
     this.nx = best.nx / l
     this.nz = best.nz / l
     this.active = true
+    this.span = 3
     this.lean = 0
     this.leaveFor = 0
     this.stepping = false
@@ -74,8 +75,10 @@ export class Cover {
   private probe() {
     const { x, y, z } = this.stepping ? this.from : this.g.player.pos
     const { nx, nz } = this
-    const back = this.cast(x, y + 0.55, z, -nx, -nz, 1.1)
+    const back = this.cast(x, y + 0.55, z, -nx, -nz, this.span)
     if (!back) return false
+    // Once you reach the wall, losing touch with it ends the cover.
+    if (back.timeOfImpact < 0.7) this.span = 1.1
     if (Math.abs(back.normal.y) < 0.45) {
       // Follow gentle bends in the wall.
       const l = Math.hypot(back.normal.x, back.normal.z) || 1
@@ -101,6 +104,8 @@ export class Cover {
     return true
   }
   private gap = 0
+  /** How far behind you the wall may be. It starts long, while you run up to it. */
+  private span = 3
 
   /** Turns the stick into sliding along the wall, or into a step out to shoot. */
   steer(want: { x: number; z: number; speed: number }, dt: number, aiming: boolean) {
@@ -173,7 +178,7 @@ export class Cover {
       want.z /= want.speed
     }
     if (want.speed < 0.12) want.speed = 0
-    want.speed = Math.min(want.speed, 2.2)
+    want.speed = Math.min(want.speed, this.gap > 0.8 ? 4.6 : 2.2)
     player.face = this.heading
   }
 

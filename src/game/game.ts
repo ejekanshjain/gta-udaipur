@@ -318,7 +318,7 @@ export class Game {
     }
     this.view.renderer.compile(this.view.scene, this.view.camera)
     // New floors and walls answer ray casts only after a physics step.
-    this.physics.world.step(this.physics.events)
+    this.physics.refresh()
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
     this.traffic.populate()
     this.crowd.populate()
@@ -970,7 +970,10 @@ export class Game {
       return
     }
     const to = clampToMap(this, x, z)
-    const v = player.inVehicle ? player.vehicle : null
+    // A boat stays behind when no water lies near the place you picked.
+    const ship = player.inVehicle && player.vehicle?.spec.class === 'boat'
+    const v =
+      player.inVehicle && !(ship && !floatNear(this, to.x, to.z, 500)) ? player.vehicle : null
     const { seat } = player
     const mount = this.riding.beast?.kind
     const beast = mount && ridable(mount) ? mount : null
@@ -979,7 +982,7 @@ export class Game {
     let at = to
     // Boats need water and everything else needs land. Aircraft arrive in the sky.
     const wet = openWater(this, to.x, to.z) && !onLandmark(to.x, to.z)
-    if (cls === 'boat') at = floatNear(this, to.x, to.z) ?? to
+    if (cls === 'boat') at = floatNear(this, to.x, to.z, 500) ?? to
     else if (wet && (beast || (v && cls !== 'air'))) at = shoreNear(this, to.x, to.z)
     const boat = wet && !v && !beast
     if (boat) at = floatNear(this, to.x, to.z, 90) ?? shoreNear(this, to.x, to.z)
@@ -1061,6 +1064,7 @@ export class Game {
       await new Promise(r => setTimeout(r, 40))
       quiet = this.pending ? 0 : quiet + 1
     }
+    this.physics.refresh()
   }
   /** True while tiles or landmarks near the hero still wait for their collision. */
   private pending = false
