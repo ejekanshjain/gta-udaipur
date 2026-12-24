@@ -43,7 +43,11 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Vehicles float, flood, and sink in lakes | done | driving |
 | Rush hours, jams that clear, autos that stop anywhere, wrong-side riders, handcarts, quarrels, wedding cars | basic | driving |
 | Drivers who dodge, hoot, flash, chase, and get out | basic | driving |
-| Riding cows, buffaloes, camels, horses, elephants | none | animals |
+| Riding cows, buffaloes, camels, horses, elephants | done | animals |
+| Staying on a bucking animal, trust, patting, whistling | done | animals |
+| Dogs that chase, bite, take fright, eat, and follow you | done | animals |
+| Animals that get hurt, limp, die, and turn people against you | done | animals |
+| Bullock and camel carts, camel rides, herders, donkeys, keepers | basic | animals |
 | Garage storage, insurance, recovery of lost vehicles | none | economy |
 | Custom paint, truck art, horns, plates, engine, brakes, tyres | none | economy |
 | Trailers and towing | none | activities |

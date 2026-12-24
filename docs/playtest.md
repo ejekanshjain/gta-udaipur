@@ -70,3 +70,22 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Drive over all 23 flyovers from the road before to the road after | Climbs, no gap, no wall across the lane | Twin carriageways had a barrier inside the other's lane | physics | fixed |
 | Drive the lake road under Moti Magri | An open road by the water | It was a 660 m bridge with walls on both sides | drawing | fixed |
 | Look into the pond at Sukhadia Circle | Water with boats | Paving covered the whole pond | drawing | fixed |
+
+## Animals
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Walk up to a cow, buffalo, horse, camel, and elephant and press F | Walk to the flank, climb on, sit | All five work. The camel and elephant kneel, then rise with you | game | fine |
+| Trot, gallop, turn, stop, and get off all five | Each has its own speed, and you end up standing beside it | 27 km/h on a cow to 45 km/h on a horse. Clean stop and exit on all | game | fine |
+| Press Space on a horse and camel, then on a cow | Horse and camel leap, a cow doesn't | As it should | game | fine |
+| Press F twelve times in a second | You mount once | You mount once | game | fine |
+| Press F at full gallop | You tumble off and get hurt | Lost 12 health, back up after the fall | game | fine |
+| Climb on a cow that doesn't know you and do nothing | It bucks and throws you | Thrown in a few seconds, lost 6 health | game | fine |
+| Mount straight after a fall | You climb on | You stayed on the ground beside a waiting cow | game | fixed |
+| Walk away and press H | The last animal you rode comes | It stopped 2 m away | game | fine |
+| Your horse is shot dead under you | It collapses and you roll clear | As it should | game | fine |
+| A car hits you on a cow | You fly off and get hurt, and the cow stumbles | Lost 44 health, landed clear | game | fine |
+| Die on a camel | The camel is let go and the game ends as usual | As it should | game | fine |
+| Let a dog chase you | It barks, catches up, and bites a leg | Lost 8 health, and tapping Space kicked it off | game | fine |
+| Eight kinds of animal die | Knees buckle, they topple, and rest on the ground | No kind sinks or floats | game | fine |
+| Hooves at every speed, all five ridden kinds | A planted hoof never slides | Under 5 cm a frame, even at 45 km/h | rig | fine |
