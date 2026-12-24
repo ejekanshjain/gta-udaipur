@@ -1,0 +1,102 @@
+# Mechanics
+
+Everything a player expects from an open-world crime game, set in Udaipur. Each agent marks its own rows. **Played** means a playtester used it with real input and found it clean.
+
+Status: `none`, `basic` (works but thin), `done`, `played`.
+
+## Hero and Movement
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| Walk, jog, sprint, stamina, crouch, jump, roll | basic | animation |
+| Climb, vault, mantle, ladders, roof to roof jumps | basic | animation |
+| Swim, dive, underwater breath, climb out | basic | animation |
+| Fall damage, ragdoll, get up, limp when hurt | basic | animation |
+| Stealth: quiet walk, sight cones, takedowns, hiding | none | weapons |
+| Parachute and base jumps from Sajjangarh | none | activities |
+| First-person view on foot and in vehicles | none | driving |
+| Two heroes with a sky-high switch and lives of their own | basic | economy |
+| One special ability for each hero, with a meter | none | economy |
+| Skills that grow: stamina, driving, shooting, strength, stealth, riding, flying | none | economy |
+
+## Weapons and Fights
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| Weapon classes, wheel, attachments, holsters | basic | weapons |
+| Recoil, scope, reload, impact effects, bullet holes | basic | weapons |
+| Cover, blind fire, peeking | none | weapons |
+| Combos, blocks, counters, grabs, disarms | basic | weapons |
+| Fire that spreads, explosions, breakable glass and tyres | basic | weapons |
+| Hold people up, rob them, they hand over cash or fight back | none | economy |
+| Cheats by code, phone, and controller | none | weapons |
+
+## Vehicles
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| Handling, damage, fire, wrecks, horn, radio, lights | basic | driving |
+| Carjacking, locked cars, hot-wiring, alarms | basic | driving |
+| Tricks: wheelies, stoppies, drifts, bail out | none | driving |
+| Boats, helicopter, plane | basic | driving |
+| Riding cows, buffaloes, camels, horses, elephants | none | animals |
+| Garage storage, insurance, recovery of lost vehicles | none | economy |
+| Custom paint, truck art, horns, plates, engine, brakes, tyres | none | economy |
+| Trailers and towing | none | activities |
+| Trains at City Station, buses and ropeway you can ride | basic | activities |
+
+## Police
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| Five stars, search, escape, arrest, roadblocks, helicopter | basic | driving |
+| Witnesses who phone the police, and stopping them | none | driving |
+| Police know your clothes and vehicle: change them to escape | none | driving |
+| Respray to lose stars | none | economy |
+| Bribes, fines, bail, lost weapons | none | economy |
+
+## Money and Homes
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| Safe houses: sleep, save, wardrobe, television, parking | none | economy |
+| Buy businesses that pay each day and need help at times | none | economy |
+| Clothes, barber, turban tying, mehndi, jewellery | none | economy |
+| Food and chai that restore health | none | economy |
+| ATMs, wallets dropped by people, loot | none | economy |
+| Robbing shops with a till, a scared owner, and an alarm | none | economy |
+| Phone: contacts, messages, camera, social feed, bank, jobs, news | basic | economy |
+
+## Things to Do
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| Street, bike, boat, and off-road races | none | activities |
+| Stunt jumps with a slow camera, and flying trials | none | activities |
+| Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | basic | activities |
+| Strangers with short stories, and random events on the street | none | activities |
+| Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | none | activities |
+| Collectibles across the city with a reward | basic | activities |
+| Rampage-style survival waves | none | activities |
+| Completion tracker and awards | none | activities |
+
+## Living City
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| People with daily routines, jobs, and moods | basic | city life |
+| People who react to clothes, weapons, driving, weather, and insults | basic | city life |
+| Greet, tease, or calm people | none | city life |
+| Wedding processions, temple aarti, markets, festivals by date and hour | none | city life |
+| Accidents, ambulances, fire engines, fights, thieves | none | city life |
+| Weather and seasons that change what people do | none | city life |
+| Rival gangs with areas of the city | basic | city life |
+
+## Story
+
+| Mechanic | Status | Area |
+| --- | --- | --- |
+| Missions with varied goals, checkpoints, medals, replay | basic | missions |
+| Big robberies with planning, crew choice, and two approaches | none | missions |
+| Choices that change a later mission | none | missions |
+| Friends to spend time with | none | missions |
