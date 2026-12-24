@@ -23,7 +23,13 @@
     T.before?.()
     const q = queue
     queue = []
-    for (const [, f] of q) f(now)
+    for (const [, f] of q)
+      try {
+        f(now)
+      } catch (e) {
+        // Shown as a page error, without stopping the clock.
+        reportError(e)
+      }
     T.steps++
   }
   /** Lets the story react between two steps, as it does between two real frames. */
