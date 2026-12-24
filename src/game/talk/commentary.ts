@@ -13,6 +13,7 @@ const BIG = new Set([
   'wasted',
   'busted',
   'thrown',
+  'camelThrown',
   'sunk',
   'explosion',
   'win',
@@ -56,6 +57,8 @@ export class Commentary {
   private hits = 0
   private hitId = 0
   private thrown = 0
+  /** Whether the last animal you rode was a camel, because the camel has a joke of its own. */
+  private camel = false
   private state = ''
   private screen = ''
   private rain = false
@@ -138,11 +141,12 @@ export class Commentary {
     this.health = player.health
     // Animals.
     const thrown = g.stats.thrown ?? 0
-    if (thrown > this.thrown) this.say('thrown')
+    if (thrown > this.thrown) this.say(this.camel ? 'camelThrown' : 'thrown')
     this.thrown = thrown
     const { riding } = g.riding
     if (riding && !this.mount) {
       const kind = g.riding.beast?.kind
+      this.camel = kind === 'camel'
       this.say(kind === 'buffalo' ? 'buffalo' : 'beast')
       if (kind === 'camel') this.say('camel')
     }
