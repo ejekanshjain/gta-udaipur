@@ -164,7 +164,7 @@ export class World {
   readonly edgeStart: Uint32Array
   readonly edgeLen: Float32Array
   readonly pts: Float32Array
-  /** 1 when the edge crosses water and needs a bridge deck. */
+  /** 1 when the edge crosses water and needs a bridge deck, 2 when it is a flyover above other roads. */
   readonly deck: Uint8Array
   readonly places: Place[]
   readonly hw: number
@@ -234,6 +234,9 @@ export class World {
       this.indexEdge(i)
     }
     this.embank()
+    for (let e = 0; e < m; e++)
+      if (!this.deck[e] && this.edgeFlags[e] & 2 && this.edgeClass[e] <= ROAD.secondary)
+        if (this.edgeLen[e] > 160) this.deck[e] = 2
   }
 
   /**

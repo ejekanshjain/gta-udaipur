@@ -25,7 +25,7 @@ import {
   WHITE
 } from './mesh'
 import { Occupancy } from './occupancy'
-import { cart, cellUv, mast, panel } from './props'
+import { BAND, bandV, cart, cellUv, mast, panel } from './props'
 import { hash, noise, pick, random } from './rand'
 import { Street, utilities } from './street'
 
@@ -42,6 +42,14 @@ export const TREE = {
 } as const
 /** Values per tree in TileData.trees: kind, x, y, z, scale, turn. */
 export const TREE_STRIDE = 6
+/** Texture corners for plain slabs. */
+const CAP: [number, number][] = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1]
+]
+
 /** Outline of a round glass lantern. */
 const LANTERN = [
   [0.08, 0],
@@ -1051,6 +1059,10 @@ export class Tiler {
         col
       )
       if (detail < 0) continue
+      if (this.w.deck[e] === 2) {
+        this.span(m, solid, e, s + l * t0, at, t0, t1, hw, y0, y1, dx, dz, (t1 - t0) * l)
+        continue
+      }
       for (const o of [-1, 1]) {
         // Parapet and arched stone side of the causeway.
         const a = at(t0, o * w, y0 - 3)
@@ -1130,6 +1142,98 @@ export class Tiler {
         }
       }
     }
+  }
+
+  /** One length of a flyover: girders, crash barriers with painted stripes, earth-filled ramps, and round piers. */
+  private span(
+    m: MeshBuilder,
+    solid: Solid | null,
+    e: number,
+    s: number,
+    at: (t: number, o: number, y: number) => [number, number, number],
+    t0: number,
+    t1: number,
+    hw: number,
+    y0: number,
+    y1: number,
+    dx: number,
+    dz: number,
+    len: number
+  ) {
+    const grey: Rgb = [206, 202, 194]
+    const w = hw + 0.35
+    const [cx, , cz] = at((t0 + t1) / 2, 0, 0)
+    const land = this.ground.at(cx, cz)
+    // Below this height the ramp is solid ground between two retaining walls.
+    const ramp = (y0 + y1) / 2 - land < 3
+    const u = len / 3
+    const [v0, v1] = bandV(BAND.kerb)
+    const side = (
+      o: number,
+      d: number,
+      low: [number, number],
+      high: [number, number],
+      layer: number,
+      c: Rgb,
+      v: [number, number]
+    ) => {
+      const [a, b] = [at(t0, o * d, low[0]), at(t1, o * d, low[1])]
+      const [p, q] = [at(t0, o * d, high[0]), at(t1, o * d, high[1])]
+      const quad = o > 0 ? [b, a, p, q] : [a, b, q, p]
+      m.quad(
+        quad,
+        [
+          [0, v[0]],
+          [u, v[0]],
+          [u, v[1]],
+          [0, v[1]]
+        ],
+        layer,
+        c
+      )
+    }
+    // Barriers open at street level where another road joins.
+    const open = (y0 + y1) / 2 - land < 1.6
+    for (const o of [-1, 1]) {
+      if (open && [t0, (t0 + t1) / 2, t1].some(t => this.meets(e, at(t, o * w, 0)))) continue
+      const foot: [number, number] = ramp ? [land - 1.5, land - 1.5] : [y0 - 1.1, y1 - 1.1]
+      side(o, w, foot, [y0, y1], L.CONCRETE, grey, [0, ramp ? 1 : 0.35])
+      side(o, w, [y0, y1], [y0 + 0.9, y1 + 0.9], L.BANDS, WHITE, [v0, v1])
+      side(-o, -hw, [y0, y1], [y0 + 0.9, y1 + 0.9], L.CONCRETE, grey, [0, 0.3])
+      const [a, b, c, d] = [
+        at(t0, o * hw, y0 + 0.9),
+        at(t1, o * hw, y1 + 0.9),
+        at(t1, o * w, y1 + 0.9),
+        at(t0, o * w, y0 + 0.9)
+      ]
+      m.quad(o > 0 ? [a, b, c, d].reverse() : [a, b, c, d], CAP, L.WHITE, grey)
+      if (!solid) continue
+      solid.quad(at(t0, o * hw, y0), at(t1, o * hw, y1), b, a)
+      if (ramp) solid.quad(at(t0, o * w, land - 1), at(t1, o * w, land - 1), c, d)
+    }
+    if (!ramp)
+      m.quad(
+        [at(t0, w, y0 - 1.1), at(t0, -w, y0 - 1.1), at(t1, -w, y1 - 1.1), at(t1, w, y1 - 1.1)],
+        CAP,
+        L.CONCRETE,
+        [150, 148, 144]
+      )
+    if (!solid) return
+    solid.quad(at(t0, -hw, y0), at(t0, hw, y0), at(t1, hw, y1), at(t1, -hw, y1))
+    // A round pier with a hammerhead every 24 m, left out where it would stand in a road.
+    if (ramp || Math.floor(s / 24) === Math.floor((s + len) / 24)) return
+    const [px, , pz] = at(t0, 0, 0)
+    const road = this.w.nearestRoad(
+      px,
+      pz,
+      20,
+      q => !this.w.deck[q] && this.w.edgeClass[q] <= ROAD.foot
+    )
+    if (road && road.d < this.w.edgeWidth[road.edge] / 2 + 1.3) return
+    const g = this.ground.at(px, pz)
+    m.tube(px, g - 0.5, pz, 0.85, 0.85, y0 - 2 - g + 0.5, 10, L.CONCRETE, grey)
+    m.box(px, y0 - 2, pz, w * 0.8, 0.95, 0.8, -dz, dx, L.CONCRETE, grey, 1 / 3, false, true)
+    solid.box(px, g - 0.5, pz, 0.75, y0 - g - 0.6, 0.75, dx, dz)
   }
 
   /** One bay of a lake bridge on one side: a brick arch between stone piers, with a parapet or an iron railing. */

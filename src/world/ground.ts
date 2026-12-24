@@ -129,11 +129,20 @@ export class Ground {
     const ya = this.nodeY(a)
     const yb = this.nodeY(b)
     const t = s / Math.max(1, w.edgeLen[edge])
+    if (w.deck[edge] === 2) return ya + (yb - ya) * t + this.rise(edge, s)
     return (
       ya +
       (yb - ya) * t +
       Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * Math.min(2.4, w.edgeLen[edge] * 0.03)
     )
+  }
+
+  /** How far a flyover stands above the line between its ends: a ramp of at most 7 in 100, then a level span. */
+  rise(edge: number, s: number) {
+    const len = this.w.edgeLen[edge]
+    const ramp = Math.min(len * 0.4, 105)
+    const top = Math.min(6.4, ramp * 0.06)
+    return top * smooth(0, ramp, s) * smooth(0, ramp, len - s)
   }
 
   /** Bridge abutments and junction decks sit at least 1.6 m above a lake. */
@@ -211,6 +220,7 @@ export class Ground {
     let wt = 0
     let most = 0
     let cap = Number.POSITIVE_INFINITY
+    let span = Number.POSITIVE_INFINITY
     let deckD = 1e9
     let deckY = 0
     let roadD = 1e9
@@ -232,6 +242,11 @@ export class Ground {
       const k = 1 - smooth(inner, inner + 6.5 + steep * 3, d)
       if (k <= 0) continue
       const s = w.lengthTo(e, segs[i + 1]) + t * Math.hypot(dx, dz)
+      if (w.deck[e] === 2 && this.rise(e, s) > 0.9) {
+        // Land keeps clear of the underside of a raised span.
+        if (d < hw + 5) span = Math.min(span, this.roadY(e, x, z, s) - 1.4)
+        continue
+      }
       if (w.deck[e]) {
         if (d < hw + 6) {
           cap = Math.min(cap, Math.max(this.nodeY(w.edgeA[e]), this.nodeY(w.edgeB[e])) - 0.5)
@@ -253,6 +268,7 @@ export class Ground {
       if (k > most) most = k
     }
     let out = wt > 0 ? h + (sum / wt - h) * most : h
+    out = Math.min(out, span)
     // Ghats are cut into the bank: their paving lies just above the lake and the land climbs away behind.
     for (const { pts, up } of QUAYS) {
       if (Math.abs(x - pts[0][0]) > 140 || Math.abs(z - pts[0][1]) > 140) continue
