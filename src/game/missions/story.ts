@@ -4,7 +4,6 @@ import { Plane } from '../../vehicles/air'
 import { Route } from '../driver'
 import type { Npc } from '../npc'
 import { store } from '../store'
-import { ENCORE } from './encore'
 import { Watch } from './guards'
 import { HEIST } from './heist'
 import type { MissionDef, MissionGoal, Script } from './script'
@@ -1317,7 +1316,6 @@ export const STORY: MissionDef[] = [
     }
   },
   ...HEIST,
-  ...ENCORE,
   {
     id: 'udaan',
     title: 'Udaan',
