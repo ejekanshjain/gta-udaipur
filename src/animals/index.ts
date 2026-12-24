@@ -4,6 +4,7 @@ import { Birds, Flock } from './flock'
 import { type AnimalKind, KINDS } from './kinds'
 import { Rig } from './pose'
 import { boneTexture, fetchPack, Herd, loadSkin, type Pack, ROWS } from './render'
+import { Soaring } from './soar'
 import type { Sound } from './voice'
 
 export type { AnimalKind, Env, Rein, Sound, Zone }
@@ -36,6 +37,9 @@ export class Animals {
     water: () => Number.NEGATIVE_INFINITY,
     blocked: () => false
   }
+
+  /** Birds overhead. */
+  readonly soaring = new Soaring(this.env, new THREE.Vector3())
 
   private constructor(pack: Pack, skins: Map<string, THREE.Texture>) {
     this.group.name = 'animals'
@@ -72,13 +76,14 @@ export class Animals {
     Object.assign(this.env, env)
   }
 
-  create(kind: AnimalKind, x: number, z: number, heading: number, seed: number) {
+  /** young makes a calf, a kid, or a pup. */
+  create(kind: AnimalKind, x: number, z: number, heading: number, seed: number, young = false) {
     const row = this.free.pop()
     if (row === undefined)
       throw new Error(
         `The city holds at most ${ROWS} animals. Remove one before you add a ${kind}.`
       )
-    const a = new Animal(kind, this.rigs.get(kind) as Rig, this.env, x, z, heading, seed)
+    const a = new Animal(kind, this.rigs.get(kind) as Rig, this.env, x, z, heading, seed, young)
     a.row = row
     a.dress()
     this.live.add(a)
@@ -155,6 +160,7 @@ export class Animals {
         d < FAR_BIRDS && this.frustum.intersectsSphere(this.ball)
       )
     }
+    this.soaring.update(step, this.birds, this.eye, g.x, g.y, g.z)
     this.birds.end()
     this.cost = performance.now() - began
   }

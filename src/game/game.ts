@@ -1151,7 +1151,8 @@ export class Game {
         ...this.missions.blips(),
         ...this.markers.blips(),
         ...this.economy.blips(),
-        ...this.activities.blips()
+        ...this.activities.blips(),
+        ...this.fauna.keepers.blips()
       ]
       let i = 0
       for (const p of this.police.blips())

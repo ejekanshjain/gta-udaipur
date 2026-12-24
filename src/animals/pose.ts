@@ -277,7 +277,9 @@ export function solve(
   heading: number,
   scale: number,
   out: Float32Array,
-  row: number
+  row: number,
+  /** Head size against an adult's. */
+  head = 1
 ) {
   // The trunk of the body tips about the hips so that the shoulders reach their height.
   const hip = rig.at[PELVIS].y + p.rear
@@ -339,16 +341,22 @@ export function solve(
     q0.multiplyQuaternions(q2, Q[b])
     T.copy(P[b]).applyQuaternion(q2)
     const { x: qx, y: qy, z: qz, w: qw } = q0
-    const wide = b === SPINE || b === CHEST ? scale * (1 + p.breath) : scale
+    const skull = head !== 1 && b >= HEAD && b < TAIL
+    if (skull && b > HEAD) {
+      // Jaw and ears move out with the bigger skull.
+      T.copy(P[b]).sub(P[HEAD]).multiplyScalar(head).add(P[HEAD]).applyQuaternion(q2)
+    }
+    const big = skull ? scale * head : scale
+    const wide = b === SPINE || b === CHEST ? big * (1 + p.breath) : big
     const m00 = (1 - 2 * (qy * qy + qz * qz)) * wide
     const m01 = 2 * (qx * qy - qz * qw) * wide
-    const m02 = 2 * (qx * qz + qy * qw) * scale
+    const m02 = 2 * (qx * qz + qy * qw) * big
     const m10 = 2 * (qx * qy + qz * qw) * wide
     const m11 = (1 - 2 * (qx * qx + qz * qz)) * wide
-    const m12 = 2 * (qy * qz - qx * qw) * scale
+    const m12 = 2 * (qy * qz - qx * qw) * big
     const m20 = 2 * (qx * qz - qy * qw) * wide
     const m21 = 2 * (qy * qz + qx * qw) * wide
-    const m22 = (1 - 2 * (qx * qx + qy * qy)) * scale
+    const m22 = (1 - 2 * (qx * qx + qy * qy)) * big
     const r = rig.at[b]
     out[o] = m00
     out[o + 1] = m01

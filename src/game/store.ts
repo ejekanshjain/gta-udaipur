@@ -62,6 +62,7 @@ export interface Blip {
     | 'fight'
     | 'event'
     | 'secret'
+    | 'stable'
   label: string
   /** Shown at the edge of the minimap when out of range. */
   pinned?: boolean

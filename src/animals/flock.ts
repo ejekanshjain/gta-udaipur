@@ -6,9 +6,11 @@ import type { Sound } from './voice'
 
 /** Most pigeons alive at once, over all flocks. */
 export const BIRDS = 512
+/** Numbers sent to the graphics card for each bird: place and heading, movement, colour, then size. */
+const EACH = 13
 
 const VERT = /* glsl */ `
-attribute vec4 aPos; attribute vec4 aMove; attribute vec4 aTint;
+attribute vec4 aPos; attribute vec4 aMove; attribute vec4 aTint; attribute float aSize;
 vec3 tip(vec3 p, vec3 o, float a) { float s = sin(a), c = cos(a); p -= o; return o + vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
 vec3 bank(vec3 p, float a) { float s = sin(a), c = cos(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
 vec3 face(vec3 p, float a) { float s = sin(a), c = cos(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
@@ -88,7 +90,7 @@ const material = (skin: THREE.Texture, key: string, pose: string) => {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vTex = uv; vShade = vec3(aPaint.x, 0.0, smoothstep(0.03, 0.09, position.z)); vHue = aTint;
-        transformed = face(at0, aPos.w) + aPos.xyz;`
+        transformed = face(at0, aPos.w) * aSize + aPos.xyz;`
       )
   }
   const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide })
@@ -97,7 +99,7 @@ const material = (skin: THREE.Texture, key: string, pose: string) => {
       .replace('#include <common>', `#include <common>\n${VERT}${pose}`)
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed = face(pose(position), aPos.w) + aPos.xyz;'
+        '#include <begin_vertex>\ntransformed = face(pose(position), aPos.w) * aSize + aPos.xyz;'
       )
   }
   depth.customProgramCacheKey = () => `${key}-depth`
@@ -118,12 +120,13 @@ export class Birds {
       const { at, index } = buffers(pack, b)
       const g = new THREE.InstancedBufferGeometry()
       for (const k of ['position', 'normal', 'uv', 'aPaint']) g.setAttribute(k, at[k])
-      const data = new Float32Array(BIRDS * 12)
-      const slot = new THREE.InstancedInterleavedBuffer(data, 12, 1)
+      const data = new Float32Array(BIRDS * EACH)
+      const slot = new THREE.InstancedInterleavedBuffer(data, EACH, 1)
       slot.setUsage(THREE.DynamicDrawUsage)
       g.setAttribute('aPos', new THREE.InterleavedBufferAttribute(slot, 4, 0))
       g.setAttribute('aMove', new THREE.InterleavedBufferAttribute(slot, 4, 4))
       g.setAttribute('aTint', new THREE.InterleavedBufferAttribute(slot, 4, 8))
+      g.setAttribute('aSize', new THREE.InterleavedBufferAttribute(slot, 1, 12))
       g.setIndex(index)
       g.setDrawRange(b.lods[0][0], b.lods[0][1])
       const { m, depth } = material(
@@ -145,12 +148,12 @@ export class Birds {
     this.count[0] = this.count[1] = 0
   }
 
-  /** Reserves the next bird and returns where its 12 numbers start. Returns -1 when full. */
+  /** Reserves the next bird and returns where its numbers start. Returns -1 when full. */
   next(flying: number) {
     const k = this.count[flying]
     if (k >= BIRDS) return -1
     this.count[flying] = k + 1
-    return k * 12
+    return k * EACH
   }
 
   buffer(flying: number) {
@@ -166,7 +169,7 @@ export class Birds {
       const s = this.slots[i]
       s.clearUpdateRanges()
       if (n) {
-        s.addUpdateRange(0, n * 12)
+        s.addUpdateRange(0, n * EACH)
         s.needsUpdate = true
       }
     }
@@ -343,6 +346,7 @@ export class Flock {
       d[k + 9] = this.tint[t + 1]
       d[k + 10] = this.tint[t + 2]
       d[k + 11] = this.tint[t + 3]
+      d[k + 12] = 1
     }
   }
 

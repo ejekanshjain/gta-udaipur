@@ -1493,13 +1493,13 @@ export const SPECS: Spec[] = [
     own: (x, y, z, m) => (m === 0 && y > 1.69 ? (x > 0.35 || z < 0.9 ? EAR : EAR + 1) : undefined),
     soft: 8,
     paint: (_a, b, m) => {
-      if (m === 1) return { rgb: [1, 1, 1], coat: 0 }
+      if (m === 1) return { rgb: [0.9, 0.9, 0.9], coat: 1 }
       const hoof = 1 - THREE.MathUtils.smoothstep(b[1], 0.05, 0.08)
       const nose = near(b, [0, 1.31, 1.12], 0.12)
       return {
         rgb: mix([1, 1, 1], [0.45, 0.4, 0.4], Math.max(hoof, nose * 0.75)),
         gloss: Math.max(hoof * 0.3, nose * 0.25),
-        coat: 0
+        coat: 1 - Math.max(hoof, nose * 0.8)
       }
     },
     reserve: [420, 260],
@@ -1528,6 +1528,7 @@ export const SPECS: Spec[] = [
           gap: 0.014,
           top: 2,
           half: 0.36,
+          accessory: 1,
           columns: 14,
           uv: r,
           spine: [j.pelvis.z, j.spine.z, j.chest.z]
@@ -1541,7 +1542,8 @@ export const SPECS: Spec[] = [
           max: 0.15,
           color: band,
           gloss: 0.4,
-          swatch: w
+          swatch: w,
+          accessory: 1
         }),
         strap({
           solid,
@@ -1552,7 +1554,8 @@ export const SPECS: Spec[] = [
           max: 0.185,
           color: band,
           gloss: 0.4,
-          swatch: w
+          swatch: w,
+          accessory: 1
         }),
         strap({
           solid,
@@ -1564,7 +1567,8 @@ export const SPECS: Spec[] = [
           color: band,
           gloss: 0.4,
           swatch: w,
-          count: 40
+          count: 40,
+          accessory: 1
         }),
         // Marigold garlands.
         tube({
@@ -1577,6 +1581,7 @@ export const SPECS: Spec[] = [
           color: marigold,
           closed: true,
           coat: 0,
+          accessory: 1,
           swatch: w
         }),
         // A spray of red and gold plumes between the ears.
@@ -1597,11 +1602,12 @@ export const SPECS: Spec[] = [
             sides: 6,
             color: t => (t > 0.8 ? gold : i % 2 ? [0.95, 0.78, 0.5] : [0.8, 0.05, 0.1]),
             coat: 0,
+            accessory: 1,
             bones: () => ON_HEAD,
             swatch: w
           })
         ),
-        ball(at(0.12).add(V(0, 0.02, 0.1)), 0.022, gold, 0.8, w, ON_HEAD)
+        ball(at(0.12).add(V(0, 0.02, 0.1)), 0.022, gold, 0.8, w, ON_HEAD, 1)
       ]
     }
   },
@@ -1888,4 +1894,107 @@ function howdah(w: number): Extra[] {
   for (const h of [0.2, 0.32, 0.44])
     rail(V(-0.44, y + Math.min(h, 0.32), z - 0.48), V(0.44, y + Math.min(h, 0.32), z - 0.48), 0.017)
   return parts
+}
+
+/** A donkey is the horse with long ears, no mane, a tufted tail, and a load of bricks. */
+const horse = SPECS.find(s => s.kind === 'horse') as Spec
+const EARS = 1.69
+SPECS.push({
+  ...horse,
+  kind: 'donkey',
+  split: undefined,
+  reserve: undefined,
+  triangles: 6000,
+  scale: 0.72,
+  keep: (_x, _y, _z, m) => m !== 1,
+  shape: p => {
+    if (p.y > EARS) p.y = EARS + (p.y - EARS) * 2.4
+    // A deeper belly and a stockier neck than a horse.
+    if (Math.abs(p.z) < 0.5 && p.y > 0.7 && p.y < 1.1) p.y -= 0.05 * Math.cos((p.z / 0.5) * 1.57)
+  },
+  joints: {
+    ...horse.joints,
+    earL1: [0.42, 1.92, 0.83],
+    earR1: [0.3, 1.92, 1.01]
+  },
+  paint: (_a, b) => {
+    const hoof = 1 - THREE.MathUtils.smoothstep(b[1], 0.05, 0.08)
+    const nose = near(b, [0, 1.31, 1.12], 0.15)
+    const belly = THREE.MathUtils.smoothstep(0.86 - b[1], 0, 0.12) * (Math.abs(b[0]) < 0.2 ? 1 : 0)
+    // The dark cross over the shoulders and along the back.
+    const back = THREE.MathUtils.smoothstep(b[1], 1.22, 1.32) * (Math.abs(b[0]) < 0.035 ? 1 : 0)
+    const cross = Math.abs(b[2] - 0.32) < 0.03 && b[1] > 0.95 && b[1] < 1.6 ? 1 : 0
+    const pale = Math.max(nose, belly * 0.7)
+    return {
+      rgb: mix(
+        mix([1, 1, 1], [1.7, 1.6, 1.5], pale),
+        [0.32, 0.28, 0.26],
+        Math.max(hoof, back, cross)
+      ),
+      gloss: hoof * 0.3,
+      coat: 1
+    }
+  },
+  extras: ({ joints: j, solid, size }) => {
+    const w = swatch(size)
+    const lid = j.head.clone().lerp(j.nose, 0.22)
+    const brick = (x: number, y: number, z: number, i: number) => {
+      const k = 0.82 + ((i * 37) % 10) * 0.035
+      return block(V(x, y, z), [0.052, 0.036, 0.11], [0.52 * k, 0.17 * k, 0.09 * k], w)
+    }
+    const bricks: Extra[] = []
+    for (const s of [1, -1])
+      for (let i = 0; i < 12; i++)
+        bricks.push(
+          brick(
+            s * (0.35 + (i % 2) * 0.11),
+            0.86 + Math.floor(i / 4) * 0.078,
+            -0.16 + Math.floor((i % 4) / 2) * 0.24,
+            i + (s > 0 ? 0 : 5)
+          )
+        )
+    return [
+      tube({
+        at: [0, 0.2, 0.4, 0.6, 0.72, 0.82, 0.9].map((h, i) =>
+          V(0, j.t0.y - 0.02 - h, j.t0.z - 0.03 - Math.min(0.1, i * 0.03))
+        ),
+        steps: 24,
+        radius: t => (t < 0.62 ? 0.022 - t * 0.012 : 0.014 + 0.032 * Math.sin((t - 0.62) * 8.2)),
+        sides: 7,
+        color: t => (t > 0.6 ? [0.12, 0.1, 0.09] : [0.4, 0.36, 0.33]),
+        coat: 0,
+        swatch: w
+      }),
+      drape({
+        solid,
+        z: [-0.32, 0.26],
+        hem: () => 0.92,
+        gap: 0.02,
+        top: 2,
+        half: 0.4,
+        columns: 10,
+        accessory: 1,
+        uv: [w, w, w + 0.001, w + 0.001],
+        spine: [j.pelvis.z, j.spine.z, j.chest.z]
+      }),
+      ...bricks,
+      ...eyes(solid, [0, lid.y, lid.z], [1, 0.1, 0.25], 0.019, w, [0.1, 0.07, 0.05], 0.5)
+    ]
+  }
+})
+
+/** A small box tied to the back, such as a brick. */
+function block(at: THREE.Vector3, half: P, color: P, uv: number): Extra {
+  const e: Extra = { ...empty(), color: [], coat: 0, accessory: 1 }
+  const g = new THREE.BoxGeometry(half[0] * 2, half[1] * 2, half[2] * 2).toNonIndexed()
+  const { position: p, normal: n } = g.attributes
+  for (let i = 0; i < p.count; i++) {
+    e.pos.push(p.getX(i) + at.x, p.getY(i) + at.y, p.getZ(i) + at.z)
+    e.nor.push(n.getX(i), n.getY(i), n.getZ(i))
+    e.uv.push(uv, uv)
+    e.color.push(...color, 0)
+    e.mat.push(-1)
+    e.index.push(i)
+  }
+  return e
 }

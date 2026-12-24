@@ -201,6 +201,8 @@ export class Traffic {
   readonly cars: Car[] = []
   private readonly parked = new Map<string, Vehicle>()
   private readonly taken = new Set<string>()
+  /** Carts and other slow things in the road: x, z, and radius of each. The street fills it every frame. */
+  readonly blockers: number[] = []
   /** Vehicles left behind by someone, removed once far away. */
   readonly loose = new Set<Vehicle>()
   /** 1 floats every lane above the street, for the flying traffic cheat. */
@@ -669,6 +671,10 @@ export class Traffic {
     for (const n of crowd.all)
       if (Math.abs(n.pos.x - px) < reach && Math.abs(n.pos.z - pz) < reach)
         see(n.pos.x, n.pos.z, 0.35, 0.35, 0, LIVING)
+    const { blockers } = this
+    for (let i = 0; i < blockers.length; i += 3)
+      if (Math.abs(blockers[i] - px) < reach && Math.abs(blockers[i + 1] - pz) < reach)
+        see(blockers[i], blockers[i + 1], blockers[i + 2], blockers[i + 2], 0, 0)
     for (const a of animals.all)
       if (Math.abs(a.position.x - px) < reach && Math.abs(a.position.z - pz) < reach)
         see(a.position.x, a.position.z, a.radius, a.radius, 0, LIVING)

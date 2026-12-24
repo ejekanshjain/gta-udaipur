@@ -69,6 +69,10 @@ export const GLYPHS = {
     s: 'M7.800 8.200a4.300 4.300 0 1 1 6.500 3.700c-1.700 1-2.300 1.700-2.300 3.600'
   },
   secret: { f: 'M3 3.500h18v17H3zM6 6.500v11h12v-11zM12 8l2.300 4-2.300 4-2.300-4z' },
+  /** A horseshoe. */
+  stable: {
+    f: 'M12 2.5c-5 0-8 3.900-8 8.700 0 3.400 1.200 6.300 2.200 9.300h4.300c-1.200-3.300-2.300-6-2.300-9 0-2.900 1.400-4.800 3.800-4.800s3.800 1.900 3.800 4.800c0 3-1.100 5.700-2.300 9h4.300c1-3 2.200-5.900 2.200-9.300 0-4.800-3-8.700-8-8.700z'
+  },
   waypoint: {
     f: 'M12 2a7.500 7.500 0 0 1 7.500 7.500c0 5-5 8.500-7.500 12.500-2.500-4-7.500-7.500-7.500-12.500A7.500 7.500 0 0 1 12 2zm0 4.700a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z'
   },
@@ -152,7 +156,8 @@ export const BLIPS: Record<Blip['kind'], { name: string; color: string; bare?: b
   ride: { name: 'Ride', color: '#9fdcff' },
   fight: { name: 'Survival', color: '#ff6a55' },
   event: { name: 'Stranger', color: '#5fe0d2' },
-  secret: { name: 'Painting', color: '#ff8fc0' }
+  secret: { name: 'Painting', color: '#ff8fc0' },
+  stable: { name: 'Animals to ride', color: '#e0a36a' }
 }
 
 const INK = '#0b1034'

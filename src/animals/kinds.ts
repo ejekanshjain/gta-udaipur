@@ -9,6 +9,7 @@ export type AnimalKind =
   | 'camel'
   | 'elephant'
   | 'horse'
+  | 'donkey'
   | 'peacock'
   | 'duck'
 
@@ -350,7 +351,57 @@ export const KINDS: Record<AnimalKind, Kind> = {
     cards: true,
     vary: 0.03,
     tail: { wave: 0.09, pace: 1.4, flick: 0.5 },
-    coats: [plain]
+    coats: [
+      { share: 3, base: '#cdcdcd', patch: '#cdcdcd', cover: 0, scale: 1, keep: 1, tack: 1 },
+      { share: 2.5, base: '#6a3a1c', patch: '#53290f', cover: 0.4, scale: 1.4, keep: 0, soft: 0.3 },
+      { share: 1.5, base: '#2a211c', patch: '#1d1714', cover: 0.4, scale: 1.4, keep: 0, soft: 0.3 },
+      {
+        share: 1.5,
+        base: '#ddd6ca',
+        patch: '#6b3a1e',
+        cover: 0.48,
+        scale: 1.9,
+        keep: 0,
+        tack: 0.3
+      },
+      { share: 1.2, base: '#8e8a86', patch: '#b5b1ab', cover: 0.5, scale: 5, keep: 0, soft: 0.35 }
+    ]
+  },
+  donkey: {
+    walk: 1,
+    trot: 2.4,
+    run: 6,
+    gaits: { walk: LATERAL, trot: TROT, run: GALLOP },
+    lift: 0.14,
+    turn: 1.2,
+    lie: null,
+    sit: null,
+    settle: 3,
+    paws: false,
+    graze: [1.35, 0.1],
+    carry: [0.08, 0.05],
+    chew: 0.4,
+    shy: 2.5,
+    acts: { stand: 6, graze: 3, lie: 0, sit: 0, sleep: 0, scratch: 0, stroll: 1.5 },
+    health: 80,
+    flank: 0.29,
+    mass: 0.16,
+    look: [260, 0.3, 0.002, 0],
+    vary: 0.03,
+    tail: { wave: 0.09, pace: 1.4, flick: 0.5 },
+    coats: [
+      { share: 3, base: '#8d847a', patch: '#7a7168', cover: 0.4, scale: 2, keep: 0.05, soft: 0.3 },
+      {
+        share: 1.4,
+        base: '#5b4a3d',
+        patch: '#4a3b30',
+        cover: 0.4,
+        scale: 2,
+        keep: 0.05,
+        soft: 0.3
+      },
+      { share: 1, base: '#c9c0b4', patch: '#b5aca0', cover: 0.4, scale: 2, keep: 0.05, soft: 0.3 }
+    ]
   },
   peacock: {
     walk: 0.6,

@@ -59,6 +59,7 @@ export const VOICES: Record<AnimalKind, Voice> = {
   camel: v('camel', 'camel', 'camel', 'camel', [20, 60]),
   elephant: v('snort', 'trumpet', 'trumpet', 'trumpet', [18, 50], 0.6),
   horse: v('whinny', 'neigh', 'neigh', 'neigh', [18, 60]),
+  donkey: v('bray', 'bray', 'snort', 'bray', [35, 120]),
   peacock: v('peacock', 'peacock', 'peacock', 'peacock', [25, 80]),
   duck: v('quack', 'quack', 'quack', 'quack', [6, 26])
 }

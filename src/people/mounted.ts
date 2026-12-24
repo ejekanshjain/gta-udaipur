@@ -157,6 +157,8 @@ export class Mounted {
   /** Leans the rider asks for: forward in a gallop, and sideways when losing balance. */
   forward = 0
   sideways = 0
+  /** How wildly the back throws the rider, from 0 to 1. The body whips against it. */
+  rough = 0
   /** Overrides the right hand while it aims a gun, from the seat. */
   aim: THREE.Vector3 | null = null
   /** Seconds the climb takes. */
@@ -306,12 +308,12 @@ export class Mounted {
     this.lastV = v
     for (let i = 0; i < steps; i++) {
       // The back follows a third of the tilt and keeps the head over the hips.
-      t[2] += ((pitch * 0.3 + this.forward - t[0]) * 70 - t[2] * 9.5) * h
+      t[2] += ((pitch * (0.3 - this.rough * 1.3) + this.forward - t[0]) * 70 - t[2] * 7.5) * h
       t[3] += ((roll * 0.25 + this.sideways - t[1]) * 70 - t[3] * 9.5) * h
       t[0] += t[2] * h
       t[1] += t[3] * h
       hop[1] += (-hop[0] * 260 - hop[1] * 20 - push * 0.5) * h
-      hop[0] = clamp(hop[0] + hop[1] * h, -0.025, 0.09)
+      hop[0] = clamp(hop[0] + hop[1] * h, -0.025, 0.09 + this.rough * 0.07)
     }
     return { pitch, roll }
   }

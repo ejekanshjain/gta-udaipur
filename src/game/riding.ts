@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Animal, Rein } from '../animals'
+import type { Ropes } from '../animals/cart'
 import { Mounted } from '../people/mounted'
 import { ROAD } from '../world/data'
 import type { CameraTarget } from './camera'
@@ -118,7 +119,14 @@ export class Riding {
   near(at: THREE.Vector3, range: number) {
     let best: { a: Animal; d: number; kind: Ridable } | null = null
     for (const a of this.g.animals.all) {
-      if (!ridable(a.kind) || a.dead || a.size < 0.8 || (a.rein && a !== this.beast)) continue
+      if (
+        !ridable(a.kind) ||
+        a.dead ||
+        a.size < 0.8 ||
+        a === this.beast ||
+        this.g.fauna.keepers.yoked(a)
+      )
+        continue
       const d = Math.hypot(a.position.x - at.x, a.position.z - at.z) - a.radius
       if (d < range && Math.abs(a.position.y - at.y) < 1.5 && (!best || d < best.d))
         best = { a, d, kind: a.kind }
@@ -179,8 +187,10 @@ export class Riding {
     if (g.solidAt(V.x, V.z, V.y)) this.side *= -1
     this.phase = 'walk'
     this.t = 0
-    const wild = g.fauna.owner(a)
-    if (wild) this.steal(a, wild)
+    g.fauna.keepers.taken(a)
+    a.steerBy(this.rein)
+    const owner = g.fauna.owner(a)
+    if (owner) this.steal(a, owner)
   }
 
   /** Someone was minding this animal. */
@@ -188,7 +198,9 @@ export class Riding {
     const { g } = this
     g.police.crime('theft', a.position)
     owner.person.stop()
-    owner.person.play('argue', { upper: true, loop: true })
+    owner.keep = false
+    owner.setMood('hunt')
+    owner.person.play('argue', { upper: true })
     g.sound.play('shout', { at: owner.pos })
     const word = a.kind === 'horse' ? 'Arre, my wedding horse!' : `Arre! That is my ${a.kind}!`
     store.set({ subtitle: { who: 'Owner', text: word } })
@@ -722,6 +734,7 @@ export class Riding {
     pose.forward = fast > 0.5 ? (fast - 0.5) * 0.7 : 0
     // Leans into the turn, and hangs off the side when losing balance.
     pose.sideways = clamp(this.turning * this.speed * 0.035, -0.25, 0.25) + this.sway * 0.75
+    pose.rough = this.rein.buck
     if (!aiming) pose.aim = this.patFor > 0 ? this.pat() : null
     if (this.phase === 'up' && pose.progress >= 1) {
       this.phase = this.spec.kneels ? 'rise' : 'ride'
@@ -994,6 +1007,26 @@ export class Riding {
         }
       }
     })
+  }
+
+  /** Reins from both hands to the halter. */
+  reins(ropes: Ropes) {
+    const a = this.beast
+    if (!a || !this.pose || this.phase === 'up' || this.phase === 'down') return
+    const { person, aiming } = this.g.player
+    const { keepers } = this.g.fauna
+    if (this.kind === 'elephant') return
+    keepers.nose(a, W)
+    const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)]
+    for (const hand of ['handL', 'handR'] as const) {
+      if (hand === 'handR' && (aiming || this.patFor > 0)) continue
+      const x = hand === 'handL' ? 0.09 : -0.09
+      person.bone(hand).getWorldPosition(V)
+      F.copy(W)
+      F.x += c * x
+      F.z -= s * x
+      ropes.add(V, F, 0.1, 0.007)
+    }
   }
 
   /** What to press right now. */

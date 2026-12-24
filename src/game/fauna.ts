@@ -7,6 +7,7 @@ import { Dogs } from './dogs'
 import type { Game } from './game'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
+import { Keepers } from './keepers'
 
 /** Places where pigeons always gather. */
 const FLOCKS: [number, number, number][] = [
@@ -29,14 +30,6 @@ const ROOFS: [number, number][] = [
   [40, -150],
   [330, -470]
 ]
-/** Decorated animals that wait for visitors. */
-const SHOW: [AnimalKind, number, number, number][] = [
-  ['elephant', 60, -120, 1.6],
-  ['camel', -600, -2230, 1.2],
-  ['camel', -545, -2330, 1.4],
-  ['horse', 95, -340, 0.4]
-]
-
 const P = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
@@ -54,6 +47,8 @@ export class Fauna {
   private at = 0
 
   readonly dogs: Dogs
+  /** Riders, carts, and keepers. */
+  readonly keepers: Keepers
   /** Fixed animals that died or left, and when their place may fill again. */
   private readonly empty = new Map<string, number>()
   private readonly struck = new WeakMap<Animal, number>()
@@ -62,6 +57,8 @@ export class Fauna {
 
   constructor(private readonly g: Game) {
     this.dogs = new Dogs(g)
+    this.keepers = new Keepers(g)
+    g.animals.soaring.onSound = (id, p) => g.sound.animals.play(id, p)
   }
 
   private voice(a: Animal) {
@@ -75,6 +72,16 @@ export class Fauna {
     a.behave('still')
     this.kept.add(a)
     return a
+  }
+
+  /** Adds an animal that someone else looks after and removes. */
+  stock(k: AnimalKind, x: number, z: number, heading: number) {
+    return this.voice(this.g.animals.create(k, x, z, heading, Math.random()))
+  }
+
+  /** Names the person who minds an animal. */
+  mind(a: Animal, n: Npc) {
+    this.owners.set(a, n)
   }
 
   /** Stops the city from clearing an animal away while the hero is close. */
@@ -258,7 +265,7 @@ export class Fauna {
 
   private kindAt(cv: number): AnimalKind {
     const r = Math.random()
-    if (cv === COVER.urban) return r < 0.55 ? 'cow' : r < 0.95 ? 'dog' : 'goat'
+    if (cv === COVER.urban) return r < 0.42 ? 'cow' : r < 0.78 ? 'dog' : 'goat'
     if (cv === COVER.suburb || cv === COVER.paved)
       return r < 0.45 ? 'cow' : r < 0.9 ? 'dog' : 'buffalo'
     if (cv === COVER.forest || cv === COVER.rock || cv === COVER.park)
@@ -296,17 +303,167 @@ export class Fauna {
     )
       return
     const k = this.kindAt(w.coverAt(px, pz))
-    const b = this.voice(g.animals.create(k, px, pz, Math.random() * 6.3, Math.random()))
-    b.behave(
-      k === 'cow' && Math.random() < 0.35
+    const put = (x: number, z: number, young = false) => {
+      const b = this.voice(g.animals.create(k, x, z, Math.random() * 6.3, Math.random(), young))
+      this.loose.push(b)
+      return b
+    }
+    // Room for a friend a few steps away.
+    const beside = (i: number, gap: number) => {
+      const a = i * 2.4 + px
+      const x = px + Math.sin(a) * gap * (1 + i * 0.3)
+      const z = pz + Math.cos(a) * gap * (1 + i * 0.3)
+      return g.occupancy.blocked(x, z) || g.solidAt(x, z, g.ground.at(x, z)) ? null : { x, z }
+    }
+    if (k === 'cow' && road && Math.random() < 0.3 && w.edgeWidth[road.edge] > 5.5) {
+      // Some cows own the middle of the road.
+      put(road.x + Math.random(), road.z + Math.random()).behave('lie')
+      const at = Math.random() < 0.5 ? beside(1, 2.6) : null
+      if (at) put(at.x, at.z).behave('lie')
+      return
+    }
+    if (k === 'dog') {
+      const car = this.shade(px, pz)
+      if (car && Math.random() < 0.5) {
+        put(car.x, car.z).behave('lie')
+        return
+      }
+    }
+    const first = put(px, pz)
+    first.behave(
+      (k === 'cow' && Math.random() < 0.35) || (k === 'dog' && Math.random() < 0.35)
         ? 'lie'
-        : k === 'dog' && Math.random() < 0.4
-          ? 'lie'
-          : Math.random() < 0.5
-            ? 'wander'
-            : 'idle'
+        : Math.random() < 0.6
+          ? 'wander'
+          : 'idle'
     )
-    this.loose.push(b)
+    if (k === 'cow' || k === 'buffalo') {
+      const at = Math.random() < 0.35 ? beside(1, 1.7) : null
+      if (at) put(at.x, at.z, true).behave('follow', first.position)
+    }
+    if (k === 'dog' || k === 'goat') {
+      const n = k === 'dog' ? Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 4)
+      for (let i = 1; i <= n; i++) {
+        const at = beside(i, 1.8)
+        if (at) put(at.x, at.z, Math.random() < (k === 'goat' ? 0.35 : 0.12)).behave('wander')
+      }
+    }
+  }
+
+  /** A parked vehicle nearby with shade beside it. */
+  private shade(x: number, z: number) {
+    for (const v of this.g.fleet.all) {
+      if (v.mode !== 'rest' || v.spec.class === 'bike') continue
+      if (Math.abs(v.position.x - x) > 22 || Math.abs(v.position.z - z) > 22) continue
+      const side = v.spec.size.x * 0.32
+      return {
+        x: v.position.x + Math.cos(v.heading) * side,
+        z: v.position.z - Math.sin(v.heading) * side
+      }
+    }
+    return null
+  }
+
+  private prankAt = 8
+
+  /** Small dramas: cows raid the vegetable carts, langurs snatch and run, and goats knock heads. */
+  private pranks() {
+    const { g } = this
+    if (g.time < this.prankAt) return
+    this.prankAt = g.time + 5 + Math.random() * 7
+    const a = pick(this.loose, Math.random())
+    if (!a || a.dead || a.young || a.rein) return
+    if (a.kind === 'goat') {
+      const b = this.loose.find(
+        q =>
+          q !== a &&
+          q.kind === 'goat' &&
+          !q.young &&
+          !q.dead &&
+          q.position.distanceTo(a.position) < 5
+      )
+      if (b) {
+        a.butt(b)
+        b.butt(a)
+      }
+      return
+    }
+    if (a.kind !== 'cow' && a.kind !== 'langur') return
+    for (const t of g.streamer.nearTiles())
+      for (let i = 0; i < t.stalls.length; i += 4) {
+        const [x, z, h] = [t.stalls[i], t.stalls[i + 2], t.stalls[i + 3]]
+        if (Math.abs(x - a.position.x) > 26 || Math.abs(z - a.position.z) > 26) continue
+        const reach = a.radius + 1.7
+        const gx = x + Math.sin(h) * reach
+        const gz = z + Math.cos(h) * reach
+        if (g.solidAt(gx, gz, g.ground.at(gx, gz))) continue
+        a.visit(gx, gz, 'graze', 9)
+        this.shoo(a, x, z)
+        return
+      }
+  }
+
+  /** The vendor lets a thief eat for a moment, then chases it off. */
+  private shoo(a: Animal, x: number, z: number) {
+    const { g } = this
+    const until = g.time + 34
+    const look = () => {
+      if (a.dead || a.rein || g.time > until || !g.animals.all.has(a)) return
+      if (Math.hypot(a.position.x - x, a.position.z - z) > a.radius + 2.6) {
+        g.later(0.8, look)
+        return
+      }
+      g.later(2.5 + Math.random() * 3, () => {
+        P.set(x, a.position.y, z)
+        const n = g.crowd.nearest(P, 4.5, q => q.alive && q.mood === 'calm' && !q.person.isChild)
+        if (!n || a.dead || a.rein) return
+        n.face(a.position.x, a.position.z, 0.2)
+        n.person.play('argue', { upper: true })
+        g.sound.play('shout', { at: n.pos, gain: 0.5 })
+        g.later(0.7, () => a.alarm(x, z, a.kind === 'langur' ? 5 : 2.5))
+      })
+    }
+    look()
+  }
+
+  private roofAt = 5
+
+  /** Langurs leap from ledge to ledge above the street. */
+  private roofs() {
+    const { g } = this
+    if (g.time < this.roofAt) return
+    this.roofAt = g.time + 2.5 + Math.random() * 4
+    const all = [...this.fixed].filter(([k, a]) => k[0] === 'r' && !a.dead && a.perch !== null)
+    const one = pick(all, Math.random())
+    if (!one) return
+    const [, a] = one
+    const { x, z, y } = a.position
+    for (let i = 0; i < 9; i++) {
+      const h = Math.random() * Math.PI * 2
+      const d = 2 + Math.random() * 4.5
+      const px = x + Math.sin(h) * d
+      const pz = z + Math.cos(h) * d
+      const top = this.top(px, pz, y + 2.5, 5)
+      if (top === null || top - g.ground.at(px, pz) < 2.2) continue
+      // Both feet need a flat place.
+      const near = this.top(px + Math.sin(h) * 0.35, pz + Math.cos(h) * 0.35, y + 2.5, 5)
+      if (near === null || Math.abs(near - top) > 0.12) continue
+      a.spring(px, top, pz)
+      if (Math.random() < 0.3) a.cry('call')
+      return
+    }
+  }
+
+  /** The first solid height below a point, or null when there is none within reach. */
+  private top(x: number, z: number, from: number, reach: number) {
+    const { ray, physics } = this.g
+    ray.origin.x = x
+    ray.origin.y = from
+    ray.origin.z = z
+    ray.dir.x = ray.dir.z = 0
+    ray.dir.y = -1
+    const hit = physics.world.castRay(ray, reach, true, undefined, GROUP.rayWorld)
+    return hit && hit.timeOfImpact > 0.05 ? from - hit.timeOfImpact : null
   }
 
   update(dt: number) {
@@ -331,7 +488,10 @@ export class Fauna {
           animals.remove(a)
           this.kept.delete(a)
         }
-      if (this.loose.length < 11) this.spawn()
+      if (this.loose.length < 20 && animals.all.size < 58) this.spawn()
+      this.pranks()
+      this.roofs()
+      animals.soaring.hour = view.sky.hour
       this.places()
     }
     // Animals watch the player and the vehicles close to them.
@@ -352,7 +512,9 @@ export class Fauna {
     this.bumps()
     this.dogs.update(dt)
     if (player.state === 'foot' && !player.frozen && g.input.hit('use')) this.dogs.use()
+    this.keepers.drive(dt)
     animals.update(dt, view.camera, t, n)
+    this.keepers.carry()
   }
 
   /** Vehicles that run into animals. Light ones are thrown aside, and a cow stops a car. */
@@ -466,9 +628,6 @@ export class Fauna {
         } else if (!a && d < 120 && g.time > (this.empty.get(key) ?? 0)) this.perch(key, x, z)
       }
     })
-    SHOW.forEach(([k, x, z, h], i) => {
-      keep(`s${i}`, k, x, z, h, 'still')
-    })
   }
 
   /** Seats a langur on the edge of a random roof or wall near a place, facing the street. Tries again later if there is none. */
@@ -503,6 +662,8 @@ export class Fauna {
 
   clear() {
     const { animals } = this.g
+    this.keepers.clear()
+    for (const a of [...animals.all]) animals.remove(a)
     for (const a of this.kept) animals.remove(a)
     this.kept.clear()
     this.owners.clear()
