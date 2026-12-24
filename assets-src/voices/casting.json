@@ -1,1 +1,23 @@
-{"oldMan": {"id": "PboFIQ6kckfADmG3UQYF", "name": "Sanjay - Mature Hindi Storyteller"}, "oldWoman": {"id": "wSMP2ehaozb5I36yi8vg", "name": "Dulari Didi - Gentle Old Aunty Character"}, "chaiwala": {"id": "lPvHHxMBfS048MyOWMC4", "name": "Madhus - Natural"}, "auto1": {"id": "UF0SfA4SwjaPbrIG3fvA", "name": "Gurru"}, "shopkeeper": {"id": "6sr4YqJdI4ZmHVkYiuso", "name": "Das - Hindi"}, "youngMan1": {"id": "bZUM1MOlBqnJAQ6YUKWn", "name": "Bismil - Marwadi Desi Friend"}, "youngWoman1": {"id": "FK0rLKn1gdFjYpbmOFYc", "name": "Kanika - Friendly Marwadi Girl"}, "touristMan1": {"id": "2LslKNCAKrrgSuf8fLbc", "name": "John - Energetic, Authentic and Local"}, "youngMan2": {"id": "LyvXbKHwQHraFuT7Rz7K", "name": "Vivek - Real and Natural"}, "youngWoman2": {"id": "ZqiHwsf8NyHoRKLicEEw", "name": "Reyanshi - Relatable Marwadi Companion"}, "housewife": {"id": "EepygQ226FRlWBO9b5wa", "name": "Kanika - Desi Marwadi Narrator"}, "sadhu": {"id": "iBRcUZbbi4hxPMzDCm71", "name": "Grandpa Danish - Rasped and Nostalgic"}, "constable": {"id": "uCVuFBGRrzqvWHmnQmVG", "name": "Aman - Indian Haryanvi"}, "thug": {"id": "7EvySNHBey9ISwbL5Bt5", "name": "Niraj - Angry, Annoyed Character"}, "child": {"id": "VOGEEZj2Kly5dP9LrQy8", "name": "Munni - Animated Kid Character"}, "touristMan2": {"id": "Umdp1GYPcONfcWXrMinP", "name": "Dude Davis - Cool-Chill"}, "touristWoman": {"id": "bIoCL0WawJqLkKp9VM8G", "name": "Lucy - Warm, Swiss English, Conversational"}, "guide": {"id": "zrXpgZCPDu2t9STPqxVL", "name": "Bala - Soft and Conversational"}, "truckDriver": {"id": "yco9hkSzXpAeaJXfPNpa", "name": "Sunny Singh - Curious, Serious and Raspy"}, "uncle": {"id": "r3CPEby3BZ6hrPxHG8h2", "name": "Danish Khan – Expressive, Dramatic Voice"}, "villageWoman": {"id": "b3FDzVJsu4VjESdDgFZg", "name": "Devi - Young Marwadi Confident Girl"}}
+{
+  "oldMan": { "id": "PboFIQ6kckfADmG3UQYF", "name": "Sanjay - Mature Hindi Storyteller" },
+  "oldWoman": { "id": "wSMP2ehaozb5I36yi8vg", "name": "Dulari Didi - Gentle Old Aunty Character" },
+  "chaiwala": { "id": "lPvHHxMBfS048MyOWMC4", "name": "Madhus - Natural" },
+  "auto1": { "id": "UF0SfA4SwjaPbrIG3fvA", "name": "Gurru" },
+  "shopkeeper": { "id": "6sr4YqJdI4ZmHVkYiuso", "name": "Das - Hindi" },
+  "youngMan1": { "id": "bZUM1MOlBqnJAQ6YUKWn", "name": "Bismil - Marwadi Desi Friend" },
+  "youngWoman1": { "id": "FK0rLKn1gdFjYpbmOFYc", "name": "Kanika - Friendly Marwadi Girl" },
+  "touristMan1": { "id": "2LslKNCAKrrgSuf8fLbc", "name": "John - Energetic, Authentic and Local" },
+  "youngMan2": { "id": "LyvXbKHwQHraFuT7Rz7K", "name": "Vivek - Real and Natural" },
+  "youngWoman2": { "id": "ZqiHwsf8NyHoRKLicEEw", "name": "Reyanshi - Relatable Marwadi Companion" },
+  "housewife": { "id": "EepygQ226FRlWBO9b5wa", "name": "Kanika - Desi Marwadi Narrator" },
+  "sadhu": { "id": "iBRcUZbbi4hxPMzDCm71", "name": "Grandpa Danish - Rasped and Nostalgic" },
+  "constable": { "id": "uCVuFBGRrzqvWHmnQmVG", "name": "Aman - Indian Haryanvi" },
+  "thug": { "id": "7EvySNHBey9ISwbL5Bt5", "name": "Niraj - Angry, Annoyed Character" },
+  "child": { "id": "VOGEEZj2Kly5dP9LrQy8", "name": "Munni - Animated Kid Character" },
+  "touristMan2": { "id": "Umdp1GYPcONfcWXrMinP", "name": "Dude Davis - Cool-Chill" },
+  "touristWoman": { "id": "bIoCL0WawJqLkKp9VM8G", "name": "Lucy - Warm, Swiss English, Conversational" },
+  "guide": { "id": "zrXpgZCPDu2t9STPqxVL", "name": "Bala - Soft and Conversational" },
+  "truckDriver": { "id": "yco9hkSzXpAeaJXfPNpa", "name": "Sunny Singh - Curious, Serious and Raspy" },
+  "uncle": { "id": "r3CPEby3BZ6hrPxHG8h2", "name": "Danish Khan – Expressive, Dramatic Voice" },
+  "villageWoman": { "id": "b3FDzVJsu4VjESdDgFZg", "name": "Devi - Young Marwadi Confident Girl" }
+}
