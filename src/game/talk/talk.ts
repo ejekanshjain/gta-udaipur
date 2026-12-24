@@ -373,6 +373,8 @@ export class Talk {
     const seconds = speech.length(id)
     if (seconds === null) return false
     this.hush.cried(s.key, cry, g.time)
+    // Words come after the cry, never over it.
+    this.rests.set(s.key, Math.max(this.rests.get(s.key) ?? 0, g.time + seconds + 0.2))
     this.lines.set(s.key, { id, end: g.time + seconds })
     // The actors scream in falsetto, so a man in fright would sound like a woman. A slower tape brings him back down.
     const man = script.voices[s.voice].sex === 'm' && s.voice !== 'child'
