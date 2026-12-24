@@ -102,6 +102,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Bullock cart, camel cart, herder, camel ride, groom, donkeys | They keep to the road and look right | As they should. Straw was faceted | game | fixed |
 | Lean against the bucks to stay on | You stay on | Not played with real keys | game | open |
 | Fire a pistol from the saddle | The gun fires | Not played with real input | game | open |
+| Ride a horse, cow, and camel into a wall, then turn away | They stop with the head outside, and leave | The head went through the wall. It now stops 25 cm short | game | fixed |
 | Hooves at every speed, all five ridden kinds | A planted hoof never slides | Under 5 cm a frame, even at 45 km/h | rig | fine |
 
 

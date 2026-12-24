@@ -465,20 +465,10 @@ export class Riding {
     const quick = THREE.MathUtils.lerp(spec.turn[0], spec.turn[1], Math.min(1, fast))
     const swing = clamp(off * 3.2, -1, 1) * quick * (this.want < 0.1 ? 0 : 1)
     this.turning += (swing - this.turning) * Math.min(1, h * 7)
-    let next = this.heading + this.turning * h
+    const next = this.heading + this.turning * h
     const s = Math.sin(next)
     const c = Math.cos(next)
     const nose = (spec.body[0] + spec.body[1]) * size
-    // The rump must have room to swing round.
-    if (
-      Math.abs(this.turning) > 0.02 &&
-      !this.air &&
-      (g.solidAt(this.pos.x - s * nose, this.pos.z - c * nose, this.pos.y) ||
-        g.solidAt(this.pos.x + s * nose, this.pos.z + c * nose, this.pos.y))
-    ) {
-      this.turning *= 0.2
-      next = this.heading + this.turning * h
-    }
     this.heading = wrap(next)
     let dx = Math.sin(this.heading) * this.speed * h
     let dz = Math.cos(this.heading) * this.speed * h
@@ -518,6 +508,8 @@ export class Riding {
       }
       this.pos.x += m.x
       this.pos.z += m.z
+      this.feel(1, size)
+      this.feel(-1, size)
     }
     const f = spec.body[0] * size
     this.front = this.floor(this.pos.x + s * f, this.pos.z + c * f)
@@ -560,6 +552,34 @@ export class Riding {
       if (hard > 11) this.tumble(hard)
     }
     this.pos.y = land
+  }
+
+  /**
+   * Feels for a wall in front of the nose or behind the rump, and eases the body away from it.
+   * The solid body is shorter than the animal, so without this the head would go through walls.
+   */
+  private feel(end: 1 | -1, size: number) {
+    const { ray, physics } = this.g
+    const reach = (end > 0 ? this.spec.ends[0] : this.spec.ends[1]) * size
+    ray.origin.x = this.pos.x
+    ray.origin.y = this.pos.y + this.spec.body[2] * size
+    ray.origin.z = this.pos.z
+    ray.dir.x = Math.sin(this.heading) * end
+    ray.dir.y = 0
+    ray.dir.z = Math.cos(this.heading) * end
+    const hit = physics.world.castRayAndGetNormal(ray, reach, true, undefined, GROUP.rayWorld)
+    if (!hit) return
+    // A wall it brushes past pushes it sideways. One it faces holds it back.
+    const { x, z } = hit.normal
+    const into = -(x * ray.dir.x + z * ray.dir.z)
+    if (into < 0.05) return
+    const push = Math.min(0.12, (reach - hit.timeOfImpact) * into * 0.5)
+    this.pos.x += x * push
+    this.pos.z += z * push
+    if (end > 0 && into > 0.7) {
+      if (this.speed > 4.5) this.balk()
+      this.speed = Math.min(this.speed, 0.6)
+    }
   }
 
   /** Stops dead at a wall. The hero hangs on, or goes over its head at a gallop. */
