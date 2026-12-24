@@ -224,7 +224,7 @@ export class Zones implements Feature {
     const [g, b, c] = SLIDES[s.n].medals
     store.set({
       play: {
-        big: { value: `${Math.round(s.score / 10) * 10}`, small: 'points' },
+        big: { value: `${Math.round(s.score / 10) * 10}`, small: 'Points' },
         meter: {
           label: s.score < c ? `Bronze at ${c}` : s.score < b ? `Silver at ${b}` : `Gold at ${g}`
         }

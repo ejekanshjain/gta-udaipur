@@ -118,6 +118,24 @@ export function step(list: readonly Disc[], h: number) {
 export const still = (list: readonly Disc[]) =>
   list.every(d => d.sunk || Math.abs(d.vx) + Math.abs(d.vz) < 0.002)
 
+/** How far the striker travels from a point before it touches a coin or an edge. */
+export function reachOf(list: readonly Disc[], x: number, z: number, angle: number) {
+  const [dx, dz] = [Math.sin(angle), Math.cos(angle)]
+  const edge = 0.5 - STRIKER
+  let far = Math.min(
+    dx ? (Math.sign(dx) * edge - x) / dx : 9,
+    dz ? (Math.sign(dz) * edge - z) / dz : 9
+  )
+  for (const c of list) {
+    if (c.sunk) continue
+    const along = (c.x - x) * dx + (c.z - z) * dz
+    const aside = Math.abs((c.x - x) * dz - (c.z - z) * dx)
+    const r = c.r + STRIKER
+    if (along > 0 && aside < r) far = Math.min(far, along - Math.sqrt(r * r - aside * aside))
+  }
+  return Math.max(0, far)
+}
+
 /** Whether nothing stands within r of the straight way between two points. */
 function clear(
   list: readonly Disc[],

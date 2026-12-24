@@ -50,7 +50,7 @@ export async function waves(
   })
   for (let wave = 1; ; wave++) {
     store.set({
-      play: { big: { value: `${wave}`, small: 'wave' }, rows: [['Beaten', `${beaten}`]] }
+      play: { big: { value: `${wave}`, small: 'Wave' }, rows: [['Beaten', `${beaten}`]] }
     })
     g.activities.banner(`Wave ${wave}`, wave % 5 ? '' : 'They brought friends', 'bad')
     g.sound.play('shout', { gain: 0.8 })

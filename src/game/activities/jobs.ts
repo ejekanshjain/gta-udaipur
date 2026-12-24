@@ -114,7 +114,7 @@ const ambulance: Run = async (m, keep) => {
   })
   for (let level = 1; ; level++) {
     const count = Math.min(3, Math.ceil(level / 2))
-    hud(`${level}`, 'round', [['Saved', `${saved}`]])
+    hud(`${level}`, 'Round', [['Saved', `${saved}`]])
     const spots = Array.from({ length: count }, () =>
       corner(g, base.x, base.z, 250 + level * 60, 500 + level * 170)
     ).filter(s => s !== null)
@@ -194,7 +194,7 @@ const police: Run = async (m, keep) => {
   let earned = 0
   for (let level = 1; ; level++) {
     const [name, kind] = CROOKS[(level - 1) % CROOKS.length]
-    hud(`${level}`, 'chase', [['Wanted', name]])
+    hud(`${level}`, 'Chase', [['Wanted', name]])
     const at = await find(m, () => corner(g, v.position.x, v.position.z, 110, 260))
     const car = m.vehicle(kind, at.x, at.z, Math.atan2(at.dx, at.dz))
     car.soak = Math.min(0.45, level * 0.05)
@@ -305,7 +305,7 @@ const tiffin: Run = async (m, keep) => {
   })
   let cool = 0
   for (let n = 1; ; n++) {
-    hud(`${n}`, 'tiffin', [['Earned', `₹${earned}`]], 'Hot')
+    hud(`${n}`, 'Tiffin', [['Earned', `₹${earned}`]], 'Hot')
     const far = 160 + n * 45
     const at = await find(m, () => corner(g, v.position.x, v.position.z, far * 0.6, far + 120, 3))
     const k = m.kerb(at.x, at.z)
@@ -413,7 +413,7 @@ const tour: Run = async m => {
   let seen = 0
   await m.say('You', 'Khamma ghani, and welcome aboard. Keep your hands in and your phones dry.')
   for (const [name, x, z, fact] of SIGHTS) {
-    hud(`${seen + 1}`, `of ${SIGHTS.length}`, [['Next', name]], 'Happy guests')
+    hud(`${seen + 1} / ${SIGHTS.length}`, 'Sight', [['Next', name]], 'Happy guests')
     const spot = open(g, x, z)
     await m.goTo(spot.x, spot.z, {
       radius: 26,
@@ -500,7 +500,7 @@ const lorry: Run = async (m, keep) => {
   })
   for (let n = 1; ; n++) {
     const [name, x, z] = YARDS[(n - 1) % YARDS.length]
-    hud(`${n}`, 'load', [['Earned', `₹${earned}`]], 'Whole slabs')
+    hud(`${n}`, 'Load', [['Earned', `₹${earned}`]], 'Whole slabs')
     slabs = 1
     frail = 0.8 + n * 0.18
     loaded = true
@@ -523,7 +523,7 @@ const lorry: Run = async (m, keep) => {
     keep({ score: n, earned })
     if (n >= 8) return { score: n, earned }
     await m.wait(2)
-    hud(`${n + 1}`, 'load', [['Earned', `₹${earned}`]])
+    hud(`${n + 1}`, 'Load', [['Earned', `₹${earned}`]])
     // The next load waits at the nearest yard, so you never drive empty for long.
     const back = await find(m, () => corner(g, v.position.x, v.position.z, 200, 450, 6))
     await m.goTo(back.x, back.z, {
@@ -546,7 +546,7 @@ const rope: Run = async (m, keep) => {
   const kinds: VehicleKind[] = ['auto', 'alto', 'ambassador', 'tempo', 'hatch', 'bolero', 'taxi']
   let earned = 0
   for (let n = 1; ; n++) {
-    hud(`${n}`, 'job', [['Earned', `₹${earned}`]])
+    hud(`${n}`, 'Tow', [['Earned', `₹${earned}`]])
     const at = await find(m, () => corner(g, home.x, home.z, 180 + n * 70, 380 + n * 130, 5))
     const side = g.world.edgeWidth[at.edge] / 2 - 1.1
     const car = m.vehicle(

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { BARS } from '../game/bars'
 import { store, useGame } from '../game/store'
 import { spec } from '../game/weapons/data'
+import { PlayBars, PlayMeter } from './Activity'
 import { fitCanvas, useFrame } from './frame'
 import { HeroSwitch } from './HeroSwitch'
 import { Icon, WeaponArt } from './icons'
@@ -406,6 +407,7 @@ function BottomRight() {
     <div className="absolute right-[1.60rem] bottom-[1.30rem] flex flex-col items-end gap-2.5">
       <PlaceName />
       <VehicleName />
+      <PlayBars />
       <Timer />
       <Counter />
       <Vehicle />
@@ -442,6 +444,7 @@ function BottomCentre({ film }: { film?: boolean }) {
   const prompt = useGame(s => s.prompt)
   return (
     <div className="absolute inset-x-0 bottom-[1.3rem] mx-auto flex w-[42rem] max-w-[46vw] flex-col items-center gap-3 text-center">
+      {!film && <PlayMeter />}
       {prompt && !film && (
         <div key={prompt} className="inked animate-[rise_.15s] text-[1.45rem]">
           <Keyed text={prompt} />

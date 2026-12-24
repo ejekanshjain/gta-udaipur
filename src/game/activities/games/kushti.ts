@@ -131,7 +131,7 @@ const bouts: Activity['run'] = async (m, a, keep) => {
     const hud = (label: string, key = '') =>
       store.set({
         play: {
-          big: { value: `${won + 1}`, small: `of ${FOES.length}` },
+          big: { value: `${won + 1} / ${FOES.length}`, small: 'Bout' },
           rows: [['Against', name], ...(key ? [['Answer', key] as [string, string]] : [])],
           meter: { label }
         }

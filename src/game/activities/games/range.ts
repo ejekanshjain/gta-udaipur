@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { store } from '../../store'
+import { isGun } from '../../weapons/data'
 import type { Activity } from '../types'
 import { fence, solid } from './stage'
 
@@ -131,7 +132,7 @@ export const play: Activity['run'] = async (m, a) => {
   // Lend a pistol and plenty of rounds, then set the count back afterwards.
   const { ammo } = g.combat
   const lent = !ammo.pistol.owned
-  if (lent || g.combat.current === 'fists') {
+  if (lent || !isGun(g.combat.current)) {
     if (lent) g.combat.give('pistol', 200)
     g.combat.select('pistol')
   }
@@ -155,7 +156,7 @@ export const play: Activity['run'] = async (m, a) => {
   const hud = () =>
     store.set({
       play: {
-        big: { value: `${score}`, small: 'points' },
+        big: { value: `${score}`, small: 'Points' },
         rows: [
           ['Chain', chain > 1 ? `x${Math.min(4, chain)}` : 'None'],
           ['Hit rate', shots ? `${Math.round((hits / shots) * 100)}%` : 'No shots']
@@ -241,8 +242,11 @@ export const play: Activity['run'] = async (m, a) => {
   })
   m.objective('Break the pots, and chain them for more')
   try {
-    m.timer(TIME + 4)
-    await m.until(() => m.left < 4)
+    let late = false
+    m.timer(TIME, () => {
+      late = true
+    })
+    await m.until(() => late)
   } finally {
     m.timer(null)
     m.objective('')

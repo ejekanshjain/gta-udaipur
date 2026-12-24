@@ -147,7 +147,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
   const hud = () =>
     store.set({
       play: {
-        big: { value: `${place}`, small: `of ${size}` },
+        big: { value: `${place} / ${size}`, small: 'Position' },
         clock: true,
         rows: [
           ...(r.laps

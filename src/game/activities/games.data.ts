@@ -78,9 +78,9 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     x: -32,
     z: -484,
     unit: 'points',
-    medals: [30, 20, 10],
+    medals: [22, 16, 10],
     reward: 1100,
-    bets: true,
+    bets: [10, 'Win the game', 2],
     keys: [
       ['Slide the striker', 'A D'],
       ['Aim', 'Mouse'],

@@ -3,7 +3,7 @@ import { type Blip, store } from '../store'
 import { Chute } from './chute'
 import { LIST } from './list'
 import { Paintings } from './paintings'
-import { MEDALS, Progress, show } from './progress'
+import { better, MEDALS, Progress, show } from './progress'
 import { Strangers } from './strangers'
 import { Stunts } from './stunts'
 import { Tricks } from './tricks'
@@ -173,6 +173,8 @@ export class Activities {
         best: best ? show(a.unit, best.score) : '',
         medal: best?.medal ?? null,
         bets: a.bets ? [0, ...BETS.filter(b => b <= g.money)] : [],
+        wins: a.bets?.[1] ?? '',
+        times: a.bets?.[2] ?? 0,
         keys: a.keys
       }
     })
@@ -251,7 +253,9 @@ export class Activities {
     const lines = [...(out?.lines ?? [])]
     if (out && cheated) lines.push(['Cheats used', 'No medal'])
     if (this.bet) {
-      const win = won?.medal === 'gold' ? this.bet * 3 : 0
+      const [goal, , times] = a.bets ?? [0, '', 0]
+      const held = won && out && (out.score === goal || better(a.unit, out.score, goal))
+      const win = held ? this.bet * times : 0
       lines.push(['Bet', win ? `Won ₹${win - this.bet}` : `Lost ₹${this.bet}`])
       pay += win
     }

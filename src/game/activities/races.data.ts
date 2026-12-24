@@ -294,7 +294,7 @@ export const RACE_LIST: Activity[] = RACES.map(r => ({
   unit: 'place',
   medals: [1, 2, 3],
   reward: r.reward,
-  bets: true,
+  bets: [1, 'Come first', 3],
   keys:
     r.open === 11
       ? [

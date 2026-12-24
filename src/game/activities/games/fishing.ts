@@ -144,17 +144,19 @@ export const play: Activity['run'] = async (m, a) => {
   const hud = (label: string, band?: readonly [number, number]) =>
     store.set({
       play: {
-        big: { value: total().toFixed(1), small: 'kg' },
+        big: { value: `${total().toFixed(1)} kg`, small: 'Bag' },
         rows: [['Last catch', bag.at(-1)?.[0] ?? 'Nothing yet']],
         ...(label ? { meter: { label, band } } : {})
       }
     })
   const press = () => g.input.hit('jump') || g.input.hit('fire')
   const held = () => g.input.held('jump') || g.input.held('fire')
-  m.timer(LIMIT)
   // The clock ends the session, but never in the middle of a fight.
-  const over = () => m.left < 1.5
-  m.failIf(() => false, '')
+  let late = false
+  m.timer(LIMIT, () => {
+    late = true
+  })
+  const over = () => late
   try {
     for (;;) {
       line.visible = float.visible = false

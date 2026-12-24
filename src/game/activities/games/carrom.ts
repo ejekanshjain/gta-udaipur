@@ -2,7 +2,20 @@ import * as THREE from 'three'
 import { store } from '../../store'
 import type { Activity } from '../types'
 import { live } from '../types'
-import { BASE, CORNER, type Disc, disc, opening, POCKET, plan, REACH, step, still } from './disc'
+import {
+  BASE,
+  CORNER,
+  type Disc,
+  disc,
+  opening,
+  POCKET,
+  plan,
+  REACH,
+  reachOf,
+  STRIKER,
+  step,
+  still
+} from './disc'
 import { canLeave, fence, film, solid } from './stage'
 
 /** Metres across the playing surface. */
@@ -158,7 +171,12 @@ export const play: Activity['run'] = async (m, a) => {
     new THREE.PlaneGeometry(0.006, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5),
     new THREE.MeshBasicMaterial({ color: '#fff3dc', transparent: true, opacity: 0.75 })
   )
-  root.add(aim)
+  // A ring where the striker first touches something, so you can judge the cut.
+  const ghost = new THREE.Mesh(
+    new THREE.RingGeometry(STRIKER * SIZE * 0.84, STRIKER * SIZE, 28).rotateX(-Math.PI / 2),
+    aim.material
+  )
+  root.add(ghost, aim)
 
   p.place(a.x - sx * 0.1, a.z - sz * 0.1, h)
   p.frozen = true
@@ -187,7 +205,7 @@ export const play: Activity['run'] = async (m, a) => {
   const hud = (label: string) =>
     store.set({
       play: {
-        big: { value: turn === 1 ? 'You' : 'Him', small: 'to play' },
+        big: { value: turn === 1 ? 'You' : 'Him', small: 'To play' },
         rows: [
           ['Your white', `${left(1)}`],
           ['His black', `${left(2)}`],
@@ -238,7 +256,7 @@ export const play: Activity['run'] = async (m, a) => {
     hud(turn === 1 ? 'Power' : '')
     live.meter = 0
     if (turn === 1) {
-      aim.visible = true
+      aim.visible = ghost.visible = true
       let charge = 0
       await m.until(() => {
         const { input } = g
@@ -259,12 +277,18 @@ export const play: Activity['run'] = async (m, a) => {
         live.meter = charge ? (power - 0.35) / 2.35 : 0
         aim.position.set(striker.x * SIZE, 0.008, striker.z * SIZE)
         aim.rotation.y = angle
-        aim.scale.z = 0.16 + live.meter * 0.3
+        const far = reachOf(coins, striker.x, striker.z, angle) * SIZE
+        aim.scale.z = far
+        ghost.position.set(
+          aim.position.x + Math.sin(angle) * far,
+          0.012,
+          aim.position.z + Math.cos(angle) * far
+        )
         ;(aim.material as THREE.MeshBasicMaterial).color.set(free() ? '#fff3dc' : '#ff4a30')
         draw()
         return charge > 0.05 && !held
       })
-      aim.visible = false
+      aim.visible = ghost.visible = false
     } else {
       const s = plan(coins, 2, line, Math.random)
       const until = m.clock + 1.1 + Math.random() * 0.8
@@ -275,7 +299,7 @@ export const play: Activity['run'] = async (m, a) => {
       })
       striker.x = s.x
       // He is good, not perfect.
-      angle = s.angle + (Math.random() - 0.5) * 0.055
+      angle = s.angle + (Math.random() - 0.5) * 0.135
       power = s.power * (0.95 + Math.random() * 0.12)
       foe.person.play('take', { rate: 1.6 })
       await m.wait(0.35)

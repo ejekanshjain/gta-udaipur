@@ -240,7 +240,7 @@ export const play: Activity['run'] = async (m, a) => {
   const hud = () =>
     store.set({
       play: {
-        big: { value: `${cuts}`, small: cuts === 1 ? 'kite cut' : 'kites cut' },
+        big: { value: `${cuts}`, small: 'Kites cut' },
         rows: [
           ['Kites left', `${lives}`],
           ['Against', rivals.map(r => r.name).join(', ') || 'Nobody yet']

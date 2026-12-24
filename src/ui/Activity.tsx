@@ -1,12 +1,19 @@
 /** Start and result cards for activities, and the overlay that shows while one runs. */
-import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState
+} from 'react'
 import { live, type Medal } from '../game/activities/types'
 import { store, useGame } from '../game/store'
 import { useFrame } from './frame'
 import { Icon } from './icons'
 import { Cap, Keyed } from './Keys'
 import { useMenu, usePad } from './nav'
-import { BigButton } from './Pause'
 import { money, PAD_KEYS } from './text'
 
 const Cards = lazy(() => import('./CardTable'))
@@ -60,9 +67,10 @@ function Sheet({ label, children }: { label: string; children: ReactNode }) {
       ref={root}
       role="dialog"
       aria-label={label}
-      className="absolute inset-0 grid animate-[appear_.2s] place-items-center bg-[rgba(11,16,52,.6)]"
+      className="scroll absolute top-[1.5rem] left-[1.7rem] max-h-[calc(100vh-3rem)] w-[25rem] max-w-[92vw] animate-[slidein_.2s] bg-[rgba(11,16,52,.92)]"
+      style={{ '--from': '-2rem' } as CSSProperties}
     >
-      <div className="board w-[62rem] max-w-[92vw] animate-[rise_.25s_both]">{children}</div>
+      {children}
     </div>
   )
 }
@@ -74,46 +82,36 @@ function StartCard() {
   if (!a) return null
   return (
     <Sheet label={a.title}>
-      <div className="px-[2.6rem] pt-[2rem] pb-[2.2rem]">
-        <div className="flex items-start gap-5">
-          <Icon name={a.kind} className="text-haldi mt-1 size-[4.2rem] shrink-0" />
-          <div className="min-w-0 flex-1">
-            <h2 className="font-sign text-[3.4rem] leading-none text-balance">{a.title}</h2>
-            <p className="lean font-sign text-rani mt-2 text-[1.9rem] leading-none">{a.hindi}</p>
-          </div>
-          {a.medal && <MedalArt medal={a.medal} className="size-[5rem] shrink-0" />}
+      <div className="px-5 pt-4 pb-5">
+        <div className="flex items-center gap-3">
+          <Icon name={a.kind} className="text-haldi size-[2rem] shrink-0" />
+          <h2 className="font-sign min-w-0 flex-1 text-[1.7rem] leading-none text-balance">
+            {a.title}
+          </h2>
+          {a.medal && <MedalArt medal={a.medal} className="size-[2rem] shrink-0" />}
         </div>
-        <p className="short:mt-3 mt-5 max-w-[48rem] text-[1.45rem] leading-snug font-medium">
-          {a.brief}
-        </p>
-        <div className="short:mt-3 mt-6 flex gap-[3rem]">
-          {a.medals.length > 0 && (
-            <dl className="flex gap-7">
-              {a.medals.map(([m, value]) => (
-                <div key={m} className="flex items-center gap-2.5">
-                  <MedalArt medal={m} className="size-[2.9rem]" />
-                  <div>
-                    <dt className="text-dhool text-[1.05rem] leading-tight">{METAL[m].name}</dt>
-                    <dd className="figures tight text-[1.6rem] leading-tight font-extrabold">
-                      {value}
-                    </dd>
-                  </div>
-                </div>
-              ))}
-            </dl>
-          )}
-          {a.best && (
-            <div className="border-nila border-l-2 pl-[2.4rem]">
-              <div className="text-dhool text-[1.05rem] leading-tight">Your best</div>
-              <div className="figures tight text-haldi text-[1.6rem] leading-tight font-extrabold">
-                {a.best}
+        <p className="mt-2.5 text-[1.12rem] leading-snug font-medium">{a.brief}</p>
+        {a.medals.length > 0 && (
+          <dl className="mt-3 flex gap-5">
+            {a.medals.map(([m, value]) => (
+              <div key={m} className="flex items-center gap-1.5">
+                <dt>
+                  <MedalArt medal={m} className="size-[1.5rem]" />
+                </dt>
+                <dd className="figures tight text-[1.2rem] font-extrabold">{value}</dd>
               </div>
-            </div>
-          )}
-        </div>
+            ))}
+          </dl>
+        )}
+        {a.best && (
+          <p className="text-dhool mt-2 text-[1.05rem]">
+            Your best{' '}
+            <span className="figures tight text-haldi text-[1.2rem] font-extrabold">{a.best}</span>
+          </p>
+        )}
         {a.bets.length > 1 && (
-          <div className="short:mt-3 mt-6 flex items-center gap-3">
-            <span className="text-dhool mr-1 text-[1.25rem]">Bet on yourself</span>
+          <div className="mt-3 flex items-center gap-2 text-[1.1rem]">
+            <span className="text-dhool">Bet</span>
             {a.bets.map(b => (
               <button
                 key={b}
@@ -124,74 +122,106 @@ function StartCard() {
                   setBet(b)
                   store.send({ do: 'sound', id: 'move' })
                 }}
-                className={`focusable px-4 py-1 text-[1.3rem] font-extrabold ${b === bet ? 'bg-chuna text-raat' : 'bg-raat text-chuna'}`}
+                className={`focusable px-2.5 py-0.5 font-extrabold ${b === bet ? 'bg-chuna text-raat' : 'bg-nila text-chuna'}`}
               >
-                {b ? money(b) : 'No Bet'}
+                {b ? money(b) : 'None'}
               </button>
             ))}
-            {bet > 0 && <span className="text-[1.2rem]">Win {money(bet * 3)}</span>}
           </div>
         )}
-        <div className="border-nila short:mt-3 mt-6 flex flex-wrap gap-x-7 gap-y-2 border-t-2 pt-4 text-[1.2rem]">
+        {bet > 0 && (
+          <p className="mt-1.5 text-[1.05rem]">
+            {a.wins} to win {money(bet * (a.times - 1))}
+          </p>
+        )}
+        <div className="border-nila mt-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t-2 pt-3 text-[1.05rem]">
           {a.keys.map(([action, key]) => (
             <span key={action} className="whitespace-nowrap">
-              <Caps keys={key} /> <span className="text-dhool ml-1">{action}</span>
+              <Caps keys={key} /> <span className="text-dhool ml-0.5">{action}</span>
             </span>
           ))}
         </div>
-        <div className="short:mt-3 mt-6 flex gap-4">
-          <BigButton start onClick={() => store.send({ do: 'activity', act: 'start', bet })}>
+        <div className="mt-4 flex gap-3">
+          <SmallButton start onClick={() => store.send({ do: 'activity', act: 'start', bet })}>
             Start
-          </BigButton>
-          <BigButton onClick={() => store.send({ do: 'activity', act: 'close' })}>
+          </SmallButton>
+          <SmallButton onClick={() => store.send({ do: 'activity', act: 'close' })}>
             Not Now
-          </BigButton>
+          </SmallButton>
         </div>
       </div>
     </Sheet>
   )
 }
 
+function SmallButton({
+  start,
+  onClick,
+  children
+}: {
+  start?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      data-start={start || undefined}
+      onClick={onClick}
+      className="focusable bg-haldi text-raat px-4 py-1.5 text-[1.2rem] font-extrabold"
+    >
+      {children}
+    </button>
+  )
+}
+
 function ResultCard() {
   const r = useGame(s => s.result)
   if (!r) return null
+  const rows = [
+    ...(r.score ? [['Result', r.score]] : []),
+    ...(r.best && r.best !== r.score ? [['Your best', r.best]] : []),
+    ...r.lines,
+    ['Earned', money(r.pay)]
+  ]
   return (
     <Sheet label={`${r.title} result`}>
-      <div className="leheriya m-[0.46rem] h-[1rem]" />
-      <div className="flex flex-col items-center px-[2.6rem] pt-[1.4rem] pb-[2.2rem] text-center">
-        <h2 className="font-sign text-[2.4rem] leading-none">{r.title}</h2>
-        <MedalArt
-          medal={r.medal}
-          className="short:size-[7rem] mt-4 size-[11rem] animate-[stamp_.4s_.25s_both]"
-        />
-        <p className="font-sign text-haldi mt-3 text-[2.8rem] leading-none">
-          {r.medal ? METAL[r.medal].name : r.failed && !r.score ? 'Called Off' : 'No Medal'}
-        </p>
-        {r.failed && <p className="mt-3 max-w-[38rem] text-[1.4rem]">{r.failed}</p>}
-        <dl className="bg-raat short:mt-3 mt-5 flex flex-wrap justify-center gap-x-[2.8rem] gap-y-2 px-[2rem] py-3">
-          {[
-            ...(r.score ? [['Result', r.score]] : []),
-            ...(r.best ? [[r.record ? 'New best' : 'Your best', r.best]] : []),
-            ...r.lines,
-            ['Earned', money(r.pay)]
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-dhool text-[1.05rem]">{label}</dt>
-              <dd
-                className={`figures tight text-[1.7rem] leading-tight font-extrabold ${label === 'New best' ? 'text-[#4be3b4]' : ''}`}
-              >
-                {value}
-              </dd>
+      <div className="px-5 pt-4 pb-5">
+        <div className="flex items-center gap-3">
+          <MedalArt
+            medal={r.medal}
+            className="size-[3.4rem] shrink-0 animate-[stamp_.4s_.15s_both]"
+          />
+          <div className="min-w-0">
+            <h2 className="text-[1.15rem] leading-tight">{r.title}</h2>
+            <p className="font-sign text-haldi text-[1.7rem] leading-none">
+              {r.medal ? METAL[r.medal].name : r.failed && !r.score ? 'Called Off' : 'No Medal'}
+              {r.record && ', New Best'}
+            </p>
+          </div>
+        </div>
+        {r.failed && <p className="mt-2.5 text-[1.12rem] leading-snug">{r.failed}</p>}
+        <dl className="border-nila mt-3 border-t-2 pt-2 text-[1.12rem]">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-4 py-0.5">
+              <dt className="text-dhool">{label}</dt>
+              <dd className="figures tight text-right text-[1.2rem] font-extrabold">{value}</dd>
             </div>
           ))}
         </dl>
-        <div className="short:mt-3 mt-6 flex gap-4">
-          <BigButton start={!!r.medal} onClick={() => store.send({ do: 'activity', act: 'close' })}>
+        <div className="mt-3.5 flex gap-3">
+          <SmallButton
+            start={!!r.medal}
+            onClick={() => store.send({ do: 'activity', act: 'close' })}
+          >
             Continue
-          </BigButton>
-          <BigButton start={!r.medal} onClick={() => store.send({ do: 'activity', act: 'again' })}>
+          </SmallButton>
+          <SmallButton
+            start={!r.medal}
+            onClick={() => store.send({ do: 'activity', act: 'again' })}
+          >
             Try Again
-          </BigButton>
+          </SmallButton>
         </div>
       </div>
     </Sheet>
@@ -218,7 +248,7 @@ function Caps({ keys }: { keys: string }) {
 
 const TONE = { info: '#fff3dc', good: '#ffb91f', bad: '#ff6a55' }
 
-/** Large painted words, such as a countdown or a trick. */
+/** Short painted words near the top, such as a countdown or a trick. */
 export function Banner() {
   const b = useGame(s => s.banner)
   const [shown, setShown] = useState(0)
@@ -235,15 +265,15 @@ export function Banner() {
     <div
       key={b.id}
       role="status"
-      className="pointer-events-none absolute inset-x-0 top-[23%] flex flex-col items-center"
+      className="pointer-events-none absolute inset-x-0 top-[4.5rem] flex animate-[rise_.15s] flex-col items-center"
     >
       <div
-        className={`inked font-sign -rotate-2 animate-[stamp_.24s_both] leading-none ${b.text.length < 3 ? 'text-[9rem]' : 'text-[4.4rem]'}`}
+        className={`inked font-sign leading-none ${b.text.length < 3 ? 'text-[3.6rem]' : 'text-[2.1rem]'}`}
         style={{ color: TONE[b.tone] }}
       >
         {b.text}
       </div>
-      {b.small && <div className="inked figures mt-2 text-[1.7rem] font-extrabold">{b.small}</div>}
+      {b.small && <div className="inked figures mt-1.5 text-[1.25rem] font-bold">{b.small}</div>}
     </div>
   )
 }
@@ -258,7 +288,7 @@ function Clock() {
     last.current = text
     el.current.textContent = text
   })
-  return <span ref={el} className="figures tight text-[2.4rem] leading-none font-extrabold" />
+  return <span ref={el} className="figures tight text-[1.6rem] leading-none font-extrabold" />
 }
 
 /** A bar whose needle follows `live.meter`. `live.mark` moves a second one, such as a rival or a target. */
@@ -270,9 +300,9 @@ function Meter({ label, band }: { label: string; band?: readonly [number, number
     if (mark.current) mark.current.style.left = `${Math.max(0, Math.min(1, live.mark)) * 100}%`
   })
   return (
-    <div className="w-[26rem] max-w-[60vw]">
-      <div className="inked mb-1 text-center text-[1.25rem]">{label}</div>
-      <div className="bg-raat relative h-[1.5rem] p-[0.2rem]" role="img" aria-label={label}>
+    <div className="w-[17rem] max-w-[60vw]">
+      <div className="inked mb-1 text-center text-[1.1rem]">{label}</div>
+      <div className="bg-raat relative h-[0.95rem] p-[0.15rem]" role="img" aria-label={label}>
         <div className="bg-nila relative h-full">
           {band && (
             <div
@@ -283,7 +313,7 @@ function Meter({ label, band }: { label: string; band?: readonly [number, number
           <div ref={mark} className="bg-rani absolute inset-y-0 w-[0.3rem] -translate-x-1/2" />
           <div
             ref={needle}
-            className="bg-chuna absolute -inset-y-[0.5rem] w-[0.5rem] -translate-x-1/2 shadow-[0_0_0_0.16rem_var(--color-raat)]"
+            className="bg-chuna absolute -inset-y-[0.3rem] w-[0.35rem] -translate-x-1/2 shadow-[0_0_0_0.12rem_var(--color-raat)]"
           />
         </div>
       </div>
@@ -291,52 +321,67 @@ function Meter({ label, band }: { label: string; band?: readonly [number, number
   )
 }
 
-/** Place, clock, and tallies of the running activity, plus its control hints. */
-export function PlayOverlay() {
-  const play = useGame(s => s.play)
-  const hidden = useGame(s => s.cinema)
-  if (!play || hidden) return null
-  if (play.cards)
-    return (
-      <Suspense>
-        <Cards table={play.cards} />
-      </Suspense>
-    )
+/** One line in the stack at the bottom right: a small label and its value. */
+function Bar({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="pointer-events-none absolute inset-0">
-      <div className="absolute top-[1.4rem] left-1/2 flex -translate-x-1/2 items-stretch gap-[0.35rem]">
-        {play.big && (
-          <div className="bg-haldi text-raat flex items-baseline gap-2 px-4 py-1.5">
-            <span className="font-sign text-[2.6rem] leading-none">{play.big.value}</span>
-            <span className="text-[1.2rem] font-extrabold">{play.big.small}</span>
-          </div>
-        )}
-        {play.clock && (
-          <div className="bg-raat grid place-items-center px-4">
-            <Clock />
-          </div>
-        )}
-        {play.rows?.map(([label, value]) => (
-          <div key={label} className="bg-raat px-4 py-1.5 text-center">
-            <div className="text-dhool text-[1rem] leading-tight">{label}</div>
-            <div className="figures tight text-[1.45rem] leading-tight font-extrabold">
-              <Keyed text={value} />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="absolute inset-x-0 bottom-[2rem] flex flex-col items-center gap-3">
-        {play.meter && <Meter label={play.meter.label} band={play.meter.band} />}
-        {play.keys && (
-          <div className="inked flex flex-wrap justify-center gap-x-6 text-[1.2rem]">
-            {play.keys.map(([action, key]) => (
-              <span key={action} className="whitespace-nowrap">
-                <Caps keys={key} /> {action}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+    <div className="flex h-[2rem] min-w-[13rem] items-center justify-between gap-4 bg-[rgba(11,16,52,.75)] px-3">
+      <span className="text-dhool text-[1.05rem]">{label}</span>
+      <span className="figures tight text-[1.35rem] leading-none font-extrabold">{children}</span>
     </div>
   )
+}
+
+/** Place, clock, and tallies of the running activity. */
+export function PlayBars() {
+  const play = useGame(s => (s.play?.cards ? null : s.play))
+  if (!play || !(play.big || play.clock || play.rows?.length)) return null
+  return (
+    <div className="flex flex-col gap-[0.2rem]">
+      {play.rows?.map(([label, value]) => (
+        <Bar key={label} label={label}>
+          <Keyed text={value} />
+        </Bar>
+      ))}
+      {play.big && (
+        <Bar label={play.big.small}>
+          <span className="text-haldi text-[1.7rem]">{play.big.value}</span>
+        </Bar>
+      )}
+      {play.clock && (
+        <Bar label="Time">
+          <Clock />
+        </Bar>
+      )}
+    </div>
+  )
+}
+
+/** The bar you time or watch, and the keys that matter now. */
+export function PlayMeter() {
+  const play = useGame(s => s.play)
+  if (!play?.meter && !play?.keys) return null
+  return (
+    <>
+      {play.keys && (
+        <div className="inked flex flex-wrap justify-center gap-x-5 text-[1.1rem]">
+          {play.keys.map(([action, key]) => (
+            <span key={action} className="whitespace-nowrap">
+              <Caps keys={key} /> {action}
+            </span>
+          ))}
+        </div>
+      )}
+      {play.meter && <Meter label={play.meter.label} band={play.meter.band} />}
+    </>
+  )
+}
+
+/** The card table of teen patti. */
+export function PlayTable() {
+  const cards = useGame(s => s.play?.cards)
+  return cards ? (
+    <Suspense>
+      <Cards table={cards} />
+    </Suspense>
+  ) : null
 }

@@ -91,7 +91,11 @@ export const play: Activity['run'] = async (m, a) => {
   for (let i = 0; i < 80; i++) {
     const t = i * 2.4
     const r = 0.03 + Math.sqrt(i) * 0.024
-    M.makeTranslation(mid.x + Math.cos(t) * r, y + 0.045 + (i % 3) * 0.009, mid.z + Math.sin(t) * r)
+    M.makeTranslation(
+      mid.x + Math.cos(t) * r,
+      y + TABLE + 0.02 + (i % 3) * 0.009,
+      mid.z + Math.sin(t) * r
+    )
     chips.setMatrixAt(i, M)
     chips.setColorAt(i, TONES[i % 4])
   }

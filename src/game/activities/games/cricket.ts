@@ -130,7 +130,7 @@ export const play: Activity['run'] = async (m, a) => {
   const hud = () =>
     store.set({
       play: {
-        big: { value: `${runs}/${wickets}`, small: 'runs' },
+        big: { value: `${runs}/${wickets}`, small: 'Runs' },
         rows: [
           ['Balls left', `${BALLS - count}`],
           ['This over', over.slice(-6).join('  ') || 'First ball']

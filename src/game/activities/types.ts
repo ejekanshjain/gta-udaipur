@@ -38,8 +38,8 @@ export interface Activity {
   medals: readonly [number, number, number]
   /** What gold pays the first time. Silver pays 60 percent and bronze 35 percent. */
   reward: number
-  /** Whether you may bet money on yourself. */
-  bets?: boolean
+  /** Set when you may bet on yourself: the score that wins, that in words, and how many times the money comes back. */
+  bets?: readonly [score: number, text: string, times: number]
   /** Runs by itself when you pass through, with no marker or start card. */
   auto?: boolean
   /** Rides that only take you somewhere pay nothing and keep no score. */
@@ -72,6 +72,9 @@ export interface StartCard {
   best: string
   medal: Medal | null
   bets: number[]
+  /** What wins the bet, such as "Come first". */
+  wins: string
+  times: number
   keys: readonly (readonly [action: string, key: string])[]
 }
 
@@ -110,7 +113,7 @@ export interface Tally {
 
 /** What the overlay shows while an activity runs. Change it rarely. Fast values go through `live`. */
 export interface PlayHud {
-  /** A large figure, such as your place in a race. */
+  /** The figure that matters most, such as your place in a race, and its label. */
   big?: { value: string; small: string }
   /** Whether the running clock shows. */
   clock?: boolean
