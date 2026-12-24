@@ -20,7 +20,7 @@ const V = new THREE.Vector3()
 const M = new THREE.Matrix4()
 const S = new THREE.Vector3()
 
-type State = 'foot' | 'boarding' | 'driving' | 'swim' | 'down' | 'dead' | 'climb'
+type State = 'foot' | 'boarding' | 'driving' | 'riding' | 'swim' | 'down' | 'dead' | 'climb'
 
 /** The hero you control: walking, climbing, swimming, driving, fighting, and getting hurt. */
 export class Player {
@@ -50,7 +50,7 @@ export class Player {
   private readonly mover: RAPIER.KinematicCharacterController
   private boarding: Boarding | null = null
   private down = 0
-  private hurtAt = -99
+  hurtAt = -99
   private stepAt = 0
   private wantX = 0
   private wantZ = 0
@@ -160,6 +160,7 @@ export class Player {
       t.speed = v.speed
       return t
     }
+    if (this.state === 'riding') return this.g.riding.focus(t)
     // Follow the drawn position. The physics one moves in 60 Hz steps, which makes the hero judder.
     const p =
       this.state === 'down' || this.state === 'dead'
@@ -182,6 +183,10 @@ export class Player {
     if (this.state === 'driving') {
       this.drive(dt)
       if (input.hit('enter') && !this.frozen) this.exit()
+      return
+    }
+    if (this.state === 'riding') {
+      this.g.riding.control(dt)
       return
     }
     if (this.state === 'boarding' || this.state === 'down' || this.state === 'climb') return
@@ -304,6 +309,10 @@ export class Player {
       this.pull(h)
       return
     }
+    if (this.state === 'riding') {
+      this.g.riding.step(h)
+      return
+    }
     if (
       this.state === 'boarding' ||
       this.state === 'driving' ||
@@ -387,6 +396,7 @@ export class Player {
   update(dt: number, alpha: number) {
     const p = this.person
     if (this.state === 'boarding') this.board(dt)
+    else if (this.state === 'riding') this.g.riding.update(dt, alpha)
     else if (this.state === 'driving' && this.vehicle) this.ride()
     else if (this.state === 'down') {
       this.down += dt
@@ -455,10 +465,22 @@ export class Player {
   /** Walks to the nearest door within reach and gets in. */
   private tryBoard() {
     const near = this.g.vehicleNear(this.pos, 4.2)
+    const beast = this.g.riding.near(this.pos, near ? Math.min(2.4, near.d) : 2.4)
+    if (beast) {
+      this.state = 'riding'
+      this.settle()
+      this.g.riding.board(beast.a)
+      return
+    }
     if (!near) return
     this.g.traffic.release(near.v, true)
     this.boarding = new Boarding(this.g, this, near.v)
     this.state = 'boarding'
+    this.settle()
+  }
+
+  /** Stands still and hands the body over to a vehicle or an animal. */
+  private settle() {
     this.aiming = false
     this.speed = 0
     this.vel.set(0, 0, 0)
@@ -602,6 +624,7 @@ export class Player {
   }
 
   private leave() {
+    this.g.riding?.let()
     const v = this.vehicle
     if (v) {
       v.input.throttle = v.input.steer = 0
@@ -626,7 +649,7 @@ export class Player {
   /** Throws the hero to the ground. */
   knock(force: THREE.Vector3, velocity?: THREE.Vector3) {
     if (this.state === 'down' || this.state === 'dead') return
-    if (this.vehicle) this.leave()
+    if (this.vehicle || this.state === 'riding') this.leave()
     this.state = 'down'
     this.down = 0
     // The ragdoll takes the blows from here, not the standing body.
@@ -663,7 +686,7 @@ export class Player {
 
   private die() {
     this.health = 0
-    if (this.vehicle) this.leave()
+    if (this.vehicle || this.state === 'riding') this.leave()
     if (this.state !== 'down')
       this.person.ragdoll(
         this.g.physics.world,

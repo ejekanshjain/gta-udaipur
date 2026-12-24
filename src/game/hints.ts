@@ -35,6 +35,16 @@ const HINTS: Hint[] = [
     when: g => drives(g) && !air(g)
   },
   {
+    id: 'ride',
+    text: 'Use {W A S D} to ride and hold {Shift} to gallop. Horses and camels jump with {Space}',
+    when: g => g.riding.riding
+  },
+  {
+    id: 'whistle',
+    text: 'Press {H} to call the last animal you rode',
+    when: g => g.player.state === 'foot' && !!g.riding.friend
+  },
+  {
     id: 'walk',
     text: 'Use {W A S D} to walk and {Mouse} to look around',
     when: g => g.player.state === 'foot'

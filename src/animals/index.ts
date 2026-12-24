@@ -1,11 +1,11 @@
 import * as THREE from 'three'
-import { Animal, type Env, type Sound } from './animal'
+import { Animal, type Env, type Rein, type Sound } from './animal'
 import { Birds, Flock } from './flock'
 import { type AnimalKind, KINDS } from './kinds'
 import { Rig } from './pose'
 import { boneTexture, fetchPack, Herd, loadSkin, type Pack, ROWS } from './render'
 
-export type { AnimalKind, Env, Sound }
+export type { AnimalKind, Env, Rein, Sound }
 export { Animal, Flock }
 
 /** Distances in metres at which animals switch to coarser meshes, and at which they vanish. */
@@ -123,9 +123,11 @@ export class Animals {
       this.ball.center.copy(a.position)
       this.ball.center.y += a.height / 2
       this.ball.radius = size
-      if (d > SHADOW && !this.frustum.intersectsSphere(this.ball)) continue
+      // Riders and carts hang on the bones, so those stay fresh out of sight.
+      if (!a.rein && d > SHADOW && !this.frustum.intersectsSphere(this.ball)) continue
       a.animate(step, g.x, g.y, g.z)
       // Small animals switch sooner, since they cover less of the screen.
+      if (d > SHADOW && a.rein && !this.frustum.intersectsSphere(this.ball)) continue
       const far = d / Math.max(0.45, Math.min(1.6, size / 1.6))
       this.herds.get(a.kind)?.add(far < LEVELS[0] ? 0 : far < LEVELS[1] ? 1 : 2, a.row)
       drawn = Math.max(drawn, a.row + 1)

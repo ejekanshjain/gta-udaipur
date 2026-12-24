@@ -5,6 +5,7 @@ import { carry, type Grip, gripOf, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
 import { Footwork } from './footwork'
 import type { Look, LookId } from './look'
+import type { Mounted } from './mounted'
 import { type Blow, Ragdoll } from './ragdoll'
 import { qaxis, qbetween, qmul, qrot, type Rest, Rig } from './rig'
 import { mix, Rise } from './rise'
@@ -236,6 +237,8 @@ export class Person {
   /** Flinch angles forward and sideways, then their speeds. */
   private readonly flinch = [0, 0, 0, 0]
 
+  /** Set while on an animal's back. It poses the whole body. */
+  private mount: Mounted | null = null
   private doll: Ragdoll | null = null
   private readonly rise = new Rise()
   private readonly reeling = new Stagger()
@@ -480,6 +483,15 @@ export class Person {
     if (kind) this.seatFrom = kind
   }
 
+  /** Hands the body to a rider's pose, or takes it back with null. Call it before the root moves to or from the seat. */
+  ride(m: Mounted | null) {
+    const now = m ?? this.mount
+    if (!now) return
+    now.hold(this.rig, this.root, this.scale)
+    if (!m) now.leave()
+    this.mount = now
+  }
+
   /**
    * An object that follows a bone. Head, spine, and hips keep the person's axes.
    * Hands sit in the palm with +z along the fingers and +y towards the thumb.
@@ -523,6 +535,7 @@ export class Person {
     this.host.ragdolls.push(this.doll)
     if (this.host.ragdolls.length > 6) this.host.ragdolls.shift()?.freeze()
     this.tracks.length = 0
+    this.mount = null
     this.rise.length = this.reeling.length = 0
     this.guarding = 0
     this.pain = 1
@@ -657,6 +670,9 @@ export class Person {
     if (reeling) this.reel(e)
     rig.fk()
     if (this.seatMix > 0 && this.hands) this.steer(ease(this.seatMix))
+    const riding = this.mount?.apply(rig, dt, this.root, this.scale)
+    if (riding) for (const s of SIDES) this.curl(s, 0.95)
+    else if (this.mount?.gone) this.mount = null
     const near = this.distance < 25
     this.recoil(dt)
     this.lookTowards(dt)
@@ -664,7 +680,7 @@ export class Person {
       this.handle()
       if (this.distance < 14) this.face(dt, speaks)
       if (reeling || (this.guarding > 0.3 && this.onFeet)) this.step(dt, e)
-      else {
+      else if (!riding) {
         if (this.footwork.active) this.release(e)
         if (this.host.ground && this.distance < 14 && !this.seat && !up) this.stand(dt)
         this.footwork.follow(rig, e, this.scale)

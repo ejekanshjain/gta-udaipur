@@ -14,6 +14,31 @@ export type Sound = 'moo' | 'bark' | 'pigeons' | 'peacock'
 export type Mode = 'idle' | 'wander' | 'lie' | 'flee' | 'follow' | 'still'
 type Act = 'stand' | 'graze' | 'lie' | 'sit' | 'sleep' | 'scratch' | 'stroll' | 'bark'
 
+/**
+ * The reins of an animal that a rider or a cart steers. Whoever holds them moves the animal and keeps these up to date,
+ * and the animal steps its feet, bends its body, and shows its temper.
+ */
+export interface Rein {
+  x: number
+  z: number
+  heading: number
+  speed: number
+  /** Turning speed in radians a second. */
+  turning: number
+  /** Height of the ground under the shoulders and hips, or of the body while it jumps, falls, or swims. */
+  front: number
+  rear: number
+  /** Null on the ground. From 0 to 1 through a leap. */
+  air: number | null
+  swim: boolean
+  /** Goes down on its knees for the rider. */
+  kneel: boolean
+  /** How hard it bucks, from 0 to 1. */
+  buck: number
+  /** Height of the floor under a foot. */
+  floor: (x: number, z: number) => number
+}
+
 interface Step {
   /** World position of the planted toe. */
   x: number
@@ -40,6 +65,11 @@ const wrap = (a: number) => euclideanModulo(a + Math.PI, Math.PI * 2) - Math.PI
 const step = (v: number, to: number, by: number) =>
   v < to ? Math.min(to, v + by) : Math.max(to, v - by)
 
+const BASIS = new THREE.Matrix4()
+const SIDE = new THREE.Vector3()
+const UP = new THREE.Vector3()
+const AHEAD = new THREE.Vector3()
+
 export class Animal {
   readonly position = new THREE.Vector3()
   heading = 0
@@ -53,6 +83,12 @@ export class Animal {
   row = 0
   /** Forward speed in metres a second. */
   speed = 0
+  /** Set while someone rides, leads, or drives this animal. */
+  rein: Rein | null = null
+  /** What the last drawn frame was measured from. */
+  private readonly drawn = new THREE.Vector3()
+  /** Where it is in a buck, in radians. */
+  private bucking = 0
 
   private readonly spec: Kind
   private readonly pose: Pose = makePose()
@@ -160,6 +196,7 @@ export class Animal {
 
   private heightAt(x: number, z: number) {
     if (this.perch !== null) return this.perch
+    if (this.rein) return this.rein.floor(x, z)
     const g = this.env.ground(x, z)
     return this.kind === 'duck' ? Math.max(g, this.env.water(x, z) - 0.1) : g
   }
@@ -170,6 +207,7 @@ export class Animal {
   }
 
   private get afloat() {
+    if (this.rein) return this.rein.swim
     return (
       this.kind === 'duck' &&
       this.env.water(this.position.x, this.position.z) - 0.1 >
@@ -258,6 +296,7 @@ export class Animal {
   }
 
   shove(vx: number, vz: number) {
+    if (this.rein) return
     const v = Math.hypot(vx, vz)
     if (v < 0.3) return
     const heavy = this.spec.mass
@@ -513,10 +552,58 @@ export class Animal {
     })
   }
 
+  /** Hands over the reins, or lets the animal go its own way again with null. */
+  steerBy(r: Rein | null) {
+    this.rein = r
+    this.scared = 0
+    this.airTime = 0
+    this.pushX = this.pushZ = 0
+    this.act = 'stand'
+    this.actLeft = 3 + this.random() * 4
+    this.home.copy(this.position)
+  }
+
+  /** From 0 on its feet to 1 lying down. */
+  get kneeling() {
+    return this.down
+  }
+
+  /** Follows the reins. */
+  private follow(r: Rein, dt: number) {
+    this.act = r.kneel && this.spec.lie ? 'lie' : 'stand'
+    this.want = r.speed
+    this.speed = r.speed
+    this.turning = near(this.turning, r.turning, 8, dt)
+    this.heading = r.heading
+    // A handler's tap brings it down faster than a rest at noon.
+    this.down = step(this.down, this.act === 'lie' ? 1 : 0, (dt / this.spec.settle) * 1.7)
+    this.seat = step(this.seat, 0, dt * 2)
+    this.side = step(this.side, 0, dt * 2)
+    this.position.x = r.x
+    this.position.z = r.z
+    if (this.flying && r.air === null) this.landing = 1
+    if (r.air === null && this.loose > 0.5 && !r.swim && this.flying) this.plant()
+    this.flying = r.air !== null
+    if (!this.started) {
+      this.started = true
+      this.smoothF = r.front
+      this.smoothR = r.rear
+    }
+    const rate = this.flying || r.swim ? 45 : 13
+    this.smoothF = near(this.smoothF, r.front, rate, dt)
+    this.smoothR = near(this.smoothR, r.rear, rate, dt)
+    this.position.y = (this.smoothF + this.smoothR) / 2
+  }
+  private flying = false
+
   /** Moves the animal. Runs every frame, even out of sight. */
   move(dt: number, threats: Float32Array, count: number) {
     this.clock += dt
     this.struck += dt
+    if (this.rein) {
+      this.follow(this.rein, dt)
+      return
+    }
     this.watch(threats, count)
     const wish = this.steer(dt)
     const { spec } = this
@@ -641,7 +728,13 @@ export class Animal {
     const vz = c * v + this.pushZ
     const shoved = Math.abs(this.pushX) + Math.abs(this.pushZ) > 0.15
     const settled = this.down > 0.02 || this.seat > 0.02 || this.side > 0.02
-    const airborne = this.airTime > 0
+    const airborne = this.airTime > 0 || this.flying
+    const leapt = this.rein?.air ?? (this.airTime > 0 ? this.air / this.airTime : 0)
+    const buck = this.rein?.buck ?? 0
+    this.bucking = buck > 0.02 ? this.bucking + dt * (8.2 - Math.min(3, hip) * 0.8) : 0
+    // The hindquarters fly up, then the forehand.
+    const kick = buck * Math.max(0, Math.sin(this.bucking))
+    const rear = buck * Math.max(0, -Math.sin(this.bucking))
     const swim = this.afloat
     this.loose = near(this.loose, airborne || swim ? 1 : 0, airborne ? 18 : 9, dt)
     let lifted = 0
@@ -738,11 +831,11 @@ export class Animal {
       const free = Math.max(this.loose, ease(this.side))
       if (free > 0.001) {
         const paddle = swim
-          ? Math.sin(this.clock * (3 + v * 9) + i * Math.PI) * 0.03 * Math.min(1, 0.25 + v * 3)
+          ? this.rein
+            ? Math.sin(this.clock * (3.2 + v * 1.6) + phases[i] * Math.PI * 2) * hip * 0.2
+            : Math.sin(this.clock * (3 + v * 9) + i * Math.PI) * 0.03 * Math.min(1, 0.25 + v * 3)
           : 0
-        const reach = airborne
-          ? (i < 2 ? 0.55 : -0.7) * hip * Math.cos((this.air / this.airTime) * Math.PI)
-          : 0
+        const reach = airborne ? (i < 2 ? 0.55 : -0.7) * hip * Math.cos(leapt * Math.PI) : 0
         const bent = airborne
           ? hip * 0.3
           : this.side > 0
@@ -757,6 +850,13 @@ export class Animal {
         )
         foot.pitch = lerp(foot.pitch, airborne ? 0.7 : this.side > 0 ? 0.5 : 0.3, free)
         foot.yaw *= 1 - free
+      }
+      if (buck > 0.02) {
+        const up = i < 2 ? rear : kick
+        foot.y += (up * hip * (i < 2 ? 0.3 : 0.62)) / scale
+        foot.z -= (up * hip * (i < 2 ? 0.05 : 0.5)) / scale
+        foot.pitch += up * (i < 2 ? 0.8 : 1.3)
+        foot.shin += up * 0.3
       }
     }
 
@@ -780,21 +880,25 @@ export class Animal {
     pose.front = restF + bob - dropF * (chestY - lie[1]) - this.landing * hip * 0.2
     pose.rear = restR + (gait === 'run' ? -bob * 1.3 : bob * 0.8) - this.landing * hip * 0.15
     pose.rear -= Math.max(dropR * (hipY - lie[0]), seat * (hipY - (spec.sit ?? hipY)))
+    pose.rear += (kick * 0.34 - rear * 0.06) * hip
+    pose.front += (rear * 0.26 - kick * 0.05) * hip
     // Legs lose reach on long strides, so the body sinks a little with speed.
     pose.front -= go * hip * 0.018 + (gait === 'run' ? hip * 0.05 : 0)
     pose.rear -= go * hip * 0.018 + (gait === 'run' ? hip * 0.05 : 0)
     pose.sit = seat
     pose.sway = Math.sin(this.stride * Math.PI * 2 + 0.6) * hip * 0.018 * go * (waterfowl ? 2 : 1)
     pose.twist = Math.sin(this.stride * Math.PI * 2) * 0.035 * go * (waterfowl ? 2.4 : 1)
+    pose.twist += buck * Math.sin(this.bucking * 0.5) * 0.16
     pose.flex =
       gait === 'run'
         ? Math.sin(this.stride * Math.PI * 2 + 0.9) * (spec.mass < 0.1 ? 0.24 : 0.09)
         : 0
-    if (airborne) pose.flex = Math.cos((this.air / this.airTime) * Math.PI) * -0.35
+    if (airborne) pose.flex = Math.cos(leapt * Math.PI) * -0.35
     this.rockV += (-this.rock * 60 - this.rockV * 7) * dt
     this.rock += this.rockV * dt
     const lean = this.down > 0 && !spec.paws ? 0.09 * dropR * (this.coatSeed > 30 ? 1 : -1) : 0
-    pose.roll = clamp(this.rock, -0.22, 0.22) + lean - this.turning * v * 0.02
+    pose.roll = clamp(this.rock, -0.22, 0.22) + lean - clamp(this.turning * v * 0.02, -0.13, 0.13)
+    pose.roll += buck * Math.sin(this.bucking * 0.5 + 0.8) * 0.12
     pose.breath =
       Math.sin(this.clock * (v > 2 ? 9 : 1.7 / Math.cbrt(hip))) * (v > 2 ? 0.012 : 0.008)
 
@@ -831,6 +935,13 @@ export class Animal {
     pose.front -= this.grazing * graze[1] * hip * (waterfowl ? peck : 1)
     pose.neck =
       spec.carry[0] + fast * 0.3 + nod + slump + (this.act === 'bark' ? -0.15 - this.jaw * 0.3 : 0)
+    // A bucking animal drops its head between its knees and throws it up again.
+    pose.neck += buck * (0.45 - rear * 0.9)
+    if (this.kind === 'camel') {
+      // A camel holds its head high while its hindquarters rise and fall.
+      const pitch = Math.max(0, pose.rear - pose.front) / rig.back
+      pose.neck -= Math.min(1.1, pitch * 1.1) + this.down * 0.35
+    }
     pose.head = spec.carry[1] - fast * 0.18 - nod * 0.4 + -(this.act === 'bark' ? 0.25 : 0)
 
     // Mouth: cattle chew sideways in bouts, and barks snap shut.
@@ -916,6 +1027,37 @@ export class Animal {
       rz -= s * over
       ry += (lerp(high, wide, ease(this.side)) - high * Math.cos(tip)) * scale
     }
+    this.drawn.set(ax, ay, az)
     solve(rig, pose, this.folds, this.floor, rx, ry, rz, this.heading, scale, bones, this.row)
+  }
+
+  /** Follows a point on the body, such as the back or the nose. at is where the point is on the still model. */
+  anchor(
+    bone: number,
+    at: readonly [number, number, number],
+    pos: THREE.Vector3,
+    turn?: THREE.Quaternion
+  ) {
+    const o = (this.row * ROW + bone * 3) * 4
+    const m = bones
+    const [x, y, z] = at
+    pos.set(
+      m[o] * x + m[o + 1] * y + m[o + 2] * z + m[o + 3],
+      m[o + 4] * x + m[o + 5] * y + m[o + 6] * z + m[o + 7],
+      m[o + 8] * x + m[o + 9] * y + m[o + 10] * z + m[o + 11]
+    )
+    pos.add(this.drawn)
+    if (!turn) return
+    BASIS.makeBasis(
+      SIDE.set(m[o], m[o + 4], m[o + 8]).normalize(),
+      UP.set(m[o + 1], m[o + 5], m[o + 9]).normalize(),
+      AHEAD.set(m[o + 2], m[o + 6], m[o + 10]).normalize()
+    )
+    turn.setFromRotationMatrix(BASIS)
+  }
+
+  /** Size against the still model. */
+  get size() {
+    return this.scale
   }
 }

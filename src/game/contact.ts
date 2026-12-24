@@ -90,7 +90,7 @@ export class Contacts {
   private animals() {
     const { player, animals } = this.g
     for (const a of animals.all) {
-      if (a.radius < 0.25) continue
+      if (a.radius < 0.25 || a.rein?.kneel) continue
       const dx = player.pos.x - a.position.x
       const dz = player.pos.z - a.position.z
       const min = a.radius + BODY

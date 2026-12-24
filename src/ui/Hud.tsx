@@ -223,8 +223,50 @@ function Speedometer() {
   return <canvas ref={canvas} className="absolute inset-x-0 top-0 size-[13rem]" />
 }
 
+/** On an animal: its breath, and a needle for your balance while it bucks. */
+function MountGauge() {
+  const wind = useGame(s => Math.round((s.vehicle?.mount?.wind ?? 1) * 40) / 40)
+  const bucks = useGame(s => typeof s.vehicle?.mount?.sway === 'number')
+  return (
+    <>
+      <div
+        className="bg-raat absolute inset-x-[1.50rem] bottom-0 h-[0.60rem] p-[0.12rem]"
+        role="img"
+        aria-label={`Breath ${Math.round(wind * 100)}%`}
+      >
+        <div
+          className={`h-full origin-left transition-transform ${wind < 0.2 ? 'bg-[#ff4a30]' : 'bg-haldi'}`}
+          style={{ transform: `scaleX(${wind})` }}
+        />
+      </div>
+      {bucks && <Balance />}
+    </>
+  )
+}
+
+/** The needle leans the way you fall. Red ends mean you are about to be thrown. */
+function Balance() {
+  const needle = useRef<HTMLDivElement>(null)
+  useFrame(() => {
+    const sway = store.state.vehicle?.mount?.sway ?? 0
+    if (needle.current) needle.current.style.left = `${50 + sway * 47}%`
+  })
+  return (
+    <div className="absolute inset-x-0 -top-[1.40rem] h-[1rem]" role="img" aria-label="Balance">
+      <div className="bg-raat absolute inset-0 p-[0.16rem]">
+        <div className="h-full bg-[linear-gradient(90deg,#ff4a30_0_18%,#ffb91f_18%_36%,#5fd38a_36%_64%,#ffb91f_64%_82%,#ff4a30_82%)]" />
+      </div>
+      <div
+        ref={needle}
+        className="bg-chuna absolute -inset-y-[0.30rem] left-1/2 w-[0.36rem] -translate-x-1/2 outline-2 outline-[#0b1034]"
+      />
+    </div>
+  )
+}
+
 function Vehicle() {
   const name = useGame(s => s.vehicle?.name ?? '')
+  const mounted = useGame(s => !!s.vehicle?.mount)
   const gear = useGame(s => s.vehicle?.gear ?? '')
   const damage = useGame(s => Math.round((s.vehicle?.damage ?? 0) * 20) / 20)
   if (!name) return null
@@ -238,9 +280,11 @@ function Vehicle() {
         />
         <div className="flex items-center gap-2">
           <span className="inked text-dhool text-[1.15rem]">km/h</span>
-          <span className="bg-raat text-haldi grid h-[1.50rem] min-w-[1.50rem] place-items-center px-1 text-[1.15rem] leading-none font-extrabold">
-            {gear}
-          </span>
+          {gear && (
+            <span className="bg-raat text-haldi grid h-[1.50rem] min-w-[1.50rem] place-items-center px-1 text-[1.15rem] leading-none font-extrabold">
+              {gear}
+            </span>
+          )}
           {damage > 0.04 && (
             <Icon
               name="garage"
@@ -249,6 +293,7 @@ function Vehicle() {
           )}
         </div>
       </div>
+      {mounted && <MountGauge />}
       {damage > 0.04 && (
         <div
           className="bg-raat absolute inset-x-[1.50rem] bottom-0 h-[0.50rem] p-[0.12rem]"

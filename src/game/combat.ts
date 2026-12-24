@@ -296,6 +296,7 @@ export class Combat {
         } else this.shoot()
       }
     } else if (player.state === 'driving') this.driveBy()
+    else if (player.state === 'riding') this.rideBy()
     else if (player.person.playing('aim')) player.person.stop('aim')
     this.effects(dt)
   }
@@ -309,7 +310,7 @@ export class Combat {
 
   /** Fires out of the window while the other hand steers. */
   private driveBy() {
-    const { player, input, time, camera } = this.g
+    const { player, camera } = this.g
     const v = player.vehicle
     if (!v) return
     const p = player.person
@@ -330,6 +331,28 @@ export class Combat {
     F.copy(D).applyQuaternion(TURN.copy(v.quaternion).invert())
     this.grip.r.set(-0.2, 0.5, 0.05).addScaledVector(F, 0.58)
     p.pose(seat.pose, this.grip)
+    this.oneHand()
+  }
+
+  /** Fires from an animal's back while the other hand holds on. */
+  private rideBy() {
+    const { player, camera, riding } = this.g
+    const p = player.person
+    if (player.aiming !== this.leaning) {
+      this.leaning = player.aiming
+      this.arm(p, 'hero', this.leaning ? this.current : 'fists')
+      if (!this.leaning) p.lookAt(null)
+    }
+    if (!player.aiming) return
+    camera.camera.getWorldDirection(D)
+    p.lookAt(this.aimAt.copy(p.position).addScaledVector(D, 30))
+    riding.point(D)
+    this.oneHand()
+  }
+
+  /** Trigger and magazine for a gun in one hand. */
+  private oneHand() {
+    const { player, input, time } = this.g
     const w = WEAPONS[this.current]
     const a = this.ammo[this.current]
     const auto = padInUse()
@@ -478,7 +501,7 @@ export class Combat {
     this.next = time + w.gap
     this.ammo[this.current].clip--
     this.publish()
-    if (!player.inVehicle) {
+    if (!player.inVehicle && player.state !== 'riding') {
       if (!player.aiming) player.heading = camera.yaw
       player.person.play('shoot', { upper: true })
     }

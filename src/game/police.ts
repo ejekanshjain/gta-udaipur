@@ -378,7 +378,11 @@ export class Police {
       this.loose.push(...u.out.splice(0))
       return
     }
-    const run = player.inVehicle ? Math.abs(player.vehicle?.speed ?? 0) : 0
+    const run = player.inVehicle
+      ? Math.abs(player.vehicle?.speed ?? 0)
+      : player.state === 'riding'
+        ? player.speed
+        : 0
     const d = v.position.distanceTo(o.goal)
     if (u.state === 'block') {
       if (v.mode !== 'rest') v.mode = 'rest'

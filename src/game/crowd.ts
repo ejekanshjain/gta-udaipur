@@ -368,6 +368,10 @@ export class Crowd {
           continue
         }
         const k = this.walks.get(n)
+        if (n.mood === 'calm' && this.g.riding.watched(n, dt)) {
+          n.update(dt)
+          continue
+        }
         if (n.mood === 'calm') {
           if (k) this.walk(n, k, dt)
           else n.halt(dt)

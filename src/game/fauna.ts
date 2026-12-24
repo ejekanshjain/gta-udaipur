@@ -3,6 +3,7 @@ import type { Animal, AnimalKind, Flock } from '../animals'
 import { COVER, ROAD } from '../world/data'
 import { pick } from '../world/rand'
 import type { Game } from './game'
+import type { Npc } from './npc'
 import { GROUP } from './physics'
 
 /** Places where pigeons always gather. */
@@ -43,6 +44,10 @@ export class Fauna {
   private readonly loose: Animal[] = []
   private readonly fixed = new Map<string, Animal>()
   private readonly flocks = new Map<number, Flock>()
+  /** Animals the hero rode or asked for. They stay until the hero goes far away. */
+  private readonly kept = new Set<Animal>()
+  /** People who mind an animal and object when you take it. */
+  private readonly owners = new Map<Animal, Npc>()
   private readonly threats = new Float32Array(30)
   private at = 0
 
@@ -51,6 +56,34 @@ export class Fauna {
   private voice(a: Animal) {
     a.onSound = (id, p) => this.g.sound.play(id, { at: p, gain: 0.7 })
     return a
+  }
+
+  /** Adds an animal that belongs to the hero. */
+  adopt(k: AnimalKind, x: number, z: number, heading: number) {
+    const a = this.voice(this.g.animals.create(k, x, z, heading, Math.random()))
+    a.behave('still')
+    this.kept.add(a)
+    return a
+  }
+
+  /** Stops the city from clearing an animal away while the hero is close. */
+  keep(a: Animal) {
+    const i = this.loose.indexOf(a)
+    if (i >= 0) this.loose.splice(i, 1)
+    for (const [k, b] of this.fixed) if (b === a) this.fixed.delete(k)
+    this.kept.add(a)
+  }
+
+  /** Returns an animal to the street. */
+  release(a: Animal) {
+    if (!this.kept.delete(a)) return
+    this.loose.push(a)
+    a.behave('wander')
+  }
+
+  owner(a: Animal) {
+    const n = this.owners.get(a)
+    return n && !n.gone && n.alive ? n : null
   }
 
   private kindAt(cv: number): AnimalKind {
@@ -122,6 +155,11 @@ export class Fauna {
         if (d > 125 || (d > 100 && !FRUSTUM.containsPoint(this.loose[i].position)))
           animals.remove(this.loose.splice(i, 1)[0])
       }
+      for (const a of this.kept)
+        if (!a.rein && a.position.distanceTo(player.pos) > 180) {
+          animals.remove(a)
+          this.kept.delete(a)
+        }
       if (this.loose.length < 11) this.spawn()
       this.places()
     }
@@ -262,6 +300,9 @@ export class Fauna {
 
   clear() {
     const { animals } = this.g
+    for (const a of this.kept) animals.remove(a)
+    this.kept.clear()
+    this.owners.clear()
     for (const a of this.loose) animals.remove(a)
     this.loose.length = 0
     for (const a of this.fixed.values()) animals.remove(a)

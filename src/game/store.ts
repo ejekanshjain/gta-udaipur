@@ -104,6 +104,8 @@ export interface GameState {
     damage: number
     station: string
     altitude?: number
+    /** Set on an animal's back: breath left from 0 to 1, and the balance from -1 to 1 while it bucks. */
+    mount?: { wind: number; sway: number | null }
   } | null
   /** Area and street under you. Shown briefly when either changes. */
   place: { street: string; area: string }

@@ -28,6 +28,7 @@ import type { Npc } from './npc'
 import { GROUP, Physics } from './physics'
 import { Player } from './player'
 import { Police } from './police'
+import { Riding } from './riding'
 import { areaAt, Navigator, streetAt } from './roads'
 import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
@@ -68,6 +69,7 @@ export class Game {
   readonly markers: Markers
   readonly missions: Missions
   readonly fauna: Fauna
+  readonly riding: Riding
   readonly ambience: Ambience
   readonly weather: Weather
   /** Every system stores its progress through this. */
@@ -133,6 +135,7 @@ export class Game {
     this.markers = new Markers(this)
     this.missions = new Missions(this)
     this.fauna = new Fauna(this)
+    this.riding = new Riding(this)
     this.ambience = new Ambience(this)
     this.weather = new Weather(this)
     window.addEventListener('gamepadconnected', e => {
@@ -663,6 +666,8 @@ export class Game {
       screen,
       stats: [
         ['Distance driven', `${(this.stats.drove / 1000).toFixed(1)} km`],
+        ['Distance ridden', `${((this.stats.rode ?? 0) / 1000).toFixed(1)} km`],
+        ['Thrown by animals', `${this.stats.thrown ?? 0}`],
         ['Distance on foot', `${(this.stats.walked / 1000).toFixed(1)} km`],
         ['Missions passed', `${this.missions.done.size} of ${this.missions.total}`],
         ['Photo spots found', `${this.missions.photos.size} of ${this.missions.spots}`],
@@ -763,6 +768,7 @@ export class Game {
       this.traffic.update(dt)
       this.rideAlong()
       this.fauna.update(dt)
+      this.riding.carry()
       this.combat.update(dt)
       this.markers.update(dt)
       this.weather.update(dt)
@@ -826,6 +832,7 @@ export class Game {
     const hero = input.held('hero') && !this.missions.active
     if (hero !== store.state.heroOpen) store.set({ heroOpen: hero })
     this.slowTo = this.overAt ? 0.32 : wheel || hero ? 0.25 : 1
+    if (this.player.state === 'foot' && input.hit('horn')) this.riding.whistle()
     const v = this.player.vehicle
     if (v && this.player.inVehicle) {
       if (input.hit('horn'))
@@ -895,6 +902,8 @@ export class Game {
     const { player } = this
     const d = player.speed * dt
     if (player.inVehicle) this.stats.drove += d
+    // Riding keeps its own count.
+    else if (player.state === 'riding') return
     else this.stats.walked += d
   }
 
@@ -939,6 +948,7 @@ export class Game {
           }
         : {})
     })
+    this.riding.publish()
     if (now > this.publishAt) {
       this.publishAt = now + 400
       const { x, z } = player.pos
@@ -1002,9 +1012,12 @@ export class Game {
     if (player.state === 'foot' && !player.frozen) {
       text = this.missions.prompt()
       const near = this.vehicleNear(player.pos, 4.2)
-      if (!text && near)
+      const beast = this.riding.near(player.pos, near ? Math.min(2.4, near.d) : 2.4)
+      if (!text && beast) text = `Press {F} to ride the ${beast.kind}`
+      else if (!text && near)
         text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
     } else if (player.inVehicle) text = this.missions.prompt()
+    else if (player.state === 'riding') text = this.riding.prompt()
     if (this.police.arresting) text = 'Keep still to give up, or run to escape'
     store.set({ prompt: text || this.hints.text() })
   }
