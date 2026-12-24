@@ -76,6 +76,26 @@ export function buildRoom(home: Home, y: number, city: THREE.Material) {
   // Floor, ceiling, and four walls with a painted dado.
   box(0, 0, -0.3, [wide + 0.3, 0.3, deep + 0.3], k.floor, k.tint, 1 / 2)
   box(0, 0, tall, [wide + 0.3, 0.25, deep + 0.3], L.PLASTER, shade(wall, 1.05), 1 / 2)
+  // Boxes have no underside, so the ceiling you see is a sheet of its own.
+  const over = (
+    [
+      [-1, 1],
+      [1, 1],
+      [1, -1],
+      [-1, -1]
+    ] as const
+  ).map(([u, v]) => {
+    const p = at(s, u * (wide + 0.2), v * (deep + 0.2))
+    return [p[0], y + tall, p[1]] as const
+  })
+  sheet(
+    m,
+    [over[0], over[1], over[2], over[3]],
+    [0, 0, 3, 3],
+    L.PLASTER,
+    shade(wall, 1.05),
+    shade(wall, 1.05)
+  )
   for (const q of [-1, 1]) {
     box(q * (wide + 0.1), 0, 0, [0.1, tall, deep + 0.2], L.PLASTER, wall, 1 / 2)
     box(0, q * (deep + 0.1), 0, [wide + 0.2, tall, 0.1], L.PLASTER, wall, 1 / 2)

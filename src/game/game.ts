@@ -463,7 +463,13 @@ export class Game {
       if ((at.x - eye.x) ** 2 + (at.z - eye.z) ** 2 > 22500) continue
       // The ground under a jump stays put. Everyone else stands where their feet are.
       const y = p.ragdolling || p === this.player.person ? this.surface(at.x, at.z, at.y) : at.y
-      blobs.disc(at.x, y, at.z, p.ragdolling ? 0.6 : 0.4, 0.42 * (1 - Math.min(1, (at.y - y) / 2.5)))
+      blobs.disc(
+        at.x,
+        y,
+        at.z,
+        p.ragdolling ? 0.6 : 0.4,
+        0.42 * (1 - Math.min(1, (at.y - y) / 2.5))
+      )
     }
     for (const v of this.fleet.all) {
       const c = v.spec.class
@@ -575,7 +581,8 @@ export class Game {
         this.talk.witness(v.position, null, 'crash')
         this.talk.commentary.say('crash')
       }
-      if (k > 0.45) this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12) * this.economy.brace(v), null)
+      if (k > 0.45)
+        this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12) * this.economy.brace(v), null)
       if (force > 6.5 && v.spec.class === 'bike' && this.player.vehicle === v) {
         const push = new THREE.Vector3(
           Math.sin(v.heading),

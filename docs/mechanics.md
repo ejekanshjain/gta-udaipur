@@ -15,9 +15,9 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Stealth: quiet walk, sight cones, takedowns, hiding | none | weapons |
 | Parachute and base jumps from Sajjangarh | done | activities |
 | First-person view on foot and in vehicles | basic | driving |
-| Two heroes with a sky-high switch and lives of their own | basic | economy |
-| One special ability for each hero, with a meter | none | economy |
-| Skills that grow: stamina, driving, shooting, strength, stealth, riding, flying | none | economy |
+| Two heroes with a sky-high switch and lives of their own | done | economy |
+| One special ability for each hero, with a meter | basic | economy |
+| Skills that grow: stamina, driving, shooting, strength, stealth, riding, flying | basic | economy |
 
 ## Weapons and Fights
 
@@ -28,7 +28,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Cover, blind fire, peeking | none | weapons |
 | Combos, blocks, counters, grabs, disarms | basic | weapons |
 | Fire that spreads, explosions, breakable glass and tyres | basic | weapons |
-| Hold people up, rob them, they hand over cash or fight back | none | economy |
+| Hold people up, rob them, they hand over cash or fight back | done | economy |
 | Cheats by code, phone, and controller | none | weapons |
 
 ## Vehicles
@@ -48,8 +48,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Dogs that chase, bite, take fright, eat, and follow you | done | animals |
 | Animals that get hurt, limp, die, and turn people against you | done | animals |
 | Bullock and camel carts, camel rides, herders, donkeys, keepers | basic | animals |
-| Garage storage, insurance, recovery of lost vehicles | none | economy |
-| Custom paint, truck art, horns, plates, engine, brakes, tyres | none | economy |
+| Garage storage, insurance, recovery of lost vehicles | done | economy |
+| Custom paint, truck art, horns, plates, engine, brakes, tyres | done | economy |
 | Trailers and towing | basic | activities |
 | Trains at City Station, buses and ropeway you can ride | basic | activities |
 
@@ -61,20 +61,20 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Police boats on the lakes | basic | driving |
 | Witnesses who phone the police, and stopping them | basic | driving |
 | Police know your clothes and vehicle: change them to escape | basic | driving |
-| Respray to lose stars | none | economy |
-| Bribes, fines, bail, lost weapons | none | economy |
+| Respray to lose stars | basic | economy |
+| Bribes, fines, bail, lost weapons | basic | economy |
 
 ## Money and Homes
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Safe houses: sleep, save, wardrobe, television, parking | none | economy |
-| Buy businesses that pay each day and need help at times | none | economy |
+| Safe houses: sleep, save, wardrobe, television, parking | basic | economy |
+| Buy businesses that pay each day and need help at times | basic | economy |
 | Clothes, barber, turban tying, mehndi, jewellery | done | economy |
 | Food and chai that restore health | done | economy |
-| ATMs, wallets dropped by people, loot | none | economy |
-| Robbing shops with a till, a scared owner, and an alarm | none | economy |
-| Phone: contacts, messages, camera, social feed, bank, jobs, news | basic | economy |
+| ATMs, wallets dropped by people, loot | done | economy |
+| Robbing shops with a till, a scared owner, and an alarm | done | economy |
+| Phone: contacts, messages, camera, social feed, bank, jobs, news | done | economy |
 
 ## Things to Do
 
