@@ -128,7 +128,7 @@ export class Melee {
     this.reach = bare ? (last ? 1.2 : 1) : Math.max(1.05, w.range - 0.72)
     player.person.play(blow, { rate: (ACTIONS[blow].rate ?? 1) * rate })
     if (isBlade(combat.current)) sound.play('bladeSwing', { at: player.pos })
-    else sound.play('whoosh', { at: player.pos, rate: bare ? 1 : 0.85 })
+    else sound.play(bare ? 'whoosh' : 'swingHeavy', { at: player.pos })
     this.g.talk.cry(player, 'effort', last ? 0.8 : 0.25)
     const beast = t ? null : this.g.fauna.before(player.pos, player.heading, w.range)
     this.g.later(contact, () => {
@@ -321,7 +321,7 @@ export class Melee {
     player.heading = Math.atan2(n.pos.x - player.pos.x, n.pos.z - player.pos.z)
     n.person.stop()
     n.person.guard = false
-    sound.play('whoosh', { at: player.pos, rate: 1.4 })
+    sound.play('grab', { at: player.pos })
     this.g.police.crime(n.team === 'police' ? 'hitCop' : 'assault', n.pos)
     return true
   }

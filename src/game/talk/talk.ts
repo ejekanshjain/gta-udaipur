@@ -877,7 +877,8 @@ export class Talk {
           return end()
         }
         g.pay(-pays)
-        g.sound.play('cash')
+        g.sound.play('coins', { at: n.pos })
+        g.sound.play('cash', { gain: 0.5 })
         if (goods.heal) g.player.health = Math.min(100, g.player.health + goods.heal)
         this.memo(n).liking = Math.min(3, this.memo(n).liking + 0.5)
         this.price = 0

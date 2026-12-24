@@ -150,10 +150,12 @@ export class Ballistics {
       const t = capsule(O, D, feet, tall(g.player.person), 0.26)
       if (t !== null && t < dist) {
         g.player.hurt(power, by instanceof Object ? by.pos : O, this.gunOf(by))
+        g.sound.play('bulletFlesh', { at: g.player.pos })
         E.copy(O).addScaledVector(D, t)
         return { keep: 0, dist: t }
       }
     }
+    if (!mine) this.whizz(dist)
     const beast = g.fauna.aim(O, D, dist, mine ? g.riding.beast : null)
     if (beast) {
       dist = g.fauna.target.t
@@ -234,6 +236,7 @@ export class Ballistics {
     const friend = n.team === 'friend' && mine
     const amount = friend ? 0 : power * ZONE_DAMAGE[zone]
     this.fx.impact('flesh', E, N.copy(D).negate(), 1)
+    this.thud('bulletFlesh')
     const armed = n.armed
     n.hurt(
       amount,
@@ -289,6 +292,20 @@ export class Ballistics {
     this.thud('bulletMetal')
     return 0
   }
+
+  /** A bullet that misses you by less than two metres cracks as it goes by. */
+  private whizz(dist: number) {
+    const { g } = this
+    if (g.time < this.whizzAt) return
+    const p = g.view.camera.position
+    const t = (p.x - O.x) * D.x + (p.y - O.y) * D.y + (p.z - O.z) * D.z
+    if (t < 6 || t > dist) return
+    SIDE.copy(O).addScaledVector(D, t)
+    if (SIDE.distanceToSquared(p) > 4) return
+    this.whizzAt = g.time + 0.15
+    g.sound.play('bulletBy', { at: SIDE })
+  }
+  private whizzAt = 0
 
   /** What a bullet hits. A burst makes one sound every few rounds. */
   private thud(id: SoundId) {

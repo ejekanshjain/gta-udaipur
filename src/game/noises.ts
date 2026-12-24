@@ -31,7 +31,13 @@ export function doorSound(v: Vehicle, open: boolean): SoundId | null {
 
 /** The sound of this vehicle's engine coming to life. */
 export const startSound = (v: Vehicle): SoundId =>
-  v.kind === 'auto' ? 'startAuto' : DIESELS.includes(v.kind) ? 'startDiesel' : 'starter'
+  v.kind === 'auto'
+    ? 'startAuto'
+    : v.spec.class === 'bike' && v.kind !== 'escooter'
+      ? 'kickStart'
+      : DIESELS.includes(v.kind)
+        ? 'startDiesel'
+        : 'starter'
 
 /** What feet sound like on the ground at a place: old paving, asphalt, grass, or dust. up is the height above it. */
 export function stepSound(g: Game, x: number, z: number, up: number, fast: boolean): SoundId {

@@ -108,6 +108,9 @@ const PASSING: [Clip | Fresh, keyof Ambience, number, number][] = [
   ['scale', 'bazaar', 0.03, 0.4],
   ['broom', 'bazaar', 0.02, 0.4],
   ['cooker', 'bazaar', 0.015, 0.4],
+  ['transistor', 'bazaar', 0.02, 0.35],
+  ['dogPack', 'night', 0.02, 0.4],
+  ['trainPass', 'station', 0.012, 0.6],
   ['fingerWhistle', 'crowd', 0.01, 0.4],
   ['pigeons', 'ghat', 0.05, 0.6],
   ['templeBell', 'ghat', 0.02, 0.35],
@@ -144,7 +147,16 @@ const LOOPS = {
   children: { fade: 0.9, near: 6 },
   room: { fade: 0.6, near: 4 },
   under: { fade: 0.2, near: 20 },
-  kite: { fade: 0.3, near: 30 }
+  kite: { fade: 0.3, near: 30 },
+  reel: { fade: 0.1, near: 4 },
+  tin: { fade: 0.8, near: 4 },
+  fountain: { fade: 0.8, near: 7 },
+  cart: { fade: 0.4, near: 2.5 },
+  stove: { fade: 0.6, near: 2 },
+  cabin: { fade: 0.8, near: 6 },
+  dirt: { fade: 0.06, near: 8 },
+  road: { fade: 0.2, near: 8 },
+  gravel: { fade: 0.2, near: 8 }
 }
 
 /** A looping sound with a level, such as tyre squeal. It frees its nodes after two silent seconds. */

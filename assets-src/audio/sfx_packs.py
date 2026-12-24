@@ -132,9 +132,16 @@ def finish(a, level):
     return a
 
 
-def seamless(a, level):
+def seamless(a, level, seconds):
     """Blends the end of a loop into its start, and repeats 100 ms on both sides, because a codec blurs the edges."""
     a = a[int(0.05 * RATE):-int(0.05 * RATE)] - a.mean()
+    # Long loops cost memory, so only the steadiest stretch stays, a little longer than asked for.
+    want = int(min(16, seconds * 1.25 + 1) * RATE)
+    if len(a) > want:
+        level_at = 20 * np.log10(np.convolve(frames(a), np.ones(60) / 60, 'same') + 1e-6)
+        w = want // HOP
+        start = min(range(0, len(level_at) - w, 40), key=lambda i: level_at[i:i + w].std())
+        a = a[start * HOP:start * HOP + want]
     n = min(RATE, len(a) // 4)
     t = np.linspace(0, np.pi / 2, n)
     a = np.concatenate([a[:n] * np.sin(t) + a[-n:] * np.cos(t), a[n:-n]])
@@ -147,7 +154,7 @@ def bake(job):
     path, w = job
     level = next(db for start, db in LEVELS if w['id'].startswith(start))
     try:
-        a = finish(path, level) if isinstance(path, np.ndarray) else seamless(read(path), -22) if w['loop'] else tidy(read(path), w, level)
+        a = finish(path, level) if isinstance(path, np.ndarray) else seamless(read(path), -22, w['seconds']) if w['loop'] else tidy(read(path), w, level)
     except subprocess.CalledProcessError:
         a = None
     if a is None:
@@ -171,7 +178,7 @@ def main():
                 jobs += [(c, w) for c in steps[:w['takes'] + 2]]
                 continue
             mine = sorted((f for f, x in all_takes if x is w), key=lambda f: faults[f][0])
-            jobs += [(f, w) for f in mine[:w['takes']] if faults[f][0] < 3]
+            jobs += [(f, w) for f in mine[:1 if w['loop'] else w['takes']] if faults[f][0] < 3]
             if mine and faults[mine[0]][0] > 1:
                 print(f"Weak: {w['id']}, best take has {faults[mine[0]][1]}")
         done = list(pool.map(bake, jobs))

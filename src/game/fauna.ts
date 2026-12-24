@@ -452,6 +452,7 @@ export class Fauna {
         n.face(a.position.x, a.position.z, 0.2)
         n.person.play('argue', { upper: true })
         g.talk.react(n, a.kind === 'dog' ? 'dog' : 'insult', { loud: 1.2 })
+        if (a.kind === 'langur') g.sound.play('langurBark', { at: a.position })
         g.later(0.7, () => a.alarm(x, z, a.kind === 'langur' ? 5 : 2.5))
       })
     }

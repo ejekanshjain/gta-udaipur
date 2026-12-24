@@ -173,7 +173,12 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
         () => mid.z
       )
     let clink = 3
+    const flame = s.at(0, 0.15)
+    const pot = new THREE.Vector3(flame.x, s.g.ground.at(flame.x, flame.z) + 0.8, flame.z)
+    const who = `chai ${flame.x}`
+    s.ends.push(() => s.g.sound.loop('stove', who, 0, pot))
     s.tick = () => {
+      s.g.sound.loop('stove', who, 0.7, pot)
       if (s.t > clink) {
         clink = s.t + between(4, 11)
         s.g.sound.play(Math.random() < 0.3 ? 'chaiPour' : 'chaiGlass', { at: guests[0].pos })

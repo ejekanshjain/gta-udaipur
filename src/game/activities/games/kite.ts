@@ -262,6 +262,9 @@ export const play: Activity['run'] = async (m, a) => {
     boost = Math.max(0, boost - dt)
     const pull = boost > 0 || input.held('jump') || input.held('fire') || input.moveY > 0.4
     mine.fly(dt, input.moveX, pull, input.moveY < -0.4)
+    const up = mine.cut ? 0 : 1
+    g.sound.loop('kite', 'mine', up * Math.min(1, 0.3 + mine.speed / 20), p.pos)
+    g.sound.loop('reel', 'mine', up && input.moveY < -0.4 ? 0.7 : 0, p.pos)
     if (!mine.cut) mine.strength = Math.min(1, mine.strength + dt * 0.012)
     let touching = false
     for (let i = rivals.length - 1; i >= 0; i--) {
@@ -288,11 +291,12 @@ export const play: Activity['run'] = async (m, a) => {
         rub += dt
         if (rub > 0.12) {
           rub = 0
-          g.sound.play('kiteSnap')
+          g.sound.play('scrape', { gain: 0.18, rate: 1.9 })
         }
       }
       if (k.strength <= 0 && !k.cut) {
         k.cut = true
+        g.sound.play('kiteSnap')
         rivals.splice(i, 1)
         cuts++
         g.activities.banner('Kaata Hai!', `${r.name} is out of the sky.`, 'good')
@@ -337,6 +341,8 @@ export const play: Activity['run'] = async (m, a) => {
     await m.until(() => lives <= 0 || cuts >= 12)
     await m.wait(2)
   } finally {
+    g.sound.loop('kite', 'mine', 0, p.pos)
+    g.sound.loop('reel', 'mine', 0, p.pos)
     p.person.lookAt(null)
     p.person.stop('work')
     for (const k of kites) k.remove()

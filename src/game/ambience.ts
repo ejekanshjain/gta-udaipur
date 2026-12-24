@@ -44,6 +44,16 @@ const TEMPLES: [number, number][] = [
   [854, 341]
 ]
 
+/** Fountains loud enough to hear: Sukhadia Circle, Chetak Circle, Saheliyon Ki Bari twice, the town gate, and the island garden. */
+const FOUNTAINS = [
+  [808, -2737],
+  [676, -1617],
+  [171.5, -2948],
+  [155.7, -3008],
+  [415, -1157.4],
+  [150, 835]
+] as const
+
 /** Decides what the city sounds like where you stand, and gives nearby traffic its engines. */
 export class Ambience {
   private at = 0
@@ -63,6 +73,7 @@ export class Ambience {
       this.beds()
       this.nearby()
       this.people()
+      this.things()
     }
     for (const c of g.traffic.cars)
       this.voices
@@ -80,6 +91,9 @@ export class Ambience {
     const shore = w.shoreAt(x, z)
     const road = w.nearestRoad(x, z, 60, e => w.edgeClass[e] <= ROAD.tertiary)
     const awake = 1 - g.night * 0.65
+    const way = w.nearestRoad(x, z, 12, () => true)
+    const paved = cv === COVER.paved || cv === COVER.airfield || cv === COVER.urban
+    this.soft = !paved && !(way && way.d < w.edgeWidth[way.edge] / 2 + 0.6)
     const temple = Math.max(0, ...TEMPLES.map(([a, b]) => 1 - Math.hypot(a - x, b - z) / 90))
     const air = Math.max(0, 1 - Math.hypot(x - 21000, z + 4700) / 1500)
     // Walls keep most of the street out.
@@ -163,6 +177,47 @@ export class Ambience {
   }
   private readonly pan = new THREE.Vector3()
   private readonly kids = new THREE.Vector3()
+
+  /** Whether the ground here is dirt, sand, or grass, for the sound of tyres. */
+  soft = false
+  private readonly thing = new THREE.Vector3()
+
+  /** Things nearby that make a steady sound: fountains, a handcart, and rain on a tin roof. */
+  private things() {
+    const { g, thing } = this
+    const p = g.player.pos
+    const { sound } = g
+    let far = 60
+    for (const [x, z] of FOUNTAINS) {
+      const d = Math.hypot(x - p.x, z - p.z)
+      if (d < far) {
+        far = d
+        thing.set(x, g.ground.at(x, z) + 1, z)
+      }
+    }
+    sound.loop('fountain', 'park', far < 60 ? 0.8 : 0, thing)
+    far = 22
+    let cart: THREE.Vector3 | null = null
+    for (const c of g.street.carts) {
+      const d = c.at.distanceTo(p)
+      if (c.tip === null && c.n.speed > 0.2 && d < far) {
+        far = d
+        cart = c.at
+      }
+    }
+    sound.loop('cart', 'street', cart ? 0.7 : 0, cart ?? p)
+    // Market stalls have tin roofs.
+    far = 18
+    if (g.weather.rain > 0.2)
+      for (const t of g.streamer.nearTiles())
+        for (let i = 0; i < t.stalls.length; i += 4) {
+          const d = Math.hypot(t.stalls[i] - p.x, t.stalls[i + 2] - p.z)
+          if (d >= far) continue
+          far = d
+          thing.set(t.stalls[i], t.stalls[i + 1] + 2.2, t.stalls[i + 2])
+        }
+    sound.loop('tin', 'stall', far < 18 && g.weather.rain > 0.2 ? g.weather.rain * 0.9 : 0, thing)
+  }
 
   /** Gives the few closest vehicles a voice each. */
   private nearby() {

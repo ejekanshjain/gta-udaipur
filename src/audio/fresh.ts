@@ -88,7 +88,19 @@ export const FRESH = {
   clap: ['crowd_clap', 'cheer', 1, 0.6],
   cheerMen: ['crowd_cheer_men', 'cheer'],
   groan: ['crowd_groan', 'gasp'],
-  kiteSnap: ['kite_snap', 'dryFire', 1, 0.5]
+  kiteSnap: ['kite_snap', 'dryFire', 1, 0.5],
+  bulletFlesh: ['bullet_flesh', 'punch', 1.4, 0.5],
+  bulletBy: ['bullet_by', 'whoosh', 2.2, 1],
+  firecrackers: ['firecracker_string', 'explosion', 1.8, 0.3],
+  grab: ['cloth_grab', 'whoosh', 1.4, 1],
+  swingHeavy: ['swing_heavy', 'whoosh', 0.85, 1],
+  kickStart: ['kick_start', 'starter'],
+  coins: ['coins', 'dryFire', 1, 0],
+  transistor: ['transistor', 'bell', 1, 0],
+  trainPass: ['train_pass', 'hornTruck', 1, 0],
+  dogPack: ['dog_pack', 'bark'],
+  langurBark: ['langur_bark', 'bark', 1, 0],
+  gearShift: ['gear_shift', 'dryFire', 1, 0]
 } as const satisfies Record<
   string,
   readonly [recording: string, clip: Clip, speed?: number, level?: number]
@@ -131,7 +143,9 @@ const BETTER: Partial<Record<Clip, string>> = {
   bark: 'dog_bark',
   peacock: 'peacock_call',
   pigeons: 'pigeons_fly',
-  koel: 'koel_call'
+  koel: 'koel_call',
+  minigunStart: 'gun_minigun_start',
+  minigunEnd: 'gun_minigun_stop'
 }
 /** The same for the calls of animals. */
 const CALLS: Record<string, string> = {
@@ -167,7 +181,17 @@ const LOOPS = {
   station: 'station_loop',
   room: 'shop_fan_loop',
   under: 'underwater_loop',
-  kite: 'kite_flutter_loop'
+  kite: 'kite_flutter_loop',
+  reel: 'kite_reel_loop',
+  motor: 'gun_minigun_spin',
+  tin: 'rain_tin_loop',
+  fountain: 'fountain_loop',
+  cart: 'cart_roll_loop',
+  stove: 'gas_stove_loop',
+  cabin: 'cable_car_loop',
+  dirt: 'skid_dirt_loop',
+  road: 'roll_road_loop',
+  gravel: 'roll_gravel_loop'
 } as const
 export type FreshLoop = keyof typeof LOOPS
 /** Seconds repeated at both ends of a loop, outside of what plays. */

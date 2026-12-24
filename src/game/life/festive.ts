@@ -147,8 +147,9 @@ export class Festive {
       const s = Math.sqrt(1 - u * u) * 13
       this.spark(px, y, pz, [Math.sin(b) * s, u * 13, Math.cos(b) * s], 1.6 + Math.random(), 4)
     }
+    const kind = Math.floor(Math.random() * 3)
     this.g.later(r / 340, () =>
-      this.g.sound.play(Math.random() < 0.4 ? 'firework' : 'firecracker', {
+      this.g.sound.play((['firework', 'firecracker', 'firecrackers'] as const)[kind], {
         gain: 0.2,
         rate: 1 + Math.random() * 0.3
       })

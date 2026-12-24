@@ -1399,8 +1399,9 @@ export class Game {
     const { player, sound, view } = this
     sound.listener(view.camera.position, this.camera.forward)
     this.ambience.update(dt)
-    const v = player.vehicle
-    if (!v || !player.inVehicle) return
+    const v = player.inVehicle ? player.vehicle : null
+    this.tyres(v)
+    if (!v) return
     if (!this.engine) this.engine = { v, e: sound.engine(this.ambience.engineFor(v.kind)) }
     this.engine.e.set({
       rpm: v.rpm,
@@ -1409,8 +1410,26 @@ export class Game {
       at: null,
       gain: this.talk.shouted ? 0.6 : 1
     })
-    sound.skid(v.spec.class === 'boat' || v.spec.class === 'air' ? 0 : v.slip)
   }
+
+  /** The wheels of your own vehicle: rolling, sliding, and changing gear, on asphalt or on dirt. */
+  private tyres(v: Vehicle | null) {
+    const { sound } = this
+    const wheels = !!v && v.spec.class !== 'boat' && v.spec.class !== 'air'
+    const { soft } = this.ambience
+    const at = v?.position ?? this.player.pos
+    const slip = wheels ? v.slip : 0
+    const roll = wheels && !v.airborne ? Math.min(1, Math.abs(v.speed) / 32) ** 1.4 * 0.55 : 0
+    sound.skid(soft ? 0 : slip)
+    sound.loop('dirt', 'mine', soft ? Math.min(1, slip) * 0.6 : 0, at)
+    sound.loop('road', 'mine', soft ? 0 : roll, at, 0.8 + roll * 0.6)
+    sound.loop('gravel', 'mine', soft ? roll * 1.3 : 0, at, 0.8 + roll * 0.6)
+    const shifts = !!v && 'shift' in v.sim && v.sim.shift > 0
+    if (shifts && !this.shifted && v.spec.class !== 'bike')
+      sound.play('gearShift', { at, gain: 0.5 })
+    this.shifted = shifts
+  }
+  private shifted = false
 
   /** Sends changed values to the interface. */
   private publish() {

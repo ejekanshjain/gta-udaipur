@@ -74,11 +74,17 @@ const ropeway =
     const end = up ? { x: 548, z: 1132 } : { x: 318, z: 977 }
     let still = 0
     let last = cabin.x
-    const skipped = await until(m, () => {
-      still = Math.abs(cabin.x - last) < 0.002 && m.clock > 12 ? still + 1 : 0
-      last = cabin.x
-      return still > 20
-    })
+    let skipped = false
+    try {
+      skipped = await until(m, () => {
+        g.sound.loop('cabin', 'ropeway', 0.8, p.pos)
+        still = Math.abs(cabin.x - last) < 0.002 && m.clock > 12 ? still + 1 : 0
+        last = cabin.x
+        return still > 20
+      })
+    } finally {
+      g.sound.loop('cabin', 'ropeway', 0, p.pos)
+    }
     await arrive(m, skipped, end.x, end.z, up ? 0.5 : 3)
     return DONE
   }
