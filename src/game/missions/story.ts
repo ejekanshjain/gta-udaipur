@@ -953,8 +953,10 @@ export const STORY: MissionDef[] = [
         shown = now
         m.objective(raceText(now))
       })
+      // Once you are over the line, the others may follow.
+      let won = false
       m.failIf(
-        () => rivals.some(v => dist(v.position, goal) < 14),
+        () => !won && rivals.some(v => dist(v.position, goal) < 14),
         'Another rider reached the top first.'
       )
       // Every gate is a checkpoint. A retry puts the pack back around you.
@@ -964,9 +966,11 @@ export const STORY: MissionDef[] = [
             if (!k) await count()
             racing = true
             await gates(m, list, k, k + 1, () => raceText(place()), 11, bike)
+            won = k === list.length - 1
           },
           async last => {
             if (!last) return
+            won = k === list.length - 1
             const [x, z] = list[k]
             gone = (road.length * (k + 1)) / n
             const on = { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 }
