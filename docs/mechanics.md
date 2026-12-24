@@ -9,9 +9,9 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Mechanic | Status | Area |
 | --- | --- | --- |
 | Walk, jog, sprint, stamina, crouch, jump, roll | done | animation |
-| Climb, vault, mantle, ladders, roof to roof jumps | basic | animation |
-| Swim, dive, underwater breath, climb out | basic | animation |
-| Fall damage, ragdoll, get up, limp when hurt | basic | animation |
+| Climb, vault, mantle, ladders, roof to roof jumps | done | animation |
+| Swim, dive, underwater breath, climb out | done | animation |
+| Fall damage, ragdoll, get up, limp when hurt | done | animation |
 | Stealth: quiet walk, sight cones, takedowns, hiding | done | weapons |
 | Parachute and base jumps from Sajjangarh | basic | activities |
 | First-person view on foot and in vehicles | basic | driving |
@@ -120,6 +120,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Weather and seasons that change what people do | done | city life |
 | Rival gangs with areas of the city | done | city life |
 | Overheard conversations with turn taking | done | city life |
+| Lips that follow recorded voices, listeners who nod, posture by mood | done | animation |
+| Owners who chase, bang on, and fight for a stolen vehicle | done | animation |
 | Visitors who ask the way, follow on foot or by car, and tip | done | city life |
 | Guided tour groups and visitors who take photos | done | city life |
 | Drivers and people on foot who shout at reckless driving | done | city life |

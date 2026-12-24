@@ -37,8 +37,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Sprint and jump at a 2.6 m wall | Catches the edge and pulls up | Catches and climbs | game | fine |
 | Sweep, pour chai, fry, weigh, hammer, sew, selfie, squat, sit, pray, carry a pot, a basket, a tray, walk with a stick | Each has its prop in the hand | Props sat at wrong angles and the pot covered the face | page | fixed |
 | Swim, tread water, and dive with the crouch key | Head and shoulders above water, under only on demand | Whole body under water. The crawl now lies on the surface and Ctrl dives 2.3 m | game | fixed |
-| Let go of the dive key and come up | Surfaces and keeps swimming | Popped out to the waist for a moment. Changed, not filmed again | game | open |
-| Knock someone down | Bodies lie in different poses | Everyone lay flat as a plank | page | open |
+| Hold the dive key, let go, and come up | Goes down head first, surfaces, and keeps swimming | Dives 2.6 m, comes up in 1.5 s, and settles without popping out | game | fixed |
+| Knock someone down | Bodies lie in different poses | Everyone lay flat as a plank. Now ten poses, and people stay down for 2.4 to 4.6 s | game | fixed |
 | Jog and sprint with a rifle or a shotgun | Gun low in both hands, swaying with each step, tight to the chest in a sprint | The upper body was one frozen block | game | fixed |
 | Stand with a rifle | Low ready close to the body, elbows bent | Gun pointed at the ground far ahead with straight arms | game | fixed |
 | Jump with a rifle | Gun stays in both hands | It pointed at the sky | game | fixed |
@@ -58,9 +58,15 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Get into and out of a minibus from both sides | Same, by the driver's door | Same fault and fix. From the far side the hero walks round the front | game | fixed |
 | Get onto and off a bus from both sides | Door folds open, up the steps, across to the seat | Stepped through the right side, which has no door. Now uses the front left door, about 3.3 s | game | fixed |
 | Get onto a tractor from both sides | Climbs on ahead of the rear wheel | Stepped through the rear wheel | game | fixed |
-| Press F beside a car, a lorry, and a bus with a driver inside | The hero pulls the driver out, who falls and flees | The driver vanished and stood beside the car. Now dragged out and thrown down in 0.75 s. Filmed with a placed driver, not in live traffic | game | open |
+| Press F beside a car, a lorry, and a bus with a driver inside | The hero pulls the driver out, who falls and flees | The driver vanished and stood beside the car. Now dragged out and thrown down in 0.75 s | game | fixed |
 | Get into the small hatchback, Ambassador, jeeps, off-roader, SUV, sports car, ambulance | A door opens | The hero steps through the closed door | game | open |
 | Aim and walk forwards, back, left, and right with rifle, shotgun, launcher, and pistol | Legs walk while the upper body holds its aim | As expected. Aim comes up and drops within 0.15 s | game | fine |
+| Stand in front of a car at 30, 45, and 70 km/h | Swept aside, bowled over, thrown over the roof | 45 threw nearly as high as 70. Hips now rise 0, 0.1, and 1.4 m, and you walk again 1.1, 1.4, and 1.9 s after the hit | game | fixed |
+| Ride into a parked lorry at 45 and 70 km/h | Over the handlebars, tumble, get up | The old throw lost the speed of the ride. Now it keeps it, and you walk again after 1.1 s | game | fixed |
+| Get up after a fall | The hero stays in the picture | The camera rose before he did, so he sank out of view | game | fixed |
+| Get out of 13 kinds of vehicle: at rest, rolling, on the side, on the roof, between two lorries, with F tapped five times, and the moment you sit down | On foot at once, never inside anything | 1.1 s from a car, 0.8 s from a bike, 1.5 s from a cab, 2 s from a bus. A press could get lost when the browser drew two frames at one time or missed a key release | game | fixed |
+| Walk against a ladder, climb, step over the parapet, and climb down again | Hands on the rungs, over the wall, backwards over the edge | As expected. About one low house in eight has a ladder on a wall away from the street | game | fine |
+| Swim to a moored boat and press F | Pulls up over the side and takes the helm | As expected, in 1.4 s | game | fine |
 
 ## Traffic
 

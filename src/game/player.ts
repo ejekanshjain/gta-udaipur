@@ -890,6 +890,7 @@ export class Player {
   /** Places the body between physics steps and drives the animation. */
   update(dt: number, alpha: number) {
     const p = this.person
+    this.g.view.sky.murk = 0
     if (this.settling?.finish(dt)) this.settling = null
     if (this.state === 'boarding') this.board(dt)
     else if (this.state === 'riding') this.g.riding.update(dt, alpha)
@@ -946,7 +947,7 @@ export class Player {
       const swims = this.state === 'swim'
       const eye = this.g.view.camera.position
       const wet = swims && this.depth > 0.1 && eye.y < this.g.world.waterLevel(eye.x, eye.z)
-      this.g.view.sky.murk = wet ? 1 : 0
+      if (wet) this.g.view.sky.murk = 1
       const under = swims && this.depth > 0.2
       // Head first on the way down, and nose up on the way back to the air.
       const tip = under ? THREE.MathUtils.clamp(-this.vy * 0.55, -0.7, 1.05) : 0

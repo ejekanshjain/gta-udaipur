@@ -18,7 +18,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Nobody has filmed boarding the open jeep over its sill.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
-- Kicking someone on the ground uses a standing kick.
 
 ## Still to Build
 

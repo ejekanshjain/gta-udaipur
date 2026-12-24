@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Area, LookId } from '../people'
 import { ACTIONS } from '../people/actions'
-import { COVER, ROAD } from '../world/data'
+import { COVER, inBazaar, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import { SQUARES } from '../world/squares'
 import type { Game } from './game'
@@ -21,6 +21,7 @@ interface Walk {
 const O = { x: 0, z: 0, dx: 0, dz: 0 }
 const P = new THREE.Vector3()
 const F = new THREE.Vector3()
+const LENS = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
 
@@ -133,7 +134,8 @@ export class Crowd {
     if (people.group.children.length > 110) return
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2
-      const r = (this.hidden ? 5 : 22) + Math.random() * 62
+      // Most people belong to the streets round you, not to the far end of the quarter.
+      const r = (this.hidden ? 5 : 18) + Math.random() ** 1.35 * 62
       const hit = w.nearestRoad(
         player.pos.x + Math.cos(a) * r,
         player.pos.z + Math.sin(a) * r,
@@ -148,7 +150,7 @@ export class Crowd {
       const d = P.distanceTo(player.pos)
       if (
         d < (this.hidden ? 5 : 14) ||
-        (!this.hidden && d < 60 && this.inView(P)) ||
+        (!this.hidden && d < 60 && this.inView(P) && this.seen(P)) ||
         this.g.solidAt(P.x, P.z, P.y - 1)
       )
         continue
@@ -165,7 +167,7 @@ export class Crowd {
       if (roll < 0.74) {
         this.walks.set(n, {
           edge: hit.edge,
-          node: Math.random() < 0.5 ? w.edgeA[hit.edge] : w.edgeB[hit.edge],
+          node: this.towards(hit.edge, Math.random() < 0.7),
           s: hit.s,
           side,
           pace: 1.05 + Math.random() * 0.5
@@ -174,6 +176,23 @@ export class Crowd {
       } else this.loiter(n, hit.dx, hit.dz, side)
       return
     }
+  }
+
+  /** Whether nothing stands between a point in view and the hero or the lens, so someone who appears there would pop. */
+  private seen(at: THREE.Vector3) {
+    const { player, view } = this.g
+    LENS.copy(view.camera.position).setY(view.camera.position.y - 1.5)
+    return this.g.clearView(player.pos, at) || this.g.clearView(LENS, at)
+  }
+
+  /** The end of a street that lies nearer to the player, or the other one. */
+  private towards(e: number, near: boolean) {
+    const { world: w, player } = this.g
+    w.along(e, 0, O)
+    const a = Math.hypot(O.x - player.pos.x, O.z - player.pos.z)
+    w.along(e, w.edgeLen[e], O)
+    const b = Math.hypot(O.x - player.pos.x, O.z - player.pos.z)
+    return a < b === near ? w.edgeA[e] : w.edgeB[e]
   }
 
   /** Fills the pavements at once, behind the loading screen. */
@@ -703,7 +722,8 @@ export class Crowd {
           : cv === COVER.park
             ? 0.8
             : 0.25
-    return busy * this.g.life.bustle
+    // The bazaars are the fullest streets in the city.
+    return busy * this.g.life.bustle * (inBazaar(x, z) ? 1.7 : 1)
   }
 
   private forget(n: Npc) {

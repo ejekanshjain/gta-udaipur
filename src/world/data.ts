@@ -705,7 +705,7 @@ const BAZAARS: readonly (readonly [number, number, number, number, number])[] = 
   [205, -600, 448, -1171, 24]
 ]
 
-function inBazaar(x: number, z: number) {
+export function inBazaar(x: number, z: number) {
   for (const [ax, az, bx, bz, r] of BAZAARS) {
     const [dx, dz] = [bx - ax, bz - az]
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
