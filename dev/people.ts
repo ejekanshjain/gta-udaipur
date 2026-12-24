@@ -11,6 +11,7 @@ import { Combat } from '../src/game/combat'
 import type { WeaponId } from '../src/game/store'
 import { ACTIONS, type Action, People, type Person } from '../src/people'
 import type { Seat } from '../src/people/seats'
+import { LAYER } from '../src/render/shadows'
 import { falls } from './people.falls'
 import { portraits } from './people.portrait'
 
@@ -36,6 +37,8 @@ sun.shadow.mapSize.set(2048, 2048)
 sun.shadow.normalBias = 0.02
 sun.shadow.bias = -0.0004
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 0.5, far: 50 })
+// People cast their shadows from stand-ins on their own layer.
+sun.shadow.camera.layers.set(LAYER.shade)
 scene.add(sun, sun.target)
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2),

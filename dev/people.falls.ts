@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { HOOKS } from '../src/game/physics'
 import { ACTIONS, type Action, People, type Person } from '../src/people'
+import { LAYER } from '../src/render/shadows'
 
 /** One thing that can happen to a person. Forces match what the game sends. */
 interface Scene {
@@ -127,6 +128,7 @@ export async function falls(q: URLSearchParams) {
     sun.shadow.mapSize.set(1024, 1024)
     sun.shadow.normalBias = 0.02
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 30 })
+    sun.shadow.camera.layers.enable(LAYER.shade)
     scene.add(sun, sun.target, people.group)
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
     world.timestep = STEP

@@ -245,11 +245,12 @@ export class Look {
         texel.rgb *= mix(0.42, 1.0, smoothstep(0.1, 0.95, vAo));
         // Sunlit cotton is about 60 percent reflective. Brighter paint would burn out in the bloom pass.
         texel.rgb *= mix(1.0, 0.66, smoothstep(0.3, 0.85, dot(texel.rgb, vec3(0.3, 0.59, 0.11))));
-        // A valley between folds is dark and keeps more of its colour. A ridge catches a little more light.
-        float crease = fold / (0.0028 + abs(fold)), dip = max(-crease, 0.0), pale = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
-        texel.rgb = max(vec3(0.0), mix(vec3(pale), texel.rgb, 1.0 + 0.3 * dip)) * (1.0 - dip * mix(0.5, 0.7, smoothstep(0.2, 0.55, pale)) + 0.14 * max(crease, 0.0));
-        // Shade on white cotton takes the blue of the sky.
-        texel.rgb *= mix(vec3(1.0), vec3(0.94, 0.98, 1.04), dip * smoothstep(0.3, 0.55, pale));
+        // Cloth keeps room under white, so the sun still models its folds, and a strong dye keeps its hue when the sun is on it.
+        float peak = max(texel.r, max(texel.g, texel.b));
+        texel.rgb *= mix(1.0, mix(1.0, 0.8, smoothstep(0.3, 0.62, peak)), woven);
+        // A valley between folds is in its own shade: darker, a little warmer, and as deep in colour. A ridge catches more light.
+        float dip = smoothstep(0.0004, 0.0075, -fold), ridge = smoothstep(0.0004, 0.0075, fold);
+        texel.rgb *= mix(vec3(1.0), vec3(0.64, 0.6, 0.57), dip) * (1.0 + 0.1 * ridge);
         // Painted skin carries its own shading, which reads as near black in the shade. Lift the darkest skin the most.
         texel.rgb *= mix(1.0, clamp(pow(dot(texel.rgb, vec3(0.3, 0.59, 0.11)) + 0.004, -0.22) * 0.82, 1.0, 1.9), min(1.0, skin));
         if (vEye.w > 0.5) texel.rgb = eyeball(normalize(vEye.xyz));
