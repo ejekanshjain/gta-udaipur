@@ -311,8 +311,10 @@ export class View {
     this.clutter.update(cam.position.x, cam.position.z, cam.position.y)
     this.sky.flash = this.flash
     this.sky.mistLevel = this.water.level
-    this.water.air.set(this.sky.wind, this.rain.amount)
     this.sky.update(this.focus)
+    // The breeze drops once the sun sets, so the evening lake mirrors more of the sky and the lamps.
+    this.water.air.set(this.sky.wind, this.rain.amount)
+    this.water.calm = (1 - this.rain.amount) * shared.uNight.value * 0.6
     if (
       shared.uNight.value > 0.01 &&
       (this.lampsDirty || this.lampAt.distanceTo(V2.set(this.focus.x, this.focus.z)) > 60) &&

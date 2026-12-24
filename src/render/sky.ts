@@ -337,6 +337,8 @@ export class Sky {
         mix(A.up[2] * p.gain, B.up[2] * q.gain)
       )
       .multiplyScalar(1 / Math.PI)
+    // The glow of a low sun spreads over the whole lake.
+    high.lerp(shared.uHazeSun.value, 0.3)
     // Dry haze and mist wash the blue out. Far hills fade into the warm dust at the horizon.
     const milk = Math.min(1, this.haze * 0.75 + this.mist * 0.6)
     CLEAR.copy(BLUE).lerp(MILK, milk).multiplyScalar(white)

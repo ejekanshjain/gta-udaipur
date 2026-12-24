@@ -51,7 +51,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Street fronts: about 660 houses are written one per line in `src/world/houses.ts`. About 270 photographed fronts found no wall on the map, most along Mochiwada.
 - Fetching new Mapillary photos needs an access token, which this project does not have.
 - Chetak Circle, Court Circle, and the new city have shop rows, garages, tea stalls, and yards on their open plots. No open street photo shows these roads, so the fronts are invented.
-- Lake Pichola: only one hotel copies its real front. Old trees between the lakeside houses are fewer than in photos, and a boat close to the west bank cannot see Sajjangarh over the roofs. Strings of bulbs on the roofs show from the terrace, not from across the water at night. The sky and lake are paler and greyer than in winter photos.
+- Lake Pichola: only one hotel copies its real front. Old trees between the lakeside houses are fewer than in photos, and a boat close to the west bank cannot see Sajjangarh over the roofs. Strings of bulbs on the roofs show from the terrace, not from across the water at night.
 - Open ground round Court Circle, Fatehpura, and Savina is still bare sand behind the roadside plots. Real plots have walls, sheds, and parked lorries.
 - Hiran Magri main road, 100 Feet Road, and University Road have not been driven since their plots were filled.
 

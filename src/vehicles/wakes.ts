@@ -37,13 +37,16 @@ float noise(vec2 p) {
 }
 void main() {
   float side = abs(vInfo.x), age = vInfo.z, metres = side * vInfo.y;
-  float n = noise(vWorld.xz * 2.6) * 0.6 + noise(vWorld.xz * 7.1) * 0.4;
+  float broad = noise(vWorld.xz * 0.9), n = noise(vWorld.xz * 4.3) * 0.5 + noise(vWorld.xz * 12.7) * 0.5;
   float fade = (1.0 - age) * (1.0 - age) * vInfo.w;
   // Churned foam down the middle breaks into flecks as it ages.
-  float foam = smoothstep(1.7 + age * 1.6, 0.2, metres) * smoothstep(0.25 + age * 0.5, 0.7 + age * 0.25, n) * fade;
+  float core = smoothstep(1.5 + broad * 0.7 + age * 1.6, 0.1, metres);
+  float foam = core * mix(0.4 + 0.6 * n, smoothstep(0.45, 0.8, n), smoothstep(0.02, 0.3, age)) * fade;
   // Two bow waves spread out in a V. Each has a bright crest and a dark trough behind it.
-  float crest = smoothstep(0.16, 0.0, abs(side - 0.86)) * (0.55 + 0.6 * n) * fade;
-  float trough = smoothstep(0.2, 0.0, abs(side - 0.62)) * fade;
+  // They rise a few metres behind the hull.
+  float rise = smoothstep(1.6, 5.0, vInfo.y);
+  float crest = smoothstep(0.14, 0.0, abs(side - 0.86 + (broad - 0.5) * 0.08)) * smoothstep(0.2, 0.8, broad * 0.6 + n * 0.5) * fade * rise;
+  float trough = smoothstep(0.2, 0.0, abs(side - 0.62)) * fade * rise;
   float light = min(foam * 0.85 + crest * 0.32, 0.9), dark = trough * 0.38 * (1.0 - light);
   float a = light + dark;
   if (a < 0.004) discard;

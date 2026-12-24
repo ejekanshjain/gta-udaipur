@@ -30,6 +30,7 @@ uniform vec2 uLens;
 uniform vec4 uShoreRect;
 /** Wind and rain, each 0 to 1. */
 uniform vec2 uAir;
+uniform float uCalm;
 uniform vec3 uSunDir, uSunColor;
 uniform float uTime, uNight, uPixel;
 ${SKY_GLSL}
@@ -50,7 +51,7 @@ void main() {
   // Gusts ruffle some of the lake and leave the rest calm. Banks and houses shelter the edge.
   float gust = texture2D(uWaves, p / 410.0 + uTime * vec2(-0.0011, 0.0008)).b * 0.6
     + texture2D(uWaves, p.yx / 131.0 + uTime * vec2(0.0019, -0.0013)).b * 0.4;
-  float sigma = mix(0.035, 0.13, smoothstep(0.38, 0.6, gust)) * (0.65 + uAir.x * 1.1) * mix(0.55, 1.0, smoothstep(2.0, 50.0, shore)) + uAir.y * 0.05;
+  float sigma = mix(0.035, 0.13, smoothstep(0.38, 0.6, gust)) * (0.65 + uAir.x * 1.1) * mix(0.55, 1.0, smoothstep(2.0, 50.0, shore)) * (1.0 - uCalm) + uAir.y * 0.05;
   vec2 w = ripples(p, 21.0, 0.55) * 0.55 + ripples(p.yx + 3.7, 6.3, 0.42) * 0.8;
   if (dist < 160.0) w += ripples(p, 1.9, 0.3) * 0.7 * smoothstep(160.0, 60.0, dist);
   if (dist < 40.0) w += ripples(p.yx - 1.3, 0.62, 0.2) * 0.75 * smoothstep(40.0, 8.0, dist);
@@ -225,6 +226,7 @@ export class Water {
   private readonly lens = { value: new THREE.Vector2(0.5, 0.87) }
   /** Wind and rain, each 0 to 1. They roughen the water. */
   readonly air = new THREE.Vector2(0.15, 0)
+  private readonly still = { value: 0 }
   /** Asks the graphics card whether any water pixel was drawn. */
   private query: WebGLQuery | null = null
   private asking = false
@@ -244,6 +246,7 @@ export class Water {
         uMirrorOn: this.on,
         uLens: this.lens,
         uAir: { value: this.air },
+        uCalm: this.still,
         uShore: { value: shoreMap(world) },
         // Samples sit on the grid points, so the picture starts half a step before the first one.
         uShoreRect: {
@@ -332,6 +335,11 @@ export class Water {
     return this.seen
   }
 
+  /** How far the ripples have died down, 0 to 1. */
+  set calm(v: number) {
+    this.still.value = v
+  }
+
   /** Renders the mirrored skyline when a lake is close enough to matter. */
   reflect(
     renderer: THREE.WebGLRenderer,
@@ -387,7 +395,8 @@ export class Water {
     renderer.setRenderTarget(this.target)
     renderer.clear()
     renderer.render(scene, c)
-    this.smear.uniforms.reach.value = (0.05 + this.air.x * 0.1) * 2.4 * this.lens.value.y
+    this.smear.uniforms.reach.value =
+      (0.05 + this.air.x * 0.1) * (1 - this.still.value * 0.5) * 2.4 * this.lens.value.y
     renderer.setRenderTarget(this.soft)
     renderer.render(this.quad, c)
     renderer.setRenderTarget(null)

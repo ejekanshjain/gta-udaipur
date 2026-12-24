@@ -348,6 +348,9 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Jagdish Chowk and Fateh Sagar at 5:20 pm | Warm light | Flat and grey. Now warm, with peach clouds | shots | fixed |
 | Every weather state set by hand | Seven distinct looks | Mist hides the lake at dawn, dust turns the air ochre, cloud dims the sun | shots | fine |
 | Weather left to change by itself for days | States follow each other | Not watched | none | open |
+| Clear days at 10, 1, and 4 pm beside winter photos of Lake Pichola | Blue overhead, pale and warm at the horizon, few clouds | The sky was nearly white. Now blue, and each clear day has its own share of cloud | shots | fixed |
+| Lake Pichola, Fateh Sagar, Badi, and the river, from a roof, a ghat, and a boat | Dark navy water with ripples and dim, broken reflections | Milky and smooth as glass. Now navy, with sun glitter by day and streaks of lamp light at night | shots | fixed |
+| Drove a speedboat with W and A | Foam and a spreading wake that follows the turn | Only spray. Now a wake that fades over 11 s, also behind the tour boats | game | fixed |
 | Lightning in a monsoon night | Lights the street for an instant | The street lit up as by day | shots | fine |
 | Looked up at 10 pm | Moon with its phase, stars, drifting cloud | All three | shots | fine |
 | Contact shadows | A soft patch under people, animals, and vehicles | Seen under the player. Not checked under vehicles and animals | shots | open |
