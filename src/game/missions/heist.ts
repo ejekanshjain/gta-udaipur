@@ -281,7 +281,7 @@ export const HEIST: MissionDef[] = [
       const { g } = m
       const quiet = g.missions.plan.approach === 'quiet'
       g.police.enabled = false
-      const spot = quiet ? { x: 631, z: -2760 } : { x: 2439, z: -1705 }
+      const spot = quiet ? { x: 631, z: -2760 } : { x: 1367, z: -1748 }
       const place = m.kerb(spot.x, spot.z)
       const van = m.vehicle(quiet ? 'tempo' : 'truck', spot.x, spot.z, place.heading + Math.PI / 2)
       m.failIf(() => van.wrecked, `The ${van.spec.name} is wrecked, and the plan with it.`)
@@ -585,11 +585,14 @@ async function siege(
   const { site } = g.missions
   m.objective('Drive through the gate')
   const mark = g.markers.beacon(GATE.x + 2, GATE.z, 4)
+  g.setGoal({ x: GATE.x + 2, z: GATE.z, label: 'Gate', kind: 'objective' })
   await m.until(
     () =>
-      van.position.x < GATE.x + van.spec.size.z / 2 + 1.4 && Math.abs(van.position.z - GATE.z) < 5
+      Math.abs(van.position.x - GATE.x) < van.spec.size.z / 2 + 1.4 &&
+      Math.abs(van.position.z - GATE.z) < 5
   )
   mark()
+  g.setGoal(null)
   site.smash()
   const men = [
     m.enemy('tshirt', SITE.x - 2, SITE.z - 4, 1.57, 'pistol', 65),
