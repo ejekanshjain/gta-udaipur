@@ -170,6 +170,8 @@ async function measure(s, seconds) {
     ['draw', v.output, 'render']
   ])
     time(k, o, f)
+  // Tile data arrives from the workers between frames.
+  for (const k of v.streamer.workers) time('tileIn', k, 'onmessage')
 
   // GPU time by pass, where the driver reports it.
   const gl = v.renderer.getContext()
@@ -249,6 +251,8 @@ async function measure(s, seconds) {
   info.autoReset = false
   info.reset()
   const frames = []
+  const hitches = []
+  let before = { ...cpu }
   let calls = 0
   let tris = 0
   let last = performance.now()
@@ -257,6 +261,19 @@ async function measure(s, seconds) {
     const tick = () => {
       const now = performance.now()
       frames.push(now - last)
+      if (now - last > 25) {
+        // Name the systems that took the time in a long frame.
+        const top = Object.keys(cpu)
+          .map(k => [k, +(cpu[k] - before[k]).toFixed(1)])
+          .filter(e => e[1] >= 1)
+          .sort((a, b) => b[1] - a[1])
+        hitches.push({
+          ms: Math.round(now - last),
+          at: Math.round(now - end + seconds * 1000),
+          ...Object.fromEntries(top)
+        })
+      }
+      before = { ...cpu }
       last = now
       calls += info.render.calls
       tris += info.render.triangles
@@ -305,6 +322,7 @@ async function measure(s, seconds) {
     )
   }
   if (drive) out.metres = Math.round(drive.gone)
+  out.hitches = hitches.sort((a, b) => b.ms - a.ms).slice(0, 8)
   return out
 }
 
@@ -347,9 +365,10 @@ try {
     const r = await page.evaluate(measure, s, s.to ? 12 : 6)
     all[n] = r
     writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`)
-    const { gpu, cpu, ...top } = r
+    const { gpu, cpu, hitches, ...top } = r
     console.log(n, JSON.stringify(top))
     console.log('  gpu', JSON.stringify(gpu), 'cpu', JSON.stringify(cpu))
+    for (const h of hitches) console.log('  long', JSON.stringify(h))
   }
 } finally {
   await browser.close()

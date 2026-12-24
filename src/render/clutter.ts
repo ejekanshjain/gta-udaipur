@@ -67,6 +67,7 @@ export class Clutter {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })
     const [dry, green] = [cells.grassDry, cells.grassGreen]
     patch(m, 'grass', {
+      rough: true,
       uniforms: { uLeaf: { value: sheet } },
       vertexHead: 'attribute float kind; varying vec2 vG; varying float vH;',
       vertex: /* glsl */ `
@@ -99,7 +100,7 @@ export class Clutter {
     for (const q of [this.grass, this.stones]) {
       q.count = 0
       q.frustumCulled = false
-      q.receiveShadow = true
+      q.renderOrder = 1
       this.group.add(q)
     }
     this.stones.castShadow = true

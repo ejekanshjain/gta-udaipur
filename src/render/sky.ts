@@ -122,7 +122,8 @@ export class Sky {
     })
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), material)
     this.mesh.frustumCulled = false
-    this.mesh.renderOrder = -10
+    // Last of the solid things, so only pixels that still show sky pay for it.
+    this.mesh.renderOrder = 1.5
     this.domeScene.add(new THREE.Mesh(this.mesh.geometry, material))
     this.pmrem = new THREE.PMREMGenerator(renderer)
     scene.add(this.mesh, this.sun, this.sun.target)

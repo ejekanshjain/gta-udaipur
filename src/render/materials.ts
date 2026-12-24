@@ -132,7 +132,7 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
         vec3 r = reflect(-toEye, nw);
         float f = 0.12 + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 4.0);
         vec3 sky = skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
-        totalEmissiveRadiance += sky * f * gloss * 0.75 + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6;
+        totalEmissiveRadiance += sky * f * gloss * 0.75 + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
       }
       if (uNight > 0.01 && tex.a > 0.04) {
         bool sign = layer >= ${L.SIGN_0}.0 - 0.5;

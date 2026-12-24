@@ -328,12 +328,13 @@ export class Vegetation {
           transformed.z += cos(uTime * 1.1 + ph + position.x * 0.5) * sw;
         #endif`,
       fragmentHead: 'uniform sampler2D uLeaf; varying vec2 vUvLeaf; varying vec4 vLeaf;',
+      rough: true,
       map: LEAF_MAP,
       // Light passes through leaves, so both sides shade from the crown's outward normal.
       normal: 'if (vLeaf.w > 0.5) normal = normalize(vNormal);',
       emissive: /* glsl */ `
         float through = pow(max(dot(normalize(vWorld - cameraPosition), uSunDir), 0.0), 3.0);
-        totalEmissiveRadiance += vLeaf.w * diffuseColor.rgb * uSunColor * vec3(0.9, 1.0, 0.35) * through * 0.16;`
+        totalEmissiveRadiance += vLeaf.w * diffuseColor.rgb * uSunColor * vec3(0.9, 1.0, 0.35) * through * 0.16 * sunShade;`
     })
     // Shadow passes overwrite a depth material's map, so the leaf cut-out uses its own uniform.
     const depth = new THREE.MeshDepthMaterial({
@@ -372,7 +373,8 @@ export class Vegetation {
       m.count = 0
       m.frustumCulled = false
       solid(m, true, false)
-      m.receiveShadow = true
+      // Leaves overlap many times over, so they draw after the walls that hide most of them.
+      m.renderOrder = 1
       m.customDepthMaterial = depth
       this.near.push(m)
       this.group.add(m)
@@ -384,6 +386,7 @@ export class Vegetation {
     quad.setAttribute('kind', this.farKind)
     const board = new THREE.MeshLambertMaterial()
     patch(board, 'board', {
+      rough: true,
       uniforms: { uSheet: { value: sheet } },
       vertexHead:
         'attribute float kind; varying vec2 vSheet; varying float vRnd; varying float vAcross;',
@@ -411,7 +414,7 @@ export class Vegetation {
     this.far.count = 0
     this.far.frustumCulled = false
     solid(this.far, false, false)
-    this.far.receiveShadow = true
+    this.far.renderOrder = 1
     this.far.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this.group.add(this.far)
   }

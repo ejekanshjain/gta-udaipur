@@ -44,7 +44,7 @@ export const shared = {
 export const SHADOW_GLSL = /* glsl */ `
 uniform highp sampler2DShadow uShadowNear; uniform highp sampler2DShadow uShadowFar;
 uniform mat4 uShadowNearMat; uniform mat4 uShadowFarMat; uniform vec4 uShadowBias;
-float cityShadow(vec3 p, vec3 n) {
+float cityShadow(vec3 p, vec3 n, float taps) {
   // Step off the surface, further where the light only grazes it, so a wall never shades itself.
   float off = 1.5 - clamp(dot(n, uSunDir), 0.0, 1.0);
   vec3 c = (uShadowNearMat * vec4(p + n * (uShadowBias.y * off), 1.0)).xyz;
@@ -57,11 +57,14 @@ float cityShadow(vec3 p, vec3 n) {
     far = mix(texture(uShadowFar, f), 1.0, smoothstep(0.4, 0.5, max(g.x, g.y)));
     if (edge >= 0.5) return far;
   }
-  // Four taps, each already a blend of four texels, give a soft edge about 25 cm wide.
-  float t = uShadowBias.x;
-  float s = texture(uShadowNear, vec3(c.xy + vec2(-0.95, 0.35) * t, c.z)) + texture(uShadowNear, vec3(c.xy + vec2(0.35, 0.95) * t, c.z))
-    + texture(uShadowNear, vec3(c.xy + vec2(0.95, -0.35) * t, c.z)) + texture(uShadowNear, vec3(c.xy + vec2(-0.35, -0.95) * t, c.z));
-  return mix(s * 0.25, far, smoothstep(0.44, 0.5, edge));
+  float s = texture(uShadowNear, c);
+  if (taps > 1.5) {
+    // Four taps, each already a blend of four texels, give a soft edge about 25 cm wide.
+    float t = uShadowBias.x;
+    s = 0.25 * (texture(uShadowNear, vec3(c.xy + vec2(-0.95, 0.35) * t, c.z)) + texture(uShadowNear, vec3(c.xy + vec2(0.35, 0.95) * t, c.z))
+      + texture(uShadowNear, vec3(c.xy + vec2(0.95, -0.35) * t, c.z)) + texture(uShadowNear, vec3(c.xy + vec2(-0.35, -0.95) * t, c.z)));
+  }
+  return mix(s, far, smoothstep(0.44, 0.5, edge));
 }`
 
 /** The three.js sun loop, with the cached city shadow multiplied into the sunlight. */
@@ -112,6 +115,8 @@ export function patch(
     normal?: string
     emissive?: string
     lamps?: boolean
+    /** One shadow tap instead of four, for leaves and grass that overlap many times. */
+    rough?: boolean
   } = {}
 ) {
   m.onBeforeCompile = (s: Shader) => {
@@ -150,7 +155,7 @@ export function patch(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         // How much sun reaches this point past buildings and trees. People and vehicles add theirs in the light loop.
-        float sunShade = cityShadow(vWorld, inverseTransformDirection(normalize(vNormal), viewMatrix));
+        float sunShade = cityShadow(vWorld, inverseTransformDirection(normalize(vNormal), viewMatrix), ${extra.rough ? '1.0' : '4.0'});
         ${extra.emissive ?? ''}
         ${
           extra.lamps === false
