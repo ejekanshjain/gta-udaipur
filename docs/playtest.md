@@ -573,3 +573,34 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Empty a submachine gun in a crowd | The crowd gasps once | It gasped at every shot, now once | sound log | fixed |
 | Run from the police, and gallop on a horse | The commentator chants | Once each time | sound log | fine |
 | Fall 14 m | A scream on the way down, then the landing | As expected | sound log | fine |
+
+## The First Hour as a New Player
+
+Played at normal speed with keys and mouse, in sessions of 80 s that continue from the save. Each session keeps a picture every 3 s.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Start a new game and look round | The screen says what to do first, and you face it | Nothing said where to go, and the mission marker stood behind you. Now "Meet Kaka Bhanwar at the yellow marker" shows at the top left and you face the marker, 14 m ahead | game | fixed |
+| Listen to Kaka in Khamma Ghani and skip lines with Space | Afterwards you see the auto you must take | The auto stood behind the camera. Now the view turns to it, 21 m straight ahead | game | fixed |
+| Walk from Kaka to his auto | A clear lane | Two vendors' handcarts stood across the mouth of the lane. Vendors now go home when a mission empties the road | code | fixed, not played again |
+| Drive Kaka's auto to Jagdish Chowk | You get there with the route on the radar | Works at 35 km/h. The radio host and the place names show at the edges | game | fine |
+| Continue a save made in the middle of the first mission | You stand at the mission marker again | As expected | game | fine |
+| Open the map, the phone, and the pause menu, and close each | One key each way | As expected. The first save comes after 60 s or when the tab closes | game | fine |
+| Punch a passer-by nine times beside a constable | One star and an officer on foot | Two stars and a call for a roadblock within 5 s, and an arrest 18 s after the first punch. Fists and sticks alone now stay at one star | code | fixed, not played again |
+| Punch a sadhu 12 times with no police near | People react, and no star without an officer who sees it | No star in 24 s. The commentator jokes about it | game | fine |
+| Read the Busted card after an arrest | One arrest and one bail | The arrest ran a second time behind the card, and the text on the card changed. Now one arrest costs one bail | code | fixed, not played again |
+| Get grabbed by an officer while on a motorbike | The line names the bike | It said "An officer has your door". Now it says "An officer has hold of your bike" | game | fixed |
+| Close the tab on the Busted card, then continue | Bail is paid and you stand at the station | Money and place stayed as they were, so closing the tab skipped bail. The save now takes the bill and puts you at the station or hospital | code | fixed, not played again |
+| Steal a parked motorbike beside a constable on his beat | A star | A star at once and a grab within 5 s. Harsh, but he stands 10 m away | game | fine |
+| Buy Kesar Rabdi at Gangaur Lassi Wala | A stall that sells rabdi | No stall sold any. It now costs ₹50 at the lassi stall and at Delhi Gate, and the keeper says "Finish it. I am watching." | game | fixed |
+| Mallatalai Hop in a sports car from 85 m back | A clear run-up and a counted jump | A field wall stood 12 m before the ramp and stopped the car at 143 km/h. Now the run-up is clear, the car flew 111.6 m, and the card said "Crash Landing" | game | fixed |
+| Look for anything solid on the line of all 16 stunt ramps | Nothing for 55 m before and 65 m after | Field walls 12 to 22 m before Mallatalai Hop, Pichola View, and Marble Mile, and trees or walls on three more. All 16 lines are now kept clear. Only Mallatalai Hop was checked again | game | fixed |
+| Crash a car 5 m from the lassi stall | The keeper shouts at you | Nobody at a stall reacted to a crash. Now the keeper hears it and shouts. A hit on the counter itself was not filmed, because the lane is too narrow for the test driver | game | fixed |
+| Drive past a speed camera and through a slide zone | A speed and a medal, a score and a medal | Not played. The test driver left the road in three tries | game | open |
+| Read what each skill changes | Every skill changes something you feel | Stamina: 10 to 22 s of sprint. Shooting: spread 1.2 to 0.75. Strength: blows 0.9 to 1.3. Stealth: noise 1.1 to 0.65. Riding: bucks 1 to 0.55. Driving and flying: crash harm down to 60 percent | code | fine |
+| Commentator on Off, Sometimes, and Non-Stop | Silent, a line now and then, a line every few seconds | By the timers: never, every 25 to 40 s, and every 6 to 10 s. On Sometimes one line came about every 30 s | game | fine |
+| Walk up to someone on the ghat and talk | The talk prompt shows as you arrive | It took several seconds to show. Meanwhile E did nothing and Q said "No Cover Here" | game | open |
+| Drive close along a row of shop fronts | The camera stays in the street | It goes under the awnings | game | open |
+| Watch the first seconds of the first mission | Only Kaka speaks | A prompt for a dog and a commentator line show while Kaka talks | game | open |
+| Fist fight in a lane while a motorbike passes | The camera keeps clear of people | A rider's head filled a third of the picture for a moment | game | open |
+

@@ -9,7 +9,11 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Play the 17 missions by hand at normal speed. The test driver finished them all, but it cannot say how they feel.
 - Play the three missions in `src/game/missions/encore.ts`: a forgery, a camel race, and a lorry with a gun on top. They stay out of the story until then.
 - Play the strangers' stories, and street events by hand. The test player can't walk well enough in crowded lanes.
-- Fly the trials, hit the stunt jumps, speed cameras, and slide zones. None were played after the last changes.
+- Fly the trials, pass a speed camera, and drift through a slide zone. None were played after the last changes. One stunt jump was played: Mallatalai Hop.
+- Hit the other 15 stunt jumps. Their run-ups were cleared of walls and trees, but only Mallatalai Hop was driven afterwards.
+- Play these fixes, which nobody has seen in the game yet: a fist fight beside a constable stays at one star, one arrest costs one bail, closing the tab on the Busted card still costs bail, and no handcart blocks the lane to Kaka's auto.
+- Drive into the counter of a stall. The keeper shouts at a crash within 5 m, but nobody has filmed a hit on the counter itself.
+- Still not played by hand: the wedding, the festival, the aarti, the thief and accident scenes, the bus and the sunset boat to their last stop, and the voices of taxi passengers.
 - Park at home and find the vehicle there after a reload, and drive a stock run to the end.
 - Drive in rain and at night. Drive for 10 minutes across the whole map and watch for stuck cars, slowdowns, and growing memory.
 - Ride while the police chase you, and stay on an animal that bucks.
@@ -18,6 +22,14 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Nobody has filmed boarding the open jeep over its sill.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
+- Ramming a parked car does not wake its alarm. The knock is forgotten before the alarm looks for it: `Fleet.emit` clears `crashed` before `Traffic.wail` reads it. Found by reading, not played.
+- The talk prompt takes several seconds to show when you walk up to someone on the ghat.
+- The chase camera goes under shop awnings when you drive close along shop fronts, and through a passing rider in a narrow lane.
+- A prompt for a dog and a commentator line show during Kaka's first talk. The first minute should belong to him.
+- The opening view at Gangaur Ghat is dull at 7:36 am: grey paving, a brown seam of dirt where it meets the road, and little colour until the bazaar.
+- Handcart wheels are thin octagons when you stand beside them.
+- For the world agent: `src/world/landmarks/clear.ts` now keeps a strip clear at every stunt ramp, read from `JUMPS`.
+- For the story agent: Khamma Ghani turns the camera to the auto after Kaka's talk, one line before `m.board`.
 
 - Jagdish Chowk is thin on people for a real morning. Doubling the crowd cost 19 fps in the bazaar, so people need to get cheaper to draw first.
 - Nobody has filmed a jump over a wide gap between two roofs.
