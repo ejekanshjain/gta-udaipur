@@ -23,6 +23,8 @@ export class Voices {
   private index: Record<string, Cue> = {}
   private readonly packs = new Map<string, Promise<ArrayBuffer | null>>()
   private readonly now: Speaking[] = []
+  /** Lines that play or load now, so that cut() can end them. */
+  private readonly live = new Map<string, AudioBufferSourceNode | null>()
 
   constructor(private readonly bank: () => Bank | undefined) {
     // Until the lines are recorded there is nothing to load, and people only move their lips.
@@ -62,12 +64,16 @@ export class Voices {
     const cue = this.index[id]
     const bank = this.bank()
     if (!cue || !bank || this.now.length > 5) return
+    this.live.set(id, null)
     const data = await this.pack(voice)
     if (!data) return
     const { ctx } = bank
     const buffer = await ctx.decodeAudioData(data.slice(cue[0], cue[0] + cue[1])).catch(() => null)
-    if (!buffer) return
+    // Someone may have skipped the line while it loaded.
+    if (!buffer || !this.live.has(id)) return
     const source = new AudioBufferSourceNode(ctx, { buffer })
+    this.live.set(id, source)
+    source.addEventListener('ended', () => this.live.delete(id))
     const gain = new GainNode(ctx, { gain: 1.15 * loud })
     if (!at) {
       // The commentator sits next to you, not in the street.
@@ -86,6 +92,12 @@ export class Voices {
       pan.disconnect()
     }
     source.start()
+  }
+
+  /** Ends a line early. */
+  cut(id: string) {
+    this.live.get(id)?.stop()
+    this.live.delete(id)
   }
 
   /** Moves the voices with their speakers and bends their pitch as you race past. Call every frame. */

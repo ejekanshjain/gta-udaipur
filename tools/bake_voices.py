@@ -2,7 +2,7 @@
 
 Usage: python3 tools/bake_voices.py [folder]
 
-The folder holds one audio file per line id from assets-src/voices/lines.json, such as oldMan_greet_1.mp3.
+The folder holds one audio file per line id from lines.json and story.json in assets-src/voices, such as oldMan_greet_1.mp3.
 It defaults to claude-scratchpad/voices/raw. Lines without a file are listed and left out, so you can run
 this at any time. Each voice becomes public/audio/voices/<voice>.bin, which holds small Ogg files one after
 the other. index.json gives [first byte, byte count, seconds] for every line, so the game decodes one line
@@ -77,7 +77,7 @@ def bake(path, emotion):
 
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'claude-scratchpad/voices/raw'
-    lines = json.loads((ROOT / 'assets-src/voices/lines.json').read_text('utf8'))['lines']
+    lines = [l for f in ('lines.json', 'story.json') for l in json.loads((ROOT / 'assets-src/voices' / f).read_text('utf8'))['lines']]
     files = {f.stem: f for f in sorted(folder.glob('*')) if f.suffix in ('.mp3', '.wav', '.ogg', '.m4a', '.flac')}
     known = {l['id'] for l in lines}
     todo = [l for l in lines if l['id'] in files]

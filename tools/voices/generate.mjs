@@ -10,7 +10,7 @@ const R = new URL('../../', import.meta.url).pathname,
 export default async function ({ context }) {
   const end = Date.now() + Number(process.env.MS ?? 540000)
   const read = f => JSON.parse(fs.readFileSync(S + f))
-  const { lines } = read('lines.json'),
+  const lines = [...read('lines.json').lines, ...read('story.json').lines],
     cast = read('casting.json')
   const page = await context.newPage(),
     bad = [],

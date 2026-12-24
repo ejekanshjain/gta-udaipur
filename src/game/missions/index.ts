@@ -10,6 +10,7 @@ import { NOTES } from './messages'
 import { DEFAULT_PLAN, type Plan, safePlan } from './plan'
 import { type Checkpoint, type MissionDef, MissionEnd, Script } from './script'
 import { Site } from './site'
+import { Speech } from './speech'
 import { STORY } from './story'
 
 /** Viewpoints that pay out when you photograph them. */
@@ -63,7 +64,13 @@ export class Missions {
   /** True while a mission is setting itself up. */
   busy = false
 
+  /** The recorded words of the story, once they are loaded. */
+  speech: Speech | null = null
+
   constructor(private readonly g: Game) {
+    void Speech.load().then(s => {
+      this.speech = s
+    })
     this.contacts = new Contacts(g)
     this.site = new Site(g)
     g.saves.add('missions', {

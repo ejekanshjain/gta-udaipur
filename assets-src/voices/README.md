@@ -5,7 +5,8 @@
 - `voices` lists each voice with a casting note.
 - `text` is the subtitle, `spoken` adds delivery tags such as `[laughs]`, and `en` is the English subtitle.
 - `priority` 1 is recorded first. `curse` marks mild swearing that a setting can turn off.
-- Lines with a `talk` id are overheard conversations. `turn` gives their order.
+- `story.json` holds the words of the missions in the same format. Pieces with the same `talk` id make up one line, in `turn` order. Their `en` texts joined by spaces are the exact words in the mission script, which is how the game finds them. Each story character has a casting note under `voices`, and passers-by, Veer, and Meera use their voices from `lines.json`.
+- Lines with a `talk` id in `lines.json` are overheard conversations. `turn` gives their order.
 
 Never change the words of an id that exists. Add a new line with a new id instead.
 

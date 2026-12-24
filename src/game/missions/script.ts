@@ -7,6 +7,7 @@ import type { Game } from '../game'
 import type { Npc } from '../npc'
 import { type Blip, type HeroId, store, type WeaponId } from '../store'
 import { isGun } from '../weapons/data'
+import type { Piece } from './speech'
 
 /** Thrown to unwind a mission. text is shown on the failed card, and is empty when the player quits. */
 export class MissionEnd extends Error {
@@ -341,8 +342,23 @@ export class Script {
 
   private partner: Npc | null = null
 
-  /** A line of dialogue, held long enough to read. Close conversations get film shots, and E skips a line. */
+  /** A line of dialogue. Once all its pieces are recorded, they are spoken in turn. Until then it is only shown. */
   async say(who: string, text: string, speaker?: Npc | null, mood: Mood = 'neutral') {
+    const { speech } = this.g.sound
+    const pieces = this.g.missions.speech?.find(who, text)
+    if (!pieces?.every(p => speech.length(p.id) !== null))
+      return this.utter(who, text, speaker, mood)
+    for (const p of pieces) await this.utter(who, p.text, speaker, mood, p)
+  }
+
+  /** Shows one piece of dialogue, and plays its recording if it has one. Close conversations get film shots, and E skips it. */
+  private async utter(
+    who: string,
+    text: string,
+    speaker: Npc | null | undefined,
+    mood: Mood,
+    voiced?: Piece
+  ) {
     const { g } = this
     const p = g.player
     if (speaker) this.partner = speaker
@@ -366,12 +382,21 @@ export class Script {
     let wide = film && this.clock < TITLE
     if (wide && other) this.pair(p.pos, other.pos)
     else if (film) close()
-    store.set({ subtitle: { who, text }, cinema: film })
+    store.set({ subtitle: { who, text, en: voiced?.en }, cinema: film })
     const body = speaker?.person ?? (film ? p.person : null)
+    const { speech } = g.sound
+    const long = voiced ? speech.length(voiced.id) : null
+    if (voiced && long !== null) {
+      // The hero talks from where they are. Anyone else you cannot see is on the phone.
+      const mine = !speaker && who.toLowerCase() === p.hero
+      void speech.say(voiced.id, voiced.voice, speaker?.pos ?? (mine ? p.pos : null), 1.1)
+      if (body) body.speech = long
+      else if (mine) p.person.speech = long
+    }
     body?.play('talk', { upper: true, loop: true })
     body?.feel(mood)
     if (film) p.frozen = true
-    const until = this.clock + 1.4 + text.length * 0.048
+    const until = this.clock + (long === null ? 1.4 + text.length * 0.048 : long + 0.25)
     const from = this.clock + 0.35
     try {
       await this.until(() => {
@@ -391,6 +416,8 @@ export class Script {
         )
       })
     } finally {
+      if (voiced) speech.cut(voiced.id)
+      if (body && long !== null) body.speech = null
       body?.stop('talk')
       body?.feel('neutral')
       store.set({ subtitle: null })
