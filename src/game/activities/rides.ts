@@ -236,7 +236,7 @@ const train: Run = async m => {
   let speed = 0
   let clack = 0
   const last = course.length - 60
-  const seat = { x: 0, y: 0, z: 0, heading: 0, distance: 19, height: 3.4 }
+  const seat = { x: 0, y: 0, z: 0, heading: 0, distance: 17, height: 5.4 }
   p.frozen = true
   p.person.root.visible = false
   const run = (dt: number) => {

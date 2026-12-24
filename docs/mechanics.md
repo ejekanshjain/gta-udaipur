@@ -13,7 +13,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Swim, dive, underwater breath, climb out | basic | animation |
 | Fall damage, ragdoll, get up, limp when hurt | basic | animation |
 | Stealth: quiet walk, sight cones, takedowns, hiding | done | weapons |
-| Parachute and base jumps from Sajjangarh | done | activities |
+| Parachute and base jumps from Sajjangarh | basic | activities |
 | First-person view on foot and in vehicles | basic | driving |
 | Two heroes with a sky-high switch and lives of their own | done | economy |
 | One special ability for each hero, with a meter | basic | economy |
@@ -84,15 +84,15 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Street, bike, boat, and off-road races | done | activities |
-| Stunt jumps with a slow camera, and flying trials | done | activities |
+| Street, bike, boat, and off-road races | basic | activities |
+| Stunt jumps with a slow camera, and flying trials | basic | activities |
 | Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | basic | activities |
 | Strangers with short stories, and random events on the street | basic | activities |
-| Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | done | activities |
-| Collectibles across the city with a reward | done | activities |
+| Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | basic | activities |
+| Collectibles across the city with a reward | basic | activities |
 | Rampage-style survival waves | basic | activities |
 | Completion tracker and awards | done | activities |
-| Speed cameras, slide zones, near misses, wheelies, and long jumps that pay | done | activities |
+| Speed cameras, slide zones, near misses, wheelies, and long jumps that pay | basic | activities |
 | Flights under bridges and roof runs over planks | basic | activities |
 | Bets on races, medals, best scores, and retry | done | activities |
 

@@ -274,3 +274,23 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Type 53 codes one after another                                     | Each works or explains why not                                      | All did. Speedboat refused away from water, waypoint refused without one                  | game | fine   |
 | Turn every lasting cheat off again                                  | Nothing stays on                                                    | 0 left on                                                                                 | game | fine   |
 | Teleport during a three-star chase, and while a mission starts | You arrive still wanted, and the mission start refuses kindly | As expected | game | fine |
+
+## Activities
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Rani Road Sprint to the end with a ₹100 bet | Rivals race, a result card shows, the bet pays or is lost | Rivals averaged about 75 km/h. I came in too late, lost ₹100, and Try Again worked | game | fine |
+| Win a race | First place, gold, triple bet | Not played | | open |
+| Old city autos, hill climb, regatta, Badi rally, first 20 s of each | Grid, countdown, rivals drive the course | All raced. Badi rivals drove too fast out of sight. Slowed, not raced again | game | open |
+| Tractor race in the Bargaon lanes | Room to pass | Tractors jammed. The course moved to a wider road, not raced again | game | open |
+| Stunt jump from Badi in the sports car | Slow side camera, the car lands on its wheels | It tumbled at first. With a flatter ramp and a steadier flight it flew level. The landing was off screen | game | open |
+| First Steps roof run | Planks lead from roof to roof | Reached gate 7 of 10. Falls used to kill you and now return you to the last gate, not yet seen | game | open |
+| Parachute from 600 m | Opens, turns, dives, slows | All four worked. The landing score was not reached | game | open |
+| Cricket, kites, carrom, teen patti, kushti, and pot shooting, 15 to 25 s each | Playable and well staged | All ran. Moved the kites off a covered roof, cleared grass from the pitch and pit, added stools. No game was played to its result card | game | open |
+| Pots at the shooting range | Stand on the shelves | They sat on the grass under them. Fixed, not looked at again | game | open |
+| Fishing | Cast, bite, fight, catch | Cast and bite worked. The rod now points up, not looked at again | game | open |
+| Ropeway up, and the train to Pratap Nagar, both skipped with Space | Set down at the far end | Both arrived. The train passes through a building beside the line | game | open |
+| Lost tourist, broken auto, and couple at Ambrai, opening scenes | Talk, then a task | All started. None played to the end | game | open |
+| First painting | Pick it up, get paid, read a clue | ₹150 and a clue to the next one | game | fine |
+| All six side jobs, survival waves, street events, flying trials, speed cameras, slide zones, bus and boat rides | Playable from start to finish | Built and type-checked, not played before the deadline | | open |
+| Everything here with a controller, while wanted, at night, and in rain | Works the same | Not played | | open |
