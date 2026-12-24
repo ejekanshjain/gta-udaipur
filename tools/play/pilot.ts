@@ -529,7 +529,7 @@ export function board(v: Vehicle, dt: number) {
     if (p.vehicle !== v) hopOut()
     return
   }
-  if (p.state !== 'foot') return
+  if (p.state !== 'foot' && p.state !== 'swim') return
   const d = v.gap(p.pos)
   if (d > 2) walk(v.position.x, v.position.z, dt, { run: d > 8, near: 0.3 })
   else {
