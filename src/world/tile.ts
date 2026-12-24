@@ -10,7 +10,7 @@ import {
   roughSide,
   wallColor
 } from './buildings'
-import { BUILDING, type Building, COVER, type Point, ROAD, type World } from './data'
+import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World } from './data'
 import { Ground, SIDE, STEP, sample } from './ground'
 import { onLandmark } from './landmarks/clear'
 import { L } from './layers'
@@ -527,6 +527,12 @@ export class Tiler {
           gr += c[1] / 4
           b += c[2] / 4
         }
+        // Old-city lanes are worn grey stone and cement, not the pale paving of newer streets.
+        if (look[3] > 120 && inOldCity(x, z)) {
+          r *= 0.8
+          gr *= 0.8
+          b *= 0.82
+        }
         const v = 0.86 + noise(x / 37, z / 37, 5) * 0.16 + noise(x / 9, z / 9, 6) * 0.08
         // Outside parks and paving, the satellite decides how green the ground is and what colour the soil takes.
         const mid = this.w.coverAt(x, z)
@@ -718,7 +724,7 @@ export class Tiler {
             ? L.GRAVEL
             : cls === ROAD.foot
               ? L.PAVER
-              : old
+              : old || inOldCity(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1])
                 ? L.ROAD_OLD
                 : one
                   ? L.ROAD_ONE
@@ -731,7 +737,7 @@ export class Tiler {
             : cls === ROAD.rail
               ? [190, 180, 170]
               : WHITE
-      const vlen = old ? w.edgeWidth[e] : 9
+      const vlen = layer === L.ROAD_OLD ? w.edgeWidth[e] : 9
       const p0 = w.edgeStart[e]
       const p1 = w.edgeStart[e + 1] - 1
       let s = 0
@@ -802,8 +808,10 @@ export class Tiler {
           if (urban && l > 1.5) {
             const cv = w.coverAt((ax + bx) / 2, (az + bz) / 2)
             if (cv === COVER.urban || cv === COVER.suburb || cv === COVER.paved) {
-              if (!one) strip(hw, hw + 1.7, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
-              strip(-hw - 1.7, -hw, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
+              const [lay, c]: [number, Rgb] =
+                layer === L.ROAD_OLD ? [L.CONCRETE, [176, 170, 160]] : [L.PAVER, [214, 200, 178]]
+              if (!one) strip(hw, hw + 1.7, 0.006, lay, c, 0, 1, 1.7)
+              strip(-hw - 1.7, -hw, 0.006, lay, c, 0, 1, 1.7)
             } else {
               strip(hw, hw + 1.6, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
               strip(-hw - 1.6, -hw, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
@@ -863,7 +871,7 @@ export class Tiler {
           grid,
           side,
           lift + (detail > 0 ? 0.013 : 0.2),
-          best >= ROAD.street ? L.ROAD_OLD : L.ASPHALT,
+          best >= ROAD.street || inOldCity(x, z) ? L.ROAD_OLD : L.ASPHALT,
           WHITE
         )
       }
@@ -893,7 +901,7 @@ export class Tiler {
         const half = 1.6 + k * 5
         const cover = this.w.coverAt(x, z)
         const c: Rgb =
-          cover === COVER.urban || cover === COVER.paved ? [198, 194, 196] : [226, 216, 200]
+          cover === COVER.urban || cover === COVER.paved ? [150, 148, 152] : [226, 216, 200]
         const p = (u: number, d: number) => {
           const qx = x + dx * u - dz * (hw - d) * side
           const qz = z + dz * u + dx * (hw - d) * side
@@ -1249,7 +1257,8 @@ export class Tiler {
       if (cls > ROAD.service || w.deck[e]) continue
       const len = w.edgeLen[e]
       const hw = w.edgeWidth[e] / 2
-      const main = cls <= ROAD.tertiary
+      w.along(e, len / 2, o)
+      const main = cls <= ROAD.tertiary && !inOldCity(o.x, o.z)
       const gap = main ? 28 : 34
       const side = hash(e, 1) < 0.5 || w.edgeFlags[e] & 1 ? -1 : 1
       const out = hw + (main ? 1.35 : 0.35)
@@ -1376,13 +1385,19 @@ export class Tiler {
         const [qx, qz] = px(d + 0.8)
         if (this.built.at(x, z) || (!small && this.built.at(qx, qz))) continue
         const heading = Math.atan2(o.dx * -side, o.dz * -side)
-        parking.push(
-          x,
-          ground.at(x, z),
-          z,
-          small ? heading + 1.2 : heading,
-          small ? 0 : spin < 0.3 ? 2 : 1
-        )
+        // Two-wheelers stand in rows of up to four outside old-city shops.
+        const row = small && inOldCity(x, z) ? 1 + Math.floor(spin * 4) : 1
+        for (let k = 0; k < row; k++) {
+          const [bx, bz] = [x + o.dx * k * 0.85, z + o.dz * k * 0.85]
+          if (k && (this.built.at(bx, bz) || !within(bx, bz) || onLandmark(bx, bz))) break
+          parking.push(
+            bx,
+            ground.at(bx, bz),
+            bz,
+            small ? heading + (row > 1 ? 0.5 : 1.2) : heading,
+            small ? 0 : spin < 0.3 ? 2 : 1
+          )
+        }
       } else if (roll < 0.42 && cls <= ROAD.street) {
         const [x, z] = px(hw + (main ? 0.7 : -0.1))
         if (!within(x, z) || this.built.at(x, z)) continue

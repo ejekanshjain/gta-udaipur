@@ -14,7 +14,7 @@ export interface Spot {
 }
 
 type V3 = readonly [number, number, number]
-type Uv = readonly [number, number, number, number]
+export type Uv = readonly [number, number, number, number]
 
 export const CLOTH = [
   '#d9482b',
@@ -204,10 +204,9 @@ function pot(m: MeshBuilder, x: number, y: number, z: number, r: number, c: Rgb)
     [
       [r * 0.5, 0],
       [r, r * 0.7],
-      [r * 0.5, r * 1.35],
-      [r * 0.62, r * 1.6]
+      [r * 0.55, r * 1.5]
     ],
-    6,
+    5,
     L.PAINT,
     c
   )
@@ -215,7 +214,7 @@ function pot(m: MeshBuilder, x: number, y: number, z: number, r: number, c: Rgb)
 
 /** Leaves for a planter: blades that arch out from the middle. */
 function shrub(m: MeshBuilder, x: number, y: number, z: number, r: number, c: Rgb, turn: number) {
-  const n = 5
+  const n = 4
   for (let i = 0; i < n; i++) {
     const a = turn + (i / n) * Math.PI * 2
     const long = r * (1.1 + ((i * 37) % 5) * 0.12)
@@ -279,7 +278,7 @@ const LEAF: Rgb[] = [
 
 export function planter(m: MeshBuilder, x: number, y: number, z: number, r: () => number) {
   const s = 0.15 + r() * 0.08
-  tub(m, x, y, z, s * 0.75, s, s * 1.7, L.PAINT, r() < 0.7 ? [176, 92, 58] : [236, 232, 222], -1, 6)
+  tub(m, x, y, z, s * 0.75, s, s * 1.7, L.PAINT, r() < 0.7 ? [176, 92, 58] : [236, 232, 222], -1, 5)
   shrub(m, x, y + s * 1.5, z, s * (1.5 + r() * 0.9), pick(LEAF, r()), r() * 6)
 }
 
@@ -398,7 +397,7 @@ export function wares(
         d,
         s.y,
         0.3,
-        0.4 + r() * 0.6,
+        0.25 + r() * 0.35,
         d * 0.9,
         GOODS.folded,
         r() < 0.5 ? GOODS.quilt : GOODS.folded
@@ -503,6 +502,73 @@ export function wire(m: MeshBuilder, a: V3, b: V3, sag: number, c: Rgb = DARK, r
     m.tri(i, i + 2, i + 1)
     m.tri(i + 1, i + 2, i + 3)
   }
+}
+
+/** Layers that hold the painted shop boards, eight to a layer. */
+export const SIGN_LAYERS = [
+  L.SIGN_0,
+  L.SIGN_1,
+  L.SIGN_2,
+  L.SIGN_3,
+  L.SIGN_4,
+  L.SIGN_5,
+  L.SIGN_6,
+  L.SIGN_7,
+  L.SIGN_8
+]
+
+/** The part of its layer that shows board n. */
+export const signUv = (n: number): Uv => [
+  0,
+  (7 - (n % 8)) / 8 + 0.004,
+  1,
+  (8 - (n % 8)) / 8 - 0.004
+]
+
+/** A cloth banner on a rope from a to b. It reads from both sides. */
+export function banner(m: MeshBuilder, a: Point, b: Point, y: number, n: number) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const half = Math.min(2.9, l / 2 - 0.5)
+  const on = (t: number): Point => [a[0] + ((b[0] - a[0]) * t) / l, a[1] + ((b[1] - a[1]) * t) / l]
+  const [p, q] = [on(l / 2 - half), on(l / 2 + half)]
+  const h = half * 0.26
+  for (const k of [0, h]) {
+    wire(m, up(a, y + k), up(p, y + k), 0.04, DARK, 0.01, 2)
+    wire(m, up(q, y + k), up(b, y + k), 0.04, DARK, 0.01, 2)
+  }
+  const layer = SIGN_LAYERS[Math.floor(n / 8) % SIGN_LAYERS.length]
+  panel(m, p, q, y, y + h, signUv(n), layer)
+  panel(m, q, p, y, y + h, signUv(n), layer)
+}
+
+/** A street transformer: two steel poles, cross arms with insulators, a finned tank, and a fuse box. */
+export function transformer(m: MeshBuilder, s: Spot, solid: Solid) {
+  const rust: Rgb = [112, 104, 98]
+  const p = (u: number, v: number, y: number): V3 => up(at(s, u, v), s.y + y)
+  for (const u of [-0.95, 0.95]) {
+    const [x, z] = at(s, u, 0)
+    m.box(x, s.y - 0.3, z, 0.07, 8.3, 0.06, s.dx, s.dz, L.PAINT, rust, 1, true)
+    solid.box(x, s.y, z, 0.12, 4, 0.12, s.dx, s.dz)
+    m.bar(p(u, 0, 5.2), p(u * 0.2, 0, 6.6), 0.03, rust)
+  }
+  for (const y of [3.5, 6.6, 7.4]) m.bar(p(-1.35, 0.06, y), p(1.35, 0.06, y), 0.045, rust)
+  for (const u of [-1.2, 0, 1.2]) {
+    const [x, z] = at(s, u, 0.06)
+    m.tube(x, s.y + 7.44, z, 0.06, 0.03, 0.24, 5, L.PAINT, [120, 66, 48])
+    wire(m, p(u, 0.06, 7.65), p(u * 0.35, 0, 4.9), 0.1, DARK, 0.012, 2)
+  }
+  const [x, z] = at(s, 0, 0)
+  m.box(x, s.y + 3.58, z, 0.52, 1.1, 0.3, s.dx, s.dz, L.PAINT, [142, 148, 146], 1, true, true)
+  for (let i = -2; i <= 2; i++) {
+    const [u, v] = at(s, i * 0.2, 0)
+    m.box(u, s.y + 3.7, v, 0.03, 0.8, 0.46, s.dx, s.dz, L.PAINT, [124, 130, 128], 1)
+  }
+  for (const i of [-0.25, 0, 0.25]) {
+    const [u, v] = at(s, i, 0)
+    m.tube(u, s.y + 4.68, v, 0.05, 0.035, 0.26, 5, L.PAINT, [126, 70, 52])
+  }
+  const [u, v] = at(s, 0.95, 0.16)
+  m.box(u, s.y + 1.2, v, 0.26, 0.8, 0.14, s.dx, s.dz, L.PAINT, [152, 158, 156], 1, true, true)
 }
 
 /** Points along a hanging line, with a callback for whatever hangs there. */
@@ -623,7 +689,7 @@ export function toran(m: MeshBuilder, a: V3, b: V3, swags: number, thick = 0.1) 
       a[2] + (b[2] - a[2]) * t
     ]
   }
-  const n = swags * 2
+  const n = swags * 3
   const len = Math.hypot(b[0] - a[0], b[2] - a[2])
   for (let i = 0; i < n; i++) {
     const q = p(i / n)

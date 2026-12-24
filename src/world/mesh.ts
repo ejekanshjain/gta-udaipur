@@ -13,6 +13,8 @@ export interface MeshData {
   index: Uint32Array
   /** Blocks of the index that draw one patch each, as start, count, centre x, y, z, and radius. Lets the renderer skip what is out of view. */
   patches?: Float32Array
+  /** Indices of each patch that hold its large triangles. The rest are details too small to see from afar. */
+  core?: Uint32Array
 }
 
 export type Rgb = readonly [number, number, number]
@@ -601,16 +603,26 @@ export function triangulate(p: readonly Point[]): [number, number, number][] {
   return out
 }
 
-/** Sorts a mesh's triangles into an n by n grid of patches over a tile. */
+const tris = (index: Uint32Array) => index.length / 3
+
+/** Triangles below this many square metres are specks from across a square. */
+const SPECK = 0.06
+
+/**
+ * Sorts a mesh's triangles into an n by n grid of patches over a tile.
+ * Inside a patch large triangles come first, so distant patches can stop drawing after d.core indices.
+ */
 export function intoPatches(d: MeshData, size: number, n: number): MeshData {
   const { pos, index } = d
   const cells = n * n
   const count = new Uint32Array(cells)
+  const big = new Uint32Array(cells)
+  const fine = new Uint8Array(tris(index))
   const box = new Float32Array(cells * 6)
   for (let i = 0; i < cells; i++) box.set([1e9, 1e9, 1e9, -1e9, -1e9, -1e9], i * 6)
-  const tris = index.length / 3
-  const cell = new Uint8Array(tris)
-  for (let t = 0; t < tris; t++) {
+  const total = tris(index)
+  const cell = new Uint8Array(total)
+  for (let t = 0; t < total; t++) {
     const a = index[t * 3] * 3
     const b = index[t * 3 + 1] * 3
     const c = index[t * 3 + 2] * 3
@@ -622,6 +634,11 @@ export function intoPatches(d: MeshData, size: number, n: number): MeshData {
     const k = j * n + i
     cell[t] = k
     count[k] += 3
+    const [ux, uy, uz] = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]]
+    const [vx, vy, vz] = [pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]]
+    const twice = (uy * vz - uz * vy) ** 2 + (uz * vx - ux * vz) ** 2 + (ux * vy - uy * vx) ** 2
+    if (twice < 4 * SPECK * SPECK) fine[t] = 1
+    else big[k] += 3
     for (const v of [a, b, c])
       for (let q = 0; q < 3; q++) {
         if (pos[v + q] < box[k * 6 + q]) box[k * 6 + q] = pos[v + q]
@@ -631,9 +648,11 @@ export function intoPatches(d: MeshData, size: number, n: number): MeshData {
   const start = new Uint32Array(cells)
   for (let k = 1; k < cells; k++) start[k] = start[k - 1] + count[k - 1]
   const patches: number[] = []
+  const core: number[] = []
   for (let k = 0; k < cells; k++) {
     if (!count[k]) continue
     const o = k * 6
+    core.push(big[k])
     patches.push(
       start[k],
       count[k],
@@ -644,12 +663,13 @@ export function intoPatches(d: MeshData, size: number, n: number): MeshData {
     )
   }
   const out = new Uint32Array(index.length)
-  const at = start.slice()
-  for (let t = 0; t < tris; t++) {
+  const at = [start.slice(), start.map((v, k) => v + big[k])]
+  for (let t = 0; t < total; t++) {
+    const to = at[fine[t]]
     const k = cell[t]
-    out[at[k]++] = index[t * 3]
-    out[at[k]++] = index[t * 3 + 1]
-    out[at[k]++] = index[t * 3 + 2]
+    out[to[k]++] = index[t * 3]
+    out[to[k]++] = index[t * 3 + 1]
+    out[to[k]++] = index[t * 3 + 2]
   }
-  return { ...d, index: out, patches: new Float32Array(patches) }
+  return { ...d, index: out, patches: new Float32Array(patches), core: new Uint32Array(core) }
 }

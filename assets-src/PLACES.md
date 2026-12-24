@@ -79,16 +79,20 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A tight junction of lanes below the temple, two to four storeys, with cloth, puppets, and leather hung outside every shop.
 
-**In the game:** Real plots, heights, and lanes, with old-city shopfronts, cables, and bunting.
+**In the game:** Real plots, heights, and lanes. Every wall that faces a lane or a square has shops or doors, not only the first one. Upper floors take one of five forms: long balconies on stone brackets with iron or pierced stone rails, single jharokhas, overhanging storeys, arcades, or shuttered windows under stone hoods. Shutters are sea green, sky blue, or red. Elephants and riders face each other across many doors, copied from paintings in the city. Cloth sellers hang patchworks and mandalas over their shops. Lanes are patched grey tarmac without kerbs or lines, with transformers, cables, banners, and rows of parked scooters.
 
-**Still wrong:** Shopfronts repeat about twelve photographs. Few upper floors have the wooden balconies seen in photos.
+**Still wrong:** The buildings around the chowk are the right height and place, but none copies its real front.
 
-**Viewpoints:** `jagdish_chowk`, `badabazaar`
+**Viewpoints:** `jagdish_chowk`, `jagdish_chowk_lane`, `badabazaar`, `badabazaar_shops`
 
 **Photos:**
 
 - [20191207 Lake Pichola, Udaipur, 1652 7315](https://commons.wikimedia.org/wiki/File:20191207_Lake_Pichola,_Udaipur,_1652_7315.jpg) (Jakub Hałun, CC BY-SA 4.0)
 - [20191207 Lake Pichola, City Palace, Udaipur, 1516 7254](https://commons.wikimedia.org/wiki/File:20191207_Lake_Pichola,_City_Palace,_Udaipur,_1516_7254.jpg) (Jakub Hałun, CC BY-SA 4.0)
+- [IN Udaipur 0906 (18)](https://commons.wikimedia.org/?curid=126979677) (the chowk from the temple steps at night)
+- [Udaipur (4446229698)](https://commons.wikimedia.org/?curid=52535925) (CC BY-SA 2.0)
+- [UdaipurShops-SDIM1945](https://commons.wikimedia.org/?curid=19362117) (CC BY-SA 3.0)
+- [Rue d'Udaipur (1)](https://commons.wikimedia.org/?curid=84807316) (Bada Bazaar)
 - [20191207 Cow on a street of Udaipur 0837 7129](https://commons.wikimedia.org/wiki/File:20191207_Cow_on_a_street_of_Udaipur_0837_7129.jpg) (Jakub Hałun, CC BY-SA 4.0)
 - [Lake Pichola at sunset, Udaipur, Rajasthan, India](https://commons.wikimedia.org/wiki/File:Lake_Pichola_at_sunset,_Udaipur,_Rajasthan,_India.jpg) (UnpetitproleX, CC BY-SA 4.0)
 

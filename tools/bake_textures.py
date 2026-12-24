@@ -652,7 +652,8 @@ def road(kind):
     wear = 0.9 + 0.2 * np.cos((x - 0.25) * 4 * math.pi) * 0.4
     dust = np.clip(1 - np.minimum(x, 1 - x) * 12, 0, 1) * (0.4 + 0.6 * fbm(41, 4))
     l.c *= wear[..., None]
-    l.c = l.c * (1 - 0.75 * dust[..., None]) + rgb('#a8916c') * 0.75 * dust[..., None]
+    grit, k = ('#a8916c', 0.75) if kind != 'old' else ('#8d867b', 0.5)
+    l.c = l.c * (1 - k * dust[..., None]) + rgb(grit) * k * dust[..., None]
     worn = np.clip(fbm(55, 10) * 2.4 - 0.55, 0.15, 1)
     white, yellow = '#d9d7cd', '#d3a53a'
     if kind == 'two':
@@ -722,7 +723,15 @@ SIGNS = [
     ('राजकीय विद्यालय', 'Government School', '#f3d9a0', '#7a1f14'), ('सेवा हॉस्पिटल', '24 Hours Emergency', '#ffffff', '#c1121f'),
     ('सरकारी कार्यालय', 'Government Office', '#e9e2cf', '#1c2f5a'), ('Hotel Jheel Vilas', 'होटल झील विलास', '#5a1f12', '#ffe1a0'),
     ('Mewar Square', 'मेवाड़ स्क्वेयर', '#101820', '#ffb703'), ('आयुर्वेद चिकित्सालय', 'Dispensary', '#e8f3e4', '#1b6b3a'),
-    ('डाकघर', 'Post Office', '#b3131b', '#ffe14d'), ('Haveli Pichola', 'Lake View Rooms', '#f6ecd2', '#7a3b12')]
+    ('डाकघर', 'Post Office', '#b3131b', '#ffe14d'), ('Haveli Pichola', 'Lake View Rooms', '#f6ecd2', '#7a3b12'),
+    ('School of Miniature', 'पिछवाई और मिनिएचर कला', '#f7f0dc', '#1f3f7a'), ('Rooftop Restaurant', 'Lake View • Veg & Non Veg', '#0b5d57', '#ffffff'),
+    ('नया दर्ज़ी टेलर', 'Suits In One Day', '#121212', '#f2f2f2'), ('Money Exchange', 'Bus • Flight • Train Ticket', '#f6d21c', '#b01212'),
+    ('ऊँट चमड़ा पुस्तक', 'Leather Books & Diaries', '#6b2f14', '#ffe9c2'), ('लस्सी कॉर्नर', 'Sweet • Salted • Mango', '#ffffff', '#0a7a4a'),
+    ('Cooking Class', 'Learn Mewari Food', '#e8f1f4', '#a3123c'), ('ठठेरा बर्तन', 'Brass & Copper', '#7a1f14', '#ffd36b'),
+    ('Aravalli Antiques', 'लकड़ी की नक्काशी', '#2d1a10', '#e8b45a'), ('राजस्थानी साफ़ा', 'Turban & Sherwani', '#c2182b', '#fff0c2'),
+    ('मसाला चौक', 'Tea • Saffron • Spices', '#f4e3b0', '#7a2a10'), ('Pichola Silver', 'चाँदी के झुमके', '#1c1f3a', '#e8e8f2'),
+    ('फोटो स्टूडियो', 'Passport Photo 5 Min', '#0a4fa8', '#ffffff'), ('Lal Ghat Cafe', 'Coffee • Pancake • Wi-Fi', '#f3e8d2', '#5b2b12'),
+    ('गणेश पूजा भंडार', 'Puja Samagri', '#ff8a1c', '#7a0f0f'), ('Block Print House', 'हाथ की छपाई', '#1f4f5f', '#ffe3a8')]
 
 
 def fit(text, path, w, h):
@@ -1350,6 +1359,144 @@ def peacock():
     return l
 
 
+# ------------------------------------------------------------------ old-city kit
+def cutout(key, box, walls, w, near=0.17):
+    """A painted figure lifted off its wall: everything joined to the bare edge in one of the wall's colours is dropped."""
+    im = Image.open(PHOTOS / f'{key}.jpg').convert('RGB')
+    W, H = im.size
+    im = im.crop((int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)))
+    im = im.resize((w, round(w * im.height / im.width)), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32) / 255
+    # Compare hue more than brightness, so shade on the wall still counts as wall.
+    g = np.min([np.abs(a / a.sum(-1, keepdims=True).clip(0.05) - c / c.sum()).sum(-1) * 1.6 + np.clip(c.mean() * 0.62 - a.mean(-1), 0, 1) * 1.5 for c in map(rgb, walls)], 0)
+    k = Image.fromarray(((g < near) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))
+    p = Image.new('L', (k.width + 2, k.height + 2), 255)
+    p.paste(k, (1, 1))
+    ImageDraw.floodfill(p, (0, 0), 128)
+    m = np.asarray(p.crop((1, 1, k.width + 1, k.height + 1)))
+    m = Image.fromarray(((m != 128) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1))
+    return a, np.asarray(m).astype(np.float32) / 255
+
+
+def place(l, a, m, x, y, wear=0.12, seed=3):
+    """Paints a cutout onto a layer with its top left corner at pixel (x, y)."""
+    h, w = m.shape
+    c, k = np.zeros((S, S, 3), np.float32), np.zeros((S, S), np.float32)
+    c[y:y + h, x:x + w] = a[:S - y, :S - x]
+    k[y:y + h, x:x + w] = m[:S - y, :S - x]
+    l.put(k * (1 - wear * (fbm(seed, 14) > 0.6)), c)
+
+
+def hv_figure(seed, key, box, walls, w, near, keep=None):
+    """The elephants and riders that Udaipur paints beside its doors. They face left."""
+    l = plaster(seed, 0.35)
+    cornice(l, 0, dentils=False)
+    a, m = cutout(key, box, walls, w, near)
+    if keep:
+        # A rough outline by hand drops the shade under the real wall's eaves.
+        k = Image.new('L', (m.shape[1], m.shape[0]), 0)
+        ImageDraw.Draw(k).polygon([(x * m.shape[1], y * m.shape[0]) for x, y in keep], fill=255)
+        m = m * np.asarray(k.filter(ImageFilter.GaussianBlur(1))).astype(np.float32) / 255
+    place(l, a, m, (S - w) // 2, int(S * 0.90) - m.shape[0], seed=seed)
+    painted_line(l, [(0.03, 0.115, 0.97, 0.124), (0.03, 0.935, 0.97, 0.944)], '#a8482e')
+    painted_line(l, [(0.03, 0.13, 0.97, 0.134), (0.03, 0.95, 0.97, 0.954)], '#2f6f7c')
+    return weather(l, 0.35, True)
+
+
+def procession(seed):
+    """A painted royal procession in two rows. The lower row continues the upper one to the right."""
+    a = np.concatenate([photo('19216511', (0, 0.05, 0.5, 0.53), (S, S // 2)), photo('19216511', (0.5, 0.05, 1, 0.53), (S, S // 2))])
+    return Layer(a * 1.06, r=np.full((S, S), 0.93, np.float32))
+
+
+def warp(key, quad, w, h):
+    """A photographed cloth pulled flat. quad holds its corners in fractions: top left, bottom left, bottom right, top right."""
+    im = Image.open(PHOTOS / f'{key}.jpg').convert('RGB')
+    W, H = im.size
+    a = np.asarray(im.transform((w, h), Image.QUAD, [v * (W if i % 2 == 0 else H) for i, v in enumerate(sum(quad, ()))], Image.BICUBIC)).astype(np.float32) / 255
+    return a
+
+
+def cloths():
+    """Hangings: two patchworks and a tree of life on top, a tintable mandala and a patchwork elephant below."""
+    a = np.zeros((S, S, 3), np.float32)
+    x, h = S // 3, S // 2
+    full = lambda x0, y0, x1, y1: ((x0, y0), (x0, y1), (x1, y1), (x1, y0))
+    a[:h, :x] = warp('20553940', full(0.03, 0.015, 0.97, 0.985), x, h)
+    a[:h, x:2 * x] = warp('20553479', full(0.06, 0.025, 0.95, 0.975), x, h)
+    tree = warp('87571344', ((0.325, 0.10), (0.34, 0.655), (0.60, 0.645), (0.645, 0.205)), S - 2 * x, h)
+    a[:h, 2 * x:] = (tree / np.percentile(tree, 92, axis=(0, 1))).clip(0, 1) ** 1.15
+    man = warp('38763812', full(0.105, 0.02, 0.74, 0.98), h, h).mean(-1)
+    ink = np.clip((blur_small(man, 9) + 0.10 - man) * 5, 0, 1)[..., None]
+    a[h:, :h] = 0.94 * ink + rgb('#5a2438') * (1 - ink)
+    # A printed border frames the mandala.
+    for i, c in ((0, '#e9e2d2'), (14, '#5a2438'), (22, '#e9e2d2')):
+        for e in (np.s_[h + i:h + i + 7, i:h - i], np.s_[S - i - 7:S - i, i:h - i], np.s_[h + i:S - i, i:i + 7], np.s_[h + i:S - i, h - i - 7:h - i]):
+            a[e] = rgb(c)
+    a[h:, h:] = warp('87571339', ((0.09, 0.535), (0.115, 0.93), (0.815, 0.905), (0.85, 0.525)), S - h, h) * 1.12
+    y, u = np.mgrid[0:S, 0:S] / S
+    fold = 0.9 + 0.1 * np.sin(u * 60 + 3 * np.sin(y * 9))
+    return Layer((a * fold[..., None]).clip(0, 1), h=(fold * 0.02).astype(np.float32), r=np.full((S, S), 0.95, np.float32))
+
+
+def blur_small(a, r):
+    """Gaussian blur for arrays that are not a full layer."""
+    return np.asarray(Image.fromarray((a * 255).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255
+
+
+def hv_shutters(seed, paint, wear, tint):
+    """Two tall windows with slatted shutters in bright paint, as over the bazaar shops. One leaf stands open."""
+    l = plaster(seed, wear, tint)
+    cornice(l, 0, dentils=False)
+    for i, x0 in enumerate((0.13, 0.57)):
+        x1, y0, y1 = x0 + 0.30, 0.27, 0.80
+        stone(l, rects(l, (x0 - 0.035, y0 - 0.035, x1 + 0.035, y1 + 0.01)), tint, h=0.03)
+        m = rects(l, (x0, y0, x1, y1))
+        room(l, m, seed + i)
+        mid = (x0 + x1) / 2
+        louvre(l, x0, y0, mid - 0.004, y1, paint)
+        if i:
+            louvre(l, mid + 0.004, y0, x1, y1, paint)
+        else:
+            metal(l, m * rects(l, *[(mid + 0.02 + k * 0.026, y0, mid + 0.026 + k * 0.026, y1) for k in range(5)]), '#2f5f63', h=-0.03, e=0.0)
+        l.e *= 1 - rects(l, (x0, y0, x1 if i else mid, y1))
+        stone(l, rects(l, (x0 - 0.06, y0 - 0.085, x1 + 0.06, y0 - 0.055)), tint, h=0.16)
+        stone(l, rects(l, (x0 - 0.05, y1 + 0.01, x1 + 0.05, y1 + 0.03)), tint, h=0.09)
+    return weather(l, 0.5 + wear * 0.5)
+
+
+def hv_triple(seed, paint, tint):
+    """Three small arched windows with closed red leaves, as around Jagdish Chowk."""
+    l = plaster(seed, 0.6, tint)
+    cornice(l, 0)
+    for i in range(3):
+        arched_window(l, (i + 0.5) / 3, 0.17, 0.30, 0.78, paint, (1, 2, 1)[i], seed + i, frame='#efe6d2')
+    painted_line(l, [(0, 0.155, 1, 0.166)], paint)
+    return weather(l, 0.55)
+
+
+def hv_doors(seed, paint, tint):
+    """The back wall of a gallery: a pair of tall panelled doors and a small high vent."""
+    l = plaster(seed, 0.7, tint)
+    for i, x0 in enumerate((0.10, 0.60)):
+        x1, y0 = x0 + 0.30, 0.22
+        wood(l, rects(l, (x0 - 0.02, y0 - 0.02, x1 + 0.02, 1)), paint, h=0.02)
+        m = rects(l, (x0, y0, x1, 1))
+        room(l, m, seed + i * 3)
+        mid = (x0 + x1) / 2
+        for a, b, shut in ((x0, mid - 0.003, True), (mid + 0.003, x1, i == 0)):
+            if not shut:
+                continue
+            wood(l, rects(l, (a, y0, b, 1)), paint, h=-0.05, e=0.0)
+            for k in range(3):
+                l.put(rects(l, (a + 0.022, y0 + 0.03 + k * 0.25, b - 0.022, y0 + 0.24 + k * 0.25)), dh=-0.016)
+    room(l, rects(l, (0.44, 0.24, 0.56, 0.31)), seed + 9)
+    return weather(l, 0.6)
+
+
+# Outline of the painted elephant, its rider, and the howdah, in fractions of the crop.
+ELEPHANT = ((0.009, 0.442), (0.066, 0.288), (0.18, 0.154), (0.26, 0.123), (0.26, 0.012), (0.449, 0.012), (0.46, 0.131), (0.591, 0.162), (0.62, 0.05), (0.746, 0.05), (0.746, 0.2), (0.914, 0.365), (1.003, 0.615), (1.003, 1.031), (-0.003, 1.031), (-0.003, 0.423))
+
 LAYERS = [
     ('ROAD_TWO', lambda: road('two')), ('ROAD_ONE', lambda: road('one')), ('ROAD_OLD', lambda: road('old')), ('ZEBRA', lambda: road('zebra')),
     ('ASPHALT', lambda: flat('asphalt_02', mean=0.40, sat=0.5)), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
@@ -1375,7 +1522,14 @@ LAYERS = [
     ('HV_MURAL_B', lambda: hv_mural(33, '93914050', (0.08, 0.08, 0.80, 0.90))), ('HV_MURAL_C', lambda: hv_mural(34, '93914061', (0.10, 0.08, 0.90, 0.92))),
     *[(f'SIGN_{k}', (lambda k=k: signs(k))) for k in range(7)],
     ('POSTER', posters), ('GOODS', goods), ('BANDS', bands), ('BOARD', boards), ('HOARD', hoarding),
-    ('LATTICE', lambda: lattice(51)), ('CARVED', lambda: carved(52)), ('PEACOCK', peacock)]
+    ('LATTICE', lambda: lattice(51)), ('CARVED', lambda: carved(52)), ('PEACOCK', peacock),
+    # Udaipur's painted doorways, and more windows, shops, cloth, and boards for the old lanes.
+    ('HV_ELEPHANT', lambda: hv_figure(61, '137983252', (0.40, 0.10, 0.99, 0.815), ('#f4d96f', '#b98a1c', '#8f6a14'), 900, 0.15, ELEPHANT)), ('HV_HORSE', lambda: hv_figure(62, '87571352', (0.375, 0.02, 0.94, 0.385), ('#dcb9ab',), 800, 0.13)),
+    ('PROCESSION', lambda: procession(63)), ('CLOTHS', cloths),
+    ('HV_SHUT_TEAL', lambda: hv_shutters(64, '#2f8f90', 0.5, '#f1eee4')), ('HV_SHUT_BLUE', lambda: hv_shutters(65, '#3f78a8', 0.9, '#efe9da')),
+    ('HV_TRIPLE', lambda: hv_triple(66, '#8c2f26', '#f3ecda')), ('HV_DOORS', lambda: hv_doors(67, '#3c7a68', '#f0eadb')),
+    ('SH_CURIO', lambda: sh_open(68, '75315297', (0.075, 0.0, 0.30, 0.83), 1.1)), ('SH_PATCH', lambda: sh_open(69, '87571339', (0.0, 0.0, 0.84, 0.52), 1.15)),
+    ('SIGN_7', lambda: signs(7)), ('SIGN_8', lambda: signs(8))]
 
 
 def bake(i):

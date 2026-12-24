@@ -1,5 +1,5 @@
 import { baseHeight, buildingHeight } from './buildings'
-import { BUILDING, type Building, COVER, type Point, ROAD, type World } from './data'
+import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World } from './data'
 import type { Ground } from './ground'
 import { onLandmark } from './landmarks/clear'
 import { L } from './layers'
@@ -10,6 +10,7 @@ import {
   awningCloth,
   BAND,
   bandV,
+  banner,
   bills,
   boat,
   boulder,
@@ -31,6 +32,7 @@ import {
   shrine,
   teaStall,
   toran,
+  transformer,
   wallLamp,
   wares,
   well,
@@ -193,8 +195,11 @@ export class Street {
     for (const e of w.edgesIn(ox, oz, ox + 255, oz + 255)) {
       const cls = w.edgeClass[e]
       if (cls > ROAD.foot || w.deck[e] || w.edgeLen[e] < 12) continue
-      if (cls >= ROAD.tertiary && w.edgeWidth[e] < 11) this.lane(t, e, o)
-      if (cls <= ROAD.tertiary) this.avenue(t, e, o)
+      w.along(e, w.edgeLen[e] / 2, o)
+      const old = inOldCity(o.x, o.z)
+      if (w.edgeWidth[e] < (old ? 14 : 11) && (old || cls >= ROAD.tertiary)) this.lane(t, e, o)
+      if (old) this.poles(t, e, o)
+      else if (cls <= ROAD.tertiary) this.avenue(t, e, o)
       else if (cls === ROAD.street) this.bumps(t, e, o)
     }
     for (const s of this.fuel()) if (t.within(s.x, s.z)) pumps(t.m, s, t.lamps, t.solid)
@@ -379,6 +384,35 @@ export class Street {
         )
       }
       if (trade && roll > 0.7) glow(t.lamps, ...point(spin < 0.5 ? 0 : 1, 3))
+    }
+  }
+
+  /** Transformers on twin steel poles, and printed cloth banners strung from side to side. */
+  private poles(t: Dressing, e: number, o: { x: number; z: number; dx: number; dz: number }) {
+    const { w, ground } = this
+    if (w.edgeClass[e] > ROAD.street) return
+    const hw = w.edgeWidth[e] / 2
+    const r = random(e * 41 + 3)
+    for (let s = 9 + r() * 14; s < w.edgeLen[e] - 5; s += 24 + r() * 22) {
+      const roll = r()
+      const side = r() < 0.5 ? -1 : 1
+      w.along(e, s, o)
+      if (!t.within(o.x, o.z) || onLandmark(o.x, o.z)) continue
+      if (roll < 0.34) {
+        const d = hw + 0.45
+        const x = o.x - o.dz * d * side
+        const z = o.z + o.dx * d * side
+        const p: Spot = { x, y: ground.at(x, z), z, dx: -o.dx * side, dz: -o.dz * side }
+        if ([-1, 0, 1].some(u => this.built.at(...at(p, u, 0)) || this.gap(...at(p, u, 0)) < 0.2))
+          continue
+        transformer(t.m, p, t.solid)
+      } else if (roll < 0.7) {
+        const [a, b] = [this.wall(o, -1, hw), this.wall(o, 1, hw)]
+        const y = ground.at(o.x, o.z)
+        if (!a || !b || a.d + b.d > 19 || Math.min(a.top, b.top) - y < 6) continue
+        const p = (d: number): Point => [o.x - o.dz * d, o.z + o.dx * d]
+        banner(t.m, p(b.d), p(-a.d), y + 5.3 + r() * 0.7, Math.floor(r() * 24) + 48)
+      }
     }
   }
 

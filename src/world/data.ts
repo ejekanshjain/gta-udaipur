@@ -484,10 +484,55 @@ export class World {
       o += 8
       for (let j = 0; j < k; j++, o += 4)
         b.pts.push([ox + v.getInt16(o, true) / 10, oz + v.getInt16(o + 2, true) / 10])
+      if (b.type === BUILDING.oldHouse && b.setback < 7 && inBazaar(...b.pts[0]))
+        b.type = BUILDING.oldShop
       out.push(b)
     }
     return out
   }
+}
+
+/** The walled city, from the lake to its eastern gates. */
+const WALLS: readonly Point[] = [
+  [-420, -760],
+  [200, -1215],
+  [452, -1165],
+  [1140, -985],
+  [1235, -350],
+  [1010, 300],
+  [800, 970],
+  [200, 900],
+  [-120, 300],
+  [-420, -120]
+]
+
+/** True inside the walled city, where lanes have no kerbs, lines, or steel lamp posts. */
+export function inOldCity(x: number, z: number) {
+  let c = false
+  for (let i = 0, j = WALLS.length - 1; i < WALLS.length; j = i++) {
+    const [ax, az] = WALLS[i]
+    const [bx, bz] = WALLS[j]
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c
+  }
+  return c
+}
+
+/** Lanes of the old city where nearly every ground floor is a shop: x, z of both ends and half the width. */
+const BAZAARS: readonly (readonly [number, number, number, number, number])[] = [
+  [62, -365, 62, -365, 62],
+  [62, -365, 205, -600, 24],
+  [62, -365, -75, -415, 20],
+  [62, -365, 28, -234, 22],
+  [205, -600, 448, -1171, 24]
+]
+
+function inBazaar(x: number, z: number) {
+  for (const [ax, az, bx, bz, r] of BAZAARS) {
+    const [dx, dz] = [bx - ax, bz - az]
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+    if ((ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2 < r * r) return true
+  }
+  return false
 }
 
 const SOIL: [number, number, number] = [0, 0, 0]

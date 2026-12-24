@@ -148,6 +148,15 @@ Each crop was colour-corrected and set into a wall texture. The results stay und
 | `87571338.jpg` | [Old city in udaipur 06](https://commons.wikimedia.org/?curid=87571338) | Rakzika | CC BY-SA 4.0 |
 | `87571347.jpg` | [Old city in udaipur 08](https://commons.wikimedia.org/?curid=87571347) | Rakzika | CC BY-SA 4.0 |
 | `87571368.jpg` | [Old city in udaipur 14](https://commons.wikimedia.org/?curid=87571368) | Rakzika | CC BY-SA 4.0 |
+| `137983252.jpg` | [Moti Chowk mjural - Udaipur City Palace](https://commons.wikimedia.org/?curid=137983252) | Prof Ranga Sai | CC BY-SA 4.0 |
+| `87571352.jpg` | [Old city in udaipur 11](https://commons.wikimedia.org/?curid=87571352) | Rakzika | CC BY-SA 4.0 |
+| `19216511.jpg` | [SDIM1600-WandmalereiUdaipur](https://commons.wikimedia.org/?curid=19216511) | ArishG | CC BY-SA 3.0 |
+| `20553940.jpg` | [Blue mural embroidery, Udaipur, Rajasthan, India](https://commons.wikimedia.org/?curid=20553940) | Yann | CC BY-SA 4.0 |
+| `20553479.jpg` | [Mural embroidery, Udaipur, Rajasthan, India](https://commons.wikimedia.org/?curid=20553479) | Yann | CC BY-SA 4.0 |
+| `87571344.jpg` | [Old city in udaipur 07](https://commons.wikimedia.org/?curid=87571344) | Rakzika | CC BY-SA 4.0 |
+| `87571339.jpg` | [Old city in udaipur 04](https://commons.wikimedia.org/?curid=87571339) | Rakzika | CC BY-SA 4.0 |
+| `38763812.jpg` | [Mandana art work at shilpgram , udaipur](https://commons.wikimedia.org/?curid=38763812) | Chinmayisk | CC BY-SA 4.0 |
+| `75315297.jpg` | [Street scene (5580908691)](https://commons.wikimedia.org/?curid=75315297) | Nico Crisafulli from USA | CC BY 2.0 |
 | `93914049.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7068 DxO](https://commons.wikimedia.org/?curid=93914049) | Jakub Hałun | CC BY-SA 4.0 |
 | `93914050.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7067](https://commons.wikimedia.org/?curid=93914050) | Jakub Hałun | CC BY-SA 4.0 |
 | `93914061.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0652 7072](https://commons.wikimedia.org/?curid=93914061) | Jakub Hałun | CC BY-SA 4.0 |
