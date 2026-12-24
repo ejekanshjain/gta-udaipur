@@ -273,7 +273,7 @@ export const HEIST: MissionDef[] = [
     hour: 11,
     after: ['recce'],
     goals: [
-      { text: 'Finish within 8 minutes', met: m => m.clock < 480 },
+      { text: 'Finish within 9 minutes', met: m => m.clock < 540 },
       { text: 'Deliver it with little damage', met: m => m.harm.ride < 0.25 },
       { text: 'Lose less than 40% health', met: m => m.harm.you < 40 }
     ],
