@@ -211,12 +211,11 @@ export class Script {
   private jam = 0
   private readonly jamAt = new THREE.Vector3()
 
-  /** Sets a mission vehicle back on the road when the player pushes the pedals and it stays wedged. */
+  /** Sets a mission vehicle back on the road, or a boat on open water, when the player pushes the pedals and it stays wedged. */
   private free(dt: number) {
     const { g } = this
     const v = g.player.vehicle
-    const car = v && v.spec.class !== 'boat' && v.spec.class !== 'air'
-    if (!car || !this.vehicles.includes(v)) return
+    if (!v || v.spec.class === 'air' || !this.vehicles.includes(v)) return
     // Wheels can spin against whatever holds it, so watch the distance covered and not the speed.
     if (v.position.distanceTo(this.jamAt) > 1.5) {
       this.jamAt.copy(v.position)
@@ -229,6 +228,16 @@ export class Script {
     this.jam = 0
     const w = g.world
     const p = v.position
+    if (v.spec.class === 'boat') {
+      for (let r = 10; r < 90; r += 8)
+        for (let a = 0; a < 6.28; a += 0.4) {
+          const [x, z] = [p.x + Math.sin(a) * r, p.z + Math.cos(a) * r]
+          if (w.shoreAt(x, z) > -14) continue
+          v.place(x, w.waterLevel(x, z) + 0.2, z, a)
+          return
+        }
+      return
+    }
     for (let r = 5; r < 40; r += 5)
       for (let a = 0; a < 6; a++) {
         const [x, z] = [p.x + Math.sin(a * 1.05) * r, p.z + Math.cos(a * 1.05) * r]

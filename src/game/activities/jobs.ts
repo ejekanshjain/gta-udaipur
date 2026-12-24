@@ -139,7 +139,7 @@ const ambulance: Run = async (m, keep) => {
       way += byRoad(g, last.x, last.z, s.x, s.z)
       last = s
     }
-    m.timer(35 + way / (10 + level * 0.4) + count * 12)
+    m.timer(45 + way / (9 + level * 0.4) + count * 12)
     riding = 0
     for (const { n, s } of sick) {
       const left = sick.length - riding
