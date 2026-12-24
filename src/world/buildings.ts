@@ -1,5 +1,6 @@
 import { BUILDING, type Building, type Point, USE, ZONE } from './data'
 import { agedWall, copiedFront, roofThings, worn } from './facade'
+import { halfBuilt } from './frame'
 import { at3, type BuildContext, type Front, lerp, on, overhang, type Shape, spotOn } from './front'
 import { parseSide } from './fronts'
 import { byLake, lakeFront, lakeRoof, facesLake as overLake, towardsLake } from './lakeside'
@@ -222,6 +223,7 @@ export function buildingHeight(b: Building) {
   if (b.type === BUILDING.temple) return 4
   if (b.type === BUILDING.mosque) return 6
   if (b.type === BUILDING.cenotaph) return 1.4
+  if (b.type === BUILDING.frame) return 3.2 * b.floors
   return b.floors * floorHeight(b)
 }
 
@@ -374,6 +376,7 @@ export function addBuilding(c: BuildContext, b: Building) {
   if (b.type === BUILDING.cenotaph) return cenotaph(c.m, b, c.ground, 12)
   if (b.type === BUILDING.industrial) return shed(c, s)
   if (b.type === BUILDING.village) return hut(c, s)
+  if (b.type === BUILDING.frame) return halfBuilt(c.m, b, y, 1)
   walls(c, s)
   roof(c, s)
 }
@@ -1489,6 +1492,8 @@ function compound(c: BuildContext, s: Shape, f: Front) {
     const a = on(f, u * f.len, out)
     const b = on(f, v * f.len, out)
     if (c.covered((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, s.b)) return
+    // No yard reaches into a road that bends or joins in front of the house.
+    if ([0, 0.25, 0.5, 0.75, 1].some(k => c.gap(...lerp(a, b, k)) < 0.15)) return
     const g = Math.min(ground(a[0], a[1]), ground(b[0], b[1]))
     m.box(
       (a[0] + b[0]) / 2,
@@ -1502,10 +1507,21 @@ function compound(c: BuildContext, s: Shape, f: Front) {
       L.PLASTER_WORN,
       col
     )
+    c.solid.box(
+      (a[0] + b[0]) / 2,
+      g - 0.3,
+      (a[1] + b[1]) / 2,
+      ((v - u) * f.len) / 2,
+      h + 0.3,
+      0.12,
+      f.dx,
+      f.dz
+    )
   }
   const gw = Math.min(0.45, 3 / f.len) / 2
   seg(0, gate - gw)
   seg(gate + gw, 1)
+  if ([gate - gw, gate + gw].some(e => c.gap(...on(f, e * f.len, out)) < 0.25)) return
   for (const e of [gate - gw, gate + gw]) {
     const [x, z] = on(f, e * f.len, out)
     m.box(x, ground(x, z) - 0.2, z, 0.2, h + 0.55, 0.2, f.dx, f.dz, L.MARBLE, [235, 228, 214])

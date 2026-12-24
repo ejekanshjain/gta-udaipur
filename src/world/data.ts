@@ -3,6 +3,9 @@ import type { Look } from './fronts'
 import { LOOKS } from './houses'
 import { INFILL } from './infill'
 import { LAKE_ROW } from './lakerow'
+import { plotCorners, unpackPlots } from './plot'
+import { PLOTS } from './plots'
+import { hash } from './rand'
 
 /** Road classes, widest first. Traffic uses 0 to 5. */
 export const ROAD = {
@@ -30,7 +33,9 @@ export const BUILDING = {
   institution: 9,
   temple: 10,
   mosque: 11,
-  cenotaph: 12
+  cenotaph: 12,
+  /** A half-built house: columns, slabs, and bamboo props. */
+  frame: 13
 } as const
 
 /** What a building is used for, as mapped. */
@@ -185,6 +190,8 @@ export class World {
   private readonly nodeEdges: number[][]
   private row?: Map<number, Building[]>
   readonly levels: number[]
+  /** Set by tools/fill_plots.ts to see the map without the plots that it fills. */
+  bare = false
 
   constructor(buf: ArrayBuffer) {
     const n = new DataView(buf).getUint32(0, true)
@@ -531,15 +538,20 @@ export class World {
     return this.bindex[(tz * this.h.nx + tx) * 2 + 1]
   }
 
-  /** The houses of LAKE_ROW and INFILL, listed under the tile that holds their first corner. */
-  private lakeRow() {
+  /** The houses of LAKE_ROW, INFILL, and PLOTS, listed under the tile that holds their first corner. */
+  private added() {
     const by = new Map<number, Building[]>()
+    const file = (b: Building) => {
+      const [tx, tz] = this.tileOf(...b.pts[0])
+      const key = tz * this.h.nx + tx
+      const list = by.get(key)
+      if (list) list.push(b)
+      else by.set(key, [b])
+    }
     const add = (b: Omit<Building, 'pts' | 'setback'>, c: readonly number[]) => {
       const pts: Point[] = []
       for (let i = 0; i < c.length; i += 2) pts.push([c[i], c[i + 1]])
-      const [tx, tz] = this.tileOf(...pts[0])
-      const key = tz * this.h.nx + tx
-      by.set(key, [...(by.get(key) ?? []), { ...b, setback: 0, pts }])
+      file({ ...b, setback: 0, pts })
     }
     for (const [type, floors, seed, ...c] of LAKE_ROW)
       add(
@@ -556,6 +568,19 @@ export class World {
       )
     for (const [type, floors, seed, front, ...c] of INFILL)
       add({ type, height: floors * 3.3, floors, use: USE.none, zone: ZONE.old, front, seed }, c)
+    if (!this.bare)
+      for (const p of unpackPlots(PLOTS, this))
+        file({
+          type: p.type,
+          height: p.floors * 3.3,
+          floors: p.floors,
+          use: p.use,
+          zone: p.zone,
+          front: 0,
+          setback: p.setback,
+          seed: Math.floor(hash(p.seed, Math.round(p.x), Math.round(p.z)) * 65536),
+          pts: plotCorners(p)
+        })
     return by
   }
 
@@ -603,7 +628,7 @@ export class World {
 
   buildings(tx: number, tz: number): Building[] {
     const n = this.buildingCount(tx, tz)
-    this.row ??= this.lakeRow()
+    this.row ??= this.added()
     const out: Building[] = [...(this.row.get(tz * this.h.nx + tx) ?? [])]
     if (!n) return out
     const v = this.bview

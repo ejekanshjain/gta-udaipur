@@ -12,6 +12,7 @@ import {
   wallColor
 } from './buildings'
 import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World } from './data'
+import { halfBuilt } from './frame'
 import { type Front, on } from './front'
 import { type Part, parseSide } from './fronts'
 import { Ground, SIDE, STEP, sample } from './ground'
@@ -438,6 +439,10 @@ export class Tiler {
     m.seed = b.seed & 255
     if (b.type === BUILDING.cenotaph) {
       cenotaph(m, b, g, 6)
+      return
+    }
+    if (b.type === BUILDING.frame) {
+      halfBuilt(m, b, baseHeight(b, g), 0)
       return
     }
     const p = b.pts
@@ -1004,6 +1009,13 @@ export class Tiler {
               under.push(() => {
                 if (!one) strip(hw, hw + 1.7, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
                 strip(-hw - 1.7, -hw, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
+                // An open drain and stained cement run on to the shops and walls.
+                if (!one) {
+                  strip(hw + 1.7, hw + 2.25, 0.004, L.GUTTER, WHITE, 0.16, 0.44, 3.4)
+                  strip(hw + 2.25, hw + 3.95, 0.004, L.CONCRETE, VERGE, 0, 0.7, 2.4)
+                }
+                strip(-hw - 2.25, -hw - 1.7, 0.004, L.GUTTER, WHITE, 0.44, 0.16, 3.4)
+                strip(-hw - 3.95, -hw - 2.25, 0.004, L.CONCRETE, VERGE, 0, 0.7, 2.4)
               })
             } else {
               under.push(() => {
@@ -2097,6 +2109,8 @@ export class Tiler {
 const NONE = new Float32Array(0)
 /** Tint of lanes and old streets: grey, worn tarmac under a film of dust. */
 const OLD_TARMAC: Rgb = [198, 194, 188]
+/** Tint of the cement and dust between a footpath and the shops of a newer road. */
+const VERGE: Rgb = [214, 198, 168]
 /** Kinds of worn tarmac that follow each other along an old lane. */
 const LANES = [L.ROAD_OLD, L.ROAD_OLD_B, L.ROAD_OLD_C, L.ROAD_OLD_D] as const
 const k0 = 41

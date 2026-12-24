@@ -1,6 +1,15 @@
 import type { MeshData } from '../mesh'
 import type { Collision, Tiler } from '../tile'
+import {
+  courtChouraha,
+  fatehpuraCircle,
+  retiStand,
+  rithasCircle,
+  shastriCircle,
+  udaipolCircle
+} from './circles'
 import { lokKala, saraswati, udaivilas } from './civic'
+import { CIRCLES } from './clear'
 import { karniMata, monsoonPalace, neemachMata, ropewayLine } from './hills'
 import { Kit } from './kit'
 import { arsiVilas, doodhTalai, jagMandir, lakePalace, mohanMandir } from './lake'
@@ -262,6 +271,16 @@ const SITES: Site[] = [
   { name: 'Vintage Car Museum', x: 1074, z: 82, range: 700, near: 120, build: vintageCars },
   { name: 'Gurudwara', x: 2535, z: -309, range: 1800, near: 150, build: gurudwara },
   { name: 'RK Circle', x: 1645, z: -3398, range: 900, near: 130, build: rkCircle },
+  ...(
+    [
+      ['Court Chouraha', CIRCLES.court, courtChouraha],
+      ['Fatehpura Circle', CIRCLES.fatehpura, fatehpuraCircle],
+      ['Shastri Circle', CIRCLES.shastri, shastriCircle],
+      ['Udaipole Circle', CIRCLES.udaipol, udaipolCircle],
+      ['Reti Stand', CIRCLES.reti, retiStand],
+      ['Rithas Circle', CIRCLES.rithas, rithasCircle]
+    ] as const
+  ).map(([name, [x, z], build]) => ({ name, x, z, range: 900, near: 130, build })),
   { name: 'Fatehpura Market', x: 515, z: -3666, range: 500, near: 110, build: fatehpuraMarket },
   { name: 'Airport', x: 21000, z: -4700, range: 16000, near: 1500, build: airport },
   { name: 'Udaipur City Station', x: 1620, z: 948, range: 2500, near: 260, build: station }

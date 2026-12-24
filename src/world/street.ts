@@ -41,7 +41,7 @@ import {
   wire
 } from './props'
 import { hash, noise, pick, random } from './rand'
-import { nursery, shopRow, tapri, yard } from './roadside'
+import { gate, gateway, nursery, railing, shopRow, tapri, yard } from './roadside'
 import type { Solid } from './tile'
 
 /** Places that direction boards point to, in the order of the BOARD sheet. The last three lie beyond the map. */
@@ -185,6 +185,9 @@ export interface Dressing {
   /** True for points this tile owns, so nothing is built twice. */
   within: (x: number, z: number) => boolean
 }
+
+/** The built-up city, where parks and campuses are fenced off from the road. */
+const inCity = (x: number, z: number) => x > -700 && x < 5200 && z > -4000 && z < 2400
 
 const cell = (x: number, z: number) => Math.round(z) * 65536 + Math.round(x)
 
@@ -689,6 +692,8 @@ export class Street {
       }
     }
     this.plots(t, e, o)
+    this.mains(t, e, o)
+    if (cls === ROAD.tertiary) this.bumps(t, e, o)
     // Things that stand beside the road, spaced far apart.
     for (let s = 24 + r() * 30; s < len - 14; s += 46 + r() * 40) {
       const roll = r()
@@ -733,6 +738,97 @@ export class Street {
     }
   }
 
+  /**
+   * The power line of a newer road: concrete poles between the footpath and the shops, three bare lines on top,
+   * a sagging bundle of phone and cable lines below, drops to the buildings, and a transformer on every fifth pole.
+   */
+  private mains(t: Dressing, e: number, o: { x: number; z: number; dx: number; dz: number }) {
+    const { w, ground } = this
+    const { m, solid } = t
+    // Lamp posts stand on the other side where the road has two.
+    const side = w.edgeFlags[e] & 1 || hash(e, 1) >= 0.5 ? -1 : 1
+    const d = w.edgeWidth[e] / 2 + 2.75
+    const gap = 31
+    const count = Math.floor((w.edgeLen[e] - 8) / gap)
+    const wide = 0.85
+    let last: Point | null = null
+    let rise = 0
+    for (let k = 0; k <= count; k++) {
+      w.along(e, 7 + k * gap, o)
+      const cover = w.coverAt(o.x, o.z)
+      const [nx, nz] = [-o.dz * side, o.dx * side]
+      const [x, z] = [o.x + nx * d, o.z + nz * d]
+      const p: Spot = { x, y: ground.at(x, z), z, dx: -o.dx * side, dz: -o.dz * side }
+      const big = hash(e, k, 19) < 0.2
+      const free = (big ? [-1.2, 0, 1.2] : [0]).every(u => {
+        const [a, b] = at(p, u, 0)
+        return (
+          !this.built.at(a, b) && this.gap(a, b) > 1.2 && !onLandmark(a, b) && !this.taken(a, b)
+        )
+      })
+      if (!free || cover === COVER.forest || cover === COVER.park || w.shoreAt(x, z) < 30) {
+        last = null
+        continue
+      }
+      const top = p.y + 7.6
+      if (t.within(x, z)) {
+        if (big) transformer(m, p, solid)
+        else {
+          m.box(x, p.y - 0.4, z, 0.13, 8.1, 0.1, o.dx, o.dz, L.CONCRETE, [186, 180, 168], 1 / 3)
+          m.bar(
+            [x - nx * wide, top - 0.2, z - nz * wide],
+            [x + nx * wide, top - 0.2, z + nz * wide],
+            0.045,
+            STEEL
+          )
+          solid.box(x, p.y, z, 0.15, 5, 0.12, o.dx, o.dz)
+        }
+        const near = this.wall(o, side, d + 0.4)
+        if (near && near.top - p.y > 3.4)
+          for (let i = 0; i < 2; i++) {
+            const shift = (hash(e, k, 23 + i) - 0.5) * 9
+            wire(
+              m,
+              [x, p.y + 5.9, z],
+              [
+                o.x + nx * near.d + o.dx * shift,
+                p.y + Math.min(near.top - p.y - 0.2, 4.6 + i),
+                o.z + nz * near.d + o.dz * shift
+              ],
+              0.3 + i * 0.25,
+              CABLE,
+              0.012,
+              3
+            )
+          }
+        if (last) {
+          for (const u of [-wide, 0, wide])
+            wire(
+              m,
+              [last[0] + nx * u, rise, last[1] + nz * u],
+              [x + nx * u, top, z + nz * u],
+              0.55,
+              CABLE,
+              0.014,
+              4
+            )
+          for (let i = 0; i < 3; i++)
+            wire(
+              m,
+              [last[0], rise - 1.7 - i * 0.12, last[1]],
+              [x, top - 1.7 - i * 0.12, z],
+              0.5 + hash(e, k, 27 + i) * 1.1,
+              CABLE,
+              i ? 0.014 : 0.026,
+              4
+            )
+        }
+      }
+      last = [x, z]
+      rise = top
+    }
+  }
+
   /** Boundary walls around the empty plots beside a road, painted with adverts and pasted with bills. */
   private plots(
     t: Pick<Dressing, 'm' | 'within'> & { solid?: Solid; lamps?: number[] },
@@ -749,11 +845,13 @@ export class Street {
         // Runs of about 40 m share an owner, a colour, and a gap or a wall.
         const run = hash(e, Math.floor(s / 39), side + 7)
         const use = hash(e, Math.floor(s / 39), side + 29)
-        if (run > (use < 0.4 ? 0.82 : 0.94)) continue
+        if (run > 0.96) continue
         w.along(e, s, o)
         if (!t.within(o.x, o.z)) continue
         const cover = w.coverAt(o.x, o.z)
-        if (cover !== COVER.urban && cover !== COVER.suburb && cover !== COVER.paved) continue
+        const park = cover === COVER.park && inCity(o.x, o.z) && w.shoreAt(o.x, o.z) > 45
+        if (cover !== COVER.urban && cover !== COVER.suburb && cover !== COVER.paved && !park)
+          continue
         w.along(e, s + step, q)
         const d = hw + 3.4
         const p = (f: typeof o, k: number): Point => [f.x - f.dz * k * side, f.z + f.dx * k * side]
@@ -779,8 +877,13 @@ export class Street {
         const dz = (b[1] - a[1]) / l
         // A tea stall takes every third stretch of its run. Walls close the rest.
         const nth = Math.round((s - 6) / step) % 6
-        const stall = use >= 0.7 && use < 0.8
-        if (use >= 0.4 && (!stall || nth % 3 === 1)) {
+        if (park) {
+          railing(t, { x: a[0], y, z: a[1], dx, dz }, l, nth === 3)
+          continue
+        }
+        const stall = use >= 0.64 && use < 0.76
+        const party = use >= 0.94
+        if (use >= 0.5 && (!(stall || party) || nth % 3 === 1)) {
           // Shops, a tea stall, saplings, or a builders' yard fill the plot instead of a wall.
           const place: Spot = {
             x: (a[0] + b[0]) / 2,
@@ -790,9 +893,10 @@ export class Street {
             dz: dz * side
           }
           const r = random(e * 401 + Math.round(s) * 7 + side)
-          if (use < 0.7) shopRow(t, place, l / 2, r, run)
+          if (use < 0.64) shopRow(t, place, l / 2, r, run)
           else if (stall) tapri(t, place, l / 2, r)
-          else if (use < 0.9) nursery(t, place, l / 2, r)
+          else if (party) gateway(t, place, l / 2, r)
+          else if (use < 0.85) nursery(t, place, l / 2, r)
           else yard(t, place, l / 2, r)
           for (let u = -4; u <= 4; u += 1)
             for (let v = -6; v <= 2; v += 1) this.filled.add(cell(...at(place, u, v)))
@@ -801,6 +905,10 @@ export class Street {
         const brick = run < 0.14
         const c = brick ? ([225, 205, 190] as const) : pick(FENCE, (run * 13) % 1)
         const [mx, mz] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+        if (nth === 3) {
+          gate(t, { x: mx, y, z: mz, dx: dx * side, dz: dz * side }, l / 2, h, c, run)
+          continue
+        }
         m.box(
           mx,
           y - 0.6,

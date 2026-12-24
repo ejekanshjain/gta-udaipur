@@ -1,6 +1,16 @@
 import { JUMPS } from '../../game/activities/stunts.data'
 import { GROUNDS } from '../../game/economy/places'
 
+/** Islands of the newer city's circles whose centres circles.ts builds, as x, z, and radius. */
+export const CIRCLES = {
+  court: [1251, -1292, 3.6],
+  fatehpura: [583.5, -3593.5, 6.2],
+  shastri: [1589.5, -1164.5, 7.4],
+  udaipol: [1669.5, 29, 5.2],
+  reti: [1985, 1829.5, 5.6],
+  rithas: [2562.5, 1836, 6.1]
+} as const satisfies Record<string, readonly [number, number, number]>
+
 /** Circles as [x, z, radius] where a landmark covers the ground. */
 const DISCS: readonly (readonly [number, number, number])[] = [
   [41, 236, 46],
@@ -49,6 +59,7 @@ const DISCS: readonly (readonly [number, number, number])[] = [
   [540, -3667, 9],
   [21037, -4992, 64],
   [21288, -4941, 12],
+  ...Object.values(CIRCLES),
   // Stalls, garages, and other places you can walk up to.
   ...GROUNDS,
   // The run-up and the landing of every stunt ramp, so no field wall, boulder, or tree stands in the line.

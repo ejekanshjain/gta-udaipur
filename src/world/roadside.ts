@@ -3,6 +3,7 @@ import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import {
   at,
   glow,
+  lights,
   panel,
   planter,
   SIGN_LAYERS,
@@ -10,6 +11,7 @@ import {
   sheet,
   signUv,
   teaStall,
+  toran,
   type Uv
 } from './props'
 import { pick } from './rand'
@@ -322,6 +324,138 @@ export function tapri({ m, solid, lamps }: Site, s: Spot, half: number, r: () =>
   }
   if (lamps) glow(lamps, ...p(0, -1, 2.3))
 }
+
+/** An opening in a plot's wall: two pillars and a pair of sheet steel leaves, one of them often ajar. */
+export function gate(
+  { m, solid }: Site,
+  s: Spot,
+  half: number,
+  h: number,
+  c: Rgb,
+  /** 0 to 1, the same for a whole wall. */
+  run: number
+) {
+  const w = 1.9
+  const { y, dx, dz } = s
+  for (const e of [-1, 1]) {
+    const side = (half - w) / 2
+    const q = at(s, e * (w + side), 0)
+    m.box(q[0], y - 0.6, q[1], side, h + 0.6, 0.11, dx, dz, L.PLASTER_WORN, c, 1 / 3)
+    const p = at(s, e * (w + 0.2), 0)
+    m.box(p[0], y - 0.6, p[1], 0.24, h + 1.05, 0.24, dx, dz, L.PLASTER_WORN, shade(c, 0.86), 1 / 3)
+    solid?.box(q[0], y - 0.6, q[1], side, h + 0.6, 0.14, dx, dz)
+    solid?.box(p[0], y - 0.6, p[1], 0.24, h + 1, 0.24, dx, dz)
+    // The open leaf swings into the plot.
+    const open = e > 0 && run < 0.5 ? 1.1 : 0
+    const [ca, sa] = [Math.cos(open), Math.sin(open)]
+    const [lx, lz] = at(s, e * (w - (w / 2) * ca), (-w / 2) * sa)
+    const [ux, uz] = [dx * ca + dz * sa * e, dz * ca - dx * sa * e]
+    const steel = pick(LEAVES, (run * 31) % 1)
+    m.box(lx, y + 0.08, lz, w / 2 - 0.04, h - 0.1, 0.03, ux, uz, L.TIN, steel, 1)
+    solid?.box(lx, y, lz, w / 2, h, 0.06, ux, uz)
+  }
+}
+
+/** The fence of a park or a campus: a low painted wall, square posts, and steel rails. s is one end of it. */
+export function railing({ m, solid }: Site, s: Spot, l: number, open: boolean) {
+  const { y, dx, dz } = s
+  const [x, z] = at(s, l / 2, 0)
+  const p = at(s, 0, 0)
+  m.box(p[0], y - 0.5, p[1], 0.18, 2.25, 0.18, dx, dz, L.PLASTER_WORN, [238, 226, 200], 1 / 3)
+  solid?.box(p[0], y - 0.5, p[1], 0.18, 2.2, 0.18, dx, dz)
+  // People walk in through every sixth stretch.
+  if (open) return
+  m.box(x, y - 0.5, z, l / 2, 1.15, 0.12, dx, dz, L.PLASTER_WORN, [196, 96, 68], 1 / 3)
+  solid?.box(x, y - 0.5, z, l / 2, 2, 0.14, dx, dz)
+  if (!solid) return
+  const e = at(s, l, 0)
+  for (const h of [0.9, 1.2, 1.5])
+    m.bar([p[0], y + h, p[1]], [e[0], y + h, e[1]], 0.022, [58, 74, 66])
+}
+const LEAVES: readonly Rgb[] = [
+  [62, 92, 124],
+  [128, 52, 44],
+  [70, 104, 78],
+  [92, 88, 84]
+]
+
+/** The gate of a wedding garden: two domed towers, a scalloped arch between them, marigolds, and strings of bulbs. */
+export function gateway({ m, solid, lamps }: Site, s: Spot, half: number, r: () => number) {
+  const { y, dx, dz } = s
+  const paint = pick(PARTY, r())
+  const gold: Rgb = [214, 168, 72]
+  const w = half - 0.75
+  const p = (u: number, v: number, h: number): readonly [number, number, number] => {
+    const q = at(s, u, v)
+    return [q[0], y + h, q[1]]
+  }
+  for (const e of [-1, 1]) {
+    const [x, z] = at(s, e * w, -0.4)
+    m.box(x, y - 0.6, z, 0.62, 4.9, 0.62, dx, dz, L.PLASTER, paint, 1 / 3)
+    for (const h of [1.1, 3.9])
+      m.box(x, y + h, z, 0.7, 0.14, 0.7, dx, dz, L.PAINT, gold, 1, true, true)
+    m.lathe(
+      x,
+      y + 4.3,
+      z,
+      [
+        [0.66, 0],
+        [0.72, 0.3],
+        [0.5, 0.75],
+        [0.12, 1.05],
+        [0.02, 1.5]
+      ],
+      10,
+      L.PAINT,
+      gold
+    )
+    solid?.box(x, y - 0.6, z, 0.62, 4.9, 0.62, dx, dz)
+  }
+  const [bx, bz] = at(s, 0, -0.4)
+  m.box(bx, y + 3.5, bz, w - 0.6, 0.75, 0.3, dx, dz, L.PLASTER, paint, 1 / 3, true, true)
+  // Steps in the beam read as the scallops of an arch.
+  for (const e of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const [x, z] = at(s, e * (w - 0.8 - i * 0.42), -0.4)
+      m.box(
+        x,
+        y + 2.75 + i * 0.27,
+        z,
+        0.22,
+        0.8 - i * 0.27,
+        0.28,
+        dx,
+        dz,
+        L.PLASTER,
+        paint,
+        1,
+        true,
+        true
+      )
+    }
+  if (!solid) return
+  toran(m, p(-w + 0.6, 0.05, 3.5), p(w - 0.6, 0.05, 3.5), 5, 0.11)
+  for (const e of [-1, 1]) lights(m, p(e * w, 0.25, 4.2), p(0, 0.05, 4.2), 0.35, r() < 0.5, 0.35)
+  // A red runner leads in between two rows of potted plants.
+  sheet(
+    m,
+    [p(1.1, 0.4, 0.05), p(-1.1, 0.4, 0.05), p(-1.1, -6, 0.05), p(1.1, -6, 0.05)],
+    [0, 0, 1, 3],
+    L.PAINT,
+    [168, 34, 40]
+  )
+  for (let v = -1.4; v > -6; v -= 1.5)
+    for (const u of [-1.6, 1.6]) {
+      const q = at(s, u, v)
+      planter(m, q[0], y, q[1], r)
+    }
+  if (lamps) for (const e of [-w, w]) glow(lamps, ...p(e, 0.6, 3.6))
+}
+const PARTY: readonly Rgb[] = [
+  [246, 240, 226],
+  [240, 208, 214],
+  [246, 226, 178]
+]
 
 const spot = (s: Spot, u: number, v: number) => {
   const [x, z] = at(s, u, v)
