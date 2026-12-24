@@ -79,6 +79,9 @@ export class Mounted {
     this.rein.x = A.x + A.dz * this.side
     this.rein.z = A.z - A.dx * this.side
     this.rein.heading = Math.atan2(A.dx, A.dz)
+    // Animals far away stand still until you come near, so this one has to be put there.
+    this.a.position.set(this.rein.x, this.m.g.surface(this.rein.x, this.rein.z), this.rein.z)
+    this.a.heading = this.rein.heading
   }
 
   /** The animal throws its rider and runs on alone. */
@@ -164,6 +167,8 @@ export async function remount(m: Script, kind: Ridable, x: number, z: number, he
   await m.resume(x, z, undefined, heading)
   const a = g.riding.spawn(kind)
   if (!a) return m.fail(`The ${kind} ran away.`)
+  // It stands beside you, but you want to see where you were going.
+  a.heading = heading
   g.player.mount(a)
   await m.until(() => g.riding.riding)
   return a

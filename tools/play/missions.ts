@@ -256,11 +256,24 @@ function mount(dt: number) {
 special.camel = (_s, dt) => {
   if (mount(dt)) return true
   if (g.player.state !== 'riding') return false
-  if (objective(/^Race/)) ride(-504, -1456, dt, { gallop: true })
+  const flag = tracked('race')[0]
+  if (objective(/^Race/) && flag) ride(flag.x, flag.z, dt, { gallop: true, near: 1 })
   else if (objective(/Toofan/)) {
     const b = tracked('objective')[0]
     if (!b) return true
-    if (ride(b.x, b.z, dt, { gallop: true, near: 1 }) < 4.4) tap('KeyE')
+    const p = g.player.pos
+    const far = Math.hypot(b.x - p.x, b.z - p.z)
+    // He keeps to the course, so follow the line on the map until he is close.
+    const l = store.state.route
+    if (far > 24 && l) {
+      let near = 0
+      for (let i = 0; i < l.length; i += 2)
+        if (Math.hypot(l[i] - p.x, l[i + 1] - p.z) < Math.hypot(l[near] - p.x, l[near + 1] - p.z))
+          near = i
+      let to = Math.min(l.length - 2, near + 2)
+      while (to + 2 < l.length && Math.hypot(l[to] - p.x, l[to + 1] - p.z) < 12) to += 2
+      ride(l[to], l[to + 1], dt, { gallop: true, near: 1 })
+    } else if (ride(b.x, b.z, dt, { gallop: true, near: 1 }) < 4.4) tap('KeyE')
   } else return false
   return true
 }

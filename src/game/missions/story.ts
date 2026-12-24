@@ -6,6 +6,7 @@ import { Route } from '../driver'
 import type { Npc } from '../npc'
 import { store } from '../store'
 import { CITY } from './city'
+import { ENCORE } from './encore'
 import { Watch } from './guards'
 import { HEIST } from './heist'
 import type { MissionDef, MissionGoal, Script } from './script'
@@ -1523,5 +1524,6 @@ export const STORY: MissionDef[] = [
       m.keepVehicle(plane)
     }
   },
-  ...CITY
+  ...CITY,
+  ...ENCORE
 ]

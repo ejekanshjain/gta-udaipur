@@ -9,7 +9,7 @@ const speech = new Speech({ voices: story.voices, lines })
 
 test('every line that a mission speaks has words for the voices', async () => {
   const missing: string[] = []
-  for (const file of ['story.ts', 'heist.ts', 'city.ts']) {
+  for (const file of ['story.ts', 'heist.ts', 'city.ts', 'encore.ts']) {
     const code = await Bun.file(`${import.meta.dir}/${file}`).text()
     // The words of a line sit in quotes after say( and end a sentence.
     for (const [call] of code.matchAll(/\bsay\((?:[^()]|\([^()]*\))*\)/g))

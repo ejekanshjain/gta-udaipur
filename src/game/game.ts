@@ -1539,7 +1539,7 @@ export class Game {
   private prompt() {
     const { player } = this
     let text = ''
-    if (player.state === 'foot' && !player.frozen) {
+    if (player.state === 'foot' && !player.frozen && !player.carried) {
       text = this.activities.prompt() || this.missions.prompt()
       const near = this.vehicleNear(player.pos, 4.2)
       const beast = this.riding.near(player.pos, near ? Math.min(2.4, near.d) : 2.4)

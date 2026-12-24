@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../../vehicles'
 import { spot } from '../driver'
+import { store } from '../store'
 import { Watch } from './guards'
 import { Mounted, remount, saddle } from './mounted'
 import type { MissionDef, Script } from './script'
@@ -8,7 +9,7 @@ import { course } from './wedding'
 
 const A = spot()
 /** Where Pappu loads his lorry, on the highway to Dabok. */
-const HAUL = { x: 15222, z: -4480 }
+const HAUL = { x: 15516, z: -4529 }
 /** Height of the load on the lorry, in metres above its wheels. */
 const BED = 2.35
 
@@ -18,14 +19,15 @@ function chasing(m: Script, who: Mounted, name: string, most: number) {
   let told = false
   m.always(dt => {
     const d = who.position.distanceTo(m.g.player.pos)
-    far = d > most ? far + dt : Math.max(0, far - dt * 2)
+    // A fall must not lose the race before you are back in the saddle.
+    far = d > most && m.g.riding.riding ? far + dt : Math.max(0, far - dt * 2)
     if (far > 2 && !told) m.g.notify(name, 'They are getting away.', 'bad')
     told = far > 2
   })
   return m.failIf(() => far > 14, `${name} got away.`)
 }
 
-/** Held back: a forgery, a race that a camel decides, and a lorry with a gun on top. */
+/** Side stories for later: a forgery, a race that a camel decides, and a lorry with a gun on top. */
 export const ENCORE: MissionDef[] = [
   {
     id: 'letters',
@@ -53,7 +55,7 @@ export const ENCORE: MissionDef[] = [
         m.moor(v)
         return v
       }
-      const dock = { x: -407, z: -178, heading: 0.1 }
+      const dock = { x: -415, z: -177, heading: 0.1 }
       const boat = await m.part(
         async () => {
           const veer = m.actor('veer', -51.6, 111.4, 2.3)
@@ -291,11 +293,22 @@ export const ENCORE: MissionDef[] = [
       )
       let gone = start
       let racing = true
+      // The course winds through side roads, so a marker and the line on the map lead the way.
+      const flag = new THREE.Vector3()
+      const lead = () => {
+        road.at(Math.min(road.length, gone + 45), A)
+        flag.set(A.x, g.surface(A.x, A.z), A.z)
+      }
+      lead()
+      const unflag = m.track({ position: flag }, 'race', 'Course')
+      m.after(() => store.set({ route: null }))
       const off = (n: number) => riders.filter(r => r.s > n + 1).length + 1
       let place = 0
       m.always(() => {
         gone = road.find(g.player.pos.x, g.player.pos.z, gone - 40, gone + 80).s
         if (!racing) return
+        lead()
+        if (!store.state.route) store.set({ route: road.line() })
         riders.forEach((r, i) => {
           // They pull ahead of a slow rider and wait for a lost one.
           const lead = r.s - gone
@@ -330,11 +343,14 @@ export const ENCORE: MissionDef[] = [
         }
       )
       racing = false
+      unflag()
       riders[1].want = riders[2].want = 0
       // Somebody's cousin brought firecrackers.
       g.sound.play('explosion', { at: toofan.position, gain: 0.5 })
       toofan.lose()
       const wild = toofan
+      // He is startled at first, and only bolts once everyone has had their say.
+      wild.want = 4
       g.sound.tension(2)
       await m.say(
         'Rider',
@@ -348,7 +364,15 @@ export const ENCORE: MissionDef[] = [
       wild.wild = 0.35
       m.always(() => {
         const d = wild.position.distanceTo(g.player.pos)
-        wild.want = m.clock < nextAt ? 10.6 : d < 12 ? 8.2 : d < 45 ? 8.8 : 5.4
+        wild.want = !g.riding.riding
+          ? 2.5
+          : m.clock < nextAt
+            ? 10.6
+            : d < 12
+              ? 8.2
+              : d < 45
+                ? 8.8
+                : 5.4
         if (wild.s > road.length - 60) wild.want = 3
         if (wild.s > 1700) m.slips = 1
       })
@@ -415,10 +439,10 @@ export const ENCORE: MissionDef[] = [
       g.traffic.clear()
       const road = course(m, [
         [HAUL.x, HAUL.z],
-        [17392, -5090],
-        [18553, -5396]
+        [17392, -5090]
       ])
-      const start = 16
+      // The lorry waits where Pappu stands, wherever the nearest junction is.
+      const start = road.find(HAUL.x, HAUL.z, 0, road.length).s + 8
       road.at(start, A)
       const truck = m.vehicle('truck', A.x, A.z, Math.atan2(A.dx, A.dz))
       m.tough(truck, 0.88, 0)
@@ -460,7 +484,7 @@ export const ENCORE: MissionDef[] = [
         if (truck.health < 0.6) m.slips |= 1
       })
       const drive = () => {
-        const d = m.chase(truck, () => ({ x: 18553, z: -5396 }))
+        const d = m.chase(truck, () => ({ x: 17392, z: -5090 }))
         d.ram = false
         d.pace = 1.2
         d.cap = 15.5
@@ -551,7 +575,7 @@ export const ENCORE: MissionDef[] = [
         },
         async last => {
           if (!last) return
-          const k = Math.min(road.length - 1500, start + 1500)
+          const k = Math.min(road.length - 900, start + 900)
           road.at(k, A)
           truck.place(A.x, g.surface(A.x, A.z) + 0.4, A.z, Math.atan2(A.dx, A.dz))
           await m.resume(A.x, A.z, undefined, Math.atan2(A.dx, A.dz))

@@ -5,7 +5,6 @@
 import * as THREE from 'three'
 import { Driver, Route } from '../../src/game/driver'
 import type { Game } from '../../src/game/game'
-import { ENCORE } from '../../src/game/missions/encore'
 import type { Checkpoint } from '../../src/game/missions/script'
 import { STORY } from '../../src/game/missions/story'
 import type { Npc } from '../../src/game/npc'
@@ -29,8 +28,6 @@ declare global {
 }
 
 const g = window.game
-// Missions that are not part of the story until they have been played through.
-for (const m of ENCORE) if (!STORY.includes(m)) STORY.push(m)
 const T = window.T
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = THREE.MathUtils.clamp
@@ -569,8 +566,11 @@ export function walk(
       break
     }
   const [wx, wz] = way.pts[to] ?? [gx, gz]
-  const a =
-    g.time < turned.until
+  const wet = g.world.shoreAt(p.x, p.z) < 0 && p.y < g.world.waterLevel(p.x, p.z)
+  const a = wet
+    ? // Out of the water, straight for the land.
+      Math.atan2(x - p.x, z - p.z)
+    : g.time < turned.until
       ? turned.a
       : dodge(Math.atan2(wx - p.x, wz - p.z), o.run ? 5.5 : 3.4, o.to ?? null)
   if (!o.face) look(a, -0.12, dt, 3.5)
@@ -629,7 +629,12 @@ export function ride(
   if (d > 25) {
     const at = trail.route.length ? trail.route.find(p.x, p.z, trail.s - 6, trail.s + 30) : null
     if (at) trail.s = at.s
-    if (!at || Math.abs(at.side) > 14 || Math.hypot(trail.x - x, trail.z - z) > 30) {
+    if (
+      !at ||
+      trail.s > trail.route.length - 4 ||
+      Math.abs(at.side) > 14 ||
+      Math.hypot(trail.x - x, trail.z - z) > 30
+    ) {
       Object.assign(trail, { x, z, s: 0 })
       trail.route.plan(g.world, g.nav, p, g.camera.yaw, { x, z })
     }
