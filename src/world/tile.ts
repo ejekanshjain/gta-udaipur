@@ -12,7 +12,7 @@ import {
 } from './buildings'
 import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World } from './data'
 import { Ground, SIDE, STEP, sample } from './ground'
-import { onLandmark } from './landmarks/clear'
+import { onLandmark, underAwning } from './landmarks/clear'
 import { L } from './layers'
 import {
   hex,
@@ -1521,6 +1521,7 @@ export class Tiler {
     const put = (k: number, x: number, z: number, s: number) => {
       if (
         onLandmark(x, z) ||
+        underAwning(x, z) ||
         this.street.taken(x, z) ||
         w.shoreAt(x, z) < 2.5 ||
         this.roadGap(x, z) < (k === TREE.bush || k === TREE.dry ? 0.8 : 1.5)

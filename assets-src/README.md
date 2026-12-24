@@ -54,6 +54,14 @@ These fields in `bake_people_looks.mjs` shape a face:
 
 Open `dev/people.html` to check the result. `dev/people.html?view=portrait&look=retainer&hours=13,17.5,21&dist=0.75` frames faces in the game's own light.
 
+### Hero Wardrobe
+
+Looks named `veer_*` and `meera_*` are outfits a player can buy. They share the hero's head through `VEER` and `MEERA`.
+
+- `veer_gear` and `meera_gear` hold turbans, glasses, and jewellery. The game draws the chosen pieces over any outfit.
+- `CUTS` lists the barber's haircuts and beards. Baking `veer` writes them to `veer_cuts.bin`.
+- Give each colour choice an entry in `variants`, and the same number of swatches in `src/game/economy/catalog.ts`.
+
 ## Vehicles
 
 `vehicles/models.json` lists the source models with their links, licences, and checksums. The bake downloads each one from the [Objaverse](https://huggingface.co/datasets/allenai/objaverse) copy of Sketchfab into `claude-scratchpad/vehicles/cache`, so the originals stay out of Git.

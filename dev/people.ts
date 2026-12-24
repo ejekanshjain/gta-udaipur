@@ -1,6 +1,6 @@
 /**
  * Test gallery for src/people. Query parameters:
- * view=gallery|close|walk|act|strip|dolls|seats|arms|portrait|falls, look=id,id, action=name, upper=1, speed=1.4, stairs=1, from=degrees, face=1, dist=metres.
+ * view=gallery|close|walk|act|strip|dolls|seats|arms|portrait|falls, look=id,id, action=name, upper=1, speed=1.4, stairs=1, variant=2, gear=safa;shades, from=degrees, face=1, dist=metres.
  *
  * view=portrait frames faces like the game's dialogue shots, with its sky and colour grade. Rows are looks and columns are
  * angles: angles=0,40,90, hours=13,17.6,21, dist=1.7, fov=34, w and h for the cell size, mood=happy, talk=1, y=height of the shot.
@@ -108,6 +108,19 @@ if (view === 'gallery') {
       Number(q.get('seed') ?? 0.4)
     )
     if (q.has('action')) p.play(q.get('action') as Action, { upper: q.has('upper') })
+    // variant=2 picks a colour choice. gear=safa,shades;murki puts one set on each look.
+    if (q.has('variant')) p.dress(id, Number(q.get('variant')))
+    // cut=side,rajput,henna;back,beard picks a haircut, a beard, and a dye. mehndi=3 draws henna.
+    const cut = q.get('cut')?.split(';')[i]?.split(',')
+    if (cut) p.trim('veer_cuts', cut[0], cut[1], cut[2])
+    if (q.has('mehndi')) p.mehndi = Number(q.get('mehndi'))
+    const pieces = q.get('gear')?.split(';')[i]?.split(',')
+    if (pieces)
+      p.accessorise(`${id.split('_')[0]}_gear`, {
+        pieces,
+        cloth: q.get('cloth') ?? undefined,
+        covered: /mewari|leheriya|safa|amarshahi|gwala/.test(pieces.join())
+      })
   })
   orbit(new THREE.Vector3(0, face ? Number(q.get('y') ?? 1.62) : 0.9, 0), face ? 1.1 : 4.2)
 } else if (view === 'act') {

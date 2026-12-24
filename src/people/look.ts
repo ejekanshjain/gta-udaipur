@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { patch } from '../render/shared'
 import { type Sex, unpack } from './clips'
 import { BONE, PARENT } from './skeleton'
-import { growStrands, refine } from './strands'
+import { growStrands, refine, STEPS } from './strands'
 
 export type LookId = string
 
@@ -25,10 +25,42 @@ export interface LookInfo {
   gait?: string
   idle?: string
   size?: number
+  /** A set of turbans, glasses, and jewellery instead of a person. See gear.ts. */
+  gear?: boolean
 }
 type Slot = 'a' | 'b' | 'c'
 
 const ROOT = '/people/'
+
+/** Henna drawn from the wrist outwards in the bind pose: fingertips and a sun, a vine, or a bridal pattern up the forearm. */
+const MEHNDI = /* glsl */ `
+  varying vec3 vBind; uniform float uMehndi;
+  float ink(float d, float w) { return 1.0 - smoothstep(w, w + 0.0009 + fwidth(d), abs(d)); }
+  float mehndi(vec3 b) {
+    vec3 p = vec3(-abs(b.x), b.y, b.z) - vec3(-0.5244, 1.063, 0.0306), along = vec3(-0.689, -0.611, 0.389);
+    float t = dot(p, along);
+    if (t < -0.12 || length(p) > 0.24) return 0.0;
+    vec3 side = normalize(cross(along, vec3(0.0, 1.0, 0.0)));
+    float u = dot(p, side), r = length(vec2(t - 0.068, u)), a = atan(u, t - 0.068), k = 0.0;
+    k = max(k, smoothstep(0.137, 0.139, t));
+    k = max(k, max(ink(r - 0.012, 0.0012), step(r, 0.0065)));
+    k = max(k, step(abs(r - 0.0175), 0.003 * abs(cos(a * 5.0))));
+    if (uMehndi > 1.5) {
+      float vine = u - 0.009 * sin(t * 90.0);
+      k = max(k, ink(vine, 0.0009) * step(-0.03, t));
+      vec2 leaf = vec2(fract(t * 58.0) - 0.5, (abs(vine) - 0.005) * 90.0);
+      k = max(k, step(length(leaf * vec2(1.0, 1.7)), 0.34) * step(-0.03, t));
+      k = max(k, ink(t + 0.004, 0.0014));
+    }
+    if (uMehndi > 2.5) {
+      k = max(k, max(ink(t + 0.03, 0.0011), max(ink(t + 0.058, 0.0011), max(ink(t + 0.112, 0.002), ink(t + 0.106, 0.0008)))));
+      vec2 cell = vec2(fract(t * 38.0) - 0.5, fract(u * 38.0 + 0.5 * floor(t * 38.0)) - 0.5);
+      float d = length(cell);
+      k = max(k, step(t, -0.004) * step(-0.106, t) * max(step(abs(d - 0.34), 0.07), step(d, 0.12)));
+      k = max(k, step(0.095, t) * step(0.5, fract(t * 150.0)) * 0.9);
+    }
+    return k;
+  }`
 
 /**
  * Matrix that repaints cloth. It turns the painted colour into the wanted one.
@@ -72,6 +104,10 @@ export class Look {
   /** Loose hair, moustaches, beards, brows, and lashes, for close range only. */
   hair: THREE.BufferGeometry | null = null
   hairMaterial: THREE.MeshStandardMaterial | null = null
+  /** Hair above this bind-pose plane hides under a turban. Zero hides nothing. */
+  readonly lid = { value: new THREE.Vector4() }
+  /** 0 for bare hands, then 1 to 3 for ever richer henna. Only Meera's looks draw it. */
+  readonly mehndi = { value: 0 }
   /** Middle and radius of the left and right eyeball in the bind pose. */
   eyes: number[][] = []
   height = 1.7
@@ -158,7 +194,7 @@ export class Look {
           : null,
         soft
       )
-    this.hairMaterial = hairMaterial(map, strands)
+    this.hairMaterial = hairMaterial(map, strands, this.lid)
     this.ready = true
   }
 
@@ -192,9 +228,11 @@ export class Look {
     const pick = this.info.variants?.[variant] ?? {}
     const base = this.info.base ?? {}
     const slot = (s: Slot) => ({ value: recolour(new THREE.Matrix3(), base[s], pick[s]) })
-    const light = this.info.variants ? 0.86 + 0.09 * (key & 3) : 1
-    patch(m, `person${this.normal ? 'N' : ''}`, {
+    const light = this.info.areas.length ? 0.86 + 0.09 * (key & 3) : 1
+    const henna = this.id.startsWith('meera')
+    patch(m, `person${this.normal ? 'N' : ''}${henna ? 'M' : ''}`, {
       uniforms: {
+        uMehndi: this.mehndi,
         tMask: { value: this.mask },
         uSlotA: slot('a'),
         uSlotB: slot('b'),
@@ -202,10 +240,10 @@ export class Look {
         uRest: { value: light },
         uIris: { value: new THREE.Color(this.info.eyes ?? '#5a3a22') }
       },
-      vertexHead: 'attribute float ao; varying float vAo; varying vec4 vEye;',
+      vertexHead: `attribute float ao; varying float vAo; varying vec4 vEye; ${henna ? 'varying vec3 vBind;' : ''}`,
       // Eyeballs hang on their own two bones. Their rest direction says where the iris goes.
       vertex: `vAo = ao; vEye = vec4(normal, skinIndex.x == ${BONE.LEye}.0 || skinIndex.x == ${BONE.REye}.0 ? 1.0 : 0.0);`,
-      fragmentHead: `varying float vAo; varying vec4 vEye; float skin, relief;
+      fragmentHead: `varying float vAo; varying vec4 vEye; float skin, relief; ${henna ? MEHNDI : ''}
         uniform sampler2D tMask; uniform mat3 uSlotA; uniform mat3 uSlotB; uniform mat3 uSlotC; uniform float uRest; uniform vec3 uIris;
         // Drawn from the direction on the ball, so an eye stays sharp at any distance.
         vec3 eyeball(vec3 d) {
@@ -227,6 +265,7 @@ export class Look {
         relief = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
         float bare = 1.0 - clamp(slots.r + slots.g + slots.b, 0.0, 1.0);
         texel.rgb = max(vec3(0.0), texel.rgb * bare * uRest + uSlotA * texel.rgb * slots.r + uSlotB * texel.rgb * slots.g + uSlotC * texel.rgb * slots.b);
+        ${henna ? 'if (uMehndi > 0.5) texel.rgb *= mix(vec3(1.0), vec3(0.42, 0.17, 0.1), min(1.0, skin) * mehndi(vBind));' : ''}
         texel.rgb *= mix(0.42, 1.0, smoothstep(0.1, 0.95, vAo));
         // Sunlit cotton is about 60 percent reflective. Brighter paint would burn out in the bloom pass.
         texel.rgb *= mix(1.0, 0.66, smoothstep(0.3, 0.85, dot(texel.rgb, vec3(0.3, 0.59, 0.11))));
@@ -288,7 +327,7 @@ function attributes(a: Attributes) {
 }
 
 /** Soft-edged hair, blended over the skin. */
-function hairMaterial(map: THREE.Texture, strands: THREE.Texture) {
+function hairMaterial(map: THREE.Texture, strands: THREE.Texture, lid: { value: THREE.Vector4 }) {
   const m = new THREE.MeshStandardMaterial({
     map,
     transparent: true,
@@ -297,11 +336,12 @@ function hairMaterial(map: THREE.Texture, strands: THREE.Texture) {
     side: THREE.DoubleSide
   })
   patch(m, 'person-hair', {
-    uniforms: { tStrands: { value: strands } },
-    vertexHead: 'attribute vec4 tint; varying vec4 vTint;',
-    vertex: 'vTint = tint;',
-    fragmentHead: 'uniform sampler2D tStrands; varying vec4 vTint;',
+    uniforms: { tStrands: { value: strands }, uLid: lid },
+    vertexHead: 'attribute vec4 tint; varying vec4 vTint; varying float vUnder; uniform vec4 uLid;',
+    vertex: `vTint = tint; vUnder = dot(position / ${STEPS}.0, uLid.xyz) + uLid.w;`,
+    fragmentHead: 'uniform sampler2D tStrands; varying vec4 vTint; varying float vUnder;',
     map: `
+      if (vUnder > 0.0) discard;
       vec4 lock = texture2D(tStrands, vMapUv), card = texture2D(map, vMapUv);
       vec4 texel = vTint.a > 0.5 ? vec4(pow(vTint.rgb, vec3(2.2)) * lock.rgb * lock.rgb * 2.6, min(1.0, lock.a * 1.25)) : card;
       if (texel.a < 0.02) discard;

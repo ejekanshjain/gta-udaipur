@@ -22,7 +22,17 @@ const TEXT: Record<Label['kind'], { size: number; fill: string; edge: string; si
   hill: { size: 18, fill: '#f4ffe2', edge: '#24503a', sign: true }
 }
 
-const EVERYDAY = new Set<Blip['kind']>(['shop', 'garage', 'fuel', 'hospital', 'taxi'])
+const EVERYDAY = new Set<Blip['kind']>([
+  'clothes',
+  'barber',
+  'food',
+  'cash',
+  'shop',
+  'garage',
+  'fuel',
+  'hospital',
+  'taxi'
+])
 
 const texts = new Map<string, HTMLCanvasElement>()
 

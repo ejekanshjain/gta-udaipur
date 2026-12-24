@@ -4,6 +4,7 @@ import { ACTIONS, type Action, clipFor } from './actions'
 import { carry, grasp, gripOf, type Hold, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
 import { Footwork } from './footwork'
+import { Cuts, Gear, type GearSet } from './gear'
 import type { Look, LookId } from './look'
 import type { Mounted } from './mounted'
 import { type Blow, Ragdoll } from './ragdoll'
@@ -182,6 +183,12 @@ export class Person {
   readonly mesh: THREE.SkinnedMesh
   /** Soft-edged hair, drawn only up close. */
   private readonly hair: THREE.SkinnedMesh
+  /** Turban, glasses, and jewellery in one mesh, or null for people who wear none. */
+  private extras: THREE.SkinnedMesh | null = null
+  private extrasFor = 0
+  /** A haircut that replaces the one the look came with. */
+  private cut: THREE.BufferGeometry | null = null
+  private cutFor = ''
   readonly seed: number
   /** Body scale. Heights vary by about 4 percent. */
   scale: number
@@ -327,6 +334,66 @@ export class Person {
     this.wear(id, 0, 0.5, 0.5)
   }
 
+  /** Changes into a look in one of its colour choices. */
+  dress(id: LookId, variant = 0) {
+    this.lookId = id
+    const n = this.host.look(id).variants
+    this.wear(id, (Math.min(variant, n - 1) + 0.5) / n, 0.5, 0.5)
+  }
+
+  /** Puts on turbans, glasses, and jewellery from one hero's collection. Null takes everything off. */
+  accessorise(from: LookId, set: GearSet | null) {
+    const turn = ++this.extrasFor
+    const { lid } = this.asset
+    if (!set?.pieces.length) {
+      if (this.extras) this.extras.visible = false
+      lid.value.set(0, 0, 0, 0)
+      return
+    }
+    Gear.load(from)
+      .then(gear => {
+        // They may have changed again while the pieces loaded.
+        if (turn !== this.extrasFor) return
+        if (!this.extras) {
+          this.extras = new THREE.SkinnedMesh(EMPTY, gear.material)
+          this.extras.bindMode = THREE.DetachedBindMode
+          this.extras.bind(this.bones, new THREE.Matrix4())
+          this.extras.boundingSphere = this.mesh.boundingSphere
+          this.extras.receiveShadow = true
+          this.root.add(this.extras)
+        } else if (this.extras.geometry !== EMPTY) this.extras.geometry.dispose()
+        this.extras.geometry = gear.assemble(set)
+        this.extras.material = gear.material
+        this.extras.visible = true
+        if (set.covered) lid.value.copy(gear.lid)
+        else lid.value.set(0, 0, 0, 0)
+      })
+      .catch(e => console.error(e))
+  }
+
+  /** Changes the haircut, beard, and hair colour. from names the file of cuts, or null goes back to the look's own hair. */
+  trim(from: string | null, scalp = '', face = '', dye = '') {
+    const key = `${from}|${scalp}|${face}|${dye}`
+    if (key === this.cutFor) return
+    this.cutFor = key
+    const put = (g: THREE.BufferGeometry | null) => {
+      this.cut = g
+      if (this.asset.hair) this.hair.geometry = g ?? this.asset.hair
+    }
+    if (!from) put(null)
+    else
+      Cuts.load(from)
+        .then(c => {
+          if (this.cutFor === key) put(c.style(scalp, face, dye))
+        })
+        .catch(e => console.error(e))
+  }
+
+  /** How rich the henna on the hands is, from 0 for none to 3 for a bride. */
+  set mehndi(level: number) {
+    this.asset.mehndi.value = level
+  }
+
   /** Total height in metres, headwear included. */
   get height() {
     return this.asset.height * this.scale
@@ -358,7 +425,7 @@ export class Person {
         this.mesh.material = look.material(Math.floor(variant * look.variants), tone)
         this.mesh.visible = true
         if (look.hair && look.hairMaterial) {
-          this.hair.geometry = look.hair
+          this.hair.geometry = this.cut ?? look.hair
           this.hair.material = look.hairMaterial
         }
         this.owed = Math.max(this.owed, 1e-3)
@@ -659,6 +726,7 @@ export class Person {
       if (i >= 0) this.host.ragdolls.splice(i, 1)
       this.doll = null
     }
+    if (this.extras && this.extras.geometry !== EMPTY) this.extras.geometry.dispose()
     this.root.removeFromParent()
     this.bones.dispose()
     this.host.remove(this)
@@ -671,9 +739,11 @@ export class Person {
     const k = distance < LOD_NEAR ? 0 : distance < LOD_FAR ? 1 : 2
     const close = distance < LOD_CLOSE
     const g = close ? this.asset.close : this.asset.lods[k]
-    this.hair.visible = close && !!this.asset.hair
+    // A barber's cut shows from farther off, because the distant models still have their old hair.
+    this.hair.visible = (close || (!!this.cut && distance < 16)) && !!this.asset.hair
     if (this.mesh.geometry !== g) this.mesh.geometry = g
     this.mesh.castShadow = shadow
+    if (this.extras) this.extras.castShadow = shadow
   }
 
   /** Advances the animation and writes the bone matrices. */

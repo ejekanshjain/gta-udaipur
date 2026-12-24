@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { patch } from '../render/shared'
 import type { Library } from './models'
 
-/** Texels per vehicle in the state texture: 13 of general state, then 3 for each moving part. */
-export const HEAD = 13
+/** Texels per vehicle in the state texture: 14 of general state, then 3 for each moving part. */
+export const HEAD = 14
 export const MAX_PARTS = 12
 export const WIDTH = HEAD + MAX_PARTS * 3
 export const MAX_DENTS = 6
@@ -12,7 +12,8 @@ export const MAX_DENTS = 6
  * Reads one vehicle's row of state. Rows hold:
  * 0 paint rgb and dirt, 1 head, brake, left, and right lamps, 2 siren, scorch, reverse lamps, and dent count,
  * 3 packed plate letters, 4 first wheel part, wet, wear, and dash light, 5 smashed lamps, 6 to 11 dents (place, depth),
- * 12 smashed windows as bits, where front side windows end, and the lowest window edge.
+ * 12 smashed windows as bits, where front side windows end, and the lowest window edge,
+ * 13 paint finish, artwork, artwork colour as one number, and headlamp colour.
  */
 const STATE = /* glsl */ `
 attribute vec4 tint;
@@ -52,11 +53,11 @@ const ROW = 'vehicleRow = int(getIndirectIndex(gl_DrawID)); int part = int(surf.
 
 const VERTEX_HEAD = /* glsl */ `${STATE}
 varying vec4 vTint; varying vec4 vSurf; varying vec2 vUv2; varying vec4 vLocal;
-flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken; flat varying float vGone;`
+flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken; flat varying float vGone; flat varying vec4 vStyle;`
 
 const FRAGMENT_HEAD = /* glsl */ `
 varying vec4 vTint; varying vec4 vSurf; varying vec2 vUv2; varying vec4 vLocal;
-flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken; flat varying float vGone;
+flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken; flat varying float vGone; flat varying vec4 vStyle;
 uniform sampler2D uColor; uniform sampler2D uSurface; uniform vec4 uGlyphs;
 float n31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
@@ -74,6 +75,37 @@ float ink(float code, vec2 cell) {
   if (code > 35.5 || cell.x < 0.0 || cell.x > 1.0 || cell.y < 0.0 || cell.y > 1.0) return 0.0;
   vec2 uv = uGlyphs.xy + vec2((code + cell.x) / 36.0, cell.y) * uGlyphs.zw;
   return 1.0 - textureLod(uColor, uv, 0.0).r;
+}
+vec3 rgbOf(float n) {
+  int c = int(n + 0.5);
+  vec3 s = vec3(float(c / 65536), float((c / 256) % 256), float(c % 256)) / 255.0;
+  return s * s;
+}
+/** Signboard artwork over the paint: how much of the second colour, a third one, and a dark outline shows. p is across, up, and along. */
+vec3 artwork(int kind, vec3 p) {
+  float along = p.z, up = p.y, across = abs(p.x);
+  if (kind == 1) return vec3(step(abs(across - 0.17), 0.09), 0.0, 0.0);
+  if (kind == 2) {
+    float w = fract(up * 5.0 + abs(fract(along * 2.2) - 0.5) * 1.5);
+    return vec3(step(w, 0.3), step(0.45, w) * step(w, 0.6), 0.0);
+  }
+  if (kind == 3) {
+    // A lorry border: a garland of flowers between two ruled lines, with diamonds below.
+    float y = fract(up * 1.9) / 1.9, line = step(abs(y - 0.05), 0.008) + step(abs(y - 0.29), 0.008);
+    vec2 c = vec2(fract(along * 4.0) - 0.5, (y - 0.17) * 4.0);
+    float a = atan(c.y, c.x), r = length(c), petal = 0.27 + 0.1 * abs(cos(a * 3.0));
+    vec2 d = vec2(abs(fract(along * 8.0) - 0.5), abs(y - 0.4) * 8.0);
+    return vec3(max(line, max(step(r, petal) * step(0.11, r), step(d.x + d.y, 0.34))), step(r, 0.11), step(petal, r) * step(r, petal + 0.045));
+  }
+  if (kind == 4) {
+    // Eyes of a peacock feather in staggered rows.
+    float row = floor(up * 3.4);
+    vec2 c = vec2(fract(along * 2.6 + 0.5 * mod(row, 2.0)) - 0.5, fract(up * 3.4) - 0.52);
+    float r = length(c * vec2(1.25 + c.y * 0.9, 1.0));
+    return vec3(step(r, 0.36) * step(0.2, r), step(r, 0.12), step(0.12, r) * step(r, 0.2));
+  }
+  if (kind == 5) return vec3(step(0.5, fract(floor(along * 6.0) * 0.5 + floor(up * 6.0) * 0.5)) * step(abs(up - 0.62), 0.166), 0.0, 0.0);
+  return vec3(0.0);
 }
 /** Draws RJ 27 AB 1234 in one or two rows. */
 vec3 plateColor(vec2 uv, bool two, bool yellow) {
@@ -106,7 +138,20 @@ vec4 sur = texture2D(uSurface, vUv2);
 vec3 base = tex.rgb * pow(vTint.rgb, vec3(2.2));
 float paint = code == 1 ? 1.0 : tex.a;
 // Even white car paint reflects only about three quarters of the light.
-base *= mix(vec3(1.0), vPaint.rgb * 0.76, paint);
+int finish = int(vStyle.x + 0.5);
+vec3 coat = vPaint.rgb;
+if (finish == 2) {
+  // Pearl turns towards its neighbouring colour where the panel curves away.
+  float away = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.4);
+  coat = mix(coat, coat.brg * 0.6 + coat * 0.25 + 0.12, away * 0.8);
+}
+if (vStyle.y > 0.5 && paint > 0.5) {
+  vec3 art = artwork(int(vStyle.y + 0.5), vLocal.xyz);
+  coat = mix(coat, rgbOf(vStyle.z), art.x);
+  coat = mix(coat, vec3(0.78, 0.45, 0.03), art.y);
+  coat = mix(coat, vec3(0.02, 0.015, 0.04), art.z);
+}
+base *= mix(vec3(1.0), coat * 0.76, paint);
 float lampGone = 0.0;
 if (code >= 9 && code <= 12) {
   base = plateColor(vUv2, code == 10 || code == 12, code >= 11);
@@ -126,9 +171,17 @@ base = mix(base, vec3(0.012, 0.011, 0.01), soot);
 diffuseColor.rgb = base;`
 
 const ROUGH = /* glsl */ `
-float roughnessFactor = clamp(vSurf.x * sur.b + dust * 0.45 + scrape * 0.2 + soot * 0.5, 0.045, 1.0);`
+float roughnessFactor = clamp(vSurf.x * sur.b + dust * 0.45 + scrape * 0.2 + soot * 0.5, 0.045, 1.0);
+if (finish == 3) roughnessFactor = mix(roughnessFactor, 0.78, paint);
+else if (finish == 4) roughnessFactor = mix(roughnessFactor, 0.16, paint);
+else if (finish > 0) roughnessFactor = mix(roughnessFactor, 0.34 + dust * 0.3, paint);`
 const METAL = /* glsl */ `
-float metalnessFactor = clamp(vSurf.y * sur.a * (1.0 - dust * 0.7) + scrape * 0.7, 0.0, 1.0) * (1.0 - soot);`
+float metalnessFactor = clamp(vSurf.y * sur.a * (1.0 - dust * 0.7) + scrape * 0.7, 0.0, 1.0) * (1.0 - soot);
+if (finish == 1 || finish == 2) {
+  // Flakes only show up close, where they are wider than a pixel.
+  float flake = vViewPosition.z < 9.0 ? step(0.86, n31(floor(vLocal.xyz * 420.0))) : 0.14;
+  metalnessFactor = mix(metalnessFactor, (0.42 + flake * 0.5) * (1.0 - soot), paint * (1.0 - dust));
+} else if (finish == 4) metalnessFactor = mix(metalnessFactor, 0.95 * (1.0 - soot), paint * (1.0 - dust));`
 
 const NORMAL = /* glsl */ `
 vec2 bumpXY = (sur.rg * 2.0 - 1.0);
@@ -153,13 +206,13 @@ vec3 nw = inverseTransformDirection(normal, viewMatrix);
 if ((paint > 0.4 || code == 14) && vViewPosition.z < 90.0) {
   // A clear coat mirrors the sky crisply over the softer paint below.
   vec3 r = reflect(-eye, nw);
-  float f = (0.04 + 0.96 * pow(1.0 - clamp(dot(nw, eye), 0.0, 1.0), 5.0)) * (1.0 - dust * 0.8) * (1.0 - scrape) * (1.0 - soot) * (0.35 + 0.65 * vTint.a);
+  float f = (0.04 + 0.96 * pow(1.0 - clamp(dot(nw, eye), 0.0, 1.0), 5.0)) * (1.0 - dust * 0.8) * (1.0 - scrape) * (1.0 - soot) * (0.35 + 0.65 * vTint.a) * (finish == 3 ? 0.12 : 1.0);
   vec3 sky = r.y > 0.0 ? skyPhoto(normalize(r + vec3(0.0, 0.03, 0.0))) : uHaze * 0.35;
   sky = mix(uHaze * 0.35, sky, smoothstep(-0.05, 0.12, r.y));
   totalEmissiveRadiance += sky * f * 0.9;
 }
 float white = max(tex.r, max(tex.g, tex.b));
-if (code == 2) totalEmissiveRadiance += vec3(1.0, 0.9, 0.72) * vLamps.x * (0.25 + 0.75 * white) * mix(3.0, 7.0, uNight) * (vLocal.x > 0.0 ? 1.0 - vBroken.x : 1.0 - vBroken.y);
+if (code == 2) totalEmissiveRadiance += (vStyle.w > 0.5 ? rgbOf(vStyle.w) : vec3(1.0, 0.9, 0.72)) * vLamps.x * (0.25 + 0.75 * white) * mix(3.0, 7.0, uNight) * (vLocal.x > 0.0 ? 1.0 - vBroken.x : 1.0 - vBroken.y);
 else if (code == 3) {
   float red = smoothstep(0.03, 0.2, diffuseColor.r - max(diffuseColor.g, diffuseColor.b));
   totalEmissiveRadiance += vec3(1.0, 0.03, 0.01) * red * max(vLamps.y * 3.2, vLamps.x * 0.55) * (vLocal.x > 0.0 ? 1.0 - vBroken.z : 1.0 - vBroken.w);
@@ -224,7 +277,7 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
               vGone = (mask & pane) != 0 ? 1.0 : 0.0;
             }
           }
-          vPaint = state(0); vLamps = state(1); vMood = state(2); vPlate = state(3); vWear = state(4); vBroken = state(5);`
+          vPaint = state(0); vLamps = state(1); vMood = state(2); vPlate = state(3); vWear = state(4); vBroken = state(5); vStyle = state(13);`
         )
         .replace(
           '#include <beginnormal_vertex>',

@@ -231,11 +231,13 @@ export class Vehicle {
     y: number,
     z: number,
     heading: number,
-    mode: Mode
+    mode: Mode,
+    tuning = TUNING[kind],
+    /** Top speed in m/s. Engine work raises it. */
+    top = SPECS[kind].topSpeed
   ) {
     const spec = SPECS[kind]
     this.spec = spec
-    const tuning = TUNING[kind]
     this.state = mode
     if (spec.class === 'boat') {
       const top = env.water(x, z)
@@ -297,19 +299,11 @@ export class Vehicle {
     }
     this.frame = new Frame(this.body, m, inertia)
     if (spec.class === 'boat')
-      this.sim = new Hull(
-        env,
-        this.frame,
-        tuning,
-        spec.topSpeed,
-        WATERLINE[kind] ?? 0,
-        spec.size,
-        kind
-      )
-    else if (kind === 'heli') this.sim = new Copter(this.frame, spec.topSpeed)
+      this.sim = new Hull(env, this.frame, tuning, top, WATERLINE[kind] ?? 0, spec.size, kind)
+    else if (kind === 'heli') this.sim = new Copter(this.frame, top)
     else {
       const Kind = spec.class === 'bike' ? Bike : kind === 'plane' ? Plane : Wheels
-      this.sim = new Kind(world, env, this.frame, tuning, spec.topSpeed, model.parts, tuning.mass)
+      this.sim = new Kind(world, env, this.frame, tuning, top, model.parts, tuning.mass)
     }
     spec.seats.forEach((s, i) => {
       if (Math.abs(s.pos.x) < 0.1) return

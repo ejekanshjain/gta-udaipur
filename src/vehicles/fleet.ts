@@ -9,6 +9,7 @@ import { Effects } from './effects'
 import { Lamps } from './lamps'
 import { type Library, loadLibrary, type Part } from './models'
 import { CAPACITY, Renderer } from './render'
+import type { Tuning } from './specs'
 import { pickColor, SPECS } from './specs'
 import type { Mode, VehicleKind } from './types'
 import { Vehicle } from './vehicle'
@@ -36,13 +37,18 @@ const LETTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const SERIES = 'ABCDEFGHJKLMNPRSTUVWXYZ'
 
 /** RJ 27 plates packed three letters to a number, the way material.ts reads them. */
-function plate(seed: number): [number, number, number, number] {
-  const r = (n: number) => hash(seed, n, 77)
-  const series = SERIES[Math.floor(r(1) * SERIES.length)] + SERIES[Math.floor(r(2) * SERIES.length)]
-  const text = `RJ27${series}${String(Math.floor(r(3) * 9000) + 1000)}`
+/** Packs up to ten letters and digits for the shader that draws number plates. */
+function packPlate(text: string): [number, number, number, number] {
   const at = (i: number) => (i < text.length ? LETTERS.indexOf(text[i]) : 36)
   const pack = (i: number) => at(i) * 1369 + at(i + 1) * 37 + at(i + 2)
   return [pack(0), pack(3), pack(6), pack(9)]
+}
+
+/** The registration every vehicle has until someone buys a better one. */
+export function plateOf(seed: number) {
+  const r = (n: number) => hash(seed, n, 77)
+  const series = SERIES[Math.floor(r(1) * SERIES.length)] + SERIES[Math.floor(r(2) * SERIES.length)]
+  return `RJ27${series}${String(Math.floor(r(3) * 9000) + 1000)}`
 }
 
 /** Every vehicle in the world: spawning, physics, drawing, damage, and effects. */
@@ -109,7 +115,7 @@ export class Fleet {
     y: number,
     z: number,
     heading: number,
-    o: { color?: number; mode?: Mode } = {}
+    o: { color?: number; mode?: Mode; tuning?: Tuning; top?: number } = {}
   ) {
     const seed = ++this.count
     let slot = this.draw.take(kind)
@@ -146,7 +152,9 @@ export class Fleet {
       y,
       z,
       heading,
-      o.mode ?? 'rest'
+      o.mode ?? 'rest',
+      o.tuning,
+      o.top
     )
     this.list.add(v)
     for (const h of v.handles) this.byCollider.set(h, v)
@@ -163,10 +171,35 @@ export class Fleet {
           ? 0
           : 0.42
     this.draw.set(slot, 0, TINT.r, TINT.g, TINT.b, clean + age * age * clean * 1.4)
-    this.draw.set(slot, 3, ...plate(seed * 7919))
+    this.draw.set(slot, 3, ...packPlate(plateOf(seed * 7919)))
     this.draw.set(slot, 4, this.rig(v).firstWheel, 0, 0, 0)
     v.onDent = (n, at, depth) => this.draw.setDent(slot, n, at.x, at.y, at.z, depth)
     return v
+  }
+
+  /** Repaints a vehicle and changes its finish, artwork, plate, lamps, and how clean it is. Colours are 0xrrggbb. */
+  restyle(
+    v: Vehicle,
+    s: {
+      color: number
+      finish: number
+      art: number
+      artColor: number
+      plate: string
+      /** Headlamp colour, or 0 for the usual warm white. */
+      lamps: number
+      dirt: number
+    }
+  ) {
+    TINT.setHex(s.color)
+    this.draw.set(v.slot, 0, TINT.r, TINT.g, TINT.b, s.dirt)
+    this.draw.set(v.slot, 3, ...packPlate(s.plate))
+    this.draw.set(v.slot, 13, s.finish, s.art, s.artColor, s.lamps)
+  }
+
+  /** The plate a vehicle came with. */
+  plateOf(v: Vehicle) {
+    return plateOf(v.seed * 7919)
   }
 
   remove(v: Vehicle) {

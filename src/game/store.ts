@@ -9,6 +9,7 @@ export type Screen =
   | 'pause'
   | 'map'
   | 'phone'
+  | 'desk'
   | 'shop'
   | 'wasted'
   | 'busted'
@@ -46,6 +47,11 @@ export interface Blip {
     | 'friend'
     | 'airport'
     | 'photo'
+    | 'clothes'
+    | 'barber'
+    | 'food'
+    | 'business'
+    | 'cash'
   label: string
   /** Shown at the edge of the minimap when out of range. */
   pinned?: boolean
@@ -82,6 +88,41 @@ export interface Message {
   /** Minutes since midnight. */
   at: number
   read: boolean
+}
+
+/** One thing on a counter. */
+export interface CounterRow {
+  id: string
+  name: string
+  note: string
+  /** Rupees, or null when nothing is for sale, such as a line of facts. */
+  price: number | null
+  /** What it is to you now. Leave it out for something you can buy. */
+  state?: 'on' | 'owned' | 'locked'
+  /** Colours to choose from, and the one shown. */
+  swatches?: readonly string[]
+  swatch?: number
+  /** How far an upgrade has come, such as 2 of 4. */
+  level?: [number, number]
+}
+
+/** A counter you stand at: a shop, a garage, a wardrobe, or a front door. */
+export interface CounterView {
+  title: string
+  hindi: string
+  /** Who talks to you. Leave it out when nobody is there. */
+  keeper?: string
+  /** Which painted portrait stands for them. */
+  face?: number
+  /** What they say now. */
+  line: string
+  tabs: readonly string[]
+  tab: number
+  rows: CounterRow[]
+  /** The button text for things you can buy, such as "Buy" or "Eat". */
+  verb: string
+  /** Set when you can turn the hero or the vehicle on show. */
+  turns?: boolean
 }
 
 /** Everything the interface shows. The game writes it, and React reads it. */
@@ -158,6 +199,8 @@ export interface GameState {
   heroOpen: boolean
   /** True during a conversation: bars close in and the HUD hides. */
   cinema: boolean
+  /** The shop, garage, or front door you stand at. */
+  desk: CounterView | null
 }
 
 export interface Settings {
@@ -232,7 +275,8 @@ const initial: GameState = {
   hurt: null,
   hit: null,
   heroOpen: false,
-  cinema: false
+  cinema: false,
+  desk: null
 }
 
 /** What the interface can ask the game to do. */
@@ -263,6 +307,11 @@ export type Command =
   | { do: 'readMessages'; from: string }
   /** You pressed the shutter in the phone camera. */
   | { do: 'photo' }
+  /** At a counter: change the tab, look at a thing, choose its colour, buy or use it, turn what is on show, or leave. */
+  | { do: 'counter'; act: 'tab' | 'turn'; n: number }
+  | { do: 'counter'; act: 'see' | 'pick'; id: string }
+  | { do: 'counter'; act: 'swatch'; id: string; n: number }
+  | { do: 'counter'; act: 'close' }
   /** A menu sound to play. */
   | { do: 'sound'; id: 'move' | 'ok' | 'back' | 'tab' | 'shutter' }
 

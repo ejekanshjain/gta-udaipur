@@ -818,7 +818,12 @@ def body(at, look):
     out = fill_black(np.clip(out, 0, 1))
     n = None
     if look.get('normal'):
-        n = load_tex(look['body'], 'body_normal', 1024)[..., :3]
+        # Some bodies come without a normal map. Their cloth stays flat, and the face keeps its detail.
+        n = (
+            load_tex(look['body'], 'body_normal', 1024)[..., :3]
+            if os.path.exists(os.path.join(TEX, f'{look["body"]}__body_normal.webp'))
+            else np.full((1024, 1024, 3), [0.5, 0.5, 1], np.float32)
+        )
         n = np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS), np.float32) / 255
     at.put('body', out, mask=m, nrm=n, skin=np.clip(R['skin'] * (1 - painted), 0, 1))
 
@@ -942,6 +947,11 @@ def tiles(at, look):
 
 def bake(look):
     at = Atlas(look)
+    if look.get('gear'):
+        gear(at, look)
+        tiles(at, look)
+        at.save()
+        return f'{look["id"]} gear'
     body(at, look)
     heads(at, look)
     if look.get('head', look['body']) != look['body']:

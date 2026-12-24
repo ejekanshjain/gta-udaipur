@@ -193,66 +193,444 @@ const saree = (colors, o = {}) => ({
 })
 const SAREE_SKIRT = { waist: 0.095, hem: 0.03, flare: 1.75, pleats: 1.4, folds: 9 }
 
+/** The trouser legs of the kurta body, which its islands do not tell apart from the shirt. */
+const pyjama = color => ({
+  on: 'all',
+  color,
+  slot: 'b',
+  where: '(K == 1) * (v < 0.42) * (((u < 0.315) + (u > 0.685)) > 0)'
+})
+/** What makes the heroes who they are. Every outfit in their wardrobe shares it. */
+const VEER = {
+  sculpt: { noseHook: 1.5, jaw: 2, cheekbone: 1.5, chin: 2, eyes: -0.1 },
+  strands: { scalp: { comb: 'crop', long: 0.034, puff: 0.007, per: 2 } },
+  cards: false,
+  hero: true,
+  atlas: 2048,
+  normal: 1024,
+  size: 0.985,
+  head: 'Male_Adult_07',
+  face: 'Male_Adult_17',
+  stubble: 0.2
+}
+/** Haircuts, beards, and moustaches the barber offers Veer. Each one is grown on the same head and stored on its own. */
+export const CUTS = {
+  scalp: {
+    crop: VEER.strands.scalp,
+    side: { comb: 'side', long: 0.055, puff: 0.01 },
+    back: { comb: 'back', long: 0.055, puff: 0.007 },
+    wild: { comb: 'side', long: 0.075, puff: 0.014, messy: 0.35 }
+  },
+  face: {
+    stubble: {},
+    chevron: { moustache: { style: 'chevron', size: 1 } },
+    handlebar: { moustache: { style: 'handlebar', size: 1.1 } },
+    rajput: { moustache: { style: 'rajput', size: 1.15, dense: 1.3 } },
+    beard: { beard: { long: 0.014, side: 0.009 }, moustache: { style: 'chevron', size: 0.9 } },
+    dadhi: {
+      beard: { long: 0.04, side: 0.02, part: 0.4 },
+      moustache: { style: 'rajput', size: 1.1, dense: 1.2 }
+    }
+  }
+}
+const MEERA = {
+  sculpt: { eyes: 0.03, noseLong: -1, lips: 0.8, cheekbone: 1.5, wide: -0.02 },
+  strands: { lashes: { long: 0.0095 }, scalp: { comb: 'part', long: 0.06, puff: 0.003 } },
+  cards: false,
+  hero: true,
+  atlas: 2048,
+  normal: 1024,
+  size: 0.965,
+  head: 'Female_Adult_11',
+  face: 'Female_Adult_14',
+  paintFace: 'Female_Adult_10',
+  bindi: '#8a1420'
+}
+
 /** @type {any[]} */
 export const LOOKS = [
   // Heroes
+  ...[
+    {
+      id: 'veer',
+      body: 'Male_Adult_08',
+      bare: ['sleeves', 'torso'],
+      paint: [
+        { on: 'top', color: '#a8482a', contrast: 0.9 },
+        { on: 'bottom', color: '#33475f', denim: 1, contrast: 0.9 },
+        { on: 'shoes', color: '#5b3a24' }
+      ]
+    },
+    // The wardrobe a player can buy. The names and prices are in src/game/economy/wardrobe.ts.
+    {
+      id: 'veer_shirt',
+      body: 'Male_Adult_08',
+      bare: ['sleeves', 'torso'],
+      paint: [
+        {
+          on: 'top',
+          print: 'plaid',
+          colors: ['#8fa9c4', '#33517a', '#c9d3da'],
+          slot: 'a',
+          contrast: 0.9
+        },
+        { ...JEANS },
+        { on: 'shoes', color: '#3a2417' }
+      ],
+      variants: [
+        {},
+        { a: '#c98a7a', b: '#2f3138' },
+        { a: '#9bb39a', b: '#4a4a46' },
+        { a: '#d8b45a', b: '#2b3a52' },
+        { a: '#a99ac8', b: '#26282e' }
+      ]
+    },
+    {
+      id: 'veer_tee',
+      body: 'Male_Adult_09',
+      bare: ['sleeves'],
+      erase: [
+        [0.4, 0.5, 0.62, 0.7],
+        [0.03, 0.7, 0.16, 0.83]
+      ],
+      paint: [
+        { on: 'top', color: '#7a2a30', slot: 'a', contrast: 0.5 },
+        JEANS,
+        { on: 'shoes', color: '#d7d4cd' }
+      ],
+      variants: [
+        {},
+        { a: '#26282c', b: '#4a5568' },
+        { a: '#d2cdbf', b: '#3a3a3d' },
+        { a: '#2f4a6b', b: '#2c3440' },
+        { a: '#d08a2c', b: '#39424d' }
+      ]
+    },
+    {
+      id: 'veer_kurta',
+      ...kurta({ color: '#c7d3cf' }, '#e6dfd1', [pyjama('#e6dfd1')]),
+      variants: [
+        {},
+        { a: '#d9b27a' },
+        { a: '#7fa3cc', b: '#dfe3e6' },
+        { a: '#c4553a', b: '#e9e0cf' },
+        { a: '#e4e0d4' },
+        { a: '#5f8a66' }
+      ]
+    },
+    {
+      id: 'veer_nehru',
+      ...kurta({ color: '#e8e3d6' }, '#e8e3d6', [pyjama('#e8e3d6'), ...waistcoat('#4a3b2e')]),
+      shapeBody: raised,
+      variants: [
+        {},
+        { c: '#2f3f50' },
+        { c: '#7a2f2c', a: '#f0e2c4' },
+        { c: '#5a6048' },
+        { c: '#b0772a', a: '#efe6d2' }
+      ]
+    },
+    {
+      id: 'veer_achkan',
+      // A pale base keeps gold thread gold when the cloth is recoloured darker.
+      ...kurta({ color: '#cbc6bd', slot: 'a', contrast: 0.6 }, '#e2dccd', [
+        pyjama('#e2dccd'),
+        {
+          on: 'all',
+          color: '#0d111d',
+          alpha: 0.7,
+          where: '(K == 1) * (z > 0) * (np.abs(x) < 0.0016) * (y < 1.5)'
+        },
+        {
+          on: 'all',
+          color: '#d9ab4c',
+          where:
+            '(K == 1) * (z > 0) * (np.hypot(x + 0.012, (y - 0.8) % 0.082 - 0.041) < 0.0075) * (y > 0.88) * (y < 1.46)'
+        },
+        {
+          on: 'all',
+          color: '#a3202c',
+          where:
+            '(K == 1) * (z > 0.02) * (x > 0.088) * (x < 0.135) * (np.abs(y - 1.3 - 0.12 * (x - 0.11)) < 0.012)'
+        }
+      ]),
+      variants: [{}, { a: '#232c48' }, { a: '#5a1f2c' }, { a: '#1f4a3a' }, { a: '#2a2a2c' }]
+    },
+    {
+      id: 'veer_dhoti',
+      ...kurta({ color: '#dcd6c8' }, '#e3ddcf', [pyjama('#e3ddcf')]),
+      hide: (_, y) => y > 0.1 && y < 0.6,
+      tiles: {
+        dhoti: { color: '#e6dfd0', cm: [70, 60] },
+        gamcha: {
+          print: 'check',
+          colors: ['#c43b2c', '#efe4d0'],
+          cm: [150, 45],
+          kind: 'cloth',
+          slot: 'c'
+        }
+      },
+      variants: [
+        {},
+        { a: '#e0b060', c: '#2f6f8a' },
+        { a: '#a9bfd6', c: '#d08a2c' },
+        { a: '#d8a08a', c: '#3f7a4f' }
+      ],
+      wear: [['dhoti'], ['sash', { tile: 'gamcha', ...GAMCHA }]]
+    }
+  ].map(o => man({ ...VEER, ...o })),
+  ...[
+    {
+      id: 'meera',
+      ...knot(0),
+      body: 'Female_Adult_03',
+      neckline: { ...NECKLINE, front: -0.12 },
+      allBare: ['sleeves'],
+      bare: ['torso'],
+      paint: [
+        { on: 'top', print: 'block', colors: ['#2f5d73', '#e2c78f', '#c8693a'] },
+        { on: 'bottom', color: '#3b5270', denim: 1, contrast: 0.7 },
+        { on: 'shoes', color: '#7a4a28' },
+        {
+          on: 'all',
+          print: 'block',
+          colors: ['#2f5d73', '#e2c78f', '#c8693a'],
+          contrast: 0.5,
+          where: `${top(1.2, 0.95)} * (K != 2)`
+        }
+      ],
+      shapeBody: sleeves,
+      wear: [
+        ['trim'],
+        ['braid', { long: 0.5 }],
+        ['earrings', { drop: 0.022 }],
+        ['nosepin'],
+        ['bangles', { count: 2, arms: ['L'] }]
+      ]
+    },
+    {
+      id: 'meera_kurti',
+      ...knot(0),
+      body: 'Female_Adult_03',
+      neckline: { ...NECKLINE, front: -0.12 },
+      allBare: ['sleeves'],
+      bare: ['torso'],
+      paint: [
+        { on: 'top', print: 'block', colors: ['#c9502f', '#f4e2b8', '#7a1f2c'], slot: 'a' },
+        { on: 'bottom', color: '#e6dcc6', slot: 'b', contrast: 0.28 },
+        { on: 'shoes', color: '#7a4a28' },
+        {
+          on: 'all',
+          print: 'block',
+          colors: ['#c9502f', '#f4e2b8', '#7a1f2c'],
+          slot: 'a',
+          contrast: 0.5,
+          where: `${top(1.2, 0.5)} * (K != 2)`
+        }
+      ],
+      shapeBody: sleeves,
+      wear: [['trim'], ['braid', { long: 0.5 }], ['nosepin']],
+      variants: [
+        {},
+        { a: '#2f8a8a', b: '#d9d3dc' },
+        { a: '#d9a02f', b: '#a8606a' },
+        { a: '#a03a7a', b: '#8f9ab0' },
+        { a: '#33363e', b: '#c4552f' }
+      ]
+    },
+    {
+      id: 'meera_salwar',
+      ...knot(0),
+      body: 'Medical_Female_01',
+      bare: ['torso', 'sleeves'],
+      paint: [
+        { on: 'top', print: 'block', colors: ['#1f7a6d', '#f2e3b8', '#e0a030'], slot: 'a' },
+        { on: 'bottom', color: '#e9ddc2', slot: 'b' },
+        { on: 'shoes', color: '#8a5a34' }
+      ],
+      tiles: {
+        dupatta: {
+          color: '#d9822b',
+          cm: [190, 40],
+          kind: 'cloth',
+          slot: 'c',
+          border: { gold: '#e3c27a', wide: 2.5 }
+        }
+      },
+      variants: [
+        {},
+        { a: '#b03060', b: '#f0e6d2', c: '#2f8a8a' },
+        { a: '#3a5fa0', b: '#dfe3ea', c: '#c04a6a' },
+        { a: '#d0702a', b: '#efe0c4', c: '#2f7a6a' },
+        { a: '#6a4a9a', b: '#e9e2ee', c: '#d99ab0' }
+      ],
+      wear: [['braid', { long: 0.42 }], ['nosepin'], ['sash', { tile: 'dupatta', ...DUPATTA }]]
+    },
+    {
+      ...blouse(SKIN.fair, '#7d1a35', { hem: 1.1, sleeve: 0.6 }),
+      id: 'meera_saree',
+      ...knot(0.72),
+      sindoor: false,
+      tiles: saree(['#b3202f', '#e6b34d', '#7d1a35']),
+      variants: [
+        {},
+        { a: '#1f6f7d', b: '#c2571f' },
+        { a: '#c96a1f', b: '#7a1f2c' },
+        { a: '#6d3a8c', b: '#c79a2f' },
+        { a: '#3f7a45', b: '#a02a3a' },
+        { a: '#d98aa0', b: '#8a2f4a' }
+      ],
+      wear: [
+        ['trim'],
+        ['garland'],
+        ['nosepin'],
+        ['skirt', SAREE_SKIRT],
+        ['sash', { tile: 'pallu', ...PALLU }],
+        ['bangles', { count: 4 }]
+      ]
+    },
+    {
+      ...blouse(SKIN.fair, '#c2361f', { hem: 1.05 }),
+      id: 'meera_lehenga',
+      ...knot(0.85),
+      tiles: {
+        skirt: {
+          print: 'leheriya',
+          colors: ['#b5162b', '#e88f1c', '#b5162b', '#7a1245'],
+          cm: [100, 98],
+          slot: 'a',
+          size: 1.1,
+          bands: [
+            { at: 84, wide: 3, gold: '#dcab45' },
+            { at: 90, wide: 7, print: 'bandhani', colors: ['#14603f', '#f3dfa6'] },
+            { at: 95.5, wide: 4, gold: '#dcab45' }
+          ]
+        },
+        odhni: {
+          print: 'bandhani',
+          colors: ['#d8901a', '#fff1cf', '#b5162b'],
+          cm: [150, 105],
+          slot: 'c',
+          border: { gold: '#dcab45', wide: 3, band: '#a3151c' }
+        }
+      },
+      variants: [
+        {},
+        { a: '#1f7a4a', c: '#c2204a', b: '#1f5a7a' },
+        { a: '#7a2a9a', c: '#d8541a', b: '#a02a5a' },
+        { a: '#1f5fa0', c: '#d0a020', b: '#1f3a6a' },
+        { a: '#c2407a', c: '#1f8a7a', b: '#7a1a4a' }
+      ],
+      wear: [
+        ['trim'],
+        ['nosepin', { ring: true }],
+        ['skirt', { waist: 0.095, flare: 4.2, hem: 0.04, folds: 16 }],
+        ['odhni'],
+        ['bangles', { count: 5 }]
+      ]
+    }
+  ].map(o => woman({ ...MEERA, ...o })),
+  // Headwear and jewellery that sit over any outfit. The mesh script keeps only the pieces, not the wearer.
   man({
-    id: 'veer',
-    sculpt: { noseHook: 1.5, jaw: 2, cheekbone: 1.5, chin: 2, eyes: -0.1 },
-    strands: { scalp: { comb: 'crop', long: 0.034, puff: 0.007, per: 2 } },
-    cards: false,
-    hero: true,
-    atlas: 2048,
-    normal: 1024,
-    size: 0.985,
+    ...VEER,
+    id: 'veer_gear',
+    gear: true,
+    normal: undefined,
     body: 'Male_Adult_08',
-    head: 'Male_Adult_07',
-    face: 'Male_Adult_17',
-    stubble: 0.2,
-    bare: ['sleeves', 'torso'],
-    paint: [
-      { on: 'top', color: '#a8482a', contrast: 0.9 },
-      { on: 'bottom', color: '#33475f', denim: 1, contrast: 0.9 },
-      { on: 'shoes', color: '#5b3a24' }
+    strands: undefined,
+    beads: '#5a2c1a',
+    frame: '#17140f',
+    tiles: {
+      leheriya: {
+        print: 'leheriya',
+        colors: ['#d3392b', '#f0b429', '#d3392b', '#1f7a55'],
+        cm: [36.27, 34],
+        kind: 'turban',
+        slot: 'c'
+      },
+      bandhani: {
+        print: 'bandhani',
+        colors: ['#c2202c', '#f6e7bd', '#f0b429'],
+        cm: TURBAN,
+        kind: 'turban',
+        slot: 'c'
+      },
+      safa: { color: '#d8641a', cm: TURBAN, kind: 'turban', slot: 'c' },
+      gota: {
+        print: 'bandhani',
+        colors: ['#a3151c', '#f0dcae', '#e8a93a'],
+        cm: TURBAN,
+        gold: '#d8a645',
+        kind: 'turban',
+        slot: 'c'
+      }
+    },
+    wear: [
+      [
+        'turban',
+        { as: 'mewari', tile: 'bandhani', wraps: 9, bulk: 0.034, roll: 0.018, solid: false }
+      ],
+      [
+        'turban',
+        { as: 'leheriya', tile: 'leheriya', wraps: 9, bulk: 0.03, tail: 0.42, solid: false }
+      ],
+      [
+        'turban',
+        { as: 'safa', tile: 'safa', wraps: 8, bulk: 0.026, tail: 0.55, fan: 0.08, solid: false }
+      ],
+      [
+        'turban',
+        {
+          as: 'amarshahi',
+          tile: 'gota',
+          wraps: 10,
+          bulk: 0.03,
+          height: 0.085,
+          cross: 0.03,
+          fan: 0.07,
+          tail: 0.5,
+          solid: false
+        }
+      ],
+      [
+        'turban',
+        {
+          as: 'gwala',
+          tile: 'leheriya',
+          wraps: 10,
+          bulk: 0.044,
+          roll: 0.021,
+          twist: 1.7,
+          solid: false
+        }
+      ],
+      ['glasses', { as: 'shades', wide: 0.027, high: 0.0205, lens: true, solid: false }],
+      ['glasses', { as: 'specs', solid: false }],
+      ['earrings', { as: 'murki', drop: 0.006, solid: false }],
+      ['mala', { as: 'mala', drop: 0.2, bead: 0.005, solid: false }],
+      [
+        'mala',
+        { as: 'chain', drop: 0.1, bead: 0.0026, n: 72, wide: 0.72, gold: true, solid: false }
+      ]
     ]
   }),
   woman({
-    id: 'meera',
+    ...MEERA,
     ...knot(0),
-    sculpt: { eyes: 0.03, noseLong: -1, lips: 0.8, cheekbone: 1.5, wide: -0.02 },
-    strands: { lashes: { long: 0.0095 }, scalp: { comb: 'part', long: 0.06, puff: 0.003 } },
-    cards: false,
-    hero: true,
-    atlas: 2048,
-    normal: 1024,
-    size: 0.965,
+    id: 'meera_gear',
+    gear: true,
+    normal: undefined,
     body: 'Female_Adult_03',
-    head: 'Female_Adult_11',
-    face: 'Female_Adult_14',
-    paintFace: 'Female_Adult_10',
-    neckline: { ...NECKLINE, front: -0.12 },
-    bindi: '#8a1420',
-    allBare: ['sleeves'],
-    bare: ['torso'],
-    paint: [
-      { on: 'top', print: 'block', colors: ['#2f5d73', '#e2c78f', '#c8693a'] },
-      { on: 'bottom', color: '#3b5270', denim: 1, contrast: 0.7 },
-      { on: 'shoes', color: '#7a4a28' },
-      {
-        on: 'all',
-        print: 'block',
-        colors: ['#2f5d73', '#e2c78f', '#c8693a'],
-        contrast: 0.5,
-        where: `${top(1.2, 0.95)} * (K != 2)`
-      }
-    ],
-    shapeBody: sleeves,
+    strands: undefined,
+    beads: '#e9e2d0',
+    frame: '#17140f',
     wear: [
-      ['trim'],
-      ['braid', { long: 0.5 }],
-      ['earrings', { drop: 0.022 }],
-      ['nosepin'],
-      ['bangles', { count: 2, arms: ['L'] }]
+      ['earrings', { as: 'studs', drop: 0.01, solid: false }],
+      ['earrings', { as: 'jhumka', drop: 0.028, solid: false }],
+      ['tikka', { as: 'borla', solid: false }],
+      ['glasses', { as: 'shades', wide: 0.028, high: 0.022, lens: true, solid: false }],
+      ['mala', { as: 'moti', drop: 0.09, bead: 0.0032, n: 64, wide: 0.8, solid: false }],
+      ['mala', { as: 'haar', drop: 0.17, bead: 0.0042, n: 70, wide: 0.9, gold: true, solid: false }]
     ]
   }),
 

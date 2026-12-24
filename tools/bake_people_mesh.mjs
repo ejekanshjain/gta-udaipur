@@ -25,7 +25,7 @@ import {
   SRC,
   unpack
 } from './bake_people_lib.mjs'
-import { LOOKS } from './bake_people_looks.mjs'
+import { CUTS, LOOKS } from './bake_people_looks.mjs'
 
 const CACHE = path.join(ROOT, 'node_modules/.cache/people')
 mkdirSync(CACHE, { recursive: true })
@@ -58,6 +58,15 @@ export function layout(look) {
   const tiles = Object.entries(look.tiles ?? {})
   const total = tiles.reduce((a, [, t]) => a + (t.size ?? 1), 0)
   let x = 0
+  if (look.gear) {
+    // No wearer is drawn, so the cloth gets nearly the whole sheet.
+    for (const [i, k] of ['body', 'face', 'head', 'opacity', 'neck', 'hair'].entries())
+      r[k] = [i * 32, 0, 32, 32]
+    r.gear = [200, 0, 400, 32]
+    for (const [i, [n]] of tiles.entries())
+      r[n] = [(i * 1024) / tiles.length, 40, 1024 / tiles.length, 984]
+    return r
+  }
   for (const [n, t] of tiles) {
     const w = Math.round((624 * (t.size ?? 1)) / total)
     r[n] = [x, 624, w, 400]
@@ -1086,6 +1095,30 @@ const WEAR = {
     }
   },
 
+  /** The borla of Rajasthan: a round gold bead at the hairline on a chain along the parting. */
+  tikka(w, { size = 0.0095 }) {
+    const head = w.joint('Head', false)
+    const c = [0, head[1] + 0.085, head[2] + 0.02]
+    for (let i = 0; i < 26; i++) {
+      const a = 0.78 + i * 0.034
+      const d = [0, Math.sin(a), Math.cos(a)]
+      bead(w, sum(c, d, w.reachBind(c, d) + 0.0018), 0.0019, [0.895, 0.2], HEAD)
+    }
+    const d = [0, Math.sin(0.7), Math.cos(0.7)]
+    const at = sum(c, d, w.reachBind(c, d) + size * 0.6)
+    bead(w, at, size, [0.895, 0.2], HEAD)
+    for (let i = 0; i < 9; i++) {
+      const b = (i / 9) * Math.PI * 2
+      bead(
+        w,
+        sum(at, [Math.cos(b), Math.sin(b) * 0.7, 0.35], size),
+        0.0022,
+        i % 3 ? [0.2, 0.1] : [0.6, 0.2],
+        HEAD
+      )
+    }
+  },
+
   /** A stud, or the ring called a nath, in the left nostril. */
   nosepin(w, { ring: hoop = false }) {
     const face = new Hair(w, w.look, null)
@@ -1110,7 +1143,7 @@ const WEAR = {
   },
 
   /** Thin-rimmed spectacles that rest on the nose and the ears. */
-  glasses(w, { wide = 0.0245, high = 0.0195 }) {
+  glasses(w, { wide = 0.0245, high = 0.0195, lens = false }) {
     const face = new Hair(w, w.look, null)
     const [ex, ey] = face.eye(1)
     const y = ey - 0.0015
@@ -1156,6 +1189,20 @@ const WEAR = {
         weight: () => HEAD,
         core: 'row'
       })
+      if (lens) {
+        const d = []
+        for (const r of [0.97, 0.5, 0.02])
+          for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * Math.PI * 2
+            const px = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.8 * wide * r
+            d.push(
+              cx + px,
+              y + Math.sin(a) * high * r - 0.001,
+              z + 0.0012 * (1 - r) - (Math.max(0, px * s) / wide) ** 2 * 0.004
+            )
+          }
+        w.gridBind(d, 26, 3, { closed: true, tile: 'gear', uv: () => uv, weight: () => HEAD })
+      }
       const side = w.joint('Head', false)
       const ear = [s * 0.079, y + 0.004, side[2] + 0.004]
       tube(
@@ -1293,7 +1340,7 @@ const WEAR = {
   },
 
   /** String of beads around the neck, or a necklace. */
-  mala(w, { drop = 0.2, bead: r = 0.0065, n = 40, wide = 1, front = false }) {
+  mala(w, { drop = 0.2, bead: r = 0.0065, n = 40, wide = 1, front = false, gold = false }) {
     const neck = w.joint('Neck', false)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
@@ -1306,7 +1353,7 @@ const WEAR = {
         ? -w.reachBind([px, y, 0], [0, 0, -1], /Hand|Finger|Arm|Head/)
         : w.reachBind([px, y - 0.0, 0], [0, 0, 1], /Hand|Finger|Arm|Head|Jaw/)
       const p = [px, y, z + (back ? -r : r * 0.8)]
-      bead(w, p, r, [0.2, 0.1], w.weighBind(p))
+      bead(w, p, r, gold ? [0.895, 0.2] : [0.2, 0.1], w.weighBind(p))
     }
   },
 
@@ -1869,10 +1916,103 @@ function cards(w) {
   return out
 }
 
+/** Writes the barber's haircuts and beards for one hero, each as its own set of strands. */
+function buildCuts(w, look) {
+  const mask = new Uint8Array(readFileSync(path.join(CACHE, `${look.id}.hair.bin`)))
+  const sets = {}
+  const arrays = {}
+  for (const [name, scalp] of Object.entries(CUTS.scalp)) sets[name] = { scalp }
+  for (const [name, face] of Object.entries(CUTS.face)) sets[name] = { ...face, scalp: undefined }
+  const names = {}
+  for (const [name, set] of Object.entries(sets)) {
+    // The strands go on a copy, so one beard does not grow on top of another.
+    const kept = ['pos', 'uv', 'si', 'sw', 'tri'].map(k => [k, w.b[k].length])
+    const hair = new Hair(w, look, mask)
+    hair.all(set.scalp ? { ...set, brows: null, lashes: null } : set)
+    for (const [k, v] of Object.entries(hair.pack())) arrays[`${name}_${k}`] = v
+    names[name] = hair.cards.length
+    for (const [k, n] of kept) w.b[k].length = n
+  }
+  const bin = pack({ id: look.id, tones: tones(look).map(t => [t.dark, t.pale]) }, arrays)
+  writeFileSync(path.join(OUT, `${look.id}_cuts.bin`), bin)
+  console.log(`${look.id} cuts ${JSON.stringify(names)} ${(bin.length / 1024).toFixed(0)} KB`)
+}
+
+/** Writes the pieces of a gear look without their wearer. Each piece is a range of the index. */
+function buildGear(w, look) {
+  w.rays = undefined
+  w.snapshot()
+  w.bindSkin = Float32Array.from(w.b.pos)
+  const from = w.b.pos.length / 3
+  const start = w.b.tri.length
+  const pieces = {}
+  for (const [kind, { as, solid: _, ...o }] of look.wear) {
+    const at = w.b.tri.length
+    WEAR[kind](w, o)
+    pieces[as] = [at - start, w.b.tri.length - at]
+  }
+  const pos = w.b.pos.slice(from * 3)
+  const tri = w.b.tri.slice(start).map(v => v - from)
+  const n = pos.length / 3
+  if (n > 65535) throw new Error(`${look.id} has too many vertices for 16-bit indices.`)
+  const qp = new Int16Array(n * 4)
+  const qn = new Int8Array(n * 4)
+  for (const [at, count] of Object.values(pieces)) {
+    // Pieces overlap each other, so each one is shaded by itself.
+    const own = tri.slice(at, at + count)
+    const nrm = normals(pos, own)
+    const ao = openness(pos, nrm, own)
+    for (const v of new Set(own)) {
+      for (let k = 0; k < 3; k++) {
+        qp[v * 4 + k] = Math.round(pos[v * 3 + k] * 14000)
+        qn[v * 4 + k] = Math.round(nrm[v * 3 + k] * 127)
+      }
+      qn[v * 4 + 3] = Math.round(Math.max(0.62, ao[v]) * 127)
+    }
+  }
+  const bin = pack(
+    {
+      id: look.id,
+      pieces,
+      // Hair above this plane hides while a turban is worn.
+      lid: [0, Math.cos(0.3), -Math.sin(0.3)].concat(
+        -(
+          Math.cos(0.3) * (w.joint('Head', false)[1] + 0.15) -
+          Math.sin(0.3) * (w.joint('Head', false)[2] + 0.006)
+        )
+      )
+    },
+    {
+      pos: qp,
+      nrm: qn,
+      uv: Uint16Array.from(w.b.uv.slice(from * 2), v => Math.round(v * 65535)),
+      si: Uint8Array.from(w.b.si.slice(from * 4)),
+      sw: Uint8Array.from(w.b.sw.slice(from * 4)),
+      index: Uint16Array.from(tri)
+    }
+  )
+  writeFileSync(path.join(OUT, `${look.id}.bin`), bin)
+  writeFileSync(
+    path.join(CACHE, `${look.id}.mesh.bin`),
+    pack(
+      {},
+      {
+        pos: new Float32Array(3),
+        uv: new Float32Array(2),
+        tri: new Uint32Array(3),
+        si: new Uint8Array(4),
+        sw: new Uint8Array(4)
+      }
+    )
+  )
+  return `${look.id} pieces ${Object.keys(pieces).join(' ')} verts ${n} ${(bin.length / 1024).toFixed(0)} KB`
+}
+
 function build(look) {
   const w = new Wearer(look)
   compose(w, look)
   if (look.sculpt) sculpt(w, look)
+  if (look.gear) return buildGear(w, look)
   if (look.bun !== undefined) {
     // Close the skull where the bun was, or where a smaller one no longer covers it. The patch borrows a dark spot of the head texture, so hair grows on it too.
     w.base = w.b.pos.length / 3
@@ -1923,6 +2063,7 @@ function build(look) {
   hair?.all(look.strands)
   w.core[1] = w.b.pos.length / 3
   const { pos, uv, si, sw } = w.b
+  if (look.id === 'veer') buildCuts(w, look)
   const tri = cards(w)
   const where = (v, rect) => {
     const [x, y, w, h] = layout(look)[rect].map(q => q / 1024)
@@ -2124,6 +2265,7 @@ if (!process.env.PEOPLE_CHILD) {
   for (const l of LOOKS)
     index[l.id] = {
       sex: l.sex,
+      ...(l.gear && { gear: true }),
       areas: l.areas ?? [],
       ...(l.child && { child: true }),
       ...(l.wear?.some(([k]) => k === 'skirt' || k === 'dhoti') && { skirt: true }),

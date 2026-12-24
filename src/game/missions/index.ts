@@ -129,6 +129,8 @@ export class Missions {
   prompt() {
     const m = this.here()
     if (m) return `Press {E} to start ${m.title}`
+    const near = this.active ? '' : this.g.economy.prompt()
+    if (near) return near
     const p = this.g.player
     const s = this.active ? null : this.shop()
     if (s?.id === 'garage' && p.inVehicle && p.vehicle && p.vehicle.health < 0.98)
@@ -188,7 +190,7 @@ export class Missions {
       const m = this.here()
       if (m) void this.start(m)
       else if (!this.active) {
-        if (this.buy()) return
+        if (g.economy.use() || this.buy()) return
         const v = g.player.vehicle
         if (g.player.inVehicle && (v?.kind === 'auto' || v?.kind === 'taxi') && !g.police.stars)
           void this.start(fares(g, v))

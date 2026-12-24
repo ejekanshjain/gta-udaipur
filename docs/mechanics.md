@@ -61,8 +61,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | --- | --- | --- |
 | Safe houses: sleep, save, wardrobe, television, parking | none | economy |
 | Buy businesses that pay each day and need help at times | none | economy |
-| Clothes, barber, turban tying, mehndi, jewellery | none | economy |
-| Food and chai that restore health | none | economy |
+| Clothes, barber, turban tying, mehndi, jewellery | done | economy |
+| Food and chai that restore health | done | economy |
 | ATMs, wallets dropped by people, loot | none | economy |
 | Robbing shops with a till, a scared owner, and an alarm | none | economy |
 | Phone: contacts, messages, camera, social feed, bank, jobs, news | basic | economy |

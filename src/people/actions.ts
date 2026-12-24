@@ -35,6 +35,9 @@ export type Action =
   | 'work'
   | 'photo'
   | 'die'
+  | 'eat'
+  | 'shrug'
+  | 'take'
 
 interface ActionInfo {
   /** Clip choices. A name that starts with _ takes the person's sex as a prefix. */
@@ -85,6 +88,9 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   namaste: { clips: ['_namaste'], fade: 0.25 },
   work: { clips: ['work'], loop: true, fade: 0.35 },
   photo: { clips: ['photo'], fade: 0.3 },
+  eat: { clips: ['chai'], loop: true, rate: 1.3, fade: 0.3 },
+  shrug: { clips: ['shrug'], fade: 0.25 },
+  take: { clips: ['pickup'], fade: 0.2 },
   die: { clips: ['die'], fade: 0.12, violent: true, holds: true }
 }
 

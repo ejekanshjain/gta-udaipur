@@ -37,6 +37,19 @@ export const GLYPHS = {
   photo: {
     f: 'M8.500 4h7l1.500 2.500h3A1.500 1.500 0 0 1 21.500 8v10.500A1.500 1.500 0 0 1 20 20H4a1.500 1.500 0 0 1-1.500-1.500V8A1.500 1.500 0 0 1 4 6.500h3zM12 9a4.200 4.200 0 1 0 0 8.400A4.200 4.200 0 0 0 12 9z'
   },
+  clothes: {
+    f: 'M8.500 3.500L3 6.500l2 4.500 2.500-1V21h9V10l2.500 1 2-4.500-5.500-3a3.700 3.700 0 0 1-7 0z'
+  },
+  barber: {
+    f: 'M4 13C3 7 7 4 12 4s9 3 8 9c-2 1.500-5 2-8 2s-6-.5-8-2z',
+    s: 'M5 9.500c5 2.500 10-3 14-2M4.500 13c5 1 11-3 15.500-1.500M16 15l2.500 6'
+  },
+  food: {
+    f: 'M3 11h18c0 4.500-2.500 7-5.500 8v2h-7v-2C5.500 18 3 15.500 3 11z',
+    s: 'M9 8.500c-1.500-2 1.500-3 0-5.500M14 8.500c-1.500-2 1.500-3 0-5.500'
+  },
+  business: { f: 'M3 9l2-5h14l2 5v1.500h-1.500V20h-15v-9.500H3zM7 12v5h4v-5zm6 0v8h4v-8z' },
+  cash: { f: 'M2.500 6h19v12h-19zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z' },
   waypoint: {
     f: 'M12 2a7.500 7.500 0 0 1 7.500 7.500c0 5-5 8.500-7.500 12.500-2.500-4-7.500-7.500-7.500-12.500A7.500 7.500 0 0 1 12 2zm0 4.700a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z'
   },
@@ -108,7 +121,12 @@ export const BLIPS: Record<Blip['kind'], { name: string; color: string; bare?: b
   race: { name: 'Race', color: '#7ef0c8' },
   home: { name: 'Safehouse', color: '#fff3dc' },
   airport: { name: 'Airport', color: '#9fdcff' },
-  photo: { name: 'Photo spot', color: '#f7a6ff' }
+  photo: { name: 'Photo spot', color: '#f7a6ff' },
+  clothes: { name: 'Clothes', color: '#ff8fc0' },
+  barber: { name: 'Barber and jeweller', color: '#d9b3ff' },
+  food: { name: 'Food', color: '#ffc06a' },
+  business: { name: 'Business', color: '#9be08a' },
+  cash: { name: 'ATM', color: '#8ee6d0' }
 }
 
 const INK = '#0b1034'

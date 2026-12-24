@@ -6,6 +6,7 @@ import { type Host, type Mood, Person } from './person'
 import type { Ragdoll } from './ragdoll'
 import { Rest } from './rig'
 
+export type { GearSet } from './gear'
 export type { Zone } from './stagger'
 export type { Action, LookId, Mood, Move }
 export { ACTIONS, Person }
@@ -35,6 +36,7 @@ export class People {
     this.group.name = 'people'
     for (const [id, info] of Object.entries(index)) this.looks.set(id, new Look(id, info))
     this.crowd = Object.keys(index).filter(id => index[id].areas.length)
+    for (const id in index) if (index[id].gear) this.looks.delete(id)
     const rests = new Map<Sex, Rest>()
     const people = this
     this.host = {

@@ -19,6 +19,7 @@ import { Combat } from './combat'
 import { Contacts } from './contact'
 import { Crowd } from './crowd'
 import { Debris } from './debris'
+import { Economy } from './economy'
 import { Fauna } from './fauna'
 import { Foes } from './foes'
 import { brandOf, padInUse, setVibration } from './gamepad'
@@ -92,6 +93,7 @@ export class Game {
   readonly riding: Riding
   readonly ambience: Ambience
   readonly weather: Weather
+  readonly economy: Economy
   /** Every system stores its progress through this. */
   readonly saves = new Saves()
   readonly cheats: Cheats
@@ -164,6 +166,7 @@ export class Game {
     this.riding = new Riding(this)
     this.ambience = new Ambience(this)
     this.weather = new Weather(this)
+    this.economy = new Economy(this)
     window.addEventListener('gamepadconnected', e => {
       if (e.gamepad.mapping === 'standard')
         this.notify(
@@ -205,6 +208,7 @@ export class Game {
     fleet.onSplash = (v, speed) =>
       this.sound.play('splash', { at: v.position, gain: Math.min(1.4, 0.4 + speed * 0.08) })
     if (save) this.restore(save)
+    this.economy.dress()
   }
 
   /** Loads every asset and builds the game behind the loading screen. */
@@ -707,6 +711,9 @@ export class Game {
       case 'switchHero':
         this.switchHero(c.id)
         break
+      case 'counter':
+        this.economy.command(c)
+        break
       case 'call':
         this.missions.call(c.id)
         break
@@ -884,7 +891,11 @@ export class Game {
     this.last = now
     const screen = store.state.screen
     const live =
-      screen === 'play' || screen === 'phone' || screen === 'wasted' || screen === 'busted'
+      screen === 'play' ||
+      screen === 'phone' ||
+      screen === 'desk' ||
+      screen === 'wasted' ||
+      screen === 'busted'
     const { view, player, input } = this
     this.slow += (this.slowTo - this.slow) * Math.min(1, real * 6)
     this.stop = Math.max(0, this.stop - real)
@@ -920,6 +931,7 @@ export class Game {
       this.foes.update(dt)
       this.markers.update(dt)
       this.weather.update(dt)
+      this.economy.update(dt)
       this.cables.update()
       this.people.update(dt, view.camera)
       this.track(dt)
@@ -1118,7 +1130,11 @@ export class Game {
     }
     if (now > this.blipsAt) {
       this.blipsAt = now + 120
-      const blips: Blip[] = [...this.missions.blips(), ...this.markers.blips()]
+      const blips: Blip[] = [
+        ...this.missions.blips(),
+        ...this.markers.blips(),
+        ...this.economy.blips()
+      ]
       let i = 0
       for (const p of this.police.blips())
         blips.push({ id: `cop-${i++}`, x: p.x, z: p.z, kind: 'police', label: 'Police' })

@@ -1,3 +1,5 @@
+import { GROUNDS } from '../../game/economy/places'
+
 /** Circles as [x, z, radius] where a landmark covers the ground. */
 const DISCS: readonly (readonly [number, number, number])[] = [
   [41, 236, 46],
@@ -23,7 +25,9 @@ const DISCS: readonly (readonly [number, number, number])[] = [
   [1027, 599, 27],
   [-1099, -91, 34],
   [21037, -4992, 64],
-  [21288, -4941, 12]
+  [21288, -4941, 12],
+  // Stalls, garages, and other places you can walk up to.
+  ...GROUNDS
 ]
 
 /** Axis-aligned boxes as [x0, z0, x1, z1] where a landmark covers the ground. */
@@ -58,6 +62,10 @@ const BOXES: readonly (readonly [number, number, number, number])[] = [
   [20862, -4790, 21145, -4568],
   [21180, -4910, 21318, -4804]
 ]
+
+/** True close to a shop, where a tree's crown would hang in front of the counter. */
+export const underAwning = (x: number, z: number) =>
+  GROUNDS.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < (r + 4.5) ** 2)
 
 /** The runway strip as start, unit direction, length, and half-width. */
 const RUNWAY = { x: 20400.7, z: -4395.7, dx: 0.98912, dz: -0.1471, len: 2278, half: 75 }

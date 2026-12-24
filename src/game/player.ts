@@ -123,6 +123,7 @@ export class Player {
     if (hero === this.hero) return
     this.hero = hero
     this.person.look = hero
+    this.g.economy?.dress()
     this.person.grow(this.g.cheats.size)
     this.g.combat.dress()
   }
