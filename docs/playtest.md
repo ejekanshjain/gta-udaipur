@@ -172,3 +172,28 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Holi colours | Clouds you can see through | Solid blobs | game | fixed |
 | Ride a motorbike fast through Delhi Gate | A driver you cut up shouts from his vehicle | As it should, with voice and subtitle | game | fine |
 | Frame rate with city life in the chowk and the bazaar, short bench | 60 fps | 60 fps, 322 and 396 draw calls | game | fine |
+
+
+## Money, Shops, and Heroes
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Walk up to a clothes shop, try colours, buy a kurta and sunglasses, leave | It goes on at once, costs money, and stays on | All of that. Kurta trousers took the colour of the shirt | game | fixed |
+| Passers-by and trees in front of a shop camera | You see the hero | A neem and a tall man hid him | game | fixed |
+| Buy a safa and a Rajput moustache, then jewellery and bridal mehndi as Meera | Each fits the head and hands | Fits. Her hands were out of the picture | game | fixed |
+| Eat poha at 40% health | Health rises bite by bite | 40 to 65 in a few seconds | game | fine |
+| Drive into Pappu's garage, repair, pearl paint, lorry art, engine, horn, papers, insurance | Shows on the vehicle, drives faster, and is saved | All of that. The artwork smeared across the bonnet, and daylight showed under the roof. Both changed since, the artwork not looked at again | game | open |
+| Rob a food stall at gunpoint | He fills a bag, rings the bell, and the police come | ₹290, but no bell, and the bag landed in your pocket. Now two stars and the bag lands behind you | game | fixed |
+| Hold up a tourist and take the wallet | Hands up, then cash | ₹145, and a witness phoned the police | game | fine |
+| Switch from Veer to Meera | The camera rises, crosses the city, and drops to her | Works. The first picture on landing faced the wrong way. Changed since, not played again | game | open |
+| Meera's sharp eye | Slows time and empties its meter | It ran and drained. Nobody was near enough to be marked | game | open |
+| Every new phone app | Opens with your own figures | Works by mouse. Keyboard and controller inside the apps not tried | game | open |
+| Buy the haveli room, go in, sleep, go out | A furnished room, a new morning, full health | All of that, but the room had no ceiling. One is added, not looked at again | game | open |
+| Yard of the haveli room at Lal Ghat | Clear ground | A street transformer stands in the middle of it | game | open |
+| Buy the chai stall, then wait for midnight at the puppet shop | It pays its daily income | ₹880 paid, one day of stock used | game | fine |
+| Ignore goondas at a business for 11 hours | They take money and stock | Both gone. The fight itself was not played | game | open |
+| Start a stock run | A wholesaler appears on the map | It does. The drive back was not played | game | open |
+| Deposit ₹2,000 at a cash machine | It moves to the bank | It does | game | fine |
+| Sell a stolen saloon for scrap, and collect a motorcycle from the tow yard | Cash, and the vehicle in front of you | ₹1,480, and the motorcycle | game | fine |
+| Save, reload the page, continue | Money, bank, and vehicles come back | The same figures | game | fine |
+| Frame rate with stalls, homes, and garages near | 60 fps | Not measured | game | open |
