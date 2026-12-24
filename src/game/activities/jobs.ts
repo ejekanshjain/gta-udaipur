@@ -94,6 +94,11 @@ async function climbIn(m: Script, n: Npc, v: Vehicle, seat: number) {
   g.sound.play('doorClose', { at: v.position })
 }
 
+/** A quick patch-up between rounds, so an old dent does not end a good run. */
+const mend = (v: Vehicle) => {
+  v.health = Math.min(1, v.health + 0.25)
+}
+
 /** Lets a passenger out for good. */
 function climbOut(m: Script, n: Npc) {
   m.unseat(n)
@@ -179,6 +184,7 @@ const ambulance: Run = async (m, keep) => {
     g.pay(pay)
     g.activities.banner(`Round ${level} Done`, `${sick.length} saved  +₹${pay}`, 'good')
     g.activities.progress.add('patients', sick.length)
+    mend(v)
     keep({ score: level, earned, lines: [['Patients saved', `${saved}`]] })
     if (level >= 12) return { score: level, earned, lines: [['Patients saved', `${saved}`]] }
     await m.wait(2.4)
@@ -221,8 +227,8 @@ const police: Run = async (m, keep) => {
     let fresh = -1
     const d = m.chase(car, () => goal)
     d.ram = false
-    d.nerve = 0.6 + Math.min(0.3, level * 0.035)
-    d.pace = 1.5 + level * 0.09
+    d.nerve = 0.46 + Math.min(0.42, level * 0.045)
+    d.pace = 1.25 + level * 0.1
     const flee = () => {
       // Always run for a corner that leads away from you.
       const away = Math.atan2(car.position.x - v.position.x, car.position.z - v.position.z)
@@ -274,7 +280,7 @@ const police: Run = async (m, keep) => {
     g.activities.progress.add('crooks')
     g.activities.banner('Got Them', `${name}  +₹${pay}`, 'good')
     keep({ score: level, earned })
-    v.health = Math.min(1, v.health + 0.25)
+    mend(v)
     if (level >= 12) return { score: level, earned }
     await m.wait(3.5)
     for (const n of men) if (!n.gone && n.alive) n.setMood('flee')
@@ -522,6 +528,7 @@ const lorry: Run = async (m, keep) => {
     earned += pay
     g.pay(pay)
     g.activities.progress.add('loads')
+    mend(v)
     g.activities.banner('Delivered', `${Math.round(slabs * 100)}% whole  +₹${pay}`, 'good')
     keep({ score: n, earned })
     if (n >= 8) return { score: n, earned }
@@ -575,6 +582,7 @@ const rope: Run = async (m, keep) => {
     earned += pay
     g.pay(pay)
     g.activities.progress.add('tows')
+    mend(v)
     g.activities.banner('Towed', `${car.spec.name}  +₹${pay}`, 'good')
     keep({ score: n, earned })
     if (n >= 8) return { score: n, earned }
