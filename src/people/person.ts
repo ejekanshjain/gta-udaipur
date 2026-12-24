@@ -193,8 +193,21 @@ export class Person {
 
   private speed = 0
   private wanted = 0
-  private turn = 0
-  private lean = 0
+  /** Angle between where the body faces and where it travels, for side steps while aiming. */
+  private side = 0
+  private sidling = 0
+  /** Place, velocity, and acceleration of the root over the ground, then its heading, turn rate, and whether they are known. */
+  private readonly motion = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+  /** How far the body leans to the left and forward, in radians. */
+  private readonly tilt = [0, 0]
+  /** Shortness of breath after a run, from 0 to 1. */
+  private exert = 0
+  private crouching = 0
+  private limping = 0
+  /** A second idle that fades in now and then: its clip, weight, and the time of the next change. */
+  private fidget: Clip | null = null
+  private fidgeting = 0
+  private fidgetAt = 0
   private phase = Math.random()
   private idleTime: number
   private life: number
@@ -352,10 +365,19 @@ export class Person {
     return (look.info.size ?? 1) * (look.info.variants ? 0.965 + tall * 0.07 : 1)
   }
 
-  locomote(speed: number, turn = 0) {
+  /**
+   * Sets the speed over the ground in m/s. Negative walks backwards. side is the angle from the way the body faces to
+   * the way it travels, so the legs can step sideways while the chest keeps its aim.
+   */
+  locomote(speed: number, side = 0) {
     this.wanted = speed
-    this.turn = turn
+    this.side = side
   }
+
+  /** Keeps low, with bent knees. */
+  crouch = false
+  /** How badly a leg hurts, from 0 to 1. The walk favours it. */
+  limp = 0
 
   play(
     a: Action,
@@ -470,6 +492,14 @@ export class Person {
     if (p) this.target = this.targetAt.copy(p)
     else this.target = null
   }
+
+  /** Something worth a look in passing. The head turns to it only while lookAt() has no target. */
+  glance(p: THREE.Vector3 | null) {
+    if (p) this.interest = this.interestAt.copy(p)
+    else this.interest = null
+  }
+  private interest: THREE.Vector3 | null = null
+  private readonly interestAt = new THREE.Vector3()
 
   /**
    * Seated poses. The root becomes the seat: its origin is the top of the cushion under the hips.
@@ -625,10 +655,15 @@ export class Person {
       this.write()
       return
     }
+    const e = this.root.matrixWorld.elements
+    this.measure(dt, e)
     // Sharp speed changes ease in over a few steps.
     const gap = this.wanted - this.speed
+    // The first step from standing starts as a foot leaves the ground.
+    if (this.speed === 0 && gap > 0.2) this.phase = 0.04
     this.speed += clamp(gap, -dt * 14, dt * 9)
-    this.locomotion(dt)
+    if (Math.abs(this.speed) < 0.02 && this.wanted === 0) this.speed = 0
+    this.locomotion(dt, e)
     this.square(dt)
     let speaks = 0
     for (let i = 0; i < this.tracks.length; i++) {
@@ -663,7 +698,6 @@ export class Person {
     }
     this.seatMix = clamp(this.seatMix + (dt / this.seatTime) * (this.seat ? 1 : -1), 0, 1)
     if (this.seatMix > 0 && this.seatFrom) this.sitDown(ease(this.seatMix))
-    const e = this.root.matrixWorld.elements
     const up = this.rise.active
     if (up) this.rise.apply(rig, dt, e, this.scale, this.host.ground)
     const reeling = !up && this.reeling.active && this.reeling.tick(dt)
@@ -674,12 +708,14 @@ export class Person {
     if (riding) for (const s of SIDES) this.curl(s, 0.95)
     else if (this.mount?.gone) this.mount = null
     const near = this.distance < 25
+    if (near && !this.seat && !up && !riding) this.carriage(dt)
     this.recoil(dt)
     this.lookTowards(dt)
     if (near) {
       this.handle()
       if (this.distance < 14) this.face(dt, speaks)
-      if (reeling || (this.guarding > 0.3 && this.onFeet)) this.step(dt, e)
+      if (reeling || ((this.guarding > 0.3 || (this.standing && !riding)) && this.onFeet))
+        this.step(dt, e)
       else if (!riding) {
         if (this.footwork.active) this.release(e)
         if (this.host.ground && this.distance < 14 && !this.seat && !up) this.stand(dt)
@@ -690,7 +726,7 @@ export class Person {
   }
 
   /** Blends idle, walk, run, and sprint with one shared step phase. */
-  private locomotion(dt: number) {
+  private locomotion(dt: number, e: ArrayLike<number>) {
     const { clips } = this.host
     const { rig } = this
     const { info } = this.asset
@@ -699,7 +735,6 @@ export class Person {
     // Children and short people take shorter steps.
     const legs = this.hipScale * this.scale
     const v = Math.abs(this.speed) / legs
-    const turning = v < 0.3 ? clamp(Math.abs(this.turn) * 0.35, 0, 0.55) : 0
     const slow = list[`${s}_slow`]
     const walk = list[info.gait ?? `${s}_walk`]
     const run = list[`${s}_run`]
@@ -712,7 +747,7 @@ export class Person {
     let t = 0
     const walkPace = pace(walk)
     const slowPace = Math.min(pace(slow), walkPace * 0.72)
-    if (v < slowPace) t = Math.max(v / slowPace, turning)
+    if (v < slowPace) t = v / slowPace
     else if (v < walkPace) {
       a = slow
       b = walk
@@ -731,11 +766,23 @@ export class Person {
       a === idle
         ? (slow.stride ?? 1) * Math.max(t, 0.12)
         : (a.stride ?? 1) * (1 - t) + (b.stride ?? 1) * t
-    const rate = turning > v / slowPace ? 0.75 : v / stride
-    this.phase = (this.phase + dt * rate * (this.speed < 0 ? -1 : 1) + 1) % 1
+    this.crouching += clamp((this.crouch ? 1 : 0) - this.crouching, -dt * 4, dt * 4)
+    const low = ease(this.crouching)
+    const sneak = list.sneak
+    const rate = v / (stride * (1 - low) + (sneak.stride ?? 1) * low)
+    // Side steps turn the legs towards the way of travel. Past a right angle they walk backwards instead.
+    let side = Math.atan2(Math.sin(this.side), Math.cos(this.side))
+    let back = this.speed < 0
+    if (Math.abs(side) > 1.75) {
+      side -= Math.sign(side) * Math.PI
+      back = !back
+    }
+    this.sidling += (side * clamp(v * 3, 0, 1) - this.sidling) * Math.min(1, dt * 10)
+    this.phase = (this.phase + dt * rate * (back ? -1 : 1) + 1) % 1
     if (a === idle) {
       const time = (this.idleTime * idle.fps) % (idle.n - 1)
       clips.sample(idle, time, rig.local, rig.hips, 1, false, this.hipScale)
+      this.fidgets(dt, s, v)
       if (t > 0.001)
         clips.sample(
           b,
@@ -751,12 +798,192 @@ export class Person {
       if (t > 0.001)
         clips.sample(b, this.phase * (b.n - 1), rig.local, rig.hips, t, false, this.hipScale)
     }
-    // Lean into turns and accelerations.
-    const lean = clamp(-this.turn * this.speed * 0.035, -0.22, 0.22)
-    this.lean += (lean - this.lean) * Math.min(1, dt * 7)
-    if (Math.abs(this.lean) > 0.004) {
-      qaxis(Q, 0, 0, 1, this.lean)
+    if (low > 0.001) {
+      clips.sample(
+        list.crouch,
+        (this.idleTime * list.crouch.fps) % (list.crouch.n - 1),
+        rig.local,
+        rig.hips,
+        low,
+        false,
+        this.hipScale
+      )
+      const go = clamp(v / 0.5, 0, 1) * low
+      if (go > 0.001)
+        clips.sample(
+          sneak,
+          this.phase * (sneak.n - 1),
+          rig.local,
+          rig.hips,
+          go,
+          false,
+          this.hipScale
+        )
+    }
+    this.limping += (this.limp - this.limping) * Math.min(1, dt * 3)
+    if (this.limping > 0.02 && v > 0.1) {
+      // The sore right leg takes a short, quick step, and the body drops onto the good one.
+      const w = this.limping * clamp(v * 2, 0, 1) * (1 - clamp((v - 2.6) / 2, 0, 0.6))
+      const on = Math.max(0, Math.sin((this.phase - 0.5) * Math.PI * 2))
+      rig.hips[1] -= on * 0.045 * w
+      rig.hips[0] += on * 0.035 * w
+      qaxis(Q, 0, 0, 1, -on * 0.11 * w)
       qmul(rig.local, 0, Q, 0, rig.local, 0)
+    }
+    this.balance(dt, e, v)
+    if (Math.abs(this.sidling) > 0.01) {
+      qaxis(Q, 0, 1, 0, this.sidling)
+      qmul(rig.local, 0, Q, 0, rig.local, 0)
+      const [x, z] = [rig.hips[0], rig.hips[2]]
+      const [sn, cs] = [Math.sin(this.sidling), Math.cos(this.sidling)]
+      rig.hips[0] = x * cs + z * sn
+      rig.hips[2] = z * cs - x * sn
+    }
+  }
+
+  /** Reads how the game moves the root: velocity, acceleration, and turn rate over the ground. */
+  private measure(dt: number, e: ArrayLike<number>) {
+    const m = this.motion
+    const yaw = Math.atan2(e[8], e[10])
+    const dx = e[12] - m[0]
+    const dz = e[14] - m[1]
+    if (!m[8] || dt <= 0 || dx * dx + dz * dz > 6 || this.seat) m[2] = m[3] = m[4] = m[5] = m[7] = 0
+    else {
+      const k = 1 - Math.exp(-dt * 16)
+      const vx = m[2] + (dx / dt - m[2]) * k
+      const vz = m[3] + (dz / dt - m[3]) * k
+      const a = 1 - Math.exp(-dt * 9)
+      m[4] += ((vx - m[2]) / dt - m[4]) * a
+      m[5] += ((vz - m[3]) / dt - m[5]) * a
+      m[2] = vx
+      m[3] = vz
+      m[7] += (Math.atan2(Math.sin(yaw - m[6]), Math.cos(yaw - m[6])) / dt - m[7]) * k
+    }
+    m[0] = e[12]
+    m[1] = e[14]
+    m[6] = yaw
+    m[8] = 1
+  }
+
+  /**
+   * Leans the whole body about the feet: forward into a start or a sprint, back into a stop, into a turn, and into a hill.
+   * The knees give when it brakes.
+   */
+  private balance(dt: number, e: ArrayLike<number>, v: number) {
+    const { rig, tilt, motion: m } = this
+    // Acceleration and velocity in the body's own frame: left and forward.
+    let ax = (m[4] * e[0] + m[5] * e[2]) * 0.02
+    let az = (m[4] * e[8] + m[5] * e[10]) * 0.02
+    const push = Math.hypot(ax, az)
+    if (push > 0.2) {
+      ax *= 0.2 / push
+      az *= 0.2 / push
+    }
+    const vx = m[2] * e[0] + m[3] * e[2]
+    const vz = m[2] * e[8] + m[3] * e[10]
+    const speed = Math.hypot(vx, vz)
+    if (speed > 0.3) {
+      // Runners lean into their run, and everyone leans into a hill.
+      let lean = 0.011 * speed + 0.075 * ease(clamp((speed - 4.4) / 1.8, 0, 1))
+      const { ground } = this.host
+      if (ground && this.distance < 14) {
+        const [nx, nz] = [m[2] / speed, m[3] / speed]
+        const rise =
+          ground(m[0] + nx * 0.5, m[1] + nz * 0.5) - ground(m[0] - nx * 0.5, m[1] - nz * 0.5)
+        if (Math.abs(rise) < 0.7) lean += clamp(rise * 0.22, -0.07, 0.13)
+      }
+      ax += (vx / speed) * lean
+      az += (vz / speed) * lean
+    }
+    const k = 1 - Math.exp(-dt * 8)
+    tilt[0] += (ax - tilt[0]) * k
+    tilt[1] += (az - tilt[1]) * k
+    // Braking sinks into the knees.
+    const brake = speed > 0.4 ? clamp(-(m[4] * m[2] + m[5] * m[3]) / speed / 60, 0, 1) : 0
+    rig.hips[1] -= brake * 0.05 + this.exert * 0.012 * (1 - clamp(v / 2, 0, 1))
+    const a = Math.hypot(tilt[0], tilt[1])
+    if (a < 0.004) return
+    qaxis(Q, tilt[1] / a, 0, -tilt[0] / a, a)
+    qmul(rig.local, 0, Q, 0, rig.local, 0)
+    const reach = Math.sin(a) * rig.hips[1]
+    rig.hips[0] += (tilt[0] / a) * reach
+    rig.hips[2] += (tilt[1] / a) * reach
+    rig.hips[1] -= (1 - Math.cos(a)) * rig.hips[1]
+  }
+
+  /** Mixes a second idle in now and then: a look around, a shift of weight, a deep breath. */
+  private fidgets(dt: number, s: string, v: number) {
+    const { list } = this.host.clips
+    if (this.idleTime > this.fidgetAt) {
+      const r = (Math.sin(this.idleTime * 12.9898 + this.seed * 78.233) * 43758.5453) % 1
+      const pick = Math.abs(r)
+      this.fidget = this.fidget
+        ? null
+        : pick < 0.4
+          ? list.m_look
+          : pick < 0.75
+            ? list[`${s}_wait`]
+            : list[`${s}_breathe`]
+      this.fidgetAt = this.idleTime + (this.fidget ? 3.5 + pick * 4 : 5 + pick * 9)
+    }
+    const want = this.fidget && v < 0.05 && !this.tracks.length && this.guarding <= 0 ? 1 : 0
+    this.fidgeting += clamp(want - this.fidgeting, -dt * 1.6, dt * 0.9)
+    const c = this.fidget ?? this.lastFidget
+    if (this.fidget) this.lastFidget = this.fidget
+    if (!c || this.fidgeting <= 0.001) return
+    this.host.clips.sample(
+      c,
+      (this.idleTime * c.fps) % (c.n - 1),
+      this.rig.local,
+      this.rig.hips,
+      ease(this.fidgeting),
+      false,
+      this.hipScale
+    )
+  }
+  private lastFidget: Clip | null = null
+
+  /** Whether the person stands still on their own feet, so the feet stay put and step only when they must. */
+  private get standing() {
+    return this.speed === 0 && !this.seat && this.crouching < 0.05
+  }
+
+  /**
+   * Finishes the posture once the joints are known: the head stays level over a leaning body, the chest keeps facing
+   * the front over side-stepping legs, and the ribs heave after a hard run.
+   */
+  private carriage(dt: number) {
+    const { rig, tilt } = this
+    const v = Math.abs(this.speed)
+    this.exert = clamp(this.exert + (v > 4.6 ? dt / 7 : v > 3 ? -dt / 40 : -dt / 14), 0, 1)
+    const a = Math.hypot(tilt[0], tilt[1])
+    if (a > 0.02) {
+      qaxis(Q2, tilt[1] / a, 0, -tilt[0] / a, -a * 0.55)
+      rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
+    }
+    if (Math.abs(this.sidling) > 0.01) {
+      // The chest unwinds what the hips turned.
+      qaxis(Q2, 0, 1, 0, -this.sidling * 0.5)
+      rig.turn(BONE.Spine, Q2, 1, NB)
+      rig.turn(BONE.Spine1, Q2, 1, NB)
+    }
+    if (this.crouching > 0.01) {
+      // The source crouch hangs its head. Someone who sneaks keeps a flat back and looks where they go.
+      const low = ease(this.crouching)
+      qaxis(Q2, 1, 0, 0, -0.3 * low)
+      rig.turn(BONE.Spine1, Q2, 1, NB)
+      qaxis(Q2, 1, 0, 0, -0.42 * low)
+      rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
+    }
+    if (this.exert > 0.03) {
+      const x = this.exert
+      const breath = Math.sin(this.life * (5.2 + x * 4.5))
+      qaxis(Q2, 1, 0, 0, (0.045 + 0.03 * breath) * x * (1 - clamp(v / 5, 0, 0.7)))
+      rig.turn(BONE.Spine1, Q2, 1, NB)
+      qaxis(Q2, 1, 0, 0, -0.03 * breath * x)
+      rig.turn(BONE.Spine2, Q2, 1, NB)
+      qaxis(Q2, 1, 0, 0, -(0.04 + 0.02 * breath) * x)
+      rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
     }
   }
 
@@ -898,15 +1125,16 @@ export class Person {
     for (const t of this.tracks)
       if (t.action === 'aim' || t.action === 'shoot') aim = Math.max(aim, t.leaving ? 0 : t.weight)
     this.aiming += (aim - this.aiming) * Math.min(1, dt * 14)
-    const on = this.target ? 1 : 0
-    this.gaze += (on - this.gaze) * Math.min(1, dt * 5)
+    const target = this.target ?? this.interest
+    const on = this.target ? 1 : this.interest ? 0.7 : 0
+    this.gaze += (on - this.gaze) * Math.min(1, dt * (this.target ? 5 : 2.5))
     if (this.gaze < 0.01) return
-    if (this.target) {
+    if (target) {
       // World target to root space. The root carries no scale.
       const e = this.root.matrixWorld.elements
-      const x = this.target.x - e[12]
-      const y = this.target.y - e[13]
-      const z = this.target.z - e[14]
+      const x = target.x - e[12]
+      const y = target.y - e[13]
+      const z = target.z - e[14]
       V[0] = (x * e[0] + y * e[1] + z * e[2]) / scale
       V[1] = (x * e[4] + y * e[5] + z * e[6]) / scale
       V[2] = (x * e[8] + y * e[9] + z * e[10]) / scale
@@ -1026,7 +1254,7 @@ export class Person {
     if (this.blinkAt < -0.17) this.blinkAt = 1.4 + Math.random() * (speaks > 0.1 ? 2.6 : 4.2)
     // Eyes hold the target and only flick around it. With nothing to watch they wander.
     eyes[4] -= dt
-    const held = this.target ? this.gaze : 0
+    const held = this.target || this.interest ? this.gaze : 0
     if (eyes[4] < 0) {
       eyes[4] = 0.5 + Math.random() * 2.2
       eyes[2] = (Math.random() - 0.5) * (held > 0.5 ? 0.05 : 0.5)
@@ -1347,6 +1575,16 @@ export class Person {
         drift[1] * t * lead + r.z * reach,
         this.host.ground
       )
+      return
+    }
+    if (this.guarding <= 0.3) {
+      // Standing about: the feet stay where they are and take one unhurried step when the body turns or drifts.
+      f.pace = 0.3
+      f.trail = 0.34
+      f.sink = 0.06
+      f.lift = 0.045
+      f.slack = 0.13
+      f.apply(this.rig, e, this.scale, dt, 0, 0, this.host.ground)
       return
     }
     f.pace = clamp(0.24 - speed * 0.05, 0.12, 0.24)

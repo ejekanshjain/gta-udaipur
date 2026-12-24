@@ -7,6 +7,7 @@ import { Boarding } from './boarding'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { padInUse } from './gamepad'
+import type { Npc } from './npc'
 import { GROUP } from './physics'
 import { type HeroId, store } from './store'
 
@@ -208,6 +209,7 @@ export class Player {
     this.wantSpeed =
       push *
       (this.aiming || input.held('crouch') ? WALK : sprint ? SPRINT : push < 0.6 ? WALK : JOG)
+    this.crouched = !this.frozen && input.held('crouch') && this.state === 'foot' && !sprint
     this.stunned = Math.max(0, this.stunned - dt)
     // A blow or a punch of your own plants your feet.
     if (this.person.getUpTime > 0) this.wantSpeed = 0
@@ -321,7 +323,15 @@ export class Player {
     )
       return
     this.last.copy(this.pos)
-    const k = this.grounded ? 1 - Math.exp(-h * 11) : 1 - Math.exp(-h * 1.6)
+    // A sprinter needs a few steps to pull up and to reach full speed. Turning stays immediate.
+    const now = Math.hypot(this.vel.x, this.vel.z)
+    const slowing = this.wantSpeed < now - 0.3
+    const rate = slowing
+      ? 11 - THREE.MathUtils.clamp((now - WALK) / (SPRINT - WALK), 0, 1) * 5.5
+      : this.wantSpeed > JOG + 0.5 && now > JOG * 0.8
+        ? 5
+        : 11
+    const k = this.grounded ? 1 - Math.exp(-h * rate) : 1 - Math.exp(-h * 1.6)
     this.vel.x += (this.wantX * this.wantSpeed - this.vel.x) * k
     this.vel.z += (this.wantZ * this.wantSpeed - this.vel.z) * k
     const water = this.g.world.waterLevel(this.pos.x, this.pos.z)
@@ -442,14 +452,58 @@ export class Player {
         if (!this.grounded && this.airFrom - this.pos.y > 1.6 && !p.playing('fall'))
           p.play('fall', { loop: true })
         if (this.grounded && p.playing('fall')) p.stop('fall')
-        // Walking backwards while aiming plays the walk in reverse.
-        const fwd = this.vel.x * Math.sin(this.heading) + this.vel.z * Math.cos(this.heading)
-        p.locomote(aim && fwd < -0.2 ? -this.speed : this.speed)
+        // While aiming, the legs step sideways and backwards under a chest that keeps its aim.
+        const [sn, cs] = [Math.sin(this.heading), Math.cos(this.heading)]
+        const fwd = this.vel.x * sn + this.vel.z * cs
+        const left = this.vel.x * cs - this.vel.z * sn
+        p.locomote(this.speed, aim && this.speed > 0.2 ? Math.atan2(left, fwd) : 0)
+        p.crouch = this.crouched && this.grounded
+        p.limp = THREE.MathUtils.clamp((40 - this.health) / 40, 0, 0.9)
+        this.notice(dt)
         this.footsteps()
       }
     }
     if (this.health > 0 && this.health < 45 && this.g.time - this.hurtAt > 7)
       this.health = Math.min(45, this.health + dt * 3)
+  }
+
+  private crouched = false
+  private noticeAt = 0
+  private noticed: Npc | Vehicle | null = null
+
+  /** Lets the hero's eyes follow whoever walks by and whatever drives past. */
+  private notice(dt: number) {
+    const { g, pos, person } = this
+    this.noticeAt -= dt
+    if (this.noticeAt < 0) {
+      this.noticeAt = 0.5 + Math.random() * 0.8
+      this.noticed = null
+      if (this.speed < 4.5 && Math.random() < 0.8) {
+        const [sn, cs] = [Math.sin(this.heading), Math.cos(this.heading)]
+        const ahead = (x: number, z: number) => (x - pos.x) * sn + (z - pos.z) * cs
+        let best = 7
+        for (const n of g.crowd.all) {
+          const d = n.pos.distanceTo(pos)
+          if (d < best && d > 0.6 && n.alive && ahead(n.pos.x, n.pos.z) > -0.3 * d) {
+            best = d
+            this.noticed = n
+          }
+        }
+        if (!this.noticed)
+          for (const v of g.fleet.all) {
+            const d = v.position.distanceTo(pos)
+            if (d < 13 && Math.abs(v.speed) > 3 && ahead(v.position.x, v.position.z) > 0) {
+              this.noticed = v
+              break
+            }
+          }
+      }
+    }
+    const n = this.noticed
+    if (!n) person.glance(null)
+    else if ('person' in n)
+      person.glance(V.copy(n.person.position).setY(n.pos.y + n.person.eyeHeight))
+    else person.glance(V.copy(n.position).setY(n.position.y + 1))
   }
 
   private footsteps() {
