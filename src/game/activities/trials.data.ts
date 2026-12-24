@@ -160,7 +160,7 @@ export const TRIAL_LIST: Activity[] = TRIALS.map(t => ({
         ]
       : t.ride === 'plane'
         ? [
-            ['Power', 'W'],
+            ['Power', 'W|LS'],
             ['Bank', 'A D'],
             ['Nose up', 'Shift'],
             ['Nose down', 'Ctrl']
