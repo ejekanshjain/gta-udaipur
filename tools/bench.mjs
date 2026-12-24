@@ -374,7 +374,12 @@ async function measure(s, seconds) {
   const sorted = [...frames].sort((a, b) => b - a)
   const worst = sorted.slice(0, Math.max(1, Math.round(n / 100)))
   const r1 = v => +v.toFixed(1)
+  const here = g.view.camera.position
   const out = {
+    // Everyone within 60 m, riders and drivers included.
+    people: g.people.live.filter(
+      p => p.root.getWorldPosition(p.root.position.clone()).distanceTo(here) < 60
+    ).length,
     fps: r1((1000 * n) / total),
     low1: r1(1000 / (worst.reduce((a, b) => a + b, 0) / worst.length)),
     long: frames.filter(f => f > 25).length,
@@ -466,7 +471,7 @@ try {
       }
       const [tris, calls, gpu] = BUDGETS[n]
       console.log(
-        `${bad.length ? 'OVER' : 'ok  '} ${n.padEnd(10)} ${Math.round(r.tris / 1000)}k of ${tris}k triangles, ${r.calls} of ${calls} draw calls, ${r.calmMs} of ${gpu} ms, ${r.fps} fps`
+        `${bad.length ? 'OVER' : 'ok  '} ${n.padEnd(10)} ${Math.round(r.tris / 1000)}k of ${tris}k triangles, ${r.calls} of ${calls} draw calls, ${r.calmMs} of ${gpu} ms, ${r.fps} fps, ${r.people} people`
       )
       if (bad.length) {
         over.push(`${n}: ${bad.join(', ')}`)

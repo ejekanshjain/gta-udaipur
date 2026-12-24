@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Area, LookId } from '../people'
 import { ACTIONS } from '../people/actions'
-import { COVER, inBazaar, ROAD } from '../world/data'
+import { COVER, inBazaar, inOldCity, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import { SQUARES } from '../world/squares'
 import type { Game } from './game'
@@ -19,6 +19,8 @@ interface Walk {
   pace: number
 }
 
+/** Most bodies in the scene at once, drivers and passengers included. */
+export const MOST = 180
 const O = { x: 0, z: 0, dx: 0, dz: 0 }
 const P = new THREE.Vector3()
 const F = new THREE.Vector3()
@@ -132,7 +134,7 @@ export class Crowd {
 
   private spawn() {
     const { world: w, player, people } = this.g
-    if (people.group.children.length > 110) return
+    if (people.group.children.length > MOST) return
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2
       // Most people belong to the streets round you, not to the far end of the quarter.
@@ -201,7 +203,7 @@ export class Crowd {
     this.hidden = true
     const want = this.target * this.density()
     this.ranks()
-    for (let i = 0; i < 80 && this.all.length < want; i++) this.spawn()
+    for (let i = 0; i < 140 && this.all.length < want; i++) this.spawn()
     this.hidden = false
   }
 
@@ -725,11 +727,11 @@ export class Crowd {
           : cv === COVER.park
             ? 0.8
             : 0.25
-    // The bazaars are the fullest streets in the city.
+    // The bazaars are the fullest streets in the city, and the rest of the old city comes close.
     return (
       busy *
       this.g.life.bustle *
-      (inBazaar(x, z) ? 1.25 : 1) *
+      (inBazaar(x, z) ? 2.5 : inOldCity(x, z) ? 2 : 1) *
       (this.g.settings.quality === 'low' ? 0.65 : 1)
     )
   }

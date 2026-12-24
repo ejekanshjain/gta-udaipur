@@ -6,6 +6,7 @@ import { COVER, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import { PARK_STRIDE } from '../world/tile'
 import { Berths } from './berths'
+import { MOST } from './crowd'
 import type { Game } from './game'
 import { Npc } from './npc'
 import { type Fright, Reckless } from './reckless'
@@ -634,7 +635,7 @@ export class Traffic {
       c.riders.length = 0
       return
     }
-    if (c.hollow || d > reach || this.made > 1 || people.group.children.length > 120) return
+    if (c.hollow || d > reach || this.made > 1 || people.group.children.length > MOST) return
     this.made++
     c.crew.forEach((look, s) => {
       const p = people.create(look)

@@ -156,15 +156,15 @@ const PAIRS = [
 ]
 
 /** Closer than this, heads get rounder and hair gets soft edges. */
-const LOD_CLOSE = 5.5
+export const LOD_CLOSE = 5.5
 /** Moves in the air, in water, or on a wall, where the feet do not look for the ground. */
 const AIRBORNE = new Set<Action>(
   'jump fall climb vault ladder swim tread dive dodge roll'.split(' ') as Action[]
 )
 /** How far a planted foot may stay behind or ahead of its clip, in metres. */
 const REACH = 0.16
-const LOD_NEAR = 11
-const LOD_FAR = 34
+const LOD_NEAR = 9
+const LOD_FAR = 24
 /** Closer than this, a shadow uses the middle detail level. Its map is too coarse to show more. */
 const SHADE_NEAR = 9
 
@@ -311,6 +311,8 @@ export class Person {
   owed = 0
   visible = true
   distance = 0
+  /** Whether the finest model shows. */
+  close = false
 
   constructor(
     private readonly host: Host,
@@ -855,12 +857,13 @@ export class Person {
     this.host.remove(this)
   }
 
-  /** Picks the detail level for a camera distance in metres. */
-  detail(distance: number, shadow = distance < 20) {
+  /** Picks the detail level for a camera distance in metres. The finest one shows closer than round. */
+  detail(distance: number, shadow = distance < 20, round = LOD_CLOSE) {
     this.distance = distance
     if (!this.asset.ready) return
     const k = distance < LOD_NEAR ? 0 : distance < LOD_FAR ? 1 : 2
-    const close = distance < LOD_CLOSE
+    const close = distance < round
+    this.close = close
     const g = close ? this.asset.close : this.asset.lods[k]
     // A barber's cut shows from farther off, because the distant models still have their old hair.
     this.hair.visible = (close || (!!this.cut && distance < 16)) && !!this.asset.hair

@@ -7,6 +7,7 @@ import type { LookId, Person } from '../people'
 import { Mounted } from '../people/mounted'
 import { COVER, ROAD } from '../world/data'
 import { pick } from '../world/rand'
+import { MOST } from './crowd'
 import type { Game } from './game'
 import { MOUNTS, type Ridable } from './mounts'
 import { Npc } from './npc'
@@ -219,7 +220,7 @@ export class Keepers {
     const { g } = this
     const w = g.world
     const { player } = g
-    if (g.people.group.children.length > 105 || g.animals.all.size > 60) return
+    if (g.people.group.children.length > MOST - 5 || g.animals.all.size > 60) return
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2
       const r = 70 + Math.random() * 60
