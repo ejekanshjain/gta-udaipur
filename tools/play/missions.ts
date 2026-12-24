@@ -1,0 +1,176 @@
+/** What a person does in missions that need more than driving there or fighting them. */
+import * as THREE from 'three'
+import type { Npc } from '../../src/game/npc'
+import {
+  board,
+  drive,
+  fight,
+  foes,
+  game as g,
+  hopOut,
+  key,
+  letGo,
+  mouse,
+  special,
+  store,
+  tap,
+  walk
+} from './pilot'
+
+const objective = (r: RegExp) => r.test(store.state.objective)
+
+// Stay a good way behind Rocky, and stop when he does. Then walk up for the photo.
+special.tail = (s, dt) => {
+  const p = g.player
+  if (objective(/photo/)) {
+    const boss = s.people.find(n => (n as unknown as { look: string }).look === 'villain')
+    if (p.inVehicle) hopOut()
+    else if (boss) walk(boss.pos.x, boss.pos.z, dt, { near: 20 })
+    return true
+  }
+  const d = s.drivers.find(k => k.d.rails)
+  if (!d || !p.inVehicle) return false
+  const v = d.d.v
+  const gap = objective(/pulled over/) ? 55 : 42
+  drive(v.position.x, v.position.z, dt, {
+    gap,
+    speed: Math.abs(v.speed),
+    cap: Math.max(0, Math.abs(v.speed) + (v.position.distanceTo(p.pos) - gap) * 0.25)
+  })
+  return true
+}
+
+// The lathi is the point of this one.
+special.lathi = (_s, dt) => {
+  const near = foes(42)
+  return near.length > 0 && fight(near, dt, { melee: true })
+}
+
+// Down the quiet side of the courtyard, crouched when a guard is near.
+let route: [number, number][] | null = null
+special.sun = (_s, dt) => {
+  if (!objective(/Sneak/)) {
+    key('ControlLeft', false)
+    return false
+  }
+  const p = g.player.pos
+  route ??= [
+    [62, -160],
+    [62, -100],
+    [62, -30],
+    [62, 20],
+    [40, 34],
+    [18, 38]
+  ]
+  while (route.length > 1 && Math.hypot(route[0][0] - p.x, route[0][1] - p.z) < 4) route.shift()
+  walk(route[0][0], route[0][1], dt, { quiet: true, near: 0.8 })
+  return true
+}
+
+const AT = new THREE.Vector3()
+special.madri = (s, dt) => {
+  if (!objective(/Blow up/)) return false
+  const p = g.player
+  if (p.inVehicle) {
+    hopOut()
+    return true
+  }
+  const near = foes(45)
+  if (near.length) return fight(near, dt)
+  const t = s.vehicles
+    .filter(v => v.kind === 'truck' && !v.wrecked)
+    .sort((a, b) => a.position.distanceTo(p.pos) - b.position.distanceTo(p.pos))[0]
+  if (!t) return false
+  const d = t.position.distanceTo(p.pos)
+  if (t.burning) {
+    mouse(2, false)
+    mouse(0, false)
+    const h = Math.atan2(p.pos.x - t.position.x, p.pos.z - t.position.z)
+    if (d < 16) walk(p.pos.x + Math.sin(h) * 8, p.pos.z + Math.cos(h) * 8, dt, { run: true })
+    else letGo()
+    return true
+  }
+  if (d > 15 || !g.clearView(p.pos, AT.copy(t.position))) {
+    mouse(2, false)
+    walk(t.position.x, t.position.z, dt, { near: 11, run: d > 30 })
+    return true
+  }
+  // Shoot it like a man standing there.
+  const dummy = {
+    alive: true,
+    gone: false,
+    downFor: 0,
+    pos: AT.copy(t.position),
+    person: { crouch: false }
+  } as unknown as Npc
+  return fight([dummy], dt)
+}
+
+special.dabok = (s, dt) => {
+  const p = g.player
+  const v = s.vehicles.find(q => q.kind === 'plane')
+  if (!v || !p.inVehicle || !objective(/Ram/)) return false
+  const t = Math.min(3, v.position.distanceTo(p.pos) / 40)
+  drive(
+    v.position.x + Math.sin(v.heading) * v.speed * t,
+    v.position.z + Math.cos(v.heading) * v.speed * t,
+    dt,
+    { ram: true, speed: v.speed + 14 }
+  )
+  return true
+}
+
+special.recce = (_s, _dt) => {
+  if (!objective(/Press/)) return false
+  if (g.player.inVehicle) hopOut()
+  else {
+    letGo()
+    tap('KeyE')
+  }
+  return true
+}
+
+special.udaan = (_s, _dt) => {
+  const p = g.player
+  const v = p.vehicle
+  if (!p.inVehicle || !v) return false
+  const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
+  const up = v.position.y - g.ground.at(v.position.x, v.position.z)
+  const axis = (x: number, z: number) =>
+    Math.asin(THREE.MathUtils.clamp(AT.set(x, 0, z).applyQuaternion(v.quaternion).y, -1, 1))
+  const bank = axis(1, 0)
+  const nose = axis(0, 1)
+  const land = objective(/Land/)
+  const lever = (v.sim as unknown as { lever: number }).lever
+  key('KeyW', !land && lever < 0.98)
+  key('KeyS', land && lever > (up < 12 ? 0 : 0.35))
+  const want = goal
+    ? Math.atan2(
+        Math.sin(Math.atan2(goal.x - v.position.x, goal.z - v.position.z) - v.heading),
+        Math.cos(Math.atan2(goal.x - v.position.x, goal.z - v.position.z) - v.heading)
+      )
+    : 0
+  const lean = up < 40 || land ? 0 : THREE.MathUtils.clamp(want * 1.2, -0.6, 0.6)
+  const roll = up < 12 ? 0 : -(lean + bank)
+  key('KeyD', roll > 0.06)
+  key('KeyA', roll < -0.06)
+  let high = 0
+  for (const d of [0, 300, 700, 1200, 2000, 3000])
+    high = Math.max(
+      high,
+      g.ground.at(v.position.x + Math.sin(v.heading) * d, v.position.z + Math.cos(v.heading) * d)
+    )
+  const climb = land
+    ? up > 30
+      ? -0.12
+      : up > 8
+        ? -0.05
+        : 0.04
+    : up < 3 && v.speed < 27
+      ? 0
+      : THREE.MathUtils.clamp((high + 240 - v.position.y) * 0.002 + 0.02, -0.12, 0.2)
+  key('ShiftLeft', climb - nose > 0.03)
+  key('ControlLeft', climb - nose < -0.05)
+  return true
+}
+void board

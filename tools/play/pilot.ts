@@ -1,0 +1,685 @@
+/**
+ * The test driver: plays the running game through real key and mouse events, the way a person would.
+ * It drives along the game's own routes, walks round walls, boards, fights, and shoots. Loaded by tools/play.mjs.
+ */
+import * as THREE from 'three'
+import { Driver } from '../../src/game/driver'
+import type { Game } from '../../src/game/game'
+import type { Npc } from '../../src/game/npc'
+import { store } from '../../src/game/store'
+import { isGun } from '../../src/game/weapons/data'
+import type { Vehicle } from '../../src/vehicles'
+
+declare global {
+  interface Window {
+    game: Game
+    T: {
+      budget: number
+      step: number
+      before: (() => void) | null
+      draw: boolean
+      live: () => boolean
+    }
+  }
+}
+
+const g = window.game
+const T = window.T
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+const clamp = THREE.MathUtils.clamp
+const CELL = 0.6
+
+/** How well the driver plays. Lower values stand for a careful or clumsy person. */
+export const skill = {
+  /** Share of the top speed it dares. */
+  nerve: 0.8,
+  /** How much faster than traffic it drives. */
+  pace: 1.7,
+  /** Sideways grip it trusts on two wheels, in m/s². */
+  grip: 4.2,
+  /** Radians of aim error. */
+  shake: 0.012,
+  /** Seconds before it reacts to a new enemy. */
+  react: 0.35
+}
+
+const down = new Set<string>()
+export function key(code: string, on: boolean) {
+  if (down.has(code) === on) return
+  if (on) down.add(code)
+  else down.delete(code)
+  window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true }))
+}
+const ups: { code: string; at: number }[] = []
+/** Presses a key for a moment, at most once every half second. */
+const tapped = new Map<string, number>()
+export function tap(code: string, every = 0.5) {
+  if (g.time < (tapped.get(code) ?? 0)) return
+  tapped.set(code, g.time + every)
+  key(code, true)
+  ups.push({ code, at: g.time + 0.09 })
+}
+const mice = new Set<number>()
+export function mouse(button: number, on: boolean) {
+  if (mice.has(button) === on) return
+  if (on) mice.add(button)
+  else mice.delete(button)
+  const canvas = document.getElementById('view')
+  if (on) canvas?.dispatchEvent(new MouseEvent('mousedown', { button, bubbles: true }))
+  else window.dispatchEvent(new MouseEvent('mouseup', { button }))
+}
+const clicks = { at: 0 }
+export function click(every: number) {
+  if (g.time > clicks.at) {
+    clicks.at = g.time + every
+    mouse(0, true)
+  } else mouse(0, false)
+}
+export function letGo() {
+  for (const c of [...down]) key(c, false)
+  for (const b of [...mice]) mouse(b, false)
+}
+
+/** Turns the view with the mouse, no faster than a hand would. */
+export function look(yaw: number, pitch: number, dt: number, rate = 9) {
+  const { camera, settings } = g
+  const k = (0.35 + settings.sensitivity * 1.3) * (camera.aim > 0.5 ? 0.6 : 1)
+  const most = rate * dt
+  const dx = clamp(wrap(camera.yaw - yaw), -most, most) * 0.6
+  const dy = clamp(camera.pitch - pitch, -most, most) * 0.6
+  window.dispatchEvent(
+    new MouseEvent('mousemove', { movementX: dx / k / 0.0023, movementY: dy / k / 0.0023 })
+  )
+}
+
+/** Presses A or D for part of the time, as a person does with a keyboard. */
+let duty = 0
+function steer(want: number) {
+  duty += clamp(want, -1, 1)
+  const right = duty > 0.5
+  const left = duty < -0.5
+  if (right) duty -= 1
+  if (left) duty += 1
+  key('KeyD', right)
+  key('KeyA', left)
+}
+let gasDuty = 0
+function pedal(want: number) {
+  gasDuty += clamp(want, -1, 1)
+  const go = gasDuty > 0.5
+  const stop = gasDuty < -0.5
+  if (go) gasDuty -= 1
+  if (stop) gasDuty += 1
+  key('KeyW', go)
+  key('KeyS', stop)
+}
+
+// ---- Driving ----
+
+let ai: { d: Driver; v: Vehicle; input: Vehicle['input'] } | null = null
+/** Borrows the game's own driver for its view of the road, and turns what it wants into key presses. */
+function wheel(v: Vehicle) {
+  if (ai?.v === v) return ai
+  const input = { throttle: 0, steer: 0, handbrake: false, boost: false } as Vehicle['input']
+  const mode = v.mode
+  const ghost = Object.create(v, {
+    input: { value: input },
+    // The driver may not take the vehicle over, only read it.
+    mode: { get: () => 'driven', set: () => {} },
+    place: { value: () => {} },
+    engineOn: { get: () => v.engineOn, set: () => {} }
+  }) as Vehicle
+  const d = new Driver(g, ghost)
+  v.mode = mode
+  d.ram = false
+  ai = { d, v, input }
+  return ai
+}
+
+/** Vehicles the driver must not swerve round, such as the plane it wants to ram. */
+export function drive(
+  x: number,
+  z: number,
+  dt: number,
+  o: { stop?: number; cap?: number; ram?: boolean; speed?: number; gap?: number } = {}
+) {
+  const v = g.player.vehicle
+  if (!v) return
+  const { d, input } = wheel(v)
+  const far = Math.hypot(x - v.position.x, z - v.position.z)
+  const bike = v.spec.class === 'bike'
+  d.nerve = skill.nerve
+  d.pace = skill.pace
+  d.grip = bike ? skill.grip : v.spec.class === 'heavy' ? 2.6 : v.kind === 'auto' ? 3.4 : 5
+  d.ram = !!o.ram
+  d.gap = o.gap ?? 0
+  d.cap = o.cap ?? 99
+  const p = d as unknown as {
+    route: { find(x: number, z: number, a: number, b: number): { side: number } }
+    s: number
+    goal: THREE.Vector2
+  }
+  // Knocked off the road: find the way again.
+  if (d.left > 0 && Math.abs(p.route.find(v.position.x, v.position.z, p.s - 6, p.s + 20).side) > 9)
+    p.goal.set(1e9, 0)
+  if (o.stop !== undefined && far < 60)
+    d.cap = Math.min(d.cap, Math.sqrt(2 * 4.5 * Math.max(0, far - o.stop)))
+  d.update(dt, x, z, o.speed ?? 0)
+  steer(input.steer)
+  pedal(input.throttle)
+  key('Space', input.handbrake && v.speed > 3)
+}
+
+// ---- Walking ----
+
+const free = (x: number, z: number, y: number) => {
+  if (g.solidAt(x, z, y)) return false
+  for (const v of g.fleet.all) {
+    const [dx, dz] = [x - v.position.x, z - v.position.z]
+    if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(v.position.y - y) > 3) continue
+    const [s, c] = [Math.sin(v.heading), Math.cos(v.heading)]
+    if (
+      Math.abs(dx * c - dz * s) < v.spec.size.x / 2 + 0.35 &&
+      Math.abs(dx * s + dz * c) < v.spec.size.z / 2 + 0.35
+    )
+      return false
+  }
+  return true
+}
+/** Free, with room for shoulders. */
+const roomy = (x: number, z: number, y: number) => {
+  const h = g.surface(x, z, y + 0.6)
+  if (Math.abs(h - y) > 9 || (g.world.shoreAt(x, z) < 0 && h < g.world.waterLevel(x, z)))
+    return false
+  return (
+    free(x, z, h) &&
+    free(x + 0.25, z, h) &&
+    free(x - 0.25, z, h) &&
+    free(x, z + 0.25, h) &&
+    free(x, z - 0.25, h)
+  )
+}
+const straight = (x0: number, z0: number, x1: number, z1: number, y: number) => {
+  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4)
+  for (let i = 1; i < n; i++)
+    if (!roomy(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, y)) return false
+  return true
+}
+let way: { x: number; z: number; pts: [number, number][]; at: number } | null = null
+/** Finds a way on foot round walls and parked vehicles, on a grid of 0.6 m. */
+function path(x: number, z: number): [number, number][] {
+  const p = g.player.pos
+  const D = Math.hypot(x - p.x, z - p.z)
+  const R = Math.min(110, Math.ceil(Math.min(D, 45) / CELL) + 28)
+  const size = R * 2 + 1
+  const far = D > 45
+  const [tx, tz] = far ? [p.x + ((x - p.x) / D) * 45, p.z + ((z - p.z) / D) * 45] : [x, z]
+  const id = (i: number, k: number) => (k + R) * size + i + R
+  const cost = new Float32Array(size * size).fill(1e9)
+  const from = new Int32Array(size * size).fill(-1)
+  const open: [number, number, number][] = [[0, 0, 0]]
+  cost[id(0, 0)] = 0
+  let best = { h: 1e9, n: id(0, 0) }
+  let left = 5200
+  const hgt = p.y
+  while (open.length && left-- > 0) {
+    let m = 0
+    for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i
+    const [, i, k] = open.splice(m, 1)[0]
+    const h = Math.hypot(p.x + i * CELL - tx, p.z + k * CELL - tz)
+    if (h < best.h) best = { h, n: id(i, k) }
+    if (h < CELL) break
+    for (const [a, b] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1]
+    ]) {
+      const [ni, nk] = [i + a, k + b]
+      if (Math.abs(ni) > R || Math.abs(nk) > R) continue
+      const c = cost[id(i, k)] + Math.hypot(a, b) * CELL
+      const n = id(ni, nk)
+      if (cost[n] <= c + 1e-4) continue
+      const [wx, wz] = [p.x + ni * CELL, p.z + nk * CELL]
+      if (cost[n] === 1e9 && Math.hypot(wx - tx, wz - tz) > 1 && !roomy(wx, wz, hgt)) {
+        cost[n] = -1
+        continue
+      }
+      cost[n] = c
+      from[n] = id(i, k)
+      open.push([c + Math.hypot(wx - tx, wz - tz), ni, nk])
+    }
+  }
+  const out: [number, number][] = []
+  for (let n = best.n; from[n] >= 0; n = from[n])
+    out.push([p.x + ((n % size) - R) * CELL, p.z + (Math.floor(n / size) - R) * CELL])
+  out.reverse()
+  if (!far && best.h < CELL * 1.5) out.push([x, z])
+  return out
+}
+let stuck = { x: 0, z: 0, at: 0 }
+/** Walks towards a point. Returns the distance left. */
+export function walk(
+  x: number,
+  z: number,
+  dt: number,
+  o: { run?: boolean; near?: number; quiet?: boolean; face?: boolean } = {}
+) {
+  const p = g.player.pos
+  const d = Math.hypot(x - p.x, z - p.z)
+  key('ControlLeft', !!o.quiet)
+  if (d < (o.near ?? 0.5)) {
+    for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft']) key(c, false)
+    return d
+  }
+  if (Math.hypot(p.x - stuck.x, p.z - stuck.z) > 1) stuck = { x: p.x, z: p.z, at: g.time }
+  if (!way || Math.hypot(way.x - x, way.z - z) > 1.5 || g.time > way.at || !way.pts.length)
+    way = { x, z, pts: path(x, z), at: g.time + 2.5 }
+  while (way.pts.length > 1 && Math.hypot(way.pts[0][0] - p.x, way.pts[0][1] - p.z) < 0.7)
+    way.pts.shift()
+  // Head for the furthest point in a straight line, so the walk does not follow the grid.
+  let to = 0
+  for (const i of [8, 5, 3, 1])
+    if (i < way.pts.length && straight(p.x, p.z, way.pts[i][0], way.pts[i][1], p.y)) {
+      to = i
+      break
+    }
+  const [wx, wz] = way.pts[to] ?? [x, z]
+  const a = Math.atan2(wx - p.x, wz - p.z)
+  if (!o.face) look(a, -0.12, dt, 6)
+  const e = wrap(a - g.camera.yaw)
+  key('KeyW', Math.cos(e) > 0.38)
+  key('KeyS', Math.cos(e) < -0.38)
+  key('KeyA', Math.sin(e) > 0.38)
+  key('KeyD', Math.sin(e) < -0.38)
+  key('ShiftLeft', !!o.run && !o.quiet && d > 6)
+  if (g.time - stuck.at > 2.2) {
+    // Step aside the way a person does when a corner holds them.
+    const right = Math.floor(g.time) % 2 === 0
+    key('KeyA', !right)
+    key('KeyD', right)
+    key('KeyW', Math.floor(g.time / 2) % 2 === 0)
+    if (g.time - stuck.at > 5) tap('Space', 1.5)
+    way.at = 0
+  }
+  return d
+}
+
+// ---- Fighting ----
+
+const foe = { n: null as Npc | null, seen: 0, jitter: 0, at: 0 }
+const EYE = new THREE.Vector3()
+/** Fights the nearest of a list with whatever suits. */
+export function fight(list: Npc[], dt: number, o: { melee?: boolean } = {}) {
+  const p = g.player
+  const c = g.combat
+  const live = list.filter(n => n.alive && !n.gone && n.downFor <= 0 && !g.gang.surrendered(n))
+  if (!live.length) {
+    mouse(2, false)
+    mouse(0, false)
+    return false
+  }
+  const score = (n: Npc) =>
+    n.pos.distanceTo(p.pos) + (g.clearView(p.pos, n.pos) ? 0 : 25) + (n === foe.n ? -3 : 0)
+  live.sort((a, b) => score(a) - score(b))
+  const n = live[0]
+  if (n !== foe.n) {
+    foe.n = n
+    foe.seen = g.time
+  }
+  const d = n.pos.distanceTo(p.pos)
+  const gun =
+    !o.melee &&
+    (['rifle', 'smg', 'shotgun', 'pistol'] as const).find(
+      w => c.ammo[w]?.owned && c.ammo[w].clip + c.ammo[w].spare > 0 && (w !== 'shotgun' || d < 14)
+    )
+  const arm = gun ?? (c.ammo.lathi?.owned ? 'lathi' : 'fists')
+  if (c.current !== arm && g.time > (tapped.get('arm') ?? 0)) {
+    tapped.set('arm', g.time + 1)
+    c.select(arm)
+  }
+  const at = Math.atan2(n.pos.x - p.pos.x, n.pos.z - p.pos.z)
+  if (!isGun(c.current)) {
+    // Close in, block when a blow comes, and hit in between.
+    const m = (c as unknown as { melee: { threatened: boolean } }).melee
+    if (d > 1.7) {
+      mouse(2, false)
+      mouse(0, false)
+      walk(n.pos.x, n.pos.z, dt, { run: d > 6, near: 1.4 })
+    } else {
+      for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft']) key(k, false)
+      look(at, -0.15, dt)
+      if (m?.threatened && Math.sin(g.time * 7.3) > -0.2) click(0.3)
+      else click(0.36)
+    }
+    return true
+  }
+  const view = g.clearView(p.pos, n.pos)
+  if (!view || d > 32) {
+    mouse(0, false)
+    mouse(2, false)
+    walk(n.pos.x, n.pos.z, dt, { run: d > 40, near: 6 })
+    return true
+  }
+  mouse(2, true)
+  if (g.time > foe.at) {
+    foe.at = g.time + 0.35
+    foe.jitter = (Math.random() - 0.5) * 2 * skill.shake
+  }
+  EYE.copy(g.camera.camera.position)
+  const flat = Math.hypot(n.pos.x - EYE.x, n.pos.z - EYE.z)
+  const yaw = Math.atan2(n.pos.x - EYE.x, n.pos.z - EYE.z) + foe.jitter
+  const pitch = Math.atan2(n.pos.y + (n.person.crouch ? 0.8 : 1.15) - EYE.y, flat) + foe.jitter / 2
+  look(yaw, pitch, dt)
+  // Strafe, so that they have something to miss.
+  const side = Math.floor(g.time / 1.3) % 2
+  key('KeyA', !!side && d > 5)
+  key('KeyD', !side && d > 5)
+  key('KeyW', false)
+  key('KeyS', d < 5)
+  key('ShiftLeft', false)
+  key('ControlLeft', false)
+  const w = c.ammo[c.current]
+  const on = Math.abs(wrap(yaw - g.camera.yaw)) < 0.05 && Math.abs(pitch - g.camera.pitch) < 0.08
+  if (w.clip === 0) {
+    tap('KeyR')
+    mouse(0, false)
+  } else if (on && g.camera.aim > 0.6 && g.time - foe.seen > skill.react) click(0.17)
+  else mouse(0, false)
+  return true
+}
+
+// ---- Playing a mission ----
+
+type M = { def: { id: string }; script: ScriptView } | null
+interface ScriptView {
+  clock: number
+  people: Npc[]
+  vehicles: Vehicle[]
+  drivers: { d: Driver }[]
+  mark: { parts: number }
+}
+export const active = () => g.missions.active as unknown as M
+
+/** Answers given to story questions. */
+export const plan = { answer: 0 as 0 | 1, approach: '' as string }
+/** Moves for the moments that need more than driving, walking, or fighting. Return true to take over. */
+export const special: Record<string, (s: ScriptView, dt: number) => boolean> = {}
+
+let outAt = 0
+/** Gets on or in a vehicle. */
+export function board(v: Vehicle, dt: number) {
+  const p = g.player
+  if (p.inVehicle) {
+    if (p.vehicle !== v) hopOut()
+    return
+  }
+  if (p.state !== 'foot') return
+  const d = v.gap(p.pos)
+  if (d > 2) walk(v.position.x, v.position.z, dt, { run: d > 8, near: 0.3 })
+  else {
+    letGo()
+    tap('KeyF', 1.6)
+  }
+}
+export function hopOut() {
+  const v = g.player.vehicle
+  if (!v) return
+  key('KeyW', false)
+  key('KeyA', false)
+  key('KeyD', false)
+  if (Math.abs(v.speed) > 1.2) key(v.speed > 0 ? 'KeyS' : 'KeyW', true)
+  else if (g.time > outAt) {
+    outAt = g.time + 2
+    letGo()
+    tap('KeyF')
+  }
+}
+
+/** Awake enemies within reach. */
+export const foes = (range = 40) =>
+  (active()?.script.people ?? []).filter(
+    n =>
+      n.alive &&
+      !n.gone &&
+      n.team === 'gang' &&
+      !g.seats.has(n) &&
+      g.gang.isAwake(n) &&
+      !g.gang.surrendered(n) &&
+      n.pos.distanceTo(g.player.pos) < range
+  )
+
+const tracked = (kind: string) => store.state.blips.filter(b => b.kind === kind)
+
+/** Drives away from the police along the roads until the stars clear. */
+let flee: { x: number; z: number; at: number } | null = null
+function escape(dt: number) {
+  const p = g.player.pos
+  if (!flee || Math.hypot(flee.x - p.x, flee.z - p.z) < 60 || g.time > flee.at) {
+    // Head for the junction, out of eight round the compass, that is furthest from every police vehicle.
+    let best = -1
+    const cops = [...g.police.blips()]
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      const n = g.nav.nodeNear(p.x + Math.sin(a) * 700, p.z + Math.cos(a) * 700, 300)
+      if (n < 0) continue
+      const [x, z] = [g.world.nodes[n * 2], g.world.nodes[n * 2 + 1]]
+      const near = Math.min(900, ...cops.map(c => Math.hypot(c.x - x, c.z - z)))
+      const turn = Math.cos(a - (g.player.vehicle?.heading ?? 0)) * 260
+      if (near + turn > best) {
+        best = near + turn
+        flee = { x, z, at: g.time + 40 }
+      }
+    }
+  }
+  if (flee) drive(flee.x, flee.z, dt)
+}
+
+let lineAt = 0
+function mission(s: ScriptView, dt: number) {
+  const p = g.player
+  const st = store.state
+  if (st.choice) {
+    letGo()
+    // Read the question first.
+    if (g.time > lineAt) {
+      lineAt = g.time + 1.2
+      tap(plan.answer ? 'KeyF' : 'KeyE')
+    }
+    return
+  }
+  if (p.frozen || p.state === 'boarding' || p.state === 'down') {
+    letGo()
+    return
+  }
+  const id = active()?.def.id ?? ''
+  if (special[id]?.(s, dt)) return
+  // Stop to fight only when on foot, or when there is nowhere to drive to.
+  const near = foes(p.inVehicle ? 0 : 42)
+  if (near.length) {
+    fight(near, dt)
+    return
+  }
+  mouse(2, false)
+  mouse(0, false)
+  const goal = (g as unknown as { goal: { x: number; z: number; label: string } | null }).goal
+  const want = tracked('objective').find(b =>
+    s.vehicles.some(v => Math.hypot(v.position.x - b.x, v.position.z - b.z) < 1.5)
+  )
+  if (
+    want &&
+    (!p.vehicle ||
+      !p.inVehicle ||
+      Math.hypot(p.vehicle.position.x - want.x, p.vehicle.position.z - want.z) > 3)
+  ) {
+    const v = s.vehicles.find(q => Math.hypot(q.position.x - want.x, q.position.z - want.z) < 1.5)
+    if (v) board(v, dt)
+    return
+  }
+  if (g.police.stars && p.inVehicle && !goal) return escape(dt)
+  if (/^Get out/.test(st.objective)) return hopOut()
+  if (goal) {
+    const r = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z)
+    if (p.inVehicle) {
+      // The last metres on foot, when the place is off the road.
+      const road = g.world.nearestRoad(goal.x, goal.z, 200, () => true)
+      const off = road ? road.d > 14 : false
+      if (
+        p.vehicle?.spec.class !== 'boat' &&
+        off &&
+        r < (road?.d ?? 0) + 25 &&
+        !/Drive|drive|Park/.test(st.objective)
+      )
+        return hopOut()
+      drive(goal.x, goal.z, dt, { stop: 3 })
+    } else walk(goal.x, goal.z, dt, { run: r > 12, near: 0.6 })
+    return
+  }
+  for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft', 'Space'])
+    key(c, false)
+}
+
+export const report = {
+  log: [] as string[],
+  falls: 0,
+  arrests: 0,
+  still: 0,
+  /** Set when the driver is stuck, so that the runner takes a picture. */
+  snap: false
+}
+/** What holds the driver up. */
+function around() {
+  const p = g.player.pos
+  const near = [
+    ...[...g.fleet.all]
+      .filter(v => v !== g.player.vehicle && v.position.distanceTo(p) < 9)
+      .map(v => `${v.kind} ${v.position.distanceTo(p).toFixed(0)} m`),
+    ...g.crowd.all
+      .filter(n => n.pos.distanceTo(p) < 4 && !g.seats.has(n))
+      .map(n => `person ${n.pos.distanceTo(p).toFixed(0)} m`),
+    ...[...g.animals.all]
+      .filter(a => a.position.distanceTo(p) < 6)
+      .map(a => `${a.kind} ${a.position.distanceTo(p).toFixed(0)} m`)
+  ]
+  const d = ai?.d as unknown as
+    | { side: number; room: number; s: number; reverse: number; route: { length: number } }
+    | undefined
+  const v = g.player.vehicle
+  const i = v?.input
+  return `near: ${near.join(', ') || 'nothing'}. heading ${(v?.heading ?? g.player.heading).toFixed(2)}${d && i ? `, pedal ${i.throttle} wheel ${i.steer} side ${d.side.toFixed(1)} room ${d.room.toFixed(1)} at ${d.s.toFixed(0)} of ${d.route.length.toFixed(0)}` : ''}`
+}
+let t0 = 0
+export const say = (text: string) => {
+  const p = g.player
+  report.log.push(
+    `${(g.time - t0).toFixed(0).padStart(4)}s ${text} [${p.pos.x.toFixed(0)},${p.pos.z.toFixed(0)} ${p.inVehicle ? `${((p.vehicle?.speed ?? 0) * 3.6).toFixed(0)} km/h car ${((p.vehicle?.health ?? 0) * 100).toFixed(0)}%` : p.state} you ${p.health.toFixed(0)}%]`
+  )
+}
+/** Logs where the driver is, every so many seconds. */
+export const trace = { every: 0, at: 0 }
+const was = {
+  state: '',
+  health: 100,
+  objective: '',
+  sub: null as object | null,
+  stars: 0,
+  count: ''
+}
+let rest = { x: 0, z: 0, at: 0, told: 0 }
+let lastTime = 0
+export const hooks: ((dt: number) => void)[] = []
+/** Set to false to only watch. */
+export const auto = { on: true }
+
+function before() {
+  const dt = g.time - lastTime
+  lastTime = g.time
+  for (let i = ups.length - 1; i >= 0; i--)
+    if (g.time >= ups[i].at) key(ups.splice(i, 1)[0].code, false)
+  const st = store.state
+  const a = active()
+  if (st.screen !== 'play' || dt <= 0) return
+  const p = g.player
+  if (p.state !== was.state) {
+    if (p.state === 'down') {
+      report.falls++
+      say('knocked down')
+    }
+    was.state = p.state
+  }
+  if (p.health < was.health - 12) say(`lost ${(was.health - p.health).toFixed(0)}% health at once`)
+  was.health = p.health
+  if (st.objective !== was.objective) {
+    was.objective = st.objective
+    if (st.objective) say(`OBJECTIVE ${st.objective}`)
+  }
+  if (st.subtitle !== was.sub) {
+    was.sub = st.subtitle
+    if (st.subtitle) say(`  ${st.subtitle.who}: ${st.subtitle.text}`)
+  }
+  if (g.police.stars !== was.stars) {
+    was.stars = g.police.stars
+    say(`stars ${was.stars}`)
+  }
+  const count = st.counter ? `${st.counter.label} ${st.counter.value}/${st.counter.of}` : ''
+  if (count !== was.count) {
+    was.count = count
+    if (count && !/Suspicion|Safe|Damage/.test(count)) say(count)
+  }
+  if (Math.hypot(p.pos.x - rest.x, p.pos.z - rest.z) > 3 || p.frozen)
+    rest = { x: p.pos.x, z: p.pos.z, at: g.time, told: g.time + 12 }
+  else if (g.time > rest.told) {
+    rest.told = g.time + 20
+    report.still++
+    say(`STILL for ${(g.time - rest.at).toFixed(0)} s, ${st.prompt || st.objective} ${around()}`)
+    report.snap = true
+  }
+  if (trace.every && g.time > trace.at) {
+    trace.at = g.time + trace.every
+    say(`TRACE ${around()}`)
+  }
+  for (const h of hooks) h(dt)
+  if (auto.on && a) mission(a.script, dt)
+}
+
+/** Makes the game run fast, and hands the controls to the driver. */
+export function start(budget: number) {
+  const view = g.view as unknown as { render: (dt: number) => void }
+  const draw = view.render.bind(g.view)
+  let owed = 0
+  view.render = dt => {
+    owed += dt
+    if (!T.draw) {
+      g.view.camera.updateMatrixWorld()
+      return
+    }
+    draw(Math.min(0.1, owed))
+    owed = 0
+  }
+  T.live = () => {
+    const { x, z } = g.player.pos
+    const [tx, tz] = g.world.tileOf(x, z)
+    return (
+      ['play', 'wasted', 'busted'].includes(store.state.screen) &&
+      g.physics.hasStatic(`${tx}:${tz}`)
+    )
+  }
+  T.before = before
+  T.budget = budget
+  t0 = lastTime = g.time
+}
+/** The strip of game time since the start, and what happened in it. */
+export const state = () => ({
+  time: g.time - t0,
+  screen: store.state.screen,
+  mission: store.state.mission,
+  log: report.log.splice(0),
+  snap: report.snap,
+  mark: active()?.script.mark ?? null,
+  active: active()?.def.id ?? null
+})
+export { g as game, store }

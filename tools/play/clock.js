@@ -1,0 +1,58 @@
+/**
+ * Runs before the game loads. Lets the game take several steps for each drawn frame, and gives the test driver a
+ * mouse lock, which headless browsers refuse. window.T.budget is milliseconds of work for each drawn frame, 0 for real time.
+ */
+;(() => {
+  const real = performance.now.bind(performance)
+  const raf = window.requestAnimationFrame.bind(window)
+  const T = { budget: 0, step: 1000 / 30, before: null, draw: true, steps: 0, skew: 0 }
+  window.T = T
+  let queue = []
+  let id = 0
+  let last = real()
+  performance.now = () => real() + T.skew
+  window.requestAnimationFrame = f => {
+    queue.push([++id, f])
+    return id
+  }
+  window.cancelAnimationFrame = k => {
+    queue = queue.filter(q => q[0] !== k)
+  }
+  const once = now => {
+    last = now
+    T.before?.()
+    const q = queue
+    queue = []
+    for (const [, f] of q) f(now)
+    T.steps++
+  }
+  const tick = () => {
+    raf(tick)
+    const from = real()
+    if (!T.budget || !T.live?.()) {
+      T.draw = true
+      once(performance.now())
+      return
+    }
+    do {
+      // The clock jumps so that each step is exactly one step long.
+      T.skew += last + T.step - performance.now()
+      T.draw = real() - from > T.budget
+      once(last + T.step)
+    } while (!T.draw && T.budget && T.live())
+  }
+  raf(tick)
+
+  let locked = null
+  Object.defineProperty(document, 'pointerLockElement', { get: () => locked })
+  const lock = e => {
+    if (locked === e) return
+    locked = e
+    document.dispatchEvent(new Event('pointerlockchange'))
+  }
+  Element.prototype.requestPointerLock = function () {
+    lock(this)
+    return Promise.resolve()
+  }
+  document.exitPointerLock = () => lock(null)
+})()
