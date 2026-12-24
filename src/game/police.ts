@@ -307,9 +307,8 @@ export class Police {
     if (this.grip) return 'An officer has your door. Hold {W} to drive off'
     if (!this.arresting)
       return this.g.time < this.grabAt - 4.8 ? 'An officer has hold of you. Keep running' : ''
-    return this.g.player.inVehicle
-      ? 'Keep still to give up, or drive off'
-      : 'Keep still to give up, or run to escape'
+    if (this.g.player.inVehicle) return 'Keep still to give up, or drive off'
+    return this.g.economy.street.offer() || 'Keep still to give up, or run to escape'
   }
 
   get arresting() {

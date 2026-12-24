@@ -194,7 +194,11 @@ export class Street {
     this.ring(h.shop.x, h.shop.z, 40)
     g.police.crime('theft', h.keeper.pos)
     if (g.police.stars < 2) g.police.set(2)
-    g.notify('Alarm', 'He pressed the bell under the counter. The police are coming.', 'bad')
+    g.notify(
+      'Alarm',
+      `${h.shop.keeperName} pressed the bell under the counter. The police are coming.`,
+      'bad'
+    )
   }
 
   private rob(dt: number) {
@@ -314,10 +318,15 @@ export class Street {
     return this.g.crowd.nearest(player.pos, 5, n => n.team === 'police' && n.alive)
   }
 
+  /** What it costs to walk free, while an officer waits for you to give up. */
+  offer() {
+    const { police, money } = this.g
+    const n = this.officer() ? bribePrice(police.stars, money) : 0
+    return n && n <= money + this.e.bank ? `Press {E} to offer the officer ₹${n}, or run` : ''
+  }
+
   prompt() {
     if (this.heist) return 'Keep your weapon on the shopkeeper'
-    if (this.officer())
-      return `Press {E} to offer the officer ₹${bribePrice(this.g.police.stars, this.g.money)}`
     if (this.held) return 'Press {E} to take their wallet'
     const a = this.here()
     if (!a) return ''

@@ -100,7 +100,7 @@ describe('garage', () => {
     const stock = tuned('hatch', plain)
     expect(stock.tuning).toEqual(TUNING.hatch)
     expect(full.top).toBeGreaterThan(stock.top)
-    for (const k of ['pull', 'power', 'brake', 'grip', 'spring'] as const)
+    for (const k of ['pull', 'power', 'brake', 'grip', 'bend', 'spring'] as const)
       expect(full.tuning[k]).toBeGreaterThan(stock.tuning[k])
     expect(JSON.stringify(TUNING.hatch)).toBe(before)
   })

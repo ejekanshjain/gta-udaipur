@@ -167,10 +167,11 @@ export function tuned(kind: VehicleKind, b: Build): { tuning: Tuning; top: numbe
   return {
     tuning: {
       ...t,
-      pull: t.pull * (1 + b.engine * 0.12),
+      pull: t.pull * (1 + b.engine * 0.15),
       power: t.power * (1 + b.engine * 0.2),
       brake: t.brake * (1 + b.brakes * 0.16),
-      grip: t.grip * (1 + b.tyres * 0.06),
+      grip: t.grip * (1 + b.tyres * 0.09),
+      bend: t.bend * (1 + b.tyres * 0.07),
       loose: t.loose * (1 - b.tyres * 0.14),
       spring: t.spring * (1 + b.suspension * 0.09),
       damp: Math.min(0.75, t.damp + b.suspension * 0.06),
