@@ -297,6 +297,11 @@ function back(g: Game, v: Vehicle, course: Route, s: number) {
   const wet = v.spec.class === 'boat'
   v.place(A.x, wet ? v.position.y : g.surface(A.x, A.z) + 0.3, A.z, Math.atan2(A.dx, A.dz))
   v.input.throttle = 0
+  // One pulled out of a lake has to start again.
+  if (v.drowned && !wet) {
+    v.drowned = false
+    v.flooded = 0
+  }
   if (g.player.vehicle !== v) g.player.place(A.x, A.z, v.heading)
   mount(g, v)
   g.camera.snap(g.player.focus)
