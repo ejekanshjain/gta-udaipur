@@ -1484,13 +1484,14 @@ export const STORY: MissionDef[] = [
         )
       }
       m.counter('', 0, 0)
-      m.objective('Land on any flat ground, or press {E} to end the flight')
+      m.objective('Land on any flat ground, or press {Space} to end the flight')
       const down = () =>
         g.player.vehicle === plane &&
         Math.abs(plane.speed) < 3 &&
         plane.position.y - g.surface(plane.position.x, plane.position.z) < 4
       await m.wait(1)
-      await m.until(() => down() || g.input.hit('use'))
+      // Not E, which also turns the nose.
+      await m.until(() => down() || g.input.hit('jump'))
       if (!down()) m.slips++
       m.objective('')
       await m.say('Meera', 'Where to now?')
