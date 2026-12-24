@@ -133,7 +133,23 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
 | Trouble at Lal Ghat, start to end | A fight that takes some care | All seven men fell in 13 s, with 3% health lost. They are tougher now | fast | fixed |
-| Khamma Ghani, first drive to Jagdish Chowk | Meera gets in | Works in 75 to 200 s, depending on traffic | fast | fine |
+| Khamma Ghani, first drive to Jagdish Chowk | Meera gets in | Works in 75 to 200 s, depending on traffic. The bot never finished the second drive | fast | open, play it to the end |
+| The White Fortuner | You can keep up in traffic | Rocky got away in 50 to 200 s. He now waits longer and forgives more | fast | fixed in code, replay it |
+| Midnight on Pichola, boarding | The boat is within reach | Took five minutes to get in. It now uses a tested berth | fast | fixed in code, replay it |
+| Midnight on Pichola, the island | You step ashore and reach the ledger | The bot stayed in its boat, so nobody has seen this part since the island changed | fast | open |
+| Monsoon Climb | Closed road, checkpoints on the way | Traffic stayed, and a death late in the race sent you to the start | fast | fixed in code, replay it |
+| Monsoon Climb, hairpins | A careful rider stays on | The bot fell about every 5 s near checkpoint 3 and died twice | fast | open |
+| The Sun of Mewar, curator to the golden sun | A walk through the arches | The bot stood still by the gate. It may be the bot or the rebuilt palace | fast | open |
+| Madri Fire and Dabok Dash, first drives | You arrive | The bot drove off the road. Dabok killed it after 96 s | fast | open |
+| Eyes on the Hotel, over the Rani Road causeway | The scooter crosses | It stood still in P on an empty road, over and over | fast | open |
+| Borrowed Wheels, The Safe Job, Udaan, and time with friends | They can be finished | Never played yet | none | open |
+| Radio hosts, news, and adverts | A voice every one to two minutes | Timing passes its tests. Nobody has heard it in the game yet | code | open |
+| Night light on faces in film scenes | Faces are easy to read | Not looked at yet | code | open |
+
+## Vehicles, Second Round
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
 | Get in a parked plane at the airport | Walks to the cockpit and sits down | As expected | game | fine |
 | Wheelie and stoppie on the Thump | Front or rear wheel lifts, rider stays on | 18 degrees up and 26 degrees down | game | fine |
 | Walk to a moored speedboat at the City Palace and drive off | Boards from the bank and reaches speed | Aboard after 5.5 s, 71 km/h | game | fine |
