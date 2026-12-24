@@ -1,6 +1,7 @@
 /** The pause menu: one painted sheet with a tab for each page. */
 import { useState } from 'react'
 import { type MissionInfo, store, useGame } from '../game/store'
+import { Activities } from './Activities'
 import { Cheats } from './Cheats'
 import { Icon } from './icons'
 import { Cap, PadCap } from './Keys'
@@ -14,6 +15,7 @@ import { CONTROLS, clockText, HEROES, hindi, money } from './text'
 const TABS = [
   'Map',
   'Missions',
+  'Activities',
   'Contacts',
   'Stats',
   'Cheats',
@@ -362,6 +364,7 @@ export function Pause() {
       >
         {map && <MapView start />}
         {tab === 'Missions' && <Missions />}
+        {tab === 'Activities' && <Activities />}
         {tab === 'Contacts' && <Contacts />}
         {tab === 'Stats' && <Stats />}
         {tab === 'Cheats' && <Cheats />}

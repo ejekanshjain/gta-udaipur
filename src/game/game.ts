@@ -12,6 +12,7 @@ import type { Ground } from '../world/ground'
 import { onLandmark } from '../world/landmarks/clear'
 import { Occupancy } from '../world/occupancy'
 import type { Streamer } from '../world/streamer'
+import { Activities } from './activities'
 import { Ambience } from './ambience'
 import { GameCamera } from './camera'
 import { Cheats } from './cheats'
@@ -89,6 +90,7 @@ export class Game {
   readonly foes: Foes
   readonly markers: Markers
   readonly missions: Missions
+  readonly activities: Activities
   readonly fauna: Fauna
   readonly riding: Riding
   readonly ambience: Ambience
@@ -162,6 +164,7 @@ export class Game {
     this.foes = new Foes(this)
     this.markers = new Markers(this)
     this.missions = new Missions(this)
+    this.activities = new Activities(this)
     this.fauna = new Fauna(this)
     this.riding = new Riding(this)
     this.ambience = new Ambience(this)
@@ -722,6 +725,9 @@ export class Game {
           messages: store.state.messages.map(m => (m.from === c.from ? { ...m, read: true } : m))
         })
         break
+      case 'activity':
+        this.activities.command(c)
+        break
       case 'photo':
         this.sound.play('cameraClick')
         this.missions.photo()
@@ -768,6 +774,7 @@ export class Game {
     this.missions.refresh()
   }
 
+  /** Goes back to play from any card or menu. */
   resume() {
     this.sound.pause(false)
     this.input.clear()
@@ -783,6 +790,7 @@ export class Game {
     this.input.active = false
     if (screen !== 'phone') this.sound.pause(true)
     this.missions.publish()
+    this.activities.publish()
     store.set({
       screen,
       stats: [
@@ -910,6 +918,7 @@ export class Game {
         if (this.time >= this.timers[i].at) this.timers.splice(i, 1)[0].run()
       player.control(dt)
       this.missions.update(dt)
+      this.activities.update(dt)
       this.police.update(dt)
       this.gang.update(dt)
       this.cheats.update(dt)
@@ -1133,7 +1142,8 @@ export class Game {
       const blips: Blip[] = [
         ...this.missions.blips(),
         ...this.markers.blips(),
-        ...this.economy.blips()
+        ...this.economy.blips(),
+        ...this.activities.blips()
       ]
       let i = 0
       for (const p of this.police.blips())
@@ -1182,13 +1192,13 @@ export class Game {
     const { player } = this
     let text = ''
     if (player.state === 'foot' && !player.frozen) {
-      text = this.missions.prompt()
+      text = this.activities.prompt() || this.missions.prompt()
       const near = this.vehicleNear(player.pos, 4.2)
       const beast = this.riding.near(player.pos, near ? Math.min(2.4, near.d) : 2.4)
       if (!text && beast) text = `Press {F} to ride the ${beast.kind}`
       else if (!text && near)
         text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
-    } else if (player.inVehicle) text = this.missions.prompt()
+    } else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()
     else if (player.state === 'riding') text = this.riding.prompt()
     if (!text && player.state === 'foot' && !player.frozen) text = this.fauna.dogs.prompt()
     if (this.police.arresting) text = 'Keep still to give up, or run to escape'

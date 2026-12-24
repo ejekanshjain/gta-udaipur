@@ -42,8 +42,8 @@ export class Markers {
 
   constructor(private readonly g: Game) {}
 
-  /** Lights a column at a place. Returns a function that puts it out. */
-  beacon(x: number, z: number, radius: number, color = '#ffb02e') {
+  /** Lights a column at a place. from is a height just above the floor, for places with several. Returns a function that puts it out. */
+  beacon(x: number, z: number, radius: number, color = '#ffb02e', from?: number) {
     const m = new THREE.Mesh(
       this.column,
       new THREE.ShaderMaterial({
@@ -57,7 +57,7 @@ export class Markers {
       })
     )
     const wet = this.g.world.shoreAt(x, z) < 0
-    const y = wet ? this.g.world.waterLevel(x, z) : this.g.surface(x, z)
+    const y = wet ? this.g.world.waterLevel(x, z) : this.g.surface(x, z, from)
     m.position.set(x, y - 0.1, z)
     m.scale.set(radius * 0.85, 1.7 + radius * 0.2, radius * 0.85)
     m.renderOrder = 5

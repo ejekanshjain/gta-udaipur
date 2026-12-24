@@ -506,9 +506,10 @@ function TopLeft() {
 
 function Radio() {
   const station = useGame(s => s.vehicle?.station ?? '')
+  const busy = useGame(s => !!s.play)
   return (
     <div
-      className="absolute inset-x-0 top-[1.60rem] flex justify-center"
+      className={`absolute inset-x-0 flex justify-center ${busy ? 'top-[6.2rem]' : 'top-[1.60rem]'}`}
       style={{ '--from': '0' } as React.CSSProperties}
     >
       <Brief on={station} seconds={3.5}>

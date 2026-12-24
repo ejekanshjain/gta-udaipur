@@ -50,6 +50,25 @@ export const GLYPHS = {
   },
   business: { f: 'M3 9l2-5h14l2 5v1.500h-1.500V20h-15v-9.500H3zM7 12v5h4v-5zm6 0v8h4v-8z' },
   cash: { f: 'M2.500 6h19v12h-19zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z' },
+  stunt: {
+    f: 'M2.500 20.500h19V9zM5 3l7 .6-2.200 2.200 3.400 3.400-1.900 1.900-3.400-3.400L5.700 9.900z'
+  },
+  job: {
+    f: 'M8.500 3.500h7V7H20v5.500H4V7h4.500zM10.800 5.700V7h2.400V5.700zM4 14.200h6.500v1.600h3v-1.600H20V20.500H4z'
+  },
+  game: { f: 'M12 1.800l7 8-7 9.200-7-9.200z', s: 'M12 18.500c3.500.8 1.500 3 5 3.700' },
+  ride: {
+    f: 'M3 2.500h18v2.400h-7.800V8H17a2.200 2.200 0 0 1 2.200 2.200V21H4.800V10.200A2.200 2.200 0 0 1 7 8h3.800V4.900H3zM7.500 11v4.500h3.600V11zm5.400 0v4.500h3.600V11z'
+  },
+  fight: {
+    s: 'M4.500 4.500l15 15M19.500 4.500l-15 15',
+    f: 'M12 8.500l3.500 3.500-3.500 3.500L8.500 12z'
+  },
+  event: {
+    f: 'M10.500 17.700h3v3h-3z',
+    s: 'M7.800 8.200a4.300 4.300 0 1 1 6.500 3.700c-1.700 1-2.300 1.700-2.300 3.600'
+  },
+  secret: { f: 'M3 3.500h18v17H3zM6 6.500v11h12v-11zM12 8l2.300 4-2.300 4-2.300-4z' },
   waypoint: {
     f: 'M12 2a7.500 7.500 0 0 1 7.500 7.500c0 5-5 8.500-7.500 12.500-2.500-4-7.500-7.500-7.500-12.500A7.500 7.500 0 0 1 12 2zm0 4.700a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z'
   },
@@ -126,7 +145,14 @@ export const BLIPS: Record<Blip['kind'], { name: string; color: string; bare?: b
   barber: { name: 'Barber and jeweller', color: '#d9b3ff' },
   food: { name: 'Food', color: '#ffc06a' },
   business: { name: 'Business', color: '#9be08a' },
-  cash: { name: 'ATM', color: '#8ee6d0' }
+  cash: { name: 'ATM', color: '#8ee6d0' },
+  stunt: { name: 'Stunt', color: '#ff9d5c' },
+  job: { name: 'Side job', color: '#ffe14d' },
+  game: { name: 'Game', color: '#d0a8ff' },
+  ride: { name: 'Ride', color: '#9fdcff' },
+  fight: { name: 'Survival', color: '#ff6a55' },
+  event: { name: 'Stranger', color: '#5fe0d2' },
+  secret: { name: 'Painting', color: '#ff8fc0' }
 }
 
 const INK = '#0b1034'
@@ -166,7 +192,7 @@ export function blipSprite(kind: Blip['kind'], size: number) {
   if (bare) {
     x.strokeStyle = INK
     x.lineWidth = 5
-    x.stroke(new Path2D(g.f))
+    if (g.f) x.stroke(new Path2D(g.f))
   }
   x.fillStyle = x.strokeStyle = ink
   x.lineWidth = 2.4

@@ -9,7 +9,7 @@ const clamp = THREE.MathUtils.clamp
 const V = new THREE.Vector3()
 
 /** A place on a route: the middle of the road, its direction, half its width, and its everyday speed. */
-interface Spot {
+export interface Spot {
   x: number
   z: number
   dx: number
@@ -17,7 +17,7 @@ interface Spot {
   half: number
   pace: number
 }
-const spot = (): Spot => ({ x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 10 })
+export const spot = (): Spot => ({ x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 10 })
 const A = spot()
 const B = spot()
 const C = spot()
@@ -104,6 +104,36 @@ export class Route {
     return true
   }
 
+  /** Lays a fixed course by road through a list of places, such as a race track. */
+  course(w: World, nav: Navigator, stops: readonly (readonly [x: number, z: number])[]) {
+    this.clear()
+    const start = nav.nodeNear(stops[0][0], stops[0][1])
+    const edges: number[] = []
+    let n = start
+    for (const [x, z] of stops.slice(1)) {
+      const end = nav.nodeNear(x, z)
+      // A place on a side street would send the course there and straight back, so leave it out.
+      for (const e of nav.path(n, end) ?? nav.path(n, end, false) ?? [])
+        if (edges.at(-1) === e) edges.pop()
+        else edges.push(e)
+      n = end
+    }
+    n = start
+    for (const e of edges) {
+      const fwd = w.edgeA[e] === n
+      this.stretch(w, e, fwd ? 0 : w.edgeLen[e], fwd ? w.edgeLen[e] : 0)
+      n = other(w, e, n)
+    }
+  }
+
+  /** Lays a smooth course through points on open ground, water, or in the air. */
+  open(points: readonly (readonly [x: number, z: number])[], half: number, pace: number) {
+    this.clear()
+    const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)))
+    const n = Math.ceil(curve.getLength() / 8)
+    for (const q of curve.getSpacedPoints(n)) this.add(q.x, q.z, half, pace)
+  }
+
   /** Reads the place s metres along. */
   at(s: number, out: Spot) {
     const { p } = this
@@ -124,6 +154,14 @@ export class Route {
     out.half = p[i + 8]
     out.pace = p[i + 9]
     return out
+  }
+
+  /** The first metres as flat x, z pairs, for the map. */
+  line(to = this.length) {
+    const out: number[] = []
+    for (let i = 0; i < this.p.length && this.p[i + 2] <= to; i += 5)
+      out.push(this.p[i], this.p[i + 1])
+    return new Float32Array(out)
   }
 
   /** The closest place between two distances. side is metres to the left of the middle. */
@@ -176,7 +214,9 @@ const LINES = [1, 0, -1, 2, -2]
  * Near the player it steers the real physics. Out of sight, or on rails, it follows the road exactly and can't get stuck.
  */
 export class Driver {
-  private readonly route = new Route()
+  private route = new Route()
+  /** True while the driver keeps to a course laid for it instead of finding its own way. */
+  private fixed = false
   private planAt = 0
   private readonly goal = new THREE.Vector2(1e9, 0)
   private s = 0
@@ -210,6 +250,8 @@ export class Driver {
   /** Follows the road exactly unless something knocks it off. For races and people you tail. */
   rails = false
   arrived = false
+  /** Sideways grip the driver trusts in bends, in m/s². Null keeps to what suits everyday driving. */
+  grip: number | null = null
 
   constructor(
     private readonly g: Game,
@@ -217,6 +259,19 @@ export class Driver {
   ) {
     v.mode = 'driven'
     v.engineOn = true
+  }
+
+  /** Keeps to a course from now on. Several drivers may share one. */
+  follow(course: Route) {
+    this.route = course
+    this.fixed = true
+    this.ram = false
+    this.s = course.find(this.v.position.x, this.v.position.z, 0, 80).s
+  }
+
+  /** Metres covered along the route or course. */
+  get done() {
+    return this.s
   }
 
   /** Metres of road left to the target. */
@@ -241,6 +296,7 @@ export class Driver {
 
   private replan(x: number, z: number) {
     const { g, v } = this
+    if (this.fixed) return
     const moved = Math.hypot(x - this.goal.x, z - this.goal.y)
     if (g.time < this.planAt || (moved < 6 && this.route.length > 0)) return
     this.planAt = g.time + 1.6 + Math.random()
@@ -288,7 +344,8 @@ export class Driver {
     const half = v.spec.size.x / 2
     const free = Math.max(0, A.half - half - 0.25)
     const lane = A.half > 2.4 ? clamp(A.half * 0.5, 0.8, 2.4) : 0
-    const bold = this.blocked > 4
+    // Racers squeeze past sooner.
+    const bold = this.blocked > (this.fixed ? 0.6 : 4)
     let best = -1e9
     const old = this.side
     for (const k of LINES) {
@@ -381,7 +438,7 @@ export class Driver {
     let want = v.spec.topSpeed * this.nerve
     let aim: number
     let reach: number
-    if (boat || hunt) {
+    if ((boat && !this.fixed) || hunt) {
       aim = Math.atan2(x - p.x, z - p.z)
       reach = direct
       if (boat) {
@@ -392,7 +449,7 @@ export class Driver {
     } else {
       this.replan(x, z)
       this.s = this.route.find(p.x, p.z, this.s - 4, this.s + 14 + Math.abs(v.speed)).s
-      const grip = v.spec.class === 'heavy' ? 2.6 : 4.6
+      const grip = this.grip ?? (v.spec.class === 'heavy' ? 2.6 : 4.6)
       want = Math.min(
         want,
         this.route.limit(this.s, v.speed, grip, 5, this.pace, speed && speed + 5),

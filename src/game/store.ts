@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { ActivityRow, PlayHud, ResultCard, StartCard, Tally } from './activities/types'
 import type { Attachment, Paint, WeaponId } from './weapons/data'
 import type { Order } from './weapons/shop'
 
@@ -15,6 +16,8 @@ export type Screen =
   | 'busted'
   | 'passed'
   | 'failed'
+  | 'activity'
+  | 'result'
 export type HeroId = 'veer' | 'meera'
 export type { WeaponId }
 
@@ -52,6 +55,13 @@ export interface Blip {
     | 'food'
     | 'business'
     | 'cash'
+    | 'stunt'
+    | 'job'
+    | 'game'
+    | 'ride'
+    | 'fight'
+    | 'event'
+    | 'secret'
   label: string
   /** Shown at the edge of the minimap when out of range. */
   pinned?: boolean
@@ -201,6 +211,18 @@ export interface GameState {
   cinema: boolean
   /** The shop, garage, or front door you stand at. */
   desk: CounterView | null
+  /** The start card of the activity you are looking at. */
+  activity: StartCard | null
+  result: ResultCard | null
+  /** Overlay of the running activity. */
+  play: PlayHud | null
+  /** Large words in the middle of the picture. id changes for each new one. */
+  banner: { id: number; text: string; small: string; tone: 'info' | 'good' | 'bad' } | null
+  /** Rows and totals of the Activities page, sent when the pause menu opens. */
+  activities: ActivityRow[]
+  tallies: Tally[]
+  /** True while an activity runs, so the pause menu can offer to leave it. */
+  playing: boolean
 }
 
 export interface Settings {
@@ -276,7 +298,14 @@ const initial: GameState = {
   hit: null,
   heroOpen: false,
   cinema: false,
-  desk: null
+  desk: null,
+  activity: null,
+  result: null,
+  play: null,
+  banner: null,
+  activities: [],
+  tallies: [],
+  playing: false
 }
 
 /** What the interface can ask the game to do. */
@@ -312,6 +341,9 @@ export type Command =
   | { do: 'counter'; act: 'see' | 'pick'; id: string }
   | { do: 'counter'; act: 'swatch'; id: string; n: number }
   | { do: 'counter'; act: 'close' }
+  /** A button on an activity card or in the pause menu. */
+  | { do: 'activity'; act: 'start'; bet: number }
+  | { do: 'activity'; act: 'close' | 'again' | 'leave' }
   /** A menu sound to play. */
   | { do: 'sound'; id: 'move' | 'ok' | 'back' | 'tab' | 'shutter' }
 

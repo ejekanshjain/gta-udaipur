@@ -30,6 +30,8 @@ export interface MissionDef {
   /** Missions that must be finished first. */
   after: string[]
   run: (m: Script) => Promise<void>
+  /** Takes over the ending, so no story card shows. failed is the reason, or null when it ran to its end. */
+  onEnd?: (failed: string | null) => void
 }
 
 type Test = () => boolean

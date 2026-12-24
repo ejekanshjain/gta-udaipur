@@ -189,7 +189,7 @@ export class Missions {
     if (g.input.hit('use') && !g.player.frozen) {
       const m = this.here()
       if (m) void this.start(m)
-      else if (!this.active) {
+      else if (!this.active && !g.activities.prompt()) {
         if (g.economy.use() || this.buy()) return
         const v = g.player.vehicle
         if (g.player.inVehicle && (v?.kind === 'auto' || v?.kind === 'taxi') && !g.police.stars)
@@ -239,7 +239,8 @@ export class Missions {
       if (!(e instanceof MissionEnd))
         console.error(`Mission ${def.id} stopped because of an error.`, e)
       this.close(script)
-      if (text && !STORY.includes(def)) g.notify(def.title, text, 'bad')
+      if (def.onEnd) def.onEnd(text)
+      else if (text && !STORY.includes(def)) g.notify(def.title, text, 'bad')
       else if (text && store.state.screen === 'play') {
         g.sound.play('missionFail')
         g.input.release()
@@ -268,6 +269,7 @@ export class Missions {
     const side = !STORY.includes(def)
     if (!side) this.done.add(def.id)
     this.refresh()
+    if (def.onEnd) def.onEnd(null)
     if (side) return
     g.pay(def.reward)
     g.sound.play('missionPass')
