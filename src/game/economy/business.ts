@@ -337,6 +337,8 @@ export class Trade {
     const { g, e } = this
     void g.missions.start(
       this.job(b, 'Protect the Shop', async m => {
+        // Nobody calls the police on a shopkeeper who throws thieves out.
+        g.police.enabled = false
         const n = b.price > 30000 ? 5 : b.price > 10000 ? 4 : 3
         const looks: LookId[] = ['enforcer', 'tshirt', 'shirt_3', 'shirt_2']
         const men = Array.from({ length: n }, (_, i) =>
