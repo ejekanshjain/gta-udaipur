@@ -21,5 +21,6 @@
   "uncle": { "id": "r3CPEby3BZ6hrPxHG8h2", "name": "Danish Khan – Expressive, Dramatic Voice" },
   "villageWoman": { "id": "b3FDzVJsu4VjESdDgFZg", "name": "Devi - Young Marwadi Confident Girl" },
   "villageMan": { "id": "6yz4wHBAqMwI7DS1tiJ9", "name": "Ankit Pareek" },
-  "auto2": { "id": "iLpGCYkFnnGoa4bBSlqm", "name": "Nazir Qureshi - Senior Matured Narrator" }
+  "auto2": { "id": "iLpGCYkFnnGoa4bBSlqm", "name": "Nazir Qureshi - Senior Matured Narrator" },
+  "commentator": { "id": "TQ4yGmeeAKKKno7d1w6E", "name": "Bunty - Loud & Expressive Massy Ads" }
 }

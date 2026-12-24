@@ -63,7 +63,8 @@ test('friends get a better price', () => {
 test('every voice has words for the answers it must always give', () => {
   const has = new Set(data.lines.map(l => `${l.voice}:${l.situation}`))
   const missing: string[] = []
-  for (const v of Object.keys(data.voices))
+  // The commentator is heard but never seen, so nobody can talk to that voice.
+  for (const v of Object.keys(data.voices).filter(v => v !== 'commentator'))
     for (const s of ['greet', 'kind', 'insult', 'bumped', 'nearmiss', 'weapon', 'scared'])
       if (!has.has(`${v}:${s}`)) missing.push(`${v}:${s}`)
   expect(missing).toEqual([])
