@@ -339,7 +339,7 @@ export class Street {
     if (cop) {
       const n = bribePrice(g.police.stars, g.money)
       if (!e.charge(n, 'The officer')) return true
-      if ((cop.person.seed * 11.3) % 1 > 0.78) {
+      if (Math.random() < 0.22) {
         g.police.set(g.police.stars + 1)
         g.notify(
           'Bribing an Officer',

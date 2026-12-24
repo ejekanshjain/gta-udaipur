@@ -8,9 +8,9 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
 - Play the 13 missions by hand at normal speed. The test driver finished them all, but it cannot say how they feel.
 - Play the four new missions in `src/game/missions/encore.ts`. They stay out of the story until then.
-- Play the strangers' stories, street events, a business raid, and a robbery by hand. The test player can't walk well enough in crowded lanes.
+- Play the strangers' stories, and street events by hand. The test player can't walk well enough in crowded lanes.
 - Fly the trials, hit the stunt jumps, speed cameras, and slide zones. None were played after the last changes.
-- Try bribes, bail, respraying to lose stars, the abilities of both heroes, home parking, and the wardrobe.
+- Park at home and find the vehicle there after a reload, and drive a stock run to the end.
 - Drive in rain and at night. Drive for 10 minutes across the whole map and watch for stuck cars, slowdowns, and growing memory.
 - Ride while the police chase you, and stay on an animal that bucks.
 

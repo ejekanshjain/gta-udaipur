@@ -16,7 +16,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Parachute and base jumps from Sajjangarh | basic | activities |
 | First-person view on foot and in vehicles | basic | driving |
 | Two heroes with a sky-high switch and lives of their own | done | economy |
-| One special ability for each hero, with a meter | basic | economy |
+| One special ability for each hero, with a meter | played | economy |
 | Skills that grow: stamina, driving, shooting, strength, stealth, riding, flying | basic | economy |
 
 ## Weapons and Fights
@@ -75,15 +75,15 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Police boats on the lakes | basic | driving |
 | Witnesses who phone the police, and stopping them | basic | driving |
 | Police know your clothes and vehicle: change them to escape | basic | driving |
-| Respray to lose stars | basic | economy |
-| Bribes, fines, bail, lost weapons | basic | economy |
+| Respray to lose stars | played | economy |
+| Bribes, fines, bail, lost weapons | played | economy |
 
 ## Money and Homes
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Safe houses: sleep, save, wardrobe, television, parking | basic | economy |
-| Buy businesses that pay each day and need help at times | basic | economy |
+| Safe houses: sleep, save, wardrobe, television, parking | done | economy |
+| Buy businesses that pay each day and need help at times | done | economy |
 | Clothes, barber, turban tying, mehndi, jewellery | done | economy |
 | Food and chai that restore health | done | economy |
 | ATMs, wallets dropped by people, loot | done | economy |
@@ -100,7 +100,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Strangers with short stories, and random events on the street | basic | activities |
 | Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | played | activities |
 | Collectibles across the city with a reward | basic | activities |
-| Rampage-style survival waves | basic | activities |
+| Rampage-style survival waves | played | activities |
 | Completion tracker and awards | done | activities |
 | Speed cameras, slide zones, near misses, wheelies, and long jumps that pay | basic | activities |
 | Flights under bridges and roof runs over planks | basic | activities |

@@ -247,6 +247,10 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Holi colours | Clouds you can see through | Solid blobs | game | fixed |
 | Ride a motorbike fast through Delhi Gate | A driver you cut up shouts from his vehicle | As it should, with voice and subtitle | game | fine |
 | Frame rate with city life in the chowk and the bazaar, short bench | 60 fps | 60 fps, 322 and 396 draw calls | game | fine |
+| Nine kinds of people, nearly every choice | A fitting answer | As it should. The chai seller's choices were cut short by a street event | fast | fine |
+| Ten new voices in their places | Sparse, from the right spot | Six hawker cries in 90 s, one boatman, one watchman a minute. The bazaar was silent, and a far cart showed text | fast | fixed |
+| Squares with waiting autos and drivers | Lively, off the road, 60 fps | 60 fps with and without them, for 1 ms more | game | fine |
+| Kites on Nirjala Ekadashi | Seen over the roofs | Too small at first | game | fixed |
 
 ## Money, Shops, and Heroes
 
@@ -259,13 +263,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Drive into Pappu's garage, repair, pearl paint, lorry art, engine, horn, papers, insurance | Shows on the vehicle, drives faster, and is saved | All of that. The artwork smeared across the bonnet, and daylight showed under the roof. Both changed since, the artwork not looked at again | game | open |
 | Rob a food stall at gunpoint | He fills a bag, rings the bell, and the police come | ₹290, but no bell, and the bag landed in your pocket. Now two stars and the bag lands behind you | game | fixed |
 | Hold up a tourist and take the wallet | Hands up, then cash | ₹145, and a witness phoned the police | game | fine |
-| Switch from Veer to Meera | The camera rises, crosses the city, and drops to her | Works. The first picture on landing faced the wrong way. Changed since, not played again | game | open |
-| Meera's sharp eye | Slows time and empties its meter | It ran and drained. Nobody was near enough to be marked | game | open |
 | Every new phone app | Opens with your own figures | Works by mouse. Keyboard and controller inside the apps not tried | game | open |
-| Buy the haveli room, go in, sleep, go out | A furnished room, a new morning, full health | All of that, but the room had no ceiling. One is added, not looked at again | game | open |
-| Yard of the haveli room at Lal Ghat | Clear ground | A street transformer stood in the middle of it. Transformers now need open ground 1.1 m clear of every road, and one photo of the yard shows none | game | fixed |
 | Buy the chai stall, then wait for midnight at the puppet shop | It pays its daily income | ₹880 paid, one day of stock used | game | fine |
-| Ignore goondas at a business for 11 hours | They take money and stock | Both gone. The fight itself was not played | game | open |
 | Start a stock run | A wholesaler appears on the map | It does. The drive back was not played | game | open |
 | Deposit ₹2,000 at a cash machine | It moves to the bank | It does | game | fine |
 | Sell a stolen saloon for scrap, and collect a motorcycle from the tow yard | Cash, and the vehicle in front of you | ₹1,480, and the motorcycle | game | fine |
@@ -273,6 +272,16 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Frame rate with stalls, homes, and garages near | 60 fps | Not measured | game | open |
 | Buy the Lal Ghat room at 22:00 and go in | A lit room and a clear yard | The room was almost black, and a street transformer blocked the door | fast | fixed, not looked at again |
 | Garage: repair, pearl paint, art, all parts, horn, lamps, papers, insurance | Paid once and kept | All of it, for ₹13,780 | game | fine |
+| Buy the Lal Ghat room, change clothes, watch television, sleep, leave | All of it works | A bright room, up at 7:00 with full health, and a clear yard | fast | fine |
+| Buy the chai stall and beat the raid with bare fists | The till is saved | Saved with 94 health, but the police gave you three stars for it | fast | fixed |
+| Rob a clothes shop and a jeweller | The till, an alarm, and a shut shop | ₹500 and ₹1,760, two stars, and shut until tomorrow | fast | fine |
+| Point a pistol at five people | Some pay, some run, some fight | Two paid ₹95 and ₹80, two ran, one fought. Nobody pays twice now | fast | fine |
+| Offer an officer money while he waits for you | A clear offer | The arrest message hid it. It now shows the price | fast | fixed |
+| Arrest at three stars with ₹1,000 in the bank | Bail, no weapons, bank untouched | As it should | fast | fine |
+| Respray at two stars, out of sight | Stars go | Gone, for ₹370. The garage refuses while police watch | fast | fine |
+| Burn an insured car, collect it, and sell two cars for scrap | New car at the yard, falling prices | Collected for ₹190. Scrap paid ₹880, then ₹660 | fast | fine |
+| Switch from Veer to Meera, use her eye, and switch back | She lands facing you ahead | Works. The eye marked two people | fast | fine |
+| Fully fitted hatchback against a plain one | You feel it | 60 km/h in 2.95 s instead of 3.38, and it stops 2 m shorter. New tyres did nothing in bends | fast | fixed |
 
 ## Picture, Weather, and Frame Rate
 
