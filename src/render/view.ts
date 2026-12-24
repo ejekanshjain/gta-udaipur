@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { fetchWorld, World } from '../world/data'
+import { COVER, fetchWorld, World } from '../world/data'
 import { Ground } from '../world/ground'
 import { Occupancy } from '../world/occupancy'
 import { Streamer } from '../world/streamer'
@@ -311,10 +311,13 @@ export class View {
     this.clutter.update(cam.position.x, cam.position.z, cam.position.y)
     this.sky.flash = this.flash
     this.sky.mistLevel = this.water.level
+    const built = TOWN[this.world.coverAt(this.focus.x, this.focus.z)] ?? 0
+    this.sky.town += (built - this.sky.town) * Math.min(1, dt * 0.4)
     this.sky.update(this.focus)
     // The breeze drops once the sun sets, so the evening lake mirrors more of the sky and the lamps.
     this.water.air.set(this.sky.wind, this.rain.amount)
-    this.water.calm = (1 - this.rain.amount) * shared.uNight.value * 0.6
+    const low = 1 - THREE.MathUtils.smoothstep(shared.uSunDir.value.y, 0.2, 0.55)
+    this.water.calm = (1 - this.rain.amount) * Math.max(shared.uNight.value * 0.6, low * 0.3)
     if (
       shared.uNight.value > 0.01 &&
       (this.lampsDirty || this.lampAt.distanceTo(V2.set(this.focus.x, this.focus.z)) > 60) &&
@@ -353,3 +356,10 @@ export class View {
 }
 
 const V2 = new THREE.Vector2()
+/** How much lamp light the land around you throws into the night sky, by its cover. */
+const TOWN: Record<number, number> = {
+  [COVER.urban]: 1,
+  [COVER.paved]: 1,
+  [COVER.suburb]: 0.7,
+  [COVER.airfield]: 0.5
+}

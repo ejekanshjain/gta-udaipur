@@ -228,7 +228,9 @@ export function patch(
               float rise = vWorld.y - uLampBase - pool.a / sum;
               float reach = smoothstep(3.5, 0.2, rise) * smoothstep(-16.0, -8.0, rise) * 0.95 + 0.05;
               vec3 lit = min(pool.rgb, vec3(1.25));
-              totalEmissiveRadiance += diffuseColor.rgb * lit * lit * (0.55 * uNight * reach);
+              vec3 glow = diffuseColor.rgb * lit * lit * (0.55 * uNight * reach);
+              // White cloth right under a bulb keeps its folds instead of burning out.
+              totalEmissiveRadiance += glow / (1.0 + 0.7 * max(glow.r, glow.g));
             }
           }
           if (uFilm.w > 0.01) {

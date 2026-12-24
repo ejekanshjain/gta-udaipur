@@ -176,6 +176,8 @@ export class Sky {
   shade = 0
   /** How far the picture leans warm, 0 to 1. It peaks while the sun is low. */
   warmth = 0
+  /** How built-up the ground around the hero is, 0 to 1. A town lights the dust above it after dark. */
+  town = 1
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -298,7 +300,11 @@ export class Sky {
       this.flash * (2 + 14 * shared.uNight.value)
     // No street is black at 9 pm. Cloud holds the city's light down, so a wet night is greyer and no darker.
     this.glow.intensity = shared.uNight.value
-    this.glow.color.setRGB(0.2, 0.26, 0.4).lerp(TMP.setRGB(0.34, 0.31, 0.3), wet)
+    // Over a town the glow is the warm grey of lamps on dust. Over fields it is the thin blue of the night sky.
+    this.glow.color
+      .setRGB(0.17, 0.22, 0.34)
+      .lerp(TMP.setRGB(0.31, 0.3, 0.35), this.town)
+      .lerp(TMP.setRGB(0.34, 0.31, 0.3), wet)
     this.glow.groundColor.setRGB(0.17, 0.13, 0.09)
     const now = shared.uTime.value
     const dt = Math.min(0.1, Math.max(0, now - this.driftAt))
