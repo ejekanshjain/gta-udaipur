@@ -1943,7 +1943,7 @@ SPECS.push({
     const lid = j.head.clone().lerp(j.nose, 0.22)
     const brick = (x: number, y: number, z: number, i: number) => {
       const k = 0.82 + ((i * 37) % 10) * 0.035
-      return block(V(x, y, z), [0.052, 0.036, 0.11], [0.52 * k, 0.17 * k, 0.09 * k], w)
+      return block(V(x, y, z), [0.052, 0.036, 0.11], [0.62 * k, 0.36 * k, 0.27 * k], w)
     }
     const bricks: Extra[] = []
     for (const s of [1, -1])
@@ -2032,6 +2032,7 @@ SPECS.push(
       )
     },
     stand: {
+      chin: [0, 0.245, 0.655],
       t1: [0, 0.59, -0.535],
       t2: [0, 0.54, -0.55],
       t3: [0, 0.49, -0.55],

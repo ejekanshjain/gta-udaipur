@@ -683,7 +683,7 @@ export class Animal {
       this.butting -= dt
       const dx = this.rival.position.x - p.x
       const dz = this.rival.position.z - p.z
-      const gap = Math.hypot(dx, dz) - (this.radius + this.rival.radius) * 0.95
+      const gap = Math.hypot(dx, dz) - (this.radius + this.rival.radius) * 1.3
       this.act = 'stand'
       this.want = 0
       this.position.x += (dx * gap * dt * 2.5) / (gap + 1)
