@@ -750,15 +750,16 @@ export const CITY: MissionDef[] = [
         })
         dark.push(b)
       }
+      // Each starts on open water, a good way off.
       const waves: [number, number, number][][] = [
-        [[0.2, -330, -60]],
+        [[0.2, -280, -40]],
         [
-          [0.45, -330, -190],
-          [0.45, -290, 40]
+          [0.45, -290, -190],
+          [0.45, -270, 40]
         ],
         [
-          [0.7, -330, -300],
-          [0.72, -260, -120]
+          [0.7, -300, -390],
+          [0.72, -270, -130]
         ]
       ]
       const whole = SAIL.length - 1

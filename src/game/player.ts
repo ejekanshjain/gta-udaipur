@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import type { Animal } from '../animals'
 import type { Person } from '../people'
 import type { Vehicle } from '../vehicles'
 import { ROAD } from '../world/data'
@@ -879,14 +880,19 @@ export class Player {
     })
   }
 
+  /** Climbs onto an animal that stands beside the hero. */
+  ride(a: Animal) {
+    this.state = 'riding'
+    this.settle()
+    this.g.riding.board(a)
+  }
+
   /** Walks to the nearest door within reach and gets in. */
   private tryBoard() {
     const near = this.g.vehicleNear(this.pos, 4.2)
     const beast = this.g.riding.near(this.pos, near ? Math.min(2.4, near.d) : 2.4)
     if (beast) {
-      this.state = 'riding'
-      this.settle()
-      this.g.riding.board(beast.a)
+      this.ride(beast.a)
       return
     }
     if (!near) return

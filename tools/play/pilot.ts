@@ -3,7 +3,7 @@
  * It drives along the game's own routes, walks round walls, boards, fights, and shoots. Loaded by tools/play.mjs.
  */
 import * as THREE from 'three'
-import { Driver } from '../../src/game/driver'
+import { Driver, Route } from '../../src/game/driver'
 import type { Game } from '../../src/game/game'
 import { CITY } from '../../src/game/missions/city'
 import { ENCORE } from '../../src/game/missions/encore'
@@ -369,8 +369,8 @@ export function walk(
 
 // ---- Riding ----
 
-let trail: { x: number; z: number; at: number; line: Float32Array | null } | null = null
-/** Rides an animal by road towards a point. gallop from 0 to 1 is how much of its breath to use. */
+const trail = { route: new Route(), x: 1e9, z: 0, s: 0 }
+/** Rides an animal by road towards a point. gallop lets it use its breath. */
 export function ride(
   x: number,
   z: number,
@@ -380,34 +380,18 @@ export function ride(
   const p = g.player.pos
   const d = Math.hypot(x - p.x, z - p.z)
   const go = d > (o.near ?? 3)
-  if (!trail || g.time > trail.at || Math.hypot(trail.x - x, trail.z - z) > 40)
-    trail = { x, z, at: g.time + 2.5, line: d > 30 ? g.nav.line(p.x, p.z, x, z) : null }
   let [tx, tz] = [x, z]
-  const { line } = trail
-  if (line && d > 30) {
-    // The point of the road about 9 m on from the closest one. The line starts at the rider, so skip its first piece.
-    let best = 1e9
-    let from = 4
-    let ahead = 0
-    for (let i = 4; i < line.length; i += 2) {
-      const [ax, az, bx, bz] = [line[i - 2], line[i - 1], line[i], line[i + 1]]
-      const l = Math.hypot(bx - ax, bz - az) || 1
-      const t = clamp(((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / l / l, 0, 1)
-      const off = Math.hypot(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z)
-      if (off >= best) continue
-      best = off
-      from = i
-      ahead = 9 + t * l
+  if (d > 25) {
+    const at = trail.route.length ? trail.route.find(p.x, p.z, trail.s - 6, trail.s + 30) : null
+    if (at) trail.s = at.s
+    if (!at || Math.abs(at.side) > 14 || Math.hypot(trail.x - x, trail.z - z) > 30) {
+      Object.assign(trail, { x, z, s: 0 })
+      trail.route.plan(g.world, g.nav, p, g.camera.yaw, { x, z })
     }
-    for (let i = from; i < line.length; i += 2) {
-      const [ax, az] = [line[i - 2], line[i - 1]]
-      const l = Math.hypot(line[i] - ax, line[i + 1] - az)
-      const t = Math.min(1, ahead / (l || 1))
-      tx = ax + (line[i] - ax) * t
-      tz = az + (line[i + 1] - az) * t
-      if (ahead <= l) break
-      ahead -= l
-    }
+    // Keep left of the middle, a few metres ahead.
+    const spot = trail.route.at(trail.s + 9, { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 })
+    tx = spot.x + spot.dz * 1.2
+    tz = spot.z - spot.dx * 1.2
   }
   const a = Math.atan2(tx - p.x, tz - p.z)
   look(a, -0.15, dt, 4)
