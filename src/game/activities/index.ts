@@ -77,6 +77,11 @@ export class Activities {
     store.set({ banner: { id: ++this.bannerId, text, small, tone } })
   }
 
+  /** True while a street story holds you. */
+  get busy() {
+    return this.strangers.busy
+  }
+
   update(dt: number) {
     const { g } = this
     this.chute.update(dt)

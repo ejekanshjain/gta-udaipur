@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Vehicle } from '../../vehicles'
 import { MissionEnd, type Script } from '../missions/script'
 import type { Npc } from '../npc'
+import { store } from '../store'
 import { corner } from './jobs'
 import { live } from './types'
 
@@ -311,6 +312,9 @@ const rickshaw: Tale = async (m, who) => {
   m.objective('Push the auto from behind')
   let moved = 0
   let puff = 0
+  live.meter = 0
+  store.set({ play: { meter: { label: 'Keep pushing' } } })
+  m.after(() => store.set({ play: null }))
   await pushAlong(m, v, d => {
     moved += d
     puff += d
@@ -322,6 +326,7 @@ const rickshaw: Tale = async (m, who) => {
     return moved > 26
   })
   stop()
+  store.set({ play: null })
   m.objective('')
   v.engineOn = true
   g.sound.play('starter', { at: v.position })

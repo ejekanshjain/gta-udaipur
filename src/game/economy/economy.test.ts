@@ -150,11 +150,11 @@ describe('businesses', () => {
     expect(k.stock).toBe(FULL)
   })
 
-  test('every business earns its price back in 8 to 13 days, and dearer ones pay more a day', () => {
+  test('every business earns its price back in 6 to 10 days, and dearer ones pay more a day', () => {
     let last = 0
     for (const b of BUSINESSES) {
-      expect(b.price / b.income).toBeGreaterThan(8)
-      expect(b.price / b.income).toBeLessThan(13)
+      expect(b.price / b.income).toBeGreaterThan(6)
+      expect(b.price / b.income).toBeLessThan(10)
       expect(b.income).toBeGreaterThan(last)
       last = b.income
     }

@@ -7,6 +7,7 @@ import { at, type Spot } from '../../world/props'
 import { Solid } from '../../world/tile'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
+import { fields, num } from '../save'
 import { store } from '../store'
 import { isGun } from '../weapons/data'
 import { bribePrice, tillCash, walletCash } from './bills'
@@ -62,6 +63,8 @@ export class Street {
   private held: { n: Npc; slack: number } | null = null
   /** Day on which each robbed shop has cash again. */
   private readonly empty = new Map<string, number>()
+  /** People you already robbed. Their pockets stay empty. */
+  private readonly broke = new WeakSet<Npc>()
   private bellAt = 0
   private bellUntil = 0
   private readonly bell = new THREE.Vector3()
@@ -263,6 +266,7 @@ export class Street {
         !q.keep &&
         q.team === 'civilian' &&
         !q.person.isChild &&
+        !this.broke.has(q) &&
         this.aimed(q, 6)
     )
     if (!n) return
@@ -343,6 +347,7 @@ export class Street {
     if (held) {
       const { n } = held
       const cash = walletCash(n.look.startsWith('tourist'), (n.person.seed * 9.1) % 1)
+      this.broke.add(n)
       n.person.play('take', { upper: true })
       g.pay(cash)
       g.sound.play('pickup')
@@ -419,6 +424,16 @@ export class Street {
         shot.look.set(s.x - s.dz * 0.4 - s.dx * 0.9, a.y + 1.35, s.z + s.dx * 0.4 - s.dz * 0.9)
       }
     }
+  }
+
+  /** Days on which robbed tills fill again. */
+  write() {
+    return Object.fromEntries([...this.empty].filter(([, day]) => day > this.e.day))
+  }
+
+  read(data: unknown) {
+    this.empty.clear()
+    for (const [id, day] of Object.entries(fields(data))) this.empty.set(id, num(day, 0))
   }
 
   /** Whether a shop stays shut because it was robbed today. */

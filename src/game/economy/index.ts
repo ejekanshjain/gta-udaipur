@@ -3,6 +3,7 @@ import type { Game } from '../game'
 import { areaAt } from '../roads'
 import { fields, num } from '../save'
 import { type Blip, type Command, store } from '../store'
+import { Advice } from './advice'
 import { bailBill, hospitalBill, keepsWeapons } from './bills'
 import { FULL, incomeOf, refillPrice, Trade } from './business'
 import { Counter } from './counter'
@@ -36,6 +37,7 @@ export class Economy {
   readonly street: Street
   readonly heroes: Heroes
   readonly skills = new Skills()
+  private readonly advice: Advice
   /** Money in the bank. Nothing takes it but you. */
   bank = 0
   /** Stars you had when the police caught you. */
@@ -58,6 +60,7 @@ export class Economy {
     this.feed = new Feed(g)
     this.street = new Street(g, this)
     this.heroes = new Heroes(g, this)
+    this.advice = new Advice(g, this)
     this.skills.onStep = (_, skill, level) => {
       const s = SKILLS.find(q => q.id === skill)
       if (s) g.notify(`${s.name} ${level}`, `${s.gives}.`, 'good')
@@ -71,6 +74,8 @@ export class Economy {
         feed: this.feed.write(),
         heroes: this.heroes.write(),
         skills: this.skills.write(),
+        advice: this.advice.write(),
+        robbed: this.street.write(),
         bank: this.bank,
         day: this.day,
         soldToday: this.soldToday
@@ -84,6 +89,8 @@ export class Economy {
         this.feed.read(d.feed)
         this.heroes.read(d.heroes)
         this.skills.read(d.skills)
+        this.advice.read(d.advice)
+        this.street.read(d.robbed)
         this.bank = Math.max(0, Math.floor(num(d.bank, 0)))
         this.day = Math.floor(num(d.day, 0))
         this.soldToday = Math.floor(num(d.soldToday, 0))
@@ -390,6 +397,7 @@ export class Economy {
     this.rides.update()
     this.meals.update(dt)
     this.counter.update(dt)
+    this.advice.update()
   }
 
   private marks: Blip[] = []

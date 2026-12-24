@@ -81,6 +81,21 @@ const HINTS: Hint[] = [
     when: g => g.combat.stealth.sneaking
   },
   {
+    id: 'focus',
+    text: 'Press {Z|L3 + R3} to slow the world for a few seconds while you drive',
+    when: g => drives(g) && !air(g) && g.player.hero === 'veer' && g.player.speed > 15
+  },
+  {
+    id: 'phone',
+    text: 'Press {T} for your phone: bank, jobs, homes, and vehicles',
+    when: g => !g.missions.active && g.missions.done.size > 0
+  },
+  {
+    id: 'switch',
+    text: 'Hold {X} to switch between Veer and Meera',
+    when: g => !g.missions.active && g.missions.done.size > 1 && !g.police.stars
+  },
+  {
     id: 'map',
     text: 'Press {M} for the map. Click any place to get directions',
     when: g => !g.missions.active
