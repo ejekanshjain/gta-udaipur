@@ -27,6 +27,11 @@ LEVELS = [('explosion', -7), ('crash_heavy', -8), ('gun_empty', -16), ('gun_sile
           ('body', -11), ('land', -13), ('climb', -18), ('thunder', -9), ('crowd', -14), ('', -13)]
 
 
+# Average level of loops in decibels, by the start of the id. Those that replace an older loop match it.
+LOOP_LEVELS = [('gun_minigun_spin', -13), ('gun_minigun', -9.5), ('skid', -17.5), ('fire', -28), ('lake', -30), ('rain', -26), ('station', -25),
+               ('murmur', -24), ('underwater', -24), ('kite', -24), ('', -23)]
+
+
 def read(path):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'],
                          check=True, capture_output=True).stdout
@@ -154,7 +159,7 @@ def bake(job):
     path, w = job
     level = next(db for start, db in LEVELS if w['id'].startswith(start))
     try:
-        a = finish(path, level) if isinstance(path, np.ndarray) else seamless(read(path), -22, w['seconds']) if w['loop'] else tidy(read(path), w, level)
+        a = finish(path, level) if isinstance(path, np.ndarray) else seamless(read(path), next(db for start, db in LOOP_LEVELS if w['id'].startswith(start)), w['seconds']) if w['loop'] else tidy(read(path), w, level)
     except subprocess.CalledProcessError:
         a = None
     if a is None:

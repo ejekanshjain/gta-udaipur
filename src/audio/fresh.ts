@@ -197,8 +197,8 @@ export type FreshLoop = keyof typeof LOOPS
 /** Seconds repeated at both ends of a loop, outside of what plays. */
 const PAD = 0.1
 
-/** Most seconds of decoded sound to keep. At 48 kHz, 100 s take about 19 MB. */
-const KEEP = 100
+/** Most seconds of decoded sound to keep. At 48 kHz, 140 s take about 27 MB. */
+const KEEP = 140
 
 /**
  * Generated effects. Each group is one file of small clips, and a clip is decoded the first time it is wanted. A sound
