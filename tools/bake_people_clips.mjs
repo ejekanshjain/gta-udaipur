@@ -313,18 +313,6 @@ put(
   ]),
   once
 )
-// A long drop: legs search for the ground and the hands stay ready.
-put(
-  'fall',
-  act(0.9, [
-    [0, 0, 0.12, 0.08, -0.42, -0.14, 0.24, 0.44, -0.04, 0.2, -0.15, 0.26, 0.2, 0.14, 0.34, -0.16],
-    [
-      0.45, 0, 0.18, -0.08, -0.44, -0.04, 0.2, 0.42, -0.14, 0.24, -0.15, 0.34, -0.14, 0.14, 0.26,
-      0.18
-    ],
-    [0.9, 0, 0.12, 0.08, -0.42, -0.14, 0.24, 0.44, -0.04, 0.2, -0.15, 0.26, 0.2, 0.14, 0.34, -0.16]
-  ])
-)
 // Over a wall in one second at rate 1: reach, pull up with the feet on the wall, push down, and bring a knee over.
 put(
   'climb',
@@ -940,6 +928,54 @@ put(
     p.arm('L', 0.07, lerp(0.9, 1.5, k), lerp(0.1, 0.85, k))
     p.arm('R', -0.07, lerp(0.9, 1.5, k), lerp(0.1, 0.85, k))
     p.head(-0.5 * k)
+  }),
+  once
+)
+
+// A long drop: the arms circle wide for balance and the legs pedal for the ground.
+put(
+  'fall',
+  scene(0.8, (p, t) => {
+    const s = wave(t)
+    const c = wave(t, 1, 0.25)
+    p.body(0.12, 0.22 + c * 0.05, s * 0.12, 0, 0, s * 0.05)
+    p.leg('L', 0.16, 0.2 + s * 0.12, 0.12 + c * 0.2, 0.2, 0.2, 1)
+    p.leg('R', -0.16, 0.2 - s * 0.12, 0.12 - c * 0.2, -0.2, 0.2, 1)
+    p.arm('L', 0.62 + c * 0.06, 1.42 + s * 0.16, 0.12 + c * 0.24, 0.6, -0.8, -0.3)
+    p.arm('R', -0.62 + c * 0.06, 1.42 - s * 0.16, 0.12 - c * 0.24, -0.6, -0.8, -0.3)
+    p.head(0.25)
+  })
+)
+
+// Moves of people in the road.
+// A fright: the knees give, the weight goes back, and the hands come half up against what is coming.
+put(
+  'startle',
+  scene(0.5, (p, t) => {
+    const k = ease(Math.min(1, t * 2.8))
+    const dip = Math.sin(Math.min(1, t * 1.5) * Math.PI) * 0.05
+    p.body(0.1 * k + dip, -0.14 * k, 0.1 * k, 0, -0.08 * k)
+    p.leg('L', 0.15, 0.1, 0.06)
+    p.leg('R', -0.16, 0.1, -0.2 * k, -0.3, 0.15, 1)
+    p.arm('L', 0.3, lerp(0.9, 1.2, k), lerp(0.1, 0.36, k), 0.8, -0.6, -0.3)
+    p.arm('R', -0.3, lerp(0.9, 1.3, k), lerp(0.1, 0.32, k), -0.8, -0.6, -0.3)
+    p.palm('L', [0.1, lerp(-1, 1, k), 0.3], [k - 1, -0.3 * k, k])
+    p.palm('R', [-0.1, lerp(-1, 1, k), 0.3], [1 - k, -0.3 * k, k])
+  }),
+  once
+)
+// A headlong dive out of the way: a low push off both legs, then the body goes flat behind the hands.
+put(
+  'dodge',
+  scene(0.5, (p, t) => {
+    const k = ease(Math.min(1, t * 1.6))
+    const fly = ease(Math.max(0, Math.min(1, t * 2.2 - 0.9)))
+    p.body(0.2 * k + 0.12 * fly, 0.35 * k + 0.8 * fly, -0.2 * fly, 0, 0.1 * fly, 0.25 * fly)
+    p.leg('L', 0.12, 0.1 + 0.35 * fly, -0.1 * k - 0.5 * fly, 0.2, 0.3, 1)
+    p.leg('R', -0.12, 0.1 + 0.12 * fly, 0.2 * k - 0.45 * fly, -0.2, 0.3, 1)
+    p.arm('L', 0.22, lerp(0.9, 0.95, k) - 0.3 * fly, lerp(0.1, 0.5, k) + 0.35 * fly)
+    p.arm('R', -0.2, lerp(0.9, 1.15, k) - 0.35 * fly, lerp(0.1, 0.45, k) + 0.4 * fly)
+    p.head(-0.35 * fly)
   }),
   once
 )

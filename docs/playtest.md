@@ -490,3 +490,6 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Ride a buffalo from the bank into Fateh Sagar, get off, get on, swim | All of it by keys | It wades, you stand waist-deep beside it, and then it swims at 6 km/h with only its back above water | game | fine |
 | Get into and out of the Ambassador and the sports car from the driver's side | The door swings open, the hero sits, and the door shuts | Stepped through a closed door. Now the front door follows the pillar and opens, with the seats visible inside | film | fixed |
 | Look at the seven recut cars from 30 m and 80 m | Whole cars | The first cut lost the doors at 30 m and most of the car at 80 m. Now the counts match the old ones within 1 percent | bake | fixed |
+| Step off a 6.5 m drop, and run off a 3.5 m drop | Arms and legs work in the air from the start | Stood stiff for the first 0.5 s. Now the arms go out and the knees come up after 0.25 s, and the running drop ends in a roll | film | fixed |
+| Walk round a bus to its door with the game camera | The hero stays in view | The camera went behind the bus. Now it stays on the hero's side until the door | film | fixed |
+| Step into the open off-roader over the sill | No door, one step in | Works from the driver's side | film | fine |

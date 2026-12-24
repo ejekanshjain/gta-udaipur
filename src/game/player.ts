@@ -81,6 +81,8 @@ export class Player {
   glide: THREE.Vector3 | null = null
   private grounded = true
   private airFrom = 0
+  /** Whether the hero left the ground by jumping. A jump keeps its own pose until it turns into a real drop. */
+  private leapt = false
   private readonly last = new THREE.Vector3()
   readonly vel = new THREE.Vector3()
   private readonly body: RAPIER.RigidBody
@@ -597,6 +599,7 @@ export class Player {
         this.jumpAt = -9
         this.vy = 4.9 * this.g.cheats.jump
         this.grounded = false
+        this.leapt = true
         this.person.play('jump')
         this.g.sound.play('jump', { at: this.pos })
       }
@@ -719,6 +722,7 @@ export class Player {
   }
 
   private land() {
+    this.leapt = false
     const drop = this.airFrom - this.pos.y
     // A runner rolls out of a long drop, which takes half the harm out of it.
     const rolls =
@@ -801,7 +805,9 @@ export class Player {
         if (p.playing('swim')) p.stop('swim')
         if (p.playing('tread')) p.stop('tread')
         if (p.playing('dive')) p.stop('dive')
-        if (!this.grounded && this.airFrom - this.pos.y > 1.6 && !p.playing('fall')) {
+        // Stepping off an edge turns into a fall at once, so nobody drops in a standing pose.
+        const falling = this.airFrom - this.pos.y > 1.6 || this.vy < (this.leapt ? -5.6 : -3.2)
+        if (!this.grounded && falling && !p.playing('fall')) {
           // Over deep water the hero goes in head first.
           const wet =
             this.g.world.shoreAt(this.pos.x, this.pos.z) < -1.5 &&
@@ -915,6 +921,11 @@ export class Player {
   /** The vehicle the hero is in, getting into, or getting out of. */
   get ridden() {
     return this.vehicle ?? this.boarding?.vehicle ?? null
+  }
+
+  /** The vehicle the camera may see through: not one the hero still walks round to reach its door. */
+  get shell() {
+    return this.boarding?.walking ? null : this.ridden
   }
 
   /** Puts the hero straight into a seat. */

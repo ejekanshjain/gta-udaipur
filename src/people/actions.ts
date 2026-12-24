@@ -67,6 +67,8 @@ export type Action =
   | 'ladder'
   | 'dive'
   | 'tread'
+  | 'startle'
+  | 'dodge'
 
 /** A bone that things can hang on. */
 export type Anchor = 'head' | 'handR' | 'handL' | 'spine' | 'hips'
@@ -193,6 +195,9 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   ladder: { clips: ['ladder'], loop: true, fade: 0.2 },
   dive: { clips: ['dive'], fade: 0.12, holds: true },
   tread: { clips: ['tread'], loop: true, fade: 0.4 },
+  // In front of a vehicle: a flinch that holds, and a headlong dive that ends on the ground.
+  startle: { clips: ['startle'], fade: 0.08, holds: true },
+  dodge: { clips: ['dodge'], fade: 0.08, holds: true },
   die: { clips: ['die'], fade: 0.12, violent: true, holds: true }
 }
 

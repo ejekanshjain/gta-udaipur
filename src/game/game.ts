@@ -1207,7 +1207,7 @@ export class Game {
         input,
         this.settings,
         player.aiming && !player.inVehicle,
-        player.ridden?.body ?? null
+        player.shell?.body ?? null
       )
     else this.camera.update(0.016, player.focus, input, this.settings, false, null)
     view.focus.set(

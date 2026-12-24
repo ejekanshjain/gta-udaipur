@@ -1753,6 +1753,7 @@ export class Person {
           t.action === 'fall' ||
           t.action === 'climb' ||
           t.action === 'swim' ||
+          t.action === 'dodge' ||
           t.action === 'roll') &&
         !t.leaving
       ) {

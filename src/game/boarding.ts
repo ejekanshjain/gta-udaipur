@@ -328,6 +328,11 @@ export class Boarding {
     if (t > 0.74) this.eject(130)
   }
 
+  /** True while the hero still walks to the door. The camera must not look through the vehicle yet. */
+  get walking() {
+    return this.phase === 'walk'
+  }
+
   /** Ends a move that was cut short: the limbs let go, and a driver who was not pulled out yet gets out alone. */
   drop() {
     this.eject(0)
