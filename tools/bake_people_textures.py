@@ -847,6 +847,17 @@ def heads(at, look):
             mask=np.asarray(src.resize(size, Image.BOX), np.float32) / 255,
             skin=resize(bare[round(y * big) : round((y + h) * big), round(x * big) : round((x + w) * big)] if name == 'face' else bare, *size)
         )
+    if look.get('head', look['body']) != look['body'] and look.get('skin') and 'neck' in look['rects']:
+        # A borrowed head brings its own neck, which pokes through the body's neck in places. Paint both alike there,
+        # or the line where they cross shows as a ragged seam.
+        top = at.places('neck')[..., 1].max()
+        flat = rgb(look['skin']) * np.float32(0.93)
+        for name in ('face', 'head'):
+            P = at.places(name)
+            s = at.box(name)
+            k = smooth(top + 0.012, top - 0.02, P[..., 1]) * (np.abs(P).sum(2) > 0) * (at.skin[s] > 0.5)
+            k = blur(k.astype(np.float32), 1.5 * at.k)[..., None]
+            at.col[s] = at.col[s] * (1 - k) + flat * k
     if look.get('normal'):
         n = load_tex(look.get('head', look['body']), 'head_normal', 1024)[..., :3]
         donor = look.get('paintFace', look.get('face'))

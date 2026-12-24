@@ -2163,10 +2163,11 @@ function build(look) {
     idx.filter((_, i) => !loose(idx[i - (i % 3)]) && !solid(idx[i - (i % 3)]))
   )
   const l0 = hard.length / 3 > budget ? cut(hard, budget, 0.004) : hard
-  const l1 = cut(closed, 3400, 0.03, features)
-  let l2 = cut(closed, 1400, 0.06)
-  if (l2.length > 1700 * 3)
-    l2 = MeshoptSimplifier.simplifySloppy(closed, P, 3, null, 1500 * 3, 0.2)[0]
+  // Past 11 m a person is under 150 pixels tall, and past 34 m under 50. Crowds are mostly these two, so they stay lean.
+  const l1 = cut(closed, 2000, 0.04, features)
+  let l2 = cut(closed, 650, 0.09)
+  if (l2.length > 850 * 3)
+    l2 = MeshoptSimplifier.simplifySloppy(closed, P, 3, null, 750 * 3, 0.25)[0]
   // Reorder so the vertices used by low detail come first, then drop unused ones.
   const order = new Int32Array(n).fill(-1)
   let used = 0
