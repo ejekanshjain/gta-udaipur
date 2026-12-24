@@ -1,6 +1,7 @@
 /** Loads and indexes the packed world map built by tools/build_map.py. Runs on the main thread and in the mesh worker. */
 import type { Look } from './fronts'
 import { LOOKS } from './houses'
+import { LAKE_ROW } from './lakerow'
 
 /** Road classes, widest first. Traffic uses 0 to 5. */
 export const ROAD = {
@@ -181,6 +182,7 @@ export class World {
   private readonly bview: DataView
   private readonly segHead: Map<number, number[]> = new Map()
   private readonly nodeEdges: number[][]
+  private row?: Map<number, Building[]>
   readonly levels: number[]
 
   constructor(buf: ArrayBuffer) {
@@ -528,6 +530,20 @@ export class World {
     return this.bindex[(tz * this.h.nx + tx) * 2 + 1]
   }
 
+  /** The houses of LAKE_ROW, listed under the tile that holds their first corner. */
+  private lakeRow() {
+    const by = new Map<number, Building[]>()
+    for (const [type, floors, seed, ...c] of LAKE_ROW) {
+      const pts: Point[] = []
+      for (let i = 0; i < c.length; i += 2) pts.push([c[i], c[i + 1]])
+      const [tx, tz] = this.tileOf(...pts[0])
+      const key = tz * this.h.nx + tx
+      const b = { type, height: floors * 3.3, floors, use: USE.none, zone: ZONE.lakefront }
+      by.set(key, [...(by.get(key) ?? []), { ...b, front: 255, setback: 0, seed, pts }])
+    }
+    return by
+  }
+
   /**
    * True when an outline stands within a train's width of a railway line,
    * or when a road or footpath runs in one side of a house and out of another.
@@ -572,8 +588,9 @@ export class World {
 
   buildings(tx: number, tz: number): Building[] {
     const n = this.buildingCount(tx, tz)
-    if (!n) return []
-    const out: Building[] = []
+    this.row ??= this.lakeRow()
+    const out: Building[] = [...(this.row.get(tz * this.h.nx + tx) ?? [])]
+    if (!n) return out
     const v = this.bview
     let o = this.bindex[(tz * this.h.nx + tx) * 2]
     const ox = this.h.x0 + tx * this.h.tile

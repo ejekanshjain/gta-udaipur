@@ -160,6 +160,11 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Walk out of the lake up the steps at Lal Ghat with real keys | Smooth climb from the water | Climbed from the water to the lane without a stop | game | fine |
 | Look at the painted house beside the Lal Ghat steps, near -127, -293 | Its door opens onto a step or a lane | The door opens straight into knee-deep water | game | open |
 | Stand below the gate of the Sajjangarh zoo | You read its name | The name faced uphill. It now faces the path from the town | game | fixed |
+| Take a speed boat along the west bank at 63 km/h, then steer into the new embankment and hold forward | The boat stops at the wall and backs off | It stopped at the wall, held, and reversed clear | game | fine |
+| Run at the new houses by Ambrai and north of Lal Ghat | The walls stop you | They stopped the player at the wall | game | fine |
+| Look at both banks from a boat, by day and at 8:30 pm | Houses stand shoulder to shoulder with bays and domes | They do. Close views and far views show the same bays | game | fine |
+| Stand with your back against a lake house wall | The camera stays outside the player | The camera went inside the player's head for a moment | game | open |
+| Walk the ghat between Lal Ghat and the City Palace | Houses rise from the water | 5 to 10 m of open ghat lies in front of them | game | open |
 
 ## Animals
 

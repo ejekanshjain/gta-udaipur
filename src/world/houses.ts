@@ -51,77 +51,77 @@ export const LOOKS: Record<string, Look> = {
   // Hotels and rooftop restaurants on the water, from a photo of Hanuman Ghat taken across the lake.
   // The tall cream hotel: an arcade with a white parapet on every floor, a red board, and domes on the roof.
   '-333,-463': house('#e8dfc4', '#f4eedd', 6, 'dome kiosk rail plants', {
-    3: ': a a / arcade3+jali / arcade3+jali / arcade3+jali / triple3+jali / arcade3',
-    4: ': a a a a / arcade5+jali / arcade5+jali / arcade5+jali / triple5+jali / arcade5!',
-    5: ': a a a a a a a / arcade8+jali / arcade8+jali / arcade8+jali / triple8+jali / arcade8!'
+    3: ': a a / veranda3+jali / veranda3+jali / veranda3+jali / bay3+jali / veranda3',
+    4: ': a a a a / veranda5+jali / veranda5+jali / veranda5+jali / bay5+jali / veranda5!',
+    5: ': a a a a a a a / veranda8+jali / veranda8+jali / veranda8+jali / bay8+jali / veranda8!'
   }),
   // A low white cafe with an open terrace over the lake.
   '-340,-450': house('#eeece6', '#d9d6cc', 2, 'shed plants rail', {
     4: ': n a a n / arches4+rail#2f5a7a!'
   }),
   '-335,-380': house('#efede7', '#dcd8cc', 3, 'kiosk rail plants', {
-    2: ': a a / triple2+jali / triple2+jali!'
+    2: ': a a / triple2+jali / bay2+jali!'
   }),
   '-321,-340': house('#f0eee9', '#e2dccb', 5, 'kiosk dome rail', {
-    1: ': a a / triple2+jali / arcade2+jali / triple2+jali / arcade2',
-    2: ': a a / triple2+jali / arcade2+jali / triple2+jali / arcade2!',
-    4: ': n n / triple2+jali / triple2+jali / triple2+jali / triple2'
+    1: ': a a / bay2+jali / bay2 / lake2+jali / bay2',
+    2: ': a a / bay2+jali / bay2 / lake2+jali / bay2!',
+    4: ': n n / bay2+jali / white2+jali / lake2+jali / triple2'
   }),
   '-321,-307': house('#f0ede4', '#e6e0d0', 5, 'shed plants rail tank', {
-    3: ': a a / arcade3+jali / triple3+jali / arcade3+jali / triple3',
-    4: ': a a a a / arcade5+jali / triple5+jali / arcade5+jali / triple5!'
+    3: ': a a / bay3 / lake3+jali / bay3 / bay3',
+    4: ': a a a a / bay5 / lake5+jali / bay5 / bay5!'
   }),
   '-313,-289': house('#ecebe5', '#7e9fb4', 4, 'shed plants rail', {
     1: ': a n / blue2+jali / blue2+jali / blue2',
     9: ': a a / blue2+jali / blue2+jali! / blue2'
   }),
   '-340,-271': house('#f4f3ee', '#f0e9d8', 3, 'kiosk rail plants', {
-    4: ': a a a a / arcade4+jali / triple4+jali!'
+    4: ': a a a a / bay4 / bay4+jali!'
   }),
   '-310,-341': house('#e7e4dc', '#c9b688', 3, 'shed plants rail', {
-    2: ': a n a / arches3+jali / triple3+jali!'
+    2: ': a n a / arches3+jali / white3+jali!'
   }),
   '-320,-322': house('#efebe2', '#efe3cd', 3, 'rail plants', {
-    2: ': a a / pair2+jali / triple2+jali'
+    2: ': a a / pair2+jali / lake2+jali'
   }),
   // The white house of chhatris beside the steps of Hanuman Ghat.
   '-297,-525': house('#f1efe9', '#e4dfd2', 3, 'dome kiosk rail', {
-    0: ': a a / arcade2+jali / triple2+jali',
-    3: ': a a a / arcade3+jali / triple3+jali'
+    0: ': a a / lake2 / triple2+jali',
+    3: ': a a a / lake3 / triple3+jali'
   }),
   '-303,-541': house('#ebe4d0', '#f3efe4', 4, 'shed plants rail', {
-    3: ': n n / triple2+jali / triple2+jali / arcade2!'
+    3: ': n n / triple2+jali / bay2+jali / bay2!'
   }),
   // Guest houses of the north shore, between the footbridge and Chandpole.
   '-240,-756': house('#e9e1cd', '#cbb98c', 3, 'shed plants rail', {
-    3: ': a a / triple3+jali / triple3+jali!'
+    3: ': a a / bay3+jali / white3+jali!'
   }),
   '-222,-719': house('#eee9dd', '#9fb4b8', 4, 'shed plants rail tank', {
-    0: ': a a a / triple3+jali / arches3+jali / triple3',
-    1: ': a a a a / arcade5+jali / triple5+jali / arcade5!',
-    3: ': a n n a / triple5+jali / triple5+jali / arcade5'
+    0: ': a a a / white3+jali / arches3+jali / triple3',
+    1: ': a a a a / bay5 / lake5+jali / veranda5!',
+    3: ': a n n a / white5+jali / lake5+jali / veranda5'
   }),
   '-218,-733': house('#ece3d0', '#efe2c6', 3, 'kiosk rail plants', {
-    3: ': a a / arcade2+jali / triple2+jali!'
+    3: ': a a / lake2 / triple2+jali!'
   }),
   '-177,-551': house('#e9e5da', '#c2a878', 4, 'shed plants rail', {
-    0: ': n a / triple2+jali / triple2+jali / arcade2!'
+    0: ': n a / triple2+jali / bay2+jali / bay2!'
   }),
   '-174,-571': house('#f3efe6', '#f2ead4', 4, 'kiosk rail plants', {
-    0: ': a a a a / arcade4+jali / triple4+jali / arcade4+jali!'
+    0: ': a a a a / lake4 / white4+jali / veranda4+jali!'
   }),
   '-169,-593': house('#ecebe6', '#8ea9b6', 4, 'shed plants rail', {
     1: ': n a a / blue3+jali / blue3+jali / blue3!'
   }),
   '-149,-439': house('#f1ece0', '#f0e7cf', 5, 'shed plants rail tank', {
-    5: ': a a / triple2+jali / triple2+jali / triple2+jali / arcade2!'
+    5: ': a a / lake2+jali / triple2+jali / bay2+jali / veranda2!'
   }),
   '-135,-473': house('#efece4', '#d3c49c', 5, 'kiosk dome rail', {
-    3: ': n n / arches3+jali / triple3+jali / arches3+jali / triple3',
-    5: ': a a / arcade2+jali / triple2+jali / arcade2+jali / triple2!'
+    3: ': n n / arches3+jali / bay3+jali / arches3+jali / lake3',
+    5: ': a a / bay2 / bay2+jali / veranda2+jali / lake2!'
   }),
   '-119,-302': house('#efe5cd', '#f3ebd6', 4, 'kiosk rail plants flags', {
-    0: ': a a a a a / arcade6+jali / triple6+jali / arcade6+jali!'
+    0: ': a a a a a / lake6 / white6+jali / lake6!'
   }),
   // Bapu Bazaar, Nehru Bazaar, and the squares at Hathi Pol, Delhi Gate, and Surajpole. No open photo shows these
   // houses, so they follow descriptions of the bazaar and one street still: narrow shop houses with big boards.

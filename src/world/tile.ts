@@ -12,8 +12,10 @@ import {
   wallColor
 } from './buildings'
 import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World } from './data'
+import { type Front, on } from './front'
+import { type Part, parseSide } from './fronts'
 import { Ground, SIDE, STEP, sample } from './ground'
-import { byLake, lakeBays, lakeRoof } from './lakeside'
+import { byLake, facesLake, lakeFront, lakeRoof, towardsLake } from './lakeside'
 import { onLandmark, underAwning } from './landmarks/clear'
 import { L } from './layers'
 import {
@@ -94,6 +96,47 @@ const CORNERS = [
   [-1, 1],
   [0, 0]
 ]
+
+/** A copied front from across the lake: every floor keeps its own windows, as one quad a floor. */
+function farCopy(
+  m: MeshBuilder,
+  f: Front,
+  parts: readonly Part[],
+  y: number,
+  fh: number,
+  floors: number,
+  wall: Rgb,
+  rail: number
+) {
+  const total = parts.reduce((t, p) => t + p.w, 0)
+  let t = 0
+  for (const p of parts) {
+    const len = (f.len * p.w) / total
+    const [a, d] = [on(f, t, 0), on(f, t + len, 0)]
+    const c = p.paint ?? wall
+    const open = p.bays.some(b => b.kind === 'a')
+    m.wall(...a, ...d, y, y + fh, 0, p.bays.length, 0, 1, open ? L.LK_ARCADE : L.HV_BLANK_N, c)
+    for (let k = 1; k < floors; k++) {
+      const row = p.rows[Math.min(k - 1, p.rows.length - 1)]
+      const n = row?.n || Math.max(1, Math.round(len / 2.9))
+      m.wall(
+        ...a,
+        ...d,
+        y + k * fh,
+        y + (k + 1) * fh,
+        0,
+        n,
+        0,
+        1,
+        row?.layer ?? L.LK_WIN,
+        row?.c ?? c
+      )
+    }
+    const top = y + floors * fh
+    m.wall(...a, ...d, top, top + rail, 0, len / 3, 0.02, 0.26, L.LK_ARCADE, c)
+    t += len
+  }
+}
 
 export class Solid {
   readonly pos: number[] = []
@@ -410,8 +453,46 @@ export class Tiler {
       const d = p[(i + 1) % p.length]
       const l = Math.hypot(d[0] - a[0], d[1] - a[1])
       if (l < 0.6) continue
-      const rough = home && i !== b.front && (i + b.seed) % 3 === 0
       const n = Math.max(1, Math.round(l / 3))
+      const [nx, nz] = [(d[1] - a[1]) / l, -(d[0] - a[0]) / l]
+      const [mx, mz] = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2]
+      // Walls over the lake keep the bays and windows of the close-up house.
+      if (clutter && l > 3.2 && byLake(b) && !this.built.at(mx + nx * 1.2, mz + nz * 1.2, b)) {
+        const shore = (x: number, z: number) => this.w.shoreAt(x, z)
+        const over = facesLake(shore, (x, z) => this.built.at(x, z, b), b, mx, mz, nx, nz)
+        const copy = b.look?.sides?.[i]
+        if (
+          (over && !(copy && i === b.front)) ||
+          (!copy && i !== b.front && towardsLake(shore, mx, mz, nx, nz))
+        ) {
+          const f = { a, d, len: l, nx, nz, dx: -nz, dz: nx, bays: n }
+          m.wall(
+            a[0],
+            a[1],
+            d[0],
+            d[1],
+            y - 1.5,
+            y,
+            0,
+            n,
+            -0.45,
+            0,
+            copy ? layer : L.HV_BLANK_N,
+            base
+          )
+          if (copy) farCopy(m, f, parseSide(copy), y, h / b.floors, b.floors, c, rail)
+          const seed = b.seed + (copy ? i : Math.round(a[0]))
+          lakeFront(m, f, y, h / b.floors, b.floors, c, base, seed, false, {
+            bays: over,
+            cells: !copy,
+            rail: copy ? 0 : rail,
+            door: i === b.front,
+            quay: over && shore(mx, mz) < 7
+          })
+          continue
+        }
+      }
+      const rough = home && i !== b.front && (i + b.seed) % 3 === 0
       if (rough) {
         const side = roughSide(b)
         const tone: Rgb =
@@ -462,24 +543,6 @@ export class Tiler {
         floors + rail / fh,
         layer,
         c
-      )
-      if (!clutter || !byLake(b)) continue
-      const [nx, nz] = [(d[1] - a[1]) / l, -(d[0] - a[0]) / l]
-      const [mx, mz] = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2]
-      if (![8, 14, 22].some(k => this.w.shoreAt(mx + nx * k, mz + nz * k) < 0)) continue
-      if (this.built.at(mx + nx * 3, mz + nz * 3, b)) continue
-      const f = { a, d, len: l, nx, nz, dx: -nz, dz: nx, bays: n }
-      const copy = b.look?.sides?.[i]
-      lakeBays(
-        m,
-        f,
-        y,
-        fh,
-        floors,
-        c,
-        b.seed + (copy ? i : Math.round(a[0])),
-        copy ? 1.05 : 0.8,
-        false
       )
     }
     const shed = b.type === BUILDING.industrial

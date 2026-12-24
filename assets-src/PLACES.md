@@ -132,17 +132,19 @@ Houses come in three ages: a fifth newly painted, a third neglected with bare br
 
 **Recognise it by:** White and cream houses that climb in steps from the water, domed kiosks standing in the lake, and big trees on the ghats.
 
-**In the game:** Every building has its real outline and height. Walls that face the lake have arched windows, jharokhas, and long balconies, and half the roofs carry a cafe. The ghats lie about 1 m above the water.
+**In the game:** Every mapped building keeps its real outline and height. `tools/lake_row.ts` adds 22 invented houses where the satellite outlines leave a gap of up to 45 m in the row at the water. Longer open stretches stay open, because they are ghats and gardens.
 
-Lakefront limewash stays near white. Bays stand out from every front over the water, each with its own height, and some carry a domed kiosk. Three in four large roofs have a smaller storey set back on them, with a kiosk or a dome, pots, and strings of bulbs. The same shapes show from across the lake. Steps with green slime at the water take turns with stone walls about 30 m long. Cane umbrellas, wayside shrines, washing, tied boats, and clay lamps stand on the steps.
+A wall over the lake is built house by house in `src/world/lakeside.ts`. A wall longer than 12 m becomes a row of houses 6 to 10 m wide, each with its own limewash, and four in ten stand a storey taller. Every house has one window to a room, bay towers that stand out 0.95 m on carved brackets with an eave at each floor, and a kiosk or dome on most towers. Close up you also see air conditioners, rainwater pipes with their streaks, and a moulded band at every floor. A house within 7 m of the water stands on a storey of dressed stone, and the bank in front of it is a sheer wall instead of steps. Distant houses keep the same bays and windows.
+
+Four texture layers serve the lake only: a veranda with pale shade, two bay-tower faces with green and white leaves, and a green-shuttered window. Rows of dark arches are left to the palaces. The 20 hand-written hotels keep a veranda on one floor in three, and their far versions show every floor.
+
+Mohan Mandir, the pavilion on its own rock north of Gangaur Ghat, is a long yellow sandstone arcade round a walled room, with a kiosk at each corner.
 
 Hills keep their real heights, checked against the elevation tiles: Sajjangarh rises 3 degrees over the west bank. `tools/build_map.py` cuts gullies into open slopes, because the elevation tiles are too coarse to hold them. Thorn scrub shows as dark clumps on slopes past the reach of the drawn trees.
 
-The tall cream hotel at Hanuman Ghat copies a photo: an arcade with a white parapet on each floor, a red board, and domes. Nineteen more hotels and guest houses on both banks follow the same manner, with arcades, jharokhas, terraces, and invented names.
+**Still wrong:** Only the tall cream hotel at Hanuman Ghat copies its real front. East of the water between Lal Ghat and the City Palace, the map leaves 5 to 10 m of ghat between the lake and the houses, where the real houses rise from the water. Houses on the slope behind the first row keep the older street fronts. Real banks have more old trees between the houses. Mohan Mandir follows one photo from the east.
 
-**Still wrong:** Only that one hotel copies its real front from the water. From a boat close to the west bank, houses hide Sajjangarh. Photos that show it were taken from roofs. Real banks have more old trees between the houses.
-
-**Viewpoints:** `lalghat`, `lalghat_near`, `hanumanghat`, `ambrai`
+**Viewpoints:** `lalghat`, `lalghat_near`, `hanumanghat`, `ambrai`, `lake_boat`, `lake_lalghat`, `lake_ambrai`, `lake_west`, `lake_west_boat`, `lake_jagmandir`, `lake_terrace`, `mohanmandir`
 
 **Photos:**
 

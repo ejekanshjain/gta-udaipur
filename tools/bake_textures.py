@@ -361,20 +361,22 @@ def hv_jali(seed):
     return weather(l, 0.5)
 
 
-def hv_arcade(seed, tint='#e3d9c3'):
-    """An open gallery: cusped arches on turned columns, deep shade, and a pierced balustrade."""
-    l = plaster(seed, 0.35)
+def hv_arcade(seed, tint='#e3d9c3', back='#8a7558', dark=(0.2, 0.42), door='#100c09', hole='#1c1510', wall='#f3efe6'):
+    """An open gallery: cusped arches on turned columns, deep shade, and a pierced balustrade.
+
+    dark is the brightness of the back wall at the top and how much it gains towards the floor."""
+    l = plaster(seed, 0.35, wall)
     y, x = np.mgrid[0:S, 0:S] / S
     m = np.zeros((S, S), np.float32)
     for c in (1 / 6, 0.5, 5 / 6):
         stone(l, shape(l, arch(c, 0.31, 0.105, 0.97)), tint, h=0.03)
     for c in (1 / 6, 0.5, 5 / 6):
         m = np.maximum(m, shape(l, arch(c, 0.268, 0.13, 0.97, 5)))
-    back = tone(tex('painted_plaster_wall'), '#8a7558') * (0.2 + 0.42 * np.clip((y - 0.2) * 1.3, 0, 1))[..., None]
+    back = tone(tex('painted_plaster_wall'), back) * (dark[0] + dark[1] * np.clip((y - 0.2) * 1.3, 0, 1))[..., None]
     l.put(m, back, h=-0.55, r=0.9, e=0.7)
     # A doorway in the back wall of each gallery.
     for c in (1 / 6, 5 / 6):
-        l.put(shape(l, arch(c, 0.13, 0.36, 0.97)) * m, '#100c09', h=-0.62)
+        l.put(shape(l, arch(c, 0.13, 0.36, 0.97)) * m, door, h=-0.62)
     for c in (0, 1 / 3, 2 / 3, 1):
         shaft = np.sqrt(np.clip(1 - ((x - c) / 0.027) ** 2, 0, 1)) * (np.abs(x - c) < 0.027) * (y > 0.31) * (y < 0.97)
         stone(l, (shaft > 0).astype(np.float32), tint, h=0.0)
@@ -386,7 +388,7 @@ def hv_arcade(seed, tint='#e3d9c3'):
     u, v = x * 12, (y - 0.775) * 12 * MH / MW
     a, b = (u % 1) - 0.5, (v % 1) - 0.5
     q = np.clip((0.33 - np.hypot(a, b) + 0.05 * np.cos(np.arctan2(b, a) * 4)) * 26, 0, 1) * rects(l, (0, 0.775, 1, 0.945))
-    l.put(q.astype(np.float32), '#1c1510', h=-0.10)
+    l.put(q.astype(np.float32), hole, h=-0.10)
     stone(l, rects(l, (0, 0.735, 1, 0.76)), tint, h=0.085)
     stone(l, rects(l, (0, 0.955, 1, 0.985)), tint, h=0.05)
     cornice(l, 0, 0.12, tint)
@@ -1784,6 +1786,31 @@ def hv_triple(seed, paint, tint, shut=(1, 2, 1)):
     return weather(l, 0.55)
 
 
+def lk_bay(seed, paint, tint='#f7f5ee', frame='#f1ece0', shut=(2, 0, 2)):
+    """The face of a bay tower over the lake: three small cusped windows above a pierced stone apron."""
+    l = plaster(seed, 0.15, tint)
+    y, x = np.mgrid[0:S, 0:S] / S
+    for i in range(3):
+        arched_window(l, (i + 0.5) / 3, 0.19, 0.20, 0.64, paint, shut[i], seed + i, frame=frame, rail=False)
+    apron = rects(l, (0.03, 0.74, 0.97, 0.95))
+    stone(l, apron, frame, h=0.02)
+    u, v = x * 11, (y - 0.745) * 11 * MH / MW
+    a, b = (u % 1) - 0.5, (v % 1) - 0.5
+    q = np.clip((0.31 - np.hypot(a, b) + 0.05 * np.cos(np.arctan2(b, a) * 4)) * 26, 0, 1) * rects(l, (0.05, 0.765, 0.95, 0.93))
+    l.put(q.astype(np.float32), '#6f675c', h=-0.06)
+    stone(l, rects(l, (0, 0.70, 1, 0.735), (0, 0.955, 1, 0.99)), frame, h=0.07)
+    cornice(l, 0, 0.10, frame)
+    return weather(l, 0.25)
+
+
+def lk_win(seed, paint):
+    """A freshly limewashed lake wall with one cusped window and its painted leaves."""
+    l = plaster(seed, 0.15, '#f7f5ee')
+    cornice(l, 0, dentils=False)
+    arched_window(l, 0.5, 0.33, 0.27, 0.76, paint, 2, seed, frame='#f1ece0')
+    return weather(l, 0.25)
+
+
 def hv_doors(seed, paint, tint):
     """The back wall of a gallery: a pair of tall panelled doors and a small high vent."""
     l = plaster(seed, 0.7, tint)
@@ -1932,6 +1959,9 @@ LAYERS += [('TIN_RUST', tin_rust), ('TARP', tarp)]
 LAYERS += [(f'{n}_{a}', dict(LAYERS)[n]) for n, ages in AGES for a in ages]
 LAYERS += [('SIGN_9', lambda: signs(9)), ('SIGN_10', lambda: signs(10)), ('SH_GARAGE', lambda: sh_garage(131)), ('MD_STONE', lambda: md_stone(132)),
            ('SH_GLASS_B', lambda: sh_glass(133, ('#e9e6df', '#cfd6da', '#b9a78c', '#8fa7b3', '#f4f2ec', '#5d6b73', '#d8cbb4', '#a8b9a0')))]
+# Lake Pichola: verandas whose shade is pale against white limewash, and the faces of the bay towers.
+LAYERS += [('LK_ARCADE', lambda: hv_arcade(140, '#f3f0e8', '#cdc6b8', (0.52, 0.3), '#4a4138', '#756c60', '#f7f5ee')),
+           ('LK_BAY', lambda: lk_bay(141, '#3f7f5c')), ('LK_BAY_B', lambda: lk_bay(142, '#d9d3c4', shut=(1, 2, 1))), ('LK_WIN', lambda: lk_win(143, '#3f7f5c'))]
 
 
 def bake(i):
@@ -1942,6 +1972,8 @@ def bake(i):
         l = aged(l, i, 1.4 if name.endswith('_X') else 0.3)
     elif name.startswith('HV_'):
         l = aged(l, i)
+    elif name.startswith('LK_'):
+        l = aged(l, i, 0.3)
     elif name in ('MD_WIN', 'MD_WIN_B', 'MD_SLIDE', 'MD_BALC', 'MD_BLANK', 'MD_SIDE'):
         l = aged(l, i, 0.5)
     occl = np.clip((blur(l.h, 14) - l.h) * 2.2, 0, 0.4) + np.clip((blur(l.h, 4) - l.h) * 4, 0, 0.3)

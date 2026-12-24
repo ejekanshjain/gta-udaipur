@@ -2,6 +2,7 @@
 import type { Point } from './data'
 import { at3, type BuildContext, type Front, lerp, on, type Shape, spotOn } from './front'
 import type { Bay, Part, Row } from './fronts'
+import { byLake } from './lakeside'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade } from './mesh'
 import { chhajja, corbel, railing, tinShade } from './oldcity'
@@ -269,7 +270,7 @@ function groundBay(
     layer = L.HV_DOOR
     tint = b.c ?? s.low
   } else if (b.kind === 'm') layer = L.MD_DOOR
-  else if (b.kind === 'a') layer = L.HV_ARCADE
+  else if (b.kind === 'a') layer = byLake(s.b) ? L.LK_ARCADE : L.HV_ARCADE
   else if (b.kind === 'n') layer = L.HV_WIN_SHUT
   else if (b.kind === 'e') layer = L.HV_ELEPHANT
   else if (b.kind === 'h') layer = L.HV_HORSE

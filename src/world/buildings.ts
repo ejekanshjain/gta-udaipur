@@ -2,7 +2,7 @@ import { BUILDING, type Building, type Point, USE, ZONE } from './data'
 import { agedWall, copiedFront, roofThings, worn } from './facade'
 import { at3, type BuildContext, type Front, lerp, on, type Shape, spotOn } from './front'
 import { parseSide } from './fronts'
-import { byLake, lakeBays, lakeRoof } from './lakeside'
+import { byLake, lakeFront, lakeRoof, facesLake as overLake, towardsLake } from './lakeside'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import {
@@ -294,6 +294,18 @@ const OLD_WINDOWS = [
   L.MD_WIN_B
 ]
 
+const LAKE_WINDOWS = [
+  L.LK_WIN,
+  L.LK_WIN,
+  L.HV_WIN_N,
+  L.HV_SHUT_TEAL_N,
+  L.HV_SHUT_BLUE,
+  L.HV_WIN,
+  L.HV_WIN_SHUT_N,
+  L.HV_SHUT_BROWN,
+  L.HV_PAIR
+]
+
 /** True when a wall looks onto a lane, a square, or a yard with room to walk. */
 function facesOut(c: BuildContext, b: Building, x: number, z: number, nx: number, nz: number) {
   const road = c.gap(x, z)
@@ -303,21 +315,15 @@ function facesOut(c: BuildContext, b: Building, x: number, z: number, nx: number
   return true
 }
 
-/** True when a wall looks over the lake with nothing in between. */
-function facesLake(c: BuildContext, b: Building, x: number, z: number, nx: number, nz: number) {
-  if (b.zone !== ZONE.lakefront || c.shore(x, z) > 30) return false
-  let wet = false
-  for (const d of [3, 8, 14, 22]) {
-    if (c.covered(x + nx * d, z + nz * d, b)) return false
-    if (c.shore(x + nx * d, z + nz * d) < 0) wet = true
-  }
-  return wet
-}
+const facesLake = (c: BuildContext, b: Building, x: number, z: number, nx: number, nz: number) =>
+  overLake(c.shore, c.covered, b, x, z, nx, nz)
 
 /** The upper-storey texture layer used across a whole building when it is far away. */
 export function facadeLayer(b: Building) {
   if (b.look?.windows !== undefined) return b.look.windows
   const r = hash(b.seed, 5)
+  // Lake houses keep to shuttered windows. Rows of dark arches belong to the palaces.
+  if (byLake(b)) return pick(LAKE_WINDOWS, r)
   switch (b.type) {
     case BUILDING.oldHouse:
     case BUILDING.oldShop:
@@ -428,7 +434,7 @@ function walls(c: BuildContext, s: Shape) {
       const f: Front = { a, d, len, nx, nz, dx: (d[0] - a[0]) / len, dz: (d[1] - a[1]) / len, bays }
       copiedFront(c, s, f, parseSide(copy), roomFor(c, f))
       if (byLake(b) && facesLake(c, b, mx, mz, nx, nz))
-        lakeBays(m, f, y, s.fh, s.floors, s.wall, b.seed + i, 1.05, true)
+        lakeFront(m, f, y, s.fh, s.floors, s.wall, s.low, b.seed + i, true, { cells: false })
       continue
     }
     if (!isFront) {
@@ -442,12 +448,27 @@ function walls(c: BuildContext, s: Shape) {
         facesOut(c, b, mx, mz, nx, nz)
       )
         frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, false)
-      else if (!next && old && len > 3.2 && facesLake(c, b, mx, mz, nx, nz))
-        frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, false, true)
-      else flank(c, s, a, d, len, nx, nz, bays, main, next)
+      else if (!next && len > 3.2 && byLake(b)) {
+        const over = facesLake(c, b, mx, mz, nx, nz)
+        if (!over && !towardsLake(c.shore, mx, mz, nx, nz))
+          flank(c, s, a, d, len, nx, nz, bays, main, next)
+        else {
+          const f: Front = { a, d, len, nx, nz, dx: -nz, dz: nx, bays }
+          lakeFront(m, f, y, s.fh, s.floors, s.wall, s.low, b.seed + Math.round(a[0]), true, {
+            bays: over,
+            quay: over && c.shore(mx, mz) < 7
+          })
+        }
+      } else flank(c, s, a, d, len, nx, nz, bays, main, next)
       continue
     }
-    frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, true)
+    // A house whose door opens on the ghat shows the lake its bays too.
+    if (byLake(b) && len > 3.2 && facesLake(c, b, mx, mz, nx, nz)) {
+      const f: Front = { a, d, len, nx, nz, dx: -nz, dz: nx, bays }
+      lakeFront(m, f, y, s.fh, s.floors, s.wall, s.low, b.seed + Math.round(a[0]), true, {
+        door: true
+      })
+    } else frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, true)
   }
 }
 
@@ -464,21 +485,19 @@ function frontage(
   main: number,
   second: number,
   trim: Rgb,
-  first: boolean,
-  lake = false
+  first: boolean
 ) {
   const { m } = c
   const { b, y, top, floors, wall, fh } = s
   const old = b.type <= BUILDING.haveli
-  const shop =
-    !lake && (b.type === BUILDING.oldShop || b.type === BUILDING.shop || b.type === BUILDING.office)
+  const shop = b.type === BUILDING.oldShop || b.type === BUILDING.shop || b.type === BUILDING.office
   const style = old ? oldStyle(b) : -1
   const deep = style === OLD_STYLE.gallery || style === OLD_STYLE.jetty
   // Ground floor, one quad per bay.
   const doorBay = Math.floor(s.r() * bays)
   const bay: number[] = []
   const painted =
-    old && !shop && !lake && hash(b.seed, 67) < (b.type === BUILDING.haveli || b.use ? 0.7 : 0.3)
+    old && !shop && hash(b.seed, 67) < (b.type === BUILDING.haveli || b.use ? 0.7 : 0.3)
   for (let k = 0; k < bays; k++) {
     const u = lerp(a, d, k / bays)
     const w = lerp(a, d, (k + 1) / bays)
@@ -490,7 +509,6 @@ function frontage(
           : b.type === BUILDING.office && s.r() < 0.6
             ? L.SH_SHOWROOM
             : pick(b.type === BUILDING.oldShop ? SHOPS : NEW_SHOPS, s.r())
-    else if (lake) layer = s.r() < 0.6 ? L.HV_WIN : s.r() < 0.5 ? L.HV_ARCADE : L.HV_JALI
     else if (old)
       layer =
         k === doorBay
@@ -573,7 +591,7 @@ function frontage(
   if (shop) shopFront(c, s, f, bay)
   else if (b.type === BUILDING.institution)
     civic(c, s, f, Math.floor(((bay.indexOf(L.MD_DOOR) + 0.5) / bays) * 1e3) / 1e3)
-  else if (!lake) doorstep(c, s, f, bay, old)
+  else doorstep(c, s, f, bay, old)
   if (first && b.use && !shop && b.type !== BUILDING.institution) {
     const h = Math.min(0.9, len * 0.1)
     const w = Math.min(len * 0.4, h * 3.6)
@@ -588,8 +606,7 @@ function frontage(
   }
   if (old && floors > 1) upstairs(c, s, f, style, main, first)
   if (!deep) ledges(c, s, f, old ? wall : s.r() < 0.5 ? trim : shade(wall, 0.92))
-  if (lake && byLake(b)) lakeBays(m, f, y, fh, floors, wall, b.seed + Math.round(a[0]), 0.8, true)
-  else if (old && !deep) jharokhas(c, s, f)
+  if (old && !deep) jharokhas(c, s, f)
   else if (b.type === BUILDING.house || b.type === BUILDING.apartment) {
     balconies(c, s, f, trim)
     if (first && b.type === BUILDING.house && floors > 1 && len > 4.5) frame(c, s, f)

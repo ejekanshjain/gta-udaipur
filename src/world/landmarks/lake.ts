@@ -767,29 +767,33 @@ function gulMahal(k: Kit, p: Plan, y: number, stone: Rgb) {
     k.jharokha(f, half, b + 5.4, 3.4, 2.4, 1.3, hex('#eadbb8'), { roof: 'bangla' })
 }
 
-/** The unfinished pavilion on its own rock north of Gangaur Ghat: a colonnade beside a plain walled room. */
+/** The pavilion on its own rock north of Gangaur Ghat: a long sandstone arcade round a walled room, with a kiosk at each corner. */
 export function mohanMandir(k: Kit, w: World) {
   const level = w.waterLevel(-225, -320)
   const base = quay(w, ring(-225, -300, 11.5, 12), -225, -300, 24, 8)
   const y = Math.max(k.high(base), level + 1.2) + 0.1
-  const tone = hex('#e9dfc4')
+  const tone = hex('#e6cf96')
   island(k, base, level, y, tone, 'none')
-  pavilion(k, -231, -300, 5.5, 7.5, 0, y, tone, 4)
+  pavilion(k, -225, -300, 6, 9.5, 0, y, tone, 4)
   k.mass(
-    rect(-225, -308, -214.5, -292),
-    y - 0.1,
+    rect(-228.2, -306, -221.8, -294),
+    y + 0.3,
     [
-      { h: 0.7, band: true },
       {
-        h: 4,
-        win: { w: 1.2, h: 2, sill: 0.7, gap: 5, kind: 'cusp', fill: 'shutter' },
-        band: true,
-        eave: 0.5
+        h: 3.7,
+        win: { w: 1.1, h: 2, sill: 0.6, gap: 3.6, kind: 'cusp', fill: 'shutter' }
       }
     ],
-    { tone, crown: 'plain', trim: cream, blank: [3] }
+    { tone: hex('#efe2bc'), crown: 'none', trim: cream }
   )
-  k.flag(-224, y + 5, -300, 8, hex('#e08a2c'))
+  for (const [x, z] of [
+    [-230, -308.5],
+    [-220, -308.5],
+    [-220, -291.5],
+    [-230, -291.5]
+  ])
+    k.chhatri(x, y + 4.3, z, 1, 1.7, tone, { dome: tone })
+  k.flag(-225, y + 4.3, -300, 7, hex('#e08a2c'))
 }
 
 /** A ruined royal retreat on a walled rock, half taken over by scrub. */

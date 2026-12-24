@@ -1025,7 +1025,9 @@ export class Street {
           let [p, q] = cut
           if ((q[1] - p[1]) * n[0] - (q[0] - p[0]) * n[1] > 0) [p, q] = [q, p]
           // Runs of steps take turns with sheer stone walls, about 30 m each.
-          const wall = hash(Math.round(mx / 30), Math.round(mz / 30), 5) < 0.38
+          // A house at the water stands on a sheer wall. Steps would run into its foot.
+          const quay = [1.5, 3, 4.5].some(k => this.built.at(mx + n[0] * k, mz + n[1] * k))
+          const wall = quay || hash(Math.round(mx / 30), Math.round(mz / 30), 5) < 0.38
           if (wall) {
             const [p0, q0, p1, q1] = [out(p, -0.6), out(q, -0.6), out(p, 4.6), out(q, 4.6)]
             const y = level + 1.2
