@@ -156,7 +156,7 @@ export class Output {
         // A broken pixel must not spread through the bloom.
         if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0);
         // High sun looks white, not yellow. A low sun pulls the whole picture warm, as film balanced for noon does.
-        vec3 balance = mix(vec3(0.97, 1.0, 1.07), vec3(1.13, 1.0, 0.8), uWarm);
+        vec3 balance = mix(vec3(1.0, 1.0, 1.02), vec3(1.13, 1.0, 0.8), uWarm);
         c = pow(aces(c * uExposure * balance), vec3(1.0 / 2.2));
         // Shaded creases also pick up a little warmth from the surfaces around them.
         if (uAo > 0.5) c *= pow(vec3(mix(1.0, texture2D(ao, vUv).r, 0.95)), vec3(0.62, 0.7, 0.76));

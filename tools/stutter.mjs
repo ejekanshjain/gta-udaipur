@@ -82,7 +82,7 @@ function recorder() {
       if (now - last > 20)
         for (const k in rec.gl) {
           const [n, ms, bytes] = rec.gl[k]
-          if (ms > 0.8 || (k === 'linkProgram' && n))
+          if (ms > 0.8 || bytes > 2e5 || (k === 'linkProgram' && n))
             gl[k] = [n, +ms.toFixed(1), Math.round(bytes / 1024)]
         }
       rec.frames.push([last, now, rec.mark, gl])
@@ -479,7 +479,7 @@ function explain(frames, profile, sync, report) {
       if (busy > 22) row.busy22++
       if (busy > 33) row.busy33++
       row.busyMost = Math.max(row.busyMost ?? 0, Math.round(busy))
-      if (busy < LONG && f[1] - f[0] < 40) continue
+      if (busy < LONG && f[1] - f[0] < 22) continue
       const top = (map, least, n) =>
         [...map]
           .filter(
@@ -504,6 +504,11 @@ function explain(frames, profile, sync, report) {
     console.log(
       `${m}: ${row.s} s, ${row.fps} fps, ${row.over22} over 22, ${row.over33} over 33, worst ${row.worst}; busy ${row.busy22} over 22, ${row.busy33} over 33, worst ${row.busyMost}`
     )
+    const waits = row.frames.filter(f => f.busy < LONG)
+    if (waits.length)
+      console.log(
+        `  waited for the graphics card: ${waits.map(f => `${f.ms} ms at ${f.at} ${JSON.stringify(f.gl)}`).join(' | ')}`
+      )
     row.frames.sort((a, b) => b.busy - a.busy)
     for (const f of row.frames.slice(0, Number(process.env.SHOW ?? 6))) {
       if (f.busy < LONG) break

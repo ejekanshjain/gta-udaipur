@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { cartMaterial } from '../animals/cart'
+import { cartMaterial, cartShape } from '../animals/cart'
 import { makeProp } from '../people'
 import { patch } from '../render/shared'
 import { hangSign } from './economy/stall'
@@ -47,6 +47,8 @@ export async function warmUp(g: Game) {
   // Their pictures arrive in promises that settle after this one.
   await new Promise(r => setTimeout(r))
   drawThumbs(view.renderer)
+  cartShape('camel')
+  cartShape('bullock')
   kept.push(...spares())
   await view.warm(kept)
   for (const p of cast) p.dispose()

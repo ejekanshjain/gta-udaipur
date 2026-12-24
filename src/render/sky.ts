@@ -29,12 +29,12 @@ const phase = (
 const PHASES = [
   phase(-16, 0, 0.03, '#9db4e8', 0.34, 0.00009, 1.5),
   phase(-7, 0, 0.16, '#9db4e8', 0.16, 0.00011, 1.5),
-  phase(1.5, 1, 0.62, '#ff8a42', 2.6, 0.00013, 0.86),
-  phase(8, 2, 0.9, '#ffb67c', 5, 0.00012, 0.9),
-  phase(16, 2, 1.0, '#ffd3a8', 6.6, 0.00011, 0.86),
-  phase(26, 3, 1.0, '#ffead4', 7.6, 0.0001, 0.7),
-  phase(42, 3, 1.05, '#fff4e6', 8.2, 0.00009, 0.62),
-  phase(90, 3, 1.1, '#fff7ee', 8.6, 0.00008, 0.57)
+  phase(1.5, 1, 0.62, '#ff8f40', 7.5, 0.00013, 0.86),
+  phase(8, 2, 0.9, '#ffb270', 6.6, 0.00012, 0.9),
+  phase(16, 2, 1.0, '#ffd3a8', 6.6, 0.00011, 0.76),
+  phase(26, 3, 1.0, '#ffead4', 7.6, 0.0001, 0.5),
+  phase(42, 3, 1.05, '#fff4e6', 8.2, 0.00009, 0.42),
+  phase(90, 3, 1.1, '#fff7ee', 8.6, 0.00008, 0.39)
 ]
 
 const VERT = /* glsl */ `
@@ -52,7 +52,7 @@ void main() {
 const FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uSunDir, uSunColor, uHaze, uHazeSun;
-uniform float uNight, uDisc, uMoon, uFlash;
+uniform float uNight, uDisc, uMoon, uFlash, uDeep, uGold;
 uniform vec3 uBounce, uWall;
 ${SKY_GLSL}
 ${CLOUD_GLSL}
@@ -60,19 +60,32 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 void main() {
   vec3 d = normalize(vDir);
   vec3 c = skyPhoto(d);
-  // The photos were taken through haze. Udaipur's winter sky is a deeper blue.
-  c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.45, 1.0, max(smoothstep(0.5, 1.0, uNight), uCloudy))));
+  // A low sun deepens the colours.
+  c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.45, 1.0, max(uPale.x, max(smoothstep(0.5, 1.0, uNight), uCloudy)))));
   // Dust hangs low over the city, so the horizon melts into the haze that covers the hills.
   float s = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5));
   float t = max(s, 0.0);
   vec3 hz = mix(uHaze, uHazeSun, t * t * t);
-  c = mix(hz, c, smoothstep(-0.01, 0.16, d.y));
+  c = mix(hz, c, smoothstep(-0.01, mix(0.16, 0.03, uPale.x), d.y));
+  if (uGold > 0.0 && d.y > 0.0) {
+    // The low sun gilds the lower sky, most of all on its own side.
+    float low = exp(-d.y * 3.2) * uGold * (0.45 + 0.55 * t);
+    c *= mix(vec3(1.0), vec3(1.25, 0.86, 0.52), low);
+  }
+  if (uDeep > 0.0) {
+    // Blue-black overhead. Lamps light the dust over the city, brightest just above the roofs.
+    float up = max(d.y, 0.0);
+    vec3 night = mix(vec3(0.0052, 0.0072, 0.0145), vec3(0.0011, 0.0021, 0.0062), smoothstep(0.0, 0.65, up));
+    night += vec3(0.055, 0.032, 0.015) * exp(-up * 8.5);
+    c = mix(c, mix(night, vec3(0.009, 0.0095, 0.012), uCloudy), uDeep);
+  }
   if (uNight > 0.3 && d.y > 0.0) {
     vec3 q = d * 240.0;
     vec3 id = floor(q);
     float st = h21(id.xy + id.z * 17.3);
     float r = length(fract(q) - 0.5);
-    c += vec3(0.75, 0.85, 1.0) * step(0.9965, st) * smoothstep(0.32, 0.0, r) * (uNight - 0.3) * 0.35 * smoothstep(0.02, 0.35, d.y) * (1.0 - uCloudy) * (0.3 + 0.7 * h21(id.yz));
+    float shine = step(mix(0.9965, 0.9925, uDeep), st) * smoothstep(0.5, 0.0, r) * (0.35 + uDeep);
+    c += vec3(0.75, 0.85, 1.0) * shine * (uNight - 0.3) * 0.4 * smoothstep(0.02, 0.35, d.y) * (1.0 - uCloudy) * (0.3 + 0.7 * h21(id.yz));
   }
   float m = dot(d, uSunDir);
   float dark = smoothstep(0.35, 0.75, uNight);
@@ -95,10 +108,14 @@ void main() {
   if (d.y > 0.0 && uCloud.z > 0.02) {
     // Clouds take the colour of the light: white at noon, peach at dusk, and slate under the moon.
     float k = cloudSeen(cameraPosition, d) * smoothstep(0.01, 0.16, d.y);
-    vec3 lit = uSunColor * (0.1 + 0.16 * pow(max(m, 0.0), 6.0)) + mix(uHaze, hz, 0.5) * 1.15 + uFlash * vec3(0.5, 0.6, 0.8);
-    c = mix(c, lit * (1.0 - 0.45 * k * uCloud.z), k * 0.92);
+    vec3 lit = (uSunColor * (0.1 + 0.16 * pow(max(m, 0.0), 6.0)) + mix(uHaze, hz, 0.5) * 1.15) * (1.0 - 0.7 * uDeep) + uFlash * vec3(0.5, 0.6, 0.8);
+    // By day thin cloud only whitens the haze.
+    lit = mix(lit, vec3(1.95, 1.98, 2.0) * uPale.y, uPale.x);
+    c = mix(c, lit * (1.0 - 0.45 * k * uCloud.z), k * mix(0.92, 0.62, uPale.x));
     glow *= 1.0 - k;
   }
+  // The eye sees a brighter sky than the streets are lit by, because houses hide the lowest part of it.
+  c *= mix(vec3(1.0), vec3(1.36, 1.4, 1.46), uPale.x * step(0.5, uDisc));
   c += glow + uFlash * vec3(0.1, 0.12, 0.18);
   // Only light probes see these: sunlit ground glows up into the shade, and sunlit walls glow back across the street.
   if (d.y < 0.0) c = mix(c, uBounce, smoothstep(0.0, -0.08, d.y));
@@ -126,6 +143,7 @@ export class Sky {
   private readonly wall = { value: new THREE.Color(0, 0, 0) }
   private readonly moonPhase = { value: 0.5 }
   private readonly flashGlow = { value: 0 }
+  private readonly gold = { value: 0 }
   private driftAt = 0
   private readonly pmrem: THREE.PMREMGenerator
   private readonly domeScene = new THREE.Scene()
@@ -165,7 +183,8 @@ export class Sky {
         uBounce: this.bounce,
         uWall: this.wall,
         uMoon: this.moonPhase,
-        uFlash: this.flashGlow
+        uFlash: this.flashGlow,
+        uGold: this.gold
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
@@ -240,7 +259,10 @@ export class Sky {
     shared.uSkyC.value = this.photos[4]
     shared.uCloudy.value = wet
     shared.uCloudyGain.value = day * 0.5
-    if (h > -3) dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el))
+    // Around sunset the light comes in a little above the true sun, so its last gold still reaches the upper floors.
+    const high = el + 0.17 * (1 - THREE.MathUtils.smoothstep(Math.abs(h - 1), 2, 9))
+    if (h > -3)
+      dir.set(Math.cos(az) * Math.cos(high), Math.sin(high), Math.sin(az) * Math.cos(high))
     // After dark a high moon takes over.
     else dir.set(-0.45, 0.72, 0.52)
     dir.normalize()
@@ -259,7 +281,11 @@ export class Sky {
       this.sun.color.lerp(TMP.setRGB(0.8, 0.88, 1), 0.8)
       this.sun.intensity += this.flash * 5
     }
-    this.scene.environmentIntensity = 1.75 + this.flash * (2 + 14 * shared.uNight.value)
+    const deep = THREE.MathUtils.smoothstep(-h, 13, 31)
+    shared.uDeep.value = deep
+    // The drawn night sky is far darker than the dusk photo. Lifting its light keeps the streets as bright as before.
+    this.scene.environmentIntensity =
+      1.75 * (1 + deep * 3) + this.flash * (2 + 14 * shared.uNight.value)
     const now = shared.uTime.value
     const dt = Math.min(0.1, Math.max(0, now - this.driftAt))
     this.driftAt = now
@@ -271,12 +297,18 @@ export class Sky {
     shared.uMist.value.set(this.mistLevel + 5, this.mist * 0.022, 1 / 9)
     const lit = THREE.MathUtils.smoothstep(h, -2, 12)
     this.exposure =
-      mix(p.exposure, q.exposure) * (1 - wet * 0.05) * (1 + this.shade * (1 - wet) * lit * 0.3)
+      mix(p.exposure, q.exposure) * (1 + wet * 0.35) * (1 + this.shade * (1 - wet) * lit * 0.3)
+    const haze = THREE.MathUtils.smoothstep(h, 12, 27) * (1 - wet) * (1 - this.dust)
+    // The haze keeps the same brightness on screen as the exposure changes through the day.
+    shared.uPale.value.set(haze * 0.8, 0.42 / mix(p.exposure, q.exposure))
     // At night the fill keeps people readable. By day it is what pale walls and sand throw back into the shade.
     const n = shared.uNight.value
     shared.uFill.value.setRGB(0.1, 0.092, 0.082).lerp(TMP.setRGB(0.36, 0.34, 0.35), n)
     this.warmth =
       THREE.MathUtils.smoothstep(h, -4, 3) * (1 - THREE.MathUtils.smoothstep(h, 8, 30)) * (1 - wet)
+    // Monsoon light is a soft neutral grey, so take the blue out of it.
+    this.warmth += wet * 0.3 * lit
+    this.gold.value = this.warmth * (1 - wet)
     const A = SKIES[p.sky]
     const B = SKIES[q.sky]
     for (const [u, k] of [
@@ -288,6 +320,10 @@ export class Sky {
         mix(A[k][1] * p.gain, B[k][1] * q.gain),
         mix(A[k][2] * p.gain, B[k][2] * q.gain)
       )
+    // Far hills fade into the same pale air.
+    shared.uHaze.value.multiplyScalar(1 + haze * 0.8)
+    shared.uHaze.value.lerp(TMP.setRGB(0.0095, 0.0092, 0.0125), deep)
+    shared.uHazeSun.value.lerp(TMP.setRGB(0.0125, 0.0112, 0.0125), deep)
     const grey = SKIES[4].away
     TMP.setRGB(grey[0], grey[1], grey[2]).multiplyScalar(day * 0.47)
     shared.uHaze.value.lerp(TMP, wet)
@@ -301,10 +337,10 @@ export class Sky {
     this.placeShadow(center, dir)
   }
 
-  /** Re-renders reflections for cars and glass when the light has clearly changed. */
+  /** Re-renders reflections for cars and glass when the light has clearly changed. Returns true when it did. */
   refreshReflections() {
     const air = this.cloud + this.dust
-    if (Math.abs(this.hour - this.envAt) < 0.25 && Math.abs(air - this.envAir) < 0.12) return
+    if (Math.abs(this.hour - this.envAt) < 0.15 && Math.abs(air - this.envAir) < 0.12) return false
     this.envAt = this.hour
     this.envAir = air
     this.disc.value = 0.12
@@ -321,11 +357,12 @@ export class Sky {
       .multiply(GROUND)
       .multiplyScalar((0.5 / Math.PI) * (1 - THREE.MathUtils.smoothstep(up, 0.25, 0.8)))
     const old = this.env
-    this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000, { size: 128 })
+    this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000, { size: 64 })
     this.scene.environment = this.env.texture
     this.disc.value = 1
     this.wall.value.setScalar(0)
     old?.dispose()
+    return true
   }
 
   private placeShadow(center: THREE.Vector3, dir: THREE.Vector3) {

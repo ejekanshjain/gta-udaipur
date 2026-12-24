@@ -24,7 +24,7 @@ float cloudSeen(vec3 from, vec3 d) {
   vec2 p = xz / ${TILE}.0 + uCloud.xy;
   float n = texture2D(uCloudMap, p).r + (texture2D(uCloudMap, p * 3.7 + uCloud.yx).g - 0.5) * 0.22;
   float edge = mix(0.86, 0.3, uCloud.z);
-  return smoothstep(edge - 0.1, edge + 0.14, n);
+  return smoothstep(edge - 0.2, edge + 0.3, n);
 }
 /** Share of sunlight that passes the clouds above a point on the ground. */
 float cloudLight(vec3 p) {

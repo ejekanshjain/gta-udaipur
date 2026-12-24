@@ -326,6 +326,8 @@ export class Game {
     this.crowd.populate()
     this.debris.populate()
     this.last = performance.now()
+    // A few frames behind the loading screen send everyone who has arrived to the graphics card.
+    await new Promise(r => setTimeout(r, 200))
   }
 
   /** Moves the player far away behind a loading screen. */
@@ -950,7 +952,11 @@ export class Game {
     store.set({ settings: s })
     setVibration(s.vibration)
     this.sound.volume({ master: s.master, music: s.music, effects: s.effects })
-    if (q) this.view.setQuality(s.quality)
+    if (q) {
+      this.view.setQuality(s.quality)
+      // Draw behind the menu for a moment, so new shaders are ready before you return.
+      this.covered = 0
+    }
     this.fill()
   }
 
@@ -1214,7 +1220,10 @@ export class Game {
     this.publish()
     this.grounding()
     this.shading(real)
-    view.render(screen === 'pause' || screen === 'map' ? 0 : real)
+    // The pause menu and the map hide the city once they have faded in, so it need not be drawn.
+    const hidden = screen === 'pause' || screen === 'map'
+    this.covered = hidden ? this.covered + real : 0
+    if (this.covered < 0.3) view.render(hidden ? 0 : real)
     input.end()
     this.measure(now)
   }
@@ -1238,6 +1247,9 @@ export class Game {
     const hit = this.physics.world.castRay(ray, 150, true, undefined, GROUP.rayWorld)
     view.sky.shade += ((hit ? 1 : 0) - view.sky.shade) * Math.min(1, dt * 1.2)
   }
+
+  /** Seconds that a menu has covered the whole screen. */
+  private covered = 0
 
   /** A slow glide along the City Palace behind the title, or around you when you saved far away. */
   private flyover(t: number) {

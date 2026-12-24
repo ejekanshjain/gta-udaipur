@@ -35,10 +35,11 @@ const EVERYDAY = new Set<Blip['kind']>([
 ])
 
 const texts = new Map<string, HTMLCanvasElement>()
+const textKey = (l: Label, ratio: number) => `${l.name}${l.x}@${ratio}`
 
 /** A cached label, so a frame only copies images. */
 function textSprite(l: Label, ratio: number) {
-  const key = `${l.name}${l.x}@${ratio}`
+  const key = textKey(l, ratio)
   let c = texts.get(key)
   if (c) return c
   c = document.createElement('canvas')
@@ -104,6 +105,8 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     vx: 0,
     vz: 0,
     dirty: true,
+    /** True once the ground is painted. Names and signs follow a frame later, so opening the map never stalls. */
+    opened: false,
     route: null as Float32Array | null,
     path: new Path2D(),
     hover: null as { x: number; y: number } | null,
@@ -335,7 +338,13 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
       x.stroke(m.path)
     }
     x.setTransform(1, 0, 0, 1, 0, 0)
+    if (!m.opened) {
+      m.opened = m.dirty = true
+      return
+    }
 
+    // New names take a few ms of drawing a frame, and the rest wait for the next one.
+    const until = performance.now() + 4
     // Landmarks first, then names. A name that would cover an earlier one is skipped.
     const boxes: number[] = []
     const free = (l: number, t: number, r: number, b: number) => {
@@ -349,6 +358,10 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
       if (m.mpp > l.upTo * (compact ? 0.8 : 1) || m.mpp < (l.from ?? 0)) continue
       toScreen(f, l.x, l.z, at)
       if (at.x < -150 || at.y < -100 || at.x > c.width + 150 || at.y > c.height + 100) continue
+      if (performance.now() > until && !texts.has(textKey(l, ratio))) {
+        m.dirty = true
+        continue
+      }
       const t = textSprite(l, ratio)
       const w = t.width * k
       const h = t.height * k

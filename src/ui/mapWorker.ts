@@ -513,7 +513,8 @@ function paint(job: TileJob) {
   const x0 = world.h.x0 + job.tx * TILE * mpp
   const z0 = world.h.z0 + job.ty * TILE * mpp
   const canvas = new OffscreenCanvas(TILE, TILE)
-  const c = canvas.getContext('2d') as Ctx
+  // Painted on the processor. The graphics process also shows the game, and thousands of roads would hold it up.
+  const c = canvas.getContext('2d', { willReadFrequently: true }) as Ctx
   const img = c.createImageData(TILE, TILE)
   paintGround(img, s, x0, z0, mpp)
   c.putImageData(img, 0, 0)

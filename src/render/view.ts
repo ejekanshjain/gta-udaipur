@@ -324,9 +324,9 @@ export class View {
     cam.updateMatrixWorld()
     sendTextures(this.renderer, this.streamer.rush)
     this.pace.begin()
-    this.sky.refreshReflections()
-    // The lake mirror and the cached shadows take turns, so no frame pays for both.
-    if (this.frame++ % 2 === 0)
+    // New sky reflections, the lake mirror, and the cached shadows take turns, so no frame pays for two of them.
+    if (this.sky.refreshReflections()) this.frame++
+    else if (this.frame++ % 2 === 0)
       this.water.reflect(this.renderer, this.scene, cam, this.noMirror, this.streamer)
     else {
       this.shadows.stamp = this.streamer.stamp

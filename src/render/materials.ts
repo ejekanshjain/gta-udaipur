@@ -29,12 +29,15 @@ float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.3
 
 /** Rain darkens flat ground, fills its dips with water, drops rings into the puddles, and mirrors street lamps. */
 const WET = /* glsl */ `
+      // In a street the lowest part of a reflection shows dark house fronts, not sky.
+      float open = 1.0;
       vec3 ripple = vec3(0.0);
       if (uWet > 0.01) {
         float flatness = smoothstep(0.75, 0.97, inverseTransformDirection(normalize(vNormal), viewMatrix).y);
-        float dip = texture(uAlbedo, vec3(vWorld.xz / 13.0, ${L.GRASS}.0)).g * 0.6 + texture(uAlbedo, vec3(vWorld.xz / 3.7, ${L.DIRT}.0)).g * 0.4;
-        float pool = smoothstep(0.36, 0.27, dip) * uWet;
-        diffuseColor.rgb *= mix(1.0, mix(0.62, 0.38, pool), uWet * max(flatness, 0.35));
+        // Blurred copies of two ground textures give soft puddle shapes over about a fifth of the ground.
+        float dip = texture(uAlbedo, vec3(vWorld.xz / 13.0, ${L.GRASS}.0), 3.0).g * 0.6 + texture(uAlbedo, vec3(vWorld.xz / 3.7, ${L.DIRT}.0), 3.0).g * 0.4;
+        float pool = smoothstep(0.24, 0.212, dip) * uWet;
+        diffuseColor.rgb *= mix(1.0, mix(0.5, 0.26, pool), uWet * max(flatness, 0.3));
         gloss = max(gloss, flatness * uWet * (0.22 + 0.7 * pool));
         if (pool > 0.05 && flatness > 0.5) {
           vec2 cell = floor(vWorld.xz * 3.0), f = fract(vWorld.xz * 3.0) - 0.5;
@@ -69,22 +72,22 @@ vec2 relief(vec2 uv, vec2 gx, vec2 gy, float layer) {
   float vn = abs(dot(v, n));
   // Offset in tiles for each metre of depth.
   // Seen at a slant the steps would smear sideways, so the depth flattens out as the view grazes the wall.
-  vec2 slide = vec2(dot(v, T) / dot(T, T), dot(v, B) / dot(B, B)) / max(vn, 0.55) * smoothstep(30.0, 18.0, dist) * smoothstep(0.12, 0.6, vn);
-  const float TOP = 0.2, SPAN = 0.8, STEPS = 8.0;
+  vec2 slide = vec2(dot(v, T) / dot(T, T), dot(v, B) / dot(B, B)) / max(vn, 0.6) * smoothstep(30.0, 18.0, dist) * smoothstep(0.18, 0.7, vn);
+  // A blurred depth turns every hard drop into a short ramp. A ray can then never jump over an edge and fray it.
+  float lod = max(2.0, 1.0 + log2(256.0 * max(length(gx), length(gy))));
+  const float TOP = 0.12, SPAN = 0.8, STEPS = 10.0;
   float ray = TOP, prevRay = TOP;
   float h = 0.0;
-  // Each pixel starts its march at a different depth, which turns the steps into fine grain that edge smoothing hides.
-  float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  for (float i = 0.0; i < STEPS; i++) {
-    ray = TOP - SPAN * (i + start) / (STEPS - 1.0);
-    h = textureGrad(uSurface, vec3(uv + slide * ray, layer), gx, gy).a * SPAN - 0.6;
+  for (float i = 1.0; i <= STEPS; i++) {
+    ray = TOP - 0.52 * i / STEPS;
+    h = (textureLod(uSurface, vec3(uv + slide * ray, layer), lod).a * SPAN - 0.6) * 0.65;
     if (h >= ray) break;
     prevRay = ray;
   }
   // Close in on the surface between the last two samples.
   for (int k = 0; k < 4; k++) {
     float mid = (prevRay + ray) * 0.5;
-    if (textureGrad(uSurface, vec3(uv + slide * mid, layer), gx, gy).a * SPAN - 0.6 >= mid) ray = mid;
+    if ((textureLod(uSurface, vec3(uv + slide * mid, layer), lod).a * SPAN - 0.6) * 0.65 >= mid) ray = mid;
     else prevRay = mid;
   }
   return uv + slide * (prevRay + ray) * 0.5;
@@ -156,11 +159,12 @@ export function cityMaterial(
         vec3 nw = inverseTransformDirection(normalize(vNormal), viewMatrix);
         nw = normalize(nw + ripple);
         vec3 r = reflect(-toEye, nw);
-        // Water mirrors little of a grey sky except at a grazing angle.
-        float f = mix(0.12, 0.03, uWet) + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), mix(4.0, 6.0, uWet));
+        open = mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.5, r.y)), uWet);
+        // A damp street hardly shines, and standing water mirrors the sky.
+        float f = mix(0.12, 0.06 + 0.3 * gloss * gloss, uWet) + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), mix(4.0, 6.0, uWet));
         // After dark the sky holds no detail worth the texture reads.
         vec3 sky = uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
-        totalEmissiveRadiance += sky * f * gloss * mix(0.75, 0.5, uWet) + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
+        totalEmissiveRadiance += sky * f * open * gloss * mix(0.75, 0.85, uWet) + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
       }
       if (uNight > 0.01 && tex.a > 0.04) {
         bool sign = layer >= ${L.SIGN_0}.0 - 0.5;
@@ -211,8 +215,9 @@ export function terrainMaterial(
         vec3 toEye = normalize(cameraPosition - vWorld);
         vec3 nw = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix) + ripple);
         vec3 r = reflect(-toEye, nw);
-        float f = 0.03 + 0.9 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 6.0);
-        totalEmissiveRadiance += (uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z))) * f * gloss * 0.5;
+        open = mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.5, r.y)), uWet);
+        float f = 0.03 + 0.3 * gloss * gloss * uWet + 0.55 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 6.0);
+        totalEmissiveRadiance += (uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z))) * f * open * gloss * 0.8;
       }`,
     normal: detail
       ? /* glsl */ `if (far < 0.35) {
