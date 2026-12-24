@@ -50,6 +50,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Three stars in a boat | Police boats come | Three boats came alongside in 30 s and made the arrest | fast | fine |
 | Berths after the shoreline changed | Boats in deep water beside a bank, cars off the road | Boats on the road at Fateh Sagar and on land at Dudh Talai and Ambrai, one inside a building at Hanuman Ghat, and rare cars in the lane | rig | fixed, with a test on the real map |
 | Traffic at the Sevashram and Pratap Nagar flyovers | Stays on the deck or on the street | 2,742 samples, none in between | rig | fine |
+| Get in a saloon and an Aravalli Thump by the ghats with F, weave for 12 s, brake, and get out | In, drive, and out, with no error | In after 1.6 s each. The saloon reached 75 km/h and hit walls. A hard hit threw the hero off the Thump, and he got up | fast | fine |
 | Four stars on foot by Gangaur Ghat until you die, then continue | Officers close in, you wake at the hospital with a bill | Died to police, woke at the hospital with full health, no stars, and ₹250 paid | fast | fine |
 | Reload the page after that and walk | You stand near where you saved and can move | As it should | game | fine |
 | Rush hour at Delhi Gate, 16 random runs | Nobody waits for good | One in four trapped a vehicle for up to 108 s. The longest wait is now 24 s | rig | fixed |
