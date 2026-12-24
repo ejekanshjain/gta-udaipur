@@ -57,19 +57,23 @@ export const play: Activity['run'] = async (m, a) => {
   cane.castShadow = true
   const tip = new THREE.Object3D()
   tip.position.z = 2.65
-  rod.add(cane, tip)
+  // Held at the hip, the rod points up and out over the water.
+  const lift = new THREE.Group()
+  lift.rotation.x = -0.72
+  lift.add(cane, tip)
+  rod.add(lift)
   p.person.hold(rod)
   p.person.play('aim', { loop: true, upper: true })
   const float = m.prop(new THREE.Group())
   const red = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 14, 10),
+    new THREE.SphereGeometry(0.17, 14, 10),
     new THREE.MeshStandardMaterial({ color: '#ff3b2f', roughness: 0.4, emissive: '#5a0c06' })
   )
   const white = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8),
+    new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8),
     solid('#fff8ea', 0.5)
   )
-  white.position.y = 0.15
+  white.position.y = 0.25
   float.add(red, white)
   float.visible = false
   const pts = new Float32Array(3 * 14)
@@ -97,7 +101,11 @@ export const play: Activity['run'] = async (m, a) => {
   catchMesh.add(body, fin)
   catchMesh.visible = false
 
-  const shot = film(g, 46)
+  const shot = film(g, 44)
+  // Stand the camera on whichever side has open air.
+  const free = (o: number) =>
+    !g.solidAt(x - sx * 3.6 - sz * o, z - sz * 3.6 + sx * o, p.pos.y + 0.6)
+  const side = free(2.3) ? 2.3 : free(-2.3) ? -2.3 : 1.2
   const T = new THREE.Vector3()
   /** Distance and side of the float from you. */
   const at = { d: 0, side: 0, dip: 0 }
@@ -123,8 +131,8 @@ export const play: Activity['run'] = async (m, a) => {
     // The cane bends to the load.
     cane.rotation.x = tight * 0.16
     p.person.lookAt(line.visible ? float.position : null)
-    const back = 3.2
-    shot.eye.set(x - sx * back - sz * 1.3, p.pos.y + 2.2, z - sz * back + sx * 1.3)
+    const back = 3.6
+    shot.eye.set(x - sx * back - sz * side, p.pos.y + 2, z - sz * back + sx * side)
     shot.look.set(
       x + sx * (4 + at.d * 0.55) - sz * at.side * 0.5,
       level + 0.6,

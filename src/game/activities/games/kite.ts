@@ -5,8 +5,8 @@ import type { Activity } from '../types'
 import { live } from '../types'
 import { canLeave, film } from './stage'
 
-/** The roof you fly from: a wide one with nothing taller around it. */
-const ROOF = { x: -65, y: 620.1, z: -462.5 }
+/** The roof you fly from: the top of the triple arch at Gangaur Ghat, with only the lake in front. */
+const ROOF = { x: -145, y: 607.3, z: -395 }
 /** Heading the wind blows, out over the lake. */
 const WIND = -1.45
 /** The sky you fly in is a sheet this far out, in metres. */

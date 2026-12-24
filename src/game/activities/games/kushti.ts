@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Person } from '../../../people'
 import { rumble } from '../../gamepad'
 import type { Npc } from '../../npc'
 import { store } from '../../store'
@@ -15,21 +16,35 @@ const FOES: [name: string, look: string, power: number, wits: number][] = [
 ]
 /** What he tries, how it reads on screen, and the way you must push the stick. */
 const MOVES = [
-  { say: 'He pulls left', x: 1, y: 0, tip: 'Press {D}' },
-  { say: 'He pulls right', x: -1, y: 0, tip: 'Press {A}' },
-  { say: 'He dives for your legs', x: 0, y: -1, tip: 'Press {S}' },
-  { say: 'He leans back', x: 0, y: 1, tip: 'Press {W}' }
+  { say: 'He pulls left', x: 1, y: 0, key: 'Right {D}' },
+  { say: 'He pulls right', x: -1, y: 0, key: 'Left {A}' },
+  { say: 'He dives for your legs', x: 0, y: -1, key: 'Down {S}' },
+  { say: 'He leans back', x: 0, y: 1, key: 'Up {W}' }
 ]
 const V = new THREE.Vector3()
 
+/** Tips the whole body forward from the feet. The game itself keeps people upright. */
+const tip = (p: Person, angle: number) => {
+  for (const c of p.root.children) c.rotation.x = angle
+}
+
 /** Mud wrestling: read his move, answer it, and push while he is short of breath. */
 export const play: Activity['run'] = async (m, a, keep) => {
+  try {
+    return await bouts(m, a, keep)
+  } finally {
+    tip(m.g.player.person, 0)
+  }
+}
+
+const bouts: Activity['run'] = async (m, a, keep) => {
   const { g } = m
   const p = g.player
   canLeave(m)
   const [cx, cz] = [a.x, a.z + 12]
   fence(m, cx, cz, 9)
   const y = g.ground.at(cx, cz)
+  g.view.clutter.enabled = false
   const pit = m.prop(new THREE.Group())
   pit.position.set(cx, y, cz)
   const mud = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 0.12, 48), solid('#a4572c', 1))
@@ -94,18 +109,18 @@ export const play: Activity['run'] = async (m, a, keep) => {
     pair.z += (pz - pair.z) * Math.min(1, dt * 4)
     shake = Math.max(0, shake - dt)
     const tremble = Math.sin(m.clock * 31) * 0.012 * (0.4 + shake)
-    const gap = 0.37
+    const gap = 0.52
     if (foe && !foe.downFor) {
       p.pos.set(pair.x - s * (gap + tremble), y + 0.07, pair.z - c * (gap + tremble))
       p.heading = pair.h
-      p.person.root.position.copy(p.pos)
-      p.person.root.rotation.set(0.1 + grip * 0.08, pair.h, 0, 'YXZ')
+      tip(p.person, 0.3 + grip * 0.12)
+      tip(foe.person, 0.3 - grip * 0.12)
       foe.pos.set(pair.x + s * (gap - tremble), y + 0.07, pair.z + c * (gap - tremble))
       foe.heading = pair.h + Math.PI
       p.person.locomote(0.5)
       foe.speed = 0.5
     }
-    V.set(cx - Math.cos(0.4) * 6.4, y + 1.75, cz + Math.sin(0.4) * 6.4 - 1.4)
+    V.set(cx - Math.cos(0.4) * 4.7, y + 1.5, cz + Math.sin(0.4) * 4.7 - 0.8)
     shot.eye.copy(V)
     shot.look.set(pair.x, y + 0.95, pair.z)
   })
@@ -113,11 +128,11 @@ export const play: Activity['run'] = async (m, a, keep) => {
   p.frozen = true
   let won = 0
   for (const [name, look, power, wits] of FOES) {
-    const hud = (label: string, tip = '') =>
+    const hud = (label: string, key = '') =>
       store.set({
         play: {
           big: { value: `${won + 1}`, small: `of ${FOES.length}` },
-          rows: [['Against', name], ...(tip ? [['Answer', tip] as [string, string]] : [])],
+          rows: [['Against', name], ...(key ? [['Answer', key] as [string, string]] : [])],
           meter: { label }
         }
       })
@@ -168,7 +183,7 @@ export const play: Activity['run'] = async (m, a, keep) => {
       if (!move && m.clock > next && !tired) {
         move = MOVES[Math.floor(Math.random() * MOVES.length)]
         until = m.clock + wits + 0.25
-        hud(move.say, move.tip)
+        hud(move.say, move.key)
         g.activities.banner(move.say, '', 'bad')
         g.sound.play('whoosh', { gain: 0.6 })
       } else if (move) {
@@ -200,11 +215,12 @@ export const play: Activity['run'] = async (m, a, keep) => {
       return Math.abs(grip) >= 1
     })
     const good = grip >= 1
+    tip(p.person, 0)
+    tip(foe.person, 0)
     V.set(Math.sin(pair.h), 0.35, Math.cos(pair.h))
     p.person.stop('aim')
     foe.person.stop('aim')
     if (!good) {
-      p.person.root.rotation.set(0, p.heading, 0)
       const f = foe
       foe = null
       f.person.play('cheer', { loop: true })
@@ -216,7 +232,6 @@ export const play: Activity['run'] = async (m, a, keep) => {
     }
     won++
     foe.fall(V.multiplyScalar(210))
-    p.person.root.rotation.set(0, p.heading, 0)
     g.sound.play('bodyFall', { at: foe.pos })
     g.sound.play('cheer', { gain: 1 })
     g.camera.jolt(0.4)

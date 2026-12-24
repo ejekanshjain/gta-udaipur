@@ -59,7 +59,7 @@ export const JOBS: Row[] = [
     keys: [
       ['Throttle', 'W'],
       ['Slow down', 'S'],
-      ['Steer', 'A']
+      ['Steer', 'A D']
     ]
   },
   {

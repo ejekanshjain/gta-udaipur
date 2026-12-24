@@ -18,6 +18,8 @@ const COLORS: Record<Kind, string> = {
   ride: '#9fdcff',
   fight: '#ff5a4a'
 }
+/** Side jobs you can start from the driver's seat, by vehicle. */
+const DUTY: Record<string, string> = { police: 'job-police', ambulance: 'job-ambulance' }
 const BETS = [100, 500, 2000]
 /** Beacons light up within this many metres. */
 const NEAR = 110
@@ -108,6 +110,9 @@ export class Activities {
       const high = a.y === undefined || Math.abs(p.pos.y - a.y) < 2.5
       if (d < (p.inVehicle ? 5 : 2.4) && high && p.speed < 6) this.near = a
     }
+    // Work that belongs to a vehicle starts wherever you sit in one.
+    const job = p.inVehicle && p.speed < 3 ? DUTY[p.vehicle?.kind ?? ''] : undefined
+    if (!this.near && job) this.near = LIST.find(a => a.id === job) ?? null
   }
 
   /** Ends whatever street story is under way, because something bigger begins. */
@@ -232,6 +237,8 @@ export class Activities {
   private finish(a: Activity, out: Outcome | null, failed: string | null) {
     const { g } = this
     this.marks.length = 0
+    // Games clear the grass from their ground.
+    g.view.clutter.enabled = g.settings.quality !== 'low'
     store.set({ play: null, mission: null, route: null })
     // Death, arrest, and leaving have their own cards or none.
     if (store.state.screen !== 'play' || failed === '') return

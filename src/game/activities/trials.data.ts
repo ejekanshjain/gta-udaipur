@@ -154,14 +154,14 @@ export const TRIAL_LIST: Activity[] = TRIALS.map(t => ({
     t.ride === 'heli'
       ? [
           ['Lean forward', 'W'],
-          ['Turn', 'A'],
+          ['Turn', 'A D'],
           ['Climb', 'Shift'],
           ['Descend', 'Ctrl']
         ]
       : t.ride === 'plane'
         ? [
             ['Power', 'W'],
-            ['Bank', 'A'],
+            ['Bank', 'A D'],
             ['Nose up', 'Shift'],
             ['Nose down', 'Ctrl']
           ]
@@ -240,7 +240,7 @@ export const DROP_LIST: Activity[] = DROPS.map(d => ({
   reward: d.reward,
   keys: [
     ['Open the parachute', 'Space'],
-    ['Steer', 'A'],
+    ['Steer', 'A D'],
     ['Dive', 'W'],
     ['Slow down to land', 'S']
   ],

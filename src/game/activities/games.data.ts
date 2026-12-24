@@ -15,7 +15,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     reward: 900,
     keys: [
       ['Swing', 'Space'],
-      ['Pick your side', 'A'],
+      ['Pick your side', 'A D'],
       ['Hit it in the air', 'W']
     ]
   },
@@ -31,7 +31,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     medals: [8, 5, 2],
     reward: 1000,
     keys: [
-      ['Turn the nose', 'A'],
+      ['Turn the nose', 'A D'],
       ['Pull to dart', 'Space'],
       ['Let out line', 'S']
     ]
@@ -49,7 +49,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     reward: 900,
     keys: [
       ['Cast, strike, and reel', 'Space'],
-      ['Lean against the fish', 'A']
+      ['Lean against the fish', 'A D']
     ]
   },
   {
@@ -82,7 +82,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     reward: 1100,
     bets: true,
     keys: [
-      ['Slide the striker', 'A'],
+      ['Slide the striker', 'A D'],
       ['Aim', 'Mouse'],
       ['Hold for power', 'Space']
     ]
@@ -99,7 +99,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     medals: [2600, 1700, 1100],
     reward: 1200,
     keys: [
-      ['Choose', 'A'],
+      ['Choose', 'A D'],
       ['Play it', 'Space']
     ]
   },
@@ -116,7 +116,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     reward: 1300,
     keys: [
       ['Push', 'Space'],
-      ['Counter his move', 'A']
+      ['Counter his move', 'W A S D']
     ]
   }
 ]

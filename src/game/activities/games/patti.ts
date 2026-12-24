@@ -8,6 +8,8 @@ import { canLeave, fence, film, solid } from './stage'
 const START = 1000
 const BOOT = 20
 const DEALS = 10
+/** Height of the drum they play on. */
+const TABLE = 0.56
 /** The most one bet can be. */
 const LIMIT = 320
 
@@ -42,10 +44,31 @@ export const play: Activity['run'] = async (m, a) => {
   )
   mat.position.copy(mid).setY(y + 0.012)
   mat.receiveShadow = true
+  // A brass drum for a table, and cane stools round it.
   const cloth = m.prop(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.02, 40), solid('#1f7a5a', 0.95))
+    new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.03, 40), solid('#1f7a5a', 0.95))
   )
-  cloth.position.copy(mid).setY(y + 0.028)
+  cloth.position.copy(mid).setY(y + TABLE)
+  const drum = m.prop(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.36, TABLE, 24),
+      new THREE.MeshStandardMaterial({ color: '#b98a3a', metalness: 0.5, roughness: 0.45 })
+    )
+  )
+  drum.position.copy(mid).setY(y + TABLE / 2)
+  drum.castShadow = true
+  const cane = solid('#c99a5b', 0.85)
+  const cover = solid('#c2305a', 0.9)
+  const stool = (x: number, z: number) => {
+    const o = m.prop(new THREE.Group())
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.42, 18), cane)
+    body.position.y = 0.21
+    body.castShadow = true
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.04, 18), cover)
+    pad.position.y = 0.43
+    o.add(body, pad)
+    o.position.set(x, y, z)
+  }
   cloth.receiveShadow = true
   const lamp = m.prop(
     new THREE.Mesh(
@@ -57,7 +80,7 @@ export const play: Activity['run'] = async (m, a) => {
       })
     )
   )
-  lamp.position.set(mid.x - sz * 0.5, y + 0.13, mid.z + sx * 0.5)
+  lamp.position.set(mid.x - sz * 0.42, y + TABLE + 0.11, mid.z + sx * 0.42)
   const chips = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.026, 0.026, 0.009, 16),
     solid('#ffffff', 0.5),
@@ -77,20 +100,22 @@ export const play: Activity['run'] = async (m, a) => {
   m.prop(chips)
 
   p.place(a.x, a.z, h)
+  stool(a.x - sx * 0.12, a.z - sz * 0.12)
   p.frozen = true
   p.person.play('sit', { loop: true })
   const looks = ['turban_1', 'shopkeeper', 'kurta_2']
   const men = looks.map((look, i) => {
     const t = h + (i - 1) * 1.25
     const [x, z] = [mid.x + Math.sin(t) * 1.2, mid.z + Math.cos(t) * 1.2]
+    stool(x + Math.sin(t) * 0.12, z + Math.cos(t) * 0.12)
     const n = m.actor(look, x, z, t + Math.PI)
     n.person.play('sit', { loop: true })
     n.person.lookAt(mid)
     return n
   })
   const shot = film(g, 44)
-  shot.eye.set(a.x - sx * 1.5 - sz * 0.5, y + 1.75, a.z - sz * 1.5 + sx * 0.5)
-  shot.look.set(mid.x + sx * 0.3, y + 0.42, mid.z + sz * 0.3)
+  shot.eye.set(a.x - sx * 1.5 - sz * 0.5, y + 1.95, a.z - sz * 1.5 + sx * 0.5)
+  shot.look.set(mid.x + sx * 0.3, y + 0.62, mid.z + sz * 0.3)
 
   const seats: Seat[] = [
     ['You', 0.5],

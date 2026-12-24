@@ -101,9 +101,9 @@ export const play: Activity['run'] = async (m, a) => {
   }
   // Three shelves, one row that swings on a rope, and a few far away.
   for (const [d, up, n] of [
-    [10, 1.05, 5],
-    [16, 1.5, 6],
-    [23, 2.1, 6]
+    [8, 1.05, 5],
+    [13, 1.5, 6],
+    [19, 2.1, 6]
   ]) {
     const long = n * 1.5
     const c = at(d, 0, up - 0.27)
@@ -121,11 +121,12 @@ export const play: Activity['run'] = async (m, a) => {
       add(i === 2 && d > 12 ? 'goat' : 'pot', d, side, 0)
       const k = marks[marks.length - 1]
       k.home.y = c.y + (k.kind === 'goat' ? 0.35 : 0.27)
+      k.o.position.y = k.home.y
     }
   }
-  for (let i = 0; i < 4; i++) add(i % 2 ? 'gold' : 'pot', 19, (i - 1.5) * 2.6, 3.4, 1.5)
-  add('gold', 31, -4, 1.4, 0.4)
-  add('gold', 33, 5, 1.6, 0.4)
+  for (let i = 0; i < 4; i++) add(i % 2 ? 'gold' : 'pot', 16, (i - 1.5) * 2.6, 3.4, 1.5)
+  add('gold', 27, -4, 1.4, 0.4)
+  add('gold', 29, 5, 1.6, 0.4)
 
   // Lend a pistol and plenty of rounds, then set the count back afterwards.
   const { ammo } = g.combat

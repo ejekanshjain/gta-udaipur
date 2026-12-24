@@ -6,6 +6,8 @@ import { Navigator } from '../roads'
 import { LIST } from './list'
 import { lay } from './races'
 import { RACES } from './races.data'
+import { track } from './rides'
+import { JUMPS } from './stunts.data'
 
 let w: World
 let nav: Navigator
@@ -39,4 +41,18 @@ test('races are 1 to 12 km long, and boats keep clear of the shore', () => {
       expect(w.shoreAt(at.x, at.z), `${r.id} at ${s} m`).toBeLessThan(-10)
     }
   }
+})
+
+test('ramps point downhill over open ground, and the train has 4 km of track', () => {
+  const o = new Occupancy(w)
+  for (const [id, , x, z, h] of JUMPS)
+    for (let s = -60; s <= 80; s += 5) {
+      const [px, pz] = [x + Math.sin(h) * s, z + Math.cos(h) * s]
+      expect(o.blocked(px, pz), `${id} at ${s} m`).toBe(false)
+    }
+  const line = track(w, 1650, 840, 4900)
+  let long = 0
+  for (let i = 1; i < line.length; i++)
+    long += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])
+  expect(long).toBeGreaterThan(4000)
 })

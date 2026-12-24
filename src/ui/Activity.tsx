@@ -5,9 +5,9 @@ import { store, useGame } from '../game/store'
 import { useFrame } from './frame'
 import { Icon } from './icons'
 import { Cap, Keyed } from './Keys'
-import { useMenu } from './nav'
+import { useMenu, usePad } from './nav'
 import { BigButton } from './Pause'
-import { money } from './text'
+import { money, PAD_KEYS } from './text'
 
 const Cards = lazy(() => import('./CardTable'))
 
@@ -135,7 +135,7 @@ function StartCard() {
         <div className="border-nila short:mt-3 mt-6 flex flex-wrap gap-x-7 gap-y-2 border-t-2 pt-4 text-[1.2rem]">
           {a.keys.map(([action, key]) => (
             <span key={action} className="whitespace-nowrap">
-              <Cap k={key} /> <span className="text-dhool ml-1">{action}</span>
+              <Caps keys={key} /> <span className="text-dhool ml-1">{action}</span>
             </span>
           ))}
         </div>
@@ -201,6 +201,19 @@ function ResultCard() {
 export function ActivityCards() {
   const screen = useGame(s => s.screen)
   return screen === 'activity' ? <StartCard /> : screen === 'result' ? <ResultCard /> : null
+}
+
+/** Key caps for one action, such as "A D". On a controller, keys that share a stick show it once. */
+function Caps({ keys }: { keys: string }) {
+  const pad = usePad()
+  const list = keys.includes('Mouse') ? [keys] : keys.split(' ')
+  const seen = new Set<string>()
+  return list
+    .filter(k => {
+      const name = pad ? (PAD_KEYS[k] ?? k) : k
+      return !seen.has(name) && seen.add(name)
+    })
+    .map(k => <Cap key={k} k={k} />)
 }
 
 const TONE = { info: '#fff3dc', good: '#ffb91f', bad: '#ff6a55' }
@@ -318,7 +331,7 @@ export function PlayOverlay() {
           <div className="inked flex flex-wrap justify-center gap-x-6 text-[1.2rem]">
             {play.keys.map(([action, key]) => (
               <span key={action} className="whitespace-nowrap">
-                <Keyed text={`{${key}} ${action}`} />
+                <Caps keys={key} /> {action}
               </span>
             ))}
           </div>

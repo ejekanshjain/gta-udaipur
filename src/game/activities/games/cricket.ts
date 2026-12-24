@@ -5,7 +5,7 @@ import type { Activity } from '../types'
 import { live } from '../types'
 import { canLeave, fence, film, solid } from './stage'
 
-const PITCH = 17
+const PITCH = 14
 const EDGE = 25
 const BALLS = 12
 const WICKETS = 3
@@ -53,6 +53,14 @@ export const play: Activity['run'] = async (m, a) => {
   p.frozen = true
   g.combat.arm(p.person, 'cricket', 'bat')
 
+  // A strip of rolled earth, and no tall grass.
+  g.view.clutter.enabled = false
+  const strip = m.prop(
+    new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, PITCH + 3), solid('#b98d5c', 1))
+  )
+  strip.position.copy(at(0, 0, 0.012))
+  strip.rotation.y = h
+  strip.receiveShadow = true
   // Bricks stand in for stumps. Slippers and stones mark the boundary.
   const bricks = m.prop(new THREE.Group())
   const clay = solid('#b4532f')
@@ -79,7 +87,7 @@ export const play: Activity['run'] = async (m, a) => {
   }
   m.prop(markers)
   const ball = m.prop(
-    new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), solid('#d9402c', 0.55))
+    new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), solid('#d9402c', 0.55))
   )
   ball.castShadow = true
   ball.visible = false
@@ -108,10 +116,10 @@ export const play: Activity['run'] = async (m, a) => {
   const mark = at(PITCH / 2 + 6, 0.9)
   const bowler = m.actor('student_m', mark.x, mark.z, h + Math.PI)
 
-  const shot = film(g, 40)
+  const shot = film(g, 36)
   const rest = () => {
-    shot.eye.copy(at(-PITCH / 2 - 5.2, 1.5, 2.15))
-    shot.look.copy(at(4, -0.3, 0.9))
+    shot.eye.copy(at(-PITCH / 2 - 4.6, 0.95, 1.95))
+    shot.look.copy(at(3, -0.15, 0.85))
   }
   rest()
 

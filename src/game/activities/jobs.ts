@@ -37,22 +37,27 @@ export function corner(g: Game, x: number, z: number, near: number, far: number,
   return null
 }
 
-/** Puts the hero at the wheel of a work vehicle on the street next to a place. */
+/** Puts the hero at the wheel of a work vehicle: the one they sit in, or a fresh one on the street next to a place. */
 function hire(m: Script, kind: VehicleKind, x: number, z: number, color?: number) {
   const { g } = m
-  const r = g.world.nearestRoad(x, z, 80, e => g.world.edgeClass[e] <= 5)
-  const at = r ?? { x, z, dx: 0, dz: 1 }
-  sweep(g, at.x, at.z, 14)
-  const v = m.vehicle(kind, at.x, at.z, Math.atan2(at.dx, at.dz), { color })
-  m.tough(v, 0.45)
-  mount(g, v)
-  m.failIf(() => v.wrecked, `The ${v.spec.name} is a wreck.`)
+  const mine = g.player.inVehicle ? g.player.vehicle : null
+  let v = mine?.kind === kind && !mine.wrecked && mine.health > 0.5 ? mine : null
+  if (!v) {
+    const r = g.world.nearestRoad(x, z, 80, e => g.world.edgeClass[e] <= 5)
+    const at = r ?? { x, z, dx: 0, dz: 1 }
+    sweep(g, at.x, at.z, 14)
+    v = m.vehicle(kind, at.x, at.z, Math.atan2(at.dx, at.dz), { color })
+  }
+  const work = v
+  m.tough(work, 0.45)
+  mount(g, work)
+  m.failIf(() => work.wrecked, `The ${work.spec.name} is a wreck.`)
   let away = 0
   m.always(dt => {
-    away = g.player.vehicle === v || g.player.state === 'boarding' ? 0 : away + dt
+    away = g.player.vehicle === work || g.player.state === 'boarding' ? 0 : away + dt
     if (away > 25) m.lose('You walked off the job.')
   })
-  return v
+  return work
 }
 
 /** Anyone who fits the area and is grown up. */
