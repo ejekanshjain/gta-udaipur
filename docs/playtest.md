@@ -461,3 +461,11 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Anything solid that reaches into an old-city street, all 637 streets checked | Nothing | 341 places: shop steps, quilts, chairs, porch posts. The worst left 1.1 m of an 11 m road. Props that reach into a road are no longer solid | rig | fixed |
 | Press W against a wall at 10 to 70 degrees, a pole, or a corner, from a standstill, 12 vehicles | You scrape along or glance off | All move 4 m within 1 to 4 s, up to 5 s at a pole in the middle of the bumper. Square to a wall takes 3 to 6 s | rig | fixed |
 | Ten narrow lanes for 40 s each, steered badly on purpose, 12 vehicles | You never get stuck | The auto stood still for 67 of 400 s before, and 0.6 s now. Bus and tractor still have to back out of the tightest corners | rig | fixed |
+| Tap, hold, and let go of D on each animal | It answers at once and straightens | First response in 17 to 50 ms. A 0.9 s hold turns the elephant 40° and the horse 86°, with no swing back | game, rig | fixed |
+| Hold S while riding | It stops, then steps back | It used to turn to face the camera, which followed it, so it spun for ever. Now it stops and walks straight back | rig | fixed |
+| Ten old-city lanes for 40 s each, ridden badly on purpose, 5 animals | Never stuck | No animal stood still for more than 2 s. The horse threw its rider twice, both at a gallop straight into a wall | rig | fixed |
+| Bucking, 2,500 tries each by a simulated person | Most stay on by the second try | A quick or average person stays on 95 to 100% of the time. A slow one stays on the cow 40%, then 65%, then 85% | rig | fixed |
+| Gallop until the breath runs out | It slows down | It used to buck you off after 2 s more. Now it trots, and a note says why | code | fixed |
+| Camel hears a hoot, buffalo comes near the lake | A small habit and a short note | The camel steps aside and hurries for 2 s, the buffalo trots faster | game | fine |
+| A car hits you on the horse at 43 km/h, and on the elephant | You are thrown, and the animal waits | Health fell to 59 and 79. Both animals lived and stood 5 to 8 m away | fast | fine |
+| Two stars on a horse for 45 s | A chase, and no jokes | You got away unhurt, and no mood note appeared | fast | fine |

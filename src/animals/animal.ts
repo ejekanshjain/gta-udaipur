@@ -904,7 +904,7 @@ export class Animal {
     this.turning = near(this.turning, r.turning, 8, dt)
     this.heading = r.heading
     // A handler's tap brings it down faster than a rest at noon.
-    this.down = step(this.down, this.act === 'lie' ? 1 : 0, (dt / this.spec.settle) * 1.7)
+    this.down = step(this.down, this.act === 'lie' ? 1 : 0, (dt / this.spec.settle) * 2.5)
     this.seat = step(this.seat, 0, dt * 2)
     this.side = step(this.side, 0, dt * 2)
     this.position.x = r.x

@@ -669,7 +669,13 @@ export class Riding {
     if (into > 0.94 && this.speed > 4.5) this.balk()
     this.speed = Math.min(this.speed, THREE.MathUtils.lerp(this.spec.gallop, 0.7, into))
     const [tx, tz] = [ray.dir.x + x * into, ray.dir.z + z * into]
-    const turn = into < 0.96 ? Math.sign(tx * ray.dir.z - tz * ray.dir.x) : -Math.sign(this.hand)
+    // It reads the wall like any animal: square to it, it turns to the open side by itself.
+    const turn =
+      into < 0.96
+        ? Math.sign(tx * ray.dir.z - tz * ray.dir.x)
+        : this.hand
+          ? -Math.sign(this.hand)
+          : this.roomier()
     if (turn) this.guide = turn * (0.8 + 1.6 * into)
   }
 
@@ -782,6 +788,7 @@ export class Riding {
     if (this.phase === 'kneel' && (a.kneeling >= 0.98 || !this.spec.kneels)) this.climb()
     if (this.phase === 'rise' && a.kneeling <= 0.02) {
       this.phase = 'ride'
+      this.t = 0
       const { temper } = this.spec
       if (Math.random() < temper * 1.3) this.g.later(0.9, () => this.provoke(temper))
     }
@@ -1244,7 +1251,8 @@ export class Riding {
     t.distance = this.pose ? far : 3.8
     t.height = this.pose ? up : 1.4
     t.speed = this.phase === 'ride' ? this.speed : 0
-    t.pedal = this.phase === 'ride' && this.want !== 0
+    // Once the hero is up, the view comes round behind them without a key.
+    t.pedal = this.phase === 'ride' && (this.want !== 0 || this.t < 2)
     t.lean = this.phase === 'ride' ? clamp(-this.turning * this.speed * 0.006, -0.08, 0.08) : 0
     return t
   }
