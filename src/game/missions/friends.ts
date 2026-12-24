@@ -272,6 +272,9 @@ export function hangout(
     z: g.player.pos.z,
     after: [],
     run: async m => {
+      // A quiet drive with a friend. Nobody writes tickets for a bumped mirror today.
+      g.police.enabled = false
+      g.traffic.share = 0.5
       const { pos } = g.player
       let at = m.kerb(pos.x + 45, pos.z + 30)
       for (const [dx, dz] of [
@@ -286,7 +289,6 @@ export function hangout(
       }
       const n = m.actor(f.look, at.x, at.z, at.heading)
       m.failIf(() => !n.alive, `${f.name} was hurt. The day is over.`)
-      m.failIf(() => g.police.stars > 2, `${f.name} wants no part of this and went home.`)
       n.person.play('wave', { loop: true })
       const pal = new Companion(m, n)
       pal.following = false
@@ -312,6 +314,17 @@ export function hangout(
         told = m.clock + 12
         g.notify(f.name, 'Wait for me!', 'info')
       })
+      const v = g.player.inVehicle ? g.player.vehicle : null
+      if (v && v.spec.seats.length > 1) {
+        m.objective(`Wait for ${f.name.split(' ')[0]} to get in`)
+        const late = m.clock + 14
+        await m.until(() => {
+          // Someone who cannot reach the door gets in anyway, as long as you wait for them.
+          if (m.clock > late && Math.abs(v.speed) < 1 && n.pos.distanceTo(v.position) < 12)
+            pal.ride(v)
+          return pal.riding || !g.player.inVehicle
+        })
+      }
       await m.goTo(o.x, o.z, {
         radius: 10,
         stop: true,
