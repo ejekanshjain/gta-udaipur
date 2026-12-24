@@ -8,7 +8,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
 - Play the 20 missions by hand at normal speed. The test driver finished them all, but it cannot say how they feel.
 - Fly the other trials, pass the other speed cameras, and win a slide medal. One of each was played, and one stunt jump: Mallatalai Hop.
-- Ride the city bus and the sunset boat to their last stops, and see the aarti at Gangaur Ghat start. It did not start in 12 s at 6:36 pm.
+- Ride the city bus and the sunset boat to their last stops, and look at the aarti at Gangaur Ghat from close by.
 - Reach five stars and shake the police off by hand. A test drive had three stars for 60 s.
 - Drive the way back of a stock run, and see a passing rider come close to the camera.
 - Hit the other 15 stunt jumps. Their run-ups were cleared of walls and trees, but only Mallatalai Hop was driven afterwards.

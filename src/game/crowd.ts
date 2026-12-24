@@ -332,8 +332,8 @@ export class Crowd {
   /** When a crowd may gasp together again. */
   private gaspAt = 0
 
-  /** Sends people running from a point. */
-  scare(at: THREE.Vector3, range: number) {
+  /** Sends people running from a point. A ceremony or a procession goes on when mild is set. */
+  scare(at: THREE.Vector3, range: number, mild = false) {
     this.g.traffic.panic(at, range * 1.3)
     if (range > 60) this.g.talk.commentary.say('explosion')
     let near = 999
@@ -345,6 +345,7 @@ export class Crowd {
       if (n.mood === 'hunt' && n.health > 22) continue
       // Nor does someone who wants their car back, unless there are guns or a blast.
       if (n.act && range < 30) continue
+      if (mild && this.g.life.owns(n)) continue
       near = Math.min(near, d)
       this.panic(n, at)
       seen++
@@ -387,7 +388,7 @@ export class Crowd {
   witness(victim: Npc, by: 'player' | 'other', dead: boolean) {
     if (by === 'player') this.g.economy.street.hurt(victim, dead)
     if (victim.team === 'gang' && by === 'player' && !dead) return
-    this.scare(victim.pos, dead ? 32 : 13)
+    this.scare(victim.pos, dead ? 32 : 13, by === 'other' && !dead)
     if (victim.alive && victim.team === 'civilian' && !victim.keep) {
       // Some people hit back until they are badly hurt. The rest run.
       if (by === 'player' && victim.person.seed % 1 > 0.6 && victim.health > 22) {
@@ -487,6 +488,13 @@ export class Crowd {
         F.set(s, 0.32, c).multiplyScalar(Math.min(900, sp * 62))
         n.speed = 0
         const harm = Math.max(0, (sp - 3.5) * 6.5)
+        if (!mine && sp < 4.5 && n.mood === 'calm') {
+          // Creeping traffic only makes people step aside.
+          n.pos.x += (side > 0 ? -c : c) * 0.12
+          n.pos.z += (side > 0 ? s : -s) * 0.12
+          this.g.talk.cry(n, 'gasp', 0.02)
+          return true
+        }
         if (n.person.isChild) {
           // Children always leap aside.
           n.pos.x += (side > 0 ? -c : c) * 0.4

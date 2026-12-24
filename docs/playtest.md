@@ -661,7 +661,7 @@ Played with `tools/play/session.mjs` at normal speed through real keys, with a p
 | Hear out all eight strangers | You help and get paid | All eight work. Two stood in closed yards, and nobody could bring a horse there. Both moved to the street | game | fixed |
 | Get thrown off on the way to the wedding, and walk back | You still need the horse | The story ended without it. Now it sends you back for the horse | code | fixed, not played again |
 | Wedding, Gangaur, Holi, and an accident in the bazaar | They go on around you | All fled within 0 to 23 s, because a passing car brushed someone. Now all four played for 24 s with nobody lost | film | fixed |
-| The aarti at Gangaur Ghat | Priests, lamps, and a crowd | It did not start in 12 s at 6:36 pm | game | open |
+| The aarti at Gangaur Ghat | Priests, lamps, and a crowd | It starts while you look away, but broke up after 13 to 24 s, when a slow car bumped a passer-by. Slow traffic now nudges people aside. Seen from the square, and it went on for all 35 s | game | fixed |
 | Five street events | You can help each time | The bag, the phone, the fight, the coins, and the auto that needs a push all end well | game | fine |
 | Chase the phone thief | Praise, not an arrest | Bystanders called the police on you, and you ended up Busted. The police now stay out of it | code | fixed, not played again |
 | Walk into a corner of any home | You stand in the corner | The room vanished, and you fell 70 m to your death | game | fixed |
