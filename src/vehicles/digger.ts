@@ -1,3 +1,4 @@
+import type * as THREE from 'three'
 import type { Model } from './models'
 
 /** Joints of the digger's arms as height and place along its length: front loader, its bucket, rear boom, and the rear arm on it. */
@@ -7,6 +8,17 @@ export const JOINTS = {
   boom: [0, 0.54, -2.33],
   dipper: [0, 2.83, -2.6]
 } as const
+/** Where the lip of the front bucket is when the loader is raised so far, from 0 to 1, in the digger's own space. */
+export function lip(front: number, out: THREE.Vector3) {
+  const a = front * 1.05
+  const [, ly, lz] = JOINTS.loader
+  const [dy, dz] = [JOINTS.scoop[1] - ly, JOINTS.scoop[2] - lz]
+  return out.set(
+    0,
+    ly + dy * Math.cos(a) + dz * Math.sin(a),
+    lz + dz * Math.cos(a) - dy * Math.sin(a) + 0.7
+  )
+}
 type Arm = keyof typeof JOINTS
 const ARMS = Object.keys(JOINTS) as Arm[]
 

@@ -194,7 +194,10 @@ export class Zones implements Feature {
         if (Math.hypot(p.x - e.x, p.z - e.z) > e.half + 3) continue
         this.slide = { n: e.n, s: e.s, score: 0, way: e.way, out: 0 }
         live.meter = 0
-        this.all.banner(SLIDES[e.n].title, `Slide for ${SLIDES[e.n].medals[2]} points or more`)
+        this.all.banner(
+          SLIDES[e.n].title,
+          `Slide to the far marker. Bronze needs ${SLIDES[e.n].medals[2]} points`
+        )
         this.hud()
         return
       }
@@ -236,7 +239,16 @@ export class Zones implements Feature {
     const s = this.slide
     this.slide = null
     store.set({ play: null })
-    if (!s || !full) return
+    if (!s) return
+    if (!full) {
+      // Say why no medal came. Someone who only drove across the marker did not try.
+      if (s.score >= 40)
+        this.all.banner(
+          `${Math.round(s.score)} Points`,
+          'No medal. You left the road or stopped before the far marker'
+        )
+      return
+    }
     const a = LIST.find(q => q.id === SLIDES[s.n].id)
     if (!a || s.score < 40) return
     const { all, g } = this

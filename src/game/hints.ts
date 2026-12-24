@@ -7,6 +7,8 @@ interface Hint {
   text: string
   /** True while the hint makes sense. */
   when: (g: Game) => boolean
+  /** Still useful while the police hunt you. The others wait for a calm moment. */
+  hunted?: true
 }
 
 const drives = (g: Game) => g.player.inVehicle && g.player.seat === 0
@@ -16,26 +18,30 @@ const air = (g: Game) => drives(g) && g.player.vehicle?.spec.class === 'air'
 const HINTS: Hint[] = [
   {
     id: 'police',
+    hunted: true,
     text: 'Get out of sight of the police and stay hidden until the stars go out',
     when: g => g.police.stars > 0
   },
   {
     id: 'heli',
+    hunted: true,
     text: 'Hold {Shift|RT} to climb and {Ctrl|LT} to descend. Use {W A S D} to fly around',
     when: g => air(g) && g.player.vehicle?.kind === 'heli'
   },
   {
     id: 'plane',
+    hunted: true,
     text: 'Use {W S} for power. Past 100 km/h, hold {Shift|RT} to take off',
     when: g => air(g) && g.player.vehicle?.kind !== 'heli'
   },
   {
     id: 'digger',
-    text: 'Hold {Shift} to raise the bucket and {Ctrl} to lower it. With {Space} held, they move the rear arm',
+    text: 'Hold {Shift} to raise the bucket and {Ctrl} to lower it. Drive up to a parked car and lift to tip it over',
     when: g => drives(g) && g.player.vehicle?.kind === 'digger'
   },
   {
     id: 'drive',
+    hunted: true,
     text: 'Use {W S|RT} to drive, {A D|LS} to steer, and {Space|RB} for the handbrake',
     when: g => drives(g) && !air(g)
   },
@@ -57,21 +63,25 @@ const HINTS: Hint[] = [
   { id: 'run', text: 'Hold {Shift} to sprint', when: g => g.player.state === 'foot' },
   {
     id: 'aim',
+    hunted: true,
     text: 'Hold {Right Mouse} to aim, then press {Left Mouse} to fire',
     when: g => g.player.state === 'foot' && g.combat.dangerous
   },
   {
     id: 'reload',
+    hunted: true,
     text: 'Press {R} to reload, whether you stand, run, aim, or drive',
     when: g => g.combat.dangerous && g.player.state === 'foot' && (g.stats.shots ?? 0) > 3
   },
   {
     id: 'cover',
+    hunted: true,
     text: 'Press {Q|RB} next to a wall to take cover. Aim to lean out, or fire without aiming',
     when: g => g.player.state === 'foot' && g.combat.dangerous && !!store.state.wanted
   },
   {
     id: 'block',
+    hunted: true,
     text: 'Hold {Right Mouse|LT} to block. Press {Left Mouse|RT} as a blow comes to counter it',
     when: g => g.player.state === 'foot' && !g.combat.dangerous && g.combat.melee.threatened
   },
@@ -138,7 +148,8 @@ export class Hints {
       this.until = g.time + GAP
     }
     if (!this.now && g.time > this.until && !g.player.frozen) {
-      this.now = HINTS.find(h => !this.seen.has(h.id) && h.when(g)) ?? null
+      this.now =
+        HINTS.find(h => !this.seen.has(h.id) && (h.hunted || !g.police.stars) && h.when(g)) ?? null
       if (this.now) {
         this.until = g.time + SHOW
         this.seen.add(this.now.id)

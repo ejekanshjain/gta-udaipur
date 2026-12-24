@@ -98,7 +98,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | --- | --- | --- |
 | Street, bike, boat, and farm road races | played | activities |
 | Stunt jumps with a slow camera, and flying trials | basic | activities |
-| Digger whose bucket and rear arm move | basic | driving |
+| Digger whose bucket lifts and throws cars and bikes | done | driving |
 | Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | done | activities |
 | Strangers with short stories, and random events on the street | played | activities |
 | Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | played | activities |

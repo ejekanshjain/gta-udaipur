@@ -145,8 +145,13 @@ export class Police {
     speed: number
   } | null = null
   private heliAt = 0
+  /** Whether the last hunt ended because they lost you, and not with an arrest or a death. */
+  escaped = false
   /** Where you were last seen. */
   readonly lastSeen = new THREE.Vector3()
+  /** Which way you went then, and how fast. */
+  private lastWay = 0
+  private lastPace = 0
   /** Missions can switch off the normal response. */
   enabled = true
   /** Stars can't fall below this while a mission holds them. */
@@ -211,6 +216,8 @@ export class Police {
   private spotted() {
     const { player } = this.g
     this.lastSeen.copy(player.pos)
+    this.lastWay = player.vehicle?.heading ?? player.heading
+    this.lastPace = Math.abs(player.vehicle?.speed ?? player.speed)
     this.wantedLook = this.g.economy.wardrobe.signature(player.hero)
     this.wantedRide = player.vehicle
   }
@@ -249,6 +256,8 @@ export class Police {
       }
       this.tipped = Math.max(this.tipped, time + (this.stars ? 5 : 11))
       if (!this.stars) {
+        // They know already, so the call no longer matters.
+        this.witness.stop()
         this.callAt = time + 1.5
         this.patience = 5
         for (const o of this.beat.splice(0)) {
@@ -262,7 +271,10 @@ export class Police {
       }
       if (n >= 4) this.blockAt = Math.min(this.blockAt, time + 8)
     }
-    if (n === 0 && this.stars > 0) this.standDown()
+    if (n === 0 && this.stars > 0) {
+      this.escaped = true
+      this.standDown()
+    }
     this.stars = n
     store.set({ wanted: n })
   }
@@ -414,16 +426,20 @@ export class Police {
     return true
   }
 
-  /** Sends a jeep from a street out of sight. */
-  private dispatch() {
+  /** Sends a jeep from a street out of sight. While they search, it comes to where you were last seen, not to you. */
+  private dispatch(evading: boolean) {
     const { world: w, player, view } = this.g
+    const to = evading ? this.lastSeen : player.pos
+    // Nobody searches a place you left long ago, and no jeep turns up beside you by chance.
+    if (evading && to.distanceTo(player.pos) > 230) return
+    const least = evading ? 90 : 42
     const look = view.camera.getWorldDirection(Q)
     for (let i = 0; i < 30; i++) {
       const a = Math.random() * Math.PI * 2
       const r = 48 + Math.random() * (40 + i * 3)
       const [dx, dz] = [Math.sin(a), Math.cos(a)]
-      const hit = w.nearestRoad(player.pos.x + dx * r, player.pos.z + dz * r, 40, e => roomy(w, e))
-      if (!hit || Math.hypot(hit.x - player.pos.x, hit.z - player.pos.z) < 42) continue
+      const hit = w.nearestRoad(to.x + dx * r, to.z + dz * r, 40, e => roomy(w, e))
+      if (!hit || Math.hypot(hit.x - player.pos.x, hit.z - player.pos.z) < least) continue
       if (!this.free(hit.x, hit.z)) continue
       // It must not pop up in front of you: either behind the camera or hidden by buildings.
       const ahead = dx * look.x + dz * look.z > 0.25
@@ -432,7 +448,7 @@ export class Police {
         this.g.clearView(player.pos, P.set(hit.x, this.g.ground.at(hit.x, hit.z), hit.z))
       )
         continue
-      const toward = (player.pos.x - hit.x) * hit.dx + (player.pos.z - hit.z) * hit.dz > 0 ? 1 : -1
+      const toward = (to.x - hit.x) * hit.dx + (to.z - hit.z) * hit.dz > 0 ? 1 : -1
       this.jeep(hit.x, hit.z, Math.atan2(hit.dx * toward, hit.dz * toward), 'chase')
       return
     }
@@ -595,9 +611,11 @@ export class Police {
       this.heat = 0
       this.count()
       store.set({ evading: false })
+      if (!this.g.missions.active)
+        this.g.notify('You Lost Them', 'The police gave up the search.', 'good')
       return
     }
-    this.muster()
+    this.muster(evading)
     const lethal = this.stars >= 3 || (this.stars >= 2 && combat.dangerous)
     const orders: Orders = {
       stars: this.stars,
@@ -636,7 +654,7 @@ export class Police {
   }
 
   /** Keeps enough jeeps coming and clears the ones left behind. */
-  private muster() {
+  private muster(evading: boolean) {
     const { player, time } = this.g
     this.units = this.units.filter(u => {
       const d = u.driver.v.position.distanceTo(player.pos)
@@ -659,7 +677,7 @@ export class Police {
     ).length
     if (active < JEEPS[this.stars] && time > this.callAt) {
       this.callAt = time + 6.5 - this.stars * 0.8
-      if (!this.afloat) this.dispatch()
+      if (!this.afloat) this.dispatch(evading)
       else if (
         this.units.filter(u => u.driver.v.kind === 'policeBoat').length < Math.min(3, this.stars)
       )
@@ -759,7 +777,8 @@ export class Police {
     }
     u.driver.ram = this.stars >= 2 && player.inVehicle
     u.driver.gap = u.driver.ram ? 0 : 7
-    u.driver.update(dt, o.goal.x, o.goal.z, run)
+    const to = o.seen ? o.goal : this.guess(this.units.indexOf(u))
+    u.driver.update(dt, to.x, to.z, run)
     // Stuck behind another jeep, a cart, or a cow: they get out and run.
     u.idle = Math.abs(v.speed) < 1.5 && time - u.since > 3 ? u.idle + dt : 0
     const near = d < 17 && Math.abs(v.speed) < 4
@@ -767,6 +786,18 @@ export class Police {
       u.idle = 0
       this.deploy(u)
     }
+  }
+
+  /** Where a jeep looks for you: on along the way you were going, each one a little to another side. */
+  private guess(n: number) {
+    // In steps, so the driver does not plan a new route in every frame.
+    const far = Math.min(240, Math.floor(this.unseen / 4) * 4 * this.lastPace * 0.8)
+    const a = this.lastWay + (n - (this.units.length - 1) / 2) * 0.6
+    return Q.set(
+      this.lastSeen.x + Math.sin(a) * far,
+      this.lastSeen.y,
+      this.lastSeen.z + Math.cos(a) * far
+    )
   }
 
   /** Hold still with an officer beside you and you are arrested. Move or fight, and the lathis come out. */
@@ -1111,6 +1142,7 @@ export class Police {
 
   /** Clears the wanted level and every officer. */
   reset() {
+    this.escaped = false
     this.witness.stop()
     this.told = false
     this.tipped = 0

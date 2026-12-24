@@ -4,6 +4,7 @@ import type { Animal } from '../animals'
 import type { Person } from '../people'
 import type { Cause } from '../people/ragdoll'
 import type { Vehicle } from '../vehicles'
+import { lip } from '../vehicles/digger'
 import { ROAD } from '../world/data'
 import { Boarding } from './boarding'
 import type { CameraTarget } from './camera'
@@ -27,6 +28,9 @@ const S = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 const TURN = new THREE.Quaternion()
 const ASIDE = new THREE.Vector3()
+const LIP = new THREE.Vector3()
+const EDGE = new THREE.Vector3()
+const BACK = new THREE.Quaternion()
 
 /** What can hurt the hero. */
 export type Harm =
@@ -1192,7 +1196,43 @@ export class Player {
       sound.play('doorBusOpen', { at: v.position, gain: 0.35, rate: 0.6 })
     }
     v.arms[arm] = to
+    this.scoop(v, arm === 'front' && way > 0)
   }
+
+  /** The bucket hooks a car or bike in front of it as it rises, and tips it over. */
+  private scoop(v: Vehicle, rising: boolean) {
+    lip(v.arms.front, LIP).applyQuaternion(v.quaternion).add(v.position)
+    if (rising && !this.load && v.arms.front < 0.5)
+      for (const c of this.g.fleet.all)
+        if (c !== v && c.spec.class !== 'heavy' && c.position.distanceToSquared(LIP) < 20) {
+          if (this.under(c) > 0.9) continue
+          c.knock()
+          this.load = c
+          break
+        }
+    const c = this.load
+    if (!c) return
+    if (this.under(c) > 1.3 || v.arms.front < 0.1) {
+      this.load = null
+      return
+    }
+    const { body } = c
+    const rise = body.velocityAtPoint(EDGE).y
+    const push = THREE.MathUtils.clamp((LIP.y - EDGE.y) * 5 - rise, 0, 2.5)
+    if (push) body.applyImpulseAtPoint({ x: 0, y: push * body.mass() * 0.35, z: 0 }, EDGE, true)
+  }
+  /** Finds the spot low on a vehicle's side that is nearest to the bucket, as EDGE, and returns how far off it is. */
+  private under(c: Vehicle) {
+    const { x, z } = c.spec.size
+    EDGE.copy(LIP).sub(c.position).applyQuaternion(BACK.copy(c.quaternion).invert())
+    EDGE.x = THREE.MathUtils.clamp(EDGE.x, -x / 2, x / 2)
+    EDGE.z = THREE.MathUtils.clamp(EDGE.z, -z / 2, z / 2)
+    EDGE.y = 0.25
+    EDGE.applyQuaternion(c.quaternion).add(c.position)
+    return Math.hypot(EDGE.x - LIP.x, EDGE.z - LIP.z)
+  }
+  /** What the digger's bucket holds up. */
+  private load: Vehicle | null = null
   private whineAt = 0
 
   private drive(dt: number) {

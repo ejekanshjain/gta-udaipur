@@ -9,7 +9,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Play the 20 missions by hand at normal speed. The test driver finished them all, but it cannot say how they feel.
 - Fly the other trials, pass the other speed cameras, and win a slide medal. One of each was played, and one stunt jump: Mallatalai Hop.
 - Ride the city bus and the sunset boat to their last stops, and look at the aarti at Gangaur Ghat from close by.
-- Reach five stars and shake the police off by hand. A test drive had three stars for 60 s.
+- Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s.
 - Drive the way back of a stock run, and see a passing rider come close to the camera.
 - Hit the other 15 stunt jumps. Their run-ups were cleared of walls and trees, but only Mallatalai Hop was driven afterwards.
 - Play these fixes, which nobody has seen in the game yet: a fist fight beside a constable stays at one star, one arrest costs one bail, closing the tab on the Busted card still costs bail, and no handcart blocks the lane to Kaka's auto.
@@ -22,7 +22,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Nobody has filmed boarding the open jeep over its sill.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
 - For the world agent: the opening view at Gangaur Ghat, from -122, -416 towards -112, -406 at 7:36 am, is a slope of plain grey paving. A brown strip of dirt shows where it meets the road. Colour begins only at the bazaar behind you.
-- The digger's arms move, but they lift nothing. Their shapes for collisions stay where they were.
+- The digger's front bucket lifts and throws cars and bikes. Its rear arm still does nothing, and the arms' shapes for collisions stay where they were.
 - For the world agent: `src/world/landmarks/clear.ts` now keeps a strip clear at every stunt ramp, read from `JUMPS`.
 - For the story agent: Khamma Ghani turns the camera to the auto after Kaka's talk, one line before `m.board`.
 

@@ -138,7 +138,7 @@ export class Commentary {
     this.money = g.money
     // The law.
     if (police.stars > this.stars) this.say('wanted')
-    else if (!police.stars && this.stars) this.say('escape')
+    else if (!police.stars && this.stars && police.escaped) this.say('escape')
     this.stars = police.stars
     // Fights.
     if (s.hit && s.hit.id !== this.hitId) {

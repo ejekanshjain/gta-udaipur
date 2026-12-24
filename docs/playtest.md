@@ -687,3 +687,20 @@ Played with `tools/play/session.mjs` at normal speed through real keys, with a p
 | Play The Sun of Mewar, the stealth mission in Manek Chowk | Passed | Passed in 6:49 by the test player: past the guards, out of the gate, and back to Kaka | test player | fine |
 | Play Monsoon Climb | Passed | The test player lost the race once, with 7 falls. Not looked into | test player | open |
 | Drive the Fateh Sagar road, Hiran Magri main road, University Road, and Pratap Nagar for 14 s each after the new trees and walls | Free way, no damage | Nothing hit on any of them, up to 74 km/h | test player | fine |
+
+## The Third Tester: To the Real End
+
+Played with `tools/play/session.mjs` at normal speed through real keys, from the marker or the first crime to the last card.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Reach three stars and drive away | A chase you can win | New jeeps kept turning up round you while the police searched. Now they come to where you were last seen, spread out along the way you went, and the stars went out after 42 s | game | fixed |
+| Reach three stars, take a scooter, and drive away | The same | Free after 44 s, 305 m from the nearest jeep | game | fine |
+| Reach three stars in the old city and run | Lanes help you | Free after 45 s, with officers 36 to 51 m away and a dog on your heels | game | fine |
+| Get away | You are told | The stars only vanished. Now a line says "You Lost Them" | game | fixed |
+| Stand still at three stars | You die, and learn why | Dead after 25 to 30 s. The card says to break away early from three stars | game | fine |
+| Punch someone by a constable and stand still | An arrest you saw coming | One star after 6 s, an officer beside you 8 s later, a bribe offered for ₹280, then Busted and ₹360 bail | game | fine |
+| Leave the police station after an arrest | No joke about an escape | The commentator said you had slipped past the police. Now only a real escape earns that line | game | fixed |
+| Shoot someone while a passer-by phones the police | One clear message | "Someone Is Calling", "The Police Want You", and "Call Cut Off" came within 1 s. The last one is gone once you have a star | game | fixed |
+| Get your first stars as a new player | No lessons in walking | "Use W A S D to walk" showed while officers fired. Lessons now wait until the police are gone | game | fixed |
+| Lift the digger's bucket under a car and a motorbike | Something useful | The bucket hooked them, lifted them 2.8 m, and threw them aside | film | fixed |
