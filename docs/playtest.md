@@ -134,3 +134,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | --- | --- | --- | --- | --- |
 | Trouble at Lal Ghat, start to end | A fight that takes some care | All seven men fell in 13 s, with 3% health lost. They are tougher now | fast | fixed |
 | Khamma Ghani, first drive to Jagdish Chowk | Meera gets in | Works in 75 to 200 s, depending on traffic | fast | fine |
+| Get in a parked plane at the airport | Walks to the cockpit and sits down | As expected | game | fine |
+| Wheelie and stoppie on the Thump | Front or rear wheel lifts, rider stays on | 18 degrees up and 26 degrees down | game | fine |
+| Walk to a moored speedboat at the City Palace and drive off | Boards from the bank and reaches speed | Aboard after 5.5 s, 71 km/h | game | fine |
+| Hot-wire a parked car, and bail out at 45 km/h | A wait before the engine starts, and a tumble you get up from | Engine after 1.9 s, and back on foot with 76 health | fast | fine |
