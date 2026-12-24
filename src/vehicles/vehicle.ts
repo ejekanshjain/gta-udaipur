@@ -502,8 +502,12 @@ export class Vehicle {
     const parked = this.state === 'rest' || this.dazed || this.dead
     if (body.isSleeping()) {
       const { input: i } = this
+      if (this.pinned) {
+        const v = body.linvel()
+        if (v.x * v.x + v.y * v.y + v.z * v.z > 0.004) body.wakeUp()
+      } else this.pin(true)
       if (
-        parked ||
+        (parked && body.isSleeping()) ||
         !(i.throttle || i.steer || i.up || (sim instanceof Plane && sim.lever > 0.03))
       ) {
         // The rotor keeps spinning up or running down.
@@ -511,10 +515,11 @@ export class Vehicle {
         // A sleeping body stands still, so whatever wakes it shows up as a sudden change of speed.
         this.last.x = this.last.y = this.last.z = 0
         this.fresh = false
-        return
+        if (body.isSleeping()) return
       }
       body.wakeUp()
     }
+    if (this.pinned) this.pin(false)
     this.crash()
     f.push.x = f.push.y = f.push.z = 0
     if (this.spec.class !== 'boat') {
@@ -544,6 +549,20 @@ export class Vehicle {
   private readonly quaternionStep = this.turnNow.clone()
 
   /**
+   * Holds a sleeping vehicle in place. Rapier still pulls a sleeping body down while it touches someone who moves, so
+   * without this a vehicle you step out of sinks into the road and then jumps out of it.
+   */
+  private pin(on: boolean) {
+    this.pinned = on
+    this.body.setGravityScale(on ? 0 : 1, false)
+    if (!on) return
+    PULL.x = PULL.y = PULL.z = 0
+    this.body.setLinvel(PULL, false)
+    this.body.setAngvel(PULL, false)
+  }
+  private pinned = false
+
+  /**
    * Rapier switches a body off when a collision gives it an impossible speed, for example against a tumbling bike.
    * This puts the vehicle back where it was one step earlier, with most of its speed gone.
    */
@@ -567,8 +586,8 @@ export class Vehicle {
     const { p, v } = this.frame
     const floor = this.env.ground(p.x, p.z)
     const loose = this.env.solid?.(p.x, p.z) === false
-    if (p.y > floor - (loose ? 0 : 2.5)) return
-    p.y = floor + (loose ? 0 : 0.2)
+    if (p.y > floor - (loose ? 0 : 0.5)) return
+    p.y = floor
     v.y = Math.max(0, v.y)
     this.body.setTranslation(p, true)
     this.body.setLinvel(v, true)
