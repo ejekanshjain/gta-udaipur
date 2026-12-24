@@ -211,7 +211,7 @@ export class Traffic {
   target = 34
   /** Share of that number which is out now. Story missions thin the streets, so their drives keep moving. */
   share = 1
-  parkedMax = 32
+  parkedMax = 21
   private spawnAt = 0
   private parkAt = 0
   enabled = true
