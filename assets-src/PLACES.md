@@ -100,9 +100,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** Three tall cusped arches, two storeys of balconies with three roof pavilions, an eight-sided bastion in grey stone, and the haveli with its long carved gallery.
 
-**In the game:** All of these stand in the right order along the water.
+**In the game:** The paving lies 1.2 m above the lake with steps into the water. The gate has three tall cusped arches, iron balconies over a tiled band, and three open pavilions that rise past its battlements. The bastion is pale grey stone. The haveli has its dark carved gallery and the painted procession along its foot.
 
-**Still wrong:** The platform stands 3 m above the lake, and the real one is about 1 m above it. The tile panels of the street side are missing.
+**Still wrong:** The street side of the gate has plain windows where the real one has a colonnade. The tiles are plain bands of colour.
 
 **Viewpoints:** `gangaur`, `gangaur_street`, `bagore`
 
@@ -112,16 +112,19 @@ The photos are references only. None of them are in the repo unless `README.md` 
 - [Ghanghor Ghat](https://commons.wikimedia.org/wiki/File:Ghanghor_Ghat.jpg) (Ccchatty12, CC BY-SA 4.0)
 - [Beautiful Bagore Ki Haveli](https://commons.wikimedia.org/wiki/File:Beautiful_Bagore_Ki_Haveli.jpg) (Sharvarism, CC BY-SA 4.0)
 - [20191207 Gangaur Ghat and Bagore Ki Haveli, Udaipur 1524 7266](https://commons.wikimedia.org/wiki/File:20191207_Gangaur_Ghat_and_Bagore_Ki_Haveli,_Udaipur_1524_7266.jpg) (Jakub Hałun, CC BY-SA 4.0)
+- [Udaipur, Lal ghat (9710319787)](https://commons.wikimedia.org/?curid=47414437) (the gate and bastion, straight on)
+- [The Gangaur Ghat](https://commons.wikimedia.org/?curid=159369721) (the painted wall of the haveli)
+- [Szczyt bramy do ghatu Gangaur w Udajpurze](https://commons.wikimedia.org/?curid=94106876) (the pavilions and tiles close up)
 
 ## Lal Ghat, Hanuman Ghat, and Ambrai
 
 **Recognise it by:** White and cream houses that climb in steps from the water, domed kiosks standing in the lake, and big trees on the ghats.
 
-**In the game:** Every building has its real outline and height. The kiosks, steps, and banyans are modelled.
+**In the game:** Every building has its real outline and height. Walls that face the lake have arched windows, jharokhas, and long balconies, and half the roofs carry a cafe. The ghats lie about 1 m above the water.
 
-**Still wrong:** Hotel fronts are generic. Roof terraces have fewer umbrellas and railings than the real ones.
+**Still wrong:** No hotel copies its real front.
 
-**Viewpoints:** `lalghat`, `hanumanghat`, `ambrai`
+**Viewpoints:** `lalghat`, `lalghat_near`, `hanumanghat`, `ambrai`
 
 **Photos:**
 
@@ -134,9 +137,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A row of brick-edged arches on stone piers, an iron railing, and lamp posts. Chandpole is a white gate with two round towers.
 
-**In the game:** Both bridges have arches, piers, and railings. Both gates are modelled.
+**In the game:** Both bridges have arches, piers, and railings. The footbridge has lamp posts. Both gates are modelled.
 
-**Still wrong:** The lamp posts on the footbridge are missing.
+**Still wrong:** The bank beside Chandpole is plain.
 
 **Viewpoints:** `daiji`, `chandpole`
 
@@ -151,11 +154,11 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A long, low, white palace that fills its island. Two storeys, flat roofs, a few small domes, and a big tree at the north end.
 
-**In the game:** The island outline, white arcades, courts, lily pond, and jetty are modelled.
+**In the game:** A long white palace of two storeys that fills its island. It has flat roofs, three domed bays, three small kiosks, and trees at the north end.
 
-**Still wrong:** Too many domes, and the roofline is about one storey too high in the middle.
+**Still wrong:** The courts are guessed from the measured plan.
 
-**Viewpoints:** `lakepalace`
+**Viewpoints:** `lakepalace`, `lakepalace_east`
 
 **Photos:**
 
@@ -185,11 +188,11 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A small square lake with a walled garden, a steep scrub hill, green gondolas, and a white temple at the top.
 
-**In the game:** The lake, hill, ropeway, stations, and temple are modelled.
+**In the game:** The white pavilion with three ribbed domes stands in the lake under the hill, with steps from the hill road. A tall jet plays in the middle. The hill, ropeway, stations, and temple are modelled.
 
-**Still wrong:** The musical fountain garden and the sunset point terrace are plain.
+**Still wrong:** The hill has fewer trees than the photos show. The musical fountain garden and the sunset point terrace are plain.
 
-**Viewpoints:** `dudhtalai`, `karnimata`
+**Viewpoints:** `dudhtalai`, `dudhtalai_road`, `karnimata`
 
 **Photos:**
 
@@ -197,6 +200,8 @@ The photos are references only. None of them are in the repo unless `README.md` 
 - [Way to the god ( no special effects)](https://commons.wikimedia.org/wiki/File:Way_to_the_god_(_no_special_effects).jpg) (Kartik Chhajed, CC BY-SA 4.0)
 - [DoodhTalaiLakeEvening](https://commons.wikimedia.org/wiki/File:DoodhTalaiLakeEvening.jpg) (Vishal0soni at English Wikipedia, CC BY-SA 4.0)
 - [KarniMata SideRoof](https://commons.wikimedia.org/wiki/File:KarniMata_SideRoof.jpg) (Vishal0soni at English Wikipedia, CC BY 4.0)
+- [Doodh Talai Lake (51731096664)](https://commons.wikimedia.org/?curid=119726256) (the pavilion across the water)
+- [Udaipur view from ropeway](https://commons.wikimedia.org/?curid=87568826) (the lake, wall, and jet from above)
 
 ## Gulab Bagh and Saraswati Library
 
@@ -235,9 +240,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** Hathi Pol is a square gate tower between battlemented walls. The others are pairs of round bastions with a pointed gate between them.
 
-**In the game:** All seven gates stand in place, and their roads run clear.
+**In the game:** All seven gates stand in place, and their roads run clear. Hathi Pol is a square tower with battlements over its passage. Short stretches of the old wall stand beside Hathi Pol and Suraj Pol, up to the first house or road.
 
-**Still wrong:** Few photos exist. Hathi Pol should be squarer, and the old wall beside it is missing.
+**Still wrong:** Few photos exist, so the details are guesses.
 
 **Viewpoints:** `hathipol`, `delhigate`, `surajpol`, `udaipol`, `kishanpol`
 
@@ -283,11 +288,11 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A straight dam road with an ornate teal railing, white kiosks over the water, and blue sluice gates.
 
-**In the game:** The road, railing, and kiosks follow the shore.
+**In the game:** The dam is a paved promenade with white posts, teal railings, lamps, and kiosks over the water. Five blue sluice gates stand halfway, with a stepped spillway behind them. Snack stalls line both ends. The lakeside road under Moti Magri runs on an embankment with a stone parapet.
 
-**Still wrong:** The sluice, its stepped spillway, and the food stalls are missing.
+**Still wrong:** The dam is a footpath in the map, so nobody drives on it.
 
-**Viewpoints:** `fatehsagar_pal`, `fatehsagar_view`
+**Viewpoints:** `fatehsagar_pal`, `fatehsagar_sluice`, `fatehsagar_road`, `fatehsagar_view`
 
 **Photos:**
 
@@ -334,9 +339,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** White walled courts, a turquoise pool with a pale central kiosk and four black ones, a lotus pool with marble elephants, and bougainvillea.
 
-**In the game:** All three pools and the walls are modelled, with reflective water.
+**In the game:** All three pools and the walls are modelled. Jets play round the canopy, along the rims, and in the lotus pool. Bougainvillea lines the court walls.
 
-**Still wrong:** The fountains are still. More bougainvillea should spill over the walls.
+**Still wrong:** The garden outside the court is thin.
 
 **Viewpoints:** `saheliyon`
 
@@ -351,9 +356,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A round pond with a three-bowl fountain topped by a wheat ear, inside a ring road with lawns.
 
-**In the game:** Matches the one open photo and the mapped rings.
+**In the game:** The pond holds water up to its wall. Jets ring the three-bowl fountain, pedal boats drift on the pond, and snack stalls stand on the lawns.
 
-**Still wrong:** Pedal boats and food stalls are missing.
+**Still wrong:** The pedal boats don't move and can't be ridden.
 
 **Viewpoints:** `sukhadia`
 
@@ -383,9 +388,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** Wide roads with planted medians, government buildings behind walls, and a statue of Chetak.
 
-**In the game:** Real buildings, heights, and uses. The repeated glass blocks are gone.
+**In the game:** Real buildings, heights, and uses. The horse Chetak stands in bronze on a marble plinth in the middle of the circle, in a ring of lawn and jets.
 
-**Still wrong:** The Chetak statue is missing. No open photos of the hospital front were found.
+**Still wrong:** The statue follows descriptions, because no open photo was found. No open photos of the hospital front were found either.
 
 **Viewpoints:** `chetak`, `courtcircle`, `mbhospital`
 
@@ -398,9 +403,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A long pale station front with arches and domes, long covered platforms, and a parking yard.
 
-**In the game:** The station, platforms, footbridge, and trains are modelled.
+**In the game:** The station, platforms, footbridge, and trains are modelled. A sandstone gateway with three kiosks opens the yard, as in the photo from 2024.
 
-**Still wrong:** The yard in front is plain.
+**Still wrong:** The yard has no parked taxis or trees.
 
 **Viewpoints:** `station`
 
@@ -432,9 +437,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A quiet lake below bare hills with a stone dam. A crafts village of round mud huts and brick arches.
 
-**In the game:** The lake, dam road, and hills are real.
+**In the game:** The lake, dam road, and hills are real. Shilpgram has eight round mud huts with painted walls and cone roofs, a tiered open theatre, a gate, and craft stalls at its mapped position.
 
-**Still wrong:** Shilpgram has no huts yet.
+**Still wrong:** The brick arches are missing, and the huts don't follow the real plan.
 
 **Viewpoints:** `badi`, `shilpgram`
 
@@ -449,9 +454,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** More than 60 domed cenotaphs in grey and white stone, packed inside a wall, from tiny kiosks to halls with three domes.
 
-**In the game:** Each one stands on its own measured outline.
+**In the game:** Each one stands on its own measured outline, inside a limewashed wall with a gate on the north side.
 
-**Still wrong:** The surrounding wall, steps, and the stepped tank are missing.
+**Still wrong:** The stepped tank is missing.
 
 **Viewpoints:** `ahar`, `ahar2`
 
@@ -499,7 +504,7 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** Plotted two and three storey homes with gates, balconies, black water tanks, and parked scooters.
 
-**In the game:** Every plot has its real outline and height.
+**In the game:** Every plot has its real outline and height. Houses wear bold painted frames, grooved stair towers, or tiled bases, in stronger colours than before.
 
 **Still wrong:** No open street photos were found. Colours are sampled from the wider city.
 
@@ -513,9 +518,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** Rows of bright metal and concrete sheds, and marble yards.
 
-**In the game:** Real sheds on real plots.
+**In the game:** Real sheds on real plots. Yards with room hold slabs of marble on frames, rough blocks, and a blue gantry crane.
 
-**Still wrong:** Marble blocks, gantry cranes, and parked lorries are missing.
+**Still wrong:** Parked lorries are missing.
 
 **Viewpoints:** `madri`
 

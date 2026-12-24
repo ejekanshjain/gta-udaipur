@@ -17,7 +17,7 @@ import {
   stadium,
   sukhadia
 } from './parks'
-import { cityGates, clockTower, gangaur, ghats, jagdish } from './town'
+import { aharWall, cityGates, clockTower, gangaur, ghats, jagdish } from './town'
 import { airport, station } from './transport'
 
 export interface LandmarkData {
@@ -183,6 +183,7 @@ const SITES: Site[] = [
     build: (k, t) => mall(k, t.w)
   },
   { name: 'Chetak Circle', x: 676, z: -1617, range: 1500, near: 170, build: chetakCircle },
+  { name: 'Ahar Cenotaphs', x: 3645, z: -1262, range: 1200, near: 200, build: aharWall },
   { name: 'Shilpgram', x: -2034, z: -4064, range: 1200, near: 180, build: shilpgram },
   { name: 'Bhupal Stadium', x: 575, z: -1801, range: 2500, near: 280, build: stadium },
   { name: 'Lok Kala Mandal', x: 846, z: -1984, range: 2200, near: 200, build: lokKala },

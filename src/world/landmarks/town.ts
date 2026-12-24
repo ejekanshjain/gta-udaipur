@@ -909,6 +909,44 @@ function pol(
   })
 }
 
+/** The wall round the royal cenotaphs of Ahar, broken where a tomb or road meets it, with a gate on the north side. */
+export function aharWall(k: Kit, t: Tiler) {
+  const { w } = t
+  const built = new Occupancy(w)
+  const lime = hex('#e9e0cc')
+  const corners: Point[] = [
+    [3692, -1178.5],
+    [3697, -1200],
+    [3696.6, -1348],
+    [3590, -1350],
+    [3590, -1178.5]
+  ]
+  for (let i = 0; i < corners.length; i++) {
+    const f = new Line(...corners[i], ...corners[(i + 1) % corners.length])
+    for (let s = 0; s + 3 <= f.len + 0.1; s += 3) {
+      const free = [0, 1.5, 3].every(q => {
+        const [x, z] = f.flat(s + q)
+        const road = w.nearestRoad(x, z, 20, e => w.edgeClass[e] <= ROAD.foot)
+        return (!road || road.d > w.edgeWidth[road.edge] / 2 + 0.6) && !built.blocked(x, z)
+      })
+      const gate = i === 4 && s > 84 && s < 90
+      if (!free || gate) continue
+      const y = Math.min(k.g(...f.flat(s)), k.g(...f.flat(s + 3)))
+      k.bar(f, s, s + 3, y - 1, y + 2.1, -0.25, 0.25, L.PLASTER_WORN, lime)
+      k.bar(f, s, s + 3, y + 2.1, y + 2.28, -0.36, 0.36, L.WHITE, lime)
+      k.block(f, s, s + 3, y - 1, y + 2.3, -0.25, 0.25)
+    }
+  }
+  const f = new Line(...corners[4], ...corners[0])
+  const y = k.g(...f.flat(88.5))
+  for (const s of [83.6, 90]) {
+    k.bar(f, s, s + 1.4, y - 0.5, y + 4, -0.7, 0.7, L.PLASTER_WORN, lime)
+    k.block(f, s, s + 1.4, y - 0.5, y + 4, -0.7, 0.7)
+    k.chhatri(...f.at(s + 0.7, y + 4), 0.75, 1.5, lime, { dome: lime })
+  }
+  k.bar(f, 83.6, 91.4, y + 3.3, y + 4, -0.5, 0.5, L.WHITE, lime)
+}
+
 /** What is left of the old city wall beside a gate. It ends at the first house or road. */
 function rampart(k: Kit, t: Tiler, from: Point, to: Point, y: number, tone: Rgb) {
   const { w } = t

@@ -42,6 +42,14 @@ export const TREE = {
 } as const
 /** Values per tree in TileData.trees: kind, x, y, z, scale, turn. */
 export const TREE_STRIDE = 6
+/** Outline of a round glass lantern. */
+const LANTERN = [
+  [0.08, 0],
+  [0.17, 0.2],
+  [0.13, 0.38],
+  [0.001, 0.46]
+] as const
+
 /** Values per kerbside space in TileData.parking: x, y, z, heading, size (0 two-wheeler, 1 car, 2 auto). */
 export const PARK_STRIDE = 5
 
@@ -1216,6 +1224,12 @@ export class Tiler {
     }
     if (foot) {
       const iron: Rgb = [38, 40, 44]
+      // A lamp post stands over each pier on one side.
+      if (o > 0) {
+        const [x, y, z] = at(t0, y0, -0.1)
+        m.tube(x, y, z, 0.05, 0.035, 3.1, 5, L.PAINT, iron)
+        m.lathe(x, y + 3.05, z, LANTERN, 6, L.PAINT, [250, 240, 206])
+      }
       for (const h of [0.12, 0.55, 1])
         m.bar(at(t0, y0 + h, -0.1), at(t1, y1 + h, -0.1), 0.025, iron)
       for (let k = 0; k <= 8; k++) {
