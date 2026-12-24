@@ -173,6 +173,10 @@ def bake(job):
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'claude-scratchpad/sfx/raw'
     wanted = json.loads((Path(__file__).parent / 'wanted.json').read_text('utf8'))
+    # Nobody should download what the game never plays.
+    code = (ROOT / 'src/audio/fresh.ts').read_text('utf8')
+    spare = [w['id'] for w in wanted if f"'{w['id']}'" not in code]
+    wanted = [w for w in wanted if w['id'] not in spare]
     all_takes = [(f, w) for w in wanted for f in sorted(folder.glob(f"{w['id']}_[0-9]*.mp3"))]
     with ThreadPoolExecutor(3) as pool:
         faults = dict(zip([f for f, _ in all_takes], pool.map(lambda j: fault(*j), all_takes)))
@@ -202,6 +206,7 @@ def main():
     (ROOT / 'src/audio/sfx.json').write_text(json.dumps(index) + '\n')
     subprocess.run(['bunx', 'biome', 'format', '--write', 'src/audio/sfx.json'], cwd=ROOT, check=True, capture_output=True)
     print(f'Packed {len(jobs) - len(bad)} takes of {len(takes)} sounds, {sum(map(len, packs.values())) / 1e6:.1f} MB.')
+    print('Left out, because src/audio/fresh.ts does not name them:', ', '.join(spare))
     print('Silent or broken:', ', '.join(bad) or 'none')
 
 
