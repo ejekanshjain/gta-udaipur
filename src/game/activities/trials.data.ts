@@ -111,7 +111,7 @@ const ROOF_RUNS: Omit<TrialSpec, 'ride' | 'path' | 'planks'>[] = [
       'A short run over the roofs behind Jagdish Chowk. Kite season taught every child this route.',
     x: 73,
     z: -532,
-    medals: [26, 36, 55],
+    medals: [13, 18, 28],
     reward: 500
   },
   {
@@ -121,7 +121,7 @@ const ROOF_RUNS: Omit<TrialSpec, 'ride' | 'path' | 'planks'>[] = [
     brief: 'From roof to roof above the spice lanes. Nine planks, no railings.',
     x: 136,
     z: -644,
-    medals: [44, 58, 85],
+    medals: [23, 31, 46],
     reward: 800
   },
   {
@@ -131,7 +131,7 @@ const ROOF_RUNS: Omit<TrialSpec, 'ride' | 'path' | 'planks'>[] = [
     brief: 'The long way over Bada Bazaar without touching the street. Seventeen planks.',
     x: 281,
     z: -655,
-    medals: [62, 82, 120],
+    medals: [35, 47, 70],
     reward: 1200
   }
 ]
@@ -193,10 +193,10 @@ export const DROPS: DropSpec[] = [
     id: 'drop-palace',
     title: 'Monsoon Palace Leap',
     hindi: 'महल से छलांग',
-    brief: 'Off the terrace of the Monsoon Palace and down to the target on the plain below.',
+    brief: 'Step out high above the Monsoon Palace and glide to the target on the plain below.',
     x: -4416,
     z: -1886,
-    from: { x: -4380, z: -1840, up: 60, heading: 1.3 },
+    from: { x: -4380, z: -1840, up: 270, heading: 1.3 },
     to: { x: -3560, z: -1900 },
     medals: [4, 12, 30],
     reward: 1200
@@ -217,11 +217,11 @@ export const DROPS: DropSpec[] = [
     id: 'drop-karni',
     title: 'Karni Mata Dive',
     hindi: 'करणी गोता',
-    brief: 'From the hilltop by the ropeway, past the wires, to the lakeside at Dudh Talai.',
+    brief: 'From the hilltop by the ropeway, past the wires, to the open ground by Dudh Talai.',
     x: 560,
     z: 1100,
-    from: { x: 530, z: 1080, up: 170, heading: -2.2 },
-    to: { x: 29, z: 1005 },
+    from: { x: 530, z: 1080, up: 170, heading: -2.38 },
+    to: { x: 300, z: 840 },
     medals: [4, 12, 28],
     reward: 1000
   }
