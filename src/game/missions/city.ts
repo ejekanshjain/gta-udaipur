@@ -236,6 +236,7 @@ export const CITY: MissionDef[] = [
       const { g } = m
       g.police.enabled = false
       g.traffic.share = 0.3
+      sweep(g, 1599, 60, 16)
       const auto = m.vehicle('auto', 1597, 66, -0.03)
       m.failIf(() => auto.wrecked, 'The auto is wrecked.')
       m.tough(auto, 0.5, 0.2)
@@ -414,8 +415,8 @@ export const CITY: MissionDef[] = [
       'The groom is at Sukhadia Circle. His camel is at Fateh Sagar. The camel has opinions about traffic.',
     hero: 'veer',
     reward: 1700,
-    x: -204,
-    z: -2118,
+    x: -251.5,
+    z: -1924.1,
     hour: 16.4,
     after: ['climb'],
     goals: [
@@ -428,6 +429,7 @@ export const CITY: MissionDef[] = [
       g.police.enabled = false
       g.traffic.share = 0.15
       const way = course(m, [
+        // The camel waits beside the first bend.
         [-211, -2111],
         [742, -1874],
         [808, -2690]
@@ -435,7 +437,7 @@ export const CITY: MissionDef[] = [
       const party = way.length - 95
       await m.part(
         async () => {
-          const uncle = m.actor('nehru', -205.6, -2116.2, 2.4)
+          const uncle = m.actor('nehru', -253.6, -1922.6, 2.2)
           await m.say(
             'Groom’s Uncle',
             'My nephew’s wedding is at Sukhadia Circle, and the groom’s camel is standing here at Fateh Sagar!',
@@ -454,7 +456,7 @@ export const CITY: MissionDef[] = [
         },
         async last => {
           if (!last) return
-          way.at(6, A)
+          way.at(28, A)
           await remount(m, 'camel', A.x, A.z, Math.atan2(A.dx, A.dz))
         }
       )

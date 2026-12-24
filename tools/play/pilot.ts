@@ -389,15 +389,28 @@ export function ride(
       trail.route.plan(g.world, g.nav, p, g.camera.yaw, { x, z })
     }
     // Keep left of the middle, a few metres ahead.
-    const spot = trail.route.at(trail.s + 9, { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 })
+    const spot = trail.route.at(trail.s + 7 + g.player.speed * 1.3, {
+      x: 0,
+      z: 0,
+      dx: 0,
+      dz: 1,
+      half: 3,
+      pace: 0
+    })
     tx = spot.x + spot.dz * 1.2
     tz = spot.z - spot.dx * 1.2
   }
   const a = Math.atan2(tx - p.x, tz - p.z)
   look(a, -0.15, dt, 4)
-  key('KeyW', go)
+  // A camel at full gallop turns like a bus, so slow down until it faces the way.
+  const beast = g.riding.beast
+  const off = beast ? Math.abs(wrap(a - beast.heading)) : 0
+  key('KeyW', go && (off < 1.4 || g.player.speed < 2))
   for (const c of ['KeyA', 'KeyS', 'KeyD']) key(c, false)
-  key('ShiftLeft', go && !!o.gallop && g.riding.wind > (down.has('ShiftLeft') ? 0.08 : 0.4))
+  key(
+    'ShiftLeft',
+    go && !!o.gallop && off < 0.35 && g.riding.wind > (down.has('ShiftLeft') ? 0.08 : 0.4)
+  )
   return d
 }
 
