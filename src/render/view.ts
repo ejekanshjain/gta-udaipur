@@ -267,6 +267,7 @@ export class View {
     const group = new THREE.Group()
     group.add(...extra)
     scene.add(group)
+    this.sky.warm(this.renderer)
     this.sky.update(this.focus)
     this.sky.refreshReflections()
     await this.output.compile(scene, camera)

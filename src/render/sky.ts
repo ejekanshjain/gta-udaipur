@@ -190,6 +190,11 @@ export class Sky {
     return new Sky(scene, renderer, await Promise.all(SKIES.map(s => photo(s.name))))
   }
 
+  /** Sends every sky photo to the graphics card, so dusk and the first clouds cost nothing. */
+  warm(renderer: THREE.WebGLRenderer) {
+    for (const t of this.photos) renderer.initTexture(t)
+  }
+
   setShadow(size: number, reach: number) {
     const s = this.sun.shadow
     this.sun.castShadow = size > 0

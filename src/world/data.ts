@@ -143,6 +143,8 @@ export interface Building {
 }
 
 const SEG_CELL = 64
+/** How far outside a cell its list of segments reaches, in metres. */
+const SEG_PAD = 17
 
 /** The whole map: elevation, water, land cover, road graph, and building outlines. */
 export class World {
@@ -227,6 +229,7 @@ export class World {
     }
     this.edgeStart[m] = pts.length / 2
     this.pts = new Float32Array(pts)
+    this.stamps = new Uint32Array(pts.length / 2)
     this.nodeEdges = Array.from({ length: this.nodeCount }, () => [])
     for (let i = 0; i < m; i++) {
       this.nodeEdges[this.edgeA[i]].push(i)
@@ -314,7 +317,7 @@ export class World {
           if (this.shoreAt(x, z) < 0.5 || this.coverAt(x, z) === COVER.river) this.deck[i] = 1
         }
       }
-      const pad = this.edgeWidth[i] / 2 + 17
+      const pad = this.edgeWidth[i] / 2 + SEG_PAD
       const x1 = Math.floor((Math.max(ax, bx) + pad) / SEG_CELL)
       const z1 = Math.floor((Math.max(az, bz) + pad) / SEG_CELL)
       for (let cx = Math.floor((Math.min(ax, bx) - pad) / SEG_CELL); cx <= x1; cx++)
@@ -351,17 +354,13 @@ export class World {
   /** Closest point on the road network, or null when nothing is within range. */
   nearestRoad(x: number, z: number, range: number, accept: (edge: number) => boolean) {
     let best = range * range
-    let hit: {
-      edge: number
-      x: number
-      z: number
-      s: number
-      dx: number
-      dz: number
-      d: number
-    } | null = null
-    const seen = new Set<number>()
-    const r = Math.ceil(range / SEG_CELL)
+    let edge = -1
+    let point = 0
+    let along = 0
+    // Many systems ask this every frame, so it creates nothing but the answer. A stamp marks segments already seen.
+    const stamp = ++this.asked
+    // Every cell also lists the segments up to SEG_PAD metres outside it, so a short search needs only its own cell.
+    const r = Math.max(0, Math.ceil((range - SEG_PAD) / SEG_CELL))
     const cx0 = Math.floor(x / SEG_CELL)
     const cz0 = Math.floor(z / SEG_CELL)
     for (let cx = cx0 - r; cx <= cx0 + r; cx++)
@@ -369,8 +368,8 @@ export class World {
         const a = this.segHead.get(cx * 4096 + cz)
         if (!a) continue
         for (let i = 0; i < a.length; i += 2) {
-          if (seen.has(a[i + 1]) || !accept(a[i])) continue
-          seen.add(a[i + 1])
+          if (this.stamps[a[i + 1]] === stamp || !accept(a[i])) continue
+          this.stamps[a[i + 1]] = stamp
           const p = a[i + 1] * 2
           const ax = this.pts[p]
           const az = this.pts[p + 1]
@@ -378,26 +377,32 @@ export class World {
           const dz = this.pts[p + 3] - az
           const l2 = dx * dx + dz * dz || 1e-9
           const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2))
-          const qx = ax + dx * t
-          const qz = az + dz * t
-          const d2 = (x - qx) ** 2 + (z - qz) ** 2
-          if (d2 < best) {
-            best = d2
-            const l = Math.sqrt(l2)
-            hit = {
-              edge: a[i],
-              x: qx,
-              z: qz,
-              s: this.lengthTo(a[i], a[i + 1]) + t * l,
-              dx: dx / l,
-              dz: dz / l,
-              d: Math.sqrt(d2)
-            }
-          }
+          const d2 = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2
+          if (d2 >= best) continue
+          best = d2
+          edge = a[i]
+          point = a[i + 1]
+          along = t
         }
       }
-    return hit
+    if (edge < 0) return null
+    const ax = this.pts[point * 2]
+    const az = this.pts[point * 2 + 1]
+    const dx = this.pts[point * 2 + 2] - ax
+    const dz = this.pts[point * 2 + 3] - az
+    const l = Math.hypot(dx, dz) || 1e-5
+    return {
+      edge,
+      x: ax + dx * along,
+      z: az + dz * along,
+      s: this.lengthTo(edge, point) + along * l,
+      dx: dx / l,
+      dz: dz / l,
+      d: Math.sqrt(best)
+    }
   }
+  private asked = 0
+  private readonly stamps: Uint32Array
 
   /** Metres from node A to one of an edge's points. */
   lengthTo(edge: number, point: number) {

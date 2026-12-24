@@ -49,3 +49,27 @@ test('names the area around a point', () => {
   expect(areaAt(-347, 116)).toBe('Lake Palace')
   expect(areaAt(21400, -4700)).toBe('Maharana Pratap Airport')
 })
+
+test('the nearest road matches a search through every segment', () => {
+  const brute = (x: number, z: number, range: number) => {
+    let best = range
+    for (let e = 0; e < w.edgeClass.length; e++)
+      for (let p = w.edgeStart[e]; p < w.edgeStart[e + 1] - 1; p++) {
+        const [ax, az, bx, bz] = w.pts.subarray(p * 2, p * 2 + 4)
+        const [dx, dz] = [bx - ax, bz - az]
+        const t = Math.max(
+          0,
+          Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9))
+        )
+        best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t))
+      }
+    return best
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = -900 + ((i * 733) % 3000)
+    const z = -2600 + ((i * 997) % 3400)
+    const range = [9, 17, 40, 200][i % 4]
+    const hit = w.nearestRoad(x, z, range, () => true)
+    expect(hit?.d ?? range).toBeCloseTo(brute(x, z, range), 2)
+  }
+})
