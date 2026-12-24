@@ -304,7 +304,8 @@ export class Police {
   /** What to press while an arrest is under way. */
   get prompt() {
     if (this.grip) return 'An officer has your door. Hold {W} to drive off'
-    if (!this.arresting) return ''
+    if (!this.arresting)
+      return this.g.time < this.grabAt - 2.3 ? 'An officer has hold of you. Keep running' : ''
     return this.g.player.inVehicle
       ? 'Keep still to give up, or drive off'
       : 'Keep still to give up, or run to escape'
@@ -869,6 +870,25 @@ export class Police {
   }
   /** Seconds an officer has had a hand on the door. */
   private grip = 0
+
+  /**
+   * An officer who catches a runner gets hold of them. It costs most of your speed, and from two stars a blow of the
+   * lathi as well. You tear loose at once if you keep running, and it takes a while before anyone gets a grip again.
+   */
+  grab(o: Officer) {
+    const { player, time, sound } = this.g
+    if (time < this.grabAt || player.state !== 'foot' || player.stunned > 0) return
+    this.grabAt = time + 3.5
+    this.patience = Math.min(this.patience, 0)
+    o.n.person.play('take', { rate: 1.6, upper: true })
+    player.vel.multiplyScalar(0.25)
+    player.stunned = 0.5
+    player.stamina = Math.max(0, player.stamina - 0.15)
+    sound.play('bodyFall', { at: player.pos, gain: 0.4 })
+    this.g.camera.jolt(0.18)
+    if (this.stars > 1) this.g.crowd.swing(o.n, 9, 'swing')
+  }
+  private grabAt = 0
 
   /** At five stars a helicopter circles overhead and fires in bursts. */
   private fly(o: Orders, dt: number) {

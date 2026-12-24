@@ -211,7 +211,7 @@ function keys(kind: VehicleKind, kmh: number, firm = 1) {
     }
   }
   press(0.6, 0)
-  return { v, press }
+  return { v, press, world }
 }
 
 describe('steering with keys', () => {
@@ -321,6 +321,28 @@ describe('steering with keys', () => {
 })
 
 describe('mishaps', () => {
+  test('brushing a wall at 30 degrees costs little speed and throws nobody', () => {
+    for (const kind of ['hatch', 'auto', 'bullet', 'bus'] as const) {
+      const { v, press, world } = keys(kind, 40)
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(0.5, 4, 300)
+          .setTranslation(v.position.x - 8, 2, v.position.z)
+          .setFriction(0.9)
+          .setCollisionGroups(GROUP.world)
+      )
+      v.put(v.position.x, v.position.y, v.position.z, -0.52, 11.1)
+      let least = 99
+      const speed = () => {
+        const { x, z } = v.body.linvel()
+        least = Math.min(least, Math.hypot(x, z))
+      }
+      press(1.4, 0, speed)
+      press(1.2, -1, speed)
+      expect(least * 3.6).toBeGreaterThan(24)
+      expect(v.fallen).toBe(false)
+    }
+  })
+
   test('a car floats for a moment, then drowns and sinks', () => {
     const { v, run } = whole('hatch', 5.5, { water: 6 })
     run(3, 1)

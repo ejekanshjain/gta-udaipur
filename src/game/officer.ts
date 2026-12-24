@@ -26,6 +26,9 @@ export class Officer {
   private moveAt = 0
   private readonly spot = new THREE.Vector3()
   private relocating = false
+  /** Seconds of sprinting left. Someone who ran out jogs until most of it is back. */
+  private winded = false
+  private breath = 5 + Math.random() * 3
   private wander = Math.random() * 6.28
 
   constructor(
@@ -107,11 +110,19 @@ export class Officer {
         : [player.pos.x + Math.sin(angle) * r, player.pos.z + Math.cos(angle) * r]
     const left = Math.hypot(n.pos.x - x, n.pos.z - z)
     n.person.guard = d < 6 && !this.g.police.arresting
-    if (left > 0.45 && !(front && d < ring + 0.35)) n.moveTo(x, z, d > 6 ? 5.9 : 3.2, dt)
+    // Officers keep pace with a runner. Each one can sprint for a while and then needs to catch their breath.
+    const run = inside ? 0 : player.speed
+    const hurry = d > 6 || run > 2.5
+    const pace = hurry ? (this.winded ? 5.1 : 6.9) : 3.2
+    this.breath = Math.min(8, this.breath + (hurry && !this.winded ? -dt : dt))
+    if (this.breath < 0) this.winded = true
+    else if (this.breath > 5) this.winded = false
+    if (left > 0.45 && !(front && d < ring + 0.35)) n.moveTo(x, z, pace, dt)
     else {
       n.halt(dt)
       n.face(player.pos.x, player.pos.z, dt)
     }
+    if (front && !inside && d < 1.75 && run > 2.5) g.police.grab(this)
     if (front && !inside && d < 1.9 && !this.g.police.arresting && this.g.police.patience <= 0)
       g.crowd.swing(n, 9, 'swing')
   }

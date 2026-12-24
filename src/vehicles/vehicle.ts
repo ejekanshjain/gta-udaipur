@@ -325,7 +325,13 @@ export class Vehicle {
         )
           .setTranslation(at[0], at[1], at[2])
           .setDensity(0)
-          .setFriction(spec.class === 'bike' ? 0.6 : 0.3)
+          // Bodywork slides along walls and other vehicles, so a brush costs little speed.
+          .setFriction(spec.class === 'air' ? 0.8 : 0.12)
+          .setFrictionCombineRule(
+            spec.class === 'air'
+              ? RAPIER.CoefficientCombineRule.Average
+              : RAPIER.CoefficientCombineRule.Min
+          )
           .setRestitution(0.12)
           .setCollisionGroups(GROUP.vehicle),
         this.body
@@ -553,6 +559,7 @@ export class Vehicle {
     }
     if (this.pinned) this.pin(false)
     this.crash()
+    this.scrape()
     f.push.x = f.push.y = f.push.z = 0
     if (this.spec.class !== 'boat') {
       this.hold()
@@ -659,6 +666,15 @@ export class Vehicle {
       -f.about(f.f) * 1.6 * wet * h
     )
   }
+
+  /** Bodywork that lies on the road grips it, so a fallen bike or an overturned car soon comes to rest. */
+  private scrape() {
+    const lies = this.fallen || this.frame.u.y < 0.35
+    if (lies === this.lies || this.spec.class === 'air') return
+    this.lies = lies
+    for (const h of this.handles) this.world.getCollider(h).setFriction(lies ? 0.6 : 0.12)
+  }
+  private lies = false
 
   /** A damaged engine gives less power and coughs, and bent steering pulls to the side that was hit. */
   private ail(sim: Wheels) {
