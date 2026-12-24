@@ -763,3 +763,10 @@ Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road.
 | Tail Rocky from the first marker | Tension and talk | It works, and the sunset is lovely, but nobody spoke for 142 s on the way to the lake. Rocky drives faster now | game | fixed |
 | The Madri trucks from the first marker | Fight, bombs, and police | Three trucks burn after 3:30, then you must get back to the jeep with the police on your heels | game | fine |
 | Monsoon Climb, checkpoints 1 to 9 | A race you can win | The lead changed hands six times. The test driver led to the last hairpin, then left the road. The finish was not reached | game, two sittings | open |
+| Sell a business and a stolen car | Fair money, one key each | The chai corner costs ₹4,500 and sells for ₹2,925. Kalu buys the car: "I did not see where it came from. You did not say." | game | fine |
+| Midnight on Pichola, start to end | A theft and a chase | Passed in 4:24. The boats now shoot from beside your stern | game, two sittings | fixed |
+| The White Durbar, start to end | A tail and a secret talk | Passed in 6:09 | game, two sittings | fine |
+| Madri Fire, start to end | A fight, three fires, a getaway | Passed in 4:07 | game, two sittings | fine |
+| Udaan, take-off to the second landmark | A calm flight over the lakes | The first landmark took 163 s to reach, because the plane hardly turned. Now 71 s | game | fixed |
+| Rani Road Sprint, second try | A close field | Sixth after 3:25, 9 s behind the winner. All six stay within sight | game | fine |
+| Sneak through the palace in The Sun of Mewar | Guards to dodge | A dozen visitors stood about at 7:36 pm while you crouched past them. The palace is shut now, so only the guards are there | game | fixed |

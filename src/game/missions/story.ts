@@ -1048,6 +1048,12 @@ export const STORY: MissionDef[] = [
     ],
     run: async m => {
       const { g } = m
+      // The palace is shut at this hour. Nobody sneaks past a crowd of visitors, so only the guards are about.
+      g.crowd.enabled = false
+      m.after(() => {
+        g.crowd.enabled = true
+      })
+      for (const n of [...g.crowd.all]) if (!n.keep && !g.seats.has(n)) g.crowd.drop(n)
       const guards = await m.part(
         () => lift(m),
         async () => {
@@ -1075,6 +1081,7 @@ export const STORY: MissionDef[] = [
         },
         () => m.resume(31, -177, ride, -2.3)
       )
+      g.crowd.enabled = true
       // The alarm reaches the police once you are out on the street, so nobody blocks the only gate.
       await m.goTo(75, -345, {
         radius: 40,

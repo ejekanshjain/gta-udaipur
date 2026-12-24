@@ -17,7 +17,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | First-person view on foot and in vehicles | basic | driving |
 | Two heroes with a sky-high switch and lives of their own | done | economy |
 | One special ability for each hero, with a meter | played | economy |
-| Skills that grow: stamina, driving, shooting, strength, stealth, riding, flying | basic | economy |
+| Skills that grow: stamina, driving, shooting, strength, stealth, riding, flying | done | economy |
 
 ## Weapons and Fights
 
@@ -64,7 +64,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Animals that get hurt, limp, die, and turn people against you | done | animals |
 | Bullock and camel carts, camel rides, herders, donkeys, keepers | basic | animals |
 | Garage storage, insurance, recovery of lost vehicles | done | economy |
-| Custom paint, truck art, horns, plates, engine, brakes, tyres | done | economy |
+| Custom paint, truck art, horns, plates, engine, brakes, tyres | played | economy |
 | Trailers and towing | done | activities |
 | Trains at City Station, buses and ropeway you can ride | basic | activities |
 
@@ -76,7 +76,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Officers who open the door of a stopped car and pull you out | done | driving |
 | Police boats on the lakes | basic | driving |
 | Witnesses who phone the police, and stopping them | basic | driving |
-| Police know your clothes and vehicle: change them to escape | basic | driving |
+| Police know your clothes and vehicle: change them to escape | played | driving |
 | Respray to lose stars | played | economy |
 | Bribes, fines, bail, lost weapons | played | economy |
 
@@ -105,7 +105,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Collectibles across the city with a reward | basic | activities |
 | Rampage-style survival waves | played | activities |
 | Completion tracker and awards | done | activities |
-| Speed cameras, slide zones, near misses, wheelies, and long jumps that pay | basic | activities |
+| Speed cameras, slide zones, near misses, wheelies, and long jumps that pay | done | activities |
 | Flights under bridges and roof runs over planks | basic | activities |
 | Bets on races, medals, best scores, and retry | done | activities |
 

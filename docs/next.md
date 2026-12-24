@@ -6,11 +6,11 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Listen to the game. Nobody has heard the voices, cries, effects, animals, radio, or commentary: only their length, level, pitch, and timing were measured.
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
-- Play the 20 missions by hand at normal speed. The test driver finished them all, but it cannot say how they feel.
+- Play missions 11 to 20 by hand at normal speed. Missions 4, 5, 8, and the three newest were played whole at normal speed, some in two sittings. The last hairpin of Monsoon Climb, the escape of The Sun of Mewar, the runway of Dabok, and the landing of Udaan were not.
 - Fly the other trials and pass the other speed cameras. Two Lakes Tour was flown to silver, one camera was passed, and one stunt jump: Mallatalai Hop.
 - Look at the aarti at Gangaur Ghat from close by.
 - Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s.
-- Drive the way back of a stock run, and see a passing rider come close to the camera.
+- See a passing rider come close to the camera.
 - Hit the other 15 stunt jumps. Their run-ups were cleared of walls and trees, but only Mallatalai Hop was driven afterwards.
 - Play these fixes, which nobody has seen in the game yet: a fist fight beside a constable stays at one star, one arrest costs one bail, closing the tab on the Busted card still costs bail, and no handcart blocks the lane to Kaka's auto.
 - Drive into the counter of a stall. The keeper shouts at a crash within 5 m, but nobody has filmed a hit on the counter itself.
