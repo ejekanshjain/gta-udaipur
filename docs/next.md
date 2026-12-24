@@ -6,9 +6,26 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Listen to the game. Nobody has heard the voices, animals, radio, or commentary: only their levels were measured.
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
-- Drive in rain and at night. Play four and five star chases for several minutes. Ride while the police chase you.
-- Play every mission to the end on the final map.
-- Drive for 10 minutes across the whole map and watch for stuck cars, slowdowns, and growing memory.
+- Play every mission to the end on the final map. Only Trouble at Lal Ghat was finished after the last changes, and it became harder since.
+- Win a race, and finish each side job, mini game, stranger, and business raid once. Most were only started.
+- Try bribes, bail, respraying to lose stars, the abilities of both heroes, home parking, and the wardrobe.
+- Drive in rain and at night. Drive for 10 minutes across the whole map and watch for stuck cars, slowdowns, and growing memory.
+- Ride while the police chase you, and stay on an animal that bucks.
+
+## Known Faults
+
+- The hero slides through the closed side of buses and trucks when boarding.
+- The train passes through a building beside the line.
+- A street transformer stands in the yard of the Lal Ghat home.
+- Cars barely lean, their tyres never spin at launch, and damage does not weaken the engine.
+- Kicking someone on the ground uses a standing kick. Guns share a few recordings, and fire is silent.
+- Drives drop frames when streets, people, and animals first appear.
+
+## Still to Build
+
+- Headlight and indicator keys, loose doors and bonnets, sparking rims, a cinematic camera, and police who pull you out.
+- Heat haze, dogs fighting each other, langurs grooming, and egrets on buffaloes.
+- The branch `t3/overhaul-character-animation` holds one `wip:` commit: dragging a driver out of a car, and varied poses for fallen people. Film both before you merge it.
 
 ## City
 
