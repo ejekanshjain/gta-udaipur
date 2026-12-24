@@ -580,7 +580,7 @@ export class Script {
   }
 
   /** Keeps a blip and an arrow on something that moves. Returns a function that removes them. */
-  track(o: Vehicle | Npc, kind: Blip['kind'], label: string) {
+  track(o: { position: THREE.Vector3 } | Npc, kind: Blip['kind'], label: string) {
     return this.g.markers.follow('pos' in o ? o.pos : o.position, kind, label)
   }
 
@@ -679,6 +679,11 @@ export class Script {
   actor(look: LookId, x: number, z: number, heading: number, from?: number) {
     const n = this.g.crowd.spawnNpc(look, x, z, heading)
     if (from !== undefined) n.pos.y = this.g.surface(x, z, from)
+    return this.adopt(n)
+  }
+
+  /** Takes charge of someone who is already there. */
+  adopt(n: Npc) {
     n.keep = true
     n.mood = 'scripted'
     n.team = 'friend'

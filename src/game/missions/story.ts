@@ -4,6 +4,7 @@ import { Plane } from '../../vehicles/air'
 import { Route } from '../driver'
 import type { Npc } from '../npc'
 import { store } from '../store'
+import { ENCORE } from './encore'
 import { Watch } from './guards'
 import { HEIST } from './heist'
 import type { MissionDef, MissionGoal, Script } from './script'
@@ -234,7 +235,7 @@ async function lift(m: Script) {
   g.sound.tension(1)
   await m.goTo(at.x, at.z, {
     radius: 2.2,
-    text: 'Sneak through Manek Chowk to the golden sun. Hold {Ctrl} to walk quietly.',
+    text: 'Sneak through Manek Chowk to the golden sun. Press {Ctrl|L3} to keep low.',
     label: 'Sun of Mewar'
   })
   calm()
@@ -247,7 +248,7 @@ async function lift(m: Script) {
   return guards
 }
 
-/** Thirteen chapters: a stolen heirloom, a land grab on the ghats, a runway at Dabok, and a safe by the lake. */
+/** The story: a stolen heirloom, a land grab on the ghats, a runway at Dabok, a safe by the lake, and what came of it. */
 export const STORY: MissionDef[] = [
   {
     id: 'khamma',
@@ -742,7 +743,8 @@ export const STORY: MissionDef[] = [
         }
         // He waits a little for traffic, so one bad junction does not lose him.
         d.cap = k > 150 ? 1.5 : k > 120 ? 6 : k > 95 ? 11 : k > 70 ? 17 : 24
-        m.counter('Suspicion', Math.round((near / 6) * 10), 10)
+        const doubt = Math.round((near / 6) * 10)
+        m.counter('Suspicion', doubt, doubt ? 10 : 0)
         m.objective(
           near > 1.5
             ? 'You’re too close. Drop back.'
@@ -894,7 +896,7 @@ export const STORY: MissionDef[] = [
       const count = async () => {
         g.player.frozen = true
         for (const c of ['3', '2', '1']) {
-          g.notify(c, 'Get ready.', 'info')
+          g.activities.banner(c)
           g.sound.play('uiMove')
           await m.wait(1)
         }
@@ -1315,6 +1317,7 @@ export const STORY: MissionDef[] = [
     }
   },
   ...HEIST,
+  ...ENCORE,
   {
     id: 'udaan',
     title: 'Udaan',

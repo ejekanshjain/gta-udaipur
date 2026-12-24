@@ -273,7 +273,7 @@ export function walk(
 ) {
   const p = g.player.pos
   const d = Math.hypot(x - p.x, z - p.z)
-  key('ControlLeft', !!o.quiet)
+  if (!!o.quiet !== g.combat.stealth.sneaking) tap('ControlLeft')
   if (d < (o.near ?? 0.5)) {
     for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft']) key(c, false)
     return d
@@ -383,7 +383,6 @@ export function fight(list: Npc[], dt: number, o: { melee?: boolean } = {}) {
   key('KeyW', false)
   key('KeyS', d < 5)
   key('ShiftLeft', false)
-  key('ControlLeft', false)
   const w = c.ammo[c.current]
   const on = Math.abs(wrap(yaw - g.camera.yaw)) < 0.05 && Math.abs(pitch - g.camera.pitch) < 0.08
   if (w.clip === 0) {

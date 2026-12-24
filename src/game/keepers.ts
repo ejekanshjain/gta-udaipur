@@ -124,7 +124,8 @@ export class Keepers {
     g.view.noMirror.push(this.ropes.mesh)
   }
 
-  private rider(a: Animal, looks: LookId[]) {
+  /** Seats someone on an animal's back. */
+  rider(a: Animal, looks: LookId[]) {
     const { people } = this.g
     const person = people.create(pick(looks, Math.random()))
     const pose = new Mounted(MOUNTS[a.kind as Ridable].saddle)

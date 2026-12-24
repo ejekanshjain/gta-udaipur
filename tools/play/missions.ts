@@ -49,10 +49,7 @@ special.lathi = (_s, dt) => {
 // Down the quiet side of the courtyard, crouched when a guard is near.
 let route: [number, number][] | null = null
 special.sun = (_s, dt) => {
-  if (!objective(/Sneak/)) {
-    key('ControlLeft', false)
-    return false
-  }
+  if (!objective(/Sneak/)) return false
   const p = g.player.pos
   route ??= [
     [62, -160],
