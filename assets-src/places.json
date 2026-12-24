@@ -391,5 +391,27 @@
   "machla_lookout": { "from": [603, 1451, 3], "to": [613, 1459, 0.5], "hour": 17 },
   "jagdish_chowk_hotel": { "from": [47.5, -364, 4], "to": [73.5, -379, 6], "hour": 12 },
   "jagdish_chowk_north": { "from": [47.5, -364, 4], "to": [50, -394, 5], "hour": 12 },
-  "jagdish_chowk_east": { "from": [47.5, -364, 4], "to": [75.7, -353.7, 5], "hour": 12 }
+  "jagdish_chowk_east": { "from": [47.5, -364, 4], "to": [75.7, -353.7, 5], "hour": 12 },
+  "pichola_rooftop": {
+    "from": [-110, -300, 22],
+    "to": [-280, -420, 10],
+    "hour": 10,
+    "photo": "32183715",
+    "fov": 45
+  },
+  "pichola_south": {
+    "from": [-350, 500, 2.5],
+    "to": [100, 880, 40],
+    "hour": 10,
+    "photo": "93963223",
+    "fov": 50
+  },
+  "gauravkendra": { "from": [-1168, -5445, 3], "to": [-1180, -5482, 10], "hour": 11 },
+  "tibetanmarket": { "from": [309, 336, 1.8], "to": [330, 336, 1.3], "hour": 16 },
+  "zoogate": { "from": [-3683, -2042, 2], "to": [-3683.5, -2063, 4], "hour": 15 },
+  "rosegarden": { "from": [972, 498, 4], "to": [955, 480, 1], "hour": 10 },
+  "vintagecars": { "from": [1074, 60, 2.6], "to": [1074, 84, 2], "hour": 10 },
+  "rajivgandhi": { "from": [-2259, -2374, 2.2], "to": [-2268, -2345, 3], "hour": 10 },
+  "rkcircle": { "from": [1645, -3424, 3], "to": [1645, -3398, 2], "hour": 10 },
+  "fatehpuramarket": { "from": [486, -3672, 2.2], "to": [515, -3665, 1], "hour": 10 }
 }

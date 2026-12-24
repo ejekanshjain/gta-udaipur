@@ -411,40 +411,128 @@ export function ambraiPark(k: Kit) {
 
 /** An old saloon with a long bonnet, separate wings, and round lamps. a is its heading. */
 function classic(k: Kit, x: number, z: number, a: number, c: Rgb) {
-  const y = k.g(x, z) + 0.08
+  const y = k.g(x, z) + 0.06
   const [s, q] = [Math.sin(a), Math.cos(a)]
-  const p = (u: number, v: number): [number, number] => [x + s * v + q * u, z + q * v - s * u]
-  const box = (
-    u: number,
-    v: number,
-    h: number,
-    hx: number,
-    hh: number,
-    hz: number,
-    t: Rgb,
-    layer: number = L.PAINT
-  ) => {
-    const [px, pz] = p(u, v)
-    k.m.box(px, y + h, pz, hx, hh, hz, q, -s, layer, t, 1, true, true)
-  }
   const chrome: Rgb = [214, 218, 222]
-  box(0, 0, 0.42, 0.62, 0.3, 2.2, c)
-  box(0, 1.15, 0.7, 0.44, 0.42, 0.95, c)
-  box(0, -0.75, 0.7, 0.68, 0.45, 1.15, c)
-  box(0, -0.8, 1.15, 0.64, 0.5, 0.95, [38, 44, 50], L.OF_GLASS)
-  box(0, -0.8, 1.64, 0.68, 0.09, 1.02, shade(c, 0.7))
-  box(0, 2.12, 0.55, 0.36, 0.62, 0.07, chrome)
-  for (const u of [-1, 1]) {
-    box(u * 0.76, 1.35, 0.55, 0.17, 0.32, 0.62, shade(c, 0.85))
-    box(u * 0.76, -1.35, 0.55, 0.17, 0.32, 0.6, shade(c, 0.85))
-    box(u * 0.76, 0, 0.36, 0.14, 0.05, 0.8, [40, 40, 42])
-    box(u * 0.55, 2.1, 0.92, 0.13, 0.24, 0.1, chrome)
+  /** A rounded part through [across, height, along, radius] points. Zero radii close its ends. */
+  const part = (
+    p: readonly (readonly [number, number, number, number])[],
+    tone: Rgb,
+    wide = 1,
+    seg = 10
+  ) =>
+    k.limb(
+      p.map(([u, h, v, r]) => [x + s * v + q * u, y + h, z + q * v - s * u, r] as const),
+      tone,
+      seg,
+      L.PAINT,
+      wide
+    )
+  const box = (u: number, v: number, h: number, hx: number, hh: number, hz: number, tone: Rgb) =>
+    k.m.box(
+      x + s * v + q * u,
+      y + h,
+      z + q * v - s * u,
+      hx,
+      hh,
+      hz,
+      q,
+      -s,
+      L.PAINT,
+      tone,
+      1,
+      true,
+      true
+    )
+  part(
+    [
+      [0, 0.58, -2.15, 0],
+      [0, 0.58, -2.05, 0.2],
+      [0, 0.6, -1, 0.3],
+      [0, 0.6, 1.2, 0.28],
+      [0, 0.58, 2, 0.16],
+      [0, 0.58, 2.05, 0]
+    ],
+    shade(c, 0.9),
+    2.1
+  )
+  part(
+    [
+      [0, 0.9, 0.2, 0.42],
+      [0, 0.9, 1.2, 0.38],
+      [0, 0.88, 2, 0.32],
+      [0, 0.88, 2.06, 0]
+    ],
+    c,
+    1
+  )
+  part(
+    [
+      [0, 0.86, -2.1, 0],
+      [0, 0.92, -1.9, 0.32],
+      [0, 1.08, -1.4, 0.58],
+      [0, 1.1, -0.4, 0.6],
+      [0, 1.02, 0.25, 0.46],
+      [0, 0.95, 0.4, 0.3]
+    ],
+    c,
+    1.1
+  )
+  // Window bands on both sides and the split windscreen.
+  box(0, -0.75, 1.18, 0.665, 0.28, 0.72, [34, 40, 46])
+  for (const v of [-1.5, -0.76, -0.02]) box(0, v, 1.14, 0.675, 0.36, 0.035, c)
+  box(0, 2.05, 0.56, 0.27, 0.62, 0.05, chrome)
+  box(0, 2.24, 0.4, 0.8, 0.1, 0.05, chrome)
+  box(0, -2.24, 0.4, 0.8, 0.1, 0.05, chrome)
+  for (const u of [-0.76, 0.76]) {
     for (const v of [1.35, -1.35]) {
-      // Two crossed boxes make a round-looking tyre with a pale hub.
-      box(u * 0.76, v, -0.04, 0.1, 0.72, 0.28, [28, 28, 30])
-      box(u * 0.76, v, 0.1, 0.1, 0.44, 0.4, [28, 28, 30])
-      box(u * 0.8, v, 0.18, 0.09, 0.28, 0.14, chrome)
+      const d = v > 0 ? 1 : -1
+      part(
+        [
+          [u, 0.34, v + d * 0.62, 0.05],
+          [u, 0.62, v + d * 0.44, 0.15],
+          [u, 0.8, v, 0.18],
+          [u, 0.62, v - d * 0.46, 0.15],
+          [u, 0.34, v - d * 0.75, 0.05]
+        ],
+        shade(c, 0.86),
+        1.1,
+        8
+      )
+      const e = Math.sign(u)
+      part(
+        [
+          [u - e * 0.1, 0.33, v, 0],
+          [u - e * 0.1, 0.33, v, 0.33],
+          [u + e * 0.08, 0.33, v, 0.33],
+          [u + e * 0.1, 0.33, v, 0]
+        ],
+        [26, 26, 28],
+        1,
+        14
+      )
+      part(
+        [
+          [u + e * 0.1, 0.33, v, 0.17],
+          [u + e * 0.13, 0.33, v, 0]
+        ],
+        chrome,
+        1,
+        10
+      )
     }
+    box(u, 0, 0.3, 0.13, 0.05, 0.62, [40, 40, 42])
+    part(
+      [
+        [u * 0.72, 0.98, 1.72, 0],
+        [u * 0.72, 0.98, 1.8, 0.13],
+        [u * 0.72, 0.98, 2, 0.14],
+        [u * 0.72, 0.98, 2.03, 0]
+      ],
+      chrome,
+      1,
+      9
+    )
   }
   k.s.box(x, y, z, 0.85, 1.4, 2.2, q, -s)
 }

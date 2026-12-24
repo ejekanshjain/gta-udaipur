@@ -52,16 +52,34 @@ const GREEN: readonly Rgb[] = [
 ]
 
 /** A low concrete row of two shops: boards on a parapet, a tin shade, and stock set out in front. s is the middle of its front. */
-export function shopRow({ m, solid, lamps }: Site, s: Spot, half: number, r: () => number) {
+export function shopRow(
+  { m, solid, lamps }: Site,
+  s: Spot,
+  half: number,
+  r: () => number,
+  /** 0 to 1, the same for a whole row, so that its paint and storeys run on. */
+  row: number
+) {
   const { x, y, z, dx, dz } = s
   const deep = 2.6
   const h = 3.15
-  const paint = pick(PAINTS, r())
+  const paint = pick(PAINTS, (row * 17) % 1)
   const floor = y + 0.18
   const [bx, bz] = at(s, 0, -deep)
-  m.box(bx, y - 0.8, bz, half, h + 1.7, deep, dx, dz, L.PLASTER_WORN, paint, 1 / 3)
-  const upper = r() < 0.28
-  if (upper) m.box(bx, y + h + 0.9, bz, half, 3, deep, dx, dz, L.MD_STONE, WHITE, 1 / 3)
+  m.box(bx, y - 0.8, bz, half, h + 1.7, deep, dx, dz, L.MD_SIDE, paint, 1 / 3)
+  const upper = (row * 29) % 1 < 0.35
+  if (upper) {
+    m.box(bx, y + h + 0.9, bz, half, 3, deep, dx, dz, L.MD_SIDE, paint, 1 / 3)
+    panel(
+      m,
+      at(s, -half, 0.03),
+      at(s, half, 0.03),
+      y + h + 0.9,
+      y + h + 3.9,
+      [0, 0, 2, 1],
+      L.MD_STONE
+    )
+  }
   const n = 2
   for (let i = 0; i < n; i++) {
     const t = pick(TRADES, r())
@@ -244,24 +262,23 @@ export function yard({ m, solid }: Site, s: Spot, half: number, r: () => number)
     heap(half - 1.9, -2.4, 1.7, 1.35, L.SAND, [226, 200, 158])
   } else {
     // Marble and kota slabs lean on steel frames.
-    for (let k = 0; k < 4; k++)
-      block(
-        -half + 0.9 + k * 1.25,
-        -2.2,
-        0.36,
-        1.7,
-        0.95,
-        L.MARBLE,
-        pick(
-          [
-            [240, 236, 226],
-            [176, 196, 180],
-            [214, 178, 150],
-            [110, 118, 112]
-          ] as Rgb[],
-          r()
-        )
+    for (let k = 0; k < 3; k++) {
+      const tone = pick(
+        [
+          [240, 236, 226],
+          [176, 196, 180],
+          [214, 178, 150],
+          [110, 118, 112]
+        ] as Rgb[],
+        r()
       )
+      for (let q = 0; q < 5; q++) {
+        const [x, z] = at(s, -half + 0.6 + k * 1.5 + q * 0.17, -2.2 + r() * 0.14)
+        m.box(x, y - 0.1, z, 0.03, 1.5 + r() * 0.35, 0.95, dx, dz, L.MARBLE, tone, 1 / 2)
+      }
+      const [x, z] = at(s, -half + 0.95 + k * 1.5, -2.2)
+      solid?.box(x, y, z, 0.42, 1.6, 0.95, dx, dz)
+    }
     heap(half - 0.9, -3.8, 1, 0.8, L.GRAVEL, [196, 192, 186])
   }
   block(0, -5, half * 0.8, 0.35, 0.4, L.TIN_RUST, [170, 120, 96])

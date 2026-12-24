@@ -655,8 +655,8 @@ export function parasol(m: MeshBuilder, x: number, y: number, z: number, r: numb
 
 /** A clay lamp with a lit wick. */
 export function diya(m: MeshBuilder, x: number, y: number, z: number) {
-  m.box(x, y, z, 0.055, 0.035, 0.055, 1, 0, L.PAINT, [168, 84, 50], 1)
-  bulb(m, x, y + 0.07, z, 0.035, 0.5, 0.44)
+  m.box(x, y, z, 0.075, 0.045, 0.075, 1, 0, L.PAINT, [168, 84, 50], 1)
+  bulb(m, x, y + 0.11, z, 0.065, 0.5, 0.44)
 }
 
 function bulb(m: MeshBuilder, x: number, y: number, z: number, r: number, u: number, v: number) {

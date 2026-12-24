@@ -1,9 +1,9 @@
 import { BUILDING, type Building, type Point, ZONE } from './data'
 import { type Front, on } from './front'
 import { L } from './layers'
-import { type MeshBuilder, type Rgb, shade } from './mesh'
+import { type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import { inside } from './occupancy'
-import { lights } from './props'
+import { BAND, bandV, lights, sheet } from './props'
 import { hash } from './rand'
 
 /** The old houses and hotels that stand round Lake Pichola. */
@@ -198,13 +198,33 @@ export function lakeRoof(
     m.dome(cx, crown + 1.05, cz, r, c, 10)
   }
   // Bulbs hang from the upper room to the corners of the terrace.
-  if (fine && hash(b.seed, 124) < 0.65)
+  if (hash(b.seed, 124) < 0.65)
     for (const [i, q] of ring.entries()) {
       let far = p[0]
       for (const e of p)
         if (Math.hypot(e[0] - q[0], e[1] - q[1]) < Math.hypot(far[0] - q[0], far[1] - q[1])) far = e
-      if (Math.hypot(far[0] - q[0], far[1] - q[1]) > 1.5)
+      const l = Math.hypot(far[0] - q[0], far[1] - q[1])
+      if (l < 1.5) continue
+      if (fine) {
         lights(m, [q[0], top + fh, q[1]], [far[0], top + 1.5, far[1]], 0.25, i === 3, 0.7)
+        continue
+      }
+      // A glowing ribbon stands in for the bulbs, which are too small to draw across the lake.
+      const [v0, v1] = bandV(BAND.bulb)
+      const v = (v0 + v1) / 2
+      sheet(
+        m,
+        [
+          [far[0], top + 1.38, far[1]],
+          [q[0], top + fh - 0.12, q[1]],
+          [q[0], top + fh + 0.08, q[1]],
+          [far[0], top + 1.58, far[1]]
+        ],
+        [0.06, v, 0.065, v],
+        L.BANDS,
+        WHITE,
+        WHITE
+      )
     }
   // Pots and creepers along the open edge of the terrace.
   for (let i = 0; fine && i < 4; i++) {

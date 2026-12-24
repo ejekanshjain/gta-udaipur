@@ -151,6 +151,14 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Measure Jagdish Chowk in turn on main and with the new ground, twice each in one run | No extra graphics time | Main 15.0 and 14.9 ms, new 14.1 and 14.6 ms. A first version cost 1.5 ms more, because hidden ground layers were drawn. The top layer is now drawn first | game | fine |
 | Walk 2 s and drive 5 s with real keys at Jagdish Chowk, Bada Bazaar, Hathi Pol, Delhi Gate, Bapu Bazaar, Surajpole, Hanuman Ghat, and Fateh Sagar | No wall, pole, or cart in the way, feet on the ground | 30 km/h everywhere and no stall. Feet 2 to 3 cm above the ground. One walk at Hathi Pol covered 1 m, and 7 m when repeated | real keys | fine |
 | Walk 2 s north on Ashwini Road from 470, -1142 | The player in view, and a vendor behind every moving cart | A fruit cart stood in the middle of the road with nobody at it, and the player was not in the picture. Seen once, not looked into | real keys | open |
+| Look at the hills from the Lal Ghat roofs, the palace, a boat, and Ambrai | Aravalli hills with gullies and scrub, as in photos | They were smooth and pale. They now have ridges, gullies, and dark scrub, at their real heights | game | fixed |
+| Look for Sajjangarh from a boat 100 m off the west bank | The hill stands over the houses | Houses hide it, because it rises only 3 degrees. It shows from every roof | game | open |
+| Look at the west bank and Lal Ghat from the lake, by day and at night | White houses of different heights, steps, and trees | Two hotels stood as yellow slabs. Bays, set-back storeys, domes, steps, and more trees break them up | game | fixed |
+| Drive with real keys at 70 to 90 km/h past Court Circle, Fatehpura, Savina, and Sukhadia Circle | Clear road, full plots beside it | Clear. The jeep crashed only where it left the road, because the test does not steer | game | fine |
+| Cast a car-sized box along 21,978 spots on new-city streets | Nothing solid in the road | Nothing | physics | fine |
+| Walk with real keys through the Tibetan market and the rose garden | Free to walk, stalls face you | The stalls faced away. They now face the aisle | game | fixed |
+| Walk up the steps of a ghat with real keys | Smooth climb from the water | The test started beside a house wall and climbed only its ledge. Nobody walked the open steps | game | open |
+| Stand below the gate of the Sajjangarh zoo | You read its name | The name faced uphill. It now faces the path from the town | game | fixed |
 
 ## Animals
 

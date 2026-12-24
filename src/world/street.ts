@@ -788,7 +788,7 @@ export class Street {
           }
           const r = random(e * 401 + Math.round(s) * 7 + side)
           const nth = Math.round((s - 6) / step) % 6
-          if (use < 0.7) shopRow(t, place, l / 2, r)
+          if (use < 0.7) shopRow(t, place, l / 2, r, run)
           else if (use < 0.8 ? nth % 3 === 1 : false) tapri(t, place, l / 2, r)
           else if (use >= 0.8 && use < 0.9) nursery(t, place, l / 2, r)
           else if (use >= 0.9) yard(t, place, l / 2, r)

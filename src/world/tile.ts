@@ -1963,9 +1963,16 @@ export class Tiler {
         }
         // Lakeside promenades are lined with palms and neem.
         const d = w.shoreAt(x, z)
-        if (d > 3 && d < 16 && inOldCity(x, z)) {
-          // Old trees shade the ghats between the houses.
-          if (r() > 0.45) put(r() > 0.6 ? TREE.neem : TREE.fig, x, z, s * 1.15)
+        if (d > -8 && d < 28 && inOldCity(x, z)) {
+          // Old trees shade the ghats between the houses. A few tries find the gaps.
+          const had = out.length
+          for (let k = 0; k < 5 && out.length === had; k++) {
+            const [u, v] = [x + (r() - 0.5) * 24, z + (r() - 0.5) * 24]
+            const e = w.shoreAt(u, v)
+            const open = ![4, -4].some(q => this.built.at(u + q, v) || this.built.at(u, v + q))
+            if (e > 4 && e < 18 && open && r() < 0.7)
+              put(r() < 0.4 ? TREE.neem : r() < 0.7 ? TREE.fig : TREE.banyan, u, v, s * 1.1)
+          }
         } else if (d > 3 && d < 14 && r() > 0.72) put(r() > 0.5 ? TREE.palm : TREE.neem, x, z, s)
       }
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
