@@ -442,6 +442,13 @@ const ON_HEAD: [number, number][] = [[HEAD, 1]]
 const marigold = (t: number): P =>
   Math.floor(t * 36) % 6 < 3 ? [0.96, 0.42, 0.03] : [0.97, 0.7, 0.07]
 
+/** 1 on the eyes of the source horse, which looks to one side. */
+const horseEye = (p: number[]) =>
+  Math.min(
+    1,
+    3 * Math.max(near(p, [0.455, 1.559, 0.858], 0.04), near(p, [0.389, 1.568, 1.039], 0.04))
+  )
+
 export const SPECS: Spec[] = [
   {
     kind: 'cow',
@@ -1417,14 +1424,6 @@ export const SPECS: Spec[] = [
     up: [0, 1, 0],
     height: 1.8,
     shift: [0.16, 0, 0],
-    // The ears of a Marwari horse curl in until their tips almost touch.
-    shape: p => {
-      if (p.y < 1.7 || p.x < 0.2 || p.x > 0.5 || p.z < 0.72 || p.z > 1.12) return
-      const k = (p.y - 1.7) / 0.09
-      p.y = 1.7 + (p.y - 1.7) * 1.35
-      p.x += (0.36 - p.x) * 0.55 * k * k
-      p.z += (0.915 - p.z) * 0.62 * k * k
-    },
     split: { test: m => m === 1, triangles: 3600 },
     triangles: 8500,
     joints: {
@@ -1504,14 +1503,16 @@ export const SPECS: Spec[] = [
     radius: flesh(0.29, 0.16, 0.12, 0.14, 0.05, 0.09, 0.035),
     own: (x, y, z, m) => (m === 0 && y > 1.69 ? (x > 0.35 || z < 0.9 ? EAR : EAR + 1) : undefined),
     soft: 8,
-    paint: (_a, b, m) => {
+    paint: (a, b, m) => {
       if (m === 1) return { rgb: [0.9, 0.9, 0.9], coat: 1 }
       const hoof = 1 - THREE.MathUtils.smoothstep(b[1], 0.05, 0.08)
+      // The painted eyes keep their own colour under every coat.
+      const eye = horseEye(a)
       const nose = near(b, [0, 1.31, 1.12], 0.12)
       return {
         rgb: mix([1, 1, 1], [0.45, 0.4, 0.4], Math.max(hoof, nose * 0.75)),
-        gloss: Math.max(hoof * 0.3, nose * 0.25),
-        coat: 1 - Math.max(hoof, nose * 0.8)
+        gloss: Math.max(hoof * 0.3, nose * 0.25, eye * 0.7),
+        coat: 1 - Math.max(hoof, nose * 0.8, eye)
       }
     },
     reserve: [420, 260],

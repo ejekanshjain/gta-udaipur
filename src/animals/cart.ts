@@ -21,6 +21,12 @@ export interface CartShape {
 const M = new THREE.Matrix4()
 const C = new THREE.Color()
 
+/** Steady noise from -1 to 1 at a point. */
+const mottle = (x: number, y: number, z: number) => {
+  const s = Math.sin(x * 91.7 + y * 53.1 + z * 71.9) * 4375.5
+  return (s - Math.floor(s)) * 2 - 1
+}
+
 /** Colours a part, with a little variation from corner to corner, and puts it in place. */
 function part(
   g: THREE.BufferGeometry,
@@ -31,18 +37,26 @@ function part(
   rx = 0,
   ry = 0,
   rz = 0,
-  rough = 0.12
+  rough = 0.12,
+  /** Keeps the smooth shading of sacks and straw. Planks get flat sides. */
+  round = false
 ) {
   g = g.index ? g.toNonIndexed() : g
   g.applyMatrix4(M.makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z))
-  g.computeVertexNormals()
+  if (!round) g.computeVertexNormals()
   const n = g.attributes.position.count
   const out = new Float32Array(n * 3)
   C.set(color)
   for (let i = 0; i < n; i += 3) {
     const s = Math.sin(i * 12.9898 + x * 78 + z * 37 + y * 11) * 43758.5453
     const k = 1 + (s - Math.floor(s) - 0.5) * 2 * rough
-    for (let j = 0; j < 3; j++) out.set([C.r * k, C.g * k, C.b * k], (i + j) * 3)
+    for (let j = 0; j < 3; j++) {
+      const p = g.attributes.position
+      const v = i + j
+      // Round parts are mottled by place, so their triangles don't show.
+      const q = round ? 1 + mottle(p.getX(v), p.getY(v), p.getZ(v)) * rough * 1.6 : k
+      out.set([C.r * q, C.g * q, C.b * q], v * 3)
+    }
   }
   g.setAttribute('color', new THREE.BufferAttribute(out, 3))
   g.deleteAttribute('uv')
@@ -53,14 +67,21 @@ const rod = (r: number, l: number, n = 6) => new THREE.CylinderGeometry(r, r, l,
 
 /** A heap of straw: a squashed ball with a ragged skin. */
 function straw(w: number, h: number, l: number) {
-  const g = new THREE.IcosahedronGeometry(1, 4)
-  const p = g.attributes.position
+  const g = new THREE.IcosahedronGeometry(1, 11)
+  const { position: p, normal } = g.attributes
+  const N = new THREE.Vector3()
+  // Square shoulders, like straw packed in a net.
+  const q = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]
-    const s = Math.sin(x * 23.1 + y * 41.7 + z * 17.3) * 4375.5
-    const k = 1 + (s - Math.floor(s) - 0.5) * 0.16 + Math.sin(x * 5 + z * 4) * 0.05
-    // Square shoulders, like straw packed in a net.
-    const q = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72
+    const rag = mottle(x, y, z)
+    const k = 1 + rag * 0.025 + Math.sin(x * 5 + z * 4) * 0.04 + Math.sin(z * 9 - y * 6) * 0.02
+    N.set(q(x) / w, q(y) / h, q(z) / l).normalize()
+    N.x += rag * 0.35
+    N.y += mottle(z, x, y) * 0.35
+    N.z += mottle(y, z, x) * 0.35
+    N.normalize()
+    normal.setXYZ(i, N.x, N.y, N.z)
     p.setXYZ(i, q(x) * w * k, Math.max(-0.25, q(y)) * h * k, q(z) * l * k)
   }
   return g
@@ -94,7 +115,7 @@ function bullock(): CartShape {
     [0.3, -0.2, 0.5]
   ] as const) {
     const sack = new THREE.SphereGeometry(1, 9, 7).scale(0.27, 0.19, 0.42)
-    parts.push(part(sack, z < -0.5 ? '#b79a6a' : '#c9b083', x, 1.16, z, 0, a, 0, 0.06))
+    parts.push(part(sack, z < -0.5 ? '#b79a6a' : '#c9b083', x, 1.16, z, 0, a, 0, 0.06, true))
   }
   parts.push(
     part(
@@ -106,7 +127,8 @@ function bullock(): CartShape {
       0,
       0.9,
       0,
-      0.06
+      0.06,
+      true
     )
   )
   const wheel: THREE.BufferGeometry[] = [part(rod(0.05, 1.62, 8), dark, 0, 0, 0, 0, 0, Math.PI / 2)]
@@ -174,7 +196,7 @@ function camel(): CartShape {
         )
       )
   for (const x of [-0.42, 0.42]) parts.push(part(box(0.12, 0.18, 3), '#3b3530', x, 0.86, -0.1))
-  parts.push(part(straw(1.12, 1.05, 1.42), '#c7a45a', 0, 1.35, -0.45, 0, 0, 0, 0.22))
+  parts.push(part(straw(1.12, 1.05, 1.42), '#b8954e', 0, 1.35, -0.45, 0, 0, 0, 0.24, true))
   for (const z of [-1.1, -0.4, 0.3])
     parts.push(
       part(

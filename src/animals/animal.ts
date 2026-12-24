@@ -848,6 +848,22 @@ export class Animal {
   private rival: Animal | null = null
   private butting = 0
 
+  /** Finds a way past whatever stands between it and the one it follows. */
+  private goRound(wish: number) {
+    const { x, z } = this.position
+    const reach = this.radius + 1.2
+    if (this.detourFor > 0) wish -= this.detour
+    for (const a of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) {
+      const w = wish + a
+      if (!this.free(x + Math.sin(w) * reach, z + Math.cos(w) * reach)) continue
+      this.detour = a
+      this.detourFor = 0.9 + this.random() * 0.6
+      return
+    }
+  }
+  private detour = 0
+  private detourFor = 0
+
   /** Puts every foot at rest under the body. */
   private plant() {
     const s = Math.sin(this.heading)
@@ -927,7 +943,8 @@ export class Animal {
     }
     this.sound(dt)
     this.watch(threats, count)
-    const wish = this.steer(dt)
+    this.detourFor -= dt
+    const wish = this.steer(dt) + (this.detourFor > 0 ? this.detour : 0)
     const { spec } = this
     // Nothing walks until it is back on its feet.
     const up = this.down < 0.02 && this.seat < 0.05 && this.side < 0.05
@@ -984,7 +1001,8 @@ export class Animal {
         dx = dz = 0
         this.speed = Math.min(this.speed, 0.2)
         this.pushX = this.pushZ = 0
-        if (this.act === 'stroll') {
+        if (this.mode === 'follow' || this.mode === 'chase') this.goRound(wish)
+        else if (this.act === 'stroll') {
           this.actLeft = 0
           this.scared = Math.min(this.scared, 0.3)
         }
@@ -1376,7 +1394,7 @@ export class Animal {
       pose.tailUp = seat * hang - fast * 0.4 - (airborne ? 0.6 : 0)
       pose.tailBend = seat * -0.5
     } else if (waterfowl) {
-      pose.tailUp = this.dance * 1.25
+      pose.tailUp = this.dance * 1.55
       pose.tailBend = 0
     } else {
       pose.tailUp = fast * 0.5 + flat * 0.45

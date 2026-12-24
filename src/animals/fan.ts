@@ -14,6 +14,9 @@ function plumage() {
   const x = c.getContext('2d') as CanvasRenderingContext2D
   // The arc is wider at the rim, so marks near the bottom are drawn wider to look round.
   const wide = (v: number) => 1 / Math.max(0.25, v)
+  // A dark bed of down closes the gaps between the shafts.
+  x.fillStyle = '#1f3a1c'
+  x.fillRect(0, SIZE * 0.13, SIZE * 2, SIZE)
   const feather = (u: number, tip: number) => {
     const px = u * SIZE * 2
     const top = SIZE * (1 - tip)
@@ -27,7 +30,7 @@ function plumage() {
     // Loose barbs down the shaft.
     for (let y = top + 14; y < SIZE; y += 5) {
       const k = 1 - (y - top) / (SIZE - top)
-      x.strokeStyle = `rgba(${40 + k * 40}, ${92 + k * 50}, ${40 + k * 14}, .8)`
+      x.strokeStyle = `rgba(${34 + k * 34}, ${66 + k * 34}, ${32 + k * 12}, .85)`
       x.lineWidth = 2
       x.beginPath()
       x.moveTo(px - w * (0.5 + k * 0.7), y - 9)
@@ -41,7 +44,7 @@ function plumage() {
       x.ellipse(px, top + 17 + dy, r * wide(tip), r * 1.15, 0, 0, Math.PI * 2)
       x.fill()
     }
-    eye(17, 0, '#5d7f35')
+    eye(17, 0, '#3f5c28')
     eye(13.5, 1, '#b08a2e')
     eye(10, 2, '#1d9a8f')
     eye(6, 3.5, '#122a78')
@@ -94,6 +97,7 @@ export class Fan {
   constructor() {
     const m = new THREE.MeshStandardMaterial({
       map: plumage(),
+      color: 0xb9c2ae,
       alphaTest: 0.4,
       side: THREE.DoubleSide,
       roughness: 0.5,
@@ -115,6 +119,6 @@ export class Fan {
     this.mesh.quaternion.copy(Q).multiply(TILT)
     // It rattles its feathers in bursts.
     const rattle = Math.sin(time * 0.9) > 0.35 ? Math.sin(time * 70) * 0.012 : 0
-    this.mesh.scale.set(open * (0.98 + rattle), (0.35 + open * 0.65) * 1.02, 1)
+    this.mesh.scale.set(1.45 * open * (0.98 + rattle), 1.45 * (0.35 + open * 0.65), 1.3)
   }
 }

@@ -31,6 +31,9 @@ const ROOFS: [number, number][] = [
   [40, -150],
   [330, -470]
 ]
+/** Most loose animals of a kind around the hero, so no street turns into a farm of one sort. */
+const MOST: Partial<Record<AnimalKind, number>> = { cow: 6, dog: 7, goat: 6, pig: 3, cat: 2 }
+
 const P = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
@@ -307,6 +310,7 @@ export class Fauna {
     )
       return
     const k = this.kindAt(w.coverAt(px, pz))
+    if (this.loose.filter(q => q.kind === k).length >= (MOST[k] ?? 5)) return
     const put = (x: number, z: number, young = false) => {
       const b = this.voice(g.animals.create(k, x, z, Math.random() * 6.3, Math.random(), young))
       this.loose.push(b)
@@ -346,7 +350,7 @@ export class Fauna {
       if (at) put(at.x, at.z, true).behave('follow', first.position)
     }
     if (k === 'dog' || k === 'goat' || k === 'pig') {
-      const n = k === 'dog' ? Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 4)
+      const n = k === 'goat' ? 2 + Math.floor(Math.random() * 4) : Math.floor(Math.random() * 3)
       for (let i = 1; i <= n; i++) {
         const at = beside(i, 1.8)
         if (at) put(at.x, at.z, Math.random() < (k === 'goat' ? 0.35 : 0.12)).behave('wander')
