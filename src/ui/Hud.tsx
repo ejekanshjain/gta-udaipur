@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { BARS } from '../game/bars'
 import { store, useGame } from '../game/store'
 import { spec } from '../game/weapons/data'
-import { PlayBars, PlayMeter } from './Activity'
+import { Banner, KeyHelp, PlayBars, PlayMeter } from './Activity'
 import { fitCanvas, useFrame } from './frame'
 import { HeroSwitch } from './HeroSwitch'
 import { Icon, WeaponArt } from './icons'
@@ -70,7 +70,7 @@ function Stars() {
           <svg
             key={`${i}${on}`}
             viewBox="-2 -2 28 28"
-            className={`size-[2.3rem] ${on && !evading ? 'animate-[stamp_.35s]' : ''}`}
+            className={`size-[1.5rem] ${on && !evading ? 'animate-[stamp_.35s]' : ''}`}
             style={
               on && evading
                 ? { opacity: 0.5, animation: 'blink .9s steps(2, jump-none) infinite' }
@@ -122,7 +122,7 @@ function Money() {
   return (
     <div className="relative">
       <Live
-        className="inked figures tight text-haldi text-[2.50rem] leading-none font-extrabold"
+        className="inked figures tight text-haldi text-[1.5rem] leading-none font-extrabold"
         read={() => {
           const gap = store.state.money - shown.current
           shown.current = Math.abs(gap) < 1 ? store.state.money : shown.current + gap * 0.12
@@ -132,7 +132,7 @@ function Money() {
       {change !== 0 && (
         <div
           key={target}
-          className={`timed inked figures tight absolute top-full right-0 text-[1.60rem] leading-tight font-extrabold whitespace-nowrap ${change > 0 ? 'text-[#4be3b4]' : 'text-[#ff6a55]'}`}
+          className={`timed inked figures tight absolute top-full right-0 text-[1.1rem] leading-tight font-extrabold whitespace-nowrap ${change > 0 ? 'text-[#4be3b4]' : 'text-[#ff6a55]'}`}
           style={{ animation: 'linger 3.2s both', '--stay': '3.2s' } as React.CSSProperties}
         >
           {change > 0 ? '+' : '−'}
@@ -151,11 +151,11 @@ function Weapon() {
   const driving = useGame(s => !!s.vehicle)
   if (id === 'fists' || (driving && !spec(id).oneHanded)) return null
   return (
-    <div className="mt-[1.70rem] flex items-center gap-3">
+    <div className="mt-[0.9rem] flex items-center gap-2">
       {spec(id).clip > 0 && (
         <div className="inked figures tight leading-none font-extrabold">
-          <span className={`text-[2.20rem] ${clip === 0 ? 'text-[#ff6a55]' : ''}`}>{clip}</span>
-          <span className="text-dhool ml-1.5 text-[1.40rem]">{spare}</span>
+          <span className={`text-[1.35rem] ${clip === 0 ? 'text-[#ff6a55]' : ''}`}>{clip}</span>
+          <span className="text-dhool ml-1 text-[1rem]">{spare}</span>
         </div>
       )}
       <WeaponArt
@@ -163,7 +163,7 @@ function Weapon() {
         id={id}
         fitted={row?.fitted}
         paint={row?.paint}
-        className="w-[7rem] animate-[slidein_.18s]"
+        className="w-[4.4rem] animate-[slidein_.18s]"
       />
     </div>
   )
@@ -171,9 +171,9 @@ function Weapon() {
 
 function TopRight() {
   return (
-    <div className="absolute top-[1.30rem] right-[1.60rem] flex flex-col items-end gap-1.5">
+    <div className="absolute top-[1rem] right-[1.2rem] flex flex-col items-end gap-1">
       <Live
-        className="inked figures tight text-[1.35rem] leading-none"
+        className="inked figures tight text-[0.95rem] leading-none"
         read={() => clockText(Math.floor(store.state.clock))}
       />
       <Money />
@@ -283,7 +283,7 @@ function Vehicle() {
   const damage = useGame(s => Math.round((s.vehicle?.damage ?? 0) * 20) / 20)
   if (!name) return null
   return (
-    <div className="relative h-[7.40rem] w-[13rem] animate-[rise_.25s]">
+    <div className="relative -mt-[2.4rem] h-[7.40rem] w-[13rem] origin-bottom-right scale-[.62] animate-[appear_.25s]">
       <Speedometer />
       <div className="absolute inset-x-0 bottom-[0.70rem] flex flex-col items-center">
         <Live
@@ -328,29 +328,37 @@ function PlaceName() {
   const local = hindi(area)
   return (
     <>
-      <Brief on={area} seconds={6}>
-        <div className="flex items-baseline justify-end gap-[0.90rem]">
+      <Brief on={area} seconds={3.5}>
+        <div className="flex items-baseline justify-end gap-2">
           {local && (
-            <span className="inked lean font-sign text-rani text-[2.20rem] leading-none">
-              {local}
-            </span>
+            <span className="inked lean font-sign text-rani text-[1rem] leading-none">{local}</span>
           )}
-          <span className="inked font-sign text-[3rem] leading-none">{area}</span>
+          <span className="inked font-sign text-[1.3rem] leading-none">{area}</span>
         </div>
       </Brief>
-      <Brief on={street} seconds={5}>
-        <div className="inked text-haldi text-right text-[1.40rem] leading-none">{street}</div>
+      <Brief on={street} seconds={3}>
+        <div className="inked text-haldi text-right text-[0.95rem] leading-none">{street}</div>
       </Brief>
     </>
   )
 }
 
+/** The name of the vehicle you got into, or of the radio station you turned to. */
 function VehicleName() {
   const name = useGame(s => s.vehicle?.name ?? '')
+  const station = useGame(s => s.vehicle?.station ?? '')
   return (
-    <Brief on={name} seconds={5}>
-      <div className="inked font-sign text-right text-[1.90rem] leading-none">{name}</div>
-    </Brief>
+    <>
+      <Brief on={name} seconds={3}>
+        <div className="inked text-right text-[1rem] leading-none">{name}</div>
+      </Brief>
+      <Brief on={station} seconds={3}>
+        <div className="inked flex items-center gap-1.5 text-[1rem] leading-none">
+          <Icon name="radio" className="text-haldi size-[1.1rem] overflow-visible" />
+          {station}
+        </div>
+      </Brief>
+    </>
   )
 }
 
@@ -359,10 +367,10 @@ function Timer() {
   const hurry = useGame(s => s.timer !== null && s.timer < 15)
   if (!on) return null
   return (
-    <div className="bg-raat flex items-center gap-3 py-1.5 pr-4 pl-3">
+    <div className="bg-raat/70 flex items-center gap-2.5 px-2.5 py-1 text-[0.95rem]">
       <span className="text-dhool">Time left</span>
       <Live
-        className={`figures tight text-[2rem] leading-none font-extrabold ${hurry ? 'animate-[blink_1s_infinite] text-[#ff6a55]' : ''}`}
+        className={`figures tight text-[1.25rem] leading-none font-extrabold ${hurry ? 'animate-[blink_1s_infinite] text-[#ff6a55]' : ''}`}
         read={() => {
           const t = Math.max(0, store.state.timer ?? 0)
           const whole = Math.floor(t)
@@ -379,7 +387,7 @@ function Counter() {
   const c = useGame(s => s.counter)
   if (!c) return null
   return (
-    <div className="bg-raat flex items-center gap-3 py-1.5 pr-4 pl-3">
+    <div className="bg-raat/70 flex items-center gap-2.5 px-2.5 py-1 text-[0.95rem]">
       <span className="text-dhool">{c.label}</span>
       {c.of <= 8 ? (
         <span className="flex gap-1.5" role="img" aria-label={`${c.value} of ${c.of}`}>
@@ -387,12 +395,12 @@ function Counter() {
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: these are identical pips in a fixed order.
               key={i}
-              className={`size-[0.95rem] rotate-45 ${i < c.value ? 'bg-haldi' : 'bg-nila'}`}
+              className={`size-[0.6rem] rotate-45 ${i < c.value ? 'bg-haldi' : 'bg-nila'}`}
             />
           ))}
         </span>
       ) : (
-        <span className="figures tight text-[2rem] leading-none font-extrabold">
+        <span className="figures tight text-[1.25rem] leading-none font-extrabold">
           {c.value} / {c.of}
         </span>
       )}
@@ -404,7 +412,7 @@ function BottomRight() {
   // The phone slides in over this corner.
   if (useGame(s => s.screen === 'phone')) return null
   return (
-    <div className="absolute right-[1.60rem] bottom-[1.30rem] flex flex-col items-end gap-2.5">
+    <div className="absolute right-[1.2rem] bottom-[1rem] flex flex-col items-end gap-1.5">
       <PlaceName />
       <VehicleName />
       <PlayBars />
@@ -440,39 +448,48 @@ function Subtitles() {
   )
 }
 
-function BottomCentre({ film }: { film?: boolean }) {
-  const prompt = useGame(s => s.prompt)
+function BottomCentre() {
   return (
-    <div className="absolute inset-x-0 bottom-[1.3rem] mx-auto flex w-[42rem] max-w-[46vw] flex-col items-center gap-3 text-center">
-      {!film && <PlayMeter />}
-      {prompt && !film && (
-        <div key={prompt} className="inked animate-[rise_.15s] text-[1.45rem]">
-          <Keyed text={prompt} />
-        </div>
-      )}
+    <div className="absolute inset-x-0 bottom-[1.3rem] mx-auto flex w-[42rem] max-w-[46vw] flex-col items-center gap-2 text-center">
+      <Banner />
+      <PlayMeter />
       <Subtitles />
     </div>
   )
 }
 
+/** What a button does here, in a small box at the edge. */
+function Prompt() {
+  const prompt = useGame(s => s.prompt)
+  if (!prompt) return null
+  return (
+    <div
+      key={prompt}
+      className="bg-raat/70 max-w-[17rem] animate-[appear_.15s] px-2.5 py-1.5 text-[0.95rem] leading-[1.45]"
+    >
+      <Keyed text={prompt} />
+    </div>
+  )
+}
+
+/** What to do now. It steps back once you have had time to read it. */
 function Objective() {
   const text = useGame(s => s.objective)
   if (!text) return null
   return (
     <div
       key={text}
-      className="flex w-[27rem] max-w-[34vw] animate-[slidein_.3s] items-start gap-3"
-      style={{ '--from': '-2rem' } as React.CSSProperties}
+      className="flex w-[19rem] max-w-[30vw] animate-[recede_9s_both] items-start gap-2"
     >
-      <span className="bg-haldi mt-[0.28rem] size-[1rem] shrink-0 rotate-45 shadow-[0_0_0_0.2rem_var(--color-raat)]" />
-      <span className="inked text-[1.45rem] leading-[1.22] text-balance">
+      <span className="bg-haldi mt-[0.24rem] size-[0.62rem] shrink-0 rotate-45 shadow-[0_0_0_0.14rem_var(--color-raat)]" />
+      <span className="inked text-[1.05rem] leading-[1.25] text-balance">
         <Keyed text={text} />
       </span>
     </div>
   )
 }
 
-const TONES = { info: '#ffb91f', good: '#22d3c2', bad: '#ff4a30' }
+const TONES = { info: '#ffb91f', good: '#22d3c2', bad: '#ff6a55' }
 
 /** When the last notice came up, so it does not return each time the HUD does. */
 const notified = { id: 0, at: 0 }
@@ -483,24 +500,28 @@ function Notice() {
     Object.assign(notified, { id: notice.id, at: performance.now() })
   const [old] = useState(() => (performance.now() - notified.at > 6000 ? notified.id : 0))
   return (
-    <Brief on={notice && notice.id !== old ? notice.id : 0} seconds={6}>
+    <Brief on={notice && notice.id !== old ? notice.id : 0} seconds={5}>
       {notice && (
-        <div className="bg-raat w-[23rem] max-w-[34vw]" role="status">
-          <div className="h-[0.40rem]" style={{ background: TONES[notice.tone] }} />
-          <div className="px-4 pt-2.5 pb-3">
-            <div
-              className="font-sign text-[1.35rem] leading-tight"
-              style={{ color: TONES[notice.tone] }}
-            >
-              {notice.title}
-            </div>
-            <div className="text-[1.15rem] leading-snug">
-              <Keyed text={notice.text} />
-            </div>
-          </div>
+        <div className="bg-raat/70 px-2.5 py-1.5 text-[0.95rem] leading-snug" role="status">
+          <span className="font-extrabold" style={{ color: TONES[notice.tone] }}>
+            {notice.title}
+          </span>{' '}
+          <Keyed text={notice.text} />
         </div>
       )}
     </Brief>
+  )
+}
+
+/** News comes up above the map and goes by itself. */
+function Notices() {
+  return (
+    <div
+      className="absolute bottom-[15rem] left-[1.2rem] w-[14rem]"
+      style={{ '--from': '-1rem' } as React.CSSProperties}
+    >
+      <Notice />
+    </div>
   )
 }
 
@@ -509,7 +530,7 @@ function Fps() {
   if (!on) return null
   return (
     <Live
-      className="inked figures tight text-[1.10rem] leading-none"
+      className="inked figures tight text-[0.9rem] leading-none"
       read={() => `${Math.round(store.state.fps)} fps`}
     />
   )
@@ -517,31 +538,11 @@ function Fps() {
 
 function TopLeft() {
   return (
-    <div
-      className="absolute top-[1.50rem] left-[1.70rem] flex flex-col items-start gap-4"
-      style={{ '--from': '-1.5rem' } as React.CSSProperties}
-    >
+    <div className="absolute top-[1.1rem] left-[1.3rem] flex flex-col items-start gap-2.5">
       <Fps />
       <Objective />
-      <Notice />
-    </div>
-  )
-}
-
-function Radio() {
-  const station = useGame(s => s.vehicle?.station ?? '')
-  const busy = useGame(s => !!s.play)
-  return (
-    <div
-      className={`absolute inset-x-0 flex justify-center ${busy ? 'top-[6.2rem]' : 'top-[1.60rem]'}`}
-      style={{ '--from': '0' } as React.CSSProperties}
-    >
-      <Brief on={station} seconds={3.5}>
-        <div className="inked flex items-center gap-2.5 text-[1.70rem] leading-none">
-          <Icon name="radio" className="text-haldi size-[2rem] overflow-visible" />
-          <span className="font-sign">{station}</span>
-        </div>
-      </Brief>
+      <Prompt />
+      <KeyHelp />
     </div>
   )
 }
@@ -756,18 +757,18 @@ function Vitals() {
   return (
     <div
       ref={box}
-      className="absolute bottom-[1.05rem] left-[1.3rem] flex w-[14.8rem] flex-col gap-[0.28rem]"
+      className="absolute bottom-[1rem] left-[1.2rem] flex w-[11.6rem] flex-col gap-[0.2rem]"
       role="img"
       aria-label="Health and armour"
     >
       {armoured && (
-        <div className="bg-raat h-[0.85rem] -skew-x-[18deg] p-[0.16rem]">
+        <div className="bg-raat h-[0.55rem] -skew-x-[18deg] p-[0.12rem]">
           <div ref={armour} className="h-full origin-left bg-[#35b8ff]" />
         </div>
       )}
       <div className="flex items-center">
         <div
-          className={`relative h-[1.75rem] flex-1 -skew-x-[18deg] p-[0.22rem] ${low ? 'animate-[throb_.8s_ease-in-out_infinite]' : ''} bg-raat`}
+          className={`relative h-[1.05rem] flex-1 -skew-x-[18deg] p-[0.16rem] ${low ? 'animate-[throb_.8s_ease-in-out_infinite]' : ''} bg-raat`}
         >
           <div className="relative h-full overflow-hidden bg-[#4a1430]">
             <div ref={lost} className="absolute inset-0 origin-left bg-[#ffe0a8]" />
@@ -784,15 +785,9 @@ function Vitals() {
               />
             ))}
           </div>
-          <div className="absolute inset-0 flex skew-x-[18deg] items-center gap-1 pl-[0.55rem]">
-            <Icon name="friend" className="inked size-[1.1rem] overflow-visible" />
-            <Live
-              className="inked figures tight text-[1.25rem] leading-none font-extrabold"
-              read={() => String(Math.max(0, Math.ceil(store.state.health * 100)))}
-            />
-          </div>
         </div>
       </div>
+      <Special />
     </div>
   )
 }
@@ -849,16 +844,16 @@ function Choice() {
     <div
       role="dialog"
       aria-label={c.text}
-      className="pointer-events-auto absolute inset-x-0 bottom-[14vh] flex animate-[rise_.25s] flex-col items-center gap-5"
+      className="pointer-events-auto absolute inset-x-0 bottom-[14vh] flex animate-[rise_.25s] flex-col items-center gap-3"
     >
-      <div className="inked font-sign text-haldi text-[2.4rem] leading-tight">{c.text}</div>
+      <div className="inked font-sign text-haldi text-[1.6rem] leading-tight">{c.text}</div>
       <div className="flex gap-6">
         {c.options.map((o, i) => (
           <button
             key={o}
             type="button"
             onClick={() => store.send({ do: 'answer', pick: i as 0 | 1 })}
-            className="bg-raat hover:bg-rani border-haldi flex min-w-[18rem] items-center gap-3 border-l-[0.45rem] px-5 py-3 text-left text-[1.45rem]"
+            className="bg-raat hover:bg-rani border-haldi flex min-w-[13rem] items-center gap-2.5 border-l-[0.3rem] px-4 py-2 text-left text-[1.1rem]"
           >
             <Cap k={i ? 'F' : 'E'} />
             {o}
@@ -874,8 +869,8 @@ export function Hud() {
   if (useGame(s => s.cinema))
     return (
       <div className="pointer-events-none absolute inset-0 z-10">
-        <BottomCentre film />
-        <div className="absolute right-[2rem] bottom-[1.6rem] text-[1.15rem]">
+        <BottomCentre />
+        <div className="absolute right-[1.6rem] bottom-[1.2rem] text-[0.95rem]">
           <Cap k="Space" /> Skip
         </div>
         <Choice />
@@ -888,13 +883,10 @@ export function Hud() {
       <Scope />
       <Crosshair />
       <TopLeft />
-      <Radio />
       <TopRight />
       <Minimap />
       <Vitals />
-      <div className="absolute bottom-[1rem] left-[17rem]">
-        <Special />
-      </div>
+      <Notices />
       <BottomCentre />
       <BottomRight />
       <TalkMenu />

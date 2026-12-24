@@ -6,8 +6,8 @@ import { blipSprite } from './icons'
 import { drawMap, type MapFrame, onMapChange, toScreen } from './worldMap'
 
 /** Canvas side and map radius, in root font units. */
-const SIDE = 15.6
-const RADIUS = 5.75
+const SIDE = 12.4
+const RADIUS = 4.57
 const RAYS = 17
 
 const TAU = Math.PI * 2
@@ -238,7 +238,7 @@ export function Minimap() {
 
   return (
     <div
-      className="absolute bottom-[3.5rem] left-[0.9rem]"
+      className="absolute bottom-[2.4rem] left-[0.7rem]"
       style={{ width: `${SIDE}rem`, height: `${SIDE}rem` }}
     >
       <canvas
@@ -254,7 +254,7 @@ export function Minimap() {
       <div className="absolute bottom-[1.6rem] left-[100%] ml-1 whitespace-nowrap" hidden>
         <span
           ref={altitude}
-          className="inked figures tight block text-[2rem] leading-none font-extrabold"
+          className="inked figures tight block text-[1.2rem] leading-none font-extrabold"
         />
         <span className="inked text-dhool block">above ground</span>
       </div>

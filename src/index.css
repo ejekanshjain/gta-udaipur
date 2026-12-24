@@ -320,6 +320,18 @@ body {
     transform: translateX(var(--from, 2rem));
   }
 }
+@keyframes recede {
+  0% {
+    opacity: 0;
+  }
+  4%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.62;
+  }
+}
 @keyframes linger {
   0% {
     opacity: 0;

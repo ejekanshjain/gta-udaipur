@@ -205,15 +205,15 @@ export function MissionTitle() {
   return (
     <div
       key={shown}
-      className="timed pointer-events-none absolute right-[4rem] bottom-[24%] flex flex-col items-end"
+      className="timed pointer-events-none absolute right-[1.2rem] bottom-[9rem] flex flex-col items-end"
       style={
         { animation: 'linger 4.6s both', '--stay': '4.6s', '--from': '0' } as React.CSSProperties
       }
     >
-      <div className="inked font-sign text-haldi max-w-[46rem] -rotate-2 animate-[stamp_.36s_.1s_both] text-right text-[4.6rem] leading-none text-balance">
+      <div className="inked font-sign text-haldi max-w-[24rem] text-right text-[1.9rem] leading-none text-balance">
         {shown}
       </div>
-      <div className="leheriya mt-3 h-[1rem] w-[34rem] -rotate-2 animate-[unroll_.5s_.35s_both] shadow-[0_0_0_0.25rem_var(--color-raat)]" />
+      <div className="leheriya mt-1.5 h-[0.35rem] w-[12rem] animate-[unroll_.5s_.2s_both]" />
     </div>
   )
 }

@@ -5,6 +5,8 @@
 import * as THREE from 'three'
 import { Driver } from '../../src/game/driver'
 import type { Game } from '../../src/game/game'
+import type { Checkpoint } from '../../src/game/missions/script'
+import { STORY } from '../../src/game/missions/story'
 import type { Npc } from '../../src/game/npc'
 import { store } from '../../src/game/store'
 import { isGun } from '../../src/game/weapons/data'
@@ -332,11 +334,10 @@ export function fight(list: Npc[], dt: number, o: { melee?: boolean } = {}) {
     foe.seen = g.time
   }
   const d = n.pos.distanceTo(p.pos)
-  const gun =
-    !o.melee &&
-    (['rifle', 'smg', 'shotgun', 'pistol'] as const).find(
-      w => c.ammo[w]?.owned && c.ammo[w].clip + c.ammo[w].spare > 0 && (w !== 'shotgun' || d < 14)
-    )
+  const guns = o.melee ? [] : (['rifle', 'smg', 'shotgun', 'pistol'] as const)
+  const gun = guns.find(
+    w => c.ammo[w]?.owned && c.ammo[w].clip + c.ammo[w].spare > 0 && (w !== 'shotgun' || d < 14)
+  )
   const arm = gun ?? (c.ammo.lathi?.owned ? 'lathi' : 'fists')
   if (c.current !== arm && g.time > (tapped.get('arm') ?? 0)) {
     tapped.set('arm', g.time + 1)
@@ -456,10 +457,10 @@ export const foes = (range = 40) =>
 const tracked = (kind: string) => store.state.blips.filter(b => b.kind === kind)
 
 /** Drives away from the police along the roads until the stars clear. */
-let flee: { x: number; z: number; at: number } | null = null
-function escape(dt: number) {
+let refuge: { x: number; z: number; at: number } | null = null
+function flee(dt: number) {
   const p = g.player.pos
-  if (!flee || Math.hypot(flee.x - p.x, flee.z - p.z) < 60 || g.time > flee.at) {
+  if (!refuge || Math.hypot(refuge.x - p.x, refuge.z - p.z) < 60 || g.time > refuge.at) {
     // Head for the junction, out of eight round the compass, that is furthest from every police vehicle.
     let best = -1
     const cops = [...g.police.blips()]
@@ -472,11 +473,11 @@ function escape(dt: number) {
       const turn = Math.cos(a - (g.player.vehicle?.heading ?? 0)) * 260
       if (near + turn > best) {
         best = near + turn
-        flee = { x, z, at: g.time + 40 }
+        refuge = { x, z, at: g.time + 40 }
       }
     }
   }
-  if (flee) drive(flee.x, flee.z, dt)
+  if (refuge) drive(refuge.x, refuge.z, dt)
 }
 
 let lineAt = 0
@@ -520,7 +521,7 @@ function mission(s: ScriptView, dt: number) {
     if (v) board(v, dt)
     return
   }
-  if (g.police.stars && p.inVehicle && !goal) return escape(dt)
+  if (g.police.stars && p.inVehicle && !goal) return flee(dt)
   if (/^Get out/.test(st.objective)) return hopOut()
   if (goal) {
     const r = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z)
@@ -647,7 +648,11 @@ function before() {
 }
 
 /** Makes the game run fast, and hands the controls to the driver. */
-export function start(budget: number) {
+let fast = false
+function start(budget: number) {
+  T.budget = budget
+  if (fast) return
+  fast = true
   const view = g.view as unknown as { render: (dt: number) => void }
   const draw = view.render.bind(g.view)
   let owed = 0
@@ -669,17 +674,89 @@ export function start(budget: number) {
     )
   }
   T.before = before
-  T.budget = budget
-  t0 = lastTime = g.time
 }
-/** The strip of game time since the start, and what happened in it. */
+/** Builds an async function from the text of a test script. */
+const Script = Object.getPrototypeOf(async () => {}).constructor as new (
+  ...a: string[]
+) => (...a: unknown[]) => Promise<void>
+
+/** Puts the game before a mission, with all the others done, and starts it. from is a kept checkpoint. */
+export async function begin(
+  id: string,
+  from: { mark?: Checkpoint; choices?: [string, number][] } | null,
+  hack: string,
+  budget: number
+) {
+  T.budget = 0
+  letGo()
+  g.missions.quit()
+  g.calm()
+  await new Promise(r => setTimeout(r, 100))
+  g.resume()
+  const def = STORY.find(m => m.id === id)
+  if (!def) throw new Error(`There is no mission called ${id}.`)
+  g.missions.restore(
+    STORY.map(m => m.id).filter(m => m !== id),
+    []
+  )
+  for (const [k, v] of from?.choices ?? []) g.missions.choices.set(k, v)
+  g.combat.strip()
+  g.combat.give('pistol', 60)
+  g.player.health = 100
+  hooks.length = 0
+  if (hack) await new Script('P', 'g', 'store', hack)(api, g, store)
+  Object.assign(report, { falls: 0, arrests: 0, still: 0, snap: false })
+  t0 = lastTime = g.time
+  if (from?.mark?.parts) void g.missions.start(def, from.mark)
+  else {
+    await g.travel(def.x + 1, def.z + 1, 0)
+    g.resume()
+    void g.missions.start(def)
+  }
+  start(budget)
+}
+
+/** Presses Retry From Checkpoint on the card. */
+export function again() {
+  letGo()
+  store.send({ do: 'retry', fresh: false })
+}
+
+/** What happened since the last call. */
 export const state = () => ({
   time: g.time - t0,
   screen: store.state.screen,
   mission: store.state.mission,
   log: report.log.splice(0),
-  snap: report.snap,
+  snap: snapped(),
+  falls: report.falls,
   mark: active()?.script.mark ?? null,
-  active: active()?.def.id ?? null
+  choices: [...g.missions.choices]
 })
+const snapped = () => {
+  const { snap } = report
+  report.snap = false
+  return snap
+}
+/** What a test script on a mission may use. */
+const api = {
+  report,
+  hooks,
+  auto,
+  skill,
+  plan,
+  key,
+  tap,
+  mouse,
+  look,
+  drive,
+  walk,
+  board,
+  hopOut,
+  letGo,
+  say,
+  active,
+  special
+}
+
 export { g as game, store }

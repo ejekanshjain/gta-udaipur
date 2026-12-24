@@ -605,6 +605,7 @@ export class Game {
       }
     }
     if (v.spec.class !== 'boat') this.sound.radio(this.sound.stations[this.station]?.id ?? null)
+    this.stats.boarded = (this.stats.boarded ?? 0) + 1
     this.notifyVehicle(v)
   }
 
@@ -1435,7 +1436,12 @@ export class Game {
       const near = this.vehicleNear(player.pos, 4.2)
       const beast = this.riding.near(player.pos, near ? Math.min(2.4, near.d) : 2.4)
       if (!text && beast) text = `Press {F} to ride the ${beast.kind}`
-      else if (!text && near)
+      // After a few rides you know the button, and streets are full of vehicles.
+      else if (
+        !text &&
+        near &&
+        ((this.stats.boarded ?? 0) < 5 || this.markers.wants(near.v.position))
+      )
         text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
     } else if (player.wiring > 0 && player.inVehicle) text = 'Hot-wiring the engine…'
     else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()

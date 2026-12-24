@@ -76,9 +76,10 @@ export class Missions {
         this.best.clear()
         this.choices.clear()
         this.contacts.read(fields(fields(data).friends))
-        this.plan = safePlan(fields(data).plan, this.choices.get('munna') === 0)
         for (const [k, v] of Object.entries(fields(fields(data).choices)))
           if (v === 0 || v === 1) this.choices.set(k, v)
+        // Whether Munna can be hired depends on what you did with him.
+        this.plan = safePlan(fields(data).plan, this.choices.get('munna') === 0)
         const best = fields(fields(data).best)
         for (const m of STORY) {
           const b = best[m.id]

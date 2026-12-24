@@ -248,7 +248,7 @@ function Caps({ keys }: { keys: string }) {
 
 const TONE = { info: '#fff3dc', good: '#ffb91f', bad: '#ff6a55' }
 
-/** Short painted words near the top, such as a countdown or a trick. */
+/** Short painted words above the subtitles, such as a countdown or a trick. */
 export function Banner() {
   const b = useGame(s => s.banner)
   const [shown, setShown] = useState(0)
@@ -262,18 +262,14 @@ export function Banner() {
   }, [b])
   if (!b || shown !== b.id) return null
   return (
-    <div
-      key={b.id}
-      role="status"
-      className="pointer-events-none absolute inset-x-0 top-[4.5rem] flex animate-[rise_.15s] flex-col items-center"
-    >
+    <div key={b.id} role="status" className="flex animate-[appear_.12s] flex-col items-center">
       <div
-        className={`inked font-sign leading-none ${b.text.length < 3 ? 'text-[3.6rem]' : 'text-[2.1rem]'}`}
+        className={`inked font-sign leading-none ${b.text.length < 3 ? 'text-[2.8rem]' : 'text-[1.6rem]'}`}
         style={{ color: TONE[b.tone] }}
       >
         {b.text}
       </div>
-      {b.small && <div className="inked figures mt-1.5 text-[1.25rem] font-bold">{b.small}</div>}
+      {b.small && <div className="inked figures mt-1 text-[1rem] font-bold">{b.small}</div>}
     </div>
   )
 }
@@ -288,7 +284,7 @@ function Clock() {
     last.current = text
     el.current.textContent = text
   })
-  return <span ref={el} className="figures tight text-[1.6rem] leading-none font-extrabold" />
+  return <span ref={el} className="figures tight text-[1.25rem] leading-none font-extrabold" />
 }
 
 /** A bar whose needle follows `live.meter`. `live.mark` moves a second one, such as a rival or a target. */
@@ -326,9 +322,9 @@ function Meter({ label, band }: { label: string; band?: readonly [number, number
 /** One line in the stack at the bottom right: a small label and its value. */
 function Bar({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex h-[2rem] min-w-[13rem] items-center justify-between gap-4 bg-[rgba(11,16,52,.75)] px-3">
-      <span className="text-dhool text-[1.05rem]">{label}</span>
-      <span className="figures tight text-[1.35rem] leading-none font-extrabold">{children}</span>
+    <div className="bg-raat/70 flex h-[1.6rem] min-w-[9.5rem] items-center justify-between gap-3 px-2.5">
+      <span className="text-dhool text-[0.95rem]">{label}</span>
+      <span className="figures tight text-[1.1rem] leading-none font-extrabold">{children}</span>
     </div>
   )
 }
@@ -346,7 +342,7 @@ export function PlayBars() {
       ))}
       {play.big && (
         <Bar label={play.big.small}>
-          <span className="text-haldi text-[1.7rem]">{play.big.value}</span>
+          <span className="text-haldi text-[1.25rem]">{play.big.value}</span>
         </Bar>
       )}
       {play.clock && (
@@ -358,23 +354,31 @@ export function PlayBars() {
   )
 }
 
-/** The bar you time or watch, and the keys that matter now. */
+/** The bar you time or watch. */
 export function PlayMeter() {
-  const play = useGame(s => s.play)
-  if (!play?.meter && !play?.keys) return null
+  const meter = useGame(s => s.play?.meter)
+  return meter ? <Meter label={meter.label} band={meter.band} /> : null
+}
+
+/** Controls of the running activity. They go once you have had time to read them. */
+export function KeyHelp() {
+  const keys = useGame(s => s.play?.keys)
+  const id = keys?.map(k => k.join()).join() ?? ''
+  const [shown, setShown] = useState('')
+  useEffect(() => {
+    setShown(id)
+    const t = setTimeout(() => setShown(''), 10_000)
+    return () => clearTimeout(t)
+  }, [id])
+  if (!keys || !shown || shown !== id) return null
   return (
-    <>
-      {play.keys && (
-        <div className="inked flex flex-wrap justify-center gap-x-5 text-[1.1rem]">
-          {play.keys.map(([action, key]) => (
-            <span key={action} className="whitespace-nowrap">
-              <Caps keys={key} /> {action}
-            </span>
-          ))}
-        </div>
-      )}
-      {play.meter && <Meter label={play.meter.label} band={play.meter.band} />}
-    </>
+    <div className="bg-raat/70 grid max-w-[17rem] gap-1 px-2.5 py-1.5 text-[0.95rem]">
+      {keys.map(([action, key]) => (
+        <span key={action} className="whitespace-nowrap">
+          <Caps keys={key} /> {action}
+        </span>
+      ))}
+    </div>
   )
 }
 
