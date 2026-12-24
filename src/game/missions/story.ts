@@ -1129,56 +1129,71 @@ export const STORY: MissionDef[] = [
           return v
         }
       )
-      const start = m.clock
-      // The trucks stand in the open yard south of the road, clear of traffic.
-      const spots = [
-        [6436, 252],
-        [6464, 262],
-        [6492, 273]
-      ] as const
-      const trucks = spots.map(([x, z], i) => m.vehicle('truck', x, z, 1.3 + (i - 1) * 0.5))
-      // Each truck has its own crew. They join in as you get close, so you never face all nine at once.
-      const spared = g.missions.choices.get('munna') === 0
-      if (spared)
-        void m.meanwhile(
-          m.say('Munna', 'Bhaiya, it’s Munna! I sent the back crew for chai. You have ten minutes.')
-        )
-      const grudge = spared ? [] : [m.enemy('student_m', 6448, 244, 0, 'smg', 90)]
-      if (!spared)
-        void m.meanwhile(m.say('Munna', 'It’s him! I told you I remember faces!', null, 'angry'))
-      // Munna's thanks, or his grudge, decides how many men guard the yard.
-      const crews: Npc[][] = spots.slice(0, spared ? 2 : 3).map(([x, z], i) =>
-        (
-          [
-            ['tshirt', -4, 5, i === 1 ? 'smg' : 'pistol'],
-            ['shirt_2', 3, 5.5, i === 2 ? 'pistol' : 'lathi'],
-            ['enforcer', 0.5, -4.5, 'lathi']
+      await m.part(
+        async () => {
+          const start = m.clock
+          // The trucks stand in the open yard south of the road, clear of traffic.
+          const spots = [
+            [6436, 252],
+            [6464, 262],
+            [6492, 273]
           ] as const
-        ).map(([look, dx, dz, arm], k) => m.enemy(look, x + dx, z + dz, k * 2, arm, 70))
+          const trucks = spots.map(([x, z], i) => m.vehicle('truck', x, z, 1.3 + (i - 1) * 0.5))
+          // Each truck has its own crew. They join in as you get close, so you never face all nine at once.
+          const spared = g.missions.choices.get('munna') === 0
+          if (spared)
+            void m.meanwhile(
+              m.say(
+                'Munna',
+                'Bhaiya, it’s Munna! I sent the back crew for chai. You have ten minutes.'
+              )
+            )
+          const grudge = spared ? [] : [m.enemy('student_m', 6448, 244, 0, 'smg', 90)]
+          if (!spared)
+            void m.meanwhile(
+              m.say('Munna', 'It’s him! I told you I remember faces!', null, 'angry')
+            )
+          // Munna's thanks, or his grudge, decides how many men guard the yard.
+          const crews: Npc[][] = spots.slice(0, spared ? 2 : 3).map(([x, z], i) =>
+            (
+              [
+                ['tshirt', -4, 5, i === 1 ? 'smg' : 'pistol'],
+                ['shirt_2', 3, 5.5, i === 2 ? 'pistol' : 'lathi'],
+                ['enforcer', 0.5, -4.5, 'lathi']
+              ] as const
+            ).map(([look, dx, dz, arm], k) => m.enemy(look, x + dx, z + dz, k * 2, arm, 70))
+          )
+          crews.push(grudge)
+          g.sound.tension(3)
+          m.always(() => {
+            for (const c of crews)
+              if (c.some(n => n.alive && dist(n.pos, g.player.pos) < 34))
+                for (const n of c) g.gang.wake(n)
+          })
+          m.objective('Blow up the three trucks with your sutli bombs. Hold {Tab|LB} to pick them.')
+          const marks = trucks.map(t => m.track(t, 'objective', 'Truck'))
+          const down = trucks.map(() => false)
+          await m.until(() => {
+            trucks.forEach((t, i) => {
+              if (t.wrecked && !down[i]) {
+                down[i] = true
+                marks[i]()
+              }
+            })
+            const n = down.filter(Boolean).length
+            m.counter('Trucks destroyed', n, 3)
+            return n === 3
+          })
+          if (m.clock > start + 180) m.slips++
+          m.counter('', 0, 0)
+        },
+        async last => {
+          if (!last) return
+          const at = m.ahead({ x: 6432, z: 231 }, { x: 5154, z: -624 }, 60)
+          await m.resume(at.x, at.z, jeep, at.heading)
+          arm()
+        }
       )
-      crews.push(grudge)
-      g.sound.tension(3)
-      m.always(() => {
-        for (const c of crews)
-          if (c.some(n => n.alive && dist(n.pos, g.player.pos) < 34))
-            for (const n of c) g.gang.wake(n)
-      })
-      m.objective('Blow up the three trucks with your sutli bombs. Hold {Tab|LB} to pick them.')
-      const marks = trucks.map(t => m.track(t, 'objective', 'Truck'))
-      const down = trucks.map(() => false)
-      await m.until(() => {
-        trucks.forEach((t, i) => {
-          if (t.wrecked && !down[i]) {
-            down[i] = true
-            marks[i]()
-          }
-        })
-        const n = down.filter(Boolean).length
-        m.counter('Trucks destroyed', n, 3)
-        return n === 3
-      })
-      if (m.clock > start + 180) m.slips++
-      m.counter('', 0, 0)
       g.police.enabled = true
       // Two stars on a sliver of health would be a coin toss, so patch the player up first.
       g.player.health = Math.max(g.player.health, 75)
