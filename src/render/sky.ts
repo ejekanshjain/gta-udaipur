@@ -164,6 +164,8 @@ export class Sky {
   moon = 0.5
   /** Lightning brightness, 0 to 1. */
   flash = 0
+  /** 1 while the camera is under the surface of a lake, which is green and hides everything past a few metres. */
+  murk = 0
   /** Height of the nearest lake, where mist settles. */
   mistLevel = 0
   exposure = 0.5
@@ -335,6 +337,13 @@ export class Sky {
     this.fog.color.copy(shared.uHaze.value)
     this.fog.density =
       mix(p.fog, q.fog) * (1 + this.haze * 3 + wet * 4 + this.mist * 2 + this.dust * this.dust * 40)
+    if (this.murk) {
+      shared.uHaze.value.setRGB(0.05, 0.085, 0.055).multiplyScalar(0.15 + 0.85 * day)
+      shared.uHazeSun.value.copy(shared.uHaze.value).multiplyScalar(1.5)
+      shared.uPale.value.x = 0
+      this.fog.color.copy(shared.uHaze.value)
+      this.fog.density = 0.17
+    }
     this.placeShadow(center, dir)
   }
 

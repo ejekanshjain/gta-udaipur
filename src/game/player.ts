@@ -26,6 +26,7 @@ const M = new THREE.Matrix4()
 const S = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 const TURN = new THREE.Quaternion()
+const ASIDE = new THREE.Vector3()
 
 /** What can hurt the hero. */
 export type Harm =
@@ -274,7 +275,10 @@ export class Player {
     t.climb = t.lean = t.nod = 0
     t.pedal = false
     t.distance = this.carried?.distance ?? (this.glide ? 10 : 3.5)
-    t.height = this.carried?.height ?? (this.state === 'down' || this.state === 'dead' ? 0.7 : 1.5)
+    // The view rises with the hero as they get to their feet.
+    const low = 0.8 * Math.min(1, this.person.getUpTime / 0.9)
+    const lying = this.state === 'down' || this.state === 'dead'
+    t.height = this.carried?.height ?? (lying ? 0.7 : 1.5 - low)
     t.speed = 0
     return t
   }
@@ -519,7 +523,9 @@ export class Player {
     ray.origin.x = x
     ray.origin.z = z
     ray.origin.y = y + 0.5
-    let wall = cast(sx, 0, sz, 1.15)
+    // A runner takes off further from a low wall.
+    const early = this.grounded && this.speed > 2.5 ? 1.15 + this.speed * 0.22 : 1.15
+    let wall = cast(sx, 0, sz, early)
     if (wall === null) {
       ray.origin.y = y + 1.2
       wall = cast(sx, 0, sz, 1.15)
@@ -538,6 +544,7 @@ export class Player {
     }
     if (!top) return false
     if (top - y <= 1.25 && this.state === 'foot' && this.vault(a, wall, top)) return true
+    if (wall > 1.15) return false
     const reach = wall + 0.34
     // There must be room to stand up there.
     for (const up of [0.3, 1, 1.6]) {
@@ -599,7 +606,7 @@ export class Player {
     if (drop === null) return false
     const ground = top + 0.25 - drop
     if (ground > top - 0.45) return false
-    this.swingOver(a, x + sx * far, ground, z + sz * far, 0.52 + (far - 1) * 0.2, top)
+    this.swingOver(a, x + sx * far, ground, z + sz * far, Math.max(0.5, far / Math.max(3.4, this.speed)), top)
     return true
   }
 
@@ -937,6 +944,9 @@ export class Player {
       p.root.position.lerpVectors(this.last, this.pos, alpha)
       p.root.rotation.set(0, this.heading, 0)
       const swims = this.state === 'swim'
+      const eye = this.g.view.camera.position
+      const wet = swims && this.depth > 0.1 && eye.y < this.g.world.waterLevel(eye.x, eye.z)
+      this.g.view.sky.murk = wet ? 1 : 0
       const under = swims && this.depth > 0.2
       // Head first on the way down, and nose up on the way back to the air.
       const tip = under ? THREE.MathUtils.clamp(-this.vy * 0.55, -0.7, 1.05) : 0
@@ -1306,6 +1316,10 @@ export class Player {
       const p = V.set(x, 0, sx ? door.z + sz : sz)
         .applyQuaternion(turn)
         .add(v.position)
+      // A vehicle on its side reaches further than its width.
+      if (flat && sx)
+        for (let i = 0; i < 6 && v.gap(p) < 0.35; i++)
+          p.addScaledVector(ASIDE.set(x, 0, 0).normalize().applyQuaternion(turn), 0.4)
       if (!this.fits(v, p)) continue
       // Out of a boat, the hero takes the side that is closer to land.
       if (best && world.shoreAt(p.x, p.z) <= world.shoreAt(best.x, best.z)) continue
