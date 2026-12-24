@@ -58,8 +58,8 @@ export async function tow(
     }
     line.attributes.position.needsUpdate = true
     // Yanking it at speed or dragging it sideways past a corner snaps it.
-    strain = gap > LONG + 0.9 ? strain + 1 / 60 : 0
-    if (strain > 0.35 || gap > LONG + 4) {
+    strain = gap > LONG + 1.4 ? strain + 1 / 60 : 0
+    if (strain > 0.7 || gap > LONG + 4) {
       free()
       g.sound.play('whoosh')
       g.activities.banner('Snap!', 'Hook it up again, and pull gently.', 'bad')
@@ -96,7 +96,7 @@ export async function tow(
       await m.until(
         () =>
           !joint ||
-          (Math.hypot(car.position.x - to.x, car.position.z - to.z) < 17 && Math.abs(v.speed) < 2)
+          (Math.hypot(car.position.x - to.x, car.position.z - to.z) < 22 && Math.abs(v.speed) < 3)
       )
       beacon()
       g.setGoal(null)

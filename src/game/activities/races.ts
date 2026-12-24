@@ -67,7 +67,9 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
   const p = g.player
   const course = lay(g, r)
   const size = r.field.length + 1
-  const pair = r.open || course.at(20, A).half > 2.6
+  // Trolleys and buses need the whole road.
+  const wide = r.ride === 'tractor' || r.ride === 'bus'
+  const pair = !wide && (!!r.open || course.at(20, A).half > 2.6)
   const long = Math.max(
     ...[r.ride, ...r.field].map(k => (k === 'bus' ? 12 : k === 'tractor' ? 11 : 6.5))
   )
@@ -90,6 +92,11 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
       : null
   course.at(line * 0.5, A)
   sweep(g, A.x, A.z, line + 25)
+  // Nothing parked blocks the first bends.
+  for (let s = line + 30; s < line + 200; s += 30) {
+    course.at(s, A)
+    sweep(g, A.x, A.z, 20)
+  }
   const put = (kind: VehicleKind, i: number) => {
     const s = slot(i)
     const v = m.vehicle(kind, s.x, s.z, s.h)
@@ -208,7 +215,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
   // Officers look away from a race. They come back when it ends.
   g.police.enabled = false
   const crowd = g.traffic.target
-  g.traffic.target = Math.round(crowd * 0.55)
+  g.traffic.target = Math.round(crowd * (wide ? 0.2 : 0.55))
   try {
     await m.wait(0.6)
     await countdown(g, s => m.wait(s))

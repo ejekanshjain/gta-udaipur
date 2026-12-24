@@ -5,6 +5,7 @@ import { pick } from '../../world/rand'
 import type { Game } from '../game'
 import type { Script } from '../missions/script'
 import type { Npc } from '../npc'
+import { areaAt } from '../roads'
 import { store } from '../store'
 import { mount, sweep } from './races'
 import { tow } from './tow'
@@ -139,7 +140,7 @@ const ambulance: Run = async (m, keep) => {
       way += byRoad(g, last.x, last.z, s.x, s.z)
       last = s
     }
-    m.timer(45 + way / (9 + level * 0.4) + count * 12)
+    m.timer(50 + way / (7.5 + level * 0.4) + count * 12)
     riding = 0
     for (const { n, s } of sick) {
       const left = sick.length - riding
@@ -203,7 +204,7 @@ const police: Run = async (m, keep) => {
   for (let level = 1; ; level++) {
     const [name, kind] = CROOKS[(level - 1) % CROOKS.length]
     hud(`${level}`, 'Chase', [['Wanted', name]])
-    const at = await find(m, () => corner(g, v.position.x, v.position.z, 110, 260))
+    const at = await find(m, () => corner(g, v.position.x, v.position.z, 70, 150))
     const car = m.vehicle(kind, at.x, at.z, Math.atan2(at.dx, at.dz))
     car.soak = Math.min(0.45, level * 0.05)
     const crew = 1 + Math.min(car.spec.seats.length - 1, Math.floor(level / 2))
@@ -238,11 +239,17 @@ const police: Run = async (m, keep) => {
     m.objective(`Stop the ${car.spec.name}`)
     m.timer(110 + level * 5)
     let pinned = 0
+    let away = 0
+    // They drive off gently until they notice you.
+    const from = m.clock
+    d.cap = 7
     await m.until(() => {
       if (m.clock > fresh || d.arrived) flee()
       const close = car.position.distanceTo(v.position)
       live.meter = 1 - Math.max(0, (car.health - 0.42) / 0.58)
-      if (close > 420) m.lose('They got away.')
+      if (d.cap < 99 && (close < 35 || m.clock - from > 8)) d.cap = 99
+      away = close > 420 ? away + 1 / 60 : 0
+      if (away > 8) m.lose('They got away.')
       pinned = Math.abs(car.speed) < 1 && close < 9 ? pinned + 1 / 60 : 0
       return car.health < 0.42 || car.wrecked || pinned > 2.5
     })
@@ -349,6 +356,12 @@ const tiffin: Run = async (m, keep) => {
 
 const SIGHTS: [name: string, x: number, z: number, fact: string][] = [
   [
+    'Hanuman Ghat',
+    -300,
+    -430,
+    'Hanuman Ghat, the quiet side. People come here to look at the side you came from.'
+  ],
+  [
     'Ambrai Ghat',
     -300,
     -170,
@@ -365,12 +378,6 @@ const SIGHTS: [name: string, x: number, z: number, fact: string][] = [
     -430,
     40,
     'Jag Niwas covers its whole island. Built in 1746 as a summer palace, so the marble seems to float.'
-  ],
-  [
-    'Hanuman Ghat',
-    -300,
-    -430,
-    'Hanuman Ghat, the quiet side. People come here to look at the side you came from.'
   ]
 ]
 
@@ -464,15 +471,6 @@ function open(g: Game, x: number, z: number) {
   return { x, z }
 }
 
-const YARDS: [string, number, number][] = [
-  ['a temple site in Hiran Magri', 3300, 1900],
-  ['the station yard', 1594, 987],
-  ['a hotel site in Shobhagpura', 1900, -3600],
-  ['a school in Bhuwana', 1900, -5200],
-  ['a villa on University Road', 4500, -2000],
-  ['the marble market in Sukher', 1700, -7300]
-]
-
 /** Marble by lorry. */
 const lorry: Run = async (m, keep) => {
   const { g } = m
@@ -481,12 +479,15 @@ const lorry: Run = async (m, keep) => {
   let slabs = 1
   let loaded = false
   let frail = 1
+  let next = 0
   const last = new THREE.Vector3()
   const now = new THREE.Vector3()
   m.always(() => {
     now.copy(v.body.linvel() as THREE.Vector3)
     const jolt = now.distanceTo(last)
-    if (loaded && jolt > 1.7) {
+    // One knock lasts several frames and counts once.
+    if (loaded && jolt > 1.7 && m.clock > next) {
+      next = m.clock + 0.5
       slabs = Math.max(0, slabs - (jolt - 1.2) * 0.05 * frail)
       g.sound.play('glass', { at: v.position, gain: 0.6 })
       if (slabs <= 0) m.lose('Nothing left on the lorry but gravel.')
@@ -495,10 +496,12 @@ const lorry: Run = async (m, keep) => {
     live.meter = slabs
   })
   for (let n = 1; ; n++) {
-    const [name, x, z] = YARDS[(n - 1) % YARDS.length]
+    // Each load goes further than the last.
+    const { x: fx, z: fz } = v.position
+    const { x, z } = await find(m, () => corner(g, fx, fz, 700 + n * 250, 1100 + n * 400, 6))
     hud(`${n}`, 'Load', [['Earned', `₹${earned}`]], 'Whole slabs')
     slabs = 1
-    frail = 0.8 + n * 0.18
+    frail = 0.5 + n * 0.12
     loaded = true
     const way = m.road(x, z)
     m.timer(50 + way / (9.5 + n * 0.45))
@@ -506,7 +509,7 @@ const lorry: Run = async (m, keep) => {
       radius: 14,
       stop: true,
       vehicle: v,
-      text: `Deliver the marble to ${name}`,
+      text: `Deliver the marble to a building site in ${areaAt(x, z)}`,
       label: 'Delivery'
     })
     m.timer(null)
