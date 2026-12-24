@@ -19,6 +19,13 @@ test('men get the voices of men and women the voices of women', () => {
   }
 })
 
+test('everyone who walks the streets has a voice', () => {
+  const silent = Object.entries(looks as Record<string, { areas: string[] }>)
+    .filter(([look, { areas }]) => areas.length && !voiceOf(look, 0.5))
+    .map(([look]) => look)
+  expect(silent).toEqual([])
+})
+
 test('keeps one actor for a person and gives a neighbour another', () => {
   const mine = castOf('shirt_1', 0.37, ALL, nobody)
   expect(castOf('shirt_1', 0.37, ALL, nobody)).toBe(mine)

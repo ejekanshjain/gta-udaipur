@@ -36,7 +36,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - The new default outfits of Veer and Meera were filmed on the test page only: walking, running, aiming, kicking, swimming, falling, and the six seats. Nobody played them with keys in the game, drove with them, or swam. Meera's jhola sinks into a car seat, and her hand may pass through it when she walks.
 - The shop outfits have folds now, and nothing else new. They need the same care as the defaults: layers, belts, jewellery, and a look in motion.
 - Speech mouths are sized for a calm voice, and a loud voice scales them up. Checked on Veer and Meera on the test page only. Watch Kaka in a mission talk.
-- Farmer, seth, sweater, bohra, youth, and some women have no voice in `src/game/talk/people.ts`, so they never speak.
 - White cloth keeps 20 percent of room under white now, and folds darken to 64 percent in the colour of the cloth. Check white kurtas again if the exposure of the game changes.
 - Folds are painted for a standing body and do not move. Elbow and knee creases stay the same when the limb bends.
 - Fold heights added 5.5 MB to the people pictures, now 39.8 MB. Graphics memory did not change.

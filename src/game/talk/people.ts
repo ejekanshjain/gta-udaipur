@@ -57,7 +57,16 @@ const VOICES: Record<LookId, VoiceId[]> = {
   shawl_m: ['oldMan', 'villageMan'],
   shawl_f: ['housewife'],
   jacket: ['uncle', 'shopkeeper'],
-  cook: ['chaiwala', 'shopkeeper']
+  cook: ['chaiwala', 'shopkeeper'],
+  farmer: ['villageMan', 'oldMan'],
+  seth: ['uncle', 'shopkeeper'],
+  sweater: ['uncle', 'shopkeeper'],
+  bohra: ['youngMan1'],
+  youth: ['youngMan2', 'youngMan1'],
+  burqa: ['youngWoman2'],
+  saree_3: ['housewife'],
+  ghagra_3: ['oldWoman', 'villageWoman'],
+  kurti_2: ['youngWoman2', 'youngWoman1']
 }
 
 const KINDS: Partial<Record<VoiceId, Kind>> = {
