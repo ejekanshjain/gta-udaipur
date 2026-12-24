@@ -137,6 +137,11 @@ export class Route {
   /** Reads the place s metres along. */
   at(s: number, out: Spot) {
     const { p } = this
+    // A driver who is already there has a route of one point, or none, with no direction of its own.
+    if (p.length < 10) {
+      if (p.length) [out.x, out.z, , out.half, out.pace] = p
+      return out
+    }
     let lo = 0
     let hi = p.length / 5 - 2
     while (lo < hi) {
@@ -168,7 +173,7 @@ export class Route {
   find(x: number, z: number, from: number, to: number) {
     const { p } = this
     let best = 1e18
-    FOUND.s = from
+    FOUND.s = clamp(from, 0, this.length)
     FOUND.side = 0
     for (let i = 0; i + 9 < p.length; i += 5) {
       if (p[i + 7] < from) continue

@@ -232,7 +232,7 @@ export function dash(x: number, z: number, cap = 99) {
 /** Spots that held the walker up although they looked free, such as a cot or a low step. Forgotten after a while. */
 const snags: { x: number; z: number; until: number }[] = []
 const free = (x: number, z: number, y: number) => {
-  for (const b of snags) if (g.time < b.until && Math.hypot(b.x - x, b.z - z) < 0.7) return false
+  for (const b of snags) if (g.time < b.until && Math.hypot(b.x - x, b.z - z) < 0.5) return false
   if (g.solidAt(x, z, y)) return false
   for (const v of g.fleet.all) {
     const [dx, dz] = [x - v.position.x, z - v.position.z]
@@ -267,13 +267,80 @@ const straight = (x0: number, z0: number, x1: number, z1: number, y: number) => 
   return true
 }
 
+/** The nearest street that no wall hides, or else the nearest one. */
+function streetInView(x: number, z: number) {
+  const { world: w } = g
+  const y = g.surface(x, z)
+  const skip = new Set<number>()
+  let first: ReturnType<typeof w.nearestRoad> = null
+  for (let i = 0; i < 8; i++) {
+    const r = w.nearestRoad(x, z, 60, e => w.edgeClass[e] <= 7 && !skip.has(e))
+    if (!r) break
+    first ??= r
+    if (r.d < 0.5 || g.clearView(new THREE.Vector3(x, y, z), new THREE.Vector3(r.x, y, r.z)))
+      return r
+    skip.add(r.edge)
+  }
+  return first
+}
+
+/** The shortest way on foot, over streets, footpaths, and steps, as x, z pairs. It starts and ends on the nearest street. */
+function footway(x0: number, z0: number, x1: number, z1: number) {
+  const w = g.world
+  const any = (e: number) => w.edgeClass[e] <= 7
+  const a = streetInView(x0, z0)
+  const b = streetInView(x1, z1)
+  if (!a || !b) return null
+  if (a.edge === b.edge) return [x0, z0, a.x, a.z, b.x, b.z, x1, z1]
+  const cost = new Map<number, number>()
+  const from = new Map<number, number>()
+  const open: [number, number][] = []
+  const guess = (n: number) => Math.hypot(w.nodes[n * 2] - b.x, w.nodes[n * 2 + 1] - b.z)
+  const reach = (n: number, c: number, e: number) => {
+    if (c >= (cost.get(n) ?? 1e9)) return
+    cost.set(n, c)
+    from.set(n, e)
+    open.push([c + guess(n), n])
+  }
+  reach(w.edgeA[a.edge], a.s, -1)
+  reach(w.edgeB[a.edge], w.edgeLen[a.edge] - a.s, -1)
+  const ends = [w.edgeA[b.edge], w.edgeB[b.edge]]
+  let end = -1
+  for (let left = 20000; open.length && left > 0; left--) {
+    let m = 0
+    for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i
+    const [, n] = open.splice(m, 1)[0]
+    if (ends.includes(n)) {
+      end = n
+      break
+    }
+    for (const e of w.edgesAt(n))
+      if (any(e))
+        reach(w.edgeA[e] === n ? w.edgeB[e] : w.edgeA[e], (cost.get(n) ?? 0) + w.edgeLen[e], e)
+  }
+  if (end < 0) return null
+  const out: number[] = [x1, z1, b.x, b.z]
+  let n = end
+  out.push(w.nodes[n * 2], w.nodes[n * 2 + 1])
+  for (let e = from.get(n) ?? -1; e >= 0; e = from.get(n) ?? -1) {
+    const [s, t] = [w.edgeStart[e], w.edgeStart[e + 1]]
+    if (w.edgeB[e] === n) for (let i = t - 1; i >= s; i--) out.push(w.pts[i * 2], w.pts[i * 2 + 1])
+    else for (let i = s; i < t; i++) out.push(w.pts[i * 2], w.pts[i * 2 + 1])
+    n = w.edgeA[e] === n ? w.edgeB[e] : w.edgeA[e]
+  }
+  out.push(a.x, a.z, x0, z0)
+  const line: number[] = []
+  for (let i = out.length - 2; i >= 0; i -= 2) line.push(out[i], out[i + 1])
+  return line
+}
+
 /** A long walk along the streets. It keeps to the pavement and looks 12 m ahead. */
-const trip = { x: 1e9, z: 0, line: null as Float32Array | null, at: 0, until: 0 }
+const trip = { x: 1e9, z: 0, line: null as number[] | null, at: 0, off: 0 }
 function pavement(x: number, z: number): [number, number] {
   const p = g.player.pos
-  if (Math.hypot(trip.x - x, trip.z - z) > 6 || g.time > trip.until) {
-    trip.line = g.nav.line(p.x, p.z, x, z)
-    Object.assign(trip, { x, z, at: 0, until: g.time + 12 })
+  if (Math.hypot(trip.x - x, trip.z - z) > 15 || trip.off > 14) {
+    trip.line = footway(p.x, p.z, x, z)
+    Object.assign(trip, { x, z, at: 0, off: 0 })
   }
   const l = trip.line
   if (!l || l.length < 4) return [x, z]
@@ -289,6 +356,7 @@ function pavement(x: number, z: number): [number, number] {
       trip.at = i
     }
   }
+  trip.off = best
   let left = 12
   let [cx, cz] = [p.x, p.z]
   for (let i = trip.at + 1; i < l.length / 2; i++) {
@@ -431,6 +499,7 @@ function dodge(a: number, speed: number, not: THREE.Vector3 | null) {
 }
 
 let stuck = { x: 0, z: 0, at: 0 }
+let escape = { a: 0, until: 0 }
 /**
  * Walks towards a point: along the pavement when it is far, round walls when it is near, and past people without a bump.
  * Returns the distance left.
@@ -462,7 +531,10 @@ export function walk(
       break
     }
   const [wx, wz] = way.pts[to] ?? [gx, gz]
-  const a = dodge(Math.atan2(wx - p.x, wz - p.z), o.run ? 5.5 : 3.4, o.to ?? null)
+  const a =
+    g.time < escape.until
+      ? escape.a
+      : dodge(Math.atan2(wx - p.x, wz - p.z), o.run ? 5.5 : 3.4, o.to ?? null)
   if (!o.face) look(a, -0.12, dt, 3.5)
   const e = wrap(a - g.camera.yaw)
   key('KeyW', Math.cos(e) > 0.38)
@@ -478,6 +550,13 @@ export function walk(
     way.at = 0
     held++
     if (held % 4 === 3) tap('Space', 1.5)
+    if (snags.filter(b => Math.hypot(b.x - p.x, b.z - p.z) < 1.5).length > 3) {
+      // Cornered: turn round, over whatever stands in the way.
+      snags.length = 0
+      escape = { a: a + Math.PI, until: g.time + 1.6 }
+      trip.x = 1e9
+      tap('Space', 0.5)
+    }
   }
   return d
 }
@@ -710,7 +789,8 @@ function flee(dt: number) {
 }
 
 let lineAt = 0
-function mission(s: ScriptView, dt: number) {
+/** Does what the running script asks: goes to its goal, boards its vehicle, fights its enemies, and answers its questions. */
+export function follow(s: ScriptView, dt: number) {
   const p = g.player
   const st = store.state
   if (st.choice) {
@@ -944,7 +1024,7 @@ function before() {
       letGo()
       j.done(ok)
     }
-  } else if (auto.on && a) mission(a.script, dt)
+  } else if (auto.on && a) follow(a.script, dt)
 }
 
 /** Makes the game run fast, and hands the controls to the driver. */
@@ -1074,6 +1154,7 @@ const api = {
   walk,
   act,
   go,
+  follow,
   board,
   hopOut,
   letGo,

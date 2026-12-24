@@ -24,7 +24,11 @@ test('nothing solid reaches into an old-city street', async () => {
       if (built.has(`${x}:${z}`)) continue
       built.add(`${x}:${z}`)
       const { solid } = tiler.near(x, z)
-      if (solid) world.createCollider(RAPIER.ColliderDesc.trimesh(solid.pos, solid.index))
+      // Awnings and balconies stop only the camera.
+      if (solid)
+        world.createCollider(
+          RAPIER.ColliderDesc.trimesh(solid.pos, solid.index.slice(0, solid.shades))
+        )
     }
   }
   world.step()

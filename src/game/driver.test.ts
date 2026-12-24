@@ -63,3 +63,13 @@ test('bends ahead lower the speed limit in time to brake', () => {
     expect(v).toBeGreaterThan(1.5)
   }
 })
+
+test('a route to where you already are still gives a place and a direction', () => {
+  const r = new Route()
+  r.plan(w, nav, MALL, 0, MALL)
+  const a = spot()
+  r.at(5, a)
+  expect(r.length).toBe(0)
+  expect(Object.values(a).every(Number.isFinite)).toBe(true)
+  expect(r.find(MALL.x, MALL.z, -20, 10).s).toBe(0)
+})

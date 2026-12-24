@@ -294,7 +294,7 @@ const couple: Tale = async (m, who) => {
     her.person.play(good % 2 ? 'laugh' : 'wave')
     who.person.play(good % 2 ? 'wave' : 'laugh')
     m.objective('')
-    if (line) await m.say('Aman', line, null)
+    if (line) await m.say('Aman', line, who)
     await m.wait(0.4)
   }
   await m.say('Neha', 'He blinked in all three. Perfect, it is exactly him.', her, 'happy')
