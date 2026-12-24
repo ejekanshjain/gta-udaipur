@@ -91,7 +91,7 @@ export const PRESETS: Record<Quality, Preset> = {
 }
 
 /** Smallest drawing size as a share of the window. The pacer never goes below it. */
-const LEAST: Record<Quality, number> = { low: 0.5, medium: 0.65, high: 0.65 }
+const LEAST: Record<Quality, number> = { low: 0.5, medium: 0.65, high: 0.8 }
 
 /** Most pixels the city is drawn at before it is scaled up, so big monitors stay smooth. */
 const PIXELS: Record<Quality, number> = { low: 6e5, medium: 1.05e6, high: 1.9e6 }
@@ -136,6 +136,7 @@ export class View {
     readonly sky: Sky,
     /** The shared material behind every static building. */
     readonly cityMaterial: THREE.Material,
+    private readonly landMaterial: THREE.Material,
     /** The texture arrays behind the city and the ground. */
     readonly atlas: Atlas,
     quality: Quality
@@ -189,13 +190,8 @@ export class View {
     const world = new World(buf)
     const water = new Water(world.h.lakes)
     const city = cityMaterial(atlas, preset.detail)
-    const streamer = new Streamer(
-      world,
-      buf,
-      city,
-      terrainMaterial(atlas, preset.detail),
-      water.material
-    )
+    const land = terrainMaterial(atlas, preset.detail)
+    const streamer = new Streamer(world, buf, city, land, water.material)
     step('Raising palaces', 0.5)
     await streamer.loadLandmarks()
     step('Planting neem and palms', 0.6)
@@ -211,6 +207,7 @@ export class View {
       scene,
       await Sky.load(scene, renderer),
       city,
+      land,
       atlas,
       quality
     )
@@ -218,6 +215,12 @@ export class View {
   setQuality(q: Quality) {
     this.quality = q
     const p = PRESETS[q]
+    if (p.detail !== this.preset.detail) {
+      cityMaterial(this.atlas, p.detail, this.cityMaterial)
+      terrainMaterial(this.atlas, p.detail, this.landMaterial)
+    }
+    // High trades some speed for its sharpness, down to about 45 fps. The others hold 60.
+    this.pace.budget = q === 'high' ? 19 : 13.2
     this.preset = p
     this.output.bloom = p.bloom
     this.output.occlusion = q !== 'low'

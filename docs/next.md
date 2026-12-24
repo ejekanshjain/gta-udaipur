@@ -18,8 +18,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - The train passes through a building beside the line.
 - A street transformer stands in the yard of the Lal Ghat home.
 - Kicking someone on the ground uses a standing kick.
-- A blast costs one frame of about 100 ms.
-- Drives drop frames when streets, people, and animals first appear.
+- Opening the map costs a few frames of about 50 ms.
 
 ## Still to Build
 

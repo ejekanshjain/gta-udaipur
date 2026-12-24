@@ -32,7 +32,7 @@ const PHASES = [
   phase(1.5, 1, 0.62, '#ff8a42', 2.6, 0.00013, 0.86),
   phase(8, 2, 0.9, '#ffb67c', 5, 0.00012, 0.9),
   phase(16, 2, 1.0, '#ffd3a8', 6.6, 0.00011, 0.86),
-  phase(26, 3, 1.0, '#ffead4', 7.6, 0.0001, 0.76),
+  phase(26, 3, 1.0, '#ffead4', 7.6, 0.0001, 0.7),
   phase(42, 3, 1.05, '#fff4e6', 8.2, 0.00009, 0.62),
   phase(90, 3, 1.1, '#fff7ee', 8.6, 0.00008, 0.57)
 ]
@@ -271,7 +271,7 @@ export class Sky {
     shared.uMist.value.set(this.mistLevel + 5, this.mist * 0.022, 1 / 9)
     const lit = THREE.MathUtils.smoothstep(h, -2, 12)
     this.exposure =
-      mix(p.exposure, q.exposure) * (1 - wet * 0.05) * (1 + this.shade * (1 - wet) * lit * 0.4)
+      mix(p.exposure, q.exposure) * (1 - wet * 0.05) * (1 + this.shade * (1 - wet) * lit * 0.3)
     // At night the fill keeps people readable. By day it is what pale walls and sand throw back into the shade.
     const n = shared.uNight.value
     shared.uFill.value.setRGB(0.1, 0.092, 0.082).lerp(TMP.setRGB(0.36, 0.34, 0.35), n)

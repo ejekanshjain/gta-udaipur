@@ -258,10 +258,12 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
 | Stood at Jagdish Chowk, Bada Bazaar, Fateh Sagar, Sukhadia Circle, and the airport | 60 fps | 58 to 60 fps | bench | fine |
-| Drove 330 m through the city at 90 km/h | 60 fps, no stutter | 59 fps, 16 frames over 25 ms, worst 111 ms as the first streets load | bench | open |
+| Drove 330 m through the city at 90 km/h | 60 fps, no stutter | 60 fps, 1 frame over 25 ms, worst 26 ms. Shaders, looks, and streets are now ready ahead of time | bench | fixed |
 | Three-star chase by car | 60 fps | 60 fps, 3 frames over 25 ms | bench | fine |
-| Rainy night in the bazaar | 60 fps | 53 fps | bench | open |
-| High quality anywhere | 45 fps | Not measured | bench | open |
+| Rainy night in the bazaar | 60 fps | 60 fps, slowest 1% at 54 fps | bench | fixed |
+| High quality at Jagdish Chowk and Fateh Sagar | 45 fps | 55 and 47 fps at 93% to 100% of full size. It used to shrink below medium | game | fixed |
+| Low quality at Jagdish Chowk | 60 fps | 60 fps, 9.9 ms on the graphics card | game | fine |
+| Switch between low and high in play | A short pause at most | One pause of 0.3 s while the walls gain or lose their depth | game | fine |
 | Night at Hathipol and Bada Bazaar | Dark streets, pools of lamp light, dark upper floors | Walls glowed evenly yellow. Now pools on the ground and dark upper floors | shots | fixed |
 | Night, after lamp light moved to the graphics card | Lamp pools on every load | One load showed no lamp light and a console error. Corrected, not photographed again | code | fixed |
 | Drawing size forced to its smallest | Smooth edges | Stair steps and X-shaped sparkles on lights. Now smooth, and never below 65 percent | shots | fixed |
@@ -302,7 +304,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Spray a rifle clip at a man 15 m away, with and without pulling down | Pulling down holds it | It climbed too fast. Now 17 of 17 hit with a pull, 9 of 18 without | game | fixed |
 | Watch a five-star gunner with a minigun from the front | He spins up, then fires, and drops it when beaten | As it should | game | fine |
 | Wound the last gunman | Some drop the gun and raise their hands | 10 of 20 did, and all 10 were unarmed | game | fine |
-| Fire in a busy bazaar on medium: standing, rifle, minigun, blast | 60 fps | 60, 58, 60, and 58 fps. One blast frame took 100 ms | game | open |
+| Fire in a busy bazaar on medium: standing, rifle, minigun, blast | 60 fps | 60 fps with the first shot, two blasts, and a car blowing up. Worst frame 24 ms | game | fixed |
 | Fight in rain and on slopes | Same as on dry, flat ground | Not played: the storm was not drawn yet when the picture was taken | game | open |
 | Carry the minigun and fire it, seen from four sides | Both hands on it, belt from the box to the gun, brass, flame, glowing barrels | The straps stood up from the shoulders and the flame was too wide | game | fixed |
 | Hold and aim 12 guns, seen from both sides                          | Both hands on the gun, stock at the shoulder                        | Stocks came through the upper arm                                                         | game | fixed  |
@@ -412,3 +414,20 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Four and five stars by car, after limiting gunfire | Moving keeps you alive | 34 health lost in 60 s and 969 m while moving. Boxed in by a roadblock and up to 15 officers, you die after 23 to 27 s | fast | fine |
 | Ride a camel and a buffalo at two stars for 70 s | A chase with a chance | The buffalo rider lost no health. The camel threw its rider, and the officers beat them down to 22 health | fast | fine |
 | Highway past Debari at 100 km/h for 30 s | Smooth and fast | Held 100 km/h with no traffic trouble. The view shook 53 times and thudded 17 times on an ordinary road. Only real kerbs and holes count now | game | fixed |
+
+## Light and Smoothness
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| New game, first 21 s: run, sprint, turn the camera | 60 fps, no frame over 33 ms | Frames of up to 470 ms while shaders were built. Now none over 22 ms | game | fixed |
+| Continue from a save, first 8 s | Same | None over 22 ms | game | fixed |
+| Walk into the crowd at Jagdish Chowk | Same | One frame of 860 ms. Now one of 32 ms | game | fixed |
+| Three stars, first rain, and nightfall | Same | None over 22 ms | game | fine |
+| Fast drive through the suburbs, 16 s | Same | 4 over 22 ms, worst 41 ms | game | open |
+| Switch heroes | Same | 3 over 22 ms, worst 29 ms | game | fine |
+| Open the map | Same | 6 over 33 ms, worst 56 ms, with the world paused behind it | game | open |
+| Resize the window to 1920x1080, 900x600, and back | No flash or stall | 60 fps, worst 21 ms | game | fine |
+| Jagdish Chowk at 9:00, 12:00, 16:30, 18:00, 18:36, 21:00, and in rain | Sun and shade by day, readable faces at all hours | Brown and flat by day, black faces at night. Now a blue sky, white sun, and a soft fill on people close by | game | fixed |
+| Rain on the ground by day | Dark and wet | Looked like snow after the day got brighter | game | fixed |
+| Wires and railings while the camera moves | Whole lines | Broke into dots. Now at least a pixel wide | game | fixed |
+| Leaves up close at Fateh Sagar | Loose and leafy | A grid of dots from their own shadow | game | fixed |

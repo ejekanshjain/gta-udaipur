@@ -90,9 +90,16 @@ vec2 relief(vec2 uv, vec2 gx, vec2 gy, float layer) {
   return uv + slide * (prevRay + ray) * 0.5;
 }`
 
-/** The one material behind every building, road, prop, and landmark. Layers come from the texture arrays. */
-export function cityMaterial(atlas: Atlas, detail: boolean) {
-  const m = new THREE.MeshLambertMaterial()
+/**
+ * The one material behind every building, road, prop, and landmark. Layers come from the texture arrays.
+ * detail adds depth to walls and bumps to surfaces. Pass the material again to change it.
+ */
+export function cityMaterial(
+  atlas: Atlas,
+  detail: boolean,
+  m: THREE.Material = new THREE.MeshLambertMaterial()
+) {
+  m.needsUpdate = true
   patch(m, `city-${detail}`, {
     uniforms: { uAlbedo: { value: atlas.color }, uSurface: { value: atlas.surface } },
     vertexHead: VERT_HEAD,
@@ -168,8 +175,12 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
 }
 
 /** Ground with four blended materials, driven by per-vertex weights. */
-export function terrainMaterial(atlas: Atlas, detail: boolean) {
-  const m = new THREE.MeshLambertMaterial()
+export function terrainMaterial(
+  atlas: Atlas,
+  detail: boolean,
+  m: THREE.Material = new THREE.MeshLambertMaterial()
+) {
+  m.needsUpdate = true
   patch(m, `terrain-${detail}`, {
     uniforms: { uAlbedo: { value: atlas.color }, uSurface: { value: atlas.surface } },
     vertexHead: VERT_HEAD,

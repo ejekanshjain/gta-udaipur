@@ -1,13 +1,12 @@
 import type * as THREE from 'three'
 
-/** Milliseconds of graphics card time a frame may take. A 60 fps frame is 16.7 ms, and the rest is room for hiccups. */
-const BUDGET = 13.2
-
 /**
  * Holds the frame rate by drawing a little smaller when the graphics card runs long, and larger again when it has room.
  * It times the card directly where the browser allows, and falls back to the gap between frames.
  */
 export class Pace {
+  /** Milliseconds of graphics card time a frame may take. A 60 fps frame is 16.7 ms, and the rest is room for hiccups. */
+  budget = 13.2
   /** Share of the full drawing size to use, from least to 1. */
   fraction = 1
   /** Smallest share allowed. Below it the picture turns visibly soft. */
@@ -69,9 +68,9 @@ export class Pace {
     if (this.gpuMs) {
       if (!fresh) return false
       // The cost follows the pixel count only in part, so small steps settle without hunting.
-      if (this.gpuMs > BUDGET + 3) this.fraction -= 0.06
-      else if (this.gpuMs > BUDGET + 0.5) this.fraction -= 0.025
-      else if (this.gpuMs < BUDGET - 1.8) this.fraction += 0.015
+      if (this.gpuMs > this.budget + 3) this.fraction -= 0.06
+      else if (this.gpuMs > this.budget + 0.5) this.fraction -= 0.025
+      else if (this.gpuMs < this.budget - 1.8) this.fraction += 0.015
     } else {
       // Without a timer, a held 60 looks the same at any load, so creep up slowly and back off when frames stretch.
       this.slow = this.frameMs > 18.4 ? this.slow + 1 : 0

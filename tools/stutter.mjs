@@ -272,7 +272,7 @@ const BEATS = {
   async wanted(page, mark) {
     mark('three stars')
     await page.evaluate(() => window.game.police.set(3))
-    await hold(page, 'KeyW', 9000)
+    await hold(page, 'KeyW', 7000)
     await page.evaluate(() => window.game.police.set(0))
   },
   async rain(page, mark) {
@@ -312,7 +312,7 @@ const BEATS = {
     await at(page, 62, -350, 11)
     mark('hero switch')
     await page.evaluate(() => window.game.command({ do: 'switchHero', id: 'meera' }))
-    await sleep(9000)
+    await sleep(7000)
   },
   async again(page, mark) {
     await page.evaluate(() => {
