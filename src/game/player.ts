@@ -1135,8 +1135,10 @@ export class Player {
         .applyQuaternion(v.quaternion)
         .add(v.position)
       if (this.g.solidAt(p.x, p.z, v.position.y)) continue
+      // Out of a boat, the hero takes the side that is closer to land.
+      if (best && this.g.world.shoreAt(p.x, p.z) <= this.g.world.shoreAt(best.x, best.z)) continue
       best = p.clone()
-      break
+      if (v.spec.class !== 'boat') break
     }
     const vel = new THREE.Vector3(Math.sin(v.heading), 0, Math.cos(v.heading)).multiplyScalar(
       v.speed
