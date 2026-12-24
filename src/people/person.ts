@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { ACTIONS, type Action, clipFor } from './actions'
-import { carry, type Grip, gripOf, PALM_AT } from './arms'
+import { carry, grasp, gripOf, type Hold, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
 import { Footwork } from './footwork'
 import type { Look, LookId } from './look'
@@ -22,6 +22,8 @@ export interface Host {
   ground?: (x: number, z: number) => number
   remove(p: Person): void
   ragdolls: Ragdoll[]
+  /** Head size for everyone. 1 is normal. */
+  headSize: number
 }
 
 interface Track {
@@ -182,7 +184,7 @@ export class Person {
   private readonly hair: THREE.SkinnedMesh
   readonly seed: number
   /** Body scale. Heights vary by about 4 percent. */
-  readonly scale: number
+  scale: number
   private lookId: LookId
   private asset!: Look
   private rig!: Rig
@@ -242,7 +244,7 @@ export class Person {
   private seatFrom: Seat | null = null
   private hands: { l: THREE.Vector3; r: THREE.Vector3 } | null = null
   private held: [THREE.Object3D | null, THREE.Object3D | null] = [null, null]
-  private grips: ({ kind: Grip; fore: number[] } | null)[] = [null, null]
+  private grips: (Hold | null)[] = [null, null]
   /** Recoil in metres and its speed. */
   private readonly kick = [0, 0]
   /** How far the knees give after a small landing, in metres, and its speed. */
@@ -398,7 +400,7 @@ export class Person {
     )
     // Runners leap off whichever foot is down.
     if (a === 'jump' && this.speed > 2) pick = this.phase < 0.5 ? 'leapR' : 'leapL'
-    if (a === 'shoot') this.kick[1] += 1.1
+    if (a === 'shoot') this.kick[1] += 1.1 * this.recoils
     if (a === 'hit') {
       // The blow whips the head and chest first, then the clip takes over.
       this.flinch[2] -= 5 + Math.random() * 2
@@ -455,6 +457,27 @@ export class Person {
   feel(mood: Mood) {
     this.mood = mood
   }
+
+  /** How hard the held gun kicks. 1 is a pistol. */
+  recoils = 1
+  /** Makes the whole person bigger or smaller. 1 is their own size. */
+  grow(k: number) {
+    this.scale = (this.scale / this.grown) * k
+    this.grown = k
+  }
+  private grown = 1
+
+  /** Reaches for two world points with both hands, as when holding someone by the collar. Null lets go. */
+  grasp(l: THREE.Vector3 | null, r: THREE.Vector3 | null) {
+    this.grasping = !!l && !!r
+    if (l) this.graspAt[0].copy(l)
+    if (r) this.graspAt[1].copy(r)
+  }
+  private grasping = false
+  private clutch = 0
+  private readonly graspAt = [new THREE.Vector3(), new THREE.Vector3()] as const
+
+  private sunk = 0
 
   /** Fists up and knees bent, ready to fight. Works while standing and at walking speed in any direction. */
   guard = false
@@ -540,8 +563,16 @@ export class Person {
 
   hold(o: THREE.Object3D | null, hand: 'r' | 'l' = 'r') {
     const i = hand === 'r' ? 0 : 1
-    this.held[i]?.removeFromParent()
+    const old = this.held[i]
+    // The same model may already hang elsewhere, such as in a holster.
+    if (old && old !== o && old.parent === this.anchors.get(hand === 'r' ? 'handR' : 'handL'))
+      old.removeFromParent()
     this.held[i] = o
+    if (o) {
+      o.matrixAutoUpdate = true
+      o.position.set(0, 0, 0)
+      o.quaternion.identity()
+    }
     this.grips[i] = o && gripOf(o)
     if (o) this.bone(hand === 'r' ? 'handR' : 'handL').add(o)
   }
@@ -713,6 +744,18 @@ export class Person {
     this.lookTowards(dt)
     if (near) {
       this.handle()
+      this.clutch = clamp(this.clutch + (this.grasping ? dt : -dt) * 7, 0, 1)
+      if (this.clutch > 0) {
+        AX.copy(this.graspAt[0]).applyMatrix4(HAND.copy(this.root.matrixWorld).invert())
+        AY.copy(this.graspAt[1]).applyMatrix4(HAND)
+        const k = 1 / this.scale
+        grasp(
+          rig,
+          [AX.x * k, AX.y * k, AX.z * k],
+          [AY.x * k, AY.y * k, AY.z * k],
+          ease(this.clutch)
+        )
+      }
       if (this.distance < 14) this.face(dt, speaks)
       if (reeling || ((this.guarding > 0.3 || (this.standing && !riding)) && this.onFeet))
         this.step(dt, e)
@@ -1084,7 +1127,7 @@ export class Person {
         )
           busy = Math.max(busy, ease(t.weight))
       const { rig } = this
-      if (right.kind === 'long' && this.aiming > 0.02) {
+      if ((right.kind === 'long' || right.kind === 'shoulder') && this.aiming > 0.02) {
         // Stand side on, with the left shoulder towards the target.
         qaxis(Q2, 0, 1, 0, -0.42 * this.aiming)
         rig.turn(BONE.Spine1, Q2, 1, NB)
@@ -1092,9 +1135,10 @@ export class Person {
       }
       carry(rig, right, this.aimLine, this.aiming * (1 - busy), this.kick[0], 1 - busy)
     }
-    if (right) this.curl('R', right.kind === 'stick' ? 1.3 : 1.15, right.kind !== 'stick')
+    const fist = right?.kind === 'stick' || right?.kind === 'blade'
+    if (right) this.curl('R', fist ? 1.3 : right.kind === 'throw' ? 0.75 : 1.15, !fist)
     if (left) this.curl('L', 1.2)
-    else if (right?.kind === 'long') this.curl('L', 0.85)
+    else if (right?.kind === 'long' || right?.kind === 'shoulder') this.curl('L', 0.85)
     else if (right?.kind === 'pistol' && this.aiming > 0.5) this.curl('L', 1.1)
   }
 
@@ -1458,8 +1502,10 @@ export class Person {
     if (own > 0.9) return
     rig.hips[1] += plant[2]
     // The hips drop alone when the knees give.
-    const sink = plant[2] - this.dip[0]
-    rig.hips[1] -= this.dip[0]
+    const bend = this.dip[0]
+    const sink = plant[2] - bend
+    rig.hips[1] -= bend
+    this.sunk = sink
     for (let b = 0; b < NB; b++) pos[b * 3 + 1] += sink
     for (let i = 0; i < 2; i++) {
       const s = steps[i]
@@ -1646,6 +1692,7 @@ export class Person {
     const { pos, rot, rest } = rig
     const m = this.bones.boneMatrices as Float32Array
     const k = scale / STEPS
+    const head = this.host.headSize
     for (let b = 0; b < NB; b++) {
       const o = b * 4
       const r = rest.rot
@@ -1679,6 +1726,7 @@ export class Person {
         k
       )
     }
+    if (head !== 1) this.swell(head)
     this.features()
     if (this.asset.info.skirt) this.hang(dt, k)
     if (this.bones.boneTexture) this.bones.boneTexture.needsUpdate = true
@@ -1688,6 +1736,22 @@ export class Person {
     if (s) {
       s.center.set(pos[0] * scale, pos[1] * scale, pos[2] * scale)
       s.radius = 1.3
+    }
+  }
+
+  /** Blows the head up around the neck, for the big heads cheat. */
+  private swell(k: number) {
+    const m = this.bones.boneMatrices as Float32Array
+    const h = BONE.Head * 3
+    const { pos } = this.rig
+
+    for (let b = BONE.Head; b <= BONE.REyeBlinkTop; b++) {
+      const o = b * 16
+      for (let c = 0; c < 4; c++)
+        for (let r = 0; r < 3; r++) {
+          const at = c === 3 ? pos[h + r] * this.scale : 0
+          m[o + c * 4 + r] = (m[o + c * 4 + r] - at) * k + at
+        }
     }
   }
 
@@ -1828,6 +1892,27 @@ export class Person {
     }
     o.matrix.setPosition(x * scale, y * scale, z * scale)
     o.matrixWorldNeedsUpdate = true
+    if (name !== 'handR' || !this.held[0]) return
+    // While the right hand works the bolt, the gun stays where the left hand and shoulder keep it.
+    const g = this.grips[0]
+    const [gun] = this.held
+    const off = !!g?.frame && !!g.work && g.work.r > 0.001 && !this.seat && this.distance < 25
+    if (off) {
+      const f = g.frame as number[]
+      AX.set(f[0], f[1], f[2])
+      AY.set(f[3], f[4], f[5])
+      AZ.set(f[6], f[7], f[8])
+      gun.matrix.makeBasis(AX, AY, AZ)
+      // The body may have sunk since the hands were placed, so follow the shoulder.
+      gun.matrix.setPosition(f[9] * scale, (f[10] + this.sunk) * scale, f[11] * scale)
+      gun.matrix.premultiply(HAND.copy(o.matrix).invert())
+      gun.matrixAutoUpdate = false
+      gun.matrixWorldNeedsUpdate = true
+    } else if (!gun.matrixAutoUpdate) {
+      gun.matrixAutoUpdate = true
+      gun.position.set(0, 0, 0)
+      gun.quaternion.identity()
+    }
   }
 }
 
@@ -1844,6 +1929,7 @@ const FOOT = [0, 0, 0, 1]
 /** Both knees, then both ankles, relative to the hips. */
 const LEGS = new Float32Array(12)
 const AX = new THREE.Vector3()
+const HAND = new THREE.Matrix4()
 const AY = new THREE.Vector3()
 const AZ = new THREE.Vector3()
 const EMPTY = new THREE.BufferGeometry()

@@ -14,6 +14,7 @@ import { Occupancy } from '../world/occupancy'
 import type { Streamer } from '../world/streamer'
 import { Ambience } from './ambience'
 import { GameCamera } from './camera'
+import { Cheats } from './cheats'
 import { Combat } from './combat'
 import { Contacts } from './contact'
 import { Crowd } from './crowd'
@@ -36,6 +37,8 @@ import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store, taxiFare } from './store'
 import { Traffic } from './traffic'
+import { sell } from './weapons/shop'
+import { drawThumbs } from './weapons/thumbs'
 import { road, Weather } from './weather'
 
 export interface Goal {
@@ -65,6 +68,8 @@ const savedGame = (w: World) => {
   return s && !inMap(w, s.x, s.z) ? { ...s, ...START, y: null, ride: null } : s
 }
 
+let thumbed = false
+
 /** The running game. Owns every system and the order they update in. */
 export class Game {
   readonly world: World
@@ -89,6 +94,7 @@ export class Game {
   readonly weather: Weather
   /** Every system stores its progress through this. */
   readonly saves = new Saves()
+  readonly cheats: Cheats
   private readonly hints: Hints
   private readonly contacts: Contacts
   readonly debris: Debris
@@ -149,6 +155,7 @@ export class Game {
     this.traffic = new Traffic(this)
     this.police = new Police(this)
     this.combat = new Combat(this)
+    this.cheats = new Cheats(this)
     this.gang = new Gang(this)
     this.foes = new Foes(this)
     this.markers = new Markers(this)
@@ -271,6 +278,10 @@ export class Game {
     this.loading = false
     this.streamer.rush = false
     // Build every shader now. Compiling one mid-game freezes the picture for an instant.
+    if (!thumbed) {
+      thumbed = true
+      drawThumbs(this.view.renderer)
+    }
     this.view.renderer.compile(this.view.scene, this.view.camera)
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
     this.traffic.populate()
@@ -288,6 +299,7 @@ export class Game {
     this.crowd.clear()
     this.fauna.clear()
     this.debris.clear()
+    this.combat.clear()
     // Streets load around the camera, so a film shot left on would load the old place.
     this.camera.shot = null
     this.player.place(x, z, heading)
@@ -335,8 +347,7 @@ export class Game {
     this.money = s.money
     this.view.sky.hour = s.hour
     Object.assign(this.stats, s.stats)
-    for (const [id, n] of s.weapons)
-      if (Object.hasOwn(this.combat.ammo, id)) this.combat.give(id, n)
+    this.combat.unpack(s.weapons)
     this.missions.restore(s.done, s.photos)
     this.saves.restore(s.systems)
     store.set({ hero: s.hero, money: s.money })
@@ -344,7 +355,6 @@ export class Game {
 
   save() {
     const p = this.player
-    const a = this.combat.ammo
     const v = p.inVehicle ? p.vehicle : null
     const flying = v?.spec.class === 'air' && v.position.y - this.surface(p.pos.x, p.pos.z) > 4
     // During a story mission you come back to its start, and after a death to the hospital.
@@ -363,9 +373,7 @@ export class Game {
       money: this.money,
       done: [...this.missions.done],
       photos: [...this.missions.photos],
-      weapons: (Object.keys(a) as (keyof typeof a)[])
-        .filter(k => k !== 'fists' && a[k].owned)
-        .map(k => [k, a[k].clip + a[k].spare]),
+      weapons: this.combat.pack(),
       stats: this.stats,
       systems: this.saves.collect()
     })
@@ -447,6 +455,7 @@ export class Game {
 
   /** Whether two points can see each other past buildings and hills. */
   clearView(a: THREE.Vector3, b: THREE.Vector3) {
+    if (this.combat.blasts.hides(a, b)) return false
     const { ray } = this
     const dx = b.x - a.x
     const dy = b.y - a.y
@@ -476,7 +485,7 @@ export class Game {
   onBoard(v: Vehicle) {
     this.engine?.e.stop()
     this.engine = null
-    this.combat.arm(this.player.person, 'hero', 'fists')
+    this.combat.seated()
     this.police.lost(v)
     v.onCrash = (force, _other) => {
       // The force is the sudden change of speed in m/s.
@@ -528,7 +537,7 @@ export class Game {
     this.traffic.loose.add(v)
     this.sound.radio(null)
     this.sound.skid(0)
-    this.combat.arm(this.player.person, 'hero', this.combat.current)
+    this.combat.seated()
     store.set({ vehicle: null })
   }
 
@@ -681,6 +690,17 @@ export class Game {
       case 'pickWeapon':
         this.combat.select(c.id)
         break
+      case 'buy':
+        if (store.state.screen === 'shop') sell(this, c.order)
+        break
+      case 'cheat':
+        if (store.state.screen !== 'play') this.resume()
+        if (!this.cheats.tryCode(c.code))
+          this.notify('Number Not in Service', 'Check the code and dial again.', 'bad')
+        break
+      case 'revealCheats':
+        this.cheats.setReveal(c.on)
+        break
       case 'settings':
         this.apply(c.settings)
         break
@@ -767,7 +787,10 @@ export class Game {
         ['Photo spots found', `${this.missions.photos.size} of ${this.missions.spots}`],
         ['Taxi fares', `${this.stats.fares}`],
         ['Times arrested', `${this.stats.arrests}`],
-        ['Times wasted', `${this.stats.deaths}`]
+        ['Times wasted', `${this.stats.deaths}`],
+        ['Shots fired', `${this.stats.shots ?? 0}`],
+        ['Silent takedowns', `${this.stats.takedowns ?? 0}`],
+        ['Cheats used', `${this.stats.cheats ?? 0}`]
       ]
     })
   }
@@ -799,6 +822,29 @@ export class Game {
     store.set({ hero: id })
     this.missions.refresh()
     this.sound.play('uiSelect')
+  }
+
+  /** Opens the counter at the hardware shop. */
+  openShop() {
+    this.input.release()
+    this.input.clear()
+    this.input.active = false
+    this.sound.play('uiSelect')
+    store.set({ screen: 'shop' })
+  }
+
+  /** Puts a vehicle back as new: health, glass, and tyres. */
+  repair(v: Vehicle) {
+    v.repair()
+    this.combat.fx.wipe(v)
+  }
+
+  /** Travels to the street nearest a point, on foot. */
+  async arrive(x: number, z: number) {
+    const n = this.nav.nodeNear(x, z, 1500)
+    const at = n < 0 ? { x, z } : { x: this.world.nodes[n * 2], z: this.world.nodes[n * 2 + 1] }
+    await this.travel(at.x + 3, at.z, this.player.heading)
+    this.resume()
   }
 
   private async taxi(x: number, z: number) {
@@ -855,6 +901,7 @@ export class Game {
       this.missions.update(dt)
       this.police.update(dt)
       this.gang.update(dt)
+      this.cheats.update(dt)
       const alpha = this.physics.step(dt, h => {
         player.step(h)
         this.traffic.step(h)
@@ -932,7 +979,7 @@ export class Game {
     if (wheel !== store.state.wheelOpen) store.set({ wheelOpen: wheel })
     const hero = input.held('hero') && !this.missions.active
     if (hero !== store.state.heroOpen) store.set({ heroOpen: hero })
-    this.slowTo = this.overAt ? 0.32 : wheel || hero ? 0.25 : 1
+    this.slowTo = this.overAt ? 0.32 : wheel || hero ? 0.25 : this.cheats.tempo
     if (this.player.state === 'foot' && input.hit('horn')) this.riding.whistle()
     const v = this.player.vehicle
     if (v && this.player.inVehicle) {

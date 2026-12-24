@@ -1,5 +1,7 @@
 /** Original icons as path data, shared by React and the map canvases. */
 import type { Blip, WeaponId } from '../game/store'
+import type { Attachment, Paint } from '../game/weapons/data'
+import { thumb } from '../game/weapons/thumbs'
 
 /** Paths on a 24 unit grid. `f` is filled and `s` is stroked. */
 interface Glyph {
@@ -52,6 +54,9 @@ export const GLYPHS = {
     f: 'M3 5.500l6-2.500 6 2.500L21 3v15.500L15 21l-6-2.500L3 21zM9.800 5.600v11.300l4.400 1.800V7.400z'
   },
   lock: { f: 'M5 10h14v11H5z', s: 'M8 10V7.500a4 4 0 0 1 8 0V10' },
+  key: {
+    f: 'M7.500 7a5 5 0 1 0 4.700 6.600H15V17h3v-3.400h1V16h3v-6H12.200A5 5 0 0 0 7.500 7zm0 3.200a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600z'
+  },
   check: { s: 'M4 12.500l5.500 5.500L20 6.500' },
   play: { f: 'M7 4l13 8-13 8z' },
   car: {
@@ -153,36 +158,36 @@ export function blipSprite(kind: Blip['kind'], size: number) {
   return c
 }
 
-/** Side-on weapon silhouettes on a 96 by 48 grid. `cut` draws the details in the panel colour. */
-const WEAPONS: Record<WeaponId, { body: string; cut: string }> = {
-  fists: {
-    body: 'M30 18c0-5 6-7 9-4 1-5 9-6 11-1 2-4 9-4 10 1 4-3 9 0 9 5v11c0 7-5 12-12 12H45c-5 0-8-2-10-6l-7-11c-2-4 2-8 6-6l3 2z',
-    cut: 'M39 15v9M50 13v10M60 15v9M37 21c6 3 12 5 20 4M45 33c5 2 9 2 13-1'
-  },
-  lathi: {
-    body: 'M8 37l3 4L89 11l-2-5zM6 38l5-2 3 5-5 2zM70 12l7-3 2 5-7 3z',
-    cut: 'M28 29.500l2 4M46 22.500l2 4M60 17l2 4'
-  },
-  pistol: {
-    body: 'M20 12h52v3h3v8H54l-2 5c-1 2-3 3-5 3h-6l-4 13H22l6-19c-5 0-8-3-8-7z',
-    cut: 'M24 18h12M46 23l-3 6M66 12v5M28 14v7'
-  },
-  smg: {
-    body: 'M8 13h14v3h40v-3h5v4h22v5H67v5H53l3 16h-9l-4-15h-4l-4 11h-9l4-14H16v8H8z',
-    cut: 'M26 20h30M70 19.500h16M12 17v13'
-  },
-  shotgun: {
-    body: 'M4 27l24-9h62v4H58v3h28v4H50v-2H40l-8 4-22 8c-4 1-6-1-6-4z',
-    cut: 'M30 22h56M52 27h12M10 30l16-6'
-  }
+const FIST = {
+  body: 'M30 18c0-5 6-7 9-4 1-5 9-6 11-1 2-4 9-4 10 1 4-3 9 0 9 5v11c0 7-5 12-12 12H45c-5 0-8-2-10-6l-7-11c-2-4 2-8 6-6l3 2z',
+  cut: 'M39 15v9M50 13v10M60 15v9M37 21c6 3 12 5 20 4M45 33c5 2 9 2 13-1'
+}
+/** Dark edges keep a picture readable over any street. */
+const EDGE: React.CSSProperties = {
+  filter:
+    'drop-shadow(1.5px 0 0 #0b1034) drop-shadow(-1.5px 0 0 #0b1034) drop-shadow(0 1.5px 0 #0b1034) drop-shadow(0 -1.5px 0 #0b1034)'
 }
 
-export function WeaponArt({ id, className }: { id: WeaponId; className?: string }) {
-  const w = WEAPONS[id]
+/** A picture of a weapon with its attachments and paint. */
+export function WeaponArt({
+  id,
+  fitted,
+  paint,
+  className
+}: {
+  id: WeaponId
+  fitted?: Attachment[]
+  paint?: Paint
+  className?: string
+}) {
+  if (id !== 'fists')
+    return (
+      <img src={thumb(id, fitted, paint)} alt="" className={className} style={EDGE} width={320} />
+    )
   return (
     <svg viewBox="0 0 96 48" className={className} aria-hidden="true">
       <path
-        d={w.body}
+        d={FIST.body}
         fill="currentColor"
         stroke="var(--color-raat)"
         strokeWidth="5"
@@ -190,7 +195,7 @@ export function WeaponArt({ id, className }: { id: WeaponId; className?: string 
         strokeLinejoin="round"
       />
       <path
-        d={w.cut}
+        d={FIST.cut}
         fill="none"
         stroke="var(--color-raat)"
         strokeWidth="1.8"

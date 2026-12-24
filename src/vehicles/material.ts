@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { patch } from '../render/shared'
 import type { Library } from './models'
 
-/** Texels per vehicle in the state texture: 12 of general state, then 3 for each moving part. */
-export const HEAD = 12
+/** Texels per vehicle in the state texture: 13 of general state, then 3 for each moving part. */
+export const HEAD = 13
 export const MAX_PARTS = 12
 export const WIDTH = HEAD + MAX_PARTS * 3
 export const MAX_DENTS = 6
@@ -11,7 +11,8 @@ export const MAX_DENTS = 6
 /**
  * Reads one vehicle's row of state. Rows hold:
  * 0 paint rgb and dirt, 1 head, brake, left, and right lamps, 2 siren, scorch, reverse lamps, and dent count,
- * 3 packed plate letters, 4 first wheel part, wet, wear, and dash light, 5 smashed lamps, 6 to 11 dents (place, depth).
+ * 3 packed plate letters, 4 first wheel part, wet, wear, and dash light, 5 smashed lamps, 6 to 11 dents (place, depth),
+ * 12 smashed windows as bits, where front side windows end, and the lowest window edge.
  */
 const STATE = /* glsl */ `
 attribute vec4 tint;
@@ -51,11 +52,11 @@ const ROW = 'vehicleRow = int(getIndirectIndex(gl_DrawID)); int part = int(surf.
 
 const VERTEX_HEAD = /* glsl */ `${STATE}
 varying vec4 vTint; varying vec4 vSurf; varying vec2 vUv2; varying vec4 vLocal;
-flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken;`
+flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken; flat varying float vGone;`
 
 const FRAGMENT_HEAD = /* glsl */ `
 varying vec4 vTint; varying vec4 vSurf; varying vec2 vUv2; varying vec4 vLocal;
-flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken;
+flat varying vec4 vPaint; flat varying vec4 vLamps; flat varying vec4 vMood; flat varying vec4 vPlate; flat varying vec4 vWear; flat varying vec4 vBroken; flat varying float vGone;
 uniform sampler2D uColor; uniform sampler2D uSurface; uniform vec4 uGlyphs;
 float n31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
@@ -198,7 +199,9 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
       vertexHead: VERTEX_HEAD,
       fragmentHead: FRAGMENT_HEAD,
       // Wipers and rain keep glass cleaner than the body around it.
-      map: glass ? MAP.replace('float dust = vPaint.a', 'float dust = 0.3 * vPaint.a') : MAP,
+      map: glass
+        ? `if (vGone > 0.5) discard;\n${MAP.replace('float dust = vPaint.a', 'float dust = 0.3 * vPaint.a')}`
+        : MAP,
       normal: NORMAL,
       emissive: EMISSIVE
     })
@@ -210,6 +213,17 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
           '#include <batching_vertex>',
           `#include <batching_vertex>
           ${ROW}
+          vGone = 0.0;
+          if (part == 0 || float(part) < state(4).x) {
+            // Windows by side: 1 front, 2 rear, 4 and 8 front left and right, 16 and 32 rear left and right.
+            vec4 w = state(12);
+            int mask = int(w.x + 0.5);
+            if (mask > 0 && position.y > w.z) {
+              vec3 n = normal;
+              int pane = abs(n.x) > abs(n.z) * 1.3 && abs(n.x) > n.y * 0.7 ? (position.x > 0.0 ? 4 : 8) * (position.z > w.y ? 1 : 4) : position.z > w.y ? 1 : 2;
+              vGone = (mask & pane) != 0 ? 1.0 : 0.0;
+            }
+          }
           vPaint = state(0); vLamps = state(1); vMood = state(2); vPlate = state(3); vWear = state(4); vBroken = state(5);`
         )
         .replace(

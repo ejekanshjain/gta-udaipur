@@ -11,6 +11,8 @@ export const GROUP = {
   prop: bits(0x0010, 0xffff),
   /** For ray casts that should only see the ground, buildings, and bridges. */
   rayWorld: bits(0xffff, 0x0001),
+  /** For taking cover: buildings and vehicles. */
+  rayCover: bits(0xffff, 0x0003),
   /** For bullets: buildings, vehicles, and props. People are tested separately. */
   rayShot: bits(0xffff, 0x0013)
 }

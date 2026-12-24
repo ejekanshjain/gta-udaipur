@@ -30,6 +30,8 @@ export interface Wheel {
   /** Where the tyre meets the ground. */
   at: { x: number; y: number; z: number }
   loose: number
+  /** Shot out: it grips badly and drags. */
+  flat: boolean
 }
 
 export interface Drive {
@@ -93,7 +95,8 @@ export class Wheels implements Drive {
       slip: 0,
       spin: 0,
       at: { x: 0, y: 0, z: 0 },
-      loose: 0
+      loose: 0,
+      flat: false
     }))
     // Source models are a little lopsided. Matching each axle's two sides stops them pulling off the road.
     for (const w of this.wheels) {
@@ -256,7 +259,7 @@ export class Wheels implements Drive {
       const roll = vx * fx + vy * fy + vz * fz
       const slide = vx * lx + vy * ly + vz * lz
       const m = b.mass * i.share
-      const grip = t.grip * (1 - t.loose * i.loose) * i.load
+      const grip = t.grip * (1 - t.loose * i.loose) * (i.flat ? 0.45 : 1) * i.load
       const locked = input.handbrake && !i.front && !parked
       const angle = Math.atan2(Math.abs(slide), Math.abs(roll) + 0.7)
       const peak = 0.14 + 0.1 * i.loose
@@ -277,6 +280,7 @@ export class Wheels implements Drive {
         along += clamp(-(roll - GRAVITY * h * fy) * stop, Math.min(force, grip * 1.05))
       }
       if (locked) across *= t.slide
+      if (i.flat && Math.abs(roll) > 0.5) along -= Math.sign(roll) * m * 1.1
       const total = Math.hypot(along, across)
       let over = 0
       if (total > grip && grip > 0) {

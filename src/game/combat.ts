@@ -1,313 +1,587 @@
-import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import type { SoundId } from '../audio'
-import { ACTIONS } from '../people/actions'
-import { patch } from '../render/shared'
+import type { Person } from '../people'
+import type { Vehicle } from '../vehicles'
 import type { Game } from './game'
 import { padInUse } from './gamepad'
 import type { Npc } from './npc'
-import { GROUP } from './physics'
-import { store, type WeaponId } from './store'
-
-interface WeaponSpec {
-  damage: number
-  /** Metres. */
-  range: number
-  /** Seconds between attacks. */
-  gap: number
-  clip: number
-  /** Cone half-angle in radians. */
-  spread: number
-  pellets: number
-  auto: boolean
-  sound: SoundId
-  kick: number
-}
-
-export const WEAPONS: Record<WeaponId, WeaponSpec> = {
-  fists: {
-    damage: 14,
-    range: 1.5,
-    gap: 0.42,
-    clip: 0,
-    spread: 0,
-    pellets: 0,
-    auto: false,
-    sound: 'whoosh',
-    kick: 0
-  },
-  lathi: {
-    damage: 34,
-    range: 2.1,
-    gap: 0.7,
-    clip: 0,
-    spread: 0,
-    pellets: 0,
-    auto: false,
-    sound: 'whoosh',
-    kick: 0
-  },
-  pistol: {
-    damage: 26,
-    range: 90,
-    gap: 0.2,
-    clip: 12,
-    spread: 0.008,
-    pellets: 1,
-    auto: false,
-    sound: 'pistol',
-    kick: 0.16
-  },
-  smg: {
-    damage: 15,
-    range: 80,
-    gap: 0.085,
-    clip: 30,
-    spread: 0.021,
-    pellets: 1,
-    auto: true,
-    sound: 'smg',
-    kick: 0.1
-  },
-  shotgun: {
-    damage: 13,
-    range: 34,
-    gap: 0.85,
-    clip: 6,
-    spread: 0.055,
-    pellets: 8,
-    auto: false,
-    sound: 'shotgun',
-    kick: 0.42
-  }
-}
+import { store } from './store'
+import { Ballistics, type Shot } from './weapons/ballistics'
+import { Blasts } from './weapons/blasts'
+import { Cover } from './weapons/cover'
+import {
+  type Attachment,
+  type Carried,
+  CLASSES,
+  clipOf,
+  empty,
+  IDS,
+  inClass,
+  isGun,
+  isMelee,
+  isThrown,
+  type Paint,
+  type SavedWeapon,
+  spec,
+  type WeaponId
+} from './weapons/data'
+import { Drops } from './weapons/drops'
+import { ShotFx } from './weapons/fx'
+import {
+  cycling,
+  ejectsAfter,
+  type Held,
+  makeHeld,
+  pointOn,
+  reloading,
+  rest,
+  showRounds
+} from './weapons/handling'
+import { Holsters } from './weapons/holsters'
+import { Melee } from './weapons/melee'
+import { Stealth } from './weapons/stealth'
 
 const O = new THREE.Vector3()
 const D = new THREE.Vector3()
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
-const FEET = new THREE.Vector3()
-const TURN = new THREE.Quaternion()
 const F = new THREE.Vector3()
+const N = new THREE.Vector3()
+const TURN = new THREE.Quaternion()
 const UP = new THREE.Vector3(0, 1, 0)
 
-/** Simple gun and stick models, held in the right hand (+z along the fingers, +y to the thumb). */
-function model(id: WeaponId) {
-  const g = new THREE.Group()
-  const steel = new THREE.MeshStandardMaterial({
-    color: '#2a2c30',
-    roughness: 0.38,
-    metalness: 0.85
-  })
-  const wood = new THREE.MeshStandardMaterial({ color: '#6a4326', roughness: 0.6 })
-  const bamboo = new THREE.MeshStandardMaterial({ color: '#b98d52', roughness: 0.7 })
-  for (const m of [steel, wood, bamboo]) patch(m, 'weapon')
-  const box = (
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    l: number,
-    m: THREE.Material,
-    tilt = 0
-  ) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m)
-    b.position.set(x, y, z)
-    b.rotation.x = tilt
-    b.castShadow = true
-    g.add(b)
-  }
-  const tube = (y: number, z: number, r: number, l: number, m: THREE.Material) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m)
-    c.rotation.x = Math.PI / 2
-    c.position.set(0, y, z)
-    c.castShadow = true
-    g.add(c)
-  }
-  if (id === 'pistol') {
-    box(0, 0.045, 0.1, 0.026, 0.034, 0.2, steel)
-    tube(0.045, 0.21, 0.007, 0.02, steel)
-    box(0, -0.01, 0.03, 0.026, 0.1, 0.042, wood, -0.22)
-    box(0, 0.012, 0.085, 0.012, 0.006, 0.05, steel)
-  } else if (id === 'smg') {
-    box(0, 0.05, 0.12, 0.038, 0.06, 0.3, steel)
-    tube(0.055, 0.34, 0.012, 0.16, steel)
-    box(0, -0.02, 0.04, 0.03, 0.11, 0.045, steel, -0.2)
-    box(0, -0.06, 0.17, 0.026, 0.19, 0.036, steel, 0.12)
-    box(0, 0.04, -0.12, 0.03, 0.045, 0.22, wood)
-  } else if (id === 'shotgun') {
-    tube(0.055, 0.42, 0.014, 0.62, steel)
-    tube(0.027, 0.38, 0.013, 0.5, steel)
-    box(0, 0.028, 0.32, 0.042, 0.04, 0.17, wood)
-    box(0, 0.045, 0.05, 0.036, 0.06, 0.2, steel)
-    box(0, 0.01, -0.16, 0.036, 0.075, 0.28, wood, 0.16)
-  } else if (id === 'lathi') tube(0.01, 0.38, 0.016, 1.15, bamboo)
-  return g
+/** How a gun is used by someone who isn't the hero. */
+interface Shooter {
+  held: Held | null
+  id: WeaponId
+  rounds: number
+  /** Time the reload started, or -1. */
+  loadAt: number
+  shotAt: number
+  person: Person
 }
 
-interface Tracer {
-  mesh: THREE.Mesh
-  life: number
+/** Rules that cheats bend. */
+export interface Mods {
+  infinite: boolean
+  load: 'blast' | 'fire' | null
+  punch: boolean
 }
 
-/** Every weapon in play: firing, melee, hits, and the sparks and dust they leave. */
+/** Every weapon in play: what the hero holds, how it handles, and how everyone else shoots. */
 export class Combat {
   readonly group = new THREE.Group()
+  readonly fx: ShotFx
+  readonly blasts: Blasts
+  readonly cover: Cover
+  readonly stealth: Stealth
+  readonly melee: Melee
+  readonly drops: Drops
+  readonly mods: Mods = { infinite: false, load: null, punch: false }
   current: WeaponId = 'fists'
-  readonly ammo: Record<WeaponId, { clip: number; spare: number; owned: boolean }> = {
-    fists: { clip: 0, spare: 0, owned: true },
-    lathi: { clip: 0, spare: 0, owned: false },
-    pistol: { clip: 0, spare: 0, owned: false },
-    smg: { clip: 0, spare: 0, owned: false },
-    shotgun: { clip: 0, spare: 0, owned: false }
-  }
-  private readonly models = new Map<string, THREE.Group>()
+  readonly ammo = Object.fromEntries(IDS.map(id => [id, empty()])) as Record<WeaponId, Carried>
+  /** The hero's weapon in hand. */
+  private held: Held | null = null
+  private readonly made = new Map<string, Held>()
+  private readonly shooters = new Map<object, Shooter>()
+  private readonly shots: Ballistics
+  private readonly holsters: Holsters
+  /** The last weapon used in each class, which the wheel and the scroll go back to. */
+  readonly last = new Map<string, WeaponId>()
   private next = 0
-  private reloading = 0
-  private combo = 0
-  private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
-  private readonly tracers: Tracer[] = []
+  private loadAt = -1
+  private shotAt = -9
+  private ejected = true
+  private drawAt = -9
+  private tossAt = -1
+  private tossed = true
+  private bloom = 0
   private readonly flash: THREE.PointLight
   private flashFor = 0
+  private flashFull = 0
   private readonly aimAt = new THREE.Vector3()
+  private leaning = false
+  private readonly grip = { l: new THREE.Vector3(), r: new THREE.Vector3() }
+  /** The attacker the controller aim follows. Undefined until the next time you aim. */
+  private locked: Npc | null | undefined
 
   constructor(private readonly g: Game) {
-    const line = new THREE.BoxGeometry(0.018, 0.018, 1).translate(0, 0, 0.5)
-    const glow = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(4, 3, 1.4),
-      transparent: true,
-      opacity: 0.7,
-      depthWrite: false,
-      fog: false
-    })
-    for (let i = 0; i < 24; i++) {
-      const mesh = new THREE.Mesh(line, glow)
-      mesh.visible = false
-      mesh.frustumCulled = false
-      this.group.add(mesh)
-      this.tracers.push({ mesh, life: 0 })
-    }
-    this.flash = new THREE.PointLight('#ffb45e', 0, 9, 1.6)
-    this.group.add(this.flash)
+    this.ammo.fists.owned = true
+    this.fx = new ShotFx(g.fleet.effects)
+    this.fx.onRing = (at, big) =>
+      g.sound.play('dryFire', { at, gain: big ? 0.16 : 0.09, rate: big ? 1.1 : 2.4 })
+    this.flash = new THREE.PointLight('#ffb45e', 0, 0, 1.6)
+    this.blasts = new Blasts(g, this.fx, (x, y, z, s, t) => this.glow(x, y, z, s, t))
+    this.shots = new Ballistics(g, this.fx, this.blasts)
+    this.cover = new Cover(g)
+    this.stealth = new Stealth(g)
+    this.melee = new Melee(g)
+    this.drops = new Drops(g)
+    this.holsters = new Holsters()
+    this.group.add(this.fx.group, this.blasts.group, this.drops.group, this.flash)
   }
 
-  /** Hands a weapon to someone, sharing one model per holder. */
-  arm(holder: { hold: (o: THREE.Object3D | null) => void }, key: string, id: WeaponId) {
+  /** Lights the scene from a point. The stronger light wins, because there is only one. */
+  private glow(x: number, y: number, z: number, strength: number, seconds: number) {
+    if (this.flashFor > 0 && strength < this.flash.intensity) return
+    this.flash.position.set(x, y, z)
+    this.flash.intensity = this.flashFull = strength
+    this.flashFor = Math.max(seconds, 0.02)
+  }
+
+  /** Hands a weapon to someone other than the hero. key tells holders apart. */
+  arm(
+    holder: { hold: (o: THREE.Object3D | null) => void; recoils?: number },
+    key: string,
+    id: WeaponId
+  ) {
     if (id === 'fists') {
       holder.hold(null)
+      this.shooters?.delete(holder)
       return
     }
-    const k = `${key}-${id}`
-    let m = this.models.get(k)
-    if (!m) {
-      m = model(id)
-      this.models.set(k, m)
-    }
-    holder.hold(m)
+    const h = makeHeld(id, [], 'plain', true)
+    holder.hold(h.model)
+    holder.recoils = 0.5 + spec(id).kick * 3
+    this.shooters?.set(holder, {
+      held: h,
+      id,
+      rounds: spec(id).clip,
+      loadAt: -1,
+      shotAt: -9,
+      person: holder as Person
+    })
+    void key
   }
 
-  give(id: WeaponId, rounds: number) {
+  /** What someone carries now. */
+  weaponOf(p: Person): WeaponId {
+    return this.shooters.get(p)?.id ?? 'fists'
+  }
+
+  /** Knocks the weapon out of someone's hand. It falls where you can pick it up. */
+  disarm(n: Npc) {
+    const s = this.shooters.get(n.person)
+    if (!s?.held) return false
+    this.drops.add(s.id, s.held.model, s.rounds)
+    n.person.hold(null)
+    n.armed = false
+    this.shooters.delete(n.person)
+    n.person.stop('aim')
+    this.g.gang.disarmed(n)
+    return true
+  }
+
+  give(id: WeaponId, rounds: number, fitted?: readonly Attachment[], paint?: Paint) {
     const a = this.ammo[id]
     a.owned = true
-    a.spare += rounds
-    if (WEAPONS[id].clip && a.clip === 0) this.fill(id)
+    if (fitted) a.fitted = [...fitted]
+    if (paint) a.paint = paint
+    a.spare = Math.min(spec(id).most, a.spare + rounds)
+    if (spec(id).clip && a.clip === 0) this.fill(id)
+    if (id === this.current) this.wield()
+    this.dress()
     this.publish()
   }
 
-  private fill(id: WeaponId) {
+  /** Fits or changes something on a weapon you own. */
+  fit(id: WeaponId, fitted: Attachment[], paint: Paint) {
     const a = this.ammo[id]
-    const n = Math.min(WEAPONS[id].clip - a.clip, a.spare)
+    a.fitted = fitted
+    a.paint = paint
+    a.clip = Math.min(a.clip, clipOf(id, fitted))
+    if (id === this.current) this.wield()
+    this.dress()
+    this.publish()
+  }
+
+  private fill(id: WeaponId, most = 999) {
+    const a = this.ammo[id]
+    const n = Math.min(clipOf(id, a.fitted) - a.clip, a.spare, most)
     a.clip += n
-    a.spare -= n
+    if (!this.mods.infinite) a.spare -= n
   }
 
   select(id: WeaponId) {
     if (!this.ammo[id].owned || id === this.current) return
+    this.melee.reset()
     this.current = id
-    this.reloading = 0
-    this.arm(this.g.player.person, 'hero', this.g.player.inVehicle ? 'fists' : id)
+    this.last.set(spec(id).class, id)
+    this.loadAt = this.tossAt = -1
+    this.next = Math.max(this.next, this.g.time + (isMelee(id) ? 0.12 : 0.28))
+    this.bloom = 0
+    this.wield()
+    this.drawAt = this.g.time
+    this.dress()
     this.publish()
+    if (id !== 'fists')
+      this.g.sound.play('whoosh', { at: this.g.player.pos, gain: 0.35, rate: 1.5 })
+  }
+
+  /** Steps to the next weapon you own: in this class only, or through every class. */
+  cycle(step: number, inside = false) {
+    const list = (inside ? inClass(spec(this.current).class) : CLASSES.flatMap(inClass)).filter(
+      id => this.ammo[id].owned
+    )
+    const i = list.indexOf(this.current)
+    this.select(list[(i + step + list.length) % list.length])
+  }
+
+  /** Puts the current weapon in the hero's hand with its attachments and paint. */
+  private wield() {
+    const { player } = this.g
+    const id = this.g.player.inVehicle ? 'fists' : this.current
+    this.held = id === 'fists' ? null : this.build(id)
+    player?.person.hold(this.held?.model ?? null)
+    if (this.held && player) {
+      player.person.recoils = 0.4 + spec(id).kick * 3.4
+      rest(this.held)
+      if (spec(id).class === 'heavy') showRounds(this.held, this.ammo[id].clip)
+    }
+  }
+
+  private build(id: Exclude<WeaponId, 'fists'>) {
+    const { fitted, paint } = this.ammo[id]
+    const k = `${id}|${fitted}|${paint}`
+    let h = this.made.get(k)
+    if (!h) {
+      h = makeHeld(id, fitted, paint)
+      this.made.set(k, h)
+    }
+    return h
+  }
+
+  /** Hangs the weapons you are not holding on the body. */
+  dress() {
+    const { player } = this.g
+    if (player)
+      this.holsters.dress(player.person, this.current, this.ammo, this.last, player.inVehicle)
+  }
+
+  /** Called when the hero gets in or out of a vehicle. */
+  seated() {
+    this.leaning = false
+    this.loadAt = this.tossAt = -1
+    this.cover.leave()
+    this.melee.reset()
+    this.wield()
+    this.dress()
   }
 
   /** Takes every weapon away, as the police do. */
   strip() {
-    for (const k of Object.keys(this.ammo) as WeaponId[])
-      if (k !== 'fists') this.ammo[k] = { clip: 0, spare: 0, owned: false }
-    this.select('fists')
+    for (const id of IDS) if (id !== 'fists') Object.assign(this.ammo[id], empty())
+    this.last.clear()
+    this.current = 'fists'
+    this.wield()
+    this.dress()
     this.publish()
   }
 
-  /** The attacker the controller aim follows. Undefined until the next time you aim. */
-  private locked: Npc | null | undefined
+  /** What the save keeps. */
+  pack(): SavedWeapon[] {
+    return IDS.filter(id => id !== 'fists' && this.ammo[id].owned).map(id => {
+      const a = this.ammo[id]
+      return [id, a.clip + a.spare, a.fitted, a.paint]
+    })
+  }
+
+  unpack(list: SavedWeapon[]) {
+    this.strip()
+    for (const [id, n, fitted, paint] of list) this.give(id, n, fitted, paint)
+  }
 
   publish() {
     store.set({
       weapon: this.current,
-      weapons: (Object.keys(this.ammo) as WeaponId[])
-        .filter(k => this.ammo[k].owned)
-        .map(k => ({ id: k, clip: this.ammo[k].clip, spare: this.ammo[k].spare }))
+      weapons: IDS.filter(id => this.ammo[id].owned).map(id => ({
+        id,
+        clip: this.ammo[id].clip,
+        spare: this.ammo[id].spare,
+        fitted: this.ammo[id].fitted,
+        paint: this.ammo[id].paint
+      }))
     })
+  }
+
+  /** Marks the crosshair for a blow that landed. */
+  marked(n: Npc) {
+    store.set({ hit: { id: performance.now(), kill: !n.alive } })
+  }
+
+  smash(v: Vehicle, pane: number) {
+    this.shots.smash(v, pane)
+  }
+
+  surfaceAt(x: number, y: number, z: number) {
+    return this.shots.surface(P.set(x, y, z), UP)
+  }
+
+  /** Cheats that make your own blasts harmless to you. */
+  get immuneToBlasts() {
+    return this.mods.punch || this.mods.load === 'blast'
+  }
+
+  /** True while a blow is under way. */
+  get busy() {
+    return this.melee.busy
+  }
+
+  /** Guns you can fire with one hand on the wheel. */
+  get oneHanded() {
+    return spec(this.current).oneHanded
+  }
+
+  /** Whether you hold something that makes the police shoot. */
+  get dangerous() {
+    return !isMelee(this.current) && this.current !== 'stone'
+  }
+
+  /** How far shots may stray now, in radians. */
+  private get spread() {
+    const w = spec(this.current)
+    const { player } = this.g
+    const sight = this.ammo[this.current].fitted.includes('sight') ? 0.7 : 1
+    const steady = this.stealth.sneaking || this.cover.active ? 0.7 : 1
+    const moving = Math.min(1, player.speed / 4) * 0.012
+    const hip = player.aiming ? 1 : 2.4
+    const blind = this.cover.blind && !player.aiming ? 0.05 : 0
+    return (
+      (w.spread * hip * sight + this.bloom + moving) * steady + (player.aiming ? 0 : 0.012) + blind
+    )
   }
 
   update(dt: number) {
     const { input, player, time } = this.g
-    if (player.state === 'foot' && !player.frozen) {
-      const w = WEAPONS[this.current]
-      const a = this.ammo[this.current]
-      const gun = w.clip > 0
-      player.person.guard = !gun && time - this.struckAt < 2.4 && time > 0
-      const p = player.person
-      if (player.aiming) {
-        if (gun) this.assist(dt)
-        this.g.camera.camera.getWorldDirection(D)
-        this.aimAt.copy(this.g.camera.camera.position).addScaledVector(D, 30)
-        p.lookAt(this.aimAt)
-        if (gun && !p.playing('aim')) p.play('aim', { loop: true, upper: true })
+    const w = spec(this.current)
+    const a = this.ammo[this.current]
+    const p = player.person
+    this.stealth.update(dt)
+    this.bloom = Math.max(0, this.bloom - dt * (0.05 + this.bloom * 5))
+    const { sights } = this.g.camera
+    const foot = player.state === 'foot' && !player.frozen
+    const menu = store.state.wheelOpen
+    if (foot) {
+      const melee = isMelee(this.current)
+      const thrown = isThrown(this.current)
+      const aiming = player.aiming && !melee
+      sights.fov = melee ? 54 : w.zoom - (a.fitted.includes('sight') && !w.scope ? 5 : 0)
+      sights.back = melee ? 2.7 : w.scope ? 0 : w.class === 'heavy' ? 2.3 : 1.75
+      sights.side = w.scope ? 0 : w.class === 'heavy' ? 0.95 : 0.62
+      p.guard = melee && this.melee.squared && !this.stealth.sneaking
+      const ready = aiming || (!melee && !thrown && time - this.shotAt < 0.9)
+      if (ready) {
+        if (aiming && !thrown) this.assist(dt)
+        D.copy(this.g.camera.forward)
+        p.lookAt(this.aimPoint())
+        if (thrown) p.stop('aim')
+        else if (!p.playing('aim')) p.play('aim', { loop: true, upper: true })
       } else {
         p.lookAt(null)
         if (p.playing('aim')) p.stop('aim')
         this.locked = undefined
       }
-      if (this.reloading > 0) {
-        this.reloading -= dt
-        if (this.reloading <= 0) {
-          this.fill(this.current)
-          this.publish()
-        }
-      } else if (
-        gun &&
-        a.spare > 0 &&
-        a.clip < w.clip &&
-        (input.hit('reload') || (a.clip === 0 && input.hit('fire')))
-      ) {
-        this.reloading = 1.35
-        p.play('reload', { upper: true })
-        this.g.sound.play('reload', { at: player.pos })
-      } else if (!gun && player.stunned <= 0) {
-        // A click during a blow queues the next one, so fast clicking never drops a punch.
-        if (input.hit('fire')) this.queued = true
-        if (this.queued && time > this.next) this.strike()
-        this.lunge(dt)
-      } else if (time > this.next && (input.hit('fire') || (w.auto && input.held('fire')))) {
-        if (!gun) return
-        else if (a.clip === 0) {
-          this.next = time + 0.3
-          this.g.sound.play('dryFire', { at: player.pos })
-        } else this.shoot()
+      if (input.hit('cover') && !menu) {
+        if (this.cover.active) this.cover.leave()
+        else if (!this.cover.enter())
+          this.g.notify('No Cover Here', 'Stand next to a wall or a vehicle.')
       }
-    } else if (player.state === 'driving') this.driveBy()
-    else if (player.state === 'riding') this.rideBy()
-    else if (player.person.playing('aim')) player.person.stop('aim')
-    this.effects(dt)
+      if (!menu) {
+        if (melee) this.melee.update(dt)
+        else if (thrown) this.lob()
+        else this.gun(dt, foot)
+      }
+    } else {
+      if (player.state === 'driving') this.driveBy()
+      else if (player.state === 'riding') this.rideBy()
+      else if (p.playing('aim')) p.stop('aim')
+      if (player.state !== 'driving') this.cover.leave()
+      this.blasts.preview(null)
+    }
+    this.pose()
+    const scoped = foot && player.aiming && w.scope && this.g.camera.aim > 0.8
+    p.root.visible = !scoped
+    store.set({ scope: scoped, spread: foot || this.leaning ? this.spread : 0 })
+    this.others(dt)
+    this.drops.update(dt)
+    this.blasts.update(dt)
+    this.fx.update(dt)
+    this.flashFor -= dt
+    if (this.flashFor <= 0) this.flash.intensity = 0
+    else if (this.flashFull > 200)
+      this.flash.intensity = this.flashFull * Math.min(1, this.flashFor * 6)
+    // Scrolling on foot changes weapon, as it zooms the camera only from a vehicle.
+    if (input.wheel && player.state === 'foot' && !store.state.wheelOpen) {
+      if (!scoped) this.cycle(Math.sign(input.wheel))
+      input.wheel = 0
+    }
   }
 
-  /** Guns you can fire with one hand on the wheel. */
-  get oneHanded() {
-    return this.current === 'pistol' || this.current === 'smg'
+  /** The far point under the crosshair. D already holds the view direction. */
+  private aimPoint() {
+    const { camera, player } = this.g
+    this.aimAt.copy(camera.shot ? player.pos : camera.camera.position)
+    if (camera.shot) this.aimAt.y += 1.55
+    return this.aimAt.addScaledVector(D, 40)
   }
-  private leaning = false
-  private readonly grip = { l: new THREE.Vector3(), r: new THREE.Vector3() }
+
+  /** Fires, reloads, and dry-fires the gun in hand. */
+  private gun(_dt: number, _foot: boolean) {
+    const { input, player, time, sound } = this.g
+    const w = spec(this.current)
+    const a = this.ammo[this.current]
+    const full = clipOf(this.current, a.fitted)
+    if (this.loadAt >= 0) {
+      const t = (time - this.loadAt) / w.reload
+      // Shells go in one at a time, so a shot can break off the reload.
+      if (w.loads === 1 && input.hit('fire') && a.clip > 0) {
+        this.loadAt = -1
+        if (this.held) rest(this.held)
+      } else if (t >= 1) {
+        this.fill(this.current, w.loads)
+        if (this.held && w.class === 'heavy') showRounds(this.held, a.clip)
+        this.loadAt = w.loads === 1 && a.clip < full && a.spare > 0 ? time : -1
+        if (this.loadAt >= 0) sound.play('dryFire', { at: player.pos, rate: 0.8 })
+        else if (this.held) rest(this.held)
+        this.publish()
+      }
+      if (this.loadAt >= 0) return
+    }
+    const click = input.hit('fire')
+    if (a.spare > 0 && a.clip < full && (input.hit('reload') || (a.clip === 0 && click))) {
+      this.load()
+      return
+    }
+    if (time < this.next || !(click || (w.auto && input.held('fire')))) return
+    if (a.clip === 0) {
+      if (!click) return
+      this.next = time + 0.3
+      sound.play('dryFire', { at: player.pos })
+      player.person.play('shoot', { upper: true, rate: 3 })
+      return
+    }
+    this.shoot()
+    // An empty gun loads itself after a moment, as long as you let go.
+    if (a.clip === 0 && a.spare > 0)
+      this.g.later(Math.max(w.gap, 0.45), () => {
+        if (
+          this.ammo[this.current] === a &&
+          a.clip === 0 &&
+          this.loadAt < 0 &&
+          player.state === 'foot'
+        )
+          this.load()
+      })
+  }
+
+  private load() {
+    const { player, time, sound } = this.g
+    const w = spec(this.current)
+    this.loadAt = time
+    this.shotAt = -9
+    sound.play('reload', { at: player.pos, rate: Math.min(1.4, 1.5 / Math.max(1, w.reload)) })
+    // Broken-open and swung-out guns drop their empties.
+    const n = w.action === 'break' ? w.clip : w.action === 'cylinder' ? 6 : 0
+    if (n)
+      this.g.later(w.reload * 0.26, () => {
+        for (let i = 0; i < n; i++) this.brass(this.current !== 'revolver')
+      })
+  }
+
+  /** Throws an empty case out of the port. */
+  private brass(big: boolean) {
+    const { held } = this
+    const { player, camera } = this.g
+    if (!held) return
+    pointOn(held, held.model.userData.points.port, P)
+    const y = camera.yaw
+    const out = 1.4 + Math.random() * 1.1
+    this.fx.eject(
+      P,
+      -Math.cos(y) * out + (Math.random() - 0.5) * 0.5,
+      1.3 + Math.random() * 0.9,
+      Math.sin(y) * out + (Math.random() - 0.5) * 0.5,
+      this.g.surface(P.x, P.z, player.pos.y),
+      big
+    )
+  }
+
+  /** Moves the hands and the gun's parts through whatever is going on. */
+  private pose() {
+    const { held } = this
+    if (!held) return
+    const { time } = this.g
+    const w = spec(held.id)
+    held.work.draw = Math.max(0, 1 - (time - this.drawAt) / 0.3)
+    if (this.tossAt >= 0) {
+      const t = (time - this.tossAt) / 0.62
+      held.work.toss = Math.min(2, t * 2)
+      if (t >= 1) {
+        this.tossAt = -1
+        held.work.toss = 0
+        held.model.visible = this.ammo[this.current].clip > 0
+      }
+      return
+    }
+    if (this.loadAt >= 0) reloading(held, Math.min(1, (time - this.loadAt) / w.reload))
+    else {
+      const t = time - this.shotAt
+      if (t < 1.1) {
+        cycling(held, t)
+        const at = ejectsAfter(held.id)
+        if (!this.ejected && at !== null && t > at) {
+          this.ejected = true
+          this.brass(held.id === 'shotgun')
+          if (at > 0.3) this.g.sound.play('reload', { at: this.g.player.pos, gain: 0.5, rate: 1.9 })
+        }
+      } else if (t < 1.4) rest(held)
+    }
+  }
+
+  /** Aims and throws stones, bombs, and bottles. */
+  private lob() {
+    const { input, player, camera, time } = this.g
+    const a = this.ammo[this.current]
+    const w = spec(this.current)
+    if (this.held) this.held.model.visible = a.clip > 0 || this.tossAt >= 0
+    D.copy(camera.forward)
+    const speed = w.speed * (this.g.cheats?.strength ?? 1)
+    // Throws go up a little from where you look, so the arc ends near the crosshair.
+    F.copy(D).multiplyScalar(speed)
+    F.y += 3.4
+    O.copy(player.pos)
+    O.y += 1.75 - (player.person.crouch ? 0.45 : 0)
+    O.x += -Math.cos(camera.yaw) * 0.25
+    O.z += Math.sin(camera.yaw) * 0.25
+    this.blasts.preview(player.aiming && a.clip > 0 && this.tossAt < 0 ? O : null, F)
+    if (this.tossAt >= 0 && !this.tossed && time - this.tossAt > 0.62 * 0.62) {
+      this.tossed = true
+      if (this.held) this.held.model.visible = false
+      if (this.current !== 'fists') this.blasts.launch(this.current, O, F, 'player')
+      if (!this.mods.infinite) a.clip--
+      this.fill(this.current)
+      this.publish()
+      this.g.sound.play('whoosh', { at: player.pos })
+    }
+    if (!input.hit('fire') || this.tossAt >= 0 || time < this.next) return
+    if (a.clip === 0) {
+      this.g.notify(`Out of ${w.name}s`, 'Bheru Hardware sells more.')
+      this.next = time + 0.5
+      return
+    }
+    player.heading = camera.yaw
+    this.tossAt = time
+    this.tossed = false
+    this.next = time + w.gap
+  }
+
+  /** Takes the gun out to lean and shoot, or puts it away. */
+  private lean() {
+    this.held = this.leaning && this.current !== 'fists' ? this.build(this.current) : null
+    this.g.player.person.hold(this.held?.model ?? null)
+    if (!this.held) return
+    rest(this.held)
+    this.held.model.visible = true
+  }
 
   /** Fires out of the window while the other hand steers. */
   private driveBy() {
@@ -317,14 +591,14 @@ export class Combat {
     const p = player.person
     if (player.aiming !== this.leaning) {
       this.leaning = player.aiming
-      this.arm(p, 'hero', this.leaning ? this.current : 'fists')
-      if (!this.leaning) {
+      this.lean()
+      if (!this.held) {
         this.g.settle(p, v, player.seat)
         p.lookAt(null)
       }
     }
     if (!player.aiming) return
-    camera.camera.getWorldDirection(D)
+    D.copy(camera.forward)
     p.lookAt(this.aimAt.copy(p.position).addScaledVector(D, 30))
     const seat = v.spec.seats[player.seat]
     this.grip.l.copy(v.spec.hands.l).sub(seat.pos)
@@ -341,11 +615,11 @@ export class Combat {
     const p = player.person
     if (player.aiming !== this.leaning) {
       this.leaning = player.aiming
-      this.arm(p, 'hero', this.leaning ? this.current : 'fists')
+      this.lean()
       if (!this.leaning) p.lookAt(null)
     }
     if (!player.aiming) return
-    camera.camera.getWorldDirection(D)
+    D.copy(camera.forward)
     p.lookAt(this.aimAt.copy(p.position).addScaledVector(D, 30))
     riding.point(D)
     this.oneHand()
@@ -354,18 +628,17 @@ export class Combat {
   /** Trigger and magazine for a gun in one hand. */
   private oneHand() {
     const { player, input, time } = this.g
-    const w = WEAPONS[this.current]
+    const w = spec(this.current)
     const a = this.ammo[this.current]
-    const auto = padInUse()
     if (time < this.next) return
     if (a.clip === 0) {
       if (a.spare > 0) {
-        this.next = time + 1.5
+        this.next = time + w.reload * 1.2
         this.fill(this.current)
         this.publish()
         this.g.sound.play('reload', { at: player.pos })
       } else if (input.hit('fire')) this.g.sound.play('dryFire', { at: player.pos })
-    } else if (auto || input.hit('fire') || (w.auto && input.held('fire'))) this.shoot()
+    } else if (padInUse() || input.hit('fire') || (w.auto && input.held('fire'))) this.shoot()
   }
 
   /** Helps controller players aim: snaps to an attacker near the crosshair and follows until you push the stick. */
@@ -400,345 +673,252 @@ export class Combat {
     camera.pitch += (Math.atan2(D.y, Math.hypot(D.x, D.z)) - camera.pitch) * rate
   }
 
-  /** Swings at whoever you face, steps in to reach them, and lands the blow on the frame it connects. */
-  private strike() {
-    const { player, time, sound } = this.g
-    const w = WEAPONS[this.current]
-    const stick = this.current === 'lathi'
-    // A pause resets the combo: left, right, then a kick that floors them.
-    this.combo = time - this.struckAt > 1.1 ? 0 : (this.combo + 1) % 3
-    this.struckAt = time
-    this.queued = false
-    const t = this.pickFoe(w.range + 1.9)
-    if (t) player.heading = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z)
-    const last = this.combo === 2
-    const blow = stick ? 'swing' : last ? 'kick' : this.combo === 1 ? 'punchR' : 'punchL'
-    const contact = ACTIONS[blow].contact ?? 0.18
-    this.next = time + w.gap + (last ? 0.22 : 0)
-    this.busyUntil = time + contact + 0.12
-    this.foe = t
-    this.reach = stick ? 1.35 : last ? 1.2 : 1
-    player.person.play(blow)
-    sound.play('whoosh', { at: player.pos })
-    const beast = t ? null : this.g.fauna.before(player.pos, player.heading, w.range)
-    this.g.later(contact, () => {
-      if (beast && player.state === 'foot') {
-        F.copy(beast.position).sub(player.pos).setY(0).normalize()
-        this.g.fauna.hurt(beast, w.damage * (last ? 1.35 : 1), F, last ? 'leg' : 'body', 'player')
-        sound.play(stick ? 'lathi' : 'punch', { at: beast.position })
-        this.g.camera.jolt(0.15)
-        store.set({ hit: { id: performance.now(), kill: beast.dead } })
-        return
-      }
-      if (!t?.alive || t.downFor > 0 || player.state !== 'foot') return
-      if (t.pos.distanceTo(player.pos) > w.range + 0.45) return
-      F.copy(t.pos).sub(player.pos).setY(0).normalize()
-      const power = stick ? 0.8 : last ? 0.9 : 0.4
-      const armed = t.team === 'police' || t.team === 'gang'
-      t.strike(
-        w.damage * (last ? 1.35 : 1),
-        F,
-        power,
-        last && (!armed || t.health < 60),
-        last ? 'chest' : 'head'
-      )
-      sound.play(stick ? 'lathi' : 'punch', { at: t.pos })
-      this.g.camera.jolt(0.1 + power * 0.14)
-      this.g.hitStop(0.045 + power * 0.04)
-      P.copy(t.pos).setY(t.pos.y + (last ? 1.05 : 1.5))
-      this.dust(P, 0.1)
-      store.set({ hit: { id: performance.now(), kill: !t.alive } })
-      this.g.police.crime(t.team === 'police' ? 'hitCop' : 'assault', t.pos)
-    })
-  }
-  private foe: Npc | null = null
-  private reach = 0.85
-  private struckAt = -9
-  private busyUntil = -9
-  private queued = false
-
-  /** True while a blow is under way. */
-  get busy() {
-    return this.g.time < this.busyUntil
-  }
-
-  /** Slides the hero to striking distance while the arm comes round. */
-  private lunge(dt: number) {
-    const { player } = this.g
-    const t = this.foe
-    if (!t || !this.busy) return
-    const dx = t.pos.x - player.pos.x
-    const dz = t.pos.z - player.pos.z
-    const d = Math.hypot(dx, dz)
-    if (d < 0.05) return
-    const step = THREE.MathUtils.clamp(d - this.reach, -1.5 * dt, 7 * dt)
-    player.push((dx / d) * step, (dz / d) * step)
-    player.heading = Math.atan2(dx, dz)
-  }
-
-  /** The best person to hit: close, in front of you or your camera, and still on their feet. */
-  private pickFoe(range: number) {
-    const { player, crowd, input, camera } = this.g
-    const moving = Math.hypot(input.moveX, input.moveY) > 0.3
-    let best: Npc | null = null
-    let score = 1e9
-    for (const n of crowd.all) {
-      if (
-        !n.alive ||
-        n.downFor > 0 ||
-        n.person.isChild ||
-        n.team === 'friend' ||
-        (n.mood === 'scripted' && n.team === 'civilian')
-      )
-        continue
-      const d = n.pos.distanceTo(player.pos)
-      if (d > range || Math.abs(n.pos.y - player.pos.y) > 1.2) continue
-      const a = Math.atan2(n.pos.x - player.pos.x, n.pos.z - player.pos.z)
-      const front = 1 - Math.max(Math.cos(a - player.heading), Math.cos(a - camera.yaw))
-      if (front > (moving ? 0.9 : 1.3) && d > 1) continue
-      const s = d + front * 1.4 - (n === this.foe ? 0.7 : 0) - (n.mood === 'hunt' ? 0.5 : 0)
-      if (s < score) {
-        score = s
-        best = n
-      }
-    }
-    return best
-  }
-
   private shoot() {
-    const { player, time, camera, sound } = this.g
-    const w = WEAPONS[this.current]
+    const { player, time, camera } = this.g
+    const id = this.current
+    const w = spec(id)
+    const a = this.ammo[id]
+    const quiet = a.fitted.includes('suppressor')
+    const spread = this.spread
     this.next = time + w.gap
-    this.ammo[this.current].clip--
+    this.shotAt = time
+    this.ejected = false
+    if (!this.mods.infinite) a.clip--
     this.publish()
+    const blind = this.cover.blind && !player.aiming
     if (!player.inVehicle && player.state !== 'riding') {
       if (!player.aiming) player.heading = camera.yaw
       player.person.play('shoot', { upper: true })
     }
-    sound.play(w.sound, { at: player.pos })
-    camera.pitch += w.kick * 0.09
-    camera.jolt(w.kick)
-    camera.camera.getWorldDirection(D)
+    D.copy(camera.forward)
     // Start past the hero's shoulder so the ray can't hit your own back.
     O.copy(camera.camera.position).addScaledVector(
       D,
       camera.camera.position.distanceTo(player.pos) * 0.9
     )
-    player.person.bone('handR').getWorldPosition(Q)
-    this.muzzle(Q)
-    const loose = player.aiming ? 1 : 2.6
-    for (let i = 0; i < w.pellets; i++)
-      this.bullet(O, D, w.spread * loose, w.range, w.damage, 'player', Q)
+    // During a film shot the camera stands elsewhere.
+    if (camera.shot) O.copy(player.pos).setY(player.pos.y + 1.55)
+    if (blind) this.cover.blindFrom(O)
+    if (this.held) pointOn(this.held, this.held.model.userData.points.muzzle, Q)
+    else player.person.bone('handR').getWorldPosition(Q)
+    if (camera.aim > 0.8 && w.scope)
+      Q.copy(O)
+        .addScaledVector(D, 0.5)
+        .setY(O.y - 0.12)
+    const steady = this.stealth.sneaking || this.cover.active ? 0.75 : 1
+    camera.kick(w.climb * steady, (Math.random() - 0.5) * 2 * w.sway * steady)
+    camera.jolt(w.kick * (w.scope ? 0.35 : 0.8))
+    this.bloom = Math.min(w.loose, this.bloom + w.bloom)
+    if (w.class === 'heavy') {
+      this.fireRocket(spread)
+      return
+    }
+    this.bang(id, Q, quiet)
+    const s: Shot = {
+      damage: w.damage * (this.g.cheats?.strength ?? 1),
+      range: w.range,
+      far: w.far,
+      speed: w.speed,
+      spread,
+      by: 'player',
+      load: this.mods.load
+    }
+    for (let i = 0; i < w.pellets; i++) {
+      s.quiet = i > 3
+      if (i === 1) s.load = null
+      this.shots.fire(O, D, s, Q)
+    }
+    this.g.stats.shots = (this.g.stats.shots ?? 0) + 1
+    // A suppressed shot carries across a room, not across the bazaar.
+    this.stealth.noise(player.pos, quiet ? 9 : 60)
+    if (quiet) {
+      this.g.crowd.scare(player.pos, 6)
+      return
+    }
     this.g.police.crime('gunfire', player.pos)
     this.g.crowd.scare(player.pos, 45)
     this.g.fauna.startle(player.pos, 50)
   }
 
-  /** Fires for an enemy or officer. skill is 0 to 1. */
-  npcShoot(n: Npc, skill: number, id: WeaponId = 'pistol') {
-    const w = WEAPONS[id]
-    const p = this.g.player
-    n.person.bone('handR').getWorldPosition(Q)
+  /** The sound, light, and smoke of one shot. */
+  private bang(id: WeaponId, at: THREE.Vector3, quiet: boolean) {
+    const w = spec(id)
+    this.g.sound.play(w.sound, {
+      at,
+      gain: quiet ? 0.22 : 1,
+      rate: w.pitch * (quiet ? 1.7 : 0.97 + Math.random() * 0.06)
+    })
+    if (quiet) {
+      this.g.fleet.effects.puff('exhaust', at.x, at.y, at.z, 0.1, D.x, 0.3, D.z, 0.2)
+      return
+    }
+    this.fx.flash(at, 0.28 + w.kick * 0.75)
+    // Held back from the muzzle, or a wall in front of it would burn out.
+    this.glow(at.x - D.x * 0.5, at.y + 0.25, at.z - D.z * 0.5, 7 + w.kick * 16, 0.05)
+    const smoke = 1 + Math.round(w.kick * 4)
+    for (let i = 0; i < smoke; i++)
+      this.g.fleet.effects.puff(
+        'tyre',
+        at.x,
+        at.y,
+        at.z,
+        0.09 + w.kick * 0.12,
+        D.x * (1.5 + i),
+        0.3,
+        D.z * (1.5 + i),
+        0.25
+      )
+  }
+
+  private fireRocket(spread: number) {
+    const { player, sound } = this.g
+    const id = this.current === 'launcher' ? 'launcher' : 'rockets'
+    const w = spec(id)
+    // Fly at whatever the crosshair is on.
+    const reach = this.shots.reach(O, D, w.range)
+    F.copy(O).addScaledVector(D, reach).sub(Q).normalize()
+    F.x += (Math.random() - 0.5) * 2 * spread
+    F.y += (Math.random() - 0.5) * 2 * spread + (id === 'rockets' ? 0.03 : 0)
+    F.z += (Math.random() - 0.5) * 2 * spread
+    F.normalize()
+    this.blasts.launch(id, Q, F.multiplyScalar(w.speed), 'player')
+    sound.play(w.sound, { at: player.pos, rate: w.pitch })
+    this.glow(Q.x, Q.y, Q.z, 40, 0.09)
+    // Backblast.
+    if (this.held) pointOn(this.held, this.held.model.userData.points.port, P)
+    for (let i = 0; i < (id === 'launcher' ? 9 : 3); i++)
+      this.g.fleet.effects.puff(
+        'tyre',
+        P.x,
+        P.y,
+        P.z,
+        0.4,
+        -D.x * (3 + i),
+        0.3,
+        -D.z * (3 + i),
+        0.5
+      )
+    if (this.held) showRounds(this.held, this.ammo[id].clip)
+    this.g.police.crime('gunfire', player.pos)
+    this.g.crowd.scare(player.pos, 45)
+    this.stealth.noise(player.pos, 60)
+  }
+
+  /**
+   * Fires for an enemy or officer with whatever they carry. skill is 0 to 1. Returns false while they reload, work the
+   * bolt, or have nothing to fire.
+   */
+  npcShoot(n: Npc, skill: number, id?: WeaponId) {
+    let s = this.shooters.get(n.person)
+    if (!s) {
+      if (!id) return false
+      s = { held: null, id, rounds: spec(id).clip, loadAt: -1, shotAt: -9, person: n.person }
+      this.shooters.set(n.person, s)
+    }
+    const { time, player } = this.g
+    const w = spec(s.id)
+    if (!isGun(s.id) || s.loadAt >= 0 || time - s.shotAt < w.gap) return false
+    if (s.rounds <= 0) {
+      s.loadAt = time
+      this.g.sound.play('reload', { at: n.pos, gain: 0.6 })
+      return false
+    }
+    s.rounds--
+    s.shotAt = time
+    if (s.held) pointOn(s.held, s.held.model.userData.points.muzzle, Q)
+    else n.person.bone('handR').getWorldPosition(Q)
     n.person.play('shoot', { upper: true })
-    P.copy(p.pos)
-    P.y += p.inVehicle ? 0.6 : 1.15
+    P.copy(player.pos)
+    P.y += player.inVehicle ? 0.6 : 1.15 - (player.person.crouch ? 0.4 : 0)
     D.copy(P).sub(Q)
     const dist = D.length()
     D.normalize()
-    this.muzzle(Q)
-    this.g.sound.play(w.sound, { at: Q })
-    const spread = 0.022 + (1 - skill) * 0.075 + Math.min(0.05, p.speed * 0.006)
-    for (let i = 0; i < w.pellets; i++)
-      this.bullet(Q, D, spread, Math.min(w.range, dist + 25), w.damage * 0.42, n, Q)
+    this.bang(s.id, Q, false)
+    const shot: Shot = {
+      damage: w.pellets > 1 ? w.damage * 0.28 : Math.min(24, w.damage * 0.42),
+      range: Math.min(w.range, dist + 25),
+      far: w.far,
+      speed: 0,
+      spread: 0.022 + (1 - skill) * 0.075 + Math.min(0.05, player.speed * 0.006),
+      by: n
+    }
+    for (let i = 0; i < w.pellets; i++) {
+      shot.quiet = i > 1
+      this.shots.fire(Q, D, shot, Q)
+    }
+    if (dist < 40 && ejectsAfter(s.id) !== null) {
+      N.set(D.z, 0, -D.x)
+      this.fx.eject(Q, -N.x * 1.6, 1.6, -N.z * 1.6, n.pos.y, s.id === 'shotgun')
+    }
+    return true
   }
+
+  /** Whether someone is busy putting in rounds. */
+  loading(n: Npc) {
+    return (this.shooters.get(n.person)?.loadAt ?? -1) >= 0
+  }
+
+  /** Reloads and dropped weapons of everyone else. */
+  private others(_dt: number) {
+    const { time, crowd } = this.g
+    for (const s of this.shooters.values()) {
+      const { held } = s
+      const w = spec(s.id)
+      if (s.loadAt >= 0) {
+        const t = (time - s.loadAt) / Math.max(1.4, w.reload)
+        if (t >= 1) {
+          s.loadAt = -1
+          s.rounds = w.clip
+          if (held) rest(held)
+        } else if (held) reloading(held, w.loads === 1 ? (t * 3) % 1 : t)
+      } else if (held && w.action === 'bolt' && time - s.shotAt < 1.3)
+        if (time - s.shotAt < 1.1) cycling(held, time - s.shotAt)
+        else rest(held)
+    }
+    for (const n of crowd.all) {
+      if (n.alive || n.since < 0.15) continue
+      const s = this.shooters.get(n.person)
+      if (!s) continue
+      if (s.held) this.disarm(n)
+      this.shooters.delete(n.person)
+    }
+    if (time > this.sweepAt) {
+      this.sweepAt = time + 5
+      for (const [k, s] of this.shooters) if (!s.person.root?.parent) this.shooters.delete(k)
+    }
+  }
+  private sweepAt = 0
 
   /** One shot at the hero from any point, such as a helicopter door. */
   volley(from: THREE.Vector3, at: THREE.Vector3, spread: number) {
     P.copy(at).setY(at.y + (this.g.player.inVehicle ? 0.6 : 1.1))
     D.copy(P).sub(from)
-    const dist = D.length()
+    const range = D.length() + 20
     D.normalize()
-    this.muzzle(from)
-    this.bullet(from, D, spread, dist + 20, WEAPONS.smg.damage * 0.4, null, from)
-  }
-
-  private muzzle(at: THREE.Vector3) {
-    this.flash.position.copy(at)
-    this.flash.intensity = 26
-    this.flashFor = 0.05
-  }
-
-  private bullet(
-    from: THREE.Vector3,
-    dir: THREE.Vector3,
-    spread: number,
-    range: number,
-    damage: number,
-    /** Null for a shot with nobody to blame, such as one from the air. */
-    by: 'player' | Npc | null,
-    visual: THREE.Vector3
-  ) {
-    const g = this.g
-    const a = Math.random() * Math.PI * 2
-    const r = Math.sqrt(Math.random()) * spread
-    const side = F.crossVectors(dir, UP).normalize()
-    const d = new THREE.Vector3()
-      .copy(dir)
-      .addScaledVector(side, Math.cos(a) * r)
-      .addScaledVector(UP, Math.sin(a) * r)
-      .normalize()
-    const { ray } = this
-    ray.origin.x = from.x
-    ray.origin.y = from.y
-    ray.origin.z = from.z
-    ray.dir.x = d.x
-    ray.dir.y = d.y
-    ray.dir.z = d.z
-    const own = by === 'player' ? (g.player.vehicle?.body ?? undefined) : undefined
-    const hit = g.physics.world.castRayAndGetNormal(
-      ray,
-      range,
-      true,
-      undefined,
-      GROUP.rayShot,
-      undefined,
-      own
-    )
-    let dist = hit ? hit.timeOfImpact : range
-    let person: Npc | null = null
-    let height = 0
-    for (const n of g.crowd.all) {
-      if (n === by || !n.alive || n.person.isChild) continue
-      const t = capsule(from, d, n.pos, n.person.height)
-      if (t !== null && t < dist) {
-        dist = t
-        person = n
-        height = from.y + d.y * t - n.pos.y
-      }
-    }
-    if (by !== 'player' && g.player.state !== 'dead' && !g.player.inVehicle) {
-      const feet =
-        g.player.state === 'riding'
-          ? FEET.copy(g.player.person.root.position).setY(g.player.person.root.position.y - 0.5)
-          : g.player.pos
-      const t = capsule(from, d, feet, 1.78)
-      if (t !== null && t < dist) {
-        g.player.hurt(damage, by?.pos ?? from)
-        dist = t
-        person = null
-      }
-    }
-    const beast = g.fauna.aim(from, d, dist, by === 'player' ? g.riding.beast : null)
-    if (beast) {
-      dist = g.fauna.target.t
-      person = null
-    }
-    P.copy(from).addScaledVector(d, dist)
-    this.trace(visual, P)
-    if (beast) {
-      this.dust(P, 0.16)
-      g.fauna.hurt(beast, damage, d, g.fauna.target.zone, by === 'player' ? 'player' : 'other')
-      if (by === 'player') store.set({ hit: { id: performance.now(), kill: beast.dead } })
-    } else if (person) {
-      const head = height > person.person.height * 0.86
-      const kill = damage * (head ? 3.4 : height < 0.8 ? 0.7 : 1)
-      person.hurt(
-        kill,
-        by === 'player' ? 'player' : 'other',
-        F.copy(d).multiplyScalar(130),
-        head ? 'head' : 'spine'
-      )
-      this.dust(P, 0.16)
-      if (by === 'player') {
-        store.set({ hit: { id: performance.now(), kill: !person.alive } })
-        g.police.crime(
-          person.team === 'police' ? 'hitCop' : person.alive ? 'assault' : 'murder',
-          person.pos
-        )
-      }
-    } else if (hit && dist === hit.timeOfImpact) {
-      const v = g.fleet.fromCollider(hit.collider.handle)
-      if (v) {
-        v.damage(damage / 420, P)
-        if (by === 'player') g.foes.hit(v)
-        if (v === g.player.vehicle && by !== 'player') g.player.hurt(damage * 0.35, by?.pos ?? from)
-        this.g.fleet.effects.sparks(P.x, P.y, P.z, 5, 3)
-      } else if (!g.debris.shove(hit.collider.parent(), d, P, damage * 0.12)) {
-        this.dust(P, 0.34)
-        if (Math.random() < 0.3) g.sound.play('ricochet', { at: P })
-      }
-    }
-  }
-
-  private trace(a: THREE.Vector3, b: THREE.Vector3) {
-    const t = this.tracers.find(q => q.life <= 0)
-    if (!t) return
-    t.life = 0.05
-    t.mesh.visible = true
-    t.mesh.position.copy(a)
-    t.mesh.lookAt(b)
-    t.mesh.scale.z = a.distanceTo(b)
-  }
-
-  /** A small burst of dust off a wall, the ground, or cloth. */
-  private dust(at: THREE.Vector3, size: number) {
-    for (let i = 0; i < 4; i++)
-      this.g.fleet.effects.puff('dust', at.x, at.y, at.z, size, 0, 0.7, 0, 1.1)
-  }
-
-  private effects(dt: number) {
-    this.flashFor -= dt
-    if (this.flashFor <= 0) this.flash.intensity = 0
-    for (const t of this.tracers)
-      if (t.life > 0) {
-        t.life -= dt
-        if (t.life <= 0) t.mesh.visible = false
-      }
+    this.fx.flash(from, 0.5)
+    this.glow(from.x, from.y, from.z, 26, 0.05)
+    this.shots.fire(from, D, { damage: 7, range, far: 1, speed: 0, spread, by: null }, from)
   }
 
   /** A vehicle blowing up, or a blast in a mission. */
   explode(at: THREE.Vector3, radius = 7) {
-    const g = this.g
-    g.sound.play('explosion', { at })
-    const d = g.player.pos.distanceTo(at)
-    g.camera.jolt(Math.max(0, 1.6 - d / 45))
-    this.flash.position.copy(at)
-    this.flash.position.y += 1.5
-    this.flash.intensity = 900
-    this.flashFor = 0.16
-    for (const n of g.crowd.all) {
-      const q = n.pos.distanceTo(at)
-      if (q < radius)
-        n.hurt(
-          130 * (1 - q / radius),
-          'other',
-          F.copy(n.pos).sub(at).setY(1.5).normalize().multiplyScalar(420)
-        )
+    this.blasts.explode(at, radius, 0.85, 'other', true)
+    // Fuel burns on the ground round the wreck.
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * 6.28
+      const r = 0.6 + Math.random() * radius * 0.28
+      const [x, z] = [at.x + Math.sin(a) * r, at.z + Math.cos(a) * r]
+      const y = this.g.surface(x, z, at.y)
+      if (Math.abs(y - at.y) < 2.5) this.blasts.fires.light(x, y, z, 1, 9 + Math.random() * 7)
     }
-    if (d < radius) {
-      F.copy(g.player.pos).sub(at).setY(2).normalize().multiplyScalar(260)
-      g.player.hurt(110 * (1 - d / radius), at)
-      if (g.player.health > 0) g.player.knock(F)
-    }
-    g.debris.blast(at, radius)
-    g.fauna.blast(at, radius)
-    g.crowd.scare(at, 80)
   }
-}
 
-/** Distance along a ray to a standing person, or null when it misses. */
-function capsule(o: THREE.Vector3, d: THREE.Vector3, feet: THREE.Vector3, height: number) {
-  const dx = o.x - feet.x
-  const dz = o.z - feet.z
-  const a = d.x * d.x + d.z * d.z
-  if (a < 1e-6) return null
-  const b = dx * d.x + dz * d.z
-  const r = 0.26
-  const c = dx * dx + dz * dz - r * r
-  const q = b * b - a * c
-  if (q < 0) return null
-  const t = (-b - Math.sqrt(q)) / a
-  if (t < 0) return null
-  const y = o.y + d.y * t - feet.y
-  return y > 0.02 && y < height ? t : null
+  /** Forgets everything in the air and on the ground, for fast travel. */
+  clear() {
+    this.blasts.clear()
+    this.fx.clear()
+    this.drops.clear()
+    this.cover.leave()
+    this.melee.reset()
+  }
 }

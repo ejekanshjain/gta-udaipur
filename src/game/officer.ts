@@ -142,7 +142,7 @@ export class Officer {
         this.burst = heavy ? 4 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 2)
       this.burst--
       this.fireAt = time + (this.burst > 0 ? (heavy ? 0.11 : 0.38) : 0.9 + Math.random() * 1.1)
-      g.combat.npcShoot(n, Math.min(0.9, 0.3 + o.stars * 0.09), heavy ? 'smg' : 'pistol')
+      g.combat.npcShoot(n, Math.min(0.9, 0.3 + o.stars * 0.09))
     }
     // Shift round the player so nobody stands still for long.
     if (time > this.moveAt || d < 5) {

@@ -476,6 +476,7 @@ export class Fleet {
     )
     draw.set(v.slot, 4, this.rig(v).firstWheel, 0, 0, v.engineOn ? 1 : 0)
     draw.set(v.slot, 5, v.broken[0], v.broken[1], v.broken[2], v.broken[3])
+    draw.set(v.slot, 12, v.wrecked ? 63 : v.panes, v.paneSplit, v.spec.size.y * 0.5, 0)
     const dark = Math.max(night, 0.12)
     if (!(on || brake || v.siren) || far > 90000) return
     F.set(0, 0, 1).applyQuaternion(v.quaternion)

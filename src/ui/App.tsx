@@ -5,6 +5,7 @@ import { Hud } from './Hud'
 import { Loading } from './Loading'
 import { Pause } from './Pause'
 import { Phone } from './Phone'
+import { Shop } from './Shop'
 import { Title } from './Title'
 
 export function App() {
@@ -19,6 +20,7 @@ export function App() {
       <MissionTitle />
       {screen === 'phone' && <Phone />}
       {(screen === 'pause' || screen === 'map') && <Pause />}
+      {screen === 'shop' && <Shop />}
       <Cards />
     </div>
   )

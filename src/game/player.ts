@@ -41,6 +41,9 @@ export class Player {
   /** Locks movement during scripted moments. */
   frozen = false
   aiming = false
+  /** Heading the body holds whatever the legs do, as with your back to a wall. */
+  face: number | null = null
+  private readonly want = { x: 0, z: 0, speed: 0 }
   private vy = 0
   private grounded = true
   private airFrom = 0
@@ -120,6 +123,8 @@ export class Player {
     if (hero === this.hero) return
     this.hero = hero
     this.person.look = hero
+    this.person.grow(this.g.cheats.size)
+    this.g.combat.dress()
   }
 
   private syncBody() {
@@ -145,6 +150,11 @@ export class Player {
   turnTo(x: number, z: number) {
     const d = Math.atan2(x - this.pos.x, z - this.pos.z) - this.heading
     this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * 0.12
+  }
+
+  /** Feet on something solid. */
+  get standing() {
+    return this.grounded
   }
 
   get inVehicle() {
@@ -230,13 +240,31 @@ export class Player {
     this.stamina = THREE.MathUtils.clamp(this.stamina + (sprint ? -dt / 14 : dt / 7), 0, 1)
     this.wantSpeed =
       push *
-      (this.aiming || input.held('crouch') ? WALK : sprint ? SPRINT : push < 0.6 ? WALK : JOG)
-    this.crouched = !this.frozen && input.held('crouch') && this.state === 'foot' && !sprint
+      (this.aiming || this.g.combat.stealth.sneaking
+        ? WALK
+        : sprint
+          ? SPRINT
+          : push < 0.6
+            ? WALK
+            : JOG)
     this.stunned = Math.max(0, this.stunned - dt)
     // A blow or a punch of your own plants your feet.
     if (this.person.getUpTime > 0) this.wantSpeed = 0
     else if (this.stunned > 0 || this.g.combat.busy) this.wantSpeed *= 0.12
-    if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7)
+    if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7) * this.g.cheats.swim
+    else if (sprint) this.wantSpeed *= this.g.cheats.run
+    const { cover } = this.g.combat
+    if (cover.active) {
+      const w = this.want
+      w.x = this.wantX
+      w.z = this.wantZ
+      w.speed = this.wantSpeed
+      cover.steer(w, dt, this.aiming)
+      this.wantX = w.x
+      this.wantZ = w.z
+      this.wantSpeed = w.speed
+      if (cover.active) return
+    }
     if (input.hit('jump') && !this.frozen && this.stunned <= 0 && !this.climb())
       this.jumpAt = this.g.time
     if (input.hit('enter') && !this.frozen) this.tryBoard()
@@ -370,12 +398,12 @@ export class Player {
     } else {
       if (this.grounded && this.g.time - this.jumpAt < 0.14) {
         this.jumpAt = -9
-        this.vy = 4.9
+        this.vy = 4.9 * this.g.cheats.jump
         this.grounded = false
         this.person.play('jump')
         this.g.sound.play('jump', { at: this.pos })
       }
-      this.vy -= 13.5 * h
+      this.vy -= 13.5 * h * this.g.cheats.gravity
       if (this.vy < -45) this.vy = -45
     }
     const was = this.grounded
@@ -418,7 +446,7 @@ export class Player {
       this.person.play('land')
       this.g.sound.play('land', { at: this.pos })
     }
-    if (drop > 4.5) {
+    if (drop > 4.5 && !this.g.cheats.soft) {
       this.hurt((drop - 4) * 11, null)
       if (drop > 7 && this.health > 0) this.knock(V.set(0, -60, 0))
     }
@@ -459,8 +487,8 @@ export class Player {
           Math.cos(this.g.camera.yaw - this.heading)
         )
         this.heading += d * Math.min(1, dt * 16)
-      } else if (this.wantSpeed > 0.1) {
-        const want = Math.atan2(this.wantX, this.wantZ)
+      } else if (this.face !== null || this.wantSpeed > 0.1) {
+        const want = this.face ?? Math.atan2(this.wantX, this.wantZ)
         const d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
         this.heading += d * Math.min(1, dt * (this.grounded ? 11 : 3))
       }
@@ -479,7 +507,7 @@ export class Player {
         const fwd = this.vel.x * sn + this.vel.z * cs
         const left = this.vel.x * cs - this.vel.z * sn
         p.locomote(this.speed, aim && this.speed > 0.2 ? Math.atan2(left, fwd) : 0)
-        p.crouch = this.crouched && this.grounded
+        p.crouch = this.g.combat.stealth.low && this.grounded
         p.limp = THREE.MathUtils.clamp((40 - this.health) / 40, 0, 0.9)
         this.notice(dt)
         this.footsteps()
@@ -489,7 +517,6 @@ export class Player {
       this.health = Math.min(45, this.health + dt * 3)
   }
 
-  private crouched = false
   private noticeAt = 0
   private noticed: Npc | Vehicle | null = null
 
@@ -736,7 +763,7 @@ export class Player {
 
   /** from is where the harm came from, for the direction arc. */
   hurt(amount: number, from: THREE.Vector3 | null) {
-    if (this.state === 'dead' || this.g.safe) return
+    if (this.state === 'dead' || this.g.safe || this.g.cheats.invincible) return
     this.hurtAt = this.g.time
     const soak = Math.min(this.armour, amount * 0.75)
     this.armour -= soak

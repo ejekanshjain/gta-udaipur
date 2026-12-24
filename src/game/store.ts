@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react'
+import type { Attachment, Paint, WeaponId } from './weapons/data'
+import type { Order } from './weapons/shop'
 
 export type Screen =
   | 'loading'
@@ -7,12 +9,21 @@ export type Screen =
   | 'pause'
   | 'map'
   | 'phone'
+  | 'shop'
   | 'wasted'
   | 'busted'
   | 'passed'
   | 'failed'
 export type HeroId = 'veer' | 'meera'
-export type WeaponId = 'fists' | 'lathi' | 'pistol' | 'smg' | 'shotgun'
+export type { WeaponId }
+
+export interface WeaponRow {
+  id: WeaponId
+  clip: number
+  spare: number
+  fitted: Attachment[]
+  paint: Paint
+}
 
 export interface Blip {
   id: string
@@ -88,7 +99,13 @@ export interface GameState {
   /** True while police have lost sight of you and the stars are about to clear. */
   evading: boolean
   weapon: WeaponId
-  weapons: { id: WeaponId; clip: number; spare: number }[]
+  weapons: WeaponRow[]
+  /** How far shots may stray, in radians. The crosshair opens with it. */
+  spread: number
+  /** True while you look through a scope. */
+  scope: boolean
+  /** Codes you know, codes that are on, and whether the menu shows them all. */
+  cheats: { found: string[]; on: string[]; reveal: boolean; used: number }
   wheelOpen: boolean
   aiming: boolean
   /** Clock as minutes since midnight. */
@@ -184,7 +201,10 @@ const initial: GameState = {
   wanted: 0,
   evading: false,
   weapon: 'fists',
-  weapons: [{ id: 'fists', clip: 0, spare: 0 }],
+  weapons: [{ id: 'fists', clip: 0, spare: 0, fitted: [], paint: 'plain' }],
+  spread: 0,
+  scope: false,
+  cheats: { found: [], on: [], reveal: false, used: 0 },
   wheelOpen: false,
   aiming: false,
   clock: 16 * 60,
@@ -230,6 +250,11 @@ export type Command =
   | { do: 'startMission'; id: string }
   | { do: 'callTaxi'; x: number; z: number }
   | { do: 'pickWeapon'; id: WeaponId }
+  /** You paid for something at the weapon counter. */
+  | { do: 'buy'; order: Order }
+  /** You entered a cheat code or its phone number. */
+  | { do: 'cheat'; code: string }
+  | { do: 'revealCheats'; on: boolean }
   | { do: 'settings'; settings: Settings }
   | { do: 'switchHero'; id: HeroId }
   /** You rang a contact from the phone. */

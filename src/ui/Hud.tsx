@@ -1,7 +1,8 @@
 /** Everything on screen during play. Fast values are written through refs, so React stays idle while you drive. */
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { BARS } from '../game/bars'
-import { store, useGame, type WeaponId } from '../game/store'
+import { store, useGame } from '../game/store'
+import { spec } from '../game/weapons/data'
 import { fitCanvas, useFrame } from './frame'
 import { HeroSwitch } from './HeroSwitch'
 import { Icon, WeaponArt } from './icons'
@@ -143,17 +144,24 @@ function Weapon() {
   const id = useGame(s => s.weapon)
   const clip = useGame(s => s.weapons.find(w => w.id === s.weapon)?.clip ?? 0)
   const spare = useGame(s => s.weapons.find(w => w.id === s.weapon)?.spare ?? 0)
+  const row = useGame(s => s.weapons.find(w => w.id === s.weapon))
   const driving = useGame(s => !!s.vehicle)
-  if (id === 'fists' || (driving && id !== 'pistol' && id !== 'smg')) return null
+  if (id === 'fists' || (driving && !spec(id).oneHanded)) return null
   return (
     <div className="mt-[1.70rem] flex items-center gap-3">
-      {id !== 'lathi' && (
+      {spec(id).clip > 0 && (
         <div className="inked figures tight leading-none font-extrabold">
           <span className={`text-[2.20rem] ${clip === 0 ? 'text-[#ff6a55]' : ''}`}>{clip}</span>
           <span className="text-dhool ml-1.5 text-[1.40rem]">{spare}</span>
         </div>
       )}
-      <WeaponArt key={id} id={id} className="w-[7rem] animate-[slidein_.18s]" />
+      <WeaponArt
+        key={id}
+        id={id}
+        fitted={row?.fitted}
+        paint={row?.paint}
+        className="w-[7rem] animate-[slidein_.18s]"
+      />
     </div>
   )
 }
@@ -513,19 +521,68 @@ function Radio() {
   )
 }
 
-/** Aim marks for each gun. Melee weapons need none. */
-const MARKS: Partial<Record<WeaponId, ReactNode>> = {
-  pistol: <path d="M0-19v9M0 19v-9M-19 0h9M19 0h-9" />,
-  smg: <path d="M-24-12v24M24-12v24M-24-12h6M-24 12h6M24-12h-6M24 12h-6" />,
-  shotgun: <circle r="27" strokeDasharray="26 16.4" strokeDashoffset="13" />
-}
-
+/** Aim marks that open as shots stray: four ticks for most guns and a ring for shotguns. */
 function Crosshair() {
   const id = useGame(s => s.weapon)
   const aiming = useGame(s => s.aiming)
   const hit = useGame(s => s.hit)
-  const marks = MARKS[id]
-  if (!marks) return null
+  const scope = useGame(s => s.scope)
+  const marks = useRef<SVGGElement>(null)
+  const gap = useRef(12)
+  const { class: kind } = spec(id)
+  useFrame(() => {
+    if (!marks.current) return
+    // One unit is about 1.6 pixels at 900 lines, and a radian covers more of the screen when zoomed in.
+    const want = Math.min(34, 6 + store.state.spread * 620)
+    gap.current += (want - gap.current) * 0.35
+    marks.current.style.setProperty('--gap', `${gap.current.toFixed(1)}px`)
+  })
+  if (kind === 'melee' || scope) return hit && kind === 'melee' ? <HitMark hit={hit} /> : null
+  const ring = kind === 'shotgun'
+  const tick = (turn: number) => (
+    <path
+      key={turn}
+      d="M0 0v-8"
+      style={{ transform: `rotate(${turn}deg) translateY(calc(var(--gap) * -1))` }}
+    />
+  )
+  const shape = ring ? (
+    <circle style={{ r: 'var(--gap)' } as React.CSSProperties} strokeDasharray="26 16.4" />
+  ) : (
+    [0, 90, 180, 270].map(tick)
+  )
+  return (
+    <>
+      <svg
+        viewBox="-40 -40 80 80"
+        className="absolute top-1/2 left-1/2 size-[5rem] -translate-1/2 overflow-visible"
+        fill="none"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <g ref={marks} opacity={aiming ? 1 : 0}>
+          <g stroke="#0b1034" strokeWidth="6" opacity=".75">
+            {shape}
+          </g>
+          <g stroke="#fff3dc" strokeWidth="2.600">
+            {shape}
+          </g>
+        </g>
+        <circle
+          r="2.600"
+          fill="#fff3dc"
+          stroke="#0b1034"
+          strokeWidth="2"
+          opacity={aiming ? 1 : 0.7}
+        />
+      </svg>
+      {hit && <HitMark hit={hit} />}
+    </>
+  )
+}
+
+/** A small cross that flashes when you hit someone, red when they go down. */
+function HitMark({ hit }: { hit: { id: number; kill: boolean } }) {
   return (
     <svg
       viewBox="-40 -40 80 80"
@@ -534,34 +591,39 @@ function Crosshair() {
       strokeLinecap="round"
       aria-hidden="true"
     >
-      {aiming && (
-        <g className="animate-[stamp_.12s]">
-          <g stroke="#0b1034" strokeWidth="6" opacity=".75">
-            {marks}
-          </g>
-          <g stroke="#fff3dc" strokeWidth="2.600">
-            {marks}
-          </g>
-        </g>
-      )}
-      <circle
-        r="2.600"
-        fill="#fff3dc"
-        stroke="#0b1034"
-        strokeWidth="2"
-        opacity={aiming ? 1 : 0.7}
+      <path
+        key={hit.id}
+        d="M-17-17l7 7M17-17l-7 7M-17 17l7-7M17 17l-7-7"
+        stroke={hit.kill ? '#ff4a30' : '#fff'}
+        strokeWidth={hit.kill ? 5 : 3.4}
+        className="timed animate-[burst_.28s_both]"
+        style={{ '--stay': '.28s' } as React.CSSProperties}
       />
-      {hit && (
-        <path
-          key={hit.id}
-          d="M-17-17l7 7M17-17l-7 7M-17 17l7-7M17 17l-7-7"
-          stroke={hit.kill ? '#ff4a30' : '#fff'}
-          strokeWidth={hit.kill ? 5 : 3.4}
-          className="timed animate-[burst_.28s_both]"
-          style={{ '--stay': '.28s' } as React.CSSProperties}
-        />
-      )}
     </svg>
+  )
+}
+
+/** The view through a hunting scope: a dark tube, fine cross hairs, and marks for drop. */
+function Scope() {
+  const on = useGame(s => s.scope)
+  if (!on) return null
+  return (
+    <div
+      className="absolute inset-0"
+      style={{
+        background:
+          'radial-gradient(circle at center, transparent 0 40vh, rgb(2 3 8 / .55) 41.500vh, #020308 44vh)'
+      }}
+    >
+      <svg viewBox="-50 -50 100 100" className="absolute inset-0 size-full" aria-hidden="true">
+        <g stroke="#0a0a0c" fill="none">
+          <path d="M-41 0H-12M12 0H41M0 41V12M0-41V-12" strokeWidth=".9" />
+          <path d="M-12 0H12M0-12V12" strokeWidth=".16" />
+          <path d="M-2 4H2M-1.500 7H1.500M-1 10H1" strokeWidth=".18" />
+        </g>
+        <circle r=".28" fill="#e02020" />
+      </svg>
+    </div>
   )
 }
 
@@ -769,6 +831,7 @@ export function Hud() {
     <div className="pointer-events-none absolute inset-0">
       <Hurt />
       <FoeBars />
+      <Scope />
       <Crosshair />
       <TopLeft />
       <Radio />

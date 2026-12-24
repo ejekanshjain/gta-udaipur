@@ -10,6 +10,7 @@ export type Button =
   | 'reload'
   | 'wheel'
   | 'crouch'
+  | 'cover'
   | 'handbrake'
   | 'horn'
   | 'radio'
@@ -31,7 +32,7 @@ const KEYS: Record<string, Button[]> = {
   ControlLeft: ['crouch', 'down'],
   KeyF: ['enter'],
   KeyE: ['use', 'yawRight'],
-  KeyQ: ['radio', 'yawLeft'],
+  KeyQ: ['radio', 'yawLeft', 'cover'],
   KeyR: ['reload'],
   KeyH: ['horn'],
   KeyV: ['camera'],
@@ -51,13 +52,13 @@ const PAD: Button[][] = [
   ['jump'],
   ['enter'],
   ['wheel', 'yawLeft'],
-  ['handbrake', 'yawRight'],
+  ['handbrake', 'yawRight', 'cover'],
   ['aim', 'down'],
   ['fire', 'up'],
   ['map'],
   ['pause'],
   ['horn'],
-  ['camera'],
+  ['camera', 'crouch'],
   ['phone'],
   ['hero'],
   ['radio'],
@@ -86,6 +87,8 @@ export class Input {
   active = false
   /** Called when the browser takes the mouse away or hides the tab during play. */
   onAway: () => void = () => {}
+  /** Sees every typed letter first. Return true to keep it from the controls, as cheat codes do. */
+  onLetter: ((letter: string) => boolean) | null = null
   private readonly off = new AbortController()
 
   constructor(private readonly canvas: HTMLElement) {
@@ -157,6 +160,8 @@ export class Input {
   private key(e: KeyboardEvent, on: boolean) {
     if (e.target instanceof HTMLInputElement) return
     if (on && !this.active) return
+    if (on && !e.repeat && !e.ctrlKey && !e.altKey && e.code.startsWith('Key'))
+      if (this.onLetter?.(e.code.slice(3))) return
     if (e.code === 'Tab' || e.code === 'Space') e.preventDefault()
     if (on) this.keys.add(e.code)
     else this.keys.delete(e.code)

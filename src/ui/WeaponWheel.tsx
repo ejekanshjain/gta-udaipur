@@ -1,17 +1,29 @@
-/** The weapon wheel, drawn as an open lotus with one petal per weapon. */
+/** The weapon wheel, drawn as an open lotus with one petal per class. */
 
 import { useEffect, useRef, useState } from 'react'
 import { gamepad } from '../game/gamepad'
 import { store, useGame, type WeaponId } from '../game/store'
+import { CLASSES, inClass, isMelee, spec, type WeaponClass } from '../game/weapons/data'
 import { useFrame } from './frame'
 import { WeaponArt } from './icons'
 import { sound } from './nav'
-import { WEAPON_NAMES } from './text'
 
-const ORDER: WeaponId[] = ['fists', 'lathi', 'pistol', 'shotgun', 'smg']
 const PETAL =
-  'M0 -88C-30 -104 -84 -146 -82 -190C-80 -222 -34 -236 0 -272C34 -236 80 -222 82 -190C84 -146 30 -104 0 -88Z'
-const STEP = 360 / ORDER.length
+  'M0 -92C-26 -108 -68 -140 -68 -186C-66 -222 -28 -238 0 -272C28 -238 66 -222 68 -186C68 -140 26 -108 0 -92Z'
+const STEP = 360 / CLASSES.length
+const CLASS_NAMES: Record<WeaponClass, string> = {
+  melee: 'Melee',
+  handgun: 'Handguns',
+  smg: 'Submachine Guns',
+  shotgun: 'Shotguns',
+  rifle: 'Rifles',
+  sniper: 'Scoped Rifles',
+  thrown: 'Thrown',
+  heavy: 'Heavy'
+}
+
+/** The last weapon you chose in each class, kept while the wheel is closed. */
+const recent = new Map<WeaponClass, WeaponId>()
 
 /** Tracks a direction from mouse movement, the mouse position, or the right stick. */
 export function useAim(onAim: (x: number, y: number) => void) {
@@ -49,35 +61,74 @@ function Wheel() {
   const current = useGame(s => s.weapon)
   const [pick, setPick] = useState<WeaponId>(current)
   const chosen = useRef(pick)
-  chosen.current = pick
   const owned = (id: WeaponId) => weapons.find(w => w.id === id)
+  const mine = (c: WeaponClass) => inClass(c).filter(owned)
+  /** The weapon a petal shows: the last one you used there, or the first you own. */
+  const face = (c: WeaponClass) => {
+    if (spec(pick).class === c) return pick
+    const list = mine(c)
+    const last = recent.get(c)
+    return last && list.includes(last) ? last : list[0]
+  }
+
+  const choose = (id: WeaponId | undefined) => {
+    if (!id || id === chosen.current) return
+    chosen.current = id
+    recent.set(spec(id).class, id)
+    setPick(id)
+    sound('move')
+  }
+  const step = (d: number) => {
+    const list = mine(spec(chosen.current).class)
+    choose(list[(list.indexOf(chosen.current) + d + list.length) % list.length])
+  }
+  const turn = useRef(step)
+  turn.current = step
 
   useAim((x, y) => {
     const a = (Math.atan2(x, -y) * 180) / Math.PI
-    const id = ORDER[Math.round(((a + 360) % 360) / STEP) % ORDER.length]
-    if (id === chosen.current || !owned(id)) return
-    setPick(id)
-    sound('move')
+    const c = CLASSES[Math.round(((a + 360) % 360) / STEP) % CLASSES.length]
+    if (c !== spec(chosen.current).class) choose(face(c))
   })
-  // Letting go of the key closes the wheel and equips the petal you point at.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    recent.set(spec(chosen.current).class, chosen.current)
+    const roll = (e: WheelEvent) => turn.current(Math.sign(e.deltaY))
+    const key = (e: KeyboardEvent) => {
+      if (e.code === 'KeyQ' || e.code === 'ArrowLeft') turn.current(-1)
+      if (e.code === 'KeyE' || e.code === 'ArrowRight') turn.current(1)
+    }
+    window.addEventListener('wheel', roll, { passive: true })
+    window.addEventListener('keydown', key)
+    // Letting go of the key closes the wheel and equips the petal you point at.
+    return () => {
+      window.removeEventListener('wheel', roll)
+      window.removeEventListener('keydown', key)
       if (chosen.current !== store.state.weapon)
         store.send({ do: 'pickWeapon', id: chosen.current })
-    },
-    []
-  )
+    }
+  }, [])
+  // The triggers step through a class, as nothing fires while the wheel is open.
+  const pulled = useRef(true)
+  useFrame(() => {
+    const p = gamepad()
+    if (!p) return
+    const d = (p.buttons[7]?.value > 0.5 ? 1 : 0) - (p.buttons[6]?.value > 0.5 ? 1 : 0)
+    if (d && !pulled.current) turn.current(d)
+    pulled.current = d !== 0
+  })
 
   const w = owned(pick)
+  const s = spec(pick)
+  const list = mine(s.class)
   return (
     <div className="bg-raat/55 absolute inset-0 grid animate-[appear_.12s] place-items-center">
-      <div className="relative size-[39rem] max-h-[94vh] max-w-[94vh]">
+      <div className="relative size-[44rem] max-h-[96vh] max-w-[96vh]">
         <svg viewBox="-280 -280 560 560" className="size-full" aria-hidden="true">
-          {ORDER.map((id, i) => {
-            const on = id === pick
-            const have = owned(id)
+          {CLASSES.map((c, i) => {
+            const on = c === s.class
+            const have = mine(c).length > 0
             return (
-              <g key={id} transform={`rotate(${i * STEP}) ${on ? 'translate(0 -8)' : ''}`}>
+              <g key={c} transform={`rotate(${i * STEP}) ${on ? 'translate(0 -8)' : ''}`}>
                 <path
                   d={PETAL}
                   fill={on ? '#ff2f7d' : have ? '#26388c' : '#15205c'}
@@ -96,32 +147,58 @@ function Wheel() {
               </g>
             )
           })}
-          <circle r="94" fill="#0b1034" />
-          <circle r="86" fill="none" stroke="#ffb91f" strokeWidth="2.500" />
+          <circle r="104" fill="#0b1034" />
+          <circle r="96" fill="none" stroke="#ffb91f" strokeWidth="2.500" />
         </svg>
-        {ORDER.map((id, i) => {
+        {CLASSES.map((c, i) => {
           const a = (i * STEP * Math.PI) / 180
+          const id = face(c)
+          const have = id && owned(id)
+          const count = mine(c).length
           return (
             <div
-              key={id}
-              className="absolute w-[8.20rem] -translate-1/2"
-              style={{ left: `${50 + Math.sin(a) * 31.5}%`, top: `${50 - Math.cos(a) * 31.5}%` }}
+              key={c}
+              className="absolute grid w-[7.4rem] -translate-1/2 justify-items-center"
+              style={{ left: `${50 + Math.sin(a) * 33.5}%`, top: `${50 - Math.cos(a) * 33.5}%` }}
             >
               <WeaponArt
-                id={id}
-                className={owned(id) ? 'text-chuna w-full' : 'text-dhool w-full opacity-35'}
+                id={id ?? inClass(c)[0]}
+                fitted={have ? have.fitted : undefined}
+                paint={have ? have.paint : undefined}
+                className={have ? 'text-chuna w-full' : 'text-dhool w-full opacity-25'}
               />
+              {have && !isMelee(id) && (
+                <span className="inked figures tight text-[1.15rem] leading-none font-extrabold">
+                  {have.clip + have.spare}
+                </span>
+              )}
+              {count > 1 && (
+                <span className="mt-1 flex gap-1" aria-hidden="true">
+                  {mine(c).map(m => (
+                    <i
+                      key={m}
+                      className={`size-[0.42rem] rotate-45 ${m === id ? 'bg-haldi' : 'bg-chuna/45'}`}
+                    />
+                  ))}
+                </span>
+              )}
             </div>
           )
         })}
-        <div className="absolute inset-0 grid place-content-center text-center">
-          <div className="font-sign text-[1.90rem] leading-none">{WEAPON_NAMES[pick].name}</div>
-          <div className="text-haldi mt-1 text-[1.30rem] leading-tight">
-            {WEAPON_NAMES[pick].hindi}
+        <div className="absolute inset-0 grid place-content-center justify-items-center text-center">
+          <div className="text-dhool text-[1rem] leading-none font-semibold">
+            {CLASS_NAMES[s.class]}
           </div>
-          {w && (w.clip > 0 || w.spare > 0) && (
-            <div className="figures tight mt-1 text-[1.50rem] leading-none font-extrabold">
-              {w.clip} / {w.spare}
+          <div className="font-sign mt-1 max-w-[11rem] text-[1.6rem] leading-[1.05]">{s.name}</div>
+          <div className="text-haldi mt-1 text-[1.2rem] leading-tight">{s.hindi}</div>
+          {w && s.clip > 0 && (
+            <div className="figures tight mt-1 text-[1.4rem] leading-none font-extrabold">
+              {s.class === 'thrown' ? w.clip + w.spare : `${w.clip} / ${w.spare}`}
+            </div>
+          )}
+          {list.length > 1 && (
+            <div className="text-dhool mt-1.5 text-[0.95rem] leading-none font-medium">
+              Scroll for {list.length - 1} more
             </div>
           )}
         </div>

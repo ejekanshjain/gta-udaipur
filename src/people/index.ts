@@ -40,6 +40,7 @@ export class People {
     this.host = {
       clips,
       ragdolls: [] as Ragdoll[],
+      headSize: 1,
       get ground() {
         return people.ground
       },
@@ -61,6 +62,10 @@ export class People {
         if (i >= 0) this.people.splice(i, 1)
       }
     }
+  }
+
+  set headSize(k: number) {
+    this.host.headSize = k
   }
 
   /** Loads the clips and the two heroes. Other looks load when they are first created or preloaded. */

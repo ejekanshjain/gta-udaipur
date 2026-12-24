@@ -664,6 +664,52 @@ export class Vehicle {
   }
   onDent: ((n: number, at: THREE.Vector3, depth: number) => void) | null = null
 
+  /** Smashed windows as bits: 1 front, 2 rear, 4 and 8 front left and right, 16 and 32 rear left and right. */
+  panes = 0
+
+  /** Mends everything a shot or a crash can break. */
+  repair() {
+    if (this.wrecked) return
+    this.health = 1
+    this.burning = false
+    this.panes = 0
+    this.dents = 0
+    this.broken.fill(0)
+    if ('wheels' in this.sim)
+      for (const w of this.sim.wheels)
+        if (w.flat) {
+          w.flat = false
+          w.r /= 0.86
+        }
+  }
+
+  /** Which window a point in body space is on, as a bit. 0 is none. */
+  paneAt(at: THREE.Vector3) {
+    const { size, class: c } = this.spec
+    if ((c !== 'car' && c !== 'heavy') || at.y < size.y * 0.52 || at.y > size.y * 0.93) return 0
+    if (Math.abs(at.x) > size.x * 0.33) return (at.x > 0 ? 4 : 8) * (at.z > this.paneSplit ? 1 : 4)
+    return at.z > this.paneSplit ? 1 : 2
+  }
+
+  /** Where the front side windows end, along the body. */
+  get paneSplit() {
+    return this.spec.class === 'heavy' ? this.spec.size.z * 0.3 : -this.spec.size.z * 0.02
+  }
+
+  /** Lets the air out of the tyre nearest a world point. Returns false when the shot was not at a wheel. */
+  puncture(at: THREE.Vector3) {
+    if (!('wheels' in this.sim)) return false
+    W.copy(at).sub(this.position).applyQuaternion(Q.copy(this.quaternion).invert())
+    for (const w of this.sim.wheels) {
+      if (w.flat || Math.hypot(W.z - w.z, W.y - w.r) > w.r * 1.15 || Math.abs(W.x - w.x) > 0.4)
+        continue
+      w.flat = true
+      w.r *= 0.86
+      return true
+    }
+    return false
+  }
+
   /** Hurts the vehicle. amount is a share of full health. at is where, in the world. */
   damage(amount: number, at?: THREE.Vector3) {
     if (at) {

@@ -34,7 +34,15 @@ export class GameCamera {
   pitch = -0.12
   /** 0 to 1 blend into the aiming position. */
   aim = 0
+  /** The view while aiming: field of view, metres behind the hero, and metres to the right. */
+  readonly sights = { fov: 44, back: 1.75, side: 0.62 }
+  private readonly now = { fov: 44, back: 1.75, side: 0.62 }
+  /** Recoil still to settle, and when the last shot was. */
+  private recoil = 0
+  private kickedFor = 9
   private zoom = 1
+  /** Tilts the horizon, in radians. */
+  roll = 0
   /** Looks through the hero's eyes. */
   first = false
   /** Speed that trails the real one, so the view hangs back when you pull away and closes in when you brake. */
@@ -75,6 +83,14 @@ export class GameCamera {
       c.fov = s.fov
       c.updateProjectionMatrix()
     }
+  }
+
+  /** Throws the view up and to one side. Most of the climb settles once you stop firing. */
+  kick(up: number, side: number) {
+    this.pitch += up
+    this.yaw += side
+    this.recoil += up * 0.8
+    this.kickedFor = 0
   }
 
   /** Adds a jolt from crashes, blasts, and gunfire. */
@@ -121,7 +137,7 @@ export class GameCamera {
       return
     }
     this.filming = null
-    const k = (0.35 + s.sensitivity * 1.3) * (aiming ? 0.62 : 1)
+    const k = (0.35 + s.sensitivity * 1.3) * (aiming ? (0.62 * this.now.fov) / 44 : 1)
     const dx = input.lookX * k
     const dy = input.lookY * k * (s.invertY ? -1 : 1)
     this.yaw -= dx
@@ -130,6 +146,17 @@ export class GameCamera {
       this.zoom = THREE.MathUtils.clamp(this.zoom + input.wheel * 0.12, 0.6, 2.2)
       this.first = false
     }
+    // Pulling the view down yourself uses up the recoil first.
+    this.recoil = Math.max(0, this.recoil - Math.max(0, dy))
+    this.kickedFor += dt
+    if (this.recoil > 0 && this.kickedFor > 0.09) {
+      const back = this.recoil * (1 - Math.exp(-dt * 7))
+      this.recoil -= back
+      this.pitch -= back
+    }
+    const ease = 1 - Math.exp(-dt * 13)
+    for (const k of ['fov', 'back', 'side'] as const)
+      this.now[k] += (this.sights[k] - this.now[k]) * (this.aim < 0.1 ? 1 : ease)
     this.idle = Math.abs(dx) + Math.abs(dy) > 0.0004 ? 0 : this.idle + dt
     this.aim += ((aiming ? 1 : 0) - this.aim) * Math.min(1, dt * 11)
     // Behind a moving vehicle, swing back in line once you stop steering the view.
@@ -160,10 +187,10 @@ export class GameCamera {
     RIGHT.set(-Math.cos(yaw), 0, Math.sin(yaw))
     const far =
       t.distance * this.zoom * (1 - this.aim) +
-      1.75 * this.aim +
+      this.now.back * this.aim +
       Math.min(1.6, Math.abs(t.speed) * 0.035) +
       THREE.MathUtils.clamp(Math.sign(t.speed) * (t.speed - this.trail) * 0.16, -0.7, 1.1)
-    const side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + 0.62 * this.aim
+    const side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + this.now.side * this.aim
     const up = t.height + 0.12 * this.aim
     const ox = this.at.x + RIGHT.x * side
     const oy = this.at.y + up
@@ -210,13 +237,14 @@ export class GameCamera {
     }
     c.position.copy(EYE)
     c.lookAt(EYE.x + fx * 10, EYE.y + fy * 10, EYE.z + fz * 10)
-    this.widen(dt, 62 - this.aim * 18 + Math.min(20, Math.abs(t.speed) * 0.42))
+    if (this.roll) c.rotateZ(this.roll)
+    this.widen(dt, 62 - this.aim * (62 - this.now.fov) + Math.min(20, Math.abs(t.speed) * 0.42))
   }
 
   private widen(dt: number, fov: number) {
     const c = this.camera
     if (Math.abs(fov - c.fov) < 0.05) return
-    c.fov += (fov - c.fov) * Math.min(1, dt * 6)
+    c.fov += (fov - c.fov) * Math.min(1, dt * (this.aim > 0.5 ? 13 : 6))
     c.updateProjectionMatrix()
   }
 
@@ -238,6 +266,10 @@ export class GameCamera {
     if (t.up) c.up.copy(t.up)
     c.lookAt(EYE.copy(c.position).add(V))
     c.up.set(0, 1, 0)
-    this.widen(dt, 74 - this.aim * 22 + Math.min(10, Math.abs(t.speed) * 0.2))
+    if (this.roll) c.rotateZ(this.roll)
+    this.widen(
+      dt,
+      74 - this.aim * (74 - this.now.fov * 1.18) + Math.min(10, Math.abs(t.speed) * 0.2)
+    )
   }
 }

@@ -556,7 +556,10 @@ export class Traffic {
     c.s += THREE.MathUtils.clamp(gone, 0, c.speed * h * 1.6 + 0.02)
     const ground = this.g.ground.at(c.x, c.z) + 0.012
     const y = Math.abs(P.y - ground) > 0.5 ? P.y : ground
-    c.y += (y - c.y) * Math.min(1, h * 14)
+    // The flying traffic cheat lifts every lane to its own height.
+    const up = this.g.cheats.lift * (5 + ((c.x * 0.013 + c.z * 0.017) % 1) * 2 + (c.v.seed % 7))
+    const rise = up ? h * 0.8 : c.y - y > 1 ? h * 2 : h * 14
+    c.y += (y + up - c.y) * Math.min(1, rise)
     c.v.moveTo(c.x, c.y, c.z, c.heading, c.speed)
   }
 
@@ -1062,6 +1065,25 @@ export class Traffic {
   panic(at: THREE.Vector3, radius: number) {
     for (const c of this.cars)
       if (c.v.position.distanceTo(at) < radius) c.scared = this.g.time + 10 + Math.random() * 6
+  }
+
+  /** A bullet comes through the window. The driver bails out or slumps, and the vehicle is left where it stops. */
+  wound(v: Vehicle, power: number) {
+    const i = this.cars.findIndex(c => c.v === v)
+    const c = this.cars[i]
+    if (!c?.riders.length) return false
+    c.scared = this.g.time + 12
+    if (Math.random() > power / 45) return true
+    const before = this.g.crowd.all.length
+    this.abandon(c, true)
+    const [driver] = this.g.crowd.all.slice(before)
+    driver?.hurt(power * 1.6, 'player', S.set(0, 20, 0))
+    this.cars.splice(i, 1)
+    v.mode = 'rest'
+    v.input.throttle = 0
+    v.input.handbrake = true
+    this.loose.add(v)
+    return true
   }
 
   /** Turns a vehicle's occupants into people on the street. */

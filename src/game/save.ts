@@ -1,6 +1,7 @@
 import type { VehicleKind } from '../vehicles'
 import { SPECS } from '../vehicles/specs'
-import { defaults, type HeroId, type Settings, type WeaponId } from './store'
+import { defaults, type HeroId, type Settings } from './store'
+import { readWeapons, type SavedWeapon } from './weapons/data'
 
 const KEY = 'gta-udaipur-save'
 const PREFS = 'gta-udaipur-settings'
@@ -23,7 +24,7 @@ export interface Save {
   money: number
   done: string[]
   photos: string[]
-  weapons: [WeaponId, number][]
+  weapons: SavedWeapon[]
   stats: Record<string, number>
   /** What each registered system stored, by its key. See Saves. */
   systems: Record<string, unknown>
@@ -135,11 +136,7 @@ export function repair(raw: unknown): Save | null {
     money: Math.round(within(s.money, 0, 0, 1e12)),
     done: texts(s.done),
     photos: texts(s.photos),
-    weapons: Array.isArray(s.weapons)
-      ? s.weapons
-          .filter(w => Array.isArray(w) && typeof w[0] === 'string')
-          .map(w => [w[0], Math.round(within(w[1], 0, 0, 9999))])
-      : [],
+    weapons: readWeapons(s.weapons),
     stats,
     systems: fields(s.systems)
   }

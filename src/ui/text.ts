@@ -1,5 +1,5 @@
 /** Copy and lookup tables for the interface. */
-import type { HeroId, WeaponId } from '../game/store'
+import type { HeroId } from '../game/store'
 
 export const HEROES: Record<
   HeroId,
@@ -19,14 +19,6 @@ export const HEROES: Record<
     quote: 'The lake keeps secrets. I charge extra.',
     color: '#ff2f7d'
   }
-}
-
-export const WEAPON_NAMES: Record<WeaponId, { name: string; hindi: string }> = {
-  fists: { name: 'Fists', hindi: 'मुक्के' },
-  lathi: { name: 'Lathi', hindi: 'लाठी' },
-  pistol: { name: 'Pistol', hindi: 'तमंचा' },
-  smg: { name: 'SMG', hindi: 'दनादन' },
-  shotgun: { name: 'Shotgun', hindi: 'दुनाली' }
 }
 
 /** Hindi names for areas and streets. Keys are lower case. Names without an entry show in English only. */

@@ -104,7 +104,35 @@ const LOOKS = {
     drag: 1,
     rise: 1.4,
     life: 1.5
-  }
+  },
+  pink: {
+    color: [0.9, 0.16, 0.42],
+    glow: 0,
+    alpha: 0.5,
+    grow: 1.1,
+    drag: 0.9,
+    rise: 0.35,
+    life: 3.6
+  },
+  saffron: {
+    color: [0.95, 0.45, 0.08],
+    glow: 0,
+    alpha: 0.5,
+    grow: 1.1,
+    drag: 0.9,
+    rise: 0.35,
+    life: 3.6
+  },
+  green: {
+    color: [0.12, 0.6, 0.32],
+    glow: 0,
+    alpha: 0.5,
+    grow: 1.1,
+    drag: 0.9,
+    rise: 0.35,
+    life: 3.6
+  },
+  star: { color: [1, 1, 1], glow: 2, alpha: 1, grow: 0, drag: 1.6, rise: -2.4, life: 1.3 }
 } satisfies Record<string, Look>
 export type Puff = keyof typeof LOOKS
 
@@ -240,13 +268,15 @@ export class Effects {
     vx = 0,
     vy = 0,
     vz = 0,
-    spread = 0.3
+    spread = 0.3,
+    /** Replaces the kind's own colour, as in fireworks. */
+    color?: [number, number, number]
   ) {
     const i = this.next
     this.next = (this.next + 1) % COUNT
     this.alive = Math.min(COUNT, Math.max(this.alive, i + 1))
     const r = () => (this.random() - 0.5) * 2 * spread
-    const l = LOOKS[kind]
+    const l: Look = color ? { ...LOOKS[kind], color } : LOOKS[kind]
     this.look[i] = l
     this.age[i] = 0
     this.big[i] = size * (0.75 + this.random() * 0.5)

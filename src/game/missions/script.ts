@@ -6,6 +6,7 @@ import { Driver, roomy } from '../driver'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
 import { type Blip, type HeroId, store, type WeaponId } from '../store'
+import { isGun } from '../weapons/data'
 
 /** Thrown to unwind a mission. text is shown on the failed card, and is empty when the player quits. */
 export class MissionEnd extends Error {
@@ -509,7 +510,7 @@ export class Script {
     const n = this.actor(look, x, z, heading, from)
     n.team = 'gang'
     n.health = health
-    n.armed = weapon !== 'fists' && weapon !== 'lathi'
+    n.armed = isGun(weapon)
     this.g.combat.arm(n.person, `gang${n.person.seed}`, weapon)
     this.g.gang.add(n, weapon)
     return n

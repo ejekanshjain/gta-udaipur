@@ -5,7 +5,7 @@ import { Driver, roomy } from './driver'
 import type { Game } from './game'
 import { Officer, type Orders } from './officer'
 import { other } from './roads'
-import { store } from './store'
+import { store, type WeaponId } from './store'
 
 export type Crime =
   | 'theft'
@@ -17,6 +17,13 @@ export type Crime =
   | 'murder'
   | 'hitCop'
   | 'scripted'
+
+/** What an officer carries. Constables bring revolvers and old bolt rifles, and the special force brings automatics. */
+const sidearm = (stars: number, seed: number): WeaponId => {
+  const r = (seed * 7.3) % 1
+  if (stars >= 4) return r < 0.55 ? 'rifle' : 'smg'
+  return r < 0.35 ? 'threenot' : r < 0.75 ? 'revolver' : 'pistol'
+}
 
 /** How much each crime adds. A star is lit for each threshold passed. */
 const HEAT: Record<Crime, number> = {
@@ -160,7 +167,9 @@ export class Police {
         this.g.clearView(u.driver.v.position, p)
       )
         return true
-    for (const o of this.feet()) if (o.up && o.far < 45 && this.g.clearView(o.n.pos, p)) return true
+    for (const o of this.feet())
+      if (o.up && o.far < 45 * this.g.combat.stealth.shown && this.g.clearView(o.n.pos, p))
+        return true
     if (this.heli) {
       const h = this.heli.v.position
       if (Math.hypot(h.x - p.x, h.z - p.z) < 75 && this.g.clearView(P.copy(h).setY(h.y - 2), p))
@@ -331,7 +340,7 @@ export class Police {
     this.g.combat.arm(
       n.person,
       `cop${n.person.seed}`,
-      n.armed ? (heavy ? 'smg' : 'pistol') : 'lathi'
+      n.armed ? sidearm(this.stars, n.person.seed) : 'lathi'
     )
     return new Officer(this.g, n)
   }
@@ -359,9 +368,7 @@ export class Police {
       return
     }
     this.muster()
-    const lethal =
-      this.stars >= 3 ||
-      (this.stars >= 2 && combat.current !== 'fists' && combat.current !== 'lathi')
+    const lethal = this.stars >= 3 || (this.stars >= 2 && combat.dangerous)
     const orders: Orders = {
       stars: this.stars,
       seen: !evading,
@@ -530,8 +537,7 @@ export class Police {
     if (held && !still) this.patience -= dt * 2
     else if (held) this.patience -= dt * 0.25
     const down = player.state === 'down'
-    if (held && (still || down) && !(lethal && combat.current !== 'fists' && !down))
-      this.cuffs += dt
+    if (held && (still || down) && !(lethal && combat.dangerous && !down)) this.cuffs += dt
     else this.cuffs = Math.max(0, this.cuffs - dt * 2)
     if (!v && !down) {
       const up = player.person.playing('handsUp')

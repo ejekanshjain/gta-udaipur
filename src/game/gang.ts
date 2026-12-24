@@ -66,6 +66,15 @@ export class Gang {
     n.mood = 'hunt'
   }
 
+  /** They lost their weapon and fight on with their fists. */
+  disarmed(n: Npc) {
+    const f = this.all.get(n)
+    if (f) {
+      f.weapon = 'fists'
+      f.cover = null
+    }
+  }
+
   isAwake(n: Npc) {
     return !!this.all.get(n)?.awake
   }

@@ -135,7 +135,7 @@ export class Missions {
       return 'Press {E} to repair your vehicle for ₹120'
     if (s && !p.inVehicle)
       return s.id === 'arms'
-        ? this.offer()
+        ? 'Press {E} to see what Bheru has behind the counter'
         : s.id === 'clinic' && p.health < 99
           ? 'Press {E} to get treated for ₹100'
           : ''
@@ -147,33 +147,6 @@ export class Missions {
     )
       return 'Press {E} to look for passengers'
     return ''
-  }
-
-  /** The next thing the hardware shop will sell you. */
-  private stock() {
-    const a = this.g.combat.ammo
-    if (!a.lathi.owned) return { id: 'lathi' as const, price: 150, rounds: 0, label: 'a lathi' }
-    if (!a.pistol.owned)
-      return { id: 'pistol' as const, price: 1200, rounds: 48, label: 'a country pistol' }
-    if (this.done.size >= 4 && !a.shotgun.owned)
-      return { id: 'shotgun' as const, price: 2800, rounds: 24, label: 'a double shotgun' }
-    if (this.done.size >= 6 && !a.smg.owned)
-      return { id: 'smg' as const, price: 4200, rounds: 120, label: 'a carbine' }
-    const gun =
-      this.g.combat.current === 'fists' || this.g.combat.current === 'lathi'
-        ? 'pistol'
-        : this.g.combat.current
-    return {
-      id: gun,
-      price: 200,
-      rounds: gun === 'smg' ? 90 : gun === 'shotgun' ? 18 : 36,
-      label: 'ammunition'
-    }
-  }
-
-  private offer() {
-    const s = this.stock()
-    return `Press {E} to buy ${s.label} for ₹${s.price}`
   }
 
   private buy() {
@@ -191,17 +164,12 @@ export class Missions {
       return true
     }
     if (s.id === 'garage' && p.vehicle && charge(120)) {
-      p.vehicle.health = 1
+      g.repair(p.vehicle)
       g.notify('Good as New', 'Pappu beat out every dent.', 'good')
       return true
     }
     if (s.id === 'arms' && !p.inVehicle) {
-      const k = this.stock()
-      if (charge(k.price)) {
-        g.combat.give(k.id, k.rounds)
-        g.combat.select(k.id)
-        g.sound.play('pickup')
-      }
+      g.openShop()
       return true
     }
     if (s.id === 'clinic' && !p.inVehicle && p.health < 99 && charge(100)) {

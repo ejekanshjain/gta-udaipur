@@ -1,6 +1,7 @@
 /** The pause menu: one painted sheet with a tab for each page. */
 import { useState } from 'react'
 import { type MissionInfo, store, useGame } from '../game/store'
+import { Cheats } from './Cheats'
 import { Icon } from './icons'
 import { Cap, PadCap } from './Keys'
 import { MapHints, MapView, setWaypoint } from './MapView'
@@ -10,7 +11,16 @@ import { Settings } from './Settings'
 import { Frieze } from './Skyline'
 import { CONTROLS, clockText, HEROES, hindi, money } from './text'
 
-const TABS = ['Map', 'Missions', 'Contacts', 'Stats', 'Settings', 'Controls', 'Quit'] as const
+const TABS = [
+  'Map',
+  'Missions',
+  'Contacts',
+  'Stats',
+  'Cheats',
+  'Settings',
+  'Controls',
+  'Quit'
+] as const
 type Tab = (typeof TABS)[number]
 
 const STATUS: Record<MissionInfo['status'], string> = {
@@ -354,6 +364,7 @@ export function Pause() {
         {tab === 'Missions' && <Missions />}
         {tab === 'Contacts' && <Contacts />}
         {tab === 'Stats' && <Stats />}
+        {tab === 'Cheats' && <Cheats />}
         {tab === 'Settings' && <Settings />}
         {tab === 'Controls' && <Controls />}
         {tab === 'Quit' && <Quit stay={resume} />}

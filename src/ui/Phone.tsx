@@ -1,13 +1,14 @@
 /** The in-game phone. Its case is painted like the back of a truck. */
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Message, store, taxiFare, useGame } from '../game/store'
+import { Dialler } from './Cheats'
 import { Icon, type IconName } from './icons'
 import { MapView } from './MapView'
 import { sound, useMenu } from './nav'
 import { CAST, faceOf, Portrait } from './Portrait'
 import { clockText, money, POSTS, STOPS } from './text'
 
-type App = 'contacts' | 'messages' | 'camera' | 'maps' | 'taxi' | 'social'
+type App = 'contacts' | 'cheats' | 'messages' | 'camera' | 'maps' | 'taxi' | 'social'
 
 const APPS: { id: App; name: string; icon: IconName; color: string; ink: string }[] = [
   { id: 'contacts', name: 'Contacts', icon: 'phone', color: '#14b8aa', ink: '#0b1034' },
@@ -15,6 +16,7 @@ const APPS: { id: App; name: string; icon: IconName; color: string; ink: string 
   { id: 'maps', name: 'Maps', icon: 'map', color: '#7fa552', ink: '#0b1034' },
   { id: 'taxi', name: 'Sawari', icon: 'taxi', color: '#ffb91f', ink: '#0b1034' },
   { id: 'social', name: 'Jharokha', icon: 'window', color: '#ff2f7d', ink: '#fff3dc' },
+  { id: 'cheats', name: 'Jugaad', icon: 'key', color: '#ea3a24', ink: '#fff3dc' },
   { id: 'camera', name: 'Camera', icon: 'photo', color: '#26388c', ink: '#fff3dc' }
 ]
 
@@ -344,7 +346,8 @@ export function Phone() {
     camera: <CameraApp back={back} />,
     maps: <MapView compact />,
     taxi: <Taxi />,
-    social: <Social />
+    social: <Social />,
+    cheats: <Dialler />
   }
   const see = app === 'camera'
   return (

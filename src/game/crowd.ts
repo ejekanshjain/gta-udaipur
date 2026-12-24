@@ -189,6 +189,12 @@ export class Crowd {
       }
   }
 
+  /** Takes someone off their usual walk, so another system can lead them. */
+  take(n: Npc) {
+    this.walks.delete(n)
+    this.fled.delete(n)
+  }
+
   /** Sends people running from a point. */
   scare(at: THREE.Vector3, range: number) {
     this.g.traffic.panic(at, range * 1.3)
@@ -477,6 +483,7 @@ export class Crowd {
     this.swings.set(n, time + 0.85 + Math.random() * 0.7)
     n.person.play(action)
     sound.play('whoosh', { at: n.pos })
+    this.g.combat.melee.incoming(n, ACTIONS[action].contact ?? 0.18)
     this.g.later(ACTIONS[action].contact ?? 0.18, () => {
       if (
         !n.alive ||
@@ -486,6 +493,11 @@ export class Crowd {
         player.inVehicle
       )
         return
+      const through = this.g.combat.melee.meet(n)
+      if (through < 1) {
+        if (through) player.hurt(damage * through, n.pos)
+        return
+      }
       player.strike(damage, n.pos)
       sound.play(action === 'swing' ? 'lathi' : 'punch', { at: player.pos })
       this.g.camera.jolt(0.22)
