@@ -278,13 +278,23 @@ export function buildShed(
   solid.quad(ramp[0], ramp[1], ramp[2], ramp[3])
   solid.quad(up[0], up[1], up[2], up[3])
   for (const k of [-1, 1]) {
-    box(k * (half - 0.08), -depth / 2, 0, [0.08, 4.1, depth / 2], L.TIN, [176, 172, 164], 1 / 2)
+    // The walls step up towards the back, where the roof is higher.
+    for (let i = 0; i < 4; i++)
+      box(
+        k * (half - 0.08),
+        (-depth * (i + 0.5)) / 4,
+        0,
+        [0.08, 4.2 + i * 0.14, depth / 8],
+        L.TIN,
+        [176, 172, 164],
+        1 / 2
+      )
     // A painted band runs round the inside at knee height.
     box(k * (half - 0.19), -depth / 2, 0, [0.03, 1.1, depth / 2 - 0.2], L.PAINT, paint, 1, false)
     box(k * (half - 0.1), -0.1, 0, [0.12, 4.2, 0.12], L.PAINT, shade(paint, 0.7))
     box(k * 1.8, -depth / 2, 4.05, [0.05, 0.06, 1.4], L.PAINT, WHITE, 1, false)
   }
-  box(0, -depth + 0.08, 0, [half, 4.1, 0.08], L.TIN, [166, 162, 154], 1 / 2)
+  box(0, -depth + 0.08, 0, [half, 4.74, 0.08], L.TIN, [166, 162, 154], 1 / 2)
   box(0, -depth + 0.19, 0, [half - 0.16, 1.1, 0.03], L.PAINT, paint, 1, false)
   const eave = (u: number, v: number, h: number) => {
     const p = at(s, u, v)

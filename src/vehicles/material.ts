@@ -146,7 +146,13 @@ if (finish == 2) {
   coat = mix(coat, coat.brg * 0.6 + coat * 0.25 + 0.12, away * 0.8);
 }
 if (vStyle.y > 0.5 && paint > 0.5) {
-  vec3 art = artwork(int(vStyle.y + 0.5), vLocal.xyz);
+  // Turn the drawing to face each panel, so bonnets, roofs, and bumpers get it unstretched.
+  vec3 spot = vLocal.xyz, side = normalize(cross(dFdx(spot), dFdy(spot)));
+  if (vStyle.y > 1.5) {
+    if (abs(side.y) > 0.62) spot.y = abs(spot.x) + 0.3;
+    else if (abs(side.z) > 0.7) spot.z = spot.x;
+  }
+  vec3 art = artwork(int(vStyle.y + 0.5), spot);
   coat = mix(coat, rgbOf(vStyle.z), art.x);
   coat = mix(coat, vec3(0.78, 0.45, 0.03), art.y);
   coat = mix(coat, vec3(0.02, 0.015, 0.04), art.z);

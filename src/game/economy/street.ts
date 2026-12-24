@@ -46,7 +46,9 @@ interface Heist {
   bag: number
   /** Seconds since you last pointed at them. */
   slack: number
+  /** Seconds until they reach the bell. */
   alarm: number
+  rang: boolean
 }
 
 /** Cash on the street: dropped wallets, cash machines, robbed tills, people held up, and bribes. */
@@ -170,8 +172,26 @@ export class Street {
     }
     person.feel('worried')
     this.g.sound.play('gasp', { at: keeper.pos })
-    this.heist = { shop, keeper, bag: 0, slack: 0, alarm: 6 + ((person.seed * 3.1) % 1) * 7 }
+    this.heist = {
+      shop,
+      keeper,
+      bag: 0,
+      slack: 0,
+      alarm: 6 + ((person.seed * 3.1) % 1) * 7,
+      rang: false
+    }
     return true
+  }
+
+  /** Rings the bell under the counter and brings the police. It rings once for each robbery. */
+  private alarm(h: Heist) {
+    if (h.rang) return
+    h.rang = true
+    const { g } = this
+    this.ring(h.shop.x, h.shop.z, 40)
+    g.police.crime('theft', h.keeper.pos)
+    if (g.police.stars < 2) g.police.set(2)
+    g.notify('Alarm', 'He pressed the bell under the counter. The police are coming.', 'bad')
   }
 
   private rob(dt: number) {
@@ -193,15 +213,10 @@ export class Street {
     if (k.gone || !k.alive || g.player.state === 'dead') return end(false)
     h.slack = this.gun && this.aimed(k, 8) ? 0 : h.slack + dt
     h.alarm -= dt
-    if (h.alarm < 0 && h.alarm + dt >= 0) {
-      this.ring(shop.x, shop.z, 40)
-      g.police.crime('theft', k.pos)
-      if (g.police.stars < 2) g.police.set(2)
-      g.notify('Alarm', 'He pressed the bell under the counter. The police are coming.', 'bad')
-    }
+    if (h.alarm < 0) this.alarm(h)
     if (h.slack > 4) {
       // Look away for too long and he ducks behind the counter.
-      if (h.alarm > 0) h.alarm = 0.001
+      this.alarm(h)
       return end(true)
     }
     if ((this.empty.get(shop.id) ?? -1) > this.e.day) {
@@ -215,12 +230,11 @@ export class Street {
     if (h.bag < 1) return
     const cash = tillCash(shop.kind, Math.random())
     this.empty.set(shop.id, this.e.day + 1)
-    // He throws the bag over the counter.
-    this.drop(shop.x + shop.dz * 0.9, shop.z - shop.dx * 0.9, cash, g.player.pos.y)
+    // He throws the bag past you, so you have to turn away to get it.
+    this.drop(shop.x + shop.dz * 2.6 + shop.dx * 1.6, shop.z - shop.dx * 2.6 + shop.dz * 1.6, cash)
     this.e.feed.post('robbery', shop.name)
     g.notify('Till Emptied', 'The bag is on the ground. Pick it up and run.', 'good')
-    if (h.alarm > 0) h.alarm = 0.001
-    g.later(0.1, () => g.police.crime('theft', k.pos))
+    this.alarm(h)
     end(true)
   }
 
@@ -297,6 +311,7 @@ export class Street {
   }
 
   prompt() {
+    if (this.heist) return 'Keep your weapon on the shopkeeper'
     if (this.officer())
       return `Press {E} to offer the officer ₹${bribePrice(this.g.police.stars, this.g.money)}`
     if (this.held) return 'Press {E} to take their wallet'

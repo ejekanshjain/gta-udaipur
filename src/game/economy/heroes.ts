@@ -285,7 +285,8 @@ export class Heroes {
     if (was && this.now - was.at < 1.5) return { ...was, from: 0, to: 24, line: '' }
     const h = this.g.view.sky.hour
     const list = LIVES[hero].filter(s => h >= s.from && h < s.to)
-    return list[Math.floor(Math.random() * list.length)] ?? null
+    const pick = list[Math.floor(Math.random() * list.length)]
+    return pick ? { ...pick } : null
   }
 
   /** Rises above the city, crosses it, and drops to the other hero in the middle of whatever they are doing. */
@@ -345,7 +346,8 @@ export class Heroes {
       await wait(620)
     }
     g.camera.shot = null
-    g.camera.snap({ ...player.focus, heading: at.heading })
+    // In a vehicle the camera starts right behind it.
+    g.camera.snap({ ...player.focus, heading: player.focus.heading ?? at.heading })
     player.frozen = false
     this.flying = false
     store.set({ switching: null })
