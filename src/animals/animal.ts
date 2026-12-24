@@ -783,6 +783,17 @@ export class Animal {
   }
   private errand: { act: 'graze' | 'stand' | 'lie'; seconds: number } | null = null
 
+  /** A peacock opens its train and turns slowly for some seconds. */
+  display(seconds: number) {
+    if (this.dead || this.kind !== 'peacock') return
+    this.behave('still')
+    this.dancing = seconds
+    this.cry('call')
+  }
+  private dancing = 0
+  /** How far the train is open, from 0 to 1. */
+  dance = 0
+
   /** Rears up and knocks heads with another of its kind. Call it on both. */
   butt(other: Animal) {
     if (this.dead || this.rein || this.scared > 0 || this.airTime > 0) return
@@ -860,6 +871,12 @@ export class Animal {
       return
     }
     this.lame = Math.max(0, this.lame - dt * 0.006)
+    if (this.dancing > 0 || this.dance > 0) {
+      if (this.scared > 0) this.dancing = 0
+      this.dancing -= dt
+      this.dance = clamp(this.dance + (this.dancing > 0 ? dt * 0.7 : -dt * 1.4), 0, 1)
+      if (this.dancing <= 0 && this.dance === 0 && this.mode === 'still') this.behave('wander')
+    }
     if (this.rein) {
       this.follow(this.rein, dt)
       return
@@ -887,11 +904,12 @@ export class Animal {
       want * (1 - this.lame * 0.55),
       dt * grip * (0.4 + spec.walk * 0.5)
     )
+    const spin = this.dance > 0.5 ? Math.sin(this.clock * 0.35) * 0.3 : 0
     const swivel = up
       ? clamp(off * 2.5, -1, 1) * spec.turn * (0.45 + Math.min(1, this.speed / spec.walk) * 0.55)
       : 0
     const still = this.want === 0 && this.act !== 'bark' && this.butting <= 0
-    this.turning = near(this.turning, still ? 0 : swivel, 6, dt)
+    this.turning = near(this.turning, still ? spin : swivel, 6, dt)
     this.heading = wrap(this.heading + this.turning * dt)
 
     const p = this.position
@@ -1307,8 +1325,10 @@ export class Animal {
       const hang = this.perch !== null ? -1.75 : -0.95
       pose.tailUp = seat * hang - fast * 0.4 - (airborne ? 0.6 : 0)
       pose.tailBend = seat * -0.5
-    } else if (waterfowl) pose.tailUp = pose.tailBend = 0
-    else {
+    } else if (waterfowl) {
+      pose.tailUp = this.dance * 1.25
+      pose.tailBend = 0
+    } else {
       pose.tailUp = fast * 0.5 + flat * 0.45
       pose.tailBend = flat * 0.36 + fast * 0.12
     }

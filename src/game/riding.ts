@@ -161,6 +161,7 @@ export class Riding {
   board(a: Animal) {
     if (!ridable(a.kind)) return
     const { g } = this
+    if (g.player.person.ragdolling) g.player.person.recover()
     this.kind = a.kind
     this.spec = MOUNTS[a.kind]
     this.beast = a

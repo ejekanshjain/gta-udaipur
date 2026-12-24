@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Animal, AnimalKind, Flock, Zone } from '../animals'
+import { Fan } from '../animals/fan'
 import type { Vehicle } from '../vehicles'
 import { COVER, ROAD } from '../world/data'
 import { pick } from '../world/rand'
@@ -57,7 +58,9 @@ export class Fauna {
 
   constructor(private readonly g: Game) {
     this.dogs = new Dogs(g)
-    this.keepers = new Keepers(g)
+    this.keepers = new Street(g)
+    g.view.scene.add(this.fan.mesh)
+    g.view.noMirror.push(this.fan.mesh)
     g.animals.soaring.onSound = (id, p) => g.sound.animals.play(id, p)
   }
 
@@ -365,6 +368,8 @@ export class Fauna {
     return null
   }
 
+  private readonly fan = new Fan()
+  private dancer: Animal | null = null
   private prankAt = 8
 
   /** Small dramas: cows raid the vegetable carts, langurs snatch and run, and goats knock heads. */
@@ -372,6 +377,17 @@ export class Fauna {
     const { g } = this
     if (g.time < this.prankAt) return
     this.prankAt = g.time + 5 + Math.random() * 7
+    if (!this.dancer || this.dancer.dead || this.dancer.dance === 0) {
+      this.dancer = this.loose.find(q => q.kind === 'peacock' && !q.dead) ?? null
+      if (this.dancer && Math.random() < 0.5) this.dancer.display(14 + Math.random() * 10)
+    }
+    // Rain sends the small ones under parked cars.
+    if (g.weather.rain > 0.3)
+      for (const b of this.loose) {
+        if (b.kind !== 'dog' && b.kind !== 'cat' && b.kind !== 'goat') continue
+        const car = b.dead || b.speed > 0.1 ? null : this.shade(b.position.x, b.position.z)
+        if (car) b.visit(car.x, car.z, 'lie', 60)
+      }
     const a = pick(this.loose, Math.random())
     if (!a || a.dead || a.young || a.rein) return
     if (a.kind === 'goat') {
@@ -516,6 +532,7 @@ export class Fauna {
     this.keepers.drive(dt)
     animals.update(dt, view.camera, t, n)
     this.keepers.carry()
+    this.fan.update(this.dancer, g.time)
   }
 
   /** Vehicles that run into animals. Light ones are thrown aside, and a cow stops a car. */
@@ -669,6 +686,7 @@ export class Fauna {
     this.kept.clear()
     this.owners.clear()
     this.dogs.clear()
+    this.dancer = null
     this.empty.clear()
     for (const a of this.loose) animals.remove(a)
     this.loose.length = 0
