@@ -64,3 +64,28 @@ export const spotOn = (f: Front, t: number, y: number, out = 0): Spot => {
 }
 
 export const at3 = (p: Point, y: number): [number, number, number] => [p[0], y, p[1]]
+
+/** Keeps the camera out of a balcony, a bay window, or an upper floor that hangs over the street. t is its middle. */
+export function overhang(
+  solid: Solid,
+  f: Front,
+  t: number,
+  half: number,
+  y: number,
+  h: number,
+  out: number
+) {
+  const [a, b, c, d] = [
+    on(f, t - half, 0),
+    on(f, t + half, 0),
+    on(f, t + half, out),
+    on(f, t - half, out)
+  ]
+  solid.shade(at3(a, y), at3(b, y), at3(c, y), at3(d, y))
+  for (const [p, q] of [
+    [a, d],
+    [d, c],
+    [c, b]
+  ])
+    solid.shade(at3(p, y), at3(q, y), at3(q, y + h), at3(p, y + h))
+}

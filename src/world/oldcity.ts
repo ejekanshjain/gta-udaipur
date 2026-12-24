@@ -1,5 +1,5 @@
 import { BUILDING, type Building } from './data'
-import { at3, type BuildContext, type Front, on, type Shape } from './front'
+import { at3, type BuildContext, type Front, on, overhang, type Shape } from './front'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import { CLOTH, planter, sheet, type Uv } from './props'
@@ -158,6 +158,7 @@ export function galleries(c: BuildContext, s: Shape, f: Front, room: number) {
     for (let i = 0; i < n; i++)
       corbel(m, f, 0.25 + ((f.len - 0.5) * i) / (n - 1), y - 0.12, out, 0.5, 0.07, stone)
     railing(m, f, mid, half - 0.03, y, out - 0.03, kind, kind ? s.wall : iron)
+    if (k < 3) overhang(c.solid, f, mid, half, y - 0.12, 1.05, out)
     const top = y + s.fh - 0.35
     if (posts) {
       const q = Math.max(1, Math.round(f.len / 2.6))
@@ -215,6 +216,7 @@ export function jetty(c: BuildContext, s: Shape, f: Front, layer: number, room: 
   const out = Math.min(0.7, Math.max(0.35, room + 0.3))
   const y = s.y + s.fh
   const stone = shade(s.wall, 0.95)
+  overhang(c.solid, f, f.len / 2, f.len / 2, y, s.top - y, out)
   const [x, z] = on(f, f.len / 2, out / 2)
   m.box(
     x,

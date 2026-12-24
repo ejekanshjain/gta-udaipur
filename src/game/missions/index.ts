@@ -318,6 +318,11 @@ export class Missions {
     f.z = position.z
   }
 
+  /** Whether a story talk is under way, which nothing may interrupt. */
+  get speaking() {
+    return !!this.active?.script.speaking || (this.busy && !this.active)
+  }
+
   *blips(): Iterable<Blip> {
     if (this.active) return
     for (const m of STORY)

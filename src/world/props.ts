@@ -788,7 +788,7 @@ export function awningCloth(m: MeshBuilder, a: V3, b: V3, c: V3, d: V3, r: () =>
 /** A spoked cart wheel standing in the plane of the spot's direction. */
 function wheel(m: MeshBuilder, s: Spot, u: number, v: number, r: number) {
   const y = s.y + r
-  const seg = 9
+  const seg = 20
   const rim: Rgb = [52, 46, 42]
   const ring = (k: number, q: number): V3 => {
     const a = (k / seg) * Math.PI * 2
@@ -915,6 +915,12 @@ export function teaStall(m: MeshBuilder, s: Spot, r: () => number, solid?: Solid
     [0, 0, 1, 0.8],
     L.TIN,
     r() < 0.5 ? c : [190, 186, 178]
+  )
+  solid?.shade(
+    roof(0.95, 1.25, 2.15),
+    roof(0.95, -1.25, 2.15),
+    roof(-0.85, -1.25, 2.55),
+    roof(-0.85, 1.25, 2.55)
   )
   // "Chai Tapri" sits in slot 6 of the fourth sign sheet.
   const b0 = at(s, -0.95, 0.97)

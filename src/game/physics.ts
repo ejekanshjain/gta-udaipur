@@ -9,10 +9,14 @@ export const GROUP = {
   person: bits(0x0004, 0x0003),
   ragdoll: bits(0x0008, 0x0003),
   prop: bits(0x0010, 0xffff),
+  /** Awnings and other thin roofs, which only the camera's rays see. */
+  shade: bits(0x0020, 0x8000),
   /** For ray casts that should only see the ground, buildings, and bridges. */
   rayWorld: bits(0xffff, 0x0001),
   /** For taking cover: buildings and vehicles. */
   rayCover: bits(0xffff, 0x0003),
+  /** For the camera: buildings and awnings. */
+  rayCamera: bits(0xffff, 0x0021),
   /** For the camera: vehicles only. */
   rayVehicle: bits(0xffff, 0x0002),
   /** For bullets: buildings, vehicles, and props. People are tested separately. */
@@ -59,7 +63,10 @@ export class Physics {
       g = { body: this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()), at: 0 }
       this.growing.set(key, g)
     }
-    const part = c.index.subarray(g.at, g.at + PIECE)
+    const shades = c.shades ?? c.index.length
+    const thin = g.at >= shades
+    const end = Math.min(g.at + PIECE, thin ? c.index.length : shades)
+    const part = c.index.subarray(g.at, end)
     let low = part[0]
     let high = low
     for (const v of part) {
@@ -73,10 +80,10 @@ export class Physics {
       )
         .setFriction(0.9)
         .setRestitution(0.05)
-        .setCollisionGroups(GROUP.world),
+        .setCollisionGroups(thin ? GROUP.shade : GROUP.world),
       g.body
     )
-    g.at += PIECE
+    g.at = end
     if (g.at < c.index.length) return
     this.growing.delete(key)
     this.statics.set(key, g.body)

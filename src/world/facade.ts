@@ -1,6 +1,6 @@
 /** Builds the street fronts and roofs that were written down from street photos. fronts.ts holds the notation. */
 import type { Point } from './data'
-import { at3, type BuildContext, type Front, lerp, on, type Shape, spotOn } from './front'
+import { at3, type BuildContext, type Front, lerp, on, overhang, type Shape, spotOn } from './front'
 import type { Bay, Part, Row } from './fronts'
 import { byLake } from './lakeside'
 import { L } from './layers'
@@ -314,6 +314,15 @@ function groundBay(
   }
   // A shade stops near the edge of the road, so it never hangs in a driver's view.
   const reach = Math.max(0.4, room + 0.35)
+  if (b.shade) {
+    const o = Math.min(1.4, reach)
+    c.solid.shade(
+      at3(on(f, mid - half, 0.1), y + 2.65),
+      at3(on(f, mid + half, 0.1), y + 2.65),
+      at3(on(f, mid + half, o), y + 2.1),
+      at3(on(f, mid - half, o), y + 2.1)
+    )
+  }
   if (b.shade === 't')
     tinShade(m, f, mid, half + 0.08, y + 2.55 + r() * 0.3, Math.min(0.9 + r() * 0.8, reach), r)
   else if (b.shade === 'c')
@@ -381,6 +390,7 @@ function upperRow(
     const half = mid - 0.06
     const [x, z] = on(f, mid, out / 2)
     m.box(x, y0 - 0.12, z, half, 0.12, out / 2, f.dx, f.dz, L.WHITE, trim, 1 / 3, true, true)
+    if (k < 3) overhang(c.solid, f, mid, half, y0 - 0.12, 1.05, out)
     const posts = Math.max(2, Math.round(f.len / 1.8))
     for (let i = 0; i < posts; i++)
       corbel(m, f, 0.25 + ((f.len - 0.5) * i) / (posts - 1), y0 - 0.12, out, 0.5, 0.07, trim)

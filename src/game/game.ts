@@ -139,6 +139,7 @@ export class Game {
   private routeFrom = new THREE.Vector2(1e9, 0)
   private routeTo = new THREE.Vector2(1e9, 0)
   private publishAt = 0
+  private promptAt = 0
   private saveAt = 0
   private blipsAt = 0
   private loading = true
@@ -1219,6 +1220,7 @@ export class Game {
       this.weather.update(dt)
       this.economy.update(dt, real)
       this.cables.update()
+      this.people.eyes = this.camera.first ? player.person : null
       this.people.update(dt, view.camera)
       this.track(dt)
     } else if (screen === 'title' || screen === 'loading' || screen === 'switch') {
@@ -1476,6 +1478,9 @@ export class Game {
         clock: Math.floor(view.sky.hour * 60),
         ...(place.area !== old.area || place.street !== old.street ? { place } : {})
       })
+    }
+    if (now > this.promptAt) {
+      this.promptAt = now + 100
       this.prompt()
     }
     if (now > this.blipsAt) {
@@ -1549,7 +1554,8 @@ export class Game {
     } else if (player.wiring > 0 && player.inVehicle) text = 'Hot-wiring the engine…'
     else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()
     else if (player.state === 'riding') text = this.riding.prompt()
-    if (player.state === 'foot' && !player.frozen) text = this.fauna.dogs.prompt(text)
+    if (player.state === 'foot' && !player.frozen && !this.missions.speaking)
+      text = this.fauna.dogs.prompt(text)
     const law = this.police.prompt
     if (law) text = law
     store.set({ prompt: text || this.hints.text() })

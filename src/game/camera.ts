@@ -247,7 +247,7 @@ export class GameCamera {
       reach,
       true,
       undefined,
-      GROUP.rayWorld,
+      GROUP.rayCamera,
       undefined,
       ignore ?? undefined
     )
@@ -296,6 +296,11 @@ export class GameCamera {
     if (t.heading !== null) this.yaw = t.heading
     this.pitch = -0.1
     this.trail = t.speed
+  }
+
+  /** Swings the view softly to a heading, unless you look around yourself. */
+  turnTo(yaw: number, dt: number) {
+    if (this.idle > 0.4) this.yaw += wrap(yaw - this.yaw) * (1 - Math.exp(-dt * 3))
   }
 
   get forward() {

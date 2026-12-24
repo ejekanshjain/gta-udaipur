@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { openBonnet } from './bonnet'
+import { freeArms } from './digger'
 
 /** One moving piece, such as a wheel or door. Part 0 is always the body. */
 export interface Part {
@@ -147,6 +148,7 @@ export async function loadLibrary(): Promise<Library> {
       return { geometry: g, solid: l.solid }
     })
     openBonnet(name, { parts: k.parts, lods })
+    if (name === 'digger') freeArms({ parts: k.parts, lods })
     models.set(name, { box: k.box, parts: k.parts, lods, lamps: findLamps(lods[0].geometry) })
   }
   return { models, color, surface, glyphs: new THREE.Vector4(...head.glyphs) }

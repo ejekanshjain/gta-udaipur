@@ -309,7 +309,8 @@ export class Person {
 
   /** Time waiting to be animated, and the frame slot for far people. */
   owed = 0
-  visible = true
+  /** The camera stands inside this person, so they are not drawn. */
+  inLens = false
   distance = 0
   /** Whether the finest model shows. */
   close = false
@@ -866,9 +867,11 @@ export class Person {
     this.close = close
     const g = close ? this.asset.close : this.asset.lods[k]
     // A barber's cut shows from farther off, because the distant models still have their old hair.
-    this.hair.visible = (close || (!!this.cut && distance < 16)) && !!this.asset.hair
+    this.mesh.visible = !this.inLens
+    this.hair.visible =
+      !this.inLens && (close || (!!this.cut && distance < 16)) && !!this.asset.hair
     if (this.mesh.geometry !== g) this.mesh.geometry = g
-    this.shade.visible = shadow && this.mesh.visible
+    this.shade.visible = shadow
     if (shadow) {
       this.shade.geometry = this.asset.lods[distance < SHADE_NEAR ? 1 : 2]
       this.shade.material = this.mesh.material

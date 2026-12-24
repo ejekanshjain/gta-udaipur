@@ -128,6 +128,9 @@ export class People {
   }
 
   /** Animates everyone. Far and unseen people update less often. */
+  /** Whoever the camera looks out of, whose own arms must stay in the picture. */
+  eyes: Person | null = null
+
   update(dt: number, camera: THREE.Camera) {
     const start = performance.now()
     this.frame++
@@ -147,6 +150,8 @@ export class People {
       const seen = d < 4 || (x * ahead.x + y * ahead.y + z * ahead.z) / d > 0.35
       const shadow = d < this.reach && (seen || d < 8)
       if (shadow) casters++
+      // Someone who passes through the lens would fill the picture, so they are left out for that moment.
+      p.inLens = d < 0.85 && p !== this.eyes
       p.detail(d, shadow, seen ? this.round : 0)
       if (p.close) fine++
       const every = p.ragdolling ? 1 : !seen ? 10 : d < 18 ? 1 : d < 45 ? 2 : d < 90 ? 4 : 8

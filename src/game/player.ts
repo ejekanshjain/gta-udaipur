@@ -279,6 +279,9 @@ export class Player {
     const low = 0.8 * Math.min(1, this.person.getUpTime / 0.9)
     const lying = this.state === 'down' || this.state === 'dead'
     t.height = this.carried?.height ?? (lying ? 0.7 : 1.5 - low)
+    // The view stays outside a bus or a lorry until the hero stands on the street.
+    const high = this.boarding?.leaving
+    if (high) t.distance = Math.max(t.distance, high.spec.camera.distance * 0.75)
     t.speed = 0
     return t
   }
@@ -1177,6 +1180,21 @@ export class Player {
     if (this.seat === 0) this.person.steering(v.steer, v.speed)
   }
 
+  /** Works the digger: up and down move the front bucket, or the rear arm with the handbrake on. */
+  private dig(v: Vehicle, dt: number) {
+    const { input, sound } = this.g
+    const way = (input.held('up') ? 1 : 0) - (input.held('down') ? 1 : 0)
+    v.input.boost = false
+    const arm = v.input.handbrake ? 'back' : 'front'
+    const to = THREE.MathUtils.clamp(v.arms[arm] + way * dt * 0.45, 0, 1)
+    if (to !== v.arms[arm] && this.g.time > this.whineAt) {
+      this.whineAt = this.g.time + 0.5
+      sound.play('doorBusOpen', { at: v.position, gain: 0.35, rate: 0.6 })
+    }
+    v.arms[arm] = to
+  }
+  private whineAt = 0
+
   private drive(dt: number) {
     const v = this.vehicle
     if (!v || this.seat !== 0) return
@@ -1210,6 +1228,7 @@ export class Player {
     i.steer = input.moveX
     i.handbrake = !air && input.held('handbrake')
     i.boost = input.held('sprint')
+    if (v.kind === 'digger') this.dig(v, dt)
     if (air) {
       const climb = (input.held('up') ? 1 : 0) - (input.held('down') ? 1 : 0)
       i.throttle = input.moveY

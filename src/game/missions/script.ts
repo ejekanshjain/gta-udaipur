@@ -341,6 +341,12 @@ export class Script {
   }
 
   private partner: Npc | null = null
+  private spokenAt = -9
+
+  /** True while story people talk, and for a breath after each line. Nobody else may speak or show a prompt then. */
+  get speaking() {
+    return this.clock - this.spokenAt < 1.5
+  }
 
   /** A line of dialogue. Once all its pieces are recorded, they are spoken in turn. Until then it is only shown. */
   async say(who: string, text: string, speaker?: Npc | null, mood: Mood = 'neutral') {
@@ -383,6 +389,7 @@ export class Script {
           speaker ? other.person.eyeHeight : p.person.eyeHeight
         )
     }
+    this.spokenAt = Number.POSITIVE_INFINITY
     let wide = film && this.clock < TITLE
     if (wide && other) this.pair(p.pos, other.pos)
     else if (film) close()
@@ -467,6 +474,7 @@ export class Script {
       for (const n of circle) n.person.lookAt(null)
       body?.feel('neutral')
       store.set({ subtitle: null })
+      this.spokenAt = this.clock
       if (film) {
         // Hold the shot for a beat, in case another line follows.
         const mine = g.camera.shot

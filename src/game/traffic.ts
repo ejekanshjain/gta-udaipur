@@ -1347,8 +1347,6 @@ export class Traffic {
   /** Hoots and blinks every vehicle whose alarm is on. */
   private wail() {
     const { time, sound, fleet, night } = this.g
-    // A hard knock wakes the alarm of a parked car as well.
-    for (const v of this.parked.values()) if (v.crashed > 2.5 && !this.alarms.has(v)) this.alarm(v)
     if (!this.alarms.size || time < this.wailAt) return
     this.wailAt = time + 0.42
     const beat = Math.floor(time / 0.42) % 2 === 0
@@ -1438,6 +1436,10 @@ export class Traffic {
                 : pick(walled(P.x, P.z) ? KERB_OLD : KERB, r)
           const v = fleet.spawn(kind, a[i], a[i + 1] + 0.012, a[i + 2], a[i + 3], { mode: 'rest' })
           v.locked = true
+          // A hard knock wakes the alarm. Whoever drives off with it hears crashes in their own way.
+          v.onCrash = hit => {
+            if (hit > 2.5 && this.parked.get(key) === v && !this.alarms.has(v)) this.alarm(v)
+          }
           this.parked.set(key, v)
           made++
         }

@@ -484,7 +484,12 @@ export class Talk {
   private may(s: Speaker) {
     const { time } = this.g
     while (this.shouts.length && time - this.shouts[0] > 4) this.shouts.shift()
-    return this.shouts.length < 3 && !this.busy(s.key) && !store.state.cinema
+    return (
+      this.shouts.length < 3 &&
+      !this.busy(s.key) &&
+      !store.state.cinema &&
+      !this.g.missions.speaking
+    )
   }
 
   private outburst(s: Speaker) {

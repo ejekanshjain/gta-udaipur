@@ -70,6 +70,8 @@ export const PARK_STRIDE = 5
 export interface Collision {
   pos: Float32Array
   index: Uint32Array
+  /** Where the shapes begin in index that stop nothing but the camera, such as awnings. */
+  shades?: number
 }
 
 export interface TileData {
@@ -141,6 +143,7 @@ function farCopy(
 export class Solid {
   readonly pos: number[] = []
   readonly index: number[] = []
+  private readonly shades: (readonly number[])[] = []
 
   /** gap gives the metres from a point to the edge of the nearest road, below 0 on it. */
   constructor(private readonly gap?: (x: number, z: number) => number) {}
@@ -158,6 +161,11 @@ export class Solid {
     const i = this.pos.length / 3
     this.pos.push(...a, ...b, ...c, ...d)
     this.index.push(i, i + 1, i + 2, i, i + 2, i + 3)
+  }
+
+  /** A cloth or tin roof over the pavement. You walk under it, and the camera stays out of it. */
+  shade(...corners: (readonly number[])[]) {
+    this.shades.push(...corners)
   }
 
   prism(p: readonly Point[], y0: number, y1: number) {
@@ -187,7 +195,13 @@ export class Solid {
   }
 
   build(): Collision {
-    return { pos: new Float32Array(this.pos), index: new Uint32Array(this.index) }
+    const shades = this.index.length
+    for (let i = 0; i < this.shades.length; i += 4) {
+      const at = this.pos.length / 3
+      for (const p of this.shades.slice(i, i + 4)) this.pos.push(...p)
+      this.index.push(at, at + 1, at + 2, at, at + 2, at + 3)
+    }
+    return { pos: new Float32Array(this.pos), index: new Uint32Array(this.index), shades }
   }
 }
 

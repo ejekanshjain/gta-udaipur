@@ -229,11 +229,15 @@ export function dash(x: number, z: number, cap = 99) {
 
 // ---- Walking ----
 
+/** Spots that held the walker up although they looked free, such as a cot or a low step. Forgotten after a while. */
+const snags: { x: number; z: number; until: number }[] = []
 const free = (x: number, z: number, y: number) => {
+  for (const b of snags) if (g.time < b.until && Math.hypot(b.x - x, b.z - z) < 0.7) return false
   if (g.solidAt(x, z, y)) return false
   for (const v of g.fleet.all) {
     const [dx, dz] = [x - v.position.x, z - v.position.z]
     if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(v.position.y - y) > 3) continue
+    if (Math.abs(v.speed) > 1) continue
     const [s, c] = [Math.sin(v.heading), Math.cos(v.heading)]
     if (
       Math.abs(dx * c - dz * s) < v.spec.size.x / 2 + 0.35 &&
@@ -262,6 +266,51 @@ const straight = (x0: number, z0: number, x1: number, z1: number, y: number) => 
     if (!roomy(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, y)) return false
   return true
 }
+
+/** A long walk along the streets. It keeps to the pavement and looks 12 m ahead. */
+const trip = { x: 1e9, z: 0, line: null as Float32Array | null, at: 0, until: 0 }
+function pavement(x: number, z: number): [number, number] {
+  const p = g.player.pos
+  if (Math.hypot(trip.x - x, trip.z - z) > 6 || g.time > trip.until) {
+    trip.line = g.nav.line(p.x, p.z, x, z)
+    Object.assign(trip, { x, z, at: 0, until: g.time + 12 })
+  }
+  const l = trip.line
+  if (!l || l.length < 4) return [x, z]
+  // The nearest point of the way, searched only forwards, so a loop never sends the walker back.
+  let best = 1e9
+  for (let i = trip.at; i < l.length / 2 - 1 && i < trip.at + 30; i++) {
+    const [ax, az, bx, bz] = [l[i * 2], l[i * 2 + 1], l[i * 2 + 2], l[i * 2 + 3]]
+    const n = (bx - ax) ** 2 + (bz - az) ** 2 || 1
+    const t = clamp(((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / n, 0, 1)
+    const d = Math.hypot(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z)
+    if (d < best - 0.01) {
+      best = d
+      trip.at = i
+    }
+  }
+  let left = 12
+  let [cx, cz] = [p.x, p.z]
+  for (let i = trip.at + 1; i < l.length / 2; i++) {
+    const [bx, bz] = [l[i * 2], l[i * 2 + 1]]
+    const n = Math.hypot(bx - cx, bz - cz)
+    if (n >= left) {
+      const [dx, dz] = [(bx - cx) / n, (bz - cz) / n]
+      const [mx, mz] = [cx + dx * left, cz + dz * left]
+      const hit = g.world.nearestRoad(mx, mz, 12, () => true)
+      const off = hit ? g.crowd.kerb(hit.edge) : 0
+      for (const k of [1, 0.6, -1, 0, -0.6])
+        if (roomy(mx + dz * off * k, mz - dx * off * k, p.y))
+          return [mx + dz * off * k, mz - dx * off * k]
+      return [mx, mz]
+    }
+    left -= n
+    cx = bx
+    cz = bz
+  }
+  return [x, z]
+}
+
 let way: { x: number; z: number; pts: [number, number][]; at: number } | null = null
 /** Finds a way on foot round walls and parked vehicles, on a grid of 0.6 m. */
 function path(x: number, z: number): [number, number][] {
@@ -277,7 +326,7 @@ function path(x: number, z: number): [number, number][] {
   const open: [number, number, number][] = [[0, 0, 0]]
   cost[id(0, 0)] = 0
   let best = { h: 1e9, n: id(0, 0) }
-  let left = 5200
+  let left = 4000
   const hgt = p.y
   while (open.length && left-- > 0) {
     let m = 0
@@ -308,7 +357,7 @@ function path(x: number, z: number): [number, number][] {
       }
       cost[n] = c
       from[n] = id(i, k)
-      open.push([c + Math.hypot(wx - tx, wz - tz), ni, nk])
+      open.push([c + Math.hypot(wx - tx, wz - tz) * 1.25, ni, nk])
     }
   }
   const out: [number, number][] = []
@@ -318,13 +367,79 @@ function path(x: number, z: number): [number, number][] {
   if (!far && best.h < CELL * 1.5) out.push([x, z])
   return out
 }
+
+/** Seconds until the walker bumps into something round that moves, going at vx, vz. */
+const meets = (dx: number, dz: number, vx: number, vz: number, r: number) => {
+  const c = dx * dx + dz * dz - r * r
+  if (c < 0) return dx * vx + dz * vz > 0 ? 0 : 9
+  const a = vx * vx + vz * vz
+  const b = dx * vx + dz * vz
+  const q = b * b - a * c
+  return b <= 0 || q < 0 || a < 1e-4 ? 9 : (b - Math.sqrt(q)) / a
+}
+const TURNS = [0, 0.2, -0.2, 0.42, -0.42, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5]
+let bend = 0
+/** The heading nearest to a that steps round people, animals, and moving vehicles. not is whom you walk up to. */
+function dodge(a: number, speed: number, not: THREE.Vector3 | null) {
+  const p = g.player.pos
+  const about: [number, number, number, number, number][] = []
+  const add = (x: number, z: number, vx: number, vz: number, r: number) => {
+    const [dx, dz] = [x - p.x, z - p.z]
+    if (dx * dx + dz * dz < 49) about.push([dx, dz, vx, vz, r])
+  }
+  for (const n of g.crowd.all)
+    if (!g.seats.has(n) && n.pos !== not && Math.abs(n.pos.y - p.y) < 2)
+      add(
+        n.pos.x,
+        n.pos.z,
+        Math.sin(n.heading) * n.speed,
+        Math.cos(n.heading) * n.speed,
+        n.downFor > 0 ? 1 : 0.75
+      )
+  for (const b of g.animals.all)
+    if (b.position !== not) add(b.position.x, b.position.z, 0, 0, b.radius + 0.45)
+  for (const v of g.fleet.all) {
+    if (v.position.distanceToSquared(p) > 144) continue
+    const [s, c] = [Math.sin(v.heading), Math.cos(v.heading)]
+    const long = v.spec.size.z / 2 - v.spec.size.x / 2
+    for (const k of long > 0.6 ? [-long, 0, long] : [0])
+      add(
+        v.position.x + s * k,
+        v.position.z + c * k,
+        s * v.speed,
+        c * v.speed,
+        v.spec.size.x / 2 + 0.5
+      )
+  }
+  let best = 1e9
+  let pick = 0
+  for (const t of TURNS) {
+    const [sx, sz] = [Math.sin(a + t), Math.cos(a + t)]
+    let cost = Math.abs(t) + Math.abs(t - bend) * 0.35
+    let hit = 9
+    for (const [dx, dz, vx, vz, r] of about)
+      hit = Math.min(hit, meets(dx, dz, sx * speed - vx, sz * speed - vz, r))
+    if (hit < 1.8) cost += (1.8 - hit) * 2.2
+    if (t && !roomy(p.x + sx * 0.8, p.z + sz * 0.8, p.y)) cost += 2.5
+    if (cost < best) {
+      best = cost
+      pick = t
+    }
+  }
+  bend = pick
+  return a + pick
+}
+
 let stuck = { x: 0, z: 0, at: 0 }
-/** Walks towards a point. Returns the distance left. */
+/**
+ * Walks towards a point: along the pavement when it is far, round walls when it is near, and past people without a bump.
+ * Returns the distance left.
+ */
 export function walk(
   x: number,
   z: number,
   dt: number,
-  o: { run?: boolean; near?: number; quiet?: boolean; face?: boolean } = {}
+  o: { run?: boolean; near?: number; quiet?: boolean; face?: boolean; to?: THREE.Vector3 } = {}
 ) {
   const p = g.player.pos
   const d = Math.hypot(x - p.x, z - p.z)
@@ -333,38 +448,41 @@ export function walk(
     for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft']) key(c, false)
     return d
   }
-  if (Math.hypot(p.x - stuck.x, p.z - stuck.z) > 1) stuck = { x: p.x, z: p.z, at: g.time }
-  if (!way || Math.hypot(way.x - x, way.z - z) > 1.5 || g.time > way.at || !way.pts.length)
-    way = { x, z, pts: path(x, z), at: g.time + 2.5 }
+  const [gx, gz] = d > 40 ? pavement(x, z) : [x, z]
+  if (Math.hypot(p.x - stuck.x, p.z - stuck.z) > 0.6) stuck = { x: p.x, z: p.z, at: g.time }
+  if (!way || Math.hypot(way.x - gx, way.z - gz) > 3 || g.time > way.at || !way.pts.length)
+    way = { x: gx, z: gz, pts: path(gx, gz), at: g.time + 2.5 }
   while (way.pts.length > 1 && Math.hypot(way.pts[0][0] - p.x, way.pts[0][1] - p.z) < 0.7)
     way.pts.shift()
   // Head for the furthest point in a straight line, so the walk does not follow the grid.
   let to = 0
-  for (const i of [8, 5, 3, 1])
+  for (const i of [12, 8, 5, 3, 1])
     if (i < way.pts.length && straight(p.x, p.z, way.pts[i][0], way.pts[i][1], p.y)) {
       to = i
       break
     }
-  const [wx, wz] = way.pts[to] ?? [x, z]
-  const a = Math.atan2(wx - p.x, wz - p.z)
-  if (!o.face) look(a, -0.12, dt, 6)
+  const [wx, wz] = way.pts[to] ?? [gx, gz]
+  const a = dodge(Math.atan2(wx - p.x, wz - p.z), o.run ? 5.5 : 3.4, o.to ?? null)
+  if (!o.face) look(a, -0.12, dt, 3.5)
   const e = wrap(a - g.camera.yaw)
   key('KeyW', Math.cos(e) > 0.38)
   key('KeyS', Math.cos(e) < -0.38)
   key('KeyA', Math.sin(e) > 0.38)
   key('KeyD', Math.sin(e) < -0.38)
   key('ShiftLeft', !!o.run && !o.quiet && d > 6)
-  if (g.time - stuck.at > 2.2) {
-    // Step aside the way a person does when a corner holds them.
-    const right = Math.floor(g.time) % 2 === 0
-    key('KeyA', !right)
-    key('KeyD', right)
-    key('KeyW', Math.floor(g.time / 2) % 2 === 0)
-    if (g.time - stuck.at > 5) tap('Space', 1.5)
+  if (g.time - stuck.at > 1.3) {
+    // Something unseen is in the way here. Remember it, and look for a way round.
+    snags.push({ x: p.x + Math.sin(a) * 0.8, z: p.z + Math.cos(a) * 0.8, until: g.time + 20 })
+    if (snags.length > 40) snags.shift()
+    stuck = { x: p.x, z: p.z, at: g.time }
     way.at = 0
+    held++
+    if (held % 4 === 3) tap('Space', 1.5)
   }
   return d
 }
+/** How many times something unseen held the walker up. */
+export let held = 0
 
 // ---- Riding ----
 
@@ -461,7 +579,7 @@ export function fight(list: Npc[], dt: number, o: { melee?: boolean } = {}) {
     if (d > 1.7) {
       mouse(2, false)
       mouse(0, false)
-      walk(n.pos.x, n.pos.z, dt, { run: d > 6, near: 1.4 })
+      walk(n.pos.x, n.pos.z, dt, { run: d > 6, near: 1.4, to: n.pos })
     } else {
       for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft']) key(k, false)
       look(at, -0.15, dt)
@@ -744,6 +862,30 @@ export const hooks: ((dt: number) => void)[] = []
 /** Set to false to only watch. */
 export const auto = { on: true }
 
+let job: { run: (dt: number) => unknown; until: number; done: (ok: boolean) => void } | null = null
+/**
+ * Hands the controls to one job until it returns true, or until the seconds are over. Resolves to whether it finished.
+ * Missions play themselves again once it ends.
+ */
+export const act = (run: (dt: number) => unknown, seconds = 30) =>
+  new Promise<boolean>(done => {
+    job?.done(false)
+    job = { run, until: g.time + seconds, done }
+  })
+/** Walks or drives to a place, whichever you are doing. */
+export const go = (
+  x: number,
+  z: number,
+  seconds = 60,
+  o: { run?: boolean; near?: number; stop?: number; cap?: number } = {}
+) =>
+  act(dt => {
+    if (!g.player.inVehicle) return walk(x, z, dt, o) < (o.near ?? 0.5)
+    drive(x, z, dt, { stop: o.stop ?? 3, cap: o.cap })
+    const { pos, speed } = g.player
+    return Math.hypot(x - pos.x, z - pos.z) < (o.near ?? 6) && Math.abs(speed) < 2
+  }, seconds)
+
 function before() {
   const dt = g.time - lastTime
   lastTime = g.time
@@ -794,12 +936,20 @@ function before() {
     say(`TRACE ${g.player.state === 'riding' ? aim.text : around()}`)
   }
   for (const h of hooks) h(dt)
-  if (auto.on && a) mission(a.script, dt)
+  if (job) {
+    const j = job
+    const ok = !!j.run(dt)
+    if (ok || g.time > j.until) {
+      if (job === j) job = null
+      letGo()
+      j.done(ok)
+    }
+  } else if (auto.on && a) mission(a.script, dt)
 }
 
 /** Makes the game run fast, and hands the controls to the driver. */
 let fast = false
-function start(budget: number) {
+export function start(budget: number) {
   T.budget = budget
   if (fast) return
   fast = true
@@ -922,6 +1072,8 @@ const api = {
   look,
   drive,
   walk,
+  act,
+  go,
   board,
   hopOut,
   letGo,

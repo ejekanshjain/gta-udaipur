@@ -30,6 +30,11 @@ const HINTS: Hint[] = [
     when: g => air(g) && g.player.vehicle?.kind !== 'heli'
   },
   {
+    id: 'digger',
+    text: 'Hold {Shift} to raise the bucket and {Ctrl} to lower it. With {Space} held, they move the rear arm',
+    when: g => drives(g) && g.player.vehicle?.kind === 'digger'
+  },
+  {
     id: 'drive',
     text: 'Use {W S|RT} to drive, {A D|LS} to steer, and {Space|RB} for the handbrake',
     when: g => drives(g) && !air(g)
@@ -127,7 +132,7 @@ export class Hints {
   text() {
     const { g } = this
     // Games and scenes that hold you in place bring their own hints.
-    if (g.player.frozen) return ''
+    if (g.player.frozen || g.missions.speaking) return ''
     if (this.now && (g.time > this.until || !this.now.when(g))) {
       this.now = null
       this.until = g.time + GAP

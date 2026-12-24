@@ -5,6 +5,7 @@ import { shared } from '../render/shared'
 import { hash } from '../world/rand'
 import { Copter, Plane } from './air'
 import type { Env } from './body'
+import { JOINTS } from './digger'
 import { Effects } from './effects'
 import { Lamps } from './lamps'
 import { type Library, loadLibrary, type Part } from './models'
@@ -515,7 +516,14 @@ export class Fleet {
           HINGE[2] = front ? p.box[2] : p.box[5]
           draw.turn(slot, p.index, HINGE, 1, 0, 0, (front ? -1 : 1) * loose.open * 1.05)
         }
-      } else if (n === 'trolley') draw.turn(slot, p.index, HITCH, 0, 1, 0, v.hitch)
+      } else if (n === 'loader') draw.turn(slot, p.index, p.pivot, 1, 0, 0, -v.arms.front * 1.05)
+      else if (n === 'boom') draw.turn(slot, p.index, p.pivot, 1, 0, 0, -v.arms.back * 0.75)
+      else if (n === 'scoop')
+        // The bucket tips back a little, so it keeps its load on the way up.
+        this.onArm(slot, p, JOINTS.loader, -v.arms.front * 1.05, -Math.min(0.4, v.arms.front * 2))
+      else if (n === 'dipper')
+        this.onArm(slot, p, JOINTS.boom, -v.arms.back * 0.75, v.arms.back * 0.95)
+      else if (n === 'trolley') draw.turn(slot, p.index, HITCH, 0, 1, 0, v.hitch)
       else if (n === 'motor') draw.turn(slot, p.index, MOTOR, 0, 1, 0, -steer * 0.9)
       else if (n === 'prop' && sim instanceof Plane)
         draw.turn(slot, p.index, p.pivot, 0, 0, 1, sim.propeller)
@@ -524,6 +532,19 @@ export class Fleet {
       else if (n === 'tail' && sim instanceof Copter)
         draw.turn(slot, p.index, p.pivot, 1, 0, 0, sim.rotor * 4.6)
     }
+  }
+
+  /** Turns a part by angle while the arm that holds it swings about its own joint. */
+  private onArm(
+    slot: number,
+    p: { index: number; pivot: readonly number[] },
+    joint: readonly number[],
+    swing: number,
+    angle: number
+  ) {
+    const [y, z] = [p.pivot[1] - joint[1], p.pivot[2] - joint[2]]
+    const [c, s] = [Math.cos(swing), Math.sin(swing)]
+    this.draw.turn(slot, p.index, p.pivot, 1, 0, 0, angle, 0, y * c - z * s - y, y * s + z * c - z)
   }
 
   /** Doors and lids lying on the road, oldest first. */

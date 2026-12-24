@@ -1,6 +1,6 @@
 import { BUILDING, type Building, type Point, USE, ZONE } from './data'
 import { agedWall, copiedFront, roofThings, worn } from './facade'
-import { at3, type BuildContext, type Front, lerp, on, type Shape, spotOn } from './front'
+import { at3, type BuildContext, type Front, lerp, on, overhang, type Shape, spotOn } from './front'
 import { parseSide } from './fronts'
 import { byLake, lakeFront, lakeRoof, facesLake as overLake, towardsLake } from './lakeside'
 import { L } from './layers'
@@ -1075,6 +1075,7 @@ function jharokhas(c: BuildContext, s: Shape, f: Front) {
     const y = s.y + k * s.fh + 0.1
     const deep = 0.42
     const col = shade(s.wall, 1.02)
+    if (k < 3) overhang(c.solid, f, t, w, y, 2.6, deep * 2)
     const [x, z] = on(f, t, deep)
     m.box(x, y, z, w, 0.06, deep, f.dx, f.dz, L.WHITE, col, 1, false, true)
     // One arcade across the front and a single arch on each side.
@@ -1119,6 +1120,7 @@ function balconies(c: BuildContext, s: Shape, f: Front, trim: Rgb) {
       if (w < 0.7) continue
       const t = ((u + v) / 2) * f.len
       const y = s.y + k * s.fh
+      if (k < 3) overhang(c.solid, f, t, w, y - 0.12, 1.05, out)
       const [x, z] = on(f, t, out / 2)
       m.box(
         x,
@@ -1322,11 +1324,21 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
     const old = s.b.type === BUILDING.oldShop
     // A shade stops near the edge of the road, so it never hangs in a driver's view.
     const reach = Math.max(0.4, room + 0.35)
-    if (old && s.r() < 0.34)
-      tinShade(m, f, mid, half + 0.08, s.y + 2.7, Math.min(0.9 + s.r() * 0.7, reach), s.r)
-    else if (s.r() < 0.5) {
+    const cover = (o: number) =>
+      solid.shade(
+        at3(on(f, mid - half, 0.1), s.y + 2.66),
+        at3(on(f, mid + half, 0.1), s.y + 2.66),
+        at3(on(f, mid + half, o), s.y + 2.1),
+        at3(on(f, mid - half, o), s.y + 2.1)
+      )
+    if (old && s.r() < 0.34) {
+      const o = Math.min(0.9 + s.r() * 0.7, reach)
+      tinShade(m, f, mid, half + 0.08, s.y + 2.7, o, s.r)
+      cover(o)
+    } else if (s.r() < 0.5) {
       const col = pick(CLOTH, s.r())
       const o = Math.min(1.25 + s.r() * 0.5, reach)
+      cover(o)
       const a = on(f, mid - half, 0.12)
       const b = on(f, mid + half, 0.12)
       const d = on(f, mid + half, o)

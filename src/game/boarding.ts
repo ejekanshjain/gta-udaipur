@@ -282,6 +282,7 @@ export class Boarding {
       p.person.stoop = 0.35 * Math.sin(k * Math.PI)
       return k < 1 ? null : 'in'
     }
+    if (this.leaving) g.camera.turnTo(v.heading - this.side * 0.7, dt)
     const done =
       this.kind === 'door'
         ? this.doorOut()
@@ -380,6 +381,11 @@ export class Boarding {
   /** True while the hero still walks to the door. The camera must not look through the vehicle yet. */
   get walking() {
     return this.phase === 'walk'
+  }
+
+  /** The tall vehicle the hero climbs out of, or null. */
+  get leaving() {
+    return this.phase === 'out' && this.vehicle.spec.size.y > 2.1 ? this.vehicle : null
   }
 
   /** Ends a move that was cut short: the limbs let go, and a driver who was not pulled out yet gets out alone. */

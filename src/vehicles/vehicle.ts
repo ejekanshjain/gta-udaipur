@@ -250,6 +250,8 @@ export class Vehicle {
   /** Trolley angle behind a tractor. */
   hitch = 0
   hitchSpin = 0
+  /** How far a digger has raised its front bucket and stretched out its rear arm, from 0 to 1. */
+  readonly arms = { front: 0.12, back: 0 }
   private hitched = 0
   /** How far braking or pulling away pitches a traffic vehicle, and how far it rolls or leans. */
   dip = 0
