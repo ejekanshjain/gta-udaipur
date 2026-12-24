@@ -177,7 +177,14 @@ special.dabok = (s, _dt) => {
   return true
 }
 
-special.recce = (_s, _dt) => {
+special.recce = (_s, dt) => {
+  // From the lake side the gap is round the north-west corner of the yard, on foot and unseen by the gate.
+  const { pos, inVehicle } = g.player
+  if (objective(/gap in the back/) && !inVehicle && pos.x < -2005) {
+    if (pos.x > -2047 && pos.z < -1478) walk(-2050, -1485, dt)
+    else walk(-2057, -1458, dt)
+    return true
+  }
   if (!objective(/Press/)) return false
   if (g.player.inVehicle) hopOut()
   else {

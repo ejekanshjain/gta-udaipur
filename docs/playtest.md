@@ -739,6 +739,11 @@ Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road.
 | Play The White Durbar, Not One Auto, and Raju Hates Tuesdays | Passed | All three passed, with no falls | test player | fine |
 | Check every city tile for anything solid on a road | Nothing | Nothing from the new buildings. Old market carts reach 0.8 m over the rim of some lanes | count | fine |
 | Drive the city at 90 km/h before and after | No new long frames | Long frames went from 5 to 0, and the slowest 1% from 38 to 48 fps | bench | fine |
+| Drive 120 Feet Road, Hiran Magri Road, Durga Nursery Road, and Bhora Ganesh Road | Free way | 473 m, 289 m, 213 m, and 455 m, with 37 to 43 cars around | test player | fine |
+| Play the scouting mission at Rocky's yard | A free way to the gate | A new house stood in front of the gate, because the yard is built only during its missions. The yard and its approach stay open now | test player | fixed |
+| Play The Safe Job, Every Drop, and Borrowed Wheels | Passed | All passed, with no falls | test player | fine |
+| Race Last Bus Home and the race round the old gates | The course is open | The rival buses finished. The test player reached 18 of 22 gates and 22 of 28 in 7 minutes, too slow to finish | test player | fine |
+| Walk round Jag Mandir and the main court of the Lake Palace | No holes, traps, or walls across the way | 536 m on Jag Mandir and 252 m at the palace, with no sticking. Some courts inside the palace were not reached on foot | test player | fine |
 | Reach the far marker of a slide zone with enough points | A medal | You got bronze and ₹210, but the marker started the way back at once, and its message covered the medal. Now a marker rests until you are 40 m away | game | fixed |
 | Start Midnight on Pichola, Very Small Letters, or the Gangaur mission | You talk, then board the boat | A new lake restaurant stood on the meeting place, so you were locked inside it and the story ended there. All three now start on the open slope south of it | game | fixed |
 | Ride a camel or horse at the low wall of a causeway | It stops | It climbed the wall and hung outside it, which lost the camel race. It now feels low walls too | game | fixed, not played again |
