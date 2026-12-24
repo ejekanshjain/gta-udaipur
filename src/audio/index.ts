@@ -3,6 +3,7 @@ import { AnimalCalls } from './animals'
 import { Bank, download, type Space } from './bank'
 import clips from './clips.json'
 import { Engine, type EngineState, move, panner, thin } from './engine'
+import { FRESH, type Fresh, FreshClips } from './fresh'
 import { type Clip, MIX } from './mix'
 import { Music, STATIONS } from './music'
 import { Band, type Tune } from './street'
@@ -14,6 +15,7 @@ export type { EngineKind } from './engine'
 import type { EngineKind } from './engine'
 
 export type SoundId =
+  | Fresh
   | 'pistol'
   | 'smg'
   | 'shotgun'
@@ -41,6 +43,7 @@ export type SoundId =
   | 'bell'
   | 'templeBell'
   | 'conch'
+  | 'trainHorn'
   | 'moo'
   | 'bark'
   | 'pigeons'
@@ -75,8 +78,13 @@ export interface Ambience {
   temple: number
   wild: number
   airport: number
+  bazaar: number
+  ghat: number
+  rain: number
+  station: number
 }
-const BEDS = Object.keys(clips.beds) as (keyof Ambience)[]
+/** The recording of an evening aarti belongs to one temple, so it is a loop with a place. */
+const BEDS = Object.keys(clips.beds).filter(k => k !== 'aarti') as (keyof Ambience)[]
 /** Single sounds that drift in around the listener: which bed calls for them, chance a second, and loudness. */
 const PASSING: [Clip, keyof Ambience, number, number][] = [
   ['horn', 'traffic', 0.2, 0.3],
@@ -91,7 +99,11 @@ const PASSING: [Clip, keyof Ambience, number, number][] = [
   ['peacock', 'wild', 0.03, 0.45],
   ['bark', 'night', 0.08, 0.35],
   ['templeBell', 'temple', 0.09, 0.5],
-  ['conch', 'temple', 0.012, 0.4]
+  ['conch', 'temple', 0.012, 0.4],
+  ['bell', 'bazaar', 0.09, 0.5],
+  ['pigeons', 'ghat', 0.05, 0.6],
+  ['templeBell', 'ghat', 0.02, 0.35],
+  ['trainHorn', 'station', 0.03, 0.5]
 ]
 const MAX_VOICES = 32
 const guns = clips.guns.shots as Record<string, number[][]>
@@ -109,11 +121,15 @@ interface Voice {
   began: number
 }
 
-/** Loops from guns.ogg: the minigun firing, its motor, and a fire. Each has its fade in seconds and its reach in metres. */
-const GUN_LOOPS = {
+/**
+ * Loops that someone or something in the city makes: the minigun, its motor, a fire, and the bells of an aarti. Each has
+ * its fade in seconds and its reach in metres.
+ */
+const LOOPS = {
   minigun: { fade: 0.018, near: 13 },
   motor: { fade: 0.05, near: 4 },
-  fire: { fade: 0.35, near: 3.5 }
+  fire: { fade: 0.35, near: 3.5 },
+  aarti: { fade: 0.8, near: 9, free: true }
 }
 
 /** A looping sound with a level, such as tyre squeal. It frees its nodes after two silent seconds. */
@@ -131,7 +147,8 @@ class Held {
     private readonly bank: Bank,
     private readonly file: string,
     private readonly clip: number[],
-    private readonly o: { fade: number; near?: number; free?: boolean }
+    private readonly o: { fade: number; near?: number; free?: boolean },
+    private readonly out: GainNode = bank.world
   ) {}
 
   set(level: number, at?: { x: number; y: number; z: number }, rate = 1) {
@@ -153,9 +170,9 @@ class Held {
       this.source.connect(this.gain)
       if (this.o.near) {
         this.pan = panner(ctx, this.o.near)
-        this.gain.connect(this.pan).connect(this.bank.world)
+        this.gain.connect(this.pan).connect(this.out)
         this.pan.connect(new GainNode(ctx, { gain: 0.3 })).connect(this.bank.reverb)
-      } else this.gain.connect(this.bank.world)
+      } else this.gain.connect(this.out)
       this.source.start(0, start + Math.random() * length)
     }
     if (this.pan && at) move(this.pan, at)
@@ -205,6 +222,7 @@ export class Sound {
   readonly speech = new Voices(() => (this.paused ? undefined : this.bank))
   private bank?: Bank
   private music?: Music
+  private fresh?: FreshClips
   private ready?: Promise<void>
   private readonly bytes = new Map<string, Promise<ArrayBuffer>>()
   private readonly voices: Voice[] = []
@@ -223,7 +241,11 @@ export class Sound {
     night: 0,
     temple: 0,
     wild: 0,
-    airport: 0
+    airport: 0,
+    bazaar: 0,
+    ghat: 0,
+    rain: 0,
+    station: 0
   }
   private kind: Space = 'open'
   private station: string | null = null
@@ -250,6 +272,8 @@ export class Sound {
     const bank = new Bank(this.bytes)
     this.bank = bank
     this.music = new Music(bank)
+    this.fresh = new FreshClips(bank)
+    this.fresh.warm(['step', 'stepRoad', 'stepRun', 'punch', 'bodyFall', 'doorOpen', 'doorClose'])
     const [siren, skid, wind] = [clips.loops.siren, clips.loops.skid, clips.loops.wind]
     this.held = {
       siren: new Held(bank, 'effects', siren, { fade: 0.08, near: 14 }),
@@ -258,7 +282,7 @@ export class Sound {
       beds: Object.fromEntries(
         BEDS.map(k => [
           k,
-          new Held(bank, `bed-${k}`, [0.15, clips.beds[k]], { fade: 0.9, free: true })
+          new Held(bank, `bed-${k}`, [0.15, clips.beds[k]], { fade: 0.9, free: true }, bank.beds)
         ])
       ) as Record<keyof Ambience, Held>
     }
@@ -324,7 +348,7 @@ export class Sound {
   }
 
   private shot(
-    id: Clip,
+    wanted: Clip | Fresh,
     at: { x: number; y: number; z: number } | undefined,
     level: number,
     rate: number
@@ -332,6 +356,8 @@ export class Sound {
     const { bank } = this
     if (!bank) return
     const { ctx, ear } = bank
+    // Without a recording of its own, a sound borrows the closest clip.
+    const id: Clip = wanted in FRESH ? FRESH[wanted as Fresh][1] : (wanted as Clip)
     const mix = MIX[id]
     const menu = mix.rank === 9
     if (this.paused && !menu) return
@@ -345,18 +371,25 @@ export class Sound {
     if (score < 0.002) return
     if (this.voices.length >= MAX_VOICES && !this.steal(score)) return
 
+    const own = this.fresh?.pick(wanted)
+    if (!own && wanted in FRESH) {
+      const [, , speed = 1, quiet = 1]: readonly [string, Clip, number?, number?] =
+        FRESH[wanted as Fresh]
+      rate *= speed
+      level *= quiet
+    }
     const cue = cues[id]
     const variants = files[id]
-    const buffer = bank.buffer(cue ? 'cues' : id in guns ? 'guns' : 'effects')
+    const buffer = own ?? bank.buffer(cue ? 'cues' : id in guns ? 'guns' : 'effects')
     if (!buffer) return
     let k = 0
-    if (!cue && variants.length > 1) {
+    if (!own && !cue && variants.length > 1) {
       // Never the same recording twice running.
       k = Math.floor(Math.random() * (variants.length - 1))
       if (k >= (this.lastVariant.get(id) ?? variants.length)) k++
       this.lastVariant.set(id, k)
     }
-    const [start, length] = cue ?? variants[k]
+    const [start, length] = own ? [0, own.duration] : (cue ?? variants[k])
     this.lastPlayed.set(id, now)
 
     const source = new AudioBufferSourceNode(ctx, {
@@ -432,14 +465,17 @@ export class Sound {
     return this.bank ? new Band(this.bank, tune) : null
   }
 
-  /** Holds one of the gun loops for whoever makes it. Call it when the level changes, and with 0 to end it. */
-  loop(name: keyof typeof GUN_LOOPS, who: string, level: number, at: THREE.Vector3, rate = 1) {
+  /** Holds a loop for whoever makes it. Call it when the level changes, and with 0 to end it. */
+  loop(name: keyof typeof LOOPS, who: string, level: number, at: THREE.Vector3, rate = 1) {
     if (!this.bank) return
     const key = `${name}|${who}`
     let l = this.loops.get(key)
     if (!l) {
       if (level <= 0) return
-      l = new Held(this.bank, 'guns', clips.guns.loops[name], GUN_LOOPS[name])
+      l =
+        name === 'aarti'
+          ? new Held(this.bank, 'bed-aarti', [0.15, clips.beds.aarti], LOOPS.aarti)
+          : new Held(this.bank, 'guns', clips.guns.loops[name], LOOPS[name])
       this.loops.set(key, l)
     }
     l.set(level, at, rate)
@@ -470,11 +506,11 @@ export class Sound {
   }
 
   /** Lets a radio voice speak over the song. Returns its length in seconds, or null when it has no recording. */
-  host(id: string | null, voice = ''): number | null {
+  host(id: string | null): number | null {
     const { music } = this
     music?.duck(!!id)
     const seconds = id ? this.speech.length(id) : null
-    if (id && music && seconds !== null) void this.speech.say(id, voice, null, 1, music.booth)
+    if (id && music && seconds !== null) void this.speech.say(id, null, { out: music.booth })
     return seconds
   }
 

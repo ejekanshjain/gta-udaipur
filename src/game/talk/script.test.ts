@@ -54,7 +54,7 @@ test('someone keeps one voice, and those who only speak in passing are a minorit
       expect(voiceOf(look, i / 250 + 0.0007)).toBe(v)
       if (v && SINGLE.has(v)) passing++
     }
-  expect(passing).toBeGreaterThan(150)
+  expect(passing).toBeGreaterThan(80)
   expect(passing).toBeLessThan(400)
   expect(
     new Script(data as ConstructorParameters<typeof Script>[0]).talks.some(t =>

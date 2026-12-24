@@ -190,6 +190,8 @@ export class Npc {
     }
     if (dead || (push && push.length() > 160)) this.fall(push, bone, car)
     else this.person.play('hit', { upper: this.speed > 0.5 })
+    const flies = !!push && push.length() > 420
+    this.g.talk.cry(this, dead ? 'dying' : flies ? 'plunge' : 'hit', dead || flies ? 0.85 : 0.8)
     this.onHurt?.(by, dead)
     this.g.crowd.witness(this, by, dead)
   }

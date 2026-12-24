@@ -126,7 +126,7 @@ export class Contacts {
     player.push(-ux * gap * 0.3, -uz * gap * 0.3)
     if (closing < 1.2 || time < (this.bumped.get(n) ?? 0)) return
     this.bumped.set(n, time + 2.5)
-    if (!this.g.talk.react(n, 'bumped', { stop: 1.6 })) sound.play('gasp', { at: n.pos, gain: 0.5 })
+    if (!this.g.talk.react(n, 'bumped', { stop: 1.6 })) this.g.talk.cry(n, 'gasp')
     if (closing > 5 && !n.person.isChild && n.team !== 'friend') {
       n.fall(F.set(ux, 0.15, uz).multiplyScalar(closing * 24))
       sound.play('punch', { at: n.pos, gain: 0.5 })

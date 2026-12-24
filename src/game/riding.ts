@@ -175,6 +175,11 @@ export class Riding {
     this.friend = a
   }
 
+  /** Whether you ride almost as fast as the animal can run. */
+  get gallop() {
+    return !!this.beast && this.riding && this.speed > this.spec.gallop * 0.75
+  }
+
   /** Whether the hero is in the saddle and in charge. */
   get riding() {
     return this.phase === 'ride' && !!this.beast
@@ -247,7 +252,7 @@ export class Riding {
     owner.keep = false
     owner.setMood('hunt')
     owner.person.play('argue', { upper: true })
-    g.sound.play('shout', { at: owner.pos })
+    g.talk.cry(owner, 'gasp')
     const word = a.kind === 'horse' ? 'Arre, my wedding horse!' : `Arre! That is my ${a.kind}!`
     store.set({ subtitle: { who: 'Owner', text: word } })
     g.later(3, () => {
@@ -1124,7 +1129,8 @@ export class Riding {
     ]
     const text = lines[Math.floor(Math.random() * lines.length)]
     store.set({ subtitle: { who: 'Constable', text } })
-    g.sound.play('shout', { at: this.pos, gain: 0.6 })
+    const key = this.beast ?? this
+    g.talk.cry({ key, look: 'constable', seed: 0.3, at: this.pos }, 'gasp')
     g.later(3.2, () => {
       if (store.state.subtitle?.text === text) store.set({ subtitle: null })
     })
@@ -1176,13 +1182,13 @@ export class Riding {
 
   /** Everyone close by reacts at once. */
   private applaud(range: number, how: 'laugh' | 'photo') {
-    let any = false
     for (const n of this.g.crowd.all)
       if (this.calm(n) && n.pos.distanceTo(this.pos) < range && Math.random() < 0.6) {
         this.stare(n, Math.random() < 0.3 ? 'photo' : how)
-        any = true
+        this.g.later(Math.random() * 1.2, () => {
+          if (!n.gone) this.g.talk.cry(n, how === 'laugh' ? 'giggle' : 'gasp', 0.6)
+        })
       }
-    if (any) this.g.sound.play('gasp', { at: this.pos, gain: 0.4 })
   }
 
   /** Keeps a starer facing the show. Returns false for people with somewhere to be. */

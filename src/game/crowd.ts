@@ -306,6 +306,7 @@ export class Crowd {
     this.g.traffic.panic(at, range * 1.3)
     if (range > 60) this.g.talk.commentary.say('explosion')
     let near = 999
+    let seen = 0
     for (const n of this.all) {
       const d = n.pos.distanceTo(at)
       if (d > range || !n.alive || n.team !== 'civilian' || n.keep || n.downFor > 0) continue
@@ -313,9 +314,14 @@ export class Crowd {
       if (n.mood === 'hunt' && n.health > 22) continue
       near = Math.min(near, d)
       this.panic(n, at)
-      if (d < 22) this.g.talk.react(n, range > 60 ? 'explosion' : range > 40 ? 'scared' : 'brawl')
+      seen++
+      const word = range > 60 ? 'explosion' : range > 40 ? 'scared' : 'brawl'
+      if (d < 22 && this.g.talk.react(n, word)) continue
+      // Not everyone finds words. Some gasp or scream, each a little later than the one before.
+      const cry = d < 16 && range > 25 && Math.random() < 0.55 ? 'scream' : 'gasp'
+      if (d < 35) this.g.later(Math.random() * 0.9, () => n.gone || this.g.talk.cry(n, cry, 0.5))
     }
-    if (near < range) this.g.sound.play(near < 14 ? 'gasp' : 'shout', { at, gain: 0.7 })
+    if (seen > 7) this.g.sound.play(near < 14 ? 'gasp' : 'shout', { at, gain: 0.4 })
   }
 
   private panic(n: Npc, from: THREE.Vector3) {
@@ -448,7 +454,7 @@ export class Crowd {
           this.panic(n, v.position)
         } else {
           n.hurt(harm, mine ? 'player' : 'other', F, 'spine', { speed: sp, out: side < 0 ? -1 : 1 })
-          this.g.sound.play('bodyFall', { at: n.pos })
+          this.g.sound.play('carHit', { at: n.pos, gain: Math.min(1.2, 0.5 + sp * 0.05) })
           if (sp > 4) {
             this.g.sound.play('crashSmall', { at: n.pos, gain: 0.35 })
             v.damage(Math.min(0.03, sp * 0.001))
@@ -480,7 +486,7 @@ export class Crowd {
         const dive = jump > left * 0.25 && jump < 9
         w = { until: time + 3, jump: time + jump, way: side > 0 ? 1 : -1, dive, land: 0, shown: 0 }
         this.wits.set(n, w)
-        if (Math.random() < 0.3) this.g.sound.play('gasp', { at: n.pos, gain: 0.5 })
+        this.g.talk.cry(n, v === player.vehicle && sp > 11 ? 'scream' : 'gasp', 0.4)
       }
       n.person.lookAt(P.copy(v.position).setY(v.position.y + 1))
       const h = Math.atan2(-c * w.way, s * w.way)
@@ -650,6 +656,7 @@ export class Crowd {
     this.swings.set(n, time + 0.85 + Math.random() * 0.7)
     n.person.play(action)
     sound.play('whoosh', { at: n.pos })
+    this.g.talk.cry(n, 'effort', 0.45)
     this.g.combat.melee.incoming(n, ACTIONS[action].contact ?? 0.18)
     this.g.later(ACTIONS[action].contact ?? 0.18, () => {
       if (

@@ -1,3 +1,4 @@
+import type { Cast } from '../../audio/voices'
 import type { LookId } from '../../people'
 import type { VoiceId } from './script'
 
@@ -12,19 +13,19 @@ const VOICES: Record<LookId, VoiceId[]> = {
   student_m: ['youngMan1'],
   tshirt: ['youngMan2', 'youngMan1'],
   shopkeeper: ['shopkeeper'],
-  kurta_1: ['shopkeeper', 'auto1', 'chaiwala'],
+  kurta_1: ['shopkeeper', 'auto1', 'chaiwala', 'villageMan'],
   kurta_2: ['chaiwala', 'shopkeeper'],
-  nehru: ['shopkeeper'],
-  turban_1: ['oldMan'],
-  turban_2: ['oldMan'],
+  nehru: ['shopkeeper', 'uncle'],
+  turban_1: ['oldMan', 'villageMan'],
+  turban_2: ['oldMan', 'villageMan'],
   boatman: ['oldMan'],
   retainer: ['oldMan'],
-  driver: ['auto1'],
+  driver: ['auto1', 'auto2'],
   sadhu: ['sadhu'],
   saree_1: ['housewife'],
   saree_2: ['oldWoman'],
-  ghagra_1: ['housewife', 'oldWoman'],
-  ghagra_2: ['oldWoman'],
+  ghagra_1: ['villageWoman', 'housewife', 'oldWoman'],
+  ghagra_2: ['oldWoman', 'villageWoman'],
   salwar_1: ['youngWoman2', 'youngWoman1'],
   salwar_2: ['housewife', 'youngWoman2'],
   kurti_1: ['youngWoman1', 'youngWoman2'],
@@ -74,13 +75,34 @@ const PASSERS: Partial<Record<LookId, VoiceId>> = {
   salwar_2: 'aunty'
 }
 /** Share of them, small enough that most people you meet will talk. */
-const SHARE = 0.28
+const SHARE = 0.14
 
-export function voiceOf(look: LookId, seed: number): VoiceId | null {
+/** The voice of someone with this look. full skips the voices that only speak in passing. */
+export function voiceOf(look: LookId, seed: number, full = false): VoiceId | null {
   const passer = PASSERS[look]
-  if (passer && (seed * 613) % 1 < SHARE) return passer
+  if (passer && !full && (seed * 613) % 1 < SHARE) return passer
   const list = VOICES[look]
   return list ? list[Math.floor(seed * 997) % list.length] : null
+}
+
+/**
+ * The actor who speaks for someone, out of those recorded for their voice. Their seed decides, unless a neighbour has
+ * the same one. A boy keeps the boy's voice and a girl the girl's.
+ */
+export function castOf(
+  look: LookId,
+  seed: number,
+  recorded: Cast[],
+  near: ReadonlySet<Cast>
+): Cast {
+  const own: Cast | null = look === 'school_b' ? '@b' : look === 'school_g' ? '@c' : null
+  if (own && recorded.includes(own)) return own
+  const from = Math.floor(seed * 7919)
+  for (let i = 0; i < recorded.length; i++) {
+    const cast = recorded[(from + i) % recorded.length]
+    if (!near.has(cast)) return cast
+  }
+  return recorded[from % recorded.length] ?? ''
 }
 
 export const kindOf = (v: VoiceId): Kind => KINDS[v] ?? 'local'

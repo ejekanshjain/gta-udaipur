@@ -1,0 +1,171 @@
+import type { Bank } from './bank'
+import type { Clip } from './mix'
+import list from './sfx.json'
+
+type Take = [pack: number, start: number, bytes: number, seconds: number]
+const { packs, takes } = list as unknown as {
+  packs: [name: string, version: string, bytes: number][]
+  takes: Record<string, Take[]>
+}
+
+/**
+ * Sounds that say more than the clips of effects.ogg: which recording they use, and the clip that plays until that
+ * recording exists or has loaded. The clip also sets loudness and reach. The numbers are the speed and level of that
+ * clip when it stands in, for sounds that are not much like it.
+ */
+export const FRESH = {
+  shotgunDouble: ['gun_shotgun_double', 'shotgun'],
+  silenced: ['gun_silenced', 'pistol', 1.7, 0.22],
+  shotFar: ['gun_far', 'pistol'],
+  bulletMetal: ['bullet_metal', 'ricochet'],
+  bulletStone: ['bullet_stone', 'ricochet'],
+  bulletEarth: ['bullet_dirt', 'ricochet'],
+  bulletWood: ['bullet_wood', 'ricochet'],
+  glassShop: ['glass_shop', 'glass'],
+  glassLamp: ['glass_lamp', 'glass'],
+  bodyEarth: ['body_earth', 'bodyFall'],
+  carHit: ['body_car_hit', 'bodyFall'],
+  punchBody: ['punch_body', 'punch'],
+  kick: ['kick_body', 'punch'],
+  slap: ['slap', 'punch'],
+  block: ['block', 'punch', 1.3, 0.7],
+  bladeHit: ['blade_hit', 'punch', 1.35, 1],
+  batHit: ['bat_hit', 'lathi', 0.8, 1],
+  bladeSwing: ['blade_swing', 'whoosh', 1.25, 1],
+  stepRoad: ['step_road', 'step'],
+  stepEarth: ['step_earth', 'step'],
+  stepGrass: ['step_grass', 'step'],
+  stepRun: ['step_run', 'step'],
+  climbWall: ['climb_wall', 'jump'],
+  doorTruckOpen: ['door_truck_open', 'doorOpen'],
+  doorTruckClose: ['door_truck_close', 'doorClose'],
+  doorJeepOpen: ['door_suv_open', 'doorOpen'],
+  doorJeepClose: ['door_suv_close', 'doorClose'],
+  doorLuxuryOpen: ['door_luxury_open', 'doorOpen'],
+  doorLuxuryClose: ['door_luxury_close', 'doorClose'],
+  doorBusOpen: ['door_bus_open', 'doorOpen'],
+  doorBusClose: ['door_bus_close', 'doorClose'],
+  doorWoodOpen: ['door_wood', 'doorOpen'],
+  doorWoodClose: ['door_wood_close', 'doorClose'],
+  startAuto: ['start_auto', 'starter'],
+  startDiesel: ['start_diesel', 'starter', 0.85, 1],
+  partFalls: ['part_falls', 'crashSmall'],
+  crashMid: ['crash_mid', 'crash'],
+  thunder: ['thunder', 'explosion', 0.55, 0.7],
+  firecracker: ['firecracker', 'explosion', 1.6, 0.6],
+  splashCar: ['splash_car', 'splash'],
+  crowdPanic: ['crowd_panic', 'shout']
+} as const satisfies Record<
+  string,
+  readonly [recording: string, clip: Clip, speed?: number, level?: number]
+>
+export type Fresh = keyof typeof FRESH
+
+/** Better recordings for clips that exist. The clip plays until one of these has loaded. */
+const BETTER: Partial<Record<Clip, string>> = {
+  pistol: 'gun_pistol',
+  revolver: 'gun_revolver',
+  katta: 'gun_katta',
+  smg: 'gun_smg',
+  shotgun: 'gun_shotgun_pump',
+  rifle: 'gun_rifle',
+  boltRifle: 'gun_bolt_rifle',
+  sniper: 'gun_sniper',
+  rocketAway: 'gun_rpg_launch',
+  dryFire: 'gun_empty',
+  reload: 'reload_magazine',
+  explosion: 'explosion_car',
+  glass: 'glass_window',
+  punch: 'punch_face',
+  lathi: 'lathi_hit',
+  bodyFall: 'body_stone',
+  step: 'step_stone',
+  land: 'land_hard',
+  doorOpen: 'door_car_open',
+  doorClose: 'door_car_close',
+  starter: 'start_car',
+  crash: 'crash_heavy',
+  crashSmall: 'crash_light',
+  splash: 'splash_big',
+  stepWater: 'step_wet',
+  bell: 'cycle_bell',
+  templeBell: 'temple_bell',
+  conch: 'conch_long',
+  cheer: 'crowd_cheer_mixed',
+  gasp: 'crowd_gasp_mixed',
+  moo: 'cow_moo',
+  bark: 'dog_bark',
+  peacock: 'peacock_call',
+  pigeons: 'pigeons_fly',
+  koel: 'koel_call'
+}
+
+/** Most seconds of decoded sound to keep. At 48 kHz, 100 s take about 19 MB. */
+const KEEP = 100
+
+/**
+ * Generated effects. Each group is one file of small clips, and a clip is decoded the first time it is wanted. A sound
+ * never waits for that: until a take is ready, the older clip plays.
+ */
+export class FreshClips {
+  private readonly bytes = new Map<number, Promise<ArrayBuffer | null>>()
+  /** Decoded takes, the one used last at the end. Null while one is on its way. */
+  private readonly ready = new Map<Take, AudioBuffer | null>()
+  private seconds = 0
+  private readonly last = new Map<string, Take>()
+
+  constructor(private readonly bank: Bank) {}
+
+  /** A take of this sound that can play now and did not play last, or null. */
+  pick(id: Clip | Fresh): AudioBuffer | null {
+    const name = id in FRESH ? FRESH[id as Fresh][0] : BETTER[id as Clip]
+    const all = name && takes[name]
+    if (!all) return null
+    const last = this.last.get(name)
+    const from = Math.floor(Math.random() * all.length)
+    let best: Take | null = null
+    for (let i = 0; i < all.length; i++) {
+      const t = all[(from + i) % all.length]
+      const has = this.ready.get(t)
+      if (has === undefined) void this.decode(t)
+      if (has && (!best || best === last)) best = t
+    }
+    const buffer = best && this.ready.get(best)
+    if (!best || !buffer) return null
+    this.last.set(name, best)
+    this.ready.delete(best)
+    this.ready.set(best, buffer)
+    return buffer
+  }
+
+  /** Decodes some sounds before anyone needs them. */
+  warm(ids: (Clip | Fresh)[]) {
+    for (const id of ids) this.pick(id)
+  }
+
+  private async decode(t: Take) {
+    this.ready.set(t, null)
+    let file = this.bytes.get(t[0])
+    if (!file) {
+      const [name, version, bytes] = packs[t[0]]
+      file = fetch(`${import.meta.env.BASE_URL}audio/sfx/${name}.bin?v=${version}`)
+        .then(r => (r.ok ? r.arrayBuffer() : null))
+        // A pack of another length belongs to another version of the game.
+        .then(b => (b?.byteLength === bytes ? b : null))
+        .catch(() => null)
+      this.bytes.set(t[0], file)
+    }
+    const data = await file
+    const buffer =
+      data && (await this.bank.ctx.decodeAudioData(data.slice(t[1], t[1] + t[2])).catch(() => null))
+    if (!buffer) return
+    this.ready.set(t, buffer)
+    this.seconds += buffer.duration
+    for (const [old, b] of this.ready) {
+      if (this.seconds < KEEP) break
+      if (!b || old === t) continue
+      this.ready.delete(old)
+      this.seconds -= b.duration
+    }
+  }
+}

@@ -812,13 +812,13 @@ export function aarti(s: Stage) {
       () => priest.pos.z
     )
   }
-  const band = g.sound.band('aarti')
+  const who = `aarti ${priest.pos.x}`
   let bell = 0
-  s.ends.push(() => band?.stop())
+  s.ends.push(() => g.sound.loop('aarti', who, 0, priest.pos))
   s.tick = () => {
-    band?.update(priest.pos)
+    g.sound.loop('aarti', who, 1, priest.pos)
     if (s.t > bell) {
-      bell = s.t + between(2, 4)
+      bell = s.t + between(5, 11)
       g.sound.play('templeBell', { at: priest.pos, gain: 0.7 })
     }
     return g.view.sky.hour > 20.4 || g.view.sky.hour < 18

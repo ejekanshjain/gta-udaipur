@@ -163,7 +163,7 @@ export class Fauna {
       owner.person.stop()
       owner.keep = false
       owner.setMood('hunt')
-      g.sound.play('shout', { at: owner.pos })
+      g.talk.react(owner, 'insult', { loud: 1.5 }) || g.talk.cry(owner, 'scream')
     }
     this.outrage(a, killed)
   }
@@ -173,12 +173,11 @@ export class Fauna {
     const { g } = this
     const holy = a.kind === 'cow' ? 1 : a.kind === 'elephant' || a.kind === 'camel' ? 0.6 : 0.25
     let left = Math.round(holy * (killed ? 6 : 3))
-    let any = false
     for (const n of g.crowd.all) {
       if (n.mood !== 'calm' || n.team !== 'civilian' || n.keep || !n.alive || n.person.isChild)
         continue
       if (n.pos.distanceTo(a.position) > 24) continue
-      any = true
+      if (!g.talk.react(n, 'insult', { loud: 1.4 })) g.talk.cry(n, 'gasp', 0.6)
       if (left <= 0) {
         n.person.play('argue', { upper: true })
         continue
@@ -187,7 +186,6 @@ export class Fauna {
       n.person.stop()
       n.setMood('hunt')
     }
-    if (any) g.sound.play('shout', { at: a.position })
   }
 
   /** Others of its kind close by take fright. */
@@ -453,7 +451,7 @@ export class Fauna {
         if (!n || a.dead || a.rein) return
         n.face(a.position.x, a.position.z, 0.2)
         n.person.play('argue', { upper: true })
-        g.sound.play('shout', { at: n.pos, gain: 0.5 })
+        g.talk.react(n, a.kind === 'dog' ? 'dog' : 'insult', { loud: 1.2 })
         g.later(0.7, () => a.alarm(x, z, a.kind === 'langur' ? 5 : 2.5))
       })
     }

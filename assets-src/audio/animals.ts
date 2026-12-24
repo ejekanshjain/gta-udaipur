@@ -4,7 +4,7 @@
  *
  * Usage: bun assets-src/audio/animals.ts [cache_folder]
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { type Mono, read, SR, write } from './dsp'
 
@@ -274,6 +274,14 @@ for (const [name, { from, length }] of Object.entries(CALLS)) {
   sheet[name] = []
   for (const t of from)
     for (const c of calls(mono(t[0]), t[2], length)) {
+      sheet[name].push([round(at / SR), round(c.length / SR)])
+      parts.push(c, new Float32Array(Math.round(SR * 0.05)))
+      at += c.length + Math.round(SR * 0.05)
+    }
+  // Calls from extra/calls are single and clean already.
+  const dir = path.join(import.meta.dirname, 'extra/calls')
+  for (const f of readdirSync(dir).filter(f => f.startsWith(`${name}_`)))
+    for (const c of calls(read(path.join(dir, f))[0], 1, [length[0], 3])) {
       sheet[name].push([round(at / SR), round(c.length / SR)])
       parts.push(c, new Float32Array(Math.round(SR * 0.05)))
       at += c.length + Math.round(SR * 0.05)

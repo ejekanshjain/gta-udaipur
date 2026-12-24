@@ -1,7 +1,7 @@
 import type { Bank } from './bank'
 import { move, panner } from './engine'
 
-export type Tune = 'baraat' | 'aarti' | 'drums'
+export type Tune = 'baraat' | 'drums'
 
 /** Beats a minute, then sixteen steps: low hit, high slap, and bell. 1 is loud and 0 is silent. */
 const PARTS: Record<Tune, { bpm: number; low: number[]; high: number[]; bell: number[] }> = {
@@ -10,12 +10,6 @@ const PARTS: Record<Tune, { bpm: number; low: number[]; high: number[]; bell: nu
     low: [1, 0, 0, 0.6, 0, 0, 1, 0, 0.9, 0, 0, 0.6, 0, 0.5, 1, 0],
     high: [0.4, 0, 0.7, 0, 0.8, 0.3, 0, 0.7, 0.4, 0, 0.7, 0, 0.8, 0.3, 0.5, 0.7],
     bell: [0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0]
-  },
-  aarti: {
-    bpm: 96,
-    low: [0.7, 0, 0, 0, 0.4, 0, 0.4, 0, 0.7, 0, 0, 0, 0.4, 0, 0, 0],
-    high: [0, 0, 0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0],
-    bell: [1, 0.3, 0.6, 0.3, 1, 0.3, 0.6, 0.3, 1, 0.3, 0.6, 0.3, 1, 0.3, 0.6, 0.3]
   },
   drums: {
     bpm: 112,
@@ -75,7 +69,7 @@ export class Band {
   ) {
     const { ctx } = bank
     this.out = new GainNode(ctx, { gain: 0 })
-    this.out.gain.setTargetAtTime(tune === 'aarti' ? 0.5 : 0.8, ctx.currentTime, 0.8)
+    this.out.gain.setTargetAtTime(0.8, ctx.currentTime, 0.8)
     this.pan = panner(ctx, 7)
     this.out.connect(this.pan).connect(bank.world)
     this.pan.connect(new GainNode(ctx, { gain: 0.2 })).connect(bank.reverb)
@@ -132,10 +126,9 @@ export class Band {
   }
 
   private ring(t: number, k: number) {
-    const hz = this.tune === 'aarti' ? 1250 : 3100
-    const g = this.shape(t, k * 0.1, this.tune === 'aarti' ? 0.5 : 0.12)
+    const g = this.shape(t, k * 0.1, 0.12)
     for (const m of [1, 2.76, 5.4]) {
-      const o = new OscillatorNode(this.bank.ctx, { frequency: hz * m })
+      const o = new OscillatorNode(this.bank.ctx, { frequency: 3100 * m })
       o.connect(g)
       o.start(t)
       o.stop(t + 0.5)

@@ -321,8 +321,10 @@ export const play: Activity['run'] = async (m, a) => {
         wickets++
         over.push('W')
         g.activities.banner('Caught!', 'He will talk about that one for years.', 'bad')
-        g.sound.play('cheer', { gain: 0.6 })
-        for (const k of field) k.n.person.play('cheer')
+        for (const k of field) {
+          k.n.person.play('cheer')
+          g.later(Math.random() * 0.8, () => k.n.gone || g.talk.cry(k.n, 'cheer', 0.7))
+        }
       } else {
         const n = Number(got)
         runs += n

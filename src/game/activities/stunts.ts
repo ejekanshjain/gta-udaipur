@@ -278,7 +278,7 @@ export class Stunts implements Feature {
         fresh ? `${name}, ${text}. ${done} of ${of}` : text,
         'good'
       )
-      g.sound.play('cheer', { gain: 0.8 })
+      g.talk.cry(g.player, 'cheer')
       if (fresh) g.save()
     }
   }

@@ -1,15 +1,18 @@
 import * as THREE from 'three'
+import type { Cast } from '../../audio/voices'
 import { ACTIONS, type Action, type Area, type LookId, type Person } from '../../people'
 import { RICKSHAWS } from '../../vehicles'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
+import type { Player } from '../player'
 import type { Fright } from '../reckless'
 import { num } from '../save'
 import { store } from '../store'
 import { type Act, answer, type Goods, type Meeting, options, purse, type Reply } from './choices'
 import { Commentary } from './commentary'
+import { CRIES, type Cry, Hush } from './cries'
 import { INSTEAD, Passing, SINGLE } from './passing'
-import { type Kind, kindOf, looksFor, voiceOf } from './people'
+import { castOf, type Kind, kindOf, looksFor, voiceOf } from './people'
 import { type Line, Script, speakTime, type VoiceId } from './script'
 
 /** Anyone who can speak: a person on foot, or a driver whose voice comes from the vehicle. */
@@ -17,8 +20,18 @@ interface Speaker {
   /** Remembers who spoke, so nobody shouts twice in a row. */
   key: object
   voice: VoiceId
+  /** Which of the actors recorded for the voice. */
+  cast: Cast
   at: THREE.Vector3
   person: Person | null
+}
+
+/** Someone without a body on the street, such as a driver. key tells them from everyone else. */
+export interface Rider {
+  key: object
+  look: LookId
+  seed: number
+  at: THREE.Vector3
 }
 
 /** What someone remembers about you. */
@@ -50,6 +63,10 @@ export interface Casting {
 const REACH = 2.7
 /** Seconds you may stay silent before they walk on. */
 const PATIENCE = 9
+/** Two people closer than this many metres do not get the same actor. */
+const EARSHOT = 14
+/** Nobody hears a cry from farther away. */
+const CRY_FAR = 55
 const V = new THREE.Vector3()
 const { clamp } = THREE.MathUtils
 
@@ -117,6 +134,11 @@ export class Talk {
   private swingEnd = 0
   private remarkAt = 20
   private readonly voices = new WeakMap<Npc, VoiceId>()
+  private readonly casts = new WeakMap<object, Cast>()
+  private readonly hush = new Hush()
+  /** The line that someone is in the middle of. */
+  private readonly lines = new WeakMap<object, { id: string; end: number }>()
+  private warmAt = 0
   private readonly goods = new WeakMap<Npc, Goods>()
   private readonly kinds = new WeakMap<Npc, Kind>()
   private readonly tags = new WeakMap<Npc, string>()
@@ -140,7 +162,7 @@ export class Talk {
     void Script.load().then(s => {
       this.script = s
       // The heroes speak first and most often. Every other voice loads when its owner first speaks.
-      g.sound.speech.warm(['veer', 'meera', 'commentator'])
+      g.sound.speech.warm(['veer.cry', 'meera.cry', 'veer', 'meera', 'commentator'])
     })
     g.traffic.reckless.listeners.add(f => this.fright(f))
     g.saves.add('talk', {
@@ -176,6 +198,24 @@ export class Talk {
       if (v) this.voices.set(n, v)
     }
     return v
+  }
+
+  /** The actor who speaks for someone, which stays the same for as long as you meet them. */
+  private castFor(n: Npc, voice: VoiceId): Cast {
+    let cast = this.casts.get(n)
+    if (cast === undefined) {
+      const near = new Set<Cast>()
+      for (const o of this.g.crowd.all) {
+        const c = o !== n && this.voices.get(o) === voice ? this.casts.get(o) : undefined
+        if (c !== undefined && o.pos.distanceTo(n.pos) < EARSHOT) near.add(c)
+      }
+      const recorded = this.g.sound.speech.casts(voice)
+      // The list of recordings may still be on its way.
+      if (!recorded.length) return ''
+      cast = castOf(n.look, n.person.seed, recorded, near)
+      this.casts.set(n, cast)
+    }
+    return cast
   }
 
   private memo(n: Npc): Memo {
@@ -238,7 +278,9 @@ export class Talk {
 
   private of(n: Npc): Speaker | null {
     const voice = this.voiceFor(n)
-    return voice ? { key: n, voice, at: n.pos, person: n.person } : null
+    return voice
+      ? { key: n, voice, cast: this.castFor(n, voice), at: n.pos, person: n.person }
+      : null
   }
 
   /** Someone on foot says a line that fits the situation. Returns how long it takes, or 0 when they have no words. */
@@ -266,9 +308,13 @@ export class Talk {
 
   private utter(s: Speaker, line: Line, main: boolean, loud: number) {
     const { g } = this
-    const seconds = g.sound.speech.length(line.id) ?? speakTime(line)
+    const { speech } = g.sound
+    const own = line.id + s.cast
+    const id = speech.length(own) === null ? line.id : own
+    const seconds = speech.length(id) ?? speakTime(line)
     this.rests.set(s.key, g.time + seconds)
-    void g.sound.speech.say(line.id, line.voice, s.at, loud)
+    this.lines.set(s.key, { id, end: g.time + seconds })
+    void speech.say(id, s.at, { loud })
     if (s.person) s.person.speech = seconds
     // People you only overhear are heard, not subtitled, so the screen stays clear.
     if (main) this.show(line, seconds)
@@ -288,15 +334,93 @@ export class Talk {
    * subtitle. Returns how long it takes, or 0 when the voice has no such line.
    */
   tell(voice: VoiceId, situation: string, at: THREE.Vector3, text = true, loud = 1) {
-    return this.say({ key: at, voice, at, person: null }, situation, text, loud)
+    return this.say({ key: at, voice, cast: '', at, person: null }, situation, text, loud)
   }
 
   /** The hero says something to nobody in particular. Returns how long it takes. */
   hero(situation: string) {
     const { player } = this.g
-    const s = { key: player, voice: player.hero, at: player.pos, person: player.person }
+    const s: Speaker = {
+      key: player,
+      voice: player.hero,
+      cast: '',
+      at: player.pos,
+      person: player.person
+    }
     return this.talking ? 0 : this.say(s, situation, true, 1.1)
   }
+
+  /**
+   * A gasp, a scream, or another short sound in that person's own voice. Rare enough that nobody sounds like a machine:
+   * chance is how often it is heard at all, and each person rests between two. Returns whether it plays.
+   */
+  cry(who: Npc | Player | Rider, cry: Cry, chance = 1) {
+    const { g, script } = this
+    if (!script || Math.random() > chance || store.state.cinema) return false
+    const s = this.throat(who)
+    if (!s || s.at.distanceTo(g.player.pos) > CRY_FAR || !this.hush.allows(s.key, cry, g.time))
+      return false
+    const { loud, cuts } = CRIES[cry]
+    const { speech } = g.sound
+    const now = this.lines.get(s.key)
+    if (now && g.time < now.end) {
+      if (!cuts) return false
+      speech.cut(now.id)
+    }
+    const line = script.pick(s.voice, cry)
+    if (!line) return false
+    const id = speech.length(line.id + s.cast) === null ? line.id : line.id + s.cast
+    const seconds = speech.length(id)
+    if (seconds === null) return false
+    this.hush.cried(s.key, cry, g.time)
+    this.lines.set(s.key, { id, end: g.time + seconds })
+    // The actors scream in falsetto, so a man in fright would sound like a woman. A slower tape brings him back down.
+    const man = script.voices[s.voice].sex === 'm' && s.voice !== 'child'
+    const low = man && (cry === 'plunge' || cry === 'scream') ? 0.88 : 1
+    void speech.say(id, s.at, { loud, cry: true, rate: low * (0.97 + Math.random() * 0.06) })
+    if (s.person) s.person.speech = seconds
+    return true
+  }
+
+  /** Whose voice a cry has. People who speak in passing only borrow the voice that suits their look. */
+  private throat(who: Npc | Player | Rider): Speaker | null {
+    if (who === this.g.player) {
+      const { hero, pos, person } = this.g.player
+      return { key: who, voice: hero, cast: '', at: pos, person }
+    }
+    if ('key' in who) {
+      const voice = voiceOf(who.look, who.seed, true)
+      return (
+        voice && { key: who.key, voice, cast: this.riderCast(who, voice), at: who.at, person: null }
+      )
+    }
+    const n = who as Npc
+    let voice = this.voiceFor(n)
+    if (voice && !this.script?.has(voice, 'gasp')) voice = voiceOf(n.look, n.person.seed, true)
+    return voice && { key: n, voice, cast: this.castFor(n, voice), at: n.pos, person: n.person }
+  }
+
+  private riderCast(r: Rider, voice: VoiceId): Cast {
+    let cast = this.casts.get(r.key)
+    if (cast === undefined) {
+      cast = castOf(r.look, r.seed, this.g.sound.speech.casts(voice), new Set())
+      this.casts.set(r.key, cast)
+    }
+    return cast
+  }
+
+  /** Fetches the cries of whoever is close, one at a time, because a late gasp is worse than none. */
+  private warm() {
+    const { g } = this
+    if (g.time < this.warmAt) return
+    this.warmAt = g.time + 0.4
+    const n = g.crowd.nearest(g.player.pos, 32, m => m.alive && !this.warmed.has(m))
+    if (!n) return
+    this.warmed.add(n)
+    const s = this.throat(n)
+    if (s) void g.sound.speech.fetch(`${s.voice}${s.cast}.cry`)
+  }
+  private readonly warmed = new WeakSet<Npc>()
 
   private busy(key: object) {
     return this.g.time < (this.rests.get(key) ?? 0)
@@ -351,7 +475,12 @@ export class Talk {
                 ? voiceOf(crew[0], riders[0]?.seed ?? 0.4)
                 : null
       if (!voice) return
-      who = { key: v, voice, at: v.position, person: riders[0] ?? null }
+      const seed = riders[0]?.seed ?? 0.4
+      const cast = this.riderCast(
+        { key: v, look: crew[0] ?? 'driver', seed, at: v.position },
+        voice
+      )
+      who = { key: v, voice, cast, at: v.position, person: riders[0] ?? null }
       if (!this.may(who)) return
       const say =
         kind === 'bump'
@@ -471,6 +600,8 @@ export class Talk {
     const cast = new Map<VoiceId, Npc>()
     c.voices.forEach((v, i) => {
       this.cast(people[i], v)
+      // The actors of a conversation recorded it together.
+      this.casts.set(people[i], '')
       people[i].person.speech = 0
       cast.set(v, people[i])
     })
@@ -784,6 +915,7 @@ export class Talk {
       this.around()
       this.passing.update()
       this.search()
+      this.warm()
     }
     const n = this.partner
     if (!n) return
@@ -834,6 +966,9 @@ export class Talk {
       if (n !== this.partner) {
         this.partner = n
         this.at = 0
+        const s = n && this.of(n)
+        // Their answers load while you decide what to say.
+        if (s) void this.g.sound.speech.fetch(s.voice + s.cast)
       }
     }
     this.publish()

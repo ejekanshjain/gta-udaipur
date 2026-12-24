@@ -598,7 +598,7 @@ export const CITY: MissionDef[] = [
       mark()
       g.player.frozen = true
       g.player.person.play('dance', { loop: true })
-      g.sound.play('cheer', { at: g.player.pos })
+      g.sound.play('cheer', { at: g.player.pos, gain: 0.8 })
       await m.wait(7)
       g.player.person.stop('dance')
       g.player.frozen = false

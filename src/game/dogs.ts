@@ -180,6 +180,13 @@ export class Dogs {
     this.fly(dt)
   }
 
+  /** Whether a dog is after you. */
+  get hunt() {
+    for (const d of this.dogs.values())
+      if (d.state === 'chase' && d.prey?.at === 'player') return true
+    return false
+  }
+
   private run(d: Dog, dt: number) {
     const { g } = this
     const { a } = d
@@ -236,14 +243,13 @@ export class Dogs {
     if (d.prey?.at === 'player') {
       g.player.strike(5 + d.nerve * 4, V.copy(d.a.position), 'dog')
       g.camera.jolt(0.25)
-      if (Math.random() < 0.5) g.sound.play('gasp', { at: g.player.pos, gain: 0.6 })
     } else if (d.prey?.at === 'person') {
       const { n } = d.prey
       V.copy(n.pos).sub(d.a.position).setY(0).normalize()
       n.stunned = n.person.stagger(V, 0.45) + 0.6
       n.health -= 4
       if (n.mood === 'calm') g.crowd.scare(at, 2.5)
-      g.sound.play('gasp', { at: n.pos })
+      g.talk.cry(n, 'hit')
     }
   }
 

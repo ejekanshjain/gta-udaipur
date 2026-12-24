@@ -194,7 +194,7 @@ export class Weather {
     if (this.air.rain < 0.6 || g.time < this.thunderAt) return
     this.thunderAt = g.time + 14 + Math.random() * 30
     this.flash = 1
-    g.later(0.8 + Math.random() * 2.4, () => g.sound.play('explosion', { gain: 0.3, rate: 0.45 }))
+    g.later(0.8 + Math.random() * 2.4, () => g.sound.play('thunder', { gain: 0.45, rate: 0.8 }))
   }
 }
 

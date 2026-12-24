@@ -506,7 +506,7 @@ export const EVENTS: {
       const { g } = m
       const p = g.player
       who.person.play('wave', { loop: true })
-      g.sound.play('shout', { at: who.pos })
+      g.talk.cry(who, 'scream')
       const n = m.actor('tshirt', who.pos.x + 1.4, who.pos.z + 1, 0)
       n.health = 45
       n.team = 'gang'
@@ -593,7 +593,7 @@ export const EVENTS: {
       d.ram = false
       d.nerve = 0.5
       d.pace = 1.35
-      g.sound.play('shout', { at: who.pos })
+      g.talk.cry(who, 'scream')
       const stop = m.track(v, 'enemy', 'Phone Snatcher')
       m.objective('Stop the bike')
       void m

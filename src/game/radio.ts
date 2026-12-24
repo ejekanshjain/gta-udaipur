@@ -116,7 +116,7 @@ export class Radio {
       if (!about(line)) line = null
     }
     if (!line) return
-    const seconds = g.sound.host(line.id, line.voice) ?? speakTime(line) + 1
+    const seconds = g.sound.host(line.id) ?? speakTime(line) + 1
     this.endAt = g.time + seconds + 0.6
     store.set({
       radio: {

@@ -527,7 +527,7 @@ export class Police {
     v.engineOn = false
     v.input.throttle = 0
     v.input.handbrake = true
-    this.g.sound.play('doorOpen', { at: v.position })
+    this.g.sound.play('doorJeepOpen', { at: v.position })
   }
 
   /** At five stars one officer at a time brings a minigun, and the next comes a minute after he falls. */
@@ -624,12 +624,14 @@ export class Police {
     this.g.sound.siren(!!lead, lead ? lead.driver.v.position : null)
     if (seen && time > this.shoutAt && feet.length && feet[0].far < 16 && !this.g.missions.active) {
       this.shoutAt = time + 9 + Math.random() * 5
-      const text = SHOUTS[Math.floor(Math.random() * SHOUTS.length)]
-      this.g.sound.play('shout', { at: feet[0].n.pos })
-      store.set({ subtitle: { who: 'Constable', text } })
-      this.g.later(2.6, () => {
-        if (store.state.subtitle?.text === text) store.set({ subtitle: null })
-      })
+      // Words without a recording still show as a subtitle.
+      if (!this.g.talk.react(feet[0].n, 'chase', { main: true, loud: 1.5 })) {
+        const text = SHOUTS[Math.floor(Math.random() * SHOUTS.length)]
+        store.set({ subtitle: { who: 'Constable', text } })
+        this.g.later(2.6, () => {
+          if (store.state.subtitle?.text === text) store.set({ subtitle: null })
+        })
+      }
     }
   }
 
@@ -746,7 +748,7 @@ export class Police {
         this.loose.push(...u.out.splice(0))
         u.state = 'chase'
         u.since = time
-        this.g.sound.play('doorClose', { at: v.position })
+        this.g.sound.play('doorJeepClose', { at: v.position })
       } else if (!left && !u.crew) u.state = 'out'
       return
     }
@@ -845,7 +847,7 @@ export class Police {
     o.n.face(v.position.x, v.position.z, dt)
     if (!this.grip) {
       v.openDoor(0, true)
-      sound.play('doorOpen', { at: door })
+      sound.play('doorJeepOpen', { at: door })
       o.n.person.play('take', { rate: 1.3 })
     }
     this.grip += dt

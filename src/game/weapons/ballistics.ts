@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import type { SoundId } from '../../audio'
 import type { Person } from '../../people'
 import type { Vehicle } from '../../vehicles'
 import { COVER, ROAD } from '../../world/data'
@@ -188,15 +189,15 @@ export class Ballistics {
     const body = hit.collider.parent()
     if (body?.isDynamic() && g.debris.shove(body, D, E, Math.min(3, power * 0.08))) {
       fx.impact('wood', E, N, 0.7)
+      this.thud('bulletWood')
       this.effect(s)
       return { keep: 0.6, dist }
     }
     const kind = this.surface(E, N)
     fx.impact(kind, E, N, damage > 50 || s.stream ? 1.4 : 1)
-    if (kind !== 'earth' && g.time > this.ricochetAt && Math.random() < 0.35) {
-      this.ricochetAt = g.time + 0.12
-      g.sound.play('ricochet', { at: E, gain: 0.6 })
-    }
+    if (kind !== 'earth' && Math.random() < 0.2) this.thud('ricochet')
+    else
+      this.thud(kind === 'earth' ? 'bulletEarth' : kind === 'metal' ? 'bulletMetal' : 'bulletStone')
     this.effect(s)
     return { keep: 0, dist }
   }
@@ -285,7 +286,16 @@ export class Ballistics {
       g.player.hurt(power * 0.3, s.by instanceof Object ? s.by.pos : O, this.gunOf(s.by))
     else if (v.spec.class === 'bike') this.occupant(v, power * 0.5, s)
     fx.impact('metal', E, N, 1, v)
+    this.thud('bulletMetal')
     return 0
+  }
+
+  /** What a bullet hits. A burst makes one sound every few rounds. */
+  private thud(id: SoundId) {
+    const { g } = this
+    if (g.time < this.ricochetAt) return
+    this.ricochetAt = g.time + 0.09
+    g.sound.play(id, { at: E, gain: 0.6 })
   }
 
   /** Drops one window out of its frame. */

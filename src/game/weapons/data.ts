@@ -286,7 +286,7 @@ export const WEAPONS = {
     bloom: 0.02,
     loose: 0.03,
     pellets: 9,
-    sound: 'shotgun',
+    sound: 'shotgunDouble',
     pitch: 0.92,
     climb: 0.062,
     sway: 0.016,

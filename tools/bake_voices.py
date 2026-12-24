@@ -3,11 +3,16 @@
 Usage: python3 tools/bake_voices.py [folder]
 
 The folder holds one audio file per line id from lines.json and story.json in assets-src/voices, such as oldMan_greet_1.mp3.
-It defaults to claude-scratchpad/voices/raw. Lines without a file are listed and left out, so you can run
-this at any time. Each voice becomes public/audio/voices/<voice>.bin, which holds small Ogg files one after
-the other. index.json gives [first byte, byte count, seconds] for every line, so the game decodes one line
-at a time. Needs ffmpeg and NumPy.
+A second or third actor for the same words adds @b or @c, as in oldMan_greet_1@b.mp3. It defaults to
+claude-scratchpad/voices/raw. Lines without a file are listed and left out, so you can run this at any time.
+
+Each voice becomes public/audio/voices/<voice>.bin, which holds small Ogg files one after the other. Its short cries go to
+<voice>.cry.bin, so the game can fetch them ahead of time. index.json lists the packs as [name, version, bytes] and every
+line as [pack, first byte, byte count, seconds]. The version follows the content, so a browser never mixes an old pack with
+a new index. Needs ffmpeg and NumPy.
 """
+import hashlib
+import inspect
 import json
 import re
 import subprocess
@@ -19,6 +24,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'public/audio/voices'
+# Finished clips by content, so the next run only encodes new recordings.
+CACHE = ROOT / 'claude-scratchpad/voices/cache'
 RATE = 24000
 FRAME = RATE // 100
 # Average level of the voiced parts in decibels, by delivery. The first match counts.
@@ -26,6 +33,9 @@ LEVELS = [('whisper|mutter', -23), ('shout|scream|roar|yell|shriek|bellow|callin
 # Pauses longer than this many frames shrink to it, so nobody stands silent in the middle of a shout.
 PAUSE = 40
 PEAK = 10 ** (-1.5 / 20)
+# Short sounds that people make at once, without waiting for a download.
+CRIES = {'hit', 'plunge', 'dying', 'effort', 'gasp', 'scream', 'cheer', 'giggle'}
+CASTS = ('', '@b', '@c')
 
 
 def read(path):
@@ -64,42 +74,72 @@ def tidy(a, level_db):
     return a
 
 
-def bake(path, emotion):
-    a = tidy(read(path), next(db for words, db in LEVELS if re.search(words, emotion)))
+def bake(path, level):
+    try:
+        a = tidy(read(path), level)
+    except subprocess.CalledProcessError:
+        return None
     if a is None:
         return None
     ogg = subprocess.run(
         ['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
-         '-map_metadata', '-1', '-c:a', 'libopus', '-b:a', '24k', '-application', 'voip', '-f', 'ogg', '-'],
+         '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact',
+         '-c:a', 'libopus', '-b:a', '24k', '-application', 'voip', '-f', 'ogg', '-'],
         input=a.astype(np.float32).tobytes(), check=True, capture_output=True).stdout
     return ogg, round(len(a) / RATE, 2)
+
+
+RECIPE = f'{inspect.getsource(tidy)}{inspect.getsource(bake)}{RATE}{PAUSE}{PEAK}'.encode()
+
+
+def cached(path, emotion):
+    level = next(db for words, db in LEVELS if re.search(words, emotion))
+    file = CACHE / hashlib.sha1(RECIPE + str(level).encode() + path.read_bytes()).hexdigest()
+    if file.exists():
+        seconds, ogg = file.read_bytes().split(b'\n', 1)
+        return ogg, float(seconds)
+    r = bake(path, level)
+    if r:
+        part = file.with_suffix('.part')
+        part.write_bytes(f'{r[1]}\n'.encode() + r[0])
+        part.rename(file)
+    return r
 
 
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'claude-scratchpad/voices/raw'
     lines = [l for f in ('lines.json', 'story.json') for l in json.loads((ROOT / 'assets-src/voices' / f).read_text('utf8'))['lines']]
     files = {f.stem: f for f in sorted(folder.glob('*')) if f.suffix in ('.mp3', '.wav', '.ogg', '.m4a', '.flac')}
-    known = {l['id'] for l in lines}
-    todo = [l for l in lines if l['id'] in files]
+    jobs = [(l, cast, l['id'] + cast) for l in lines for cast in CASTS if l['id'] + cast in files]
+    CACHE.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(3) as pool:
-        done = list(pool.map(lambda l: bake(files[l['id']], l['emotion']), todo))
+        done = list(pool.map(lambda j: cached(files[j[2]], j[0]['emotion']), jobs))
     OUT.mkdir(parents=True, exist_ok=True)
-    packs, index, silent = {}, {}, []
-    for l, r in zip(todo, done):
+    packs, cues, silent = {}, {}, []
+    for (l, cast, key), r in zip(jobs, done):
         if r is None:
-            silent.append(l['id'])
+            silent.append(key)
             continue
-        pack = packs.setdefault(l['voice'], bytearray())
-        index[l['id']] = [len(pack), len(r[0]), r[1]]
+        name = l['voice'] + cast + ('.cry' if l['situation'] in CRIES else '')
+        pack = packs.setdefault(name, bytearray())
+        cues[key] = [list(packs).index(name), len(pack), len(r[0]), r[1]]
         pack += r[0]
-    for voice, pack in packs.items():
-        (OUT / f'{voice}.bin').write_bytes(pack)
+    for name, pack in packs.items():
+        file = OUT / f'{name}.bin'
+        if not file.exists() or file.read_bytes() != pack:
+            file.write_bytes(pack)
+    index = {'packs': [[k, hashlib.sha1(v).hexdigest()[:8], len(v)] for k, v in packs.items()], 'cues': cues}
     (OUT / 'index.json').write_text(json.dumps(index, separators=(',', ':')) + '\n')
     size = sum(map(len, packs.values())) / 1e6
-    print(f'Packed {len(index)} of {len(lines)} lines into {len(packs)} files, {size:.1f} MB.')
-    slow = [k for k, v in index.items() if v[2] > 6]
+    print(f'Packed {len(cues)} recordings of {len(lines)} lines into {len(packs)} files, {size:.1f} MB.')
+    slow = [k for k, v in cues.items() if v[3] > 6]
     missing = [l['id'] for l in lines if l['id'] not in files]
-    for label, ids in (('Missing', missing), ('Silent', silent), ('Longer than 6 s', slow), ('Not in the script', sorted(set(files) - known))):
+    # A cast counts as started once one line of it is there. Overheard talks keep the first cast.
+    casts = {(l['voice'], cast) for l, cast, _ in jobs if cast}
+    partial = [l['id'] + c for l in lines for v, c in casts if l['voice'] == v and not l.get('talk') and l['id'] + c not in files]
+    known = {key for _, _, key in jobs}
+    for label, ids in (('Missing', missing), ('Missing in a second or third cast', partial), ('Silent or broken', silent),
+                       ('Longer than 6 s', slow), ('Not in the script', sorted(set(files) - known))):
         if ids:
             print(f'{label}: {len(ids)}, such as {", ".join(ids[:8])}')
 

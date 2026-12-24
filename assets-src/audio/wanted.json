@@ -1,181 +1,1613 @@
 [
-  {"id": "gun_pistol", "group": "guns", "prompt": "One gunshot from a 9 mm semi-automatic pistol, punchy crack with the slide clacking back. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 1.2, "loop": false, "takes": 4, "priority": 1},
-  {"id": "gun_smg", "group": "guns", "prompt": "One gunshot from a 9 mm submachine gun, tight dry crack with a fast bolt click. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 0.6, "loop": false, "takes": 5, "priority": 1},
-  {"id": "gun_shotgun_pump", "group": "guns", "prompt": "One 12-gauge pump-action shotgun blast, heavy boom, no pumping sound. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 1.8, "loop": false, "takes": 4, "priority": 1},
-  {"id": "gun_rifle", "group": "guns", "prompt": "One gunshot from an assault rifle in 7.62 mm, hard supersonic crack with a metallic action. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 0.9, "loop": false, "takes": 5, "priority": 1},
-  {"id": "gun_silenced", "group": "guns", "prompt": "One gunshot from a pistol with a suppressor, soft muffled thud and the click of the slide. Dry close recording, single shot only, no music.", "seconds": 0.7, "loop": false, "takes": 4, "priority": 1},
-  {"id": "gun_minigun", "group": "guns", "prompt": "Continuous fire of an M134 minigun at a steady rate, roaring buzz with a clear mechanical chatter. Constant loudness from start to end, no spin up, no spin down, no music.", "seconds": 5, "loop": true, "takes": 3, "priority": 1},
-  {"id": "bullet_stone", "group": "guns", "prompt": "A bullet hits a stone wall, sharp smack with bits of plaster falling. Dry close recording, no music, no voices, no reverb.", "seconds": 0.6, "loop": false, "takes": 5, "priority": 1},
-  {"id": "bullet_metal", "group": "guns", "prompt": "A bullet punches through a car door, hard metallic clank. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 5, "priority": 1},
-  {"id": "explosion_car", "group": "fire", "prompt": "A car explodes in a street, deep boom, metal panels thrown about, debris rains down. Outdoor recording, no music.", "seconds": 5, "loop": false, "takes": 3, "priority": 1},
-  {"id": "fire_car", "group": "fire", "prompt": "A burning car, strong roaring flames, popping paint and rubber. Steady level, no music, no voices.", "seconds": 8, "loop": true, "takes": 2, "priority": 1},
-  {"id": "glass_window", "group": "glass", "prompt": "A car side window shatters into small safety-glass crumbs. Dry close recording, no music, no voices, no reverb.", "seconds": 1.5, "loop": false, "takes": 4, "priority": 1},
-  {"id": "body_stone", "group": "bodies", "prompt": "A grown person falls on stone paving, heavy thud of body and clothes. Dry close recording, no voice, no music.", "seconds": 0.9, "loop": false, "takes": 5, "priority": 1},
-  {"id": "body_car_hit", "group": "bodies", "prompt": "A car bumper hits a person at speed, dull heavy thump with a plastic crack. Dry close recording, no voice, no music, no gore.", "seconds": 0.8, "loop": false, "takes": 5, "priority": 1},
-  {"id": "punch_face", "group": "bodies", "prompt": "A bare-knuckle punch hits a jaw, short meaty smack. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 5, "priority": 1},
-  {"id": "punch_body", "group": "bodies", "prompt": "A heavy punch in the belly through cotton clothes, deep dull thump. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 5, "priority": 1},
-  {"id": "kick_body", "group": "bodies", "prompt": "A hard kick in the ribs, thick thud with a slap of cloth. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 1},
-  {"id": "lathi_hit", "group": "bodies", "prompt": "A bamboo police stick strikes a padded body, hard wooden whack. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 5, "priority": 1},
-  {"id": "step_stone", "group": "steps", "prompt": "One footstep of a leather mojari shoe on old stone paving. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 8, "priority": 1},
-  {"id": "step_road", "group": "steps", "prompt": "One footstep of a rubber-soled shoe on asphalt. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 8, "priority": 1},
-  {"id": "step_earth", "group": "steps", "prompt": "One footstep on dry dusty ground with small stones. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 8, "priority": 1},
-  {"id": "step_run", "group": "steps", "prompt": "One hard running footstep on stone paving, slap of a sole. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 8, "priority": 1},
-  {"id": "land_hard", "group": "steps", "prompt": "A person jumps down two metres and lands on both feet on stone, solid thud and scuff. Dry close recording, no music, no voices, no reverb.", "seconds": 0.7, "loop": false, "takes": 4, "priority": 1},
-  {"id": "door_car_open", "group": "doors", "prompt": "The door of a small Indian hatchback, light tinny, is unlatched and pulled open. One single action, dry close recording, no engine, no music.", "seconds": 0.9, "loop": false, "takes": 2, "priority": 1},
-  {"id": "door_car_close", "group": "doors", "prompt": "The door of a small Indian hatchback, light tinny, is slammed shut. One single action, dry close recording, no engine, no music.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 1},
-  {"id": "start_auto", "group": "vehicles", "prompt": "An auto rickshaw engine is pulled to life by a hand lever, sputters, and catches. Dry close recording, no music, no voices, no reverb.", "seconds": 2, "loop": false, "takes": 3, "priority": 1},
-  {"id": "start_car", "group": "vehicles", "prompt": "The starter motor of a small petrol car turns and the engine catches. Dry close recording, no music, no voices, no reverb.", "seconds": 1.6, "loop": false, "takes": 3, "priority": 1},
-  {"id": "skid_loop", "group": "vehicles", "prompt": "Car tyres skid on dry asphalt without a break, rough squeal. Constant level from start to end, no engine, no music.", "seconds": 4, "loop": true, "takes": 2, "priority": 1},
-  {"id": "part_falls", "group": "vehicles", "prompt": "A car bumper falls off and clatters along the road. Dry close recording, no music, no voices, no reverb.", "seconds": 1.6, "loop": false, "takes": 3, "priority": 1},
-  {"id": "crash_light", "group": "vehicles", "prompt": "A bump between two cars at walking pace, dull plastic and metal knock. Dry close recording, no music, no voices, no reverb.", "seconds": 0.7, "loop": false, "takes": 4, "priority": 1},
-  {"id": "crash_mid", "group": "vehicles", "prompt": "Two cars collide at 40 kilometres an hour, crunching metal and a little glass. Dry close recording, no music, no voices, no reverb.", "seconds": 1.6, "loop": false, "takes": 4, "priority": 1},
-  {"id": "crash_heavy", "group": "vehicles", "prompt": "A violent head-on car crash, tearing metal, breaking glass, parts scatter. Dry close recording, no music, no voices, no reverb.", "seconds": 3, "loop": false, "takes": 3, "priority": 1},
-  {"id": "cook_fry_loop", "group": "bazaar", "prompt": "Kachoris fry in a wide iron pan of hot oil at a street stall, steady sizzle. Steady level, no voices, no music.", "seconds": 8, "loop": true, "takes": 2, "priority": 1},
-  {"id": "chai_glass", "group": "bazaar", "prompt": "Small tea glasses clink on a tin tray. Dry close recording, no music, no voices, no reverb.", "seconds": 0.8, "loop": false, "takes": 4, "priority": 1},
-  {"id": "coppersmith", "group": "bazaar", "prompt": "A coppersmith hammers a pot in a small workshop, bright steady blows. No voices, no music.", "seconds": 4, "loop": false, "takes": 3, "priority": 1},
-  {"id": "temple_bell", "group": "temple", "prompt": "A visitor rings the hanging brass bell of an Indian stone temple once, clear strike with a long decay. No voices, no music.", "seconds": 4, "loop": false, "takes": 5, "priority": 1},
-  {"id": "conch_long", "group": "temple", "prompt": "A conch shell is blown once at a Hindu temple, long steady call that rises at the start. No music.", "seconds": 5, "loop": false, "takes": 3, "priority": 1},
-  {"id": "murmur_men_loop", "group": "crowd", "prompt": "A group of about twelve Indian men talk calmly in a street, only men, low murmur. No clear words, no music, no traffic.", "seconds": 12, "loop": true, "takes": 2, "priority": 1},
-  {"id": "murmur_women_loop", "group": "crowd", "prompt": "A group of about twelve Indian women talk and laugh softly at a market, only women. No clear words, no music, no traffic.", "seconds": 12, "loop": true, "takes": 2, "priority": 1},
-  {"id": "crowd_cheer_mixed", "group": "crowd", "prompt": "A mixed crowd of Indian men and women cheers and claps after a performance. No clear words, no music, no traffic.", "seconds": 4, "loop": false, "takes": 3, "priority": 1},
-  {"id": "crowd_gasp_mixed", "group": "crowd", "prompt": "A crowd of men and women gasps in shock at the same moment. No clear words, no music, no traffic.", "seconds": 1.5, "loop": false, "takes": 3, "priority": 1},
-  {"id": "crowd_panic", "group": "crowd", "prompt": "A crowd of men and women screams and runs away in panic in a stone street. No clear words, no music, no traffic.", "seconds": 6, "loop": false, "takes": 2, "priority": 1},
-  {"id": "splash_big", "group": "water", "prompt": "A person falls from a height into a lake, heavy splash and falling drops. Outdoor recording, no music.", "seconds": 1.8, "loop": false, "takes": 4, "priority": 1},
-  {"id": "rain_street_loop", "group": "water", "prompt": "Heavy monsoon rain on a stone street with water running off roofs. Steady level, no thunder, no voices, no music.", "seconds": 15, "loop": true, "takes": 2, "priority": 1},
-  {"id": "thunder", "group": "water", "prompt": "Monsoon thunder cracks and rolls over hills. No rain, no music.", "seconds": 6, "loop": false, "takes": 4, "priority": 1},
-  {"id": "gun_revolver", "group": "guns", "prompt": "One gunshot from a heavy .38 revolver, round deep bang without a slide sound. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 1.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "gun_katta", "group": "guns", "prompt": "One gunshot from a crude home-made single-barrel country pistol, rough loud pop with a metallic rattle. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 1.3, "loop": false, "takes": 4, "priority": 2},
-  {"id": "gun_shotgun_double", "group": "guns", "prompt": "One blast from an old double-barrel hunting shotgun, wide booming thump. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "gun_bolt_rifle", "group": "guns", "prompt": "One gunshot from an old Lee-Enfield .303 bolt-action rifle, big crack that rolls over open fields. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 2.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "gun_sniper", "group": "guns", "prompt": "One gunshot from a high-powered sniper rifle, huge crack with a long echo from distant hills. Single shot only, sharp crack first, short outdoor tail, no music, no voices.", "seconds": 3, "loop": false, "takes": 3, "priority": 2},
-  {"id": "gun_far", "group": "guns", "prompt": "One distant gunshot heard from 400 metres away across a city, dull thump and soft echo. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "gun_rpg_launch", "group": "guns", "prompt": "A rocket-propelled grenade leaves its launcher, sharp blast and then a fierce whoosh that flies away. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "gun_mortar", "group": "guns", "prompt": "One round leaves a grenade launcher, hollow deep thoomp. Dry close recording, no music, no voices, no reverb.", "seconds": 1, "loop": false, "takes": 3, "priority": 2},
-  {"id": "gun_minigun_spin", "group": "guns", "prompt": "Electric motor of a rotary machine gun with empty barrels spinning at a constant speed, whirr and ticking. Constant speed, no gunshots, no music.", "seconds": 4, "loop": true, "takes": 2, "priority": 2},
-  {"id": "gun_minigun_start", "group": "guns", "prompt": "Electric motor of a rotary machine gun spins up from standstill to full speed. No gunshots, no music.", "seconds": 1, "loop": false, "takes": 2, "priority": 2},
-  {"id": "gun_minigun_stop", "group": "guns", "prompt": "A minigun stops firing and its barrels spin down to standstill, smoking metal ticks. No gunshots, no music.", "seconds": 2, "loop": false, "takes": 2, "priority": 2},
-  {"id": "reload_magazine", "group": "guns", "prompt": "Reload of a pistol: magazine drops out, a new magazine slaps in, the slide snaps forward. Dry close recording, no music, no voices, no reverb.", "seconds": 1.6, "loop": false, "takes": 3, "priority": 2},
-  {"id": "reload_rifle", "group": "guns", "prompt": "Reload of an assault rifle: magazine out, fresh magazine clicks in, charging handle pulled and released. Dry close recording, no music, no voices, no reverb.", "seconds": 2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "reload_shell", "group": "guns", "prompt": "One shotgun shell is pushed into the tube of a pump shotgun. Dry close recording, no music, no voices, no reverb.", "seconds": 0.6, "loop": false, "takes": 4, "priority": 2},
-  {"id": "reload_pump", "group": "guns", "prompt": "Pump action of a shotgun is racked once, back and forward. Dry close recording, no music, no voices, no reverb.", "seconds": 0.7, "loop": false, "takes": 3, "priority": 2},
-  {"id": "reload_bolt", "group": "guns", "prompt": "Bolt of an old army rifle is lifted, pulled back, pushed forward, and locked. Dry close recording, no music, no voices, no reverb.", "seconds": 1.1, "loop": false, "takes": 3, "priority": 2},
-  {"id": "reload_revolver", "group": "guns", "prompt": "Revolver cylinder swings open, brass cases fall out, new rounds go in, the cylinder snaps shut. Dry close recording, no music, no voices, no reverb.", "seconds": 2.2, "loop": false, "takes": 2, "priority": 2},
-  {"id": "gun_empty", "group": "guns", "prompt": "Dry click of a pistol trigger with an empty chamber. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "shell_drop", "group": "guns", "prompt": "One brass cartridge case falls on stone paving, bounces twice, and rolls. Dry close recording, no music, no voices, no reverb.", "seconds": 0.9, "loop": false, "takes": 5, "priority": 2},
-  {"id": "bullet_dirt", "group": "guns", "prompt": "A bullet hits dry earth, short dull thud with a spray of sand. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "bullet_wood", "group": "guns", "prompt": "A bullet hits a wooden plank, crack and splinters. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "bullet_flesh", "group": "guns", "prompt": "A dull muffled impact on heavy cloth and padding, no gore. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "bullet_by", "group": "guns", "prompt": "A bullet flies past very close to the microphone, short whip crack and hiss. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 5, "priority": 2},
-  {"id": "explosion_grenade", "group": "fire", "prompt": "A hand grenade explodes on open ground, short hard blast with falling earth. Outdoor recording, no music.", "seconds": 3, "loop": false, "takes": 3, "priority": 2},
-  {"id": "explosion_gas", "group": "fire", "prompt": "A cooking gas cylinder bursts and a fireball roars up. Outdoor recording, no music.", "seconds": 4, "loop": false, "takes": 2, "priority": 2},
-  {"id": "explosion_far", "group": "fire", "prompt": "A distant explosion somewhere in a city, low rumble that rolls between buildings. Outdoor recording, no music.", "seconds": 4, "loop": false, "takes": 3, "priority": 2},
-  {"id": "fire_small", "group": "fire", "prompt": "A small wood fire in the street, soft crackle and pops. Steady level, no music, no voices.", "seconds": 8, "loop": true, "takes": 2, "priority": 2},
-  {"id": "fire_whoosh", "group": "fire", "prompt": "Petrol catches fire with a sudden soft whoomp. Dry close recording, no music, no voices, no reverb.", "seconds": 1.2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "firecracker", "group": "fire", "prompt": "One small Diwali firecracker goes off in a lane. Outdoor recording, no music.", "seconds": 0.8, "loop": false, "takes": 4, "priority": 2},
-  {"id": "firecracker_string", "group": "fire", "prompt": "A long string of Diwali firecrackers goes off in a street, fast uneven bangs. Outdoor recording, no music.", "seconds": 5, "loop": false, "takes": 2, "priority": 2},
-  {"id": "firework_rocket", "group": "fire", "prompt": "A firework rocket whistles up and bursts high above with a crackle. Outdoor recording, no music.", "seconds": 3.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "glass_windscreen", "group": "glass", "prompt": "A car windscreen cracks and caves in from a heavy blow, crunchy laminated glass. Dry close recording, no music, no voices, no reverb.", "seconds": 1.3, "loop": false, "takes": 3, "priority": 2},
-  {"id": "glass_shop", "group": "glass", "prompt": "A large shop window breaks and big shards crash on stone. Dry close recording, no music, no voices, no reverb.", "seconds": 2.2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "glass_bottle", "group": "glass", "prompt": "A glass bottle smashes on a stone street. Dry close recording, no music, no voices, no reverb.", "seconds": 1, "loop": false, "takes": 4, "priority": 2},
-  {"id": "glass_lamp", "group": "glass", "prompt": "A small car headlight breaks, thin tinkle. Dry close recording, no music, no voices, no reverb.", "seconds": 0.7, "loop": false, "takes": 3, "priority": 2},
-  {"id": "body_earth", "group": "bodies", "prompt": "A grown person falls on dusty ground, soft thud with a scuff of sand. Dry close recording, no voice, no music.", "seconds": 0.9, "loop": false, "takes": 4, "priority": 2},
-  {"id": "body_metal", "group": "bodies", "prompt": "A person lands on a car bonnet, hollow buckling sheet metal. Dry close recording, no voice, no music.", "seconds": 0.9, "loop": false, "takes": 4, "priority": 2},
-  {"id": "body_stairs", "group": "bodies", "prompt": "A person tumbles down stone steps, several uneven thuds. Dry close recording, no voice, no music.", "seconds": 2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "slap", "group": "bodies", "prompt": "One open-handed slap in the face. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "block", "group": "bodies", "prompt": "A forearm blocks a punch, light dull knock of sleeve and bone. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "cloth_grab", "group": "bodies", "prompt": "A shirt is grabbed and yanked hard, quick rustle of cloth. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "lathi_stone", "group": "bodies", "prompt": "A bamboo stick strikes a stone wall, bright wooden crack. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "bat_hit", "group": "bodies", "prompt": "A cricket bat hits a padded body, deep wooden thwack. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "blade_swing", "group": "bodies", "prompt": "A curved Rajput sword cuts through the air, clean metallic swish. Dry close recording, no music, no voices, no reverb.", "seconds": 0.6, "loop": false, "takes": 4, "priority": 2},
-  {"id": "blade_hit", "group": "bodies", "prompt": "A sword blade strikes leather and cloth, short slicing chop, no gore. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "swing_heavy", "group": "bodies", "prompt": "A heavy wooden club is swung through the air, low whoosh. Dry close recording, no music, no voices, no reverb.", "seconds": 0.6, "loop": false, "takes": 4, "priority": 2},
-  {"id": "step_grass", "group": "steps", "prompt": "One footstep on dry grass. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 6, "priority": 2},
-  {"id": "step_tin", "group": "steps", "prompt": "One footstep on a corrugated tin roof, thin hollow boom. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 6, "priority": 2},
-  {"id": "step_wood", "group": "steps", "prompt": "One footstep on wooden boat planks, hollow knock. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 6, "priority": 2},
-  {"id": "step_barefoot", "group": "steps", "prompt": "One soft barefoot step on smooth marble. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 6, "priority": 2},
-  {"id": "climb_wall", "group": "steps", "prompt": "Hands and shoes scrape while someone pulls themselves up a plaster wall. Dry close recording, no music, no voices, no reverb.", "seconds": 1.2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "door_suv_open", "group": "doors", "prompt": "The door of a heavy jeep, solid, is unlatched and pulled open. One single action, dry close recording, no engine, no music.", "seconds": 0.9, "loop": false, "takes": 2, "priority": 2},
-  {"id": "door_suv_close", "group": "doors", "prompt": "The door of a heavy jeep, solid, is slammed shut. One single action, dry close recording, no engine, no music.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "door_luxury_open", "group": "doors", "prompt": "The door of an expensive car, deep soft, is unlatched and pulled open. One single action, dry close recording, no engine, no music.", "seconds": 0.9, "loop": false, "takes": 2, "priority": 2},
-  {"id": "door_luxury_close", "group": "doors", "prompt": "The door of an expensive car, deep soft, is slammed shut. One single action, dry close recording, no engine, no music.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "door_truck_open", "group": "doors", "prompt": "The door of an old lorry, loose rattling metal, is unlatched and pulled open. One single action, dry close recording, no engine, no music.", "seconds": 0.9, "loop": false, "takes": 2, "priority": 2},
-  {"id": "door_truck_close", "group": "doors", "prompt": "The door of an old lorry, loose rattling metal, is slammed shut. One single action, dry close recording, no engine, no music.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "door_bus_open", "group": "doors", "prompt": "A folding bus door opens with an air hiss and a rattle. One single action, dry close recording, no engine, no music.", "seconds": 0.9, "loop": false, "takes": 2, "priority": 2},
-  {"id": "door_bus_close", "group": "doors", "prompt": "A folding bus door closes with an air hiss and a bang. One single action, dry close recording, no engine, no music.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "door_wood", "group": "doors", "prompt": "An old carved wooden haveli door with iron studs creaks open. Dry close recording, no music, no voices, no reverb.", "seconds": 1.8, "loop": false, "takes": 2, "priority": 2},
-  {"id": "door_wood_close", "group": "doors", "prompt": "A heavy old wooden door shuts and an iron chain latch drops. Dry close recording, no music, no voices, no reverb.", "seconds": 1.4, "loop": false, "takes": 2, "priority": 2},
-  {"id": "shutter_up", "group": "doors", "prompt": "A shop rolling steel shutter is pushed up, loud rattle. Dry close recording, no music, no voices, no reverb.", "seconds": 2.2, "loop": false, "takes": 2, "priority": 2},
-  {"id": "shutter_down", "group": "doors", "prompt": "A shop rolling steel shutter is pulled down and hits the step. Dry close recording, no music, no voices, no reverb.", "seconds": 2.2, "loop": false, "takes": 2, "priority": 2},
-  {"id": "kick_start", "group": "vehicles", "prompt": "A motorcycle kick starter is pushed once, the single-cylinder engine does not catch. Dry close recording, no music, no voices, no reverb.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "start_diesel", "group": "vehicles", "prompt": "An old diesel lorry engine cranks slowly and rumbles to life. Dry close recording, no music, no voices, no reverb.", "seconds": 2.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "gear_shift", "group": "vehicles", "prompt": "Gear lever of an old jeep moves through its gate, clunk. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "air_brake", "group": "vehicles", "prompt": "Air brakes of a lorry release with a sharp hiss. Dry close recording, no music, no voices, no reverb.", "seconds": 1, "loop": false, "takes": 3, "priority": 2},
-  {"id": "brake_squeal", "group": "vehicles", "prompt": "Worn brakes of an old bus squeal until it stops. Dry close recording, no music, no voices, no reverb.", "seconds": 1.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "skid_dirt_loop", "group": "vehicles", "prompt": "Car wheels slide over gravel without a break. Constant level from start to end, no engine, no music.", "seconds": 4, "loop": true, "takes": 2, "priority": 2},
-  {"id": "roll_road_loop", "group": "vehicles", "prompt": "Tyres roll on asphalt at 60 kilometres an hour, heard from inside with the window open. Constant level, no engine, no music.", "seconds": 5, "loop": true, "takes": 1, "priority": 2},
-  {"id": "roll_gravel_loop", "group": "vehicles", "prompt": "Tyres roll slowly over gravel and dirt. Constant level, no engine, no music.", "seconds": 5, "loop": true, "takes": 1, "priority": 2},
-  {"id": "suspension", "group": "vehicles", "prompt": "A car goes over a speed breaker, springs squeak and the body rattles. Dry close recording, no music, no voices, no reverb.", "seconds": 0.8, "loop": false, "takes": 4, "priority": 2},
-  {"id": "wheel_off", "group": "vehicles", "prompt": "A car wheel comes off, hits the ground, and rolls away. Dry close recording, no music, no voices, no reverb.", "seconds": 2, "loop": false, "takes": 2, "priority": 2},
-  {"id": "tyre_burst", "group": "vehicles", "prompt": "A car tyre bursts with a loud bang, then flaps. Dry close recording, no music, no voices, no reverb.", "seconds": 1.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "crash_bike", "group": "vehicles", "prompt": "A motorcycle falls over at speed and slides along the road. Dry close recording, no music, no voices, no reverb.", "seconds": 1.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "crash_cart", "group": "vehicles", "prompt": "A wooden vegetable cart is smashed by a car, planks splinter and vegetables tumble. Dry close recording, no music, no voices, no reverb.", "seconds": 1.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "scrape_metal_loop", "group": "vehicles", "prompt": "A car body scrapes along a stone wall without a break. Constant level from start to end, no engine, no music.", "seconds": 3, "loop": true, "takes": 2, "priority": 2},
-  {"id": "train_pass", "group": "vehicles", "prompt": "An Indian diesel passenger train passes close by at medium speed, rhythmic clack over rail joints. Outdoor recording, no music.", "seconds": 12, "loop": false, "takes": 1, "priority": 2},
-  {"id": "cable_car_loop", "group": "vehicles", "prompt": "Inside a small cable car cabin, humming cable and soft creaks. Constant level, no voices, no music.", "seconds": 8, "loop": true, "takes": 1, "priority": 2},
-  {"id": "boat_oar", "group": "vehicles", "prompt": "One stroke of a wooden oar: creak, dip, and water swirl. Dry close recording, no music, no voices, no reverb.", "seconds": 1.4, "loop": false, "takes": 4, "priority": 2},
-  {"id": "cook_tava", "group": "bazaar", "prompt": "A steel spatula scrapes and taps on a flat iron griddle at a street stall. Close recording, no voices, no music.", "seconds": 2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "chai_pour", "group": "bazaar", "prompt": "Hot tea is poured from high up between two steel vessels. Dry close recording, no music, no voices, no reverb.", "seconds": 2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "gas_stove_loop", "group": "bazaar", "prompt": "A kerosene pump stove roars under a tea pan at a street stall. Steady level, no voices, no music.", "seconds": 6, "loop": true, "takes": 1, "priority": 2},
-  {"id": "silversmith", "group": "bazaar", "prompt": "A silversmith taps a thin silver sheet with a small hammer, quick light ticks. No voices, no music.", "seconds": 3, "loop": false, "takes": 3, "priority": 2},
-  {"id": "sewing_machine", "group": "bazaar", "prompt": "An old hand-cranked sewing machine runs in short bursts in a tailor shop. No voices, no music.", "seconds": 4, "loop": false, "takes": 3, "priority": 2},
-  {"id": "scale_weights", "group": "bazaar", "prompt": "Iron weights are set on an old balance scale at a vegetable stall. Dry close recording, no music, no voices, no reverb.", "seconds": 1.2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "broom", "group": "bazaar", "prompt": "A stick broom sweeps a stone street, slow strokes. Dry close recording, no music, no voices, no reverb.", "seconds": 2.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "coins", "group": "bazaar", "prompt": "A few coins drop in a tin cash box. Dry close recording, no music, no voices, no reverb.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "cycle_bell", "group": "bazaar", "prompt": "An Indian bicycle bell rings, two quick strokes. Dry close recording, no music, no voices, no reverb.", "seconds": 0.8, "loop": false, "takes": 4, "priority": 2},
-  {"id": "cart_roll_loop", "group": "bazaar", "prompt": "A wooden handcart with small iron wheels rolls over stone paving. Steady level, no voices, no music.", "seconds": 5, "loop": true, "takes": 1, "priority": 2},
-  {"id": "pressure_cooker", "group": "bazaar", "prompt": "A pressure cooker whistles once in a kitchen across a lane.", "seconds": 2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "transistor", "group": "bazaar", "prompt": "A distant small transistor radio plays old Indian film-style instrumental through a tinny speaker. No real song, no lyrics.", "seconds": 10, "loop": false, "takes": 2, "priority": 2},
-  {"id": "temple_hand_bell_loop", "group": "temple", "prompt": "A priest rings a small brass hand bell without a break during evening aarti. Steady rhythm, no voices.", "seconds": 6, "loop": true, "takes": 2, "priority": 2},
-  {"id": "temple_gong", "group": "temple", "prompt": "A flat brass temple gong is struck with a wooden mallet, steady aarti beat. No voices.", "seconds": 5, "loop": false, "takes": 2, "priority": 2},
-  {"id": "murmur_children_loop", "group": "crowd", "prompt": "Indian children play in a lane, shouts and laughter some distance away. No clear words, no music, no traffic.", "seconds": 12, "loop": true, "takes": 2, "priority": 2},
-  {"id": "crowd_cheer_men", "group": "crowd", "prompt": "A crowd of forty Indian men cheers loudly at a wrestling match. No clear words, no music, no traffic.", "seconds": 4, "loop": false, "takes": 3, "priority": 2},
-  {"id": "crowd_clap", "group": "crowd", "prompt": "About thirty people clap for a street performer, then it fades. No clear words, no music, no traffic.", "seconds": 4, "loop": false, "takes": 3, "priority": 2},
-  {"id": "crowd_groan", "group": "crowd", "prompt": "A crowd of cricket fans groans in disappointment. No clear words, no music, no traffic.", "seconds": 2, "loop": false, "takes": 2, "priority": 2},
-  {"id": "whistle_fingers", "group": "crowd", "prompt": "One loud two-finger wolf whistle from a man in a crowd. Dry close recording, no music, no voices, no reverb.", "seconds": 1, "loop": false, "takes": 3, "priority": 2},
-  {"id": "kite_flutter_loop", "group": "kites", "prompt": "A paper fighter kite flutters and buzzes in strong wind. Steady level, no voices, no music.", "seconds": 5, "loop": true, "takes": 2, "priority": 2},
-  {"id": "kite_snap", "group": "kites", "prompt": "The string of a kite snaps under tension, short twang. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "kite_reel_loop", "group": "kites", "prompt": "Kite string runs off a wooden spool at speed, whirring. Steady level, no voices, no music.", "seconds": 4, "loop": true, "takes": 1, "priority": 2},
-  {"id": "splash_car", "group": "water", "prompt": "A car plunges into a lake, huge splash and gurgling bubbles. Outdoor recording, no music.", "seconds": 3.5, "loop": false, "takes": 2, "priority": 2},
-  {"id": "swim_stroke", "group": "water", "prompt": "One swimming stroke of a front crawl in calm water. Dry close recording, no music, no voices, no reverb.", "seconds": 0.9, "loop": false, "takes": 5, "priority": 2},
-  {"id": "underwater_loop", "group": "water", "prompt": "Underwater ambience of a lake, muffled rumble and slow bubbles. Steady level, no music.", "seconds": 8, "loop": true, "takes": 1, "priority": 2},
-  {"id": "lake_lap_loop", "group": "water", "prompt": "Small waves lap against the stone steps of a ghat, gentle and close. Steady level, no voices, no birds, no music.", "seconds": 12, "loop": true, "takes": 2, "priority": 2},
-  {"id": "step_wet", "group": "water", "prompt": "One footstep in a shallow puddle on stone. Dry close recording, no music, no voices, no reverb.", "seconds": 0.5, "loop": false, "takes": 6, "priority": 2},
-  {"id": "fountain_loop", "group": "water", "prompt": "A palace garden fountain with many small jets. Steady level, no voices, no music.", "seconds": 8, "loop": true, "takes": 1, "priority": 2},
-  {"id": "rain_tin_loop", "group": "water", "prompt": "Monsoon rain drums on a corrugated tin roof, heard from under it. Steady level, no thunder, no voices, no music.", "seconds": 12, "loop": true, "takes": 1, "priority": 2},
-  {"id": "cow_moo", "group": "animals", "prompt": "An Indian zebu cow moos once, calm. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "buffalo_low", "group": "animals", "prompt": "A water buffalo gives one deep nasal grunt. Outdoor recording, no music.", "seconds": 1.8, "loop": false, "takes": 4, "priority": 2},
-  {"id": "buffalo_charge", "group": "animals", "prompt": "An angry water buffalo snorts and bellows. Outdoor recording, no music.", "seconds": 1.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "dog_bark", "group": "animals", "prompt": "A stray dog barks twice at a stranger, medium size. Outdoor recording, no music.", "seconds": 0.9, "loop": false, "takes": 5, "priority": 2},
-  {"id": "dog_growl", "group": "animals", "prompt": "A stray dog growls low and threatening. Outdoor recording, no music.", "seconds": 1.8, "loop": false, "takes": 4, "priority": 2},
-  {"id": "dog_yelp", "group": "animals", "prompt": "A dog yelps once. Outdoor recording, no music.", "seconds": 0.6, "loop": false, "takes": 3, "priority": 2},
-  {"id": "dog_pack", "group": "animals", "prompt": "A pack of street dogs barks at night a few lanes away. Outdoor recording, no music.", "seconds": 5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "horse_neigh", "group": "animals", "prompt": "A horse neighs once, startled. Outdoor recording, no music.", "seconds": 1.8, "loop": false, "takes": 4, "priority": 2},
-  {"id": "horse_breath", "group": "animals", "prompt": "A galloping horse breathes hard in rhythm. Dry close recording, no music, no voices, no reverb.", "seconds": 2, "loop": false, "takes": 2, "priority": 2},
-  {"id": "donkey_bray", "group": "animals", "prompt": "A donkey brays. Outdoor recording, no music.", "seconds": 3, "loop": false, "takes": 3, "priority": 2},
-  {"id": "camel_groan", "group": "animals", "prompt": "A camel groans and gurgles in complaint. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "elephant_rumble", "group": "animals", "prompt": "An elephant gives a low rumble. Outdoor recording, no music.", "seconds": 2.5, "loop": false, "takes": 3, "priority": 2},
-  {"id": "elephant_trumpet", "group": "animals", "prompt": "An elephant trumpets once. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "goat_bleat", "group": "animals", "prompt": "A goat bleats once. Outdoor recording, no music.", "seconds": 0.9, "loop": false, "takes": 5, "priority": 2},
-  {"id": "langur_whoop", "group": "animals", "prompt": "A gray langur monkey gives deep whooping calls. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 3, "priority": 2},
-  {"id": "langur_bark", "group": "animals", "prompt": "A gray langur gives a short coughing alarm bark. Outdoor recording, no music.", "seconds": 0.7, "loop": false, "takes": 3, "priority": 2},
-  {"id": "pig_grunt", "group": "animals", "prompt": "A small street pig grunts and snuffles. Outdoor recording, no music.", "seconds": 1, "loop": false, "takes": 4, "priority": 2},
-  {"id": "crow_caw", "group": "animals", "prompt": "Indian house crows caw, two or three calls. Outdoor recording, no music.", "seconds": 1.5, "loop": false, "takes": 4, "priority": 2},
-  {"id": "peacock_call", "group": "animals", "prompt": "A peacock calls twice, loud and wailing. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "koel_call", "group": "animals", "prompt": "An Asian koel sings its rising ku-oo call three times. Outdoor recording, no music.", "seconds": 3, "loop": false, "takes": 3, "priority": 2},
-  {"id": "pigeons_fly", "group": "animals", "prompt": "A flock of pigeons takes off from a stone square, clapping wings. Outdoor recording, no music.", "seconds": 2, "loop": false, "takes": 4, "priority": 2},
-  {"id": "cat_meow", "group": "animals", "prompt": "A street cat meows once. Outdoor recording, no music.", "seconds": 0.8, "loop": false, "takes": 3, "priority": 2},
-  {"id": "station_loop", "group": "places", "prompt": "An Indian railway platform: footsteps, luggage trolleys, a far diesel engine, and a murmur of people. Steady level, no announcements, no music.", "seconds": 20, "loop": true, "takes": 1, "priority": 2},
-  {"id": "rooftop_night_loop", "group": "places", "prompt": "Night on a roof in an old Indian city: far dogs, a ceiling fan, a distant scooter, crickets. Steady level, no voices, no music.", "seconds": 20, "loop": true, "takes": 1, "priority": 2},
-  {"id": "hall_loop", "group": "places", "prompt": "Room tone of a large marble palace hall with soft echoing footsteps far away. Steady level, no voices, no music.", "seconds": 12, "loop": true, "takes": 1, "priority": 2},
-  {"id": "shop_fan_loop", "group": "places", "prompt": "A small Indian shop with a wobbling ceiling fan. Steady level, no voices, no music.", "seconds": 10, "loop": true, "takes": 1, "priority": 2}
+  {
+    "id": "gun_pistol",
+    "group": "guns",
+    "prompt": "One gunshot from a 9 mm semi-automatic pistol, punchy crack with the slide clacking back. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 1.2,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "gun_smg",
+    "group": "guns",
+    "prompt": "One gunshot from a 9 mm submachine gun, tight dry crack with a fast bolt click. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 0.6,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "gun_shotgun_pump",
+    "group": "guns",
+    "prompt": "One 12-gauge pump-action shotgun blast, heavy boom, no pumping sound. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "gun_rifle",
+    "group": "guns",
+    "prompt": "One gunshot from an assault rifle in 7.62 mm, hard supersonic crack with a metallic action. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "gun_silenced",
+    "group": "guns",
+    "prompt": "One gunshot from a pistol with a suppressor, soft muffled thud and the click of the slide. Dry close recording, single shot only, no music.",
+    "seconds": 0.7,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "gun_minigun",
+    "group": "guns",
+    "prompt": "Continuous fire of an M134 minigun at a steady rate, roaring buzz with a clear mechanical chatter. Constant loudness from start to end, no spin up, no spin down, no music.",
+    "seconds": 5,
+    "loop": true,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "bullet_stone",
+    "group": "guns",
+    "prompt": "A bullet hits a stone wall, sharp smack with bits of plaster falling. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.6,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "bullet_metal",
+    "group": "guns",
+    "prompt": "A bullet punches through a car door, hard metallic clank. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "explosion_car",
+    "group": "fire",
+    "prompt": "A car explodes in a street, deep boom, metal panels thrown about, debris rains down. Outdoor recording, no music.",
+    "seconds": 5,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "fire_car",
+    "group": "fire",
+    "prompt": "A burning car, strong roaring flames, popping paint and rubber. Steady level, no music, no voices.",
+    "seconds": 8,
+    "loop": true,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "glass_window",
+    "group": "glass",
+    "prompt": "A car side window shatters into small safety-glass crumbs. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "body_stone",
+    "group": "bodies",
+    "prompt": "A grown person falls on stone paving, heavy thud of body and clothes. Dry close recording, no voice, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "body_car_hit",
+    "group": "bodies",
+    "prompt": "A car bumper hits a person at speed, dull heavy thump with a plastic crack. Dry close recording, no voice, no music, no gore.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "punch_face",
+    "group": "bodies",
+    "prompt": "A bare-knuckle punch hits a jaw, short meaty smack. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "punch_body",
+    "group": "bodies",
+    "prompt": "A heavy punch in the belly through cotton clothes, deep dull thump. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "kick_body",
+    "group": "bodies",
+    "prompt": "A hard kick in the ribs, thick thud with a slap of cloth. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "lathi_hit",
+    "group": "bodies",
+    "prompt": "A bamboo police stick strikes a padded body, hard wooden whack. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "step_stone",
+    "group": "steps",
+    "prompt": "One footstep of a leather mojari shoe on old stone paving. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 8,
+    "priority": 1
+  },
+  {
+    "id": "step_road",
+    "group": "steps",
+    "prompt": "One footstep of a rubber-soled shoe on asphalt. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 8,
+    "priority": 1
+  },
+  {
+    "id": "step_earth",
+    "group": "steps",
+    "prompt": "One footstep on dry dusty ground with small stones. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 8,
+    "priority": 1
+  },
+  {
+    "id": "step_run",
+    "group": "steps",
+    "prompt": "One hard running footstep on stone paving, slap of a sole. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 8,
+    "priority": 1
+  },
+  {
+    "id": "land_hard",
+    "group": "steps",
+    "prompt": "A person jumps down two metres and lands on both feet on stone, solid thud and scuff. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.7,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "door_car_open",
+    "group": "doors",
+    "prompt": "The door of a small Indian hatchback, light tinny, is unlatched and pulled open. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "door_car_close",
+    "group": "doors",
+    "prompt": "The door of a small Indian hatchback, light tinny, is slammed shut. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "start_auto",
+    "group": "vehicles",
+    "prompt": "An auto rickshaw engine is pulled to life by a hand lever, sputters, and catches. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "start_car",
+    "group": "vehicles",
+    "prompt": "The starter motor of a small petrol car turns and the engine catches. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.6,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "skid_loop",
+    "group": "vehicles",
+    "prompt": "Car tyres skid on dry asphalt without a break, rough squeal. Constant level from start to end, no engine, no music.",
+    "seconds": 4,
+    "loop": true,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "part_falls",
+    "group": "vehicles",
+    "prompt": "A car bumper falls off and clatters along the road. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.6,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "crash_light",
+    "group": "vehicles",
+    "prompt": "A bump between two cars at walking pace, dull plastic and metal knock. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.7,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "crash_mid",
+    "group": "vehicles",
+    "prompt": "Two cars collide at 40 kilometres an hour, crunching metal and a little glass. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.6,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "crash_heavy",
+    "group": "vehicles",
+    "prompt": "A violent head-on car crash, tearing metal, breaking glass, parts scatter. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 3,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "cook_fry_loop",
+    "group": "bazaar",
+    "prompt": "Kachoris fry in a wide iron pan of hot oil at a street stall, steady sizzle. Steady level, no voices, no music.",
+    "seconds": 8,
+    "loop": true,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "chai_glass",
+    "group": "bazaar",
+    "prompt": "Small tea glasses clink on a tin tray. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "coppersmith",
+    "group": "bazaar",
+    "prompt": "A coppersmith hammers a pot in a small workshop, bright steady blows. No voices, no music.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "temple_bell",
+    "group": "temple",
+    "prompt": "A visitor rings the hanging brass bell of an Indian stone temple once, clear strike with a long decay. No voices, no music.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 5,
+    "priority": 1
+  },
+  {
+    "id": "conch_long",
+    "group": "temple",
+    "prompt": "A conch shell is blown once at a Hindu temple, long steady call that rises at the start. No music.",
+    "seconds": 5,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "murmur_men_loop",
+    "group": "crowd",
+    "prompt": "A group of about twelve Indian men talk calmly in a street, only men, low murmur. No clear words, no music, no traffic.",
+    "seconds": 12,
+    "loop": true,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "murmur_women_loop",
+    "group": "crowd",
+    "prompt": "A group of about twelve Indian women talk and laugh softly at a market, only women. No clear words, no music, no traffic.",
+    "seconds": 12,
+    "loop": true,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "crowd_cheer_mixed",
+    "group": "crowd",
+    "prompt": "A mixed crowd of Indian men and women cheers and claps after a performance. No clear words, no music, no traffic.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "crowd_gasp_mixed",
+    "group": "crowd",
+    "prompt": "A crowd of men and women gasps in shock at the same moment. No clear words, no music, no traffic.",
+    "seconds": 1.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 1
+  },
+  {
+    "id": "crowd_panic",
+    "group": "crowd",
+    "prompt": "A crowd of men and women screams and runs away in panic in a stone street. No clear words, no music, no traffic.",
+    "seconds": 6,
+    "loop": false,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "splash_big",
+    "group": "water",
+    "prompt": "A person falls from a height into a lake, heavy splash and falling drops. Outdoor recording, no music.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "rain_street_loop",
+    "group": "water",
+    "prompt": "Heavy monsoon rain on a stone street with water running off roofs. Steady level, no thunder, no voices, no music.",
+    "seconds": 15,
+    "loop": true,
+    "takes": 2,
+    "priority": 1
+  },
+  {
+    "id": "thunder",
+    "group": "water",
+    "prompt": "Monsoon thunder cracks and rolls over hills. No rain, no music.",
+    "seconds": 6,
+    "loop": false,
+    "takes": 4,
+    "priority": 1
+  },
+  {
+    "id": "gun_revolver",
+    "group": "guns",
+    "prompt": "One gunshot from a heavy .38 revolver, round deep bang without a slide sound. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 1.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "gun_katta",
+    "group": "guns",
+    "prompt": "One gunshot from a crude home-made single-barrel country pistol, rough loud pop with a metallic rattle. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 1.3,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "gun_shotgun_double",
+    "group": "guns",
+    "prompt": "One blast from an old double-barrel hunting shotgun, wide booming thump. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "gun_bolt_rifle",
+    "group": "guns",
+    "prompt": "One gunshot from an old Lee-Enfield .303 bolt-action rifle, big crack that rolls over open fields. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 2.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "gun_sniper",
+    "group": "guns",
+    "prompt": "One gunshot from a high-powered sniper rifle, huge crack with a long echo from distant hills. Single shot only, sharp crack first, short outdoor tail, no music, no voices.",
+    "seconds": 3,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "gun_far",
+    "group": "guns",
+    "prompt": "One distant gunshot heard from 400 metres away across a city, dull thump and soft echo. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "gun_rpg_launch",
+    "group": "guns",
+    "prompt": "A rocket-propelled grenade leaves its launcher, sharp blast and then a fierce whoosh that flies away. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "gun_mortar",
+    "group": "guns",
+    "prompt": "One round leaves a grenade launcher, hollow deep thoomp. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "gun_minigun_spin",
+    "group": "guns",
+    "prompt": "Electric motor of a rotary machine gun with empty barrels spinning at a constant speed, whirr and ticking. Constant speed, no gunshots, no music.",
+    "seconds": 4,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "gun_minigun_start",
+    "group": "guns",
+    "prompt": "Electric motor of a rotary machine gun spins up from standstill to full speed. No gunshots, no music.",
+    "seconds": 1,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "gun_minigun_stop",
+    "group": "guns",
+    "prompt": "A minigun stops firing and its barrels spin down to standstill, smoking metal ticks. No gunshots, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "reload_magazine",
+    "group": "guns",
+    "prompt": "Reload of a pistol: magazine drops out, a new magazine slaps in, the slide snaps forward. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.6,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "reload_rifle",
+    "group": "guns",
+    "prompt": "Reload of an assault rifle: magazine out, fresh magazine clicks in, charging handle pulled and released. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "reload_shell",
+    "group": "guns",
+    "prompt": "One shotgun shell is pushed into the tube of a pump shotgun. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.6,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "reload_pump",
+    "group": "guns",
+    "prompt": "Pump action of a shotgun is racked once, back and forward. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.7,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "reload_bolt",
+    "group": "guns",
+    "prompt": "Bolt of an old army rifle is lifted, pulled back, pushed forward, and locked. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.1,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "reload_revolver",
+    "group": "guns",
+    "prompt": "Revolver cylinder swings open, brass cases fall out, new rounds go in, the cylinder snaps shut. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2.2,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "gun_empty",
+    "group": "guns",
+    "prompt": "Dry click of a pistol trigger with an empty chamber. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "shell_drop",
+    "group": "guns",
+    "prompt": "One brass cartridge case falls on stone paving, bounces twice, and rolls. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 5,
+    "priority": 2
+  },
+  {
+    "id": "bullet_dirt",
+    "group": "guns",
+    "prompt": "A bullet hits dry earth, short dull thud with a spray of sand. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "bullet_wood",
+    "group": "guns",
+    "prompt": "A bullet hits a wooden plank, crack and splinters. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "bullet_flesh",
+    "group": "guns",
+    "prompt": "A dull muffled impact on heavy cloth and padding, no gore. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "bullet_by",
+    "group": "guns",
+    "prompt": "A bullet flies past very close to the microphone, short whip crack and hiss. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 5,
+    "priority": 2
+  },
+  {
+    "id": "explosion_grenade",
+    "group": "fire",
+    "prompt": "A hand grenade explodes on open ground, short hard blast with falling earth. Outdoor recording, no music.",
+    "seconds": 3,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "explosion_gas",
+    "group": "fire",
+    "prompt": "A cooking gas cylinder bursts and a fireball roars up. Outdoor recording, no music.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "explosion_far",
+    "group": "fire",
+    "prompt": "A distant explosion somewhere in a city, low rumble that rolls between buildings. Outdoor recording, no music.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "fire_small",
+    "group": "fire",
+    "prompt": "A small wood fire in the street, soft crackle and pops. Steady level, no music, no voices.",
+    "seconds": 8,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "fire_whoosh",
+    "group": "fire",
+    "prompt": "Petrol catches fire with a sudden soft whoomp. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "firecracker",
+    "group": "fire",
+    "prompt": "One small Diwali firecracker goes off in a lane. Outdoor recording, no music.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "firecracker_string",
+    "group": "fire",
+    "prompt": "A long string of Diwali firecrackers goes off in a street, fast uneven bangs. Outdoor recording, no music.",
+    "seconds": 5,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "firework_rocket",
+    "group": "fire",
+    "prompt": "A firework rocket whistles up and bursts high above with a crackle. Outdoor recording, no music.",
+    "seconds": 3.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "glass_windscreen",
+    "group": "glass",
+    "prompt": "A car windscreen cracks and caves in from a heavy blow, crunchy laminated glass. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.3,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "glass_shop",
+    "group": "glass",
+    "prompt": "A large shop window breaks and big shards crash on stone. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2.2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "glass_bottle",
+    "group": "glass",
+    "prompt": "A glass bottle smashes on a stone street. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "glass_lamp",
+    "group": "glass",
+    "prompt": "A small car headlight breaks, thin tinkle. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.7,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "body_earth",
+    "group": "bodies",
+    "prompt": "A grown person falls on dusty ground, soft thud with a scuff of sand. Dry close recording, no voice, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "body_metal",
+    "group": "bodies",
+    "prompt": "A person lands on a car bonnet, hollow buckling sheet metal. Dry close recording, no voice, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "body_stairs",
+    "group": "bodies",
+    "prompt": "A person tumbles down stone steps, several uneven thuds. Dry close recording, no voice, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "slap",
+    "group": "bodies",
+    "prompt": "One open-handed slap in the face. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "block",
+    "group": "bodies",
+    "prompt": "A forearm blocks a punch, light dull knock of sleeve and bone. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "cloth_grab",
+    "group": "bodies",
+    "prompt": "A shirt is grabbed and yanked hard, quick rustle of cloth. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "lathi_stone",
+    "group": "bodies",
+    "prompt": "A bamboo stick strikes a stone wall, bright wooden crack. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "bat_hit",
+    "group": "bodies",
+    "prompt": "A cricket bat hits a padded body, deep wooden thwack. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "blade_swing",
+    "group": "bodies",
+    "prompt": "A curved Rajput sword cuts through the air, clean metallic swish. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.6,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "blade_hit",
+    "group": "bodies",
+    "prompt": "A sword blade strikes leather and cloth, short slicing chop, no gore. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "swing_heavy",
+    "group": "bodies",
+    "prompt": "A heavy wooden club is swung through the air, low whoosh. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.6,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "step_grass",
+    "group": "steps",
+    "prompt": "One footstep on dry grass. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 6,
+    "priority": 2
+  },
+  {
+    "id": "step_tin",
+    "group": "steps",
+    "prompt": "One footstep on a corrugated tin roof, thin hollow boom. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 6,
+    "priority": 2
+  },
+  {
+    "id": "step_wood",
+    "group": "steps",
+    "prompt": "One footstep on wooden boat planks, hollow knock. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 6,
+    "priority": 2
+  },
+  {
+    "id": "step_barefoot",
+    "group": "steps",
+    "prompt": "One soft barefoot step on smooth marble. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 6,
+    "priority": 2
+  },
+  {
+    "id": "climb_wall",
+    "group": "steps",
+    "prompt": "Hands and shoes scrape while someone pulls themselves up a plaster wall. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "door_suv_open",
+    "group": "doors",
+    "prompt": "The door of a heavy jeep, solid, is unlatched and pulled open. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "door_suv_close",
+    "group": "doors",
+    "prompt": "The door of a heavy jeep, solid, is slammed shut. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "door_luxury_open",
+    "group": "doors",
+    "prompt": "The door of an expensive car, deep soft, is unlatched and pulled open. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "door_luxury_close",
+    "group": "doors",
+    "prompt": "The door of an expensive car, deep soft, is slammed shut. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "door_truck_open",
+    "group": "doors",
+    "prompt": "The door of an old lorry, loose rattling metal, is unlatched and pulled open. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "door_truck_close",
+    "group": "doors",
+    "prompt": "The door of an old lorry, loose rattling metal, is slammed shut. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "door_bus_open",
+    "group": "doors",
+    "prompt": "A folding bus door opens with an air hiss and a rattle. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "door_bus_close",
+    "group": "doors",
+    "prompt": "A folding bus door closes with an air hiss and a bang. One single action, dry close recording, no engine, no music.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "door_wood",
+    "group": "doors",
+    "prompt": "An old carved wooden haveli door with iron studs creaks open. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "door_wood_close",
+    "group": "doors",
+    "prompt": "A heavy old wooden door shuts and an iron chain latch drops. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.4,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "shutter_up",
+    "group": "doors",
+    "prompt": "A shop rolling steel shutter is pushed up, loud rattle. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2.2,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "shutter_down",
+    "group": "doors",
+    "prompt": "A shop rolling steel shutter is pulled down and hits the step. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2.2,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "kick_start",
+    "group": "vehicles",
+    "prompt": "A motorcycle kick starter is pushed once, the single-cylinder engine does not catch. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "start_diesel",
+    "group": "vehicles",
+    "prompt": "An old diesel lorry engine cranks slowly and rumbles to life. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "gear_shift",
+    "group": "vehicles",
+    "prompt": "Gear lever of an old jeep moves through its gate, clunk. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "air_brake",
+    "group": "vehicles",
+    "prompt": "Air brakes of a lorry release with a sharp hiss. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "brake_squeal",
+    "group": "vehicles",
+    "prompt": "Worn brakes of an old bus squeal until it stops. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "skid_dirt_loop",
+    "group": "vehicles",
+    "prompt": "Car wheels slide over gravel without a break. Constant level from start to end, no engine, no music.",
+    "seconds": 4,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "roll_road_loop",
+    "group": "vehicles",
+    "prompt": "Tyres roll on asphalt at 60 kilometres an hour, heard from inside with the window open. Constant level, no engine, no music.",
+    "seconds": 5,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "roll_gravel_loop",
+    "group": "vehicles",
+    "prompt": "Tyres roll slowly over gravel and dirt. Constant level, no engine, no music.",
+    "seconds": 5,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "suspension",
+    "group": "vehicles",
+    "prompt": "A car goes over a speed breaker, springs squeak and the body rattles. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "wheel_off",
+    "group": "vehicles",
+    "prompt": "A car wheel comes off, hits the ground, and rolls away. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "tyre_burst",
+    "group": "vehicles",
+    "prompt": "A car tyre bursts with a loud bang, then flaps. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "crash_bike",
+    "group": "vehicles",
+    "prompt": "A motorcycle falls over at speed and slides along the road. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "crash_cart",
+    "group": "vehicles",
+    "prompt": "A wooden vegetable cart is smashed by a car, planks splinter and vegetables tumble. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "scrape_metal_loop",
+    "group": "vehicles",
+    "prompt": "A car body scrapes along a stone wall without a break. Constant level from start to end, no engine, no music.",
+    "seconds": 3,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "train_pass",
+    "group": "vehicles",
+    "prompt": "An Indian diesel passenger train passes close by at medium speed, rhythmic clack over rail joints. Outdoor recording, no music.",
+    "seconds": 12,
+    "loop": false,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "cable_car_loop",
+    "group": "vehicles",
+    "prompt": "Inside a small cable car cabin, humming cable and soft creaks. Constant level, no voices, no music.",
+    "seconds": 8,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "boat_oar",
+    "group": "vehicles",
+    "prompt": "One stroke of a wooden oar: creak, dip, and water swirl. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.4,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "cook_tava",
+    "group": "bazaar",
+    "prompt": "A steel spatula scrapes and taps on a flat iron griddle at a street stall. Close recording, no voices, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "chai_pour",
+    "group": "bazaar",
+    "prompt": "Hot tea is poured from high up between two steel vessels. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "gas_stove_loop",
+    "group": "bazaar",
+    "prompt": "A kerosene pump stove roars under a tea pan at a street stall. Steady level, no voices, no music.",
+    "seconds": 6,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "silversmith",
+    "group": "bazaar",
+    "prompt": "A silversmith taps a thin silver sheet with a small hammer, quick light ticks. No voices, no music.",
+    "seconds": 3,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "sewing_machine",
+    "group": "bazaar",
+    "prompt": "An old hand-cranked sewing machine runs in short bursts in a tailor shop. No voices, no music.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "scale_weights",
+    "group": "bazaar",
+    "prompt": "Iron weights are set on an old balance scale at a vegetable stall. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1.2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "broom",
+    "group": "bazaar",
+    "prompt": "A stick broom sweeps a stone street, slow strokes. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "coins",
+    "group": "bazaar",
+    "prompt": "A few coins drop in a tin cash box. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "cycle_bell",
+    "group": "bazaar",
+    "prompt": "An Indian bicycle bell rings, two quick strokes. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "cart_roll_loop",
+    "group": "bazaar",
+    "prompt": "A wooden handcart with small iron wheels rolls over stone paving. Steady level, no voices, no music.",
+    "seconds": 5,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "pressure_cooker",
+    "group": "bazaar",
+    "prompt": "A pressure cooker whistles once in a kitchen across a lane.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "transistor",
+    "group": "bazaar",
+    "prompt": "A distant small transistor radio plays old Indian film-style instrumental through a tinny speaker. No real song, no lyrics.",
+    "seconds": 10,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "temple_hand_bell_loop",
+    "group": "temple",
+    "prompt": "A priest rings a small brass hand bell without a break during evening aarti. Steady rhythm, no voices.",
+    "seconds": 6,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "temple_gong",
+    "group": "temple",
+    "prompt": "A flat brass temple gong is struck with a wooden mallet, steady aarti beat. No voices.",
+    "seconds": 5,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "murmur_children_loop",
+    "group": "crowd",
+    "prompt": "Indian children play in a lane, shouts and laughter some distance away. No clear words, no music, no traffic.",
+    "seconds": 12,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "crowd_cheer_men",
+    "group": "crowd",
+    "prompt": "A crowd of forty Indian men cheers loudly at a wrestling match. No clear words, no music, no traffic.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "crowd_clap",
+    "group": "crowd",
+    "prompt": "About thirty people clap for a street performer, then it fades. No clear words, no music, no traffic.",
+    "seconds": 4,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "crowd_groan",
+    "group": "crowd",
+    "prompt": "A crowd of cricket fans groans in disappointment. No clear words, no music, no traffic.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "whistle_fingers",
+    "group": "crowd",
+    "prompt": "One loud two-finger wolf whistle from a man in a crowd. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 1,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "kite_flutter_loop",
+    "group": "kites",
+    "prompt": "A paper fighter kite flutters and buzzes in strong wind. Steady level, no voices, no music.",
+    "seconds": 5,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "kite_snap",
+    "group": "kites",
+    "prompt": "The string of a kite snaps under tension, short twang. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "kite_reel_loop",
+    "group": "kites",
+    "prompt": "Kite string runs off a wooden spool at speed, whirring. Steady level, no voices, no music.",
+    "seconds": 4,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "splash_car",
+    "group": "water",
+    "prompt": "A car plunges into a lake, huge splash and gurgling bubbles. Outdoor recording, no music.",
+    "seconds": 3.5,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "swim_stroke",
+    "group": "water",
+    "prompt": "One swimming stroke of a front crawl in calm water. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 5,
+    "priority": 2
+  },
+  {
+    "id": "underwater_loop",
+    "group": "water",
+    "prompt": "Underwater ambience of a lake, muffled rumble and slow bubbles. Steady level, no music.",
+    "seconds": 8,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "lake_lap_loop",
+    "group": "water",
+    "prompt": "Small waves lap against the stone steps of a ghat, gentle and close. Steady level, no voices, no birds, no music.",
+    "seconds": 12,
+    "loop": true,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "step_wet",
+    "group": "water",
+    "prompt": "One footstep in a shallow puddle on stone. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 0.5,
+    "loop": false,
+    "takes": 6,
+    "priority": 2
+  },
+  {
+    "id": "fountain_loop",
+    "group": "water",
+    "prompt": "A palace garden fountain with many small jets. Steady level, no voices, no music.",
+    "seconds": 8,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "rain_tin_loop",
+    "group": "water",
+    "prompt": "Monsoon rain drums on a corrugated tin roof, heard from under it. Steady level, no thunder, no voices, no music.",
+    "seconds": 12,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "cow_moo",
+    "group": "animals",
+    "prompt": "An Indian zebu cow moos once, calm. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "buffalo_low",
+    "group": "animals",
+    "prompt": "A water buffalo gives one deep nasal grunt. Outdoor recording, no music.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "buffalo_charge",
+    "group": "animals",
+    "prompt": "An angry water buffalo snorts and bellows. Outdoor recording, no music.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "dog_bark",
+    "group": "animals",
+    "prompt": "A stray dog barks twice at a stranger, medium size. Outdoor recording, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 5,
+    "priority": 2
+  },
+  {
+    "id": "dog_growl",
+    "group": "animals",
+    "prompt": "A stray dog growls low and threatening. Outdoor recording, no music.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "dog_yelp",
+    "group": "animals",
+    "prompt": "A dog yelps once. Outdoor recording, no music.",
+    "seconds": 0.6,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "dog_pack",
+    "group": "animals",
+    "prompt": "A pack of street dogs barks at night a few lanes away. Outdoor recording, no music.",
+    "seconds": 5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "horse_neigh",
+    "group": "animals",
+    "prompt": "A horse neighs once, startled. Outdoor recording, no music.",
+    "seconds": 1.8,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "horse_breath",
+    "group": "animals",
+    "prompt": "A galloping horse breathes hard in rhythm. Dry close recording, no music, no voices, no reverb.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 2,
+    "priority": 2
+  },
+  {
+    "id": "donkey_bray",
+    "group": "animals",
+    "prompt": "A donkey brays. Outdoor recording, no music.",
+    "seconds": 3,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "camel_groan",
+    "group": "animals",
+    "prompt": "A camel groans and gurgles in complaint. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "elephant_rumble",
+    "group": "animals",
+    "prompt": "An elephant gives a low rumble. Outdoor recording, no music.",
+    "seconds": 2.5,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "elephant_trumpet",
+    "group": "animals",
+    "prompt": "An elephant trumpets once. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "goat_bleat",
+    "group": "animals",
+    "prompt": "A goat bleats once. Outdoor recording, no music.",
+    "seconds": 0.9,
+    "loop": false,
+    "takes": 5,
+    "priority": 2
+  },
+  {
+    "id": "langur_whoop",
+    "group": "animals",
+    "prompt": "A gray langur monkey gives deep whooping calls. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "langur_bark",
+    "group": "animals",
+    "prompt": "A gray langur gives a short coughing alarm bark. Outdoor recording, no music.",
+    "seconds": 0.7,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "pig_grunt",
+    "group": "animals",
+    "prompt": "A small street pig grunts and snuffles. Outdoor recording, no music.",
+    "seconds": 1,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "crow_caw",
+    "group": "animals",
+    "prompt": "Indian house crows caw, two or three calls. Outdoor recording, no music.",
+    "seconds": 1.5,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "peacock_call",
+    "group": "animals",
+    "prompt": "A peacock calls twice, loud and wailing. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "koel_call",
+    "group": "animals",
+    "prompt": "An Asian koel sings its rising ku-oo call three times. Outdoor recording, no music.",
+    "seconds": 3,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "pigeons_fly",
+    "group": "animals",
+    "prompt": "A flock of pigeons takes off from a stone square, clapping wings. Outdoor recording, no music.",
+    "seconds": 2,
+    "loop": false,
+    "takes": 4,
+    "priority": 2
+  },
+  {
+    "id": "cat_meow",
+    "group": "animals",
+    "prompt": "A street cat meows once. Outdoor recording, no music.",
+    "seconds": 0.8,
+    "loop": false,
+    "takes": 3,
+    "priority": 2
+  },
+  {
+    "id": "station_loop",
+    "group": "places",
+    "prompt": "An Indian railway platform: footsteps, luggage trolleys, a far diesel engine, and a murmur of people. Steady level, no announcements, no music.",
+    "seconds": 20,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "rooftop_night_loop",
+    "group": "places",
+    "prompt": "Night on a roof in an old Indian city: far dogs, a ceiling fan, a distant scooter, crickets. Steady level, no voices, no music.",
+    "seconds": 20,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "hall_loop",
+    "group": "places",
+    "prompt": "Room tone of a large marble palace hall with soft echoing footsteps far away. Steady level, no voices, no music.",
+    "seconds": 12,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  },
+  {
+    "id": "shop_fan_loop",
+    "group": "places",
+    "prompt": "A small Indian shop with a wobbling ceiling fan. Steady level, no voices, no music.",
+    "seconds": 10,
+    "loop": true,
+    "takes": 1,
+    "priority": 2
+  }
 ]

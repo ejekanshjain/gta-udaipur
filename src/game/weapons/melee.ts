@@ -127,7 +127,9 @@ export class Melee {
     this.foe = t
     this.reach = bare ? (last ? 1.2 : 1) : Math.max(1.05, w.range - 0.72)
     player.person.play(blow, { rate: (ACTIONS[blow].rate ?? 1) * rate })
-    sound.play('whoosh', { at: player.pos, rate: bare ? 1 : 0.85 })
+    if (isBlade(combat.current)) sound.play('bladeSwing', { at: player.pos })
+    else sound.play('whoosh', { at: player.pos, rate: bare ? 1 : 0.85 })
+    this.g.talk.cry(player, 'effort', last ? 0.8 : 0.25)
     const beast = t ? null : this.g.fauna.before(player.pos, player.heading, w.range)
     this.g.later(contact, () => {
       if (beast && player.state === 'foot') {
@@ -163,7 +165,7 @@ export class Melee {
     // Trained fighters hold up their arms now and then. A kick or a heavy weapon goes through.
     if (id === 'fists' && armed && t.person.guard && !last && Math.random() < 0.22) {
       t.person.play('hit', { upper: true })
-      sound.play('punch', { at: t.pos, gain: 0.45, rate: 1.3 })
+      sound.play('block', { at: t.pos, gain: 0.6 })
       this.g.camera.jolt(0.06)
       return
     }
@@ -178,7 +180,18 @@ export class Melee {
       combat.blasts.explode(P, 3.4, 0.7, 'player')
     }
     const heavy = id === 'bat' || id === 'hockey' || id === 'lathi'
-    sound.play(heavy ? 'lathi' : 'punch', { at: t.pos, rate: isBlade(id) ? 1.35 : 1 })
+    const blow = isBlade(id)
+      ? 'bladeHit'
+      : id === 'bat' || id === 'hockey'
+        ? 'batHit'
+        : heavy
+          ? 'lathi'
+          : last
+            ? 'kick'
+            : zone === 'chest'
+              ? 'punchBody'
+              : 'punch'
+    sound.play(blow, { at: t.pos })
     this.g.camera.jolt(0.1 + power * 0.14)
     this.g.hitStop(0.045 + power * 0.04)
     P.copy(t.pos).setY(t.pos.y + (zone === 'chest' ? 1.05 : 1.5))

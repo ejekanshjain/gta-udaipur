@@ -200,7 +200,8 @@ export const play: Activity['run'] = async (m, a) => {
         (Math.random() - 0.5) * 2.4,
         0.8
       )
-    g.sound.play(best.kind === 'goat' ? 'gasp' : 'glass', { at: q, rate: 0.8, gain: 0.9 })
+    if (best.kind === 'goat') g.sound.animals.play('bleat', q, 1.3)
+    else g.sound.play('glass', { at: q, rate: 0.8, gain: 0.9 })
     if (best.kind === 'goat') {
       chain = 0
       score = Math.max(0, score + best.points)

@@ -99,7 +99,7 @@ export class Gang {
     this.g.later(0.5, () => {
       if (!n.alive || n.downFor > 0) return
       n.person.play('handsUp', { loop: true })
-      this.g.sound.play('shout', { at: n.pos, gain: 0.5 })
+      this.g.talk.react(n, 'scared') || this.g.talk.cry(n, 'gasp')
     })
   }
 

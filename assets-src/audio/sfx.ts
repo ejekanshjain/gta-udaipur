@@ -2,6 +2,9 @@
  * One-shot effects and short loops. Most are recordings with a layer added for weight.
  * Horns follow Indian streets: peeping bikes, two-tone cars, and trucks that play a tune on air horns.
  */
+
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
 import {
   add,
   at,
@@ -19,6 +22,7 @@ import {
   peak,
   pink,
   Rand,
+  read,
   reverb,
   SR,
   saturate,
@@ -132,6 +136,14 @@ const twice = (f: () => Mono, gap: number) => {
   return layer(a, f(), 1, gap)
 }
 
+const CALLS = path.join(import.meta.dirname, 'extra/calls')
+/** More recordings of a clip, from extra/calls. */
+const more = (name: string, level: number, tail = 0.15) =>
+  readdirSync(CALLS)
+    .filter(f => f.startsWith(`${name}_`))
+    .sort()
+    .map(f => even(trim(read(path.join(CALLS, f))[0]), level, tail))
+
 /** Every one-shot, by clip name, with its variants. */
 export const shots: Record<string, () => Mono[]> = {
   pistol: () =>
@@ -210,7 +222,8 @@ export const shots: Record<string, () => Mono[]> = {
       twice(() => disc([415, 494], 0.16, { nasal: 1500 }), 0.24),
       -11
     ),
-    even(disc([392, 466], 0.55, { nasal: 1350 }), -11)
+    even(disc([392, 466], 0.55, { nasal: 1350 }), -11),
+    ...more('horn', -11)
   ],
   // The thin peep of a commuter bike, given in bursts.
   hornBike: () => [
@@ -227,7 +240,8 @@ export const shots: Record<string, () => Mono[]> = {
         0.27
       ),
       -12
-    )
+    ),
+    ...more('hornBike', -12)
   ],
   // Painted trucks carry several air horns on one compressor and play them in turn.
   hornTruck: () => [
@@ -276,12 +290,19 @@ export const shots: Record<string, () => Mono[]> = {
       ]),
       -9
     ),
-    even(cuts('fxBus')[0], -10)
+    even(cuts('fxBus')[0], -10),
+    ...more('hornBus', -10)
   ],
+  trainHorn: () => more('trainHorn', -10, 0.8),
   bell: () => cuts('fxCycle').map(x => even(x, -14, 0.4)),
-  templeBell: () =>
-    cuts('fxTemple').map(x => even(filter(filter(x, 'high', 300), 'high', 300), -13, 1.5)),
-  conch: () => [even(fade(samples('conch')[0].x.slice(1.3 * SR, 6.2 * SR), 0.05, 1.2), -13, 0.8)],
+  templeBell: () => [
+    ...cuts('fxTemple').map(x => even(filter(filter(x, 'high', 300), 'high', 300), -13, 1.5)),
+    ...more('templeBell', -13, 1.5)
+  ],
+  conch: () => [
+    even(fade(samples('conch')[0].x.slice(1.3 * SR, 6.2 * SR), 0.05, 1.2), -13, 0.8),
+    ...more('conch', -13, 0.8)
+  ],
   moo: () => cuts('fxMoo').map(x => even(filter(x, 'high', 90), -13, 0.25)),
   bark: () => cuts('fxBark').map(x => even(x, -12, 0.15)),
   pigeons: () => [

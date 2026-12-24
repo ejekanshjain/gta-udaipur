@@ -390,7 +390,7 @@ export class Script {
       // The hero talks from where they are. Anyone else you cannot see is on the phone.
       const mine = !speaker && who.toLowerCase() === p.hero
       speech.yield(voiced.id)
-      void speech.say(voiced.id, voiced.voice, speaker?.pos ?? (mine ? p.pos : null), 1.1)
+      void speech.say(voiced.id, speaker?.pos ?? (mine ? p.pos : null), { loud: 1.1 })
       if (body) body.speech = long
       else if (mine) p.person.speech = long
     }

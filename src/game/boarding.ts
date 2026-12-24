@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Limb, Person } from '../people'
 import { RICKSHAWS, SCOOTERS, type Vehicle } from '../vehicles'
 import type { Game } from './game'
+import { doorSound } from './noises'
 import { Npc } from './npc'
 import type { Player } from './player'
 
@@ -96,7 +97,7 @@ export class Boarding {
       this.sit(0.3)
       if (this.hinged || this.kind === 'steps') {
         v.openDoor(this.via, true)
-        g.sound.play('doorOpen', { at: v.position })
+        g.sound.play(doorSound(v, true) ?? 'doorOpen', { at: v.position })
       }
       return
     }
@@ -291,7 +292,8 @@ export class Boarding {
     if (!this.haul) {
       victim.play('handsUp', { upper: true })
       victim.feel('worried')
-      this.g.sound.play('shout', { at: v.position })
+      const { look, seed } = victim
+      this.g.talk.cry({ key: victim, look, seed, at: v.position }, 'scream')
     }
     this.haul += dt
     const t = this.haul
@@ -501,7 +503,7 @@ export class Boarding {
     this.seated = false
     this.sit(0.3)
     v.openDoor(1, false)
-    g.sound.play('doorClose', { at: v.position })
+    g.sound.play(doorSound(v, false) ?? 'doorClose', { at: v.position })
     return null
   }
 
@@ -533,7 +535,7 @@ export class Boarding {
     else person.reachFor(last, null)
     if (t > 0.78 && d && d.want === 1) {
       v.openDoor(this.via, false)
-      g.sound.play('doorClose', { at: v.position })
+      g.sound.play(doorSound(v, false) ?? 'doorClose', { at: v.position })
     }
     if (t > 0.74 && d && d.now > 0.25 && v.handle(this.via, V))
       person.reachFor(hand, this.world(V.x, V.y, V.z, V))
@@ -594,7 +596,7 @@ export class Boarding {
     this.seated = false
     this.sit(0.3)
     v.openDoor(1, false)
-    g.sound.play('doorClose', { at: v.position })
+    g.sound.play(doorSound(v, false) ?? 'doorClose', { at: v.position })
     return null
   }
 
@@ -627,7 +629,7 @@ export class Boarding {
     else person.reachFor(last, null)
     if (t > 1.12 && d && d.want === 1) {
       v.openDoor(this.via, false)
-      g.sound.play('doorClose', { at: v.position })
+      g.sound.play(doorSound(v, false) ?? 'doorClose', { at: v.position })
     }
     if (t > 1.08 && d && d.now > 0.25 && v.handle(this.via, V))
       person.reachFor(hand, this.world(V.x, V.y, V.z, V))
@@ -700,7 +702,7 @@ export class Boarding {
       if (this.leg === 3) {
         this.mark = t
         v.openDoor(this.via, false)
-        g.sound.play('doorClose', { at: v.position })
+        g.sound.play(doorSound(v, false) ?? 'doorClose', { at: v.position })
       }
       return null
     }
@@ -744,7 +746,7 @@ export class Boarding {
     if (!this.stride(this.leg ? this.path[this.leg - 1] : this.stand, dt)) return null
     if (this.leg-- > 0) return null
     v.openDoor(this.via, false)
-    g.sound.play('doorClose', { at: v.position })
+    g.sound.play(doorSound(v, false) ?? 'doorClose', { at: v.position })
     this.release()
     return 'out'
   }

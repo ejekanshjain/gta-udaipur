@@ -1,18 +1,42 @@
 import type { Bank } from './bank'
 import { move, panner } from './engine'
 
-type Cue = [start: number, bytes: number, seconds: number]
+type Cue = [pack: number, start: number, bytes: number, seconds: number]
+type Pack = [name: string, version: string, bytes: number]
 type At = { x: number; y: number; z: number }
 
 const ROOT = `${import.meta.env.BASE_URL}audio/voices/`
 /** Metres a second, for the pitch shift of someone you rush past. */
 const SOUND = 343
+/** Most packs of whole sentences in memory, at up to 1 MB each. The browser cache keeps the rest. */
+const KEEP = 12
+/** People who can talk at the same time, and cries that may play on top of them. */
+const TALKERS = 6
+const CRIERS = 5
+/** Seconds after which a cry comes too late to make sense. */
+const LATE = 0.35
+
+/** Which actor a person has: the first, second, or third recording of the same words. */
+export type Cast = '' | '@b' | '@c'
 
 interface Speaking {
   source: AudioBufferSourceNode
   pan: PannerNode
   at: At
   far: number
+  rate: number
+  cry: boolean
+}
+
+interface Say {
+  /** Lifts shouts over an engine. */
+  loud?: number
+  /** Where a voice without a place goes, such as the radio. */
+  out?: AudioNode
+  /** Playback speed, for a slight change of pitch. */
+  rate?: number
+  /** A gasp or a scream. It plays over talk, but only at once. */
+  cry?: boolean
 }
 
 /**
@@ -21,78 +45,119 @@ interface Speaking {
  */
 export class Voices {
   private index: Record<string, Cue> = {}
-  private readonly packs = new Map<string, Promise<ArrayBuffer | null>>()
+  private packs: Pack[] = []
+  /** Loaded packs, the one used last at the end. */
+  private readonly loaded = new Map<number, Promise<ArrayBuffer | null>>()
   private readonly now: Speaking[] = []
   /** Lines that play or load now, so that cut() can end them. */
   private readonly live = new Map<string, AudioBufferSourceNode | null>()
 
   constructor(private readonly bank: () => Bank | undefined) {
     // Until the lines are recorded there is nothing to load, and people only move their lips.
-    fetch(`${ROOT}index.json`)
-      .then(r => (r.ok ? r.json() : {}))
-      .then(i => {
-        this.index = i as Record<string, Cue>
+    fetch(`${ROOT}index.json`, { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : { packs: [], cues: {} }))
+      .then((i: { packs: Pack[]; cues: Record<string, Cue> }) => {
+        this.packs = i.packs
+        this.index = i.cues
       })
       .catch(() => {})
   }
 
   /** Seconds a line lasts, or null when it has no recording. */
   length(id: string) {
-    return this.index[id]?.[2] ?? null
+    return this.index[id]?.[3] ?? null
   }
 
-  private pack(voice: string) {
-    let pack = this.packs.get(voice)
-    if (!pack) {
-      pack = fetch(`${ROOT}${voice}.bin`)
-        .then(r => (r.ok ? r.arrayBuffer() : null))
-        .catch(() => null)
-      this.packs.set(voice, pack)
+  /** The actors recorded for a voice. */
+  casts(voice: string): Cast[] {
+    let list = this.actors.get(voice)
+    if (!list) {
+      list = (['', '@b', '@c'] as const).filter(c => this.packs.some(p => p[0] === voice + c))
+      if (this.packs.length) this.actors.set(voice, list)
     }
+    return list
+  }
+  private readonly actors = new Map<string, Cast[]>()
+
+  private pack(at: number) {
+    let pack = this.loaded.get(at)
+    this.loaded.delete(at)
+    const [name, version, bytes] = this.packs[at]
+    // A pack of another length belongs to another version of the game, so its clips sit elsewhere.
+    pack ??= fetch(`${ROOT}${name}.bin?v=${version}`)
+      .then(r => (r.ok ? r.arrayBuffer() : null))
+      .then(b => (b?.byteLength === bytes ? b : null))
+      .catch(() => null)
+    this.loaded.set(at, pack)
+    const long = [...this.loaded.keys()].filter(k => !this.packs[k][0].endsWith('.cry'))
+    if (long.length > KEEP) this.loaded.delete(long[0])
     return pack
   }
 
   /** Fetches some voices ahead of time, one after the other, once the city has loaded. */
   warm(list: string[]) {
     setTimeout(async () => {
-      for (const v of list) await this.pack(v)
+      for (const v of list) await this.fetch(v)
     }, 8000)
   }
 
-  /** Says a line. at is read every frame, so the voice moves with the speaker. Null plays it flat, into out when given. loud lifts shouts over an engine. */
-  async say(id: string, voice: string, at: At | null, loud = 1, out?: AudioNode) {
+  /** Loads the pack with this name, such as housewife@b.cry. Costs nothing when it is there already. */
+  async fetch(name: string) {
+    const at = this.packs.findIndex(p => p[0] === name)
+    if (at >= 0) await this.pack(at)
+  }
+
+  /** Says a line. at is read every frame, so the voice moves with the speaker. Null plays it flat. */
+  async say(id: string, at: At | null, o: Say = {}) {
+    const { loud = 1, out, rate = 1, cry = false } = o
     const cue = this.index[id]
     const bank = this.bank()
-    if (!cue || !bank || this.now.length > 5 || (this.lead && this.lead !== id)) return
-    this.live.set(id, null)
-    const data = await this.pack(voice)
-    if (!data) return
+    if (!cue || !bank || (this.lead && this.lead !== id)) return
+    if (at && this.now.filter(s => s.cry === cry).length >= (cry ? CRIERS : TALKERS)) return
     const { ctx } = bank
-    const buffer = await ctx.decodeAudioData(data.slice(cue[0], cue[0] + cue[1])).catch(() => null)
+    const asked = ctx.currentTime
+    this.live.set(id, null)
+    const data = await this.pack(cue[0])
+    const buffer =
+      data && (await ctx.decodeAudioData(data.slice(cue[1], cue[1] + cue[2])).catch(() => null))
     // Someone may have skipped the line while it loaded.
-    if (!buffer || !this.live.has(id)) return
-    const source = new AudioBufferSourceNode(ctx, { buffer })
+    if (!buffer || !this.live.has(id) || (cry && ctx.currentTime - asked > LATE)) {
+      if (!this.live.get(id)) this.live.delete(id)
+      return
+    }
+    const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate })
     this.live.set(id, source)
-    source.addEventListener('ended', () => this.live.delete(id))
     const gain = new GainNode(ctx, { gain: 1.15 * loud })
+    source.connect(gain)
+    source.addEventListener('ended', () => {
+      // Someone else may have started the same words meanwhile.
+      if (this.live.get(id) === source) this.live.delete(id)
+      gain.disconnect()
+    })
     if (!at) {
       // The commentator sits next to you, not in the street.
-      source.connect(gain).connect(out ?? bank.world)
+      gain.connect(out ?? bank.speech)
+      this.flat = out ? null : source
       source.start()
       return
     }
     const pan = panner(ctx, 2.6 + loud * 1.6)
     move(pan, at)
-    source.connect(gain).connect(pan).connect(bank.world)
-    pan.connect(new GainNode(ctx, { gain: 0.12 })).connect(bank.reverb)
-    const s: Speaking = { source, pan, at, far: -1 }
+    const echo = new GainNode(ctx, { gain: 0.12 })
+    gain.connect(pan).connect(bank.speech)
+    pan.connect(echo).connect(bank.reverb)
+    const s: Speaking = { source, pan, at, far: -1, rate, cry }
     this.now.push(s)
-    source.onended = () => {
+    source.addEventListener('ended', () => {
       this.now.splice(this.now.indexOf(s), 1)
       pan.disconnect()
-    }
+      echo.disconnect()
+    })
     source.start()
   }
+
+  /** The line without a place that plays now, such as the commentator's. */
+  private flat: AudioBufferSourceNode | null = null
 
   /** The story line that plays now. Nobody else speaks meanwhile, on the street or on the radio. */
   private lead: string | null = null
@@ -113,14 +178,21 @@ export class Voices {
   update(dt: number) {
     const bank = this.bank()
     if (!bank || !dt) return
+    let near = !!this.flat && [...this.live.values()].includes(this.flat)
     for (const s of this.now) {
       move(s.pan, s.at)
       const d = Math.hypot(s.at.x - bank.ear.x, s.at.y - bank.ear.y, s.at.z - bank.ear.z)
       if (s.far >= 0) {
         const away = Math.max(-45, Math.min(45, (d - s.far) / dt))
-        s.source.playbackRate.setTargetAtTime(SOUND / (SOUND + away), bank.ctx.currentTime, 0.06)
+        s.source.playbackRate.setTargetAtTime(
+          (s.rate * SOUND) / (SOUND + away),
+          bank.ctx.currentTime,
+          0.06
+        )
       }
       s.far = d
+      near ||= !s.cry && d < 11
     }
+    bank.yield(this.lead ? 2 : near ? 1 : 0)
   }
 }

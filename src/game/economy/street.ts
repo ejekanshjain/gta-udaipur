@@ -174,7 +174,7 @@ export class Street {
       this.g.notify(shop.keeperName, 'Take it, take it! Do not shoot!', 'info')
     }
     person.feel('worried')
-    this.g.sound.play('gasp', { at: keeper.pos })
+    this.g.talk.cry(keeper, 'gasp')
     this.heist = {
       shop,
       keeper,
@@ -277,7 +277,7 @@ export class Street {
     const r = (n.person.seed * 5.3) % 1
     if (r > 0.82) {
       n.setMood('hunt')
-      g.sound.play('shout', { at: n.pos })
+      g.talk.react(n, 'weapon', { loud: 1.4 }) || g.talk.cry(n, 'gasp')
     } else if (r > 0.6) g.crowd.scare(n.pos, 6)
     else {
       n.person.stop()

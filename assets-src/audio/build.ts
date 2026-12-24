@@ -4,7 +4,7 @@
  * Usage: bun assets-src/audio/build.ts [effects] [guns] [engines] [beds] [theme] [folk] [pop] [lounge] [devotional] [rock]
  * With no names it builds everything, one process for each part. It needs ffmpeg with libopus.
  */
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { report } from './analyse'
 import {
@@ -24,7 +24,6 @@ import {
 } from './dsp'
 import * as engines from './engines'
 import * as guns from './guns'
-import { samples } from './instruments'
 import * as devotional from './music/devotional'
 import * as folk from './music/folk'
 import * as lounge from './music/lounge'
@@ -80,10 +79,35 @@ class Sprite {
   }
 }
 
+/** Recordings in extra/<folder> called <name>_1.mp3 or <name>.mp3. */
+const extra = (folder: string, name: string) => {
+  const dir = path.join(import.meta.dirname, 'extra', folder)
+  return readdirSync(dir)
+    .filter(f => f.replace(/(_\d+)?\.mp3$/, '') === name)
+    .sort()
+    .map(f => path.join(dir, f))
+}
+
 /** One radio station as a single broadcast: ident, songs, and idents between them. */
 function station(name: string, songs: (() => Stereo)[], ident: () => Stereo) {
   const id = ident()
-  const parts = songs.flatMap(s => [id, tidy(s())])
+  const own = songs.map(s => tidy(s()))
+  const level = own.reduce((s, x) => s + loudness(x), 0) / own.length
+  // Recorded songs play at the level of ours, one after each, and peaks round off instead of clipping.
+  const others = extra('songs', name).map(f => {
+    const x = tidy(read(f, 2) as Stereo)
+    const g = db(level - loudness(x))
+    for (const c of x) {
+      gain(c, g)
+      for (let i = 0; i < c.length; i++) {
+        const a = Math.abs(c[i])
+        if (a > 0.7) c[i] = Math.sign(c[i]) * (0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26))
+      }
+    }
+    return x
+  })
+  const mixed = own.flatMap((x, i) => (others[i] ? [x, others[i]] : [x]))
+  const parts = [...mixed, ...others.slice(own.length)].flatMap(x => [id, x])
   const total = parts.reduce((s, p) => s + p[0].length + SR * 0.35, 0)
   const all: Stereo = [new Float32Array(total), new Float32Array(total)]
   let at = 0
@@ -103,6 +127,16 @@ function tidy(x: Stereo): Stereo {
   while (a < n && Math.abs(x[0][a]) + Math.abs(x[1][a]) < 0.004) a++
   while (b > a && Math.abs(x[0][b]) + Math.abs(x[1][b]) < 0.004) b--
   return x.map(c => fade(c.slice(Math.max(0, a - 480), b), 0.004, 0.6)) as Stereo
+}
+
+/** The files of our own recordings for a bed. Some beds have none. */
+const recorded = (name: string) => {
+  const list = JSON.parse(
+    readFileSync(path.join(import.meta.dirname, 'samples/index.json'), 'utf8')
+  )
+  return ((list[name] ?? []) as { file: string }[]).map(m =>
+    path.join(import.meta.dirname, 'samples', m.file)
+  )
 }
 
 const parts: Record<string, () => Part> = {
@@ -159,20 +193,32 @@ const parts: Record<string, () => Part> = {
       night: -28,
       temple: -24,
       wild: -28,
-      airport: -25
+      airport: -25,
+      bazaar: -23,
+      ghat: -25,
+      rain: -24,
+      station: -25,
+      aarti: -22
     }
     for (const [k, lufs] of Object.entries(level)) {
       const name = `bed${k[0].toUpperCase()}${k.slice(1)}`
-      const n = samples(name).length
+      const files = [...recorded(name), ...extra('beds', k)]
+      const n = files.length
       const mixed: Stereo = [new Float32Array(SR * 60), new Float32Array(SR * 60)]
       let len = 60 * SR
       for (let i = 0; i < n; i++) {
-        const ch = read2(name, i)
+        const ch = read(files[i], 2)
         for (const x of ch) {
           filter(
             x,
             'high',
-            k === 'night' ? 1400 : k === 'temple' || k === 'birds' ? 250 : k === 'water' ? 130 : 70
+            k === 'night' && !i
+              ? 1400
+              : k === 'temple' || k === 'birds'
+                ? 250
+                : k === 'water'
+                  ? 130
+                  : 70
           )
           if (k === 'traffic') filter(x, 'lowshelf', 160, 0.7, -5)
         }
@@ -214,9 +260,6 @@ const parts: Record<string, () => Part> = {
   devotional: () => station('devotional', [devotional.pratah, devotional.bhajan], devotional.ident),
   rock: () => station('rock', [rock.highway, rock.sajjangarh], rock.ident)
 }
-
-const read2 = (name: string, i: number) =>
-  read(path.join(import.meta.dirname, 'samples', samples(name)[i].file), 2)
 
 const wanted = process.argv.slice(2)
 if (wanted[0] === '--part') {

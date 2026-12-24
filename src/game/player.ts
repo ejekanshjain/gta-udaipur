@@ -8,6 +8,7 @@ import { Boarding } from './boarding'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { padInUse, rumble } from './gamepad'
+import { doorSound, startSound, stepSound } from './noises'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
 import { type HeroId, store } from './store'
@@ -455,7 +456,8 @@ export class Player {
     this.heading = a
     this.aiming = false
     this.person.play('climb', { rate: 1 / this.ledge.time })
-    this.g.sound.play('jump', { at: this.pos })
+    this.g.sound.play('climbWall', { at: this.pos })
+    this.g.talk.cry(this, 'effort', 0.7)
     return true
   }
 
@@ -505,6 +507,7 @@ export class Player {
     this.aiming = false
     this.person.play('vault', { rate: 0.7 / this.ledge.time })
     this.g.sound.play('jump', { at: this.pos })
+    this.g.talk.cry(this, 'effort', 0.35)
     return true
   }
 
@@ -603,8 +606,12 @@ export class Player {
         this.leapt = true
         this.person.play('jump')
         this.g.sound.play('jump', { at: this.pos })
+        this.g.talk.cry(this, 'effort', 0.35)
       }
+      const last = this.vy
       this.vy -= 13.5 * h * this.g.cheats.gravity
+      // The scream starts once it is clear that this is no jump.
+      if (!this.glide && this.vy < -11 && last >= -11) this.g.talk.cry(this, 'plunge')
       if (this.vy < -45) this.vy = -45
       if (this.glide) {
         this.vel.x = this.glide.x
@@ -734,6 +741,7 @@ export class Player {
       this.wantZ = this.vel.z / v
       this.roll()
     } else if (drop > 0.7) {
+      if (drop > 2) this.g.talk.cry(this, 'effort', 0.6)
       this.person.play('land')
       this.g.sound.play('land', { at: this.pos })
     }
@@ -874,7 +882,8 @@ export class Player {
     if (!this.grounded || this.speed < 0.7) return
     if (this.g.time < this.stepAt) return
     this.stepAt = this.g.time + 0.62 / Math.sqrt(this.speed)
-    this.g.sound.play(this.g.world.shoreAt(this.pos.x, this.pos.z) < 1 ? 'stepWater' : 'step', {
+    const up = this.pos.y - this.g.ground.at(this.pos.x, this.pos.z)
+    this.g.sound.play(stepSound(this.g, this.pos.x, this.pos.z, up, this.speed > 4.5), {
       at: this.pos,
       gain: Math.min(1, 0.25 + this.speed * 0.1)
     })
@@ -946,7 +955,8 @@ export class Player {
     this.g.settle(this.person, v, seat)
     v.openDoor(seat, false)
     if (seat === 0) v.mode = 'driven'
-    this.g.sound.play('doorClose', { at: v.position })
+    const door = doorSound(v, false)
+    if (door) this.g.sound.play(door, { at: v.position })
     this.wiring = v.locked && seat === 0 ? (v.spec.class === 'bike' ? 1 : 1.9) : 0
     if (this.wiring) {
       v.locked = v.engineOn = false
@@ -954,7 +964,7 @@ export class Player {
       this.g.traffic.alarm(v)
     } else {
       v.engineOn = !v.dead
-      this.g.sound.play('starter', { at: v.position })
+      this.g.sound.play(startSound(v), { at: v.position })
     }
     this.beam = null
     this.lampFor = -1
@@ -985,7 +995,7 @@ export class Player {
       this.wiring -= dt
       // The first spark never catches. The second one does.
       if (this.wiring <= 0 || (was > 0.8 && this.wiring <= 0.8))
-        this.g.sound.play('starter', { at: v.position, rate: this.wiring <= 0 ? 1 : 0.85 })
+        this.g.sound.play(startSound(v), { at: v.position, rate: this.wiring <= 0 ? 1 : 0.85 })
       v.input.throttle = v.input.steer = 0
       v.input.handbrake = true
       if (this.wiring <= 0) v.engineOn = !v.dead
@@ -1210,6 +1220,7 @@ export class Player {
     this.body.setEnabled(false)
     this.person.ragdoll(this.g.physics.world, velocity ?? this.vel, { bone: 'spine', force })
     this.g.sound.play('bodyFall', { at: this.pos })
+    this.g.talk.cry(this, (velocity ?? this.vel).length() > 9 ? 'plunge' : 'hit')
   }
 
   /** What hurt the hero last, for the card that explains a death. */
@@ -1240,6 +1251,9 @@ export class Player {
     this.health -= amount - soak
     const a = from ? Math.PI - Math.atan2(from.x - this.pos.x, from.z - this.pos.z) : 0
     if (from) store.set({ hurt: { id: performance.now(), angle: a } })
+    const cry = this.health <= 0 ? 'dying' : amount > 4 ? 'hit' : null
+    // Nobody cries out under water.
+    if (cry && by !== 'drowned') this.g.talk.cry(this, cry, this.health <= 0 ? 1 : 0.8)
     if (this.health <= 0) this.die()
     else if (this.state === 'foot' && amount > 6)
       this.person.play('hit', { upper: this.speed > 0.5 })

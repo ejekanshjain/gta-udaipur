@@ -5,7 +5,8 @@ const url = (name: string) => `${import.meta.env.BASE_URL}audio/${name}.ogg`
 /**
  * The audio graph and the decoded files that every voice shares.
  *
- * Sounds in the city go to `world`, which the pause menu mutes. Menu sounds go to `ui`, and all music goes to
+ * Sounds in the city go to `world`, which the pause menu mutes. Speech, engines, and beds reach it through groups of
+ * their own, so engines and the street make room while someone speaks. Menu sounds go to `ui`, and all music goes to
  * `music`. The three meet at the master gain, ahead of a limiter.
  */
 export class Bank {
@@ -13,6 +14,9 @@ export class Bank {
   readonly master: GainNode
   readonly effects: GainNode
   readonly world: GainNode
+  readonly speech: GainNode
+  readonly engines: GainNode
+  readonly beds: GainNode
   readonly ui: GainNode
   readonly music: GainNode
   /** Input of the reverb. */
@@ -28,6 +32,10 @@ export class Bank {
     this.master = new GainNode(ctx)
     this.effects = new GainNode(ctx)
     this.world = new GainNode(ctx)
+    this.speech = new GainNode(ctx)
+    this.engines = new GainNode(ctx)
+    this.beds = new GainNode(ctx)
+    for (const g of [this.speech, this.engines, this.beds]) g.connect(this.world)
     this.ui = new GainNode(ctx)
     this.music = new GainNode(ctx)
     this.reverb = new GainNode(ctx)
@@ -86,6 +94,18 @@ export class Bank {
     for (const [k, g] of Object.entries(this.rooms))
       g.gain.setTargetAtTime(k === kind ? 1 : 0, this.ctx.currentTime, 0.25)
   }
+
+  /** Makes room for words you should follow: 0 for none, 1 for someone close, and 2 for the story. */
+  yield(level: 0 | 1 | 2) {
+    if (level === this.quiet) return
+    this.quiet = level
+    const now = this.ctx.currentTime
+    // Down fast, so the first word is clear, and back up slowly.
+    const tau = level ? 0.07 : 0.45
+    this.engines.gain.setTargetAtTime([1, 0.55, 0.42][level], now, tau)
+    this.beds.gain.setTargetAtTime([1, 0.75, 0.55][level], now, tau)
+  }
+  private quiet = 0
 
   /** The decoded file, or undefined while it loads. The first call starts loading. */
   buffer(name: string): AudioBuffer | undefined {

@@ -146,7 +146,7 @@ export async function trial(m: Script, t: TrialSpec): Promise<Outcome> {
   }
   const score = m.clock - start
   g.activities.banner('Finish!', '', 'good')
-  g.sound.play('cheer', { gain: 0.8 })
+  g.talk.cry(g.player, 'cheer')
   await m.wait(1.4)
   // Leave you safely on the ground rather than in an aircraft that is about to vanish.
   if (v && t.ride) m.keepVehicle(v)

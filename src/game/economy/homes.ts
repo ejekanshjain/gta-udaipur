@@ -171,7 +171,7 @@ export class Homes {
       const heading = Math.atan2(-h.dz, h.dx)
       g.player.place(p.x, p.z, heading, y + 0.05)
       g.camera.snap({ ...g.player.focus, heading })
-      g.sound.play('doorClose')
+      g.sound.play('doorWoodOpen')
     })
   }
 
@@ -185,7 +185,7 @@ export class Homes {
       const heading = Math.atan2(h.dz, -h.dx)
       g.player.place(d.x, d.z, heading)
       g.camera.snap({ ...g.player.focus, heading })
-      g.sound.play('doorOpen')
+      g.sound.play('doorWoodClose')
     })
   }
 

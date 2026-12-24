@@ -63,6 +63,7 @@ export const MIX: Record<Clip, Mix> = {
   bell: mix(0.35, 3, 70, { vary: 0.06 }),
   templeBell: mix(0.55, 9, 260, { wet: 0.5, vary: 0.03 }),
   conch: mix(0.5, 9, 300, { wet: 0.5, vary: 0.02 }),
+  trainHorn: mix(0.8, 14, 500, { rank: 3, wet: 0.5, vary: 0.02 }),
   moo: mix(0.5, 5, 120, { vary: 0.1 }),
   bark: mix(0.55, 5, 160, { vary: 0.12, wet: 0.35 }),
   pigeons: mix(0.4, 4, 70, { vary: 0.07 }),

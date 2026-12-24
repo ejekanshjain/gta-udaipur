@@ -376,7 +376,7 @@ export const ENCORE: MissionDef[] = [
         wild.want = 0
       })
       g.sound.tension(0)
-      g.sound.play('cheer', { at: wild.position })
+      g.talk.cry(g.player, 'cheer')
       await m.wait(1.5)
       await m.say('Veer', 'Good camel. Good. Now, where is the prize bag?')
       await m.say('Veer', 'Toofan. What are you chewing?', null, 'worried')

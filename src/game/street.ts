@@ -292,7 +292,7 @@ export class Street {
 
   /** Runs one quarrel. Returns false once both drivers are back at the wheel. */
   private argue(s: Spat, dt: number) {
-    const { time, sound, crowd } = this.g
+    const { time, crowd } = this.g
     const [a, b] = s.people
     const broken = s.people.some(
       n => !(s.back && n.gone) && (!n.alive || n.gone || n.mood !== 'scripted' || n.downFor > 0)
@@ -319,7 +319,8 @@ export class Street {
           n.face(o.pos.x, o.pos.z, dt)
         }
       })
-      if (Math.random() < dt * 0.35) sound.play('shout', { at: a.pos, gain: 0.7 })
+      if (Math.random() < dt * 0.35)
+        this.g.talk.react(Math.random() < 0.5 ? a : b, 'insult', { loud: 1.2 })
       return true
     }
     let left = 0

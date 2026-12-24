@@ -296,7 +296,7 @@ export const play: Activity['run'] = async (m, a) => {
         rivals.splice(i, 1)
         cuts++
         g.activities.banner('Kaata Hai!', `${r.name} is out of the sky.`, 'good')
-        g.sound.play('cheer', { gain: 0.8 })
+        g.talk.cry(p, 'cheer')
         p.person.play('cheer', { upper: true })
         wait.until = m.clock + 1.8
         hud()
@@ -306,7 +306,7 @@ export const play: Activity['run'] = async (m, a) => {
       mine.cut = true
       lives--
       g.activities.banner('Your Line Is Cut', lives ? 'Send up another one.' : '', 'bad')
-      g.sound.play('gasp', { gain: 0.8 })
+      g.talk.cry(p, 'gasp')
       if (lives) g.later(1.6, () => lives > 0 && kites.size && send())
       hud()
     }

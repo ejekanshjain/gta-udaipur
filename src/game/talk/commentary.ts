@@ -27,9 +27,14 @@ const BIG = new Set([
 export class Timing {
   private freeAt = 8
   private last = ''
+  private endAt = 0
+  private chantAt = 0
 
   /** Whether a situation gets a line now. r and q are random numbers from 0 to 1. */
   allows(situation: string, mode: Chatter, time: number, r: number) {
+    // The running chant belongs to the chase itself, so it does not wait for the gap between two jokes.
+    if (situation === 'scurry')
+      return mode !== 'off' && time > this.chantAt && time > this.endAt + 3
     if (mode === 'off' || time < this.freeAt || situation === this.last) return false
     return mode === 'all' || BIG.has(situation) || r < 0.55
   }
@@ -37,6 +42,8 @@ export class Timing {
   /** Call when a line plays. */
   spoke(situation: string, mode: Chatter, time: number, seconds: number, q: number) {
     const [least, most] = GAPS[mode]
+    this.endAt = time + seconds
+    if (situation === 'scurry') this.chantAt = time + seconds + 30 + q * 30
     this.last = situation
     this.freeAt = time + seconds + least + q * (most - least)
   }
@@ -50,6 +57,8 @@ export class Commentary {
   private id = 0
   private at = 0
   private fast = 0
+  /** Seconds the hero has been running for their life, or galloping. */
+  private dash = 0
   private still = 0
   private stars = 0
   private money = -1
@@ -92,7 +101,7 @@ export class Commentary {
     if (!line) return
     const seconds = g.sound.speech.length(line.id) ?? speakTime(line)
     this.timing.spoke(situation, mode, g.time, seconds, Math.random())
-    void g.sound.speech.say(line.id, line.voice, null, 1.1)
+    void g.sound.speech.say(line.id, null, { loud: 1.1 })
     this.endAt = g.time + seconds + 0.6
     store.set({ joke: { id: ++this.id, text: line.text, en: line.en } })
   }
@@ -153,6 +162,10 @@ export class Commentary {
     }
     this.mount = riding
     // What the hero is up to.
+    const flees =
+      player.state === 'foot' && player.speed > 4.8 && (police.stars > 0 || g.fauna.dogs.hunt)
+    this.dash = flees || g.riding.gallop ? this.dash + step : 0
+    if (this.dash > 1.6) this.say('scurry')
     const state = player.state
     if (state !== this.state) {
       if (state === 'swim') this.say('swim')

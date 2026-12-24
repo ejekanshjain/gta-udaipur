@@ -951,11 +951,9 @@ export class Combat {
   /** The sound, light, and smoke of one shot. */
   private bang(id: WeaponId, at: THREE.Vector3, quiet: boolean) {
     const w = spec(id)
-    this.g.sound.play(w.sound, {
-      at,
-      gain: quiet ? 0.22 : 1,
-      rate: w.pitch * (quiet ? 1.7 : 0.97 + Math.random() * 0.06)
-    })
+    const { sound } = this.g
+    if (quiet) sound.play('silenced', { at, rate: w.pitch })
+    else sound.play(w.sound, { at, rate: w.pitch * (0.97 + Math.random() * 0.06) })
     if (quiet) {
       this.g.fleet.effects.puff('exhaust', at.x, at.y, at.z, 0.1, D.x, 0.3, D.z, 0.2)
       return

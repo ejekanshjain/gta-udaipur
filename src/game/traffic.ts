@@ -1327,7 +1327,7 @@ export class Traffic {
       if (scared) n.setMood('flee')
       else if (angry && k === 0) {
         n.setMood('hunt')
-        this.g.sound.play('shout', { at: door })
+        this.g.talk.react(n, 'rammed', { loud: 1.5 }) || this.g.talk.cry(n, 'gasp')
       } else {
         n.person.play('argue', { upper: true })
         n.setMood('calm')
@@ -1383,7 +1383,11 @@ export class Traffic {
       this.cars.splice(i, 1)
       if (jacked && had) {
         this.g.police.crime('carjack', v.position)
-        this.g.sound.play('shout', { at: v.position })
+        if (driver)
+          this.g.talk.cry(
+            { key: driver, look: driver.look, seed: driver.seed, at: v.position },
+            'scream'
+          )
       }
     }
     this.loose.delete(v)

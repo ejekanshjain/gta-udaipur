@@ -1403,7 +1403,7 @@ export const STORY: MissionDef[] = [
       })
       await m.say('Rocky Singhal', 'Do you know what this shore is worth?', boss, 'angry')
       await m.say('Veer', 'Yes. That’s why it isn’t for sale.', null, 'angry')
-      g.sound.play('cheer', { at: boss.pos })
+      g.talk.cry(g.player, 'cheer')
     }
   },
   ...HEIST,

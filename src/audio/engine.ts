@@ -53,6 +53,10 @@ export class Engine {
   private since = 0
   private shift = 1
   private dead = false
+  /** Seconds the engine has held one speed. A steady note fades back, because ears tire of it. */
+  private steady = 0
+  private held = 0
+  private heldAt = 0
 
   constructor(
     private readonly bank: Bank,
@@ -102,7 +106,14 @@ export class Engine {
     } else this.shift = 1
     const load = Math.min(1, Math.max(0, o.load))
     const rpm = Math.min(1.1, Math.max(0, o.rpm))
-    const gain = level * (o.gain ?? 1) * (0.5 + 0.28 * load + 0.22 * rpm) * (o.at ? 1 : 0.75)
+    if (Math.abs(rpm + load * 0.5 - this.held) > 0.12) {
+      this.held = rpm + load * 0.5
+      this.steady = 0
+    } else this.steady += Math.min(0.1, Math.max(0, ctx.currentTime - this.heldAt))
+    this.heldAt = ctx.currentTime
+    const tired = o.at ? 1 : 1 - 0.35 * Math.min(1, Math.max(0, this.steady - 2) / 5)
+    const gain =
+      level * (o.gain ?? 1) * (0.5 + 0.28 * load + 0.22 * rpm) * (o.at ? 1 : 0.75) * tired
     this.audible = gain * fall
     if (!this.allowed || this.audible < 0.004) {
       this.silence()
@@ -168,10 +179,10 @@ export class Engine {
     this.direct = direct
     if (!first) this.out.disconnect()
     if (!first) this.out.connect(this.send)
-    if (direct) this.out.connect(this.bank.world)
+    if (direct) this.out.connect(this.bank.engines)
     else {
       this.panner ??= panner(this.bank.ctx, near)
-      this.panner.connect(this.bank.world)
+      this.panner.connect(this.bank.engines)
       this.out.connect(this.panner)
     }
   }

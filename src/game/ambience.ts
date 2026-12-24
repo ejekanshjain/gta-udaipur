@@ -80,11 +80,22 @@ export class Ambience {
     const awake = 1 - g.night * 0.65
     const temple = Math.max(0, ...TEMPLES.map(([a, b]) => 1 - Math.hypot(a - x, b - z) / 90))
     const air = Math.max(0, 1 - Math.hypot(x - 21000, z + 4700) / 1500)
-    const live = store.state.screen !== 'loading'
+    // Walls keep most of the street out.
+    const live = store.state.screen !== 'loading' && !g.economy.homes.indoors
+    // The bazaars of the old city hum with voices. Elsewhere people only pass by.
+    const old = g.crowd.areaKind(x, z) === 'old'
+    const people = Math.min(1, g.crowd.all.length / 26) * town * awake
+    const lake = Math.max(0, 1 - Math.max(0, shore) / 45)
+    // Steps lead into the water where the city meets it.
+    const ghat = town > 0.6 ? 1 - g.night * 0.6 : 0
     g.sound.ambience({
       traffic: live ? (road ? Math.max(0.15, 1 - road.d / 60) : 0) * town * awake : 0,
-      crowd: live ? Math.min(1, g.crowd.all.length / 26) * town * awake : 0,
-      water: live ? Math.max(g.weather.rain * 0.9, 1 - Math.max(0, shore) / 45, 0) : 0,
+      crowd: live && !old ? people : 0,
+      bazaar: live && old ? people : 0,
+      water: live ? lake * (1 - ghat) : 0,
+      ghat: live ? lake * ghat : 0,
+      rain: live ? g.weather.rain : 0,
+      station: live ? Math.max(0, 1 - Math.hypot(x - 1640, z - 980) / 190) * awake : 0,
       birds: live ? (1 - g.weather.rain) * (1 - g.night) * (1.1 - town * 0.7) : 0,
       night: live ? g.night * (1.2 - town * 0.6) : 0,
       temple: live ? temple : 0,
@@ -93,7 +104,7 @@ export class Ambience {
     })
     // Tall walls on both sides of a narrow street throw sound back.
     const lane = w.nearestRoad(x, z, 8, e => w.edgeWidth[e] < 5.5)
-    g.sound.space(lane && town > 0.6 ? 'lane' : 'open')
+    g.sound.space(g.economy.homes.indoors ? 'interior' : lane && town > 0.6 ? 'lane' : 'open')
     g.sound.wind(
       Math.max(
         g.weather.rain * 0.35,
