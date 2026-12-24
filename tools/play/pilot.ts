@@ -311,6 +311,56 @@ export function walk(
   return d
 }
 
+// ---- Riding ----
+
+let trail: { x: number; z: number; at: number; line: Float32Array | null } | null = null
+/** Rides an animal by road towards a point. gallop from 0 to 1 is how much of its breath to use. */
+export function ride(
+  x: number,
+  z: number,
+  dt: number,
+  o: { gallop?: boolean; near?: number } = {}
+) {
+  const p = g.player.pos
+  const d = Math.hypot(x - p.x, z - p.z)
+  const go = d > (o.near ?? 3)
+  if (!trail || g.time > trail.at || Math.hypot(trail.x - x, trail.z - z) > 40)
+    trail = { x, z, at: g.time + 2.5, line: d > 30 ? g.nav.line(p.x, p.z, x, z) : null }
+  let [tx, tz] = [x, z]
+  const { line } = trail
+  if (line && d > 30) {
+    // The point of the road about 9 m on from the closest one. The line starts at the rider, so skip its first piece.
+    let best = 1e9
+    let from = 4
+    let ahead = 0
+    for (let i = 4; i < line.length; i += 2) {
+      const [ax, az, bx, bz] = [line[i - 2], line[i - 1], line[i], line[i + 1]]
+      const l = Math.hypot(bx - ax, bz - az) || 1
+      const t = clamp(((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / l / l, 0, 1)
+      const off = Math.hypot(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z)
+      if (off >= best) continue
+      best = off
+      from = i
+      ahead = 9 + t * l
+    }
+    for (let i = from; i < line.length; i += 2) {
+      const [ax, az] = [line[i - 2], line[i - 1]]
+      const l = Math.hypot(line[i] - ax, line[i + 1] - az)
+      const t = Math.min(1, ahead / (l || 1))
+      tx = ax + (line[i] - ax) * t
+      tz = az + (line[i + 1] - az) * t
+      if (ahead <= l) break
+      ahead -= l
+    }
+  }
+  const a = Math.atan2(tx - p.x, tz - p.z)
+  look(a, -0.15, dt, 4)
+  key('KeyW', go)
+  for (const c of ['KeyA', 'KeyS', 'KeyD']) key(c, false)
+  key('ShiftLeft', go && !!o.gallop && g.riding.wind > (down.has('ShiftLeft') ? 0.08 : 0.4))
+  return d
+}
+
 // ---- Fighting ----
 
 const foe = { n: null as Npc | null, seen: 0, jitter: 0, at: 0 }
@@ -453,7 +503,7 @@ export const foes = (range = 40) =>
       n.pos.distanceTo(g.player.pos) < range
   )
 
-const tracked = (kind: string) => store.state.blips.filter(b => b.kind === kind)
+export const tracked = (kind: string) => store.state.blips.filter(b => b.kind === kind)
 
 /** Drives away from the police along the roads until the stars clear. */
 let refuge: { x: number; z: number; at: number } | null = null
@@ -500,6 +550,12 @@ function mission(s: ScriptView, dt: number) {
   if (special[id]?.(s, dt)) return
   // Stop to fight only when on foot, or when there is nowhere to drive to.
   const near = foes(p.inVehicle ? 0 : 42)
+  if (near.length && p.state === 'riding') {
+    // Nobody swings a stick well from a horse.
+    letGo()
+    tap('KeyF', 1.5)
+    return
+  }
   if (near.length) {
     fight(near, dt)
     return
@@ -536,7 +592,8 @@ function mission(s: ScriptView, dt: number) {
       )
         return hopOut()
       drive(goal.x, goal.z, dt, { stop: 3 })
-    } else walk(goal.x, goal.z, dt, { run: r > 12, near: 0.6 })
+    } else if (p.state === 'riding') ride(goal.x, goal.z, dt, { near: 1.5 })
+    else walk(goal.x, goal.z, dt, { run: r > 12, near: 0.6 })
     return
   }
   for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft', 'Space'])

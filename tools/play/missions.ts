@@ -2,7 +2,6 @@
 import * as THREE from 'three'
 import type { Npc } from '../../src/game/npc'
 import {
-  board,
   drive,
   fight,
   foes,
@@ -11,9 +10,11 @@ import {
   key,
   letGo,
   mouse,
+  ride,
   special,
   store,
   tap,
+  tracked,
   walk
 } from './pilot'
 
@@ -170,4 +171,58 @@ special.udaan = (_s, _dt) => {
   key('ControlLeft', climb - nose < -0.05)
   return true
 }
-void board
+
+/** Gets on the animal a mission offers, or off it. */
+function mount(dt: number) {
+  const p = g.player
+  if (objective(/^Get off/)) {
+    letGo()
+    tap('KeyF', 1.5)
+    return true
+  }
+  if (!objective(/^Get on/) || p.state !== 'foot') return false
+  const b = tracked('objective')[0]
+  if (!b) return true
+  if (Math.hypot(b.x - p.pos.x, b.z - p.pos.z) > 2.2) walk(b.x, b.z, dt, { near: 1.2 })
+  else {
+    letGo()
+    tap('KeyF', 1.5)
+  }
+  return true
+}
+
+special.baraat = (_s, dt) => {
+  if (mount(dt)) return true
+  if (objective(/dance/)) {
+    letGo()
+    tap('KeyE')
+    return true
+  }
+  const near = foes(42)
+  if (near.length && g.player.state === 'foot') return fight(near, dt, { melee: true })
+  const b = tracked('friend')[0]
+  if (!b || !objective(/Bunty/) || objective(/Talk/)) return false
+  if (g.player.state === 'riding') ride(b.x, b.z, dt, { gallop: objective(/Stay/), near: 4 })
+  else walk(b.x, b.z, dt, { near: 4, run: true })
+  return true
+}
+
+special.camel = (_s, dt) => {
+  if (mount(dt)) return true
+  if (g.player.state !== 'riding') return false
+  if (objective(/^Race/)) ride(-504, -1456, dt, { gallop: true })
+  else if (objective(/Toofan/)) {
+    const b = tracked('objective')[0]
+    if (!b) return true
+    if (ride(b.x, b.z, dt, { gallop: true, near: 1 }) < 4.4) tap('KeyE')
+  } else return false
+  return true
+}
+
+special.letters = (_s, dt) => {
+  const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
+  if (!objective(/Take the painting/) || !goal || foes(42).length) return false
+  if (g.player.inVehicle) hopOut()
+  else walk(goal.x, goal.z, dt, { quiet: true, near: 1 })
+  return true
+}
