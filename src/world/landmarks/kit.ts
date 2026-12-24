@@ -2102,8 +2102,18 @@ export class Kit {
         }
       }
     }
-    const up = [0, 0.3, 0.6, 0.85, 1].map((t): V3 => [x, y + h * t, z])
-    for (const a of [0, 1.05, 2.1]) ribbon(up, 0.05 + h * 0.035, Math.cos(a), Math.sin(a))
+    // The plume is a sheaf of thin streams that part at the top and fall back beside it.
+    const threads = this.fine ? 7 : 3
+    for (let i = 0; i < threads; i++) {
+      const a = i * 2.4
+      const [c, s] = [Math.cos(a), Math.sin(a)]
+      const lean = h * (0.03 + (i % 3) * 0.025)
+      const tall = h * (1 - (i % 4) * 0.09)
+      const path = [0, 0.3, 0.62, 0.85, 1, 1.12, 1.3].map(
+        (t): V3 => [x + c * lean * t, y + tall * t * (2 - t), z + s * lean * t]
+      )
+      ribbon(path, 0.012 + h * 0.005, -s, c)
+    }
     const n = this.fine ? arcs : Math.ceil(arcs / 2)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2

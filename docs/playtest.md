@@ -70,6 +70,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Drive over all 23 flyovers from the road before to the road after | Climbs, no gap, no wall across the lane | Twin carriageways had a barrier inside the other's lane | physics | fixed |
 | Drive the lake road under Moti Magri | An open road by the water | It was a 660 m bridge with walls on both sides | drawing | fixed |
 | Look into the pond at Sukhadia Circle | Water with boats | Paving covered the whole pond | drawing | fixed |
+| Look at the fountains and bushes of Saheliyon ki Bari up close | Streams of water, whole bushes | Single jets looked like solid blades. Brown twigs float apart from the leaves of flowering bushes, also at Chetak Circle | game | jets fixed, twigs open |
+| Turn a full circle at Jagdish Chowk, two bazaars, and Fateh Sagar on medium | 60 fps | 58 to 60 fps in most directions, 54 at worst at Jagdish Chowk | game | open |
 
 ## Animals
 
