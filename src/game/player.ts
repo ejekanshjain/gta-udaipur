@@ -551,7 +551,7 @@ export class Player {
       this.state = 'swim'
       this.g.sound.play('splash', { at: this.pos })
       this.vy *= 0.2
-    } else if (!deep && this.state === 'swim' && (this.grounded || this.pos.y > water - 0.7))
+    } else if (!deep && this.state === 'swim' && (this.grounded || this.pos.y > water - 0.35))
       this.state = 'foot'
     if (this.state === 'swim') {
       this.vy += ((water - this.float - this.depth - this.pos.y) * 5 - this.vy) * Math.min(1, h * 4)

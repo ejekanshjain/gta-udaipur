@@ -36,7 +36,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Run off a 3 m drop | Rolls out of the landing | Landed stiff | game | fixed |
 | Sprint and jump at a 2.6 m wall | Catches the edge and pulls up | Catches and climbs | game | fine |
 | Sweep, pour chai, fry, weigh, hammer, sew, selfie, squat, sit, pray, carry a pot, a basket, a tray, walk with a stick | Each has its prop in the hand | Props sat at wrong angles and the pot covered the face | page | fixed |
-| Swim, tread water, and dive with the crouch key | Head and shoulders above water, under only on demand | Whole body under water | game | open |
+| Swim, tread water, and dive with the crouch key | Head and shoulders above water, under only on demand | Whole body under water. The crawl now lies on the surface and Ctrl dives 2.3 m | game | fixed |
+| Let go of the dive key and come up | Surfaces and keeps swimming | Popped out to the waist for a moment. Changed, not filmed again | game | open |
 | Knock someone down | Bodies lie in different poses | Everyone lay flat as a plank | page | open |
 
 ## Traffic
