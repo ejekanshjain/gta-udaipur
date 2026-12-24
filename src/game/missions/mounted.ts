@@ -53,13 +53,8 @@ export class Mounted {
     this.a.steerBy(this.rein)
     g.fauna.keepers.rider(this.a, [look])
     m.always(dt => this.update(dt))
-    m.after(() => {
-      if (!this.held) this.leave()
-    })
+    m.after(() => this.leave())
   }
-
-  /** True once the rider has got off. */
-  private held = false
 
   get position() {
     return this.a.position
@@ -86,18 +81,16 @@ export class Mounted {
     this.rein.heading = Math.atan2(A.dx, A.dz)
   }
 
-  /** The rider climbs down and stands beside the animal, which waits. */
-  dismount() {
-    const n = this.m.g.fauna.keepers.unseat(this.a)
-    this.leave()
-    if (n) this.m.adopt(n)
-    return n
+  /** The animal throws its rider and runs on alone. */
+  lose() {
+    const n = this.m.g.fauna.keepers.unseat(this.a, true)
+    if (n) this.m.adopt(n).setMood('flee')
   }
 
+  /** Back to the city: the rider gets off, and the animal wanders away. */
   private leave() {
-    if (this.held) return
-    this.held = true
     const { g } = this.m
+    g.fauna.keepers.unseat(this.a)
     if (g.riding.beast === this.a) return
     this.a.steerBy(null)
     g.fauna.release(this.a)
@@ -120,7 +113,7 @@ export class Mounted {
 
   private update(dt: number) {
     const { rein: r, route } = this
-    if (this.held || this.a.dead) return
+    if (this.a.dead) return
     const { g } = this.m
     this.speed += clamp(this.want - this.speed, -5 * dt, 3.5 * dt)
     this.s = Math.min(route.length, this.s + this.speed * dt)

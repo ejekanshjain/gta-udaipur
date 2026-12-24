@@ -782,7 +782,10 @@ export const STORY: MissionDef[] = [
       )
       to = end
       await m.wait(halfway ? 2 : 6)
-      await m.say('Meera', 'He is going round the south end of the lake. There is nothing there to buy. Stay with him.')
+      await m.say(
+        'Meera',
+        'He is going round the south end of the lake. There is nothing there to buy. Stay with him.'
+      )
       const turned = m.clock
       await m.until(() => dist(rocky.position, end) < 24 || (d.arrived && m.clock > turned + 20))
       on = false
