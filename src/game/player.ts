@@ -881,7 +881,7 @@ export class Player {
   }
 
   /** Climbs onto an animal that stands beside the hero. */
-  ride(a: Animal) {
+  mount(a: Animal) {
     this.state = 'riding'
     this.settle()
     this.g.riding.board(a)
@@ -892,7 +892,7 @@ export class Player {
     const near = this.g.vehicleNear(this.pos, 4.2)
     const beast = this.g.riding.near(this.pos, near ? Math.min(2.4, near.d) : 2.4)
     if (beast) {
-      this.ride(beast.a)
+      this.mount(beast.a)
       return
     }
     if (!near) return

@@ -164,7 +164,7 @@ export async function remount(m: Script, kind: Ridable, x: number, z: number, he
   await m.resume(x, z, undefined, heading)
   const a = g.riding.spawn(kind)
   if (!a) return m.fail(`The ${kind} ran away.`)
-  g.player.ride(a)
+  g.player.mount(a)
   await m.until(() => g.riding.riding)
   return a
 }
