@@ -28,16 +28,13 @@ interface Rival {
 }
 
 /** Lays the course, laps included. */
-export function lay(
-  g: Pick<Game, 'world' | 'nav'>,
-  r: Pick<RaceSpec, 'stops' | 'open' | 'laps' | 'ride'>
-) {
+export function lay(g: Pick<Game, 'world' | 'nav'>, r: Pick<RaceSpec, 'stops' | 'open' | 'laps'>) {
   const c = new Route()
   const laps = r.laps ?? 1
   const all = [...r.stops]
   for (let i = 1; i < laps; i++) all.push(...r.stops.slice(1))
   // The course carries on past the finish, so nobody brakes for the line.
-  if (r.open) c.open(all, r.open, r.ride === 'speedBoat' ? 40 : 9)
+  if (r.open) c.open(all, r.open, 40)
   else c.course(g.world, g.nav, all)
   return c
 }
@@ -114,7 +111,6 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
     const i = g.people.info(l)
     return !i.child && i.sex === 'm'
   })
-  const hills = r.open && r.ride !== 'speedBoat'
   const rivals: Rival[] = r.field.map((kind, i) => {
     const v = put(kind, i)
     const who = m.actor(looks[(i * 3 + 1) % looks.length], v.position.x, v.position.z, v.heading)
@@ -122,7 +118,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
     const d = m.chase(
       v,
       () => FINISH,
-      () => (hills ? 9 : 35)
+      () => 35
     )
     const nerve = r.skill * (1 - i * 0.022) * (kind === r.ride ? 1 : 1.02)
     d.follow(course)

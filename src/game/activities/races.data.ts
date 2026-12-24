@@ -13,7 +13,7 @@ export interface RaceSpec {
   reward: number
   /** Places the course goes through. The road finds its own way between them. */
   stops: [x: number, z: number][]
-  /** Open courses run straight through the points, over water or hills, this far to each side. */
+  /** Open courses run straight through the points over water, this far to each side. */
   open?: number
   laps?: number
   /** The machine you get. Arrive in one of `own` and you race your own. */
@@ -235,45 +235,38 @@ export const RACES: RaceSpec[] = [
   },
   {
     id: 'race-badi',
-    title: 'Badi Hill Rally',
+    title: 'Badi Farm Rally',
     hindi: 'बड़ी रैली',
-    brief: 'Two laps of the valley behind Badi Lake. No road, no rules, plenty of dust.',
-    x: -7506,
-    z: -4696,
+    brief:
+      'One fast lap of the farm roads behind Badi Lake. Field walls on both sides, buffaloes on none.',
+    x: -4497,
+    z: -5351,
     reward: 1700,
     stops: [
-      [-7480, -4700],
-      [-7150, -4640],
-      [-6960, -4720],
-      [-6980, -4960],
-      [-6880, -5180],
-      [-6900, -5440],
-      [-7080, -5560],
-      [-7330, -5480],
-      [-7440, -5240],
-      [-7420, -4960],
-      [-7480, -4700]
+      [-4504, -5359],
+      [-4871, -5935],
+      [-5186, -5439],
+      [-5421, -5127],
+      [-4991, -4897],
+      [-4504, -5359]
     ],
-    open: 8,
-    laps: 2,
     ride: 'thar',
     own: ['thar', 'bolero', 'fortuner'],
     field: ['thar', 'bolero', 'thar', 'bolero', 'fortuner'],
-    skill: 0.86,
-    gates: 130
+    skill: 0.86
   },
   {
     id: 'race-tractor',
     title: 'Tractor Tamasha',
     hindi: 'ट्रैक्टर तमाशा',
-    brief: 'Bargaon settles its land disputes the honest way: tractors, trolleys on, one lap.',
+    brief:
+      'Bargaon settles its land disputes the honest way: tractors, trolleys on, first to the far field.',
     x: 360,
     z: -4996,
     reward: 900,
     stops: [
       [330, -5010],
-      [420, -5600],
-      [-330, -5900]
+      [420, -5600]
     ],
     ride: 'tractor',
     own: ['tractor'],
