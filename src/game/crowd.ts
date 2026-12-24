@@ -184,11 +184,7 @@ export class Crowd {
           side,
           pace: (1.05 + Math.random() * 0.5) * (people.info(look).elder ? 0.76 : 1)
         })
-        // One walker in three opens an umbrella in the rain.
-        if (rain && roll > 0.5 && !n.person.isChild)
-          n.person.play('umbrella', { loop: true, upper: true })
-        else if (roll < 0.08)
-          n.person.play(roll < 0.04 ? 'phone' : 'text', { loop: true, upper: true })
+        if (roll < 0.08) n.person.play(roll < 0.04 ? 'phone' : 'text', { loop: true, upper: true })
       } else this.loiter(n, hit.dx, hit.dz, side)
       return
     }

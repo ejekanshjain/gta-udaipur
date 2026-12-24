@@ -270,7 +270,9 @@ const BUILD: Record<Prop, () => THREE.BufferGeometry[]> = {
   umbrella: () => [
     part(rod(0.006, 0.86, 6), '#2a2a2e', [0, 0.38, 0]),
     part(rod(0.013, 0.11, 6), '#4a3019', [0, -0.02, 0]),
-    part(new THREE.ConeGeometry(0.5, 0.22, 8, 1, true), '#1b1b20', [0, 0.72, 0])
+    // A shallow dome of eight panels, with the ferrule on top.
+    part(new THREE.SphereGeometry(0.725, 8, 3, 0, Math.PI * 2, 0, 0.761), '#1b1b20', [0, 0.085, 0]),
+    part(rod(0.007, 0.05, 5, 0.004), '#2a2a2e', [0, 0.835, 0], [Math.PI, 0, 0])
   ],
   paper: () => [
     part(box(0.004, 0.3, 0.2), '#d8d4c6', [0.012, 0.06, 0.02]),
