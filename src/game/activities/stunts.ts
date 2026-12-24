@@ -9,8 +9,8 @@ import type { Activities, Feature } from './index'
 import { BRIDGES, JUMPS } from './stunts.data'
 
 /** Ramp size in metres. The run-up is along +z and the lip is at z = LONG. */
-const LONG = 9
-const HIGH = 2.3
+const LONG = 11
+const HIGH = 1.95
 const HALF = 2.3
 const STEPS = 6
 /** Metres from the lip that make a jump count. */
@@ -19,7 +19,7 @@ const PRIZE = 300
 
 const V = new THREE.Vector3()
 const Q = new THREE.Quaternion()
-const lift = (t: number) => HIGH * t ** 1.55
+const lift = (t: number) => HIGH * t ** 1.3
 
 /** Planks on a timber frame with cloth down the sides, built once and shared by every ramp. */
 function buildRamp() {
@@ -230,7 +230,19 @@ export class Stunts implements Feature {
     const { v } = f
     f.time += dt
     f.shot.look.copy(v.position)
-    const air = 'grounded' in v.sim && v.sim.grounded === 0
+    if (g.player.vehicle !== v && !f.down) {
+      f.down = 1e-6
+      g.tempo = 1
+    }
+    // On its roof or its side it never touches a wheel down, so watch its height as well.
+    const low = v.position.y - g.surface(v.position.x, v.position.z) < 1.1
+    const air = 'grounded' in v.sim && v.sim.grounded === 0 && !(low && f.time > 0.7)
+    if (air) {
+      // A steady hand on the nose, so a good run-up lands on its wheels.
+      const w = v.body.angvel()
+      const k = Math.exp(-dt * 5)
+      v.body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true)
+    }
     if (!f.down) {
       f.metres = Math.hypot(v.position.x - f.from.x, v.position.z - f.from.z)
       // Touching down ends the slow motion, and the next second shows whether you keep it upright.
@@ -269,6 +281,14 @@ export class Stunts implements Feature {
       g.sound.play('cheer', { gain: 0.8 })
       if (fresh) g.save()
     }
+  }
+
+  /** Calls off a jump in progress. */
+  halt() {
+    if (!this.flight) return
+    if (this.g.camera.shot === this.flight.shot) this.g.camera.shot = null
+    this.flight = null
+    this.g.tempo = 1
   }
 
   /** Notices an aircraft that passes under a bridge deck. */

@@ -50,8 +50,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Bullock and camel carts, camel rides, herders, donkeys, keepers | basic | animals |
 | Garage storage, insurance, recovery of lost vehicles | none | economy |
 | Custom paint, truck art, horns, plates, engine, brakes, tyres | none | economy |
-| Trailers and towing | done | activities |
-| Trains at City Station, buses and ropeway you can ride | done | activities |
+| Trailers and towing | basic | activities |
+| Trains at City Station, buses and ropeway you can ride | basic | activities |
 
 ## Police
 
@@ -82,14 +82,14 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | --- | --- | --- |
 | Street, bike, boat, and off-road races | done | activities |
 | Stunt jumps with a slow camera, and flying trials | done | activities |
-| Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | done | activities |
-| Strangers with short stories, and random events on the street | done | activities |
+| Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | basic | activities |
+| Strangers with short stories, and random events on the street | basic | activities |
 | Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | done | activities |
 | Collectibles across the city with a reward | done | activities |
-| Rampage-style survival waves | done | activities |
+| Rampage-style survival waves | basic | activities |
 | Completion tracker and awards | done | activities |
 | Speed cameras, slide zones, near misses, wheelies, and long jumps that pay | done | activities |
-| Flights under bridges and roof runs over planks | done | activities |
+| Flights under bridges and roof runs over planks | basic | activities |
 | Bets on races, medals, best scores, and retry | done | activities |
 
 ## Living City

@@ -341,8 +341,8 @@ export const play: Activity['run'] = async (m, a) => {
     p.person.stop('work')
     for (const k of kites) k.remove()
     kites.clear()
+    // Down the stairs again, to where you came in.
+    if (p.state === 'foot') p.place(a.x, a.z, 0)
   }
-  // Down the stairs again, to where you came in.
-  p.place(a.x, a.z, 0)
   return { score: cuts }
 }

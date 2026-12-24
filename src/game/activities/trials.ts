@@ -115,7 +115,9 @@ export async function trial(m: Script, t: TrialSpec): Promise<Outcome> {
     live.clock = m.clock - start
     next.material instanceof THREE.MeshBasicMaterial &&
       next.scale.setScalar((t.ride ? RING : 1.1) * (1 + Math.sin(m.clock * 5) * 0.03))
-    if (!t.ride && g.input.hit('reload')) {
+    // A fall costs time, not bones.
+    const low = Math.min(at[Math.max(0, n - 1)].y, at[n]?.y ?? 1e9) - 3.2
+    if (!t.ride && (g.input.hit('reload') || (p.state === 'foot' && p.pos.y < low))) {
       const b = at[Math.max(0, n - 1)]
       p.place(b.x, b.z, p.heading, b.y)
       g.sound.play('uiBack')

@@ -60,7 +60,7 @@ const ropeway =
     const cabin = g.cables.board(up)
     p.frozen = true
     p.person.root.visible = false
-    const seat = { x: 0, y: 0, z: 0, heading: cabin.h, distance: 7.5, height: 1.4 }
+    const seat = { x: 0, y: 0, z: 0, heading: cabin.h, distance: 8.5, height: 2.2 }
     const follow = () => {
       seat.x = cabin.x
       seat.y = cabin.y
@@ -68,7 +68,7 @@ const ropeway =
     }
     follow()
     p.carried = seat
-    g.camera.snap({ ...p.focus, heading: cabin.h + (up ? 0 : Math.PI) })
+    g.camera.snap({ ...p.focus, heading: cabin.h + (up ? 2.5 : -0.6) })
     m.always(follow)
     g.sound.play('doorClose')
     const end = up ? { x: 548, z: 1132 } : { x: 318, z: 977 }

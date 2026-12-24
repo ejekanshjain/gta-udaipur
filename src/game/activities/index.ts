@@ -30,6 +30,8 @@ export interface Feature {
   blips?(): Iterable<Blip>
   /** What E does here, or an empty string. */
   prompt?(): string
+  /** Drops whatever is under way, because a mission or an activity begins. */
+  halt?(): void
   /** Runs when you press E while the prompt shows. */
   use?(): void
   tally?(): Tally
@@ -107,7 +109,7 @@ export class Activities {
         lit()
         this.lights.delete(a)
       }
-      const high = a.y === undefined || Math.abs(p.pos.y - a.y) < 2.5
+      const high = Math.abs(p.pos.y - (a.y ?? g.ground.at(a.x, a.z))) < 3.5
       if (d < (p.inVehicle ? 5 : 2.4) && high && p.speed < 6) this.near = a
     }
     // Work that belongs to a vehicle starts wherever you sit in one.
@@ -117,7 +119,7 @@ export class Activities {
 
   /** Ends whatever street story is under way, because something bigger begins. */
   halt() {
-    this.strangers.halt()
+    for (const f of this.features) f.halt?.()
   }
 
   /** Puts out every marker. Those close by light up again within a moment. */
