@@ -280,6 +280,13 @@ special.camel = (_s, dt) => {
 }
 
 special.letters = (_s, dt) => {
+  // The landing is behind the headland, so round it first, both ways.
+  const at = g.player.pos
+  if (g.player.vehicle?.spec.class === 'boat' && at.x > -425)
+    if (objective(/^Cross/) || (objective(/^Lose|^Head/) && at.z < -105)) {
+      drive(-440, -95, dt)
+      return true
+    }
   const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
   if (!objective(/Take the painting/) || !goal || foes(42).length) return false
   if (g.player.inVehicle) hopOut()

@@ -716,3 +716,12 @@ Played with `tools/play/session.mjs` at normal speed through real keys, from the
 | Ride a horse at a gallop along the lake road and across fields | Fast and steady | 45 km/h, and turns follow the reins | film | fine |
 | Get off a horse beside the wall of the lake road | You stand on the road | You and the horse fell 5 m through it into the lake. You now step down on the road side, and the horse steps back onto it | game | fixed |
 | Fall off in The Camel Decides | You are told to get back on | It kept saying "You are 4th of 4". Now it says "Get back on Raju" | game | fixed |
+| Ride the city bus to its last stop | Sukhadia Circle, without jams | There after 6 minutes, and the other passengers get off with you. Space skips the rest | film, sped up | fine |
+| Ride the sunset boat to its last stop | A sunset, then Jag Mandir | It crawled at 12 km/h for 6 minutes, so most of it was in the dark, and you ended up under the lawn of Jag Mandir. It now goes at full speed, starts before sunset, and lands you on the lawn | film, sped up | fixed |
+| Horn OK Please from the first marker | A fight to the end | The gun ran dry half way, and a cow held the lorry 440 m before the end for good. The gun now has belts enough, and drivers hoot at animals that block the road until they move | game | fixed |
+| Ride a buffalo into Fateh Sagar | It swims | It swims with you on its back | film | fine |
+| Ride a camel or horse you met a moment ago into the lake | A reason why not | "Raju won’t swim with a stranger. Ride together a little longer" | film | fine |
+| Rani Road Sprint | A race you can win or lose | Third of six after 3:20, 6 s behind the winner, after a flight over a crest into the lake. The game sets you back on the road | game | fine |
+| Stand on the start marker of Rani Road Sprint | In the open | Half of it was inside a brick house. It moved 8 m | film | fixed |
+| Drive the end of the Rani Road causeway | A dry road | The lake covers it up to the car's windows | film | open |
+| Walk up the steps of Ambrai Ghat out of the lake | You climb them | Something unseen stops you at the second step. Space climbs it. The forgery now lands beside the steps | game | open |

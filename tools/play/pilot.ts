@@ -920,6 +920,10 @@ export function follow(s: ScriptView, dt: number) {
       // The game's boat driver keeps clear of the shore, but a landing is beside it.
       if (
         p.vehicle?.spec.class === 'boat' &&
+        [0.2, 0.4, 0.6, 0.8].every(
+          k =>
+            g.world.shoreAt(p.pos.x + (goal.x - p.pos.x) * k, p.pos.z + (goal.z - p.pos.z) * k) < -3
+        ) &&
         r < 60 &&
         /^(Cross|Take|Bring|Get|Step|Lose)/.test(st.objective)
       )

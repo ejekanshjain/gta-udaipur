@@ -52,8 +52,8 @@ export const RACES: RaceSpec[] = [
     title: 'Rani Road Sprint',
     hindi: 'रानी रोड दौड़',
     brief: 'Up Rani Road with the water beside you all the way. A good first race.',
-    x: -1184,
-    z: -1752,
+    x: -1190,
+    z: -1747,
     reward: 900,
     stops: [
       [-1173, -1764],

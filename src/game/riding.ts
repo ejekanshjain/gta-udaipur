@@ -960,9 +960,10 @@ export class Riding {
       const at = this.open(V.clone())
       // Left on top of a causeway's wall, the animal would drop into the lake. It steps back onto the road.
       const { position: b } = a
-      if (g.surface(b.x, b.z, b.y) < b.y - 1.5) {
+      if (this.stand(b.x, b.z, b.y) < b.y - 2) {
         const road = g.world.nearestRoad(b.x, b.z, 10, () => true)
-        if (road) b.set(road.x, b.y, road.z)
+        const y = road ? g.surface(road.x, road.z, b.y) : 0
+        if (road && Math.abs(y - b.y) < 1.5) b.set(road.x, y, road.z)
       }
       // The hands leave the animal's back as the feet take the weight.
       this.let()

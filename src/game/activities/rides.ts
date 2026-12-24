@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { ROAD, type World } from '../../world/data'
+import { clearSky } from '../clock'
 import { Route, spot } from '../driver'
 import type { Game } from '../game'
 import type { Script } from '../missions/script'
@@ -41,7 +42,8 @@ async function arrive(m: Script, skipped: boolean, x: number, z: number, heading
   p.person.pose(null)
   if (p.vehicle) p.place(p.pos.x, p.pos.z, heading)
   if (skipped || Math.hypot(p.pos.x - x, p.pos.z - z) > 90) await g.travel(x, z, heading)
-  else p.place(x, z, heading)
+  // Looks for the floor from above, because a boat sits lower than the lawn it lands you on.
+  else p.place(x, z, heading, g.surface(x, z, g.ground.at(x, z) + 6))
 }
 
 const TALK = [
@@ -140,6 +142,9 @@ const bus: Run = async m => {
 const boat: Run = async m => {
   const { g } = m
   fare(m, 300)
+  // The last boat waits for the sun, so you see it set over the lake and not over your shoulder in the dark.
+  const { sky } = g.view
+  if (sky.hour < 16.8 || sky.hour > 17.6) await clearSky(g, 16.8)
   const course = new Route()
   course.open(
     [
@@ -171,6 +176,7 @@ const boat: Run = async m => {
     () => end,
     () => 20
   )
+  d.nerve = 1
   d.follow(course)
   let said = 0
   m.always(() => {

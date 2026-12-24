@@ -55,7 +55,8 @@ export const ENCORE: MissionDef[] = [
         m.moor(v)
         return v
       }
-      const dock = { x: -415, z: -177, heading: 0.1 }
+      // Beside the steps, where the bank is low enough to walk up out of the water.
+      const dock = { x: -414, z: -222, heading: 0.1 }
       const boat = await m.part(
         async () => {
           const veer = m.actor('veer', -51.6, 111.4, 2.3)
@@ -486,6 +487,8 @@ export const ENCORE: MissionDef[] = [
       m.after(down)
       m.always(() => {
         if (truck.health < 0.6) m.slips |= 1
+        // Nobody packs one belt for a film gun. A dry gun would leave you to be shot at with nothing to do.
+        if (p.carried) g.combat.ammo.minigun.spare = Math.max(g.combat.ammo.minigun.spare, 300)
       })
       const drive = () => {
         const d = m.chase(truck, () => ({ x: 17392, z: -5090 }))

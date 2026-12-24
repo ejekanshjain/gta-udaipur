@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Vehicle } from '../vehicles'
 import { ROAD, type World } from '../world/data'
 import type { Game } from './game'
+import { honk } from './horns'
 import { drivable, type Navigator, other, PACE } from './roads'
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -340,6 +341,23 @@ export class Driver {
     if (!g.player.inVehicle && !this.ram) put(g.player.pos.x, g.player.pos.z, 0.4, 0.4, 0, 0)
   }
 
+  /** Hoots at an animal that stands in the way, so it moves on. Without this a cow holds a lorry for good. */
+  private shoo() {
+    const { g, v } = this
+    if (g.time < this.shooAt) return
+    this.shooAt = g.time + 3
+    const [s, c] = [Math.sin(v.heading), Math.cos(v.heading)]
+    for (const a of g.animals.all) {
+      const [dx, dz] = [a.position.x - v.position.x, a.position.z - v.position.z]
+      const ahead = dx * s + dz * c
+      if (ahead < 0 || ahead > 13 || Math.abs(dx * c - dz * s) > 3.5) continue
+      honk(g, v, 'long', 0.8)
+      g.fauna.startle(v.position, 34)
+      return
+    }
+  }
+  private shooAt = 0
+
   /** Picks the line through traffic that keeps the most speed. Sets side and room, a speed limit. */
   private weave(want: number, x: number, z: number) {
     const { v, near, route } = this
@@ -463,6 +481,7 @@ export class Driver {
       if (look) {
         this.weave(Math.min(want, this.cap), x, z)
         this.blocked = this.room < 1 ? this.blocked + 0.12 : Math.max(0, this.blocked - 0.03)
+        if (this.blocked > 2.5 || this.fails > 1) this.shoo()
       }
       want = Math.min(want, this.room)
       this.route.at(this.s + 3.5 + Math.abs(v.speed) * 0.5, A)
