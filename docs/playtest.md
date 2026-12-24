@@ -60,7 +60,10 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | --- | --- | --- | --- | --- |
 | Walk 90 lanes round Jagdish Chowk | None blocked | A house stood on two footpaths by Lal Ghat | physics | open |
 | Walk about 1,700 lanes in the old city, Hiran Magri, Sukhadia, Fateh Sagar, the station, Sevashram, and Madri | None blocked | Eight footpaths end inside a building or park wall, and one lane is pinched by a house at its bend near 484, -675 | physics | open |
-| Drive a car-sized shape down 829 roads and lanes | None blocked | The dead-end lane at Bagore ki Haveli ran into its wall | physics | open |
+| Drive a car-sized shape down 829 roads and lanes | None blocked | The dead-end lane at Bagore ki Haveli ran into its wall | physics | fixed |
+| Hold W and Shift through the ghats, Doodh Talai, the dam, Chetak Circle, and Shilpgram, 12 walks | Never stuck, steps climb | Never stuck | game | fine |
+| Look at Gangaur Ghat from the water | Clean steps | Mud showed through the steps, and a house stood in front of the haveli | game | fixed |
+| Walk the Fateh Sagar dam | Clear paving | Haystacks stood on it | game | fixed |
 | Walk through each arch of Gangaur Ghat to the water | Clear, no step you can't climb | The north bastion pinched the lane behind the gate | physics | fixed |
 | Walk round the Shilpgram theatre | Climb the seats | The first seat was too high to step on | physics | fixed |
 | Walk the Fateh Sagar dam, the Doodh Talai pavilion, and Chetak Circle | Clear, steps climb | Clear | physics | fine |

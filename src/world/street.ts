@@ -1015,7 +1015,8 @@ export class Street {
           !t.within(cx, cz) ||
           w.coverAt(cx, cz) !== COVER.farm ||
           this.gap(cx, cz) < 5 ||
-          this.built.at(cx, cz)
+          this.built.at(cx, cz) ||
+          [-14, 0, 14].some(d => onLandmark(cx + d, cz))
         )
           continue
         const y = ground.at(cx, cz)

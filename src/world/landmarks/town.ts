@@ -21,11 +21,11 @@ export function gangaur(k: Kit, t: Tiler) {
   const pave: Point[] = [
     f.flat(97, -7),
     f.flat(20, -1),
-    f.flat(20, 2.4),
-    f.flat(36, 6.2),
-    f.flat(62, 12.3),
-    f.flat(80, 16.2),
-    f.flat(97, 17)
+    f.flat(20, 4),
+    f.flat(36, 9.4),
+    f.flat(62, 15.6),
+    f.flat(80, 18.6),
+    f.flat(97, 19)
   ]
   const y =
     Math.max(

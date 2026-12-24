@@ -59,6 +59,16 @@ const QUAYS: readonly { pts: readonly Point[]; up: number }[] = [
   }
 ]
 
+/** The lake in front of Gangaur Ghat, dredged so that no mud shows above its steps. */
+const DREDGED: readonly Point[] = [
+  [-151, -352],
+  [-153, -366],
+  [-163, -398],
+  [-173, -434],
+  [-196, -446],
+  [-196, -350]
+]
+
 /** Metres from a point to an outline, 0 inside it. */
 function away(x: number, z: number, p: readonly Point[]) {
   if (inside(x, z, p)) return 0
@@ -275,6 +285,7 @@ export class Ground {
       const l = w.waterLevel(x, z)
       if (l > -1e6) out = Math.min(out, l + up - 0.2 + away(x, z, pts) * 0.17)
     }
+    if (x < -150 && x > -197 && inside(x, z, DREDGED)) out = Math.min(out, w.waterLevel(x, z) - 1.4)
     for (const [px, pz, r] of PONDS)
       if (Math.hypot(x - px, z - pz) < r + 4) out = Math.min(out, w.waterLevel(px, pz) - 1.3)
     // The first grid points under a deck form its abutment, level with the road that arrives there.

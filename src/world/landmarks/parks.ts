@@ -424,8 +424,8 @@ export function saheliyon(k: Kit) {
     ])
       k.jet(jx, y + 0.3, jz, 1.1, 0, 0)
   for (let i = 0; i < 9; i++) {
-    k.tree(TREE.flower, 154 + i * 4.3, -2965.6, 1.5 + (i % 3) * 0.3, y + 0.9)
-    k.tree(TREE.flower, 154 + i * 4.3, -2929.2, 1.5 + ((i + 1) % 3) * 0.3, y + 0.9)
+    k.tree(TREE.flower, 154 + i * 4.3, -2965.6, 1.1 + (i % 3) * 0.12, y + 0.4)
+    k.tree(TREE.flower, 154 + i * 4.3, -2929.2, 1.1 + ((i + 1) % 3) * 0.12, y + 0.4)
   }
   k.stairs(new Line(191, -2951, 191, -2945), 0.4, 5.6, drop * 2, y - drop, 0, y, marble)
   for (const z of [-2950.6, -2945.4]) k.chhatri(189.7, y + 4.5, z, 1, 1.7, white, { solid: false })
