@@ -98,6 +98,14 @@ body {
     paint-order: stroke fill;
     -webkit-text-stroke: 0.2em var(--color-raat);
   }
+  /* Spoken words: plain white with a soft shadow, so they stay readable without covering the view. */
+  .subtitle {
+    color: #fff;
+    font-weight: 500;
+    text-shadow:
+      0 0.06rem 0.12rem #000c,
+      0 0 0.45rem #0009;
+  }
   .figures {
     font-variant-numeric: tabular-nums;
   }

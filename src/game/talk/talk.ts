@@ -5,7 +5,6 @@ import type { Npc } from '../npc'
 import type { Fright } from '../reckless'
 import { num } from '../save'
 import { store } from '../store'
-import { BUBBLES, type Bubble } from './bubbles'
 import { type Act, answer, type Goods, type Meeting, options, purse, type Reply } from './choices'
 import { Commentary } from './commentary'
 import { type Kind, kindOf, looksFor, voiceOf } from './people'
@@ -126,10 +125,7 @@ export class Talk {
   /** People who stop for a moment to shout at you, and until when. */
   private readonly stops = new Map<Npc, number>()
   private readonly shouts: number[] = []
-  private readonly heads: ({ at: THREE.Vector3; high: number; until: number } | null)[] =
-    BUBBLES.map(() => null)
-  private bubbleId = 0
-  private subtitle: { who: string; text: string } | null = null
+  private subtitle: { who: string; text: string; en: string } | null = null
   private subtitleEnd = 0
   private honks = 0
   private honkAt = 0
@@ -269,38 +265,17 @@ export class Talk {
     this.rests.set(s.key, g.time + seconds)
     void g.sound.speech.say(line.id, line.voice, s.at, loud)
     if (s.person) s.person.speech = seconds
-    const voice = this.script?.voices[line.voice]
-    const who = voice?.name ?? ''
-    const en = line.en === line.text ? '' : line.en
-    if (main) this.show(who, voice?.language ?? '', line.text, en, seconds)
-    else this.float(s, who, line.text, en, seconds)
+    // People you only overhear are heard, not subtitled, so the screen stays clear.
+    if (main) this.show(line, seconds)
     return seconds
   }
 
   /** The line at the bottom of the screen. Story talk always wins. */
-  private show(who: string, language: string, text: string, en: string, seconds: number) {
+  private show(line: Line, seconds: number) {
     if (store.state.subtitle && store.state.subtitle !== this.subtitle) return
-    this.subtitle = { who, text, language, en } as typeof this.subtitle
+    this.subtitle = { who: '', text: line.text, en: line.en === line.text ? '' : line.en }
     this.subtitleEnd = this.g.time + seconds + 0.4
     store.set({ subtitle: this.subtitle })
-  }
-
-  /** Words over a head, for people you only overhear. */
-  private float(s: Speaker, who: string, text: string, en: string, seconds: number) {
-    if (s.at.distanceTo(this.g.player.pos) > 24) return
-    const i = this.heads.findIndex(h => !h)
-    if (i < 0) return
-    const b = BUBBLES[i]
-    b.who = who
-    b.text = text
-    b.en = en
-    b.alpha = 0
-    b.id = ++this.bubbleId
-    this.heads[i] = {
-      at: s.at,
-      high: s.person ? s.person.height + 0.22 : 2.1,
-      until: this.g.time + seconds + 0.3
-    }
   }
 
   /** The hero says something to nobody in particular. Returns how long it takes. */
@@ -758,7 +733,6 @@ export class Talk {
       if (time >= timers[i].at) timers.splice(i, 1)[0].run()
     g.sound.speech.update(dt)
     this.commentary.update()
-    this.place3d()
     if (this.subtitle && time > this.subtitleEnd) {
       if (store.state.subtitle === this.subtitle) store.set({ subtitle: null })
       this.subtitle = null
@@ -873,41 +847,11 @@ export class Talk {
     if (n) this.react(n, situation, { loud: 1.1, stop })
   }
 
-  /** Keeps each bubble over its speaker. */
-  private place3d() {
-    const { time, view } = this.g
-    const { camera } = view
-    for (let i = 0; i < BUBBLES.length; i++) {
-      const h = this.heads[i]
-      const b: Bubble = BUBBLES[i]
-      if (!h) continue
-      if (time > h.until) {
-        this.heads[i] = null
-        b.alpha = 0
-        b.id = 0
-        continue
-      }
-      V.copy(h.at)
-      V.y += h.high
-      const d = V.distanceTo(camera.position)
-      V.project(camera)
-      const ahead = Math.abs(V.z) <= 1 && Math.abs(V.x) < 0.96 && Math.abs(V.y) < 0.96
-      b.x = V.x * 0.5 + 0.5
-      b.y = 0.5 - V.y * 0.5
-      b.alpha = ahead ? clamp((22 - d) / 6, 0, 1) : 0
-    }
-  }
-
   /** Forgets everyone nearby, for fast travel. */
   clear() {
     this.part()
     this.chats.length = 0
     this.stops.clear()
     this.timers.length = 0
-    for (let i = 0; i < BUBBLES.length; i++) {
-      this.heads[i] = null
-      BUBBLES[i].alpha = 0
-      BUBBLES[i].id = 0
-    }
   }
 }

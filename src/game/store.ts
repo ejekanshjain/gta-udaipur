@@ -250,7 +250,7 @@ export interface GameState {
   /** Seconds left, or null when a mission has no limit. */
   timer: number | null
   counter: { label: string; value: number; of: number } | null
-  subtitle: { who: string; text: string; en?: string; language?: string } | null
+  subtitle: { who: string; text: string; en?: string } | null
   /** What the commentator says now. */
   joke: { id: number; text: string; en: string } | null
   /** The person in front of you and what you can do. at is the marked option. */

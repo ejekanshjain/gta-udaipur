@@ -9,7 +9,7 @@ import { Icon, WeaponArt } from './icons'
 import { Cap, Keyed } from './Keys'
 import { Minimap } from './Minimap'
 import { Special } from './SwitchView'
-import { Bubbles, Joke, TalkMenu } from './Talk'
+import { TalkMenu } from './Talk'
 import { clockText, HEROES, hindi, money } from './text'
 import { WeaponWheel } from './WeaponWheel'
 
@@ -413,40 +413,41 @@ function BottomRight() {
   )
 }
 
-function BottomCentre({ film }: { film?: boolean }) {
-  const subtitle = useGame(s => (s.settings.subtitles ? s.subtitle : null))
-  const prompt = useGame(s => s.prompt)
-  const who = subtitle?.who.toLowerCase()
-  const color = who === 'veer' || who === 'meera' ? HEROES[who].color : '#5fe0d2'
+/**
+ * The one place for spoken words: small lines at the foot of the screen, as in a film. Story talk comes first, then the
+ * commentator, then the radio. Only story lines carry a name, because the rest have a voice you can hear.
+ */
+function Subtitles() {
+  const line = useGame(s => (s.settings.subtitles ? (s.subtitle ?? s.joke ?? s.radio) : null))
+  if (!line) return null
+  const who = 'who' in line && line === store.state.subtitle ? line.who : ''
+  const hero = who.toLowerCase()
+  const color = hero === 'veer' || hero === 'meera' ? HEROES[hero].color : '#5fe0d2'
   return (
-    <div
-      className={`absolute inset-x-0 mx-auto flex ${film ? 'bottom-[1.2rem]' : 'bottom-[4.6rem]'} w-[42rem] max-w-[46vw] flex-col items-center gap-4 text-center`}
-    >
+    <div className="subtitle max-w-[40rem] leading-[1.3] text-balance">
+      <div className="text-[1.25rem]">
+        {who && (
+          <span className="mr-2 font-bold" style={{ color }}>
+            {who}
+          </span>
+        )}
+        {line.text}
+      </div>
+      {line.en && <div className="text-[1.05rem] opacity-80">{line.en}</div>}
+    </div>
+  )
+}
+
+function BottomCentre({ film }: { film?: boolean }) {
+  const prompt = useGame(s => s.prompt)
+  return (
+    <div className="absolute inset-x-0 bottom-[1.3rem] mx-auto flex w-[42rem] max-w-[46vw] flex-col items-center gap-3 text-center">
       {prompt && !film && (
         <div key={prompt} className="inked animate-[rise_.15s] text-[1.45rem]">
           <Keyed text={prompt} />
         </div>
       )}
-      {subtitle && (
-        <div className="inked text-[1.55rem] leading-[1.25] text-balance">
-          {subtitle.who && (
-            <span className="mr-2 font-extrabold" style={{ color }}>
-              {subtitle.who}
-              {subtitle.language && (
-                <span className="text-dhool ml-2 text-[1.05rem] font-semibold">
-                  {subtitle.language}
-                </span>
-              )}
-            </span>
-          )}
-          {subtitle.text}
-          {subtitle.en && (
-            <div className="text-dhool mt-[0.15rem] text-[1.25rem] leading-[1.2]">
-              {subtitle.en}
-            </div>
-          )}
-        </div>
-      )}
+      <Subtitles />
     </div>
   )
 }
@@ -526,7 +527,6 @@ function TopLeft() {
 
 function Radio() {
   const station = useGame(s => s.vehicle?.station ?? '')
-  const line = useGame(s => (s.settings.subtitles ? s.radio : null))
   const busy = useGame(s => !!s.play)
   return (
     <div
@@ -539,17 +539,6 @@ function Radio() {
           <span className="font-sign">{station}</span>
         </div>
       </Brief>
-      {line && (
-        <div className="inked absolute top-[2.6rem] w-[36rem] max-w-[44vw] animate-[rise_.2s] text-center">
-          <div className="text-[1.2rem] leading-snug text-balance">
-            <span className="text-haldi mr-2 font-extrabold">{line.who}</span>
-            {line.text}
-          </div>
-          {line.en && (
-            <div className="text-dhool text-[1.1rem] leading-snug text-balance">{line.en}</div>
-          )}
-        </div>
-      )}
     </div>
   )
 }
@@ -900,8 +889,6 @@ export function Hud() {
       <TopRight />
       <Minimap />
       <Vitals />
-      <Bubbles />
-      <Joke />
       <div className="absolute bottom-[1rem] left-[17rem]">
         <Special />
       </div>
