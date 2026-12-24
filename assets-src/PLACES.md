@@ -85,9 +85,13 @@ For street fronts, Mapillary street photos are the main reference. They are CC B
 
 Eleven houses round Jagdish Chowk copy the Mapillary photos in colour, floors, windows, shop order, and roofs. Clockwise from the temple steps: a long weathered cream house with arches on the left and dark windows under a tin eave. Two white houses up Jagdish Temple Road. A five-storey pale yellow hotel with cream balconies, rows of teal arched windows, and a dome with two kiosks on the roof. A pale blue haveli. Worn ochre houses with green windows. Low shops under tin sheets, then a pale green house with a black iron balcony. Three brass handrails climb the temple steps. Autos wait by a terracotta fence, motorbikes and scooters line the walls, and bollards, handcarts, a tea stall, power cabinets, and painted adverts fill the edges.
 
-Another 454 houses carry what the street photos show of them: floors, paint, the order of shops and doors, window and balcony type on each floor, and roof things. They line Jagdish Temple Road and Bada Bazaar to the clock tower, Mothi Chowta, Mochiwada, Gangaur Ghat, Lal Ghat, City Palace Road, Bhatiyani Chotta, Hathi Pol, and the west bank from Chandpole to Ambrai. Each one is a line in `src/world/houses.ts`, in a notation that `src/world/fronts.ts` explains. Old walls show soot under every ledge, long rain streaks, older coats of paint, and patches of bare brick. Half of the tin sheets on roofs have rusted. Steel poles carry six to nine sagging cables along every old-city lane, with drops to the houses. Old-city lanes are grey worn tarmac. All shop boards are fictional.
+Another 454 houses carry what the street photos show of them: floors, paint, the order of shops and doors, window and balcony type on each floor, and roof things. They line Jagdish Temple Road and Bada Bazaar to the clock tower, Mothi Chowta, Mochiwada, Gangaur Ghat, Lal Ghat, City Palace Road, Bhatiyani Chotta, Hathi Pol, and the west bank from Chandpole to Ambrai. Each one is a line in `src/world/houses.ts`, in a notation that `src/world/fronts.ts` explains. Old walls show soot under every ledge, long rain streaks, older coats of paint, and patches of bare brick. Half of the tin sheets on roofs have rusted. Steel poles carry six to nine sagging cables along every old-city lane, with drops to the houses. All shop boards are fictional.
 
-**Still wrong:** About 270 photographed fronts found no matching wall on the map and keep the generated look, most of them along Mochiwada. Windows, doors, and boards come from a stock of 22 window types and 72 boards, so small details differ. Every wall of one window type wears the same stains, and torn posters are missing.
+Old-city ground follows the photos of the chowk. Four kinds of worn tarmac follow each other along every lane, with repairs in several greys edged with tar, a cement pipe trench, crazed and broken spots, oil stains, and the rest of a painted crossing. One sheet of tarmac covers the chowk from wall to wall. Iron manholes, drain gratings, cement covers, and valve boxes sit in the road. An open drain with loose slabs, broken kerb stones, dust, and leaves run along both walls.
+
+Houses come in three ages: a fifth newly painted, a third neglected with bare brick, and the rest between. Two in five tin shades have rusted through. Tarpaulins sag between ropes, boards are new, faded, or chipped to rusty tin, and half of the posters are torn.
+
+**Still wrong:** About 270 photographed fronts found no matching wall on the map and keep the generated look, most of them along Mochiwada. Windows, doors, and boards come from a stock of 22 window types and 72 boards, so small details differ. The drain is painted on the ground, so a wheel can't drop into it.
 
 **Viewpoints:** `jagdish_chowk`, `jagdish_chowk_lane`, `badabazaar`, `badabazaar_shops`
 
@@ -130,12 +134,15 @@ Another 454 houses carry what the street photos show of them: floors, paint, the
 
 **In the game:** Every building has its real outline and height. Walls that face the lake have arched windows, jharokhas, and long balconies, and half the roofs carry a cafe. The ghats lie about 1 m above the water.
 
-**Still wrong:** No hotel copies its real front.
+The tall cream hotel at Hanuman Ghat copies a photo: an arcade with a white parapet on each floor, a red board, and domes. Nineteen more hotels and guest houses on both banks follow the same manner, with arcades, jharokhas, terraces, and invented names.
+
+**Still wrong:** Only that one hotel copies its real front from the water.
 
 **Viewpoints:** `lalghat`, `lalghat_near`, `hanumanghat`, `ambrai`
 
 **Photos:**
 
+- [Hotels in Udaipur - panoramio](https://commons.wikimedia.org/?curid=56231356) (Hanuman Ghat across the lake, CC BY-SA 3.0)
 - [Entrance Gate of the Gangaur Ghat](https://commons.wikimedia.org/wiki/File:Entrance_Gate_of_the_Gangaur_Ghat.jpg) (Sharvarism, CC BY-SA 4.0)
 - [City of lakes](https://commons.wikimedia.org/wiki/File:City_of_lakes.jpeg) (Meenal2107, CC BY-SA 3.0)
 - [Moonrise over the women's ghat, by Lake Pichola, Udaipur](https://commons.wikimedia.org/wiki/File:Moonrise_over_the_women%27s_ghat,_by_Lake_Pichola,_Udaipur.jpg) (tommy, CC BY-SA 2.0)
@@ -248,9 +255,9 @@ Another 454 houses carry what the street photos show of them: floors, paint, the
 
 **Recognise it by:** Hathi Pol is a square gate tower between battlemented walls. The others are pairs of round bastions with a pointed gate between them.
 
-**In the game:** All seven gates stand in place, and their roads run clear. Hathi Pol is a square tower with battlements over its passage. Short stretches of the old wall stand beside Hathi Pol and Suraj Pol, up to the first house or road. Street trees keep off the squares in front of Delhi Gate and Suraj Pol, so both show from the road.
+**In the game:** All seven gates stand in place, and their roads run clear. Hathi Pol is a square tower with battlements over its passage, and a small tank with a fountain in front. Delhi Gate has a painted frame round its arch. Suraj Pol stands between bastions with flat ribs and small windows, behind a half-round garden with one tall tree. All three have a row of small alcoves above the arch and worn tarmac around them. Short stretches of the old wall stand beside Hathi Pol and Suraj Pol, up to the first house or road. Street trees keep off the squares in front of Delhi Gate and Suraj Pol, so both show from the road.
 
-**Still wrong:** No open photo of Delhi Gate or Suraj Pol was found, so their details are guesses.
+**Still wrong:** No open photo of Delhi Gate or Suraj Pol was found. Their details follow the written heritage records below, and their colours are guesses.
 
 **Viewpoints:** `hathipol`, `delhigate`, `surajpol`, `udaipol`, `kishanpol`
 
@@ -258,15 +265,18 @@ Another 454 houses carry what the street photos show of them: floors, paint, the
 
 - [Front view of the Hathi Pol, Udaipur](https://commons.wikimedia.org/wiki/File:Front_view_of_the_Hathi_Pol,_Udaipur.jpg) (Baudesson, O.S., Public domain)
 - [India impressions, with some notes of Ceylon during a winter tour, 190](https://commons.wikimedia.org/wiki/File:India_impressions,_with_some_notes_of_Ceylon_during_a_winter_tour,_1906-7_(microform)_(1907)_(14779427031).jpg) (Internet Archive Book Images, No restrictions)
+- [Heritage record RJ/Udp-244, Suraj Pole](https://ignca.gov.in/asi_reports/rjudp244.pdf) (text only)
+- [Heritage record RJ/Udp-455, Hati Pole](https://ignca.gov.in/asi_reports/rjudp455.pdf) (text only)
+- [Heritage record RJ/Udp-456, Delhi Gate](https://ignca.gov.in/asi_reports/rjudp456.pdf) (text only)
 - [A dream-like view of a royal procession in Udaipur](https://commons.wikimedia.org/wiki/File:A_dream-like_view_of_a_royal_procession_in_Udaipur.jpg) (Marius Bauer, Public domain)
 
 ## Bapu Bazaar
 
 **Recognise it by:** A wide shopping road with continuous three-storey shops and big printed boards.
 
-**In the game:** Real plots and heights with modern shopfronts. Two painted lines mark a parking strip down the middle of the road, with rows of six two-wheelers and gaps to cross. Traffic passes on both sides.
+**In the game:** Real plots with narrow shop houses of two to four storeys, each with its own paint, windows, shades, and boards. The same kind of houses line Nehru Bazaar and the squares at Hathi Pol, Delhi Gate, and Surajpole. Two painted lines mark a parking strip down the middle of the road, with rows of six two-wheelers and gaps to cross. Traffic passes on both sides.
 
-**Still wrong:** No open photo was found. The shop fronts stand 6 to 10 m from the centre line, so the road keeps its mapped width of 11 m.
+**Still wrong:** No open photo was found, so 172 houses are invented from descriptions of the bazaar. The shop fronts stand 6 to 10 m from the centre line, so the road keeps its mapped width of 11 m.
 
 **Viewpoints:** `bapubazaar`
 

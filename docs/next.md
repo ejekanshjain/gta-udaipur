@@ -26,16 +26,13 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 ## City
 
-- No open photo of Delhi Gate, Surajpole, or Bapu Bazaar exists yet. Compare them when one turns up. Lok Kala Mandal and Nehru Park still need a second look.
+- No open photo of Delhi Gate, Surajpole, or Bapu Bazaar exists yet. The gates follow written heritage records, and 172 shop houses there are invented. Compare them when a photo turns up. Lok Kala Mandal and Nehru Park still need a second look.
 - Ride the train to Pratap Nagar and walk the Lal Ghat footpaths, to confirm in the game that the houses on the line and on the paths are gone.
 - One lane east of the clock tower, near 484, -675, is too narrow for a car at its bend.
 - Ten more loved local spots are still to build: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, Ambrai ghat park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
-- Street fronts: 465 old-city houses are written one per line in `src/world/houses.ts`. Still to do: check Hathi Pol, Chandpole, and the west bank against photos, then Delhi Gate, Surajpole, and Bapu Bazaar, which have no open photos yet. About 270 photographed fronts found no wall on the map, most along Mochiwada.
-- Old-city walls now have stains, streaks, and bare brick in their textures, in one strength. Still to do: two or three strengths mixed per house, torn posters, and rusty tin and tarpaulins over shops.
-- The ground at Jagdish Chowk is still one even grey: it needs patches, drains, manholes, faded paint, oil stains, and more parked two-wheelers along the edges.
-- Jagdish Chowk fell to 55 fps on medium (16 ms on the graphics card, 1.3 to 1.4 million triangles) from work that landed on main between the two measurements, not from the street fronts. Find what added about 0.4 million triangles there.
+- Street fronts: about 660 houses are written one per line in `src/world/houses.ts`. About 270 photographed fronts found no wall on the map, most along Mochiwada.
 - Fetching new Mapillary photos needs an access token, which this project does not have.
-- Copy the real fronts of the known hotels and restaurants by the lake.
+- Hotels by the lake: 20 fronts follow one photo of Hanuman Ghat. Compare the Lal Ghat side and Ambrai with photos taken from a boat.
 
 ## Voices
 
