@@ -105,7 +105,6 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Ride a horse, cow, and camel into a wall, then turn away | They stop with the head outside, and leave | The head went through the wall. It now stops 25 cm short | game | fixed |
 | Hooves at every speed, all five ridden kinds | A planted hoof never slides | Under 5 cm a frame, even at 45 km/h | rig | fine |
 
-
 ## Interface, Saves, and Sound
 
 | Played | Should happen | Happened | How | Result |
@@ -186,7 +185,6 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Ride a motorbike fast through Delhi Gate | A driver you cut up shouts from his vehicle | As it should, with voice and subtitle | game | fine |
 | Frame rate with city life in the chowk and the bazaar, short bench | 60 fps | 60 fps, 322 and 396 draw calls | game | fine |
 
-
 ## Money, Shops, and Heroes
 
 | Played | Should happen | Happened | How | Result |
@@ -210,3 +208,29 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Sell a stolen saloon for scrap, and collect a motorcycle from the tow yard | Cash, and the vehicle in front of you | ₹1,480, and the motorcycle | game | fine |
 | Save, reload the page, continue | Money, bank, and vehicles come back | The same figures | game | fine |
 | Frame rate with stalls, homes, and garages near | 60 fps | Not measured | game | open |
+
+## Picture, Weather, and Frame Rate
+
+None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1600x900 with other programs on the graphics card. **shots** is the running game, placed by a call and photographed.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Stood at Jagdish Chowk, Bada Bazaar, Fateh Sagar, Sukhadia Circle, and the airport | 60 fps | 58 to 60 fps | bench | fine |
+| Drove 330 m through the city at 90 km/h | 60 fps, no stutter | 59 fps, 16 frames over 25 ms, worst 111 ms as the first streets load | bench | open |
+| Three-star chase by car | 60 fps | 60 fps, 3 frames over 25 ms | bench | fine |
+| Rainy night in the bazaar | 60 fps | 53 fps | bench | open |
+| High quality anywhere | 45 fps | Not measured | bench | open |
+| Night at Hathipol and Bada Bazaar | Dark streets, pools of lamp light, dark upper floors | Walls glowed evenly yellow. Now pools on the ground and dark upper floors | shots | fixed |
+| Night, after lamp light moved to the graphics card | Lamp pools on every load | One load showed no lamp light and a console error. Corrected, not photographed again | code | fixed |
+| Drawing size forced to its smallest | Smooth edges | Stair steps and X-shaped sparkles on lights. Now smooth, and never below 65 percent | shots | fixed |
+| Carved arches and columns seen at a slant | Clean edges | Sideways smears. The depth now flattens at a slant | shots | fixed |
+| Jagdish Chowk and Fateh Sagar at 5:20 pm | Warm light | Flat and grey. Now warm, with peach clouds | shots | fixed |
+| Every weather state set by hand | Seven distinct looks | Mist hides the lake at dawn, dust turns the air ochre, cloud dims the sun | shots | fine |
+| Weather left to change by itself for days | States follow each other | Not watched | none | open |
+| Lightning in a monsoon night | Lights the street for an instant | The street lit up as by day | shots | fine |
+| Looked up at 10 pm | Moon with its phase, stars, drifting cloud | All three | shots | fine |
+| Contact shadows | A soft patch under people, animals, and vehicles | Seen under the player. Not checked under vehicles and animals | shots | open |
+| Flowering bushes up close | No brown shards | Flat twigs removed, not photographed again | code | fixed |
+| Changed quality in the settings during play, or resized the window | New picture, no error | Not played since the shadow and upscaling rewrite | none | open |
+| Fateh Sagar promenade at (-540, -2330) | Boats on the water | A speedboat stands on the road | shots | open |
+| Zebra crossing at Gangaur Ghat | White stripes | Black stripes with leaf-like specks, and a hard seam between tarmac and pavers | shots | open |

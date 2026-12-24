@@ -51,7 +51,22 @@ Judge motion in strips, not single shots. Slow the game down, take a frame every
 
 ## Performance Budget
 
-The reference machine has Intel UHD 730 graphics. Aim for 40 fps or more at 1600x900 on medium.
+The reference machine has Intel UHD 730 graphics. The target is 60 fps at 1600x900 on medium, and 45 on high.
+
+Measured on medium with `bun tools/bench.mjs`, while other programs shared the graphics card:
+
+| Scene | fps | Graphics card ms |
+| --- | --- | --- |
+| Jagdish Chowk, Bada Bazaar, Fateh Sagar, Sukhadia Circle | 59 to 60 | 12 to 14 |
+| Airport | 58 | 12 |
+| City drive at 90 km/h, highway at 120 km/h, three-star chase | 59 to 60 | 12 to 14 |
+| Rainy night in the bazaar | 53 | 16 |
+
+High is not measured yet. Drives still drop a few frames when streets, people, and animals first appear.
+
+- Run `bun tools/bench.mjs --label name` before and after any change to drawing or streaming. `--table before after` compares two runs, and each long frame names the system that caused it.
+- The picture is drawn at 65 to 80 percent of the window on medium and scaled up. The size follows the graphics card time, so keep a still view under 13 ms.
+- Static meshes go through `solid()` in `src/render/shadows.ts`. Their sun shadows are cached, and only people, animals, and vehicles are drawn into the shadow map every frame.
 
 - Keep a frame under 400 draw calls and 1.5 million triangles, shadows included.
 - Never allocate in per-frame code. Reuse vectors and matrices.
