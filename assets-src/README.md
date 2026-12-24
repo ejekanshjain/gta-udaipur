@@ -29,7 +29,8 @@ The `.overpassql` files hold the queries that produced the OpenStreetMap extract
 - `build.ts` composes the music, renders the effects and engines, and writes `public/audio/` and `src/audio/clips.json`. Name parts to build only those, as in `bun assets-src/audio/build.ts effects engines`.
 - `animals.ts` downloads the CC0 animal calls it lists, picks the clearest ones, and writes `public/audio/animals.ogg`.
 - `analyse.ts` measures loudness, peaks, and tempo, and draws spectrograms.
-- `wanted.json` lists the effects to generate with ElevenLabs Sound Effects: prompt, length, loop or not, and number of takes. Record priority 1 first. Save each take as `<id>_<n>.mp3` in `claude-scratchpad/sfx/raw`.
+- `extra/` holds songs, beds, and single calls from a project that is about to be released under MIT. They need its licence notice, as the voices below do. `build.ts` and `animals.ts` read them: `songs/` by station, `beds/` by bed, and `calls/` by clip.
+- `wanted.json` lists the effects to generate with ElevenLabs Sound Effects: prompt, length, loop or not, and number of takes. Record priority 1 first. Save each take as `<id>_<n>.mp3` in `claude-scratchpad/sfx/raw`, then run `python3 assets-src/audio/sfx_packs.py`. `src/audio/fresh.ts` says where the game plays each one.
 
 ### Voices
 
