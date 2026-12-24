@@ -68,6 +68,17 @@ export class Field {
     const s = this.s
     return (x - s[i]) * s[i + 3] + (y - s[i + 1]) * s[i + 4] + (z - s[i + 2]) * s[i + 5]
   }
+
+  /** Distance to the closest surface sample, negative inside. Unlike dist it stays true far from the surface. */
+  range(x, y, z) {
+    const i = this.near(x, y, z)
+    if (i < 0) return 1
+    const s = this.s
+    const d = Math.hypot(x - s[i], y - s[i + 1], z - s[i + 2])
+    return (x - s[i]) * s[i + 3] + (y - s[i + 1]) * s[i + 4] + (z - s[i + 2]) * s[i + 5] < 0
+      ? -d
+      : d
+  }
 }
 
 /** Moves free points by their last step plus gravity. */
@@ -101,7 +112,9 @@ function solve(x, fixed, ends, length, stiff) {
     const dy = x[b + 1] - x[a + 1]
     const dz = x[b + 2] - x[a + 2]
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9
-    const k = ((d - length[l]) / d / (wa + wb)) * stiff[l]
+    // A negative stiffness marks a thread that only pulls, so gathered cloth is free to bunch. Above 2 it only pushes.
+    if (stiff[l] < 0 ? d < length[l] : stiff[l] > 2 && d > length[l]) continue
+    const k = ((d - length[l]) / d / (wa + wb)) * Math.min(1, Math.abs(stiff[l]))
     x[a] += dx * k * wa
     x[a + 1] += dy * k * wa
     x[a + 2] += dz * k * wa
@@ -111,8 +124,8 @@ function solve(x, fixed, ends, length, stiff) {
   }
 }
 
-/** Pushes points out of the body and slows them along its surface. */
-function collide(x, last, fixed, field, q, gap, friction) {
+/** Pushes points out of the body and slows them along its surface. stick holds cloth still where it presses on a slope, as dry cloth does on a shoulder. */
+function collide(x, last, fixed, field, q, gap, friction, stick) {
   for (let v = 0; v < fixed.length; v++) {
     if (fixed[v]) continue
     const o = v * 3
@@ -120,9 +133,16 @@ function collide(x, last, fixed, field, q, gap, friction) {
     if (i < 0) continue
     const d =
       (x[o] - q[i]) * q[i + 3] + (x[o + 1] - q[i + 1]) * q[i + 4] + (x[o + 2] - q[i + 2]) * q[i + 5]
-    if (d >= gap) continue
+    const g = gap[v] ?? gap
+    if (d >= g) continue
+    if (stick) {
+      const m = [0, 1, 2].map(k => x[o + k] - last[o + k])
+      const along = m[0] * q[i + 3] + m[1] * q[i + 4] + m[2] * q[i + 5]
+      const slide = m.map((v, k) => v - along * q[i + 3 + k])
+      if (Math.hypot(...slide) < (g - d) * stick) for (let k = 0; k < 3; k++) x[o + k] -= slide[k]
+    }
     for (let k = 0; k < 3; k++) {
-      x[o + k] += (gap - d) * q[i + 3 + k]
+      x[o + k] += (g - d) * q[i + 3 + k]
       last[o + k] += (x[o + k] - last[o + k]) * friction
     }
   }
@@ -132,6 +152,9 @@ function collide(x, last, fixed, field, q, gap, friction) {
  * Simulates a cloth grid until it settles.
  * at(i, j) gives start positions, rest(i, j, di, dj) the rest length of a grid edge, and pin(i, j) marks fixed points.
  * release frees the pins after that share of the frames, once friction can hold the cloth.
+ * limp(i, j) lets the cloth bunch across its width, as in a folded gamcha or a gathered shawl: threads along i only pull,
+ * and push back only when neighbours come closer than the distance it returns.
+ * gapAt(i, j) lifts single points further off the body, for a layer that lies over another.
  */
 export function drape({
   nu,
@@ -146,7 +169,10 @@ export function drape({
   friction = 0.6,
   bend = 0.25,
   pull,
-  release = 1
+  release = 1,
+  limp,
+  gapAt,
+  stick = 0
 }) {
   const n = nu * nv
   const x = new Float32Array(n * 3)
@@ -172,17 +198,26 @@ export function drape({
   }
   for (let j = 0; j < nv; j++)
     for (let i = 0; i < nu; i++) {
-      add(i, j, 1, 0, 1)
+      add(i, j, 1, 0, limp ? -1 : 1)
+      // Two push-only threads keep a bunched strip from closing like a fan.
+      for (const d of limp ? [1, 2] : [])
+        if (i + d < nu) {
+          pairs.push(j * nu + i, j * nu + i + d)
+          lengths.push(limp(i, j) * d * (d === 1 ? 1 : 0.85))
+          stiffness.push(3)
+        }
       add(i, j, 0, 1, 1)
-      add(i, j, 1, 1, 0.35)
-      add(i, j, -1, 1, 0.35)
-      add(i, j, 2, 0, bend)
+      add(i, j, 1, 1, limp ? -0.35 : 0.35)
+      add(i, j, -1, 1, limp ? -0.35 : 0.35)
+      if (!limp) add(i, j, 2, 0, bend)
       add(i, j, 0, 2, bend)
     }
   const ends = Int32Array.from(pairs)
   const length = Float32Array.from(lengths)
   const stiff = Float32Array.from(stiffness)
   const surface = Float32Array.from(field.s)
+  const gaps =
+    gapAt && Float32Array.from({ length: n }, (_, v) => gap + gapAt(v % nu, Math.floor(v / nu)))
   const SUB = 8
   const g = -9.8 / (60 * SUB) ** 2
   for (let f = 0; f < frames; f++) {
@@ -192,7 +227,7 @@ export function drape({
       fall(x, last, fixed, damp, g)
       if (pull) for (let v = 0; v < n; v++) if (!fixed[v]) pull(x, v * 3)
       solve(x, fixed, ends, length, stiff)
-      collide(x, last, fixed, field, surface, gap, friction)
+      collide(x, last, fixed, field, surface, gaps ?? gap, friction, stick)
     }
   }
   // One light smoothing pass takes the noise out of the folds.

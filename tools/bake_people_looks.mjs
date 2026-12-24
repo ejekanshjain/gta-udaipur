@@ -76,19 +76,20 @@ const DUPATTA = {
   pins: [[0.48, 0.58, 3]]
 }
 
-/** A gamcha thrown over the left shoulder, as a man carries it all day. */
+/** A gamcha folded lengthwise and thrown over the left shoulder, as a man carries it all day. The front end hangs lower and wider than the back. */
 const SHOULDER = {
   nu: 10,
   nv: 40,
-  gap: 0.012,
+  gap: 0.007,
+  thick: 0.016,
   path: [
-    [0.105, 1.0, 0.2, 0.042, 1, 0, 0, 0.26],
-    [0.11, 1.2, 0.19, 0.042, 1, 0, 0, 0.26],
-    [0.12, 1.4, 0.11, 0.038, 1, 0, 0, 0.22],
-    [0.13, 1.5, -0.03, 0.034, 1, 0, 0, 0.2],
-    [0.125, 1.4, -0.17, 0.038, 1, 0, 0, 0.22],
-    [0.115, 1.17, -0.215, 0.042, 1, 0, 0, 0.26],
-    [0.11, 0.95, -0.22, 0.042, 1, 0, 0, 0.26]
+    [0.1, 1.0, 0.2, 0.075, 1, 0, 0, 0.3],
+    [0.105, 1.2, 0.19, 0.068, 1, 0, 0, 0.28],
+    [0.115, 1.4, 0.11, 0.058, 1, 0, 0, 0.24],
+    [0.125, 1.5, -0.03, 0.052, 1, 0, 0, 0.22],
+    [0.12, 1.4, -0.17, 0.056, 1, 0, 0, 0.24],
+    [0.112, 1.22, -0.215, 0.064, 1, 0, 0, 0.27],
+    [0.108, 1.06, -0.22, 0.07, 1, 0, 0, 0.29]
   ],
   pins: [[0.45, 0.58, 3]]
 }
@@ -186,19 +187,38 @@ const mirror = half => [
     .reverse()
     .map(([x, y, z, w, dx, dy, dz, c]) => [-x, y, z, w, -dx, dy, dz, c])
 ]
-/** A wool shawl round both shoulders: over the upper arms and the back, with both ends hanging in front. */
+/**
+ * A wool shawl wrapped the way it is worn on a cold morning: one end hangs in front of the left arm, the cloth goes
+ * round the back and over the right shoulder, crosses the chest, and its other end is thrown back over the left shoulder.
+ */
 const SHAWL = {
-  nu: 14,
-  nv: 52,
-  gap: 0.013,
-  path: mirror([
-    [0.095, 0.94, 0.19, 0.06, 1, 0, 0, 0.2],
-    [0.1, 1.18, 0.185, 0.072, 1, 0, 0, 0.24],
-    [0.135, 1.4, 0.12, 0.115, 1, 0.1, 0, 0.34],
-    [0.155, 1.485, -0.03, 0.135, 0.85, -0.5, 0, 0.38],
-    [0, 1.36, -0.17, 0.15, 0, -1, 0, 0.42]
-  ]),
-  pins: [[0.28, 0.72, 2]]
+  nu: 12,
+  nv: 62,
+  gap: 0.008,
+  thick: 0.011,
+  hem: 0.2,
+  path: [
+    [0.15, 0.9, 0.17, 0.105, 1, 0, 0, 0.5],
+    [0.155, 1.15, 0.17, 0.11, 1, 0, 0, 0.5],
+    [0.165, 1.36, 0.12, 0.115, 0.95, -0.3, 0, 0.5],
+    [0.17, 1.46, -0.02, 0.12, 0.85, -0.52, 0, 0.5],
+    [0.1, 1.38, -0.15, 0.14, 0.5, -0.86, 0, 0.5],
+    [0, 1.35, -0.18, 0.15, 0, -1, 0, 0.5],
+    [-0.1, 1.38, -0.15, 0.14, -0.5, -0.86, 0, 0.5],
+    [-0.17, 1.46, -0.02, 0.12, -0.85, -0.52, 0, 0.5],
+    [-0.14, 1.38, 0.12, 0.11, -0.7, -0.7, 0, 0.5],
+    [-0.02, 1.37, 0.18, 0.1, -0.1, -1, 0, 0.5],
+    [0.09, 1.42, 0.14, 0.085, 0.55, -0.83, 0, 0.5],
+    [0.14, 1.5, 0.02, 0.075, 0.95, -0.3, 0, 0.5],
+    [0.14, 1.4, -0.16, 0.085, 1, 0, 0, 0.5],
+    [0.135, 1.12, -0.22, 0.1, 1, 0, 0, 0.5]
+  ],
+  pins: [
+    [0.24, 0.27, 3],
+    [0.5, 0.53, 3],
+    [0.84, 0.87, 3]
+  ],
+  over: [[0.6, 1.1, 0.02]]
 }
 /** A muffler wound once round the neck, with one end longer than the other. */
 const MUFFLER = {
@@ -227,24 +247,47 @@ const waistband = (y, wide, rx = 0.18, rz = 0.14) => ({
   pins: [[0, 1, 2]],
   weights: /Spine|Pelvis/
 })
-/** A bib apron from the chest to the middle of the thigh. */
+/** A bib apron from the chest to the middle of the thigh. It hangs from a neck strap and ties at the waist. */
 const APRON = {
   nu: 9,
   nv: 30,
-  gap: 0.012,
+  gap: 0.008,
   on: 'all',
+  flat: true,
+  skirted: true,
+  thick: 0,
   path: [
-    [0, 1.33, 0.14, 0.09, 1, 0, 0, 0.18],
-    [0, 1.14, 0.17, 0.13, 1, 0, 0, 0.27],
-    [0, 0.98, 0.18, 0.17, 1, 0, 0, 0.36],
-    [0, 0.7, 0.17, 0.18, 1, 0, 0, 0.38]
+    [0, 1.31, 0.14, 0.085, 1, 0, 0, 0.17],
+    [0, 1.16, 0.17, 0.115, 1, 0, 0, 0.23],
+    [0, 1.02, 0.18, 0.18, 1, 0, 0, 0.36],
+    [0, 0.84, 0.17, 0.19, 1, 0, 0, 0.38],
+    [0, 0.66, 0.17, 0.19, 1, 0, 0, 0.38]
   ],
   pins: [
-    [0, 0.06],
-    [0.5, 0.6, 2]
+    [0, 0.02, 8],
+    [0.42, 0.48, 8]
   ],
   weights: /Spine|Pelvis/
 }
+/** The strap of an apron round the back of the neck, and the tie round the waist. */
+const APRON_STRAP = {
+  nu: 2,
+  nv: 26,
+  gap: 0.008,
+  thick: 0,
+  path: mirror([
+    [0.08, 1.31, 0.15, 0.011, 1, 0, 0, 0.022],
+    [0.075, 1.42, 0.09, 0.011, 1, 0, 0, 0.022],
+    [0.07, 1.485, -0.02, 0.011, 1, 0, 0, 0.022],
+    [0, 1.47, -0.1, 0.011, 0, 1, 0, 0.022]
+  ]),
+  pins: [
+    [0, 0.03],
+    [0.97, 1]
+  ],
+  weights: /Spine|Neck|Clav/
+}
+const APRON_TIE = { ...waistband(1.03, 0.022, 0.21, 0.17), nu: 2, nv: 30, thick: 0 }
 /** Centimetres of a turban tile. The widths repeat each print a whole number of times, so no seam shows. */
 const TURBAN = [40.95, 34]
 const JEANS = { on: 'bottom', color: '#33475f', denim: 1, slot: 'b', contrast: 0.9 }
@@ -2951,6 +2994,8 @@ export const LOOKS = [
     variants: [{}, { c: '#8a9aa6' }, { c: '#b9a27a' }],
     wear: [
       ['sash', { tile: 'apron', ...APRON }],
+      ['sash', { tile: 'apron', ...APRON_STRAP }],
+      ['sash', { tile: 'apron', ...APRON_TIE }],
       [
         'sash',
         {

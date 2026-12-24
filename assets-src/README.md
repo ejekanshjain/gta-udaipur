@@ -67,7 +67,9 @@ Cloth comes from these parts of `bake_people_looks.mjs` and `bake_people_texture
 - `drape` names the cut, which decides the folds: `top` is `shirt`, `tee`, `kurta`, `robe`, `knit`, `tight`, or `coat`, and `bottom` is `jeans`, `trousers`, `pyjama`, `churidar`, or `tight`. `DRAPE` holds the cut of each source body. `sharp` from 0 to 1 pinches the valleys, and `more` scales one recipe, such as `{ fall: 1.4 }`.
 - The alpha of the atlas stores the fold height of cloth, 9 mm either side of 0.775. Looks with a normal map get their folds there too.
 - A gold border is gota patti. Give a tile `border` or `bands` with a `gold` colour.
-- `SHAWL`, `MUFFLER`, `APRON`, and `waistband()` are cuts for the `sash` garment: a shawl round both shoulders, a muffler, a bib apron, and a cloth tied at the waist.
+- `SHAWL`, `MUFFLER`, `APRON`, and `waistband()` are cuts for the `sash` garment: a shawl wrapped with one end thrown back over the left shoulder, a muffler, a bib apron, and a cloth tied at the waist.
+- A `sash` starts on the skin along its `path`, then falls. Each path point is a place, a half width as laid, a width direction, and the true width of the cloth. Where the cloth lies narrower than its true width it bunches: `thick` is the height of those folds and `hem` the length over which they open flat at each end. `over` lifts one stretch above the layer under it, `flat` keeps an apron at full width, and `skirted` lets the part below the hips swing clear of the legs.
+- `PEOPLE_DUMP=some_folder` makes the mesh bake write the standing pose there, and `tools/preview_people.py` draws it from any side in two seconds without the graphics card.
 - `when: 'cold'` or `when: 'rain'` keeps a look out of the crowd at other times. `elder: true` gives the stoop and the slow walk of age.
 - `EXTRA` at the end of the file adds a watch, spectacles, anklets, or a build to a look by name.
 

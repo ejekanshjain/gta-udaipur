@@ -249,8 +249,9 @@ class Wearer {
     this.fields = {}
   }
 
-  field(kind) {
-    this.fields[kind] ??= new Field(
+  /** Collision surface of a part of the body. far reaches 13 cm instead of 4, to find the skin under cloth that starts off it. */
+  field(kind, far = false) {
+    this.fields[kind + far] ??= new Field(
       this.skin,
       this.pick(
         {
@@ -259,9 +260,9 @@ class Wearer {
           legs: /Hand|Finger|Arm|Clav|Head|Neck|Eye|Jaw/
         }[kind]
       ),
-      {}
+      far ? { cell: 0.016, reach: 0.13 } : {}
     )
-    return this.fields[kind]
+    return this.fields[kind + far]
   }
 
   /** First surface hit when looking from outside towards c along -d. Returns the distance from c. */
@@ -373,7 +374,16 @@ class Wearer {
     x,
     nu,
     nv,
-    { closed = false, tile, uv, weight, repeat = 1, blur = 0, core = closed ? 'row' : 'axis' }
+    {
+      closed = false,
+      tile,
+      uv,
+      weight,
+      repeat = 1,
+      blur = 0,
+      core = closed ? 'row' : 'axis',
+      outline = false
+    }
   ) {
     const flip = this.outward(x, nu, nv, closed, core)
     const cols = closed ? nu + 1 : nu
@@ -416,6 +426,14 @@ class Wearer {
           id.push(this.b.vertex(p, [s, t], tile, si, sw))
         }
       const n = e - a + 1
+      // The middle detail level keeps the corners and a few edge points, or a loose end shrinks to a spike.
+      if (outline) {
+        this.keep ??= new Set()
+        for (let j = 0; j < nv; j += Math.max(1, Math.round(nv / 8)))
+          this.keep.add(id[j * n]).add(id[j * n + n - 1])
+        for (const j of [0, nv - 1])
+          for (const i of [0, n >> 1, n - 1]) this.keep.add(id[j * n + i])
+      }
       const t = gridTris(n, nv, false)
       for (let k = 0; k < t.length; k += 3)
         flip
@@ -567,7 +585,13 @@ const WEAR = {
     w.grid(x, nu, nv, { closed: true, tile, repeat, weight: p => panels(p, c, top, knee) })
   },
 
-  /** A strip of cloth laid along points on the body, such as a pallu, dupatta, or gamcha. */
+  /**
+   * A strip of cloth laid along points on the body, such as a pallu, dupatta, gamcha, or shawl.
+   * It starts on the skin, falls under its own weight, and bunches wherever it lies narrower than its true width.
+   * thick is the height of those gathered folds, and hem the length over which they open out flat at each end.
+   * over lifts a stretch above the layer under it, as [from, to, metres] in shares of the length.
+   * flat keeps the cloth at its full width, as an apron is. skirted lets the part below the hips swing clear of the legs.
+   */
   sash(
     w,
     {
@@ -583,7 +607,13 @@ const WEAR = {
       on = 'torso',
       weights = /Spine|Neck|Clav|UpperArm|Pelvis/,
       inner = 0,
-      release = 1
+      release = 1,
+      thick = 0.012,
+      hem = 0.14,
+      folds = 3,
+      over = [],
+      flat = false,
+      skirted = false
     }
   ) {
     // Each path point is [x, y, z, half width, width direction x, y, z, true cloth width].
@@ -603,22 +633,62 @@ const WEAR = {
     }
     const rows = Array.from({ length: nv }, (_, j) => spine(j))
     const f = w.field(on)
-    const at = (i, j) => {
-      const r = rows[j]
-      const s = (i / (nu - 1)) * 2 - 1
-      const p = [0, 1, 2].map(k => r[k] + r[4 + k] * s * r[3])
-      // Small ruffle so extra width turns into folds instead of a flat sheet.
-      const ruffle =
-        Math.max(0, r[7] / 2 - r[3]) * 0.3 * Math.cos(i * 2.6) * Math.sin((i / (nu - 1)) * Math.PI)
-      const q = f.near(...p)
-      const n = q < 0 ? [0, 0, 0] : f.s.slice(q + 3, q + 6)
-      const d = f.dist(...p)
-      const push = d < gap * 1.5 ? gap * 1.5 - d : 0
-      return p.map((v, k) => v + n[k] * (push + Math.abs(ruffle)))
+    const far = w.field(on, true)
+    const hips = w.joint('Pelvis')
+    const knee = w.joint('L_Calf')[1]
+    const lift = j =>
+      over.reduce((a, [from, to, by]) => {
+        const t = j / (nv - 1)
+        return Math.max(
+          a,
+          by * smooth(from - 0.04, from + 0.04, t) * smooth(to + 0.04, to - 0.04, t)
+        )
+      }, 0)
+    // Lays each row on the skin under it, a gap away. A row moves along one direction, so its edge cannot jump to an arm.
+    const down = rows.map(r => {
+      const q = far.near(r[0], r[1], r[2])
+      return q < 0 ? null : far.s.slice(q + 3, q + 6)
+    })
+    const lines = rows.map((r, j) => {
+      const near = [-3, -2, -1, 0, 1, 2, 3].map(o => down[j + o]).filter(Boolean)
+      const g = gap * 1.5 + lift(j)
+      const line = Array.from({ length: nu }, (_, i) => {
+        const s = (i / (nu - 1)) * 2 - 1
+        return [0, 1, 2].map(k => r[k] + r[4 + k] * s * r[3])
+      })
+      if (!near.length) return { line, n: [0, 0, 0], reach: line.map(() => 0) }
+      let n = near.reduce((a, b) => sum(a, b), [0, 0, 0])
+      n = n.map(v => v / (Math.hypot(...n) || 1))
+      // How far each point travels before it meets the skin.
+      const reach = line.map(p => {
+        for (let t = 0.08; t > -0.13; t -= 0.004)
+          if (far.range(...sum(p, n, t)) < g + 0.003) {
+            if (t > 0.078) return null
+            // The fine surface takes it the last centimetre.
+            for (let k = 0; k < 12 && f.dist(...sum(p, n, t)) > g; k++) t -= 0.002
+            return t
+          }
+        return null
+      })
+      const c = reach[Math.floor(nu / 2)] ?? reach.find(t => t !== null) ?? 0
+      return { line, n, reach: reach.map(t => Math.min(c + 0.03, Math.max(c - 0.03, t ?? c))) }
+    })
+    // Neighbouring rows share their travel, so one row that met an arm or a pocket leaves no kink.
+    const start = lines.map(({ line, n }, j) =>
+      line.map((p, i) => {
+        const near = [-2, -1, 0, 1, 2].map(o => lines[j + o]?.reach[i]).filter(t => t !== undefined)
+        near.sort((a, b) => a - b)
+        return sum(p, n, near[Math.floor(near.length / 2)])
+      })
+    )
+    const mid = j => {
+      const a = start[j][Math.floor((nu - 1) / 2)]
+      const b = start[j][Math.ceil((nu - 1) / 2)]
+      return a.map((v, k) => (v + b[k]) / 2)
     }
     const step = j => {
-      const a = rows[Math.max(0, j)]
-      const b = rows[Math.min(nv - 1, j + 1)]
+      const a = mid(Math.max(0, j))
+      const b = mid(Math.min(nv - 1, j + 1))
       return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * slack
     }
     const x = drape({
@@ -628,20 +698,68 @@ const WEAR = {
       gap,
       frames,
       friction: 0.85,
+      stick: 1.5,
       bend: 0.15,
-      at,
-      rest: (_, j, di, dj) =>
-        Math.hypot((rows[j][7] / (nu - 1)) * di, dj ? step(j) * Math.abs(dj) : 0),
+      limp: flat ? undefined : (_, j) => ((rows[j][3] * 2) / (nu - 1)) * 0.9,
+      gapAt: over.length ? (_, j) => lift(j) : undefined,
+      at: (i, j) => start[j][i],
+      // Every thread along the strip keeps its laid length, so a turn round the neck does not pull the cloth into a rope.
+      rest: (i, j, di, dj) => {
+        if (!dj) return (rows[j][7] / (nu - 1)) * di
+        const a = start[j][i]
+        const b = start[j + dj][di ? i : i]
+        const long = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * slack
+        return di ? Math.hypot((rows[j][7] / (nu - 1)) * di, long) : long
+      },
       release,
       pin: (i, j) =>
         pins.some(([a, b, m = 1]) => j >= a * (nv - 1) && j <= b * (nv - 1) && i % m === 0)
     })
-    w.grid(x, nu, nv, {
+    // Gathered cloth is thick in the middle and lies down at its edges, with lengthwise folds between them.
+    const at = (i, j) => {
+      const o = (Math.min(nv - 1, Math.max(0, j)) * nu + Math.min(nu - 1, Math.max(0, i))) * 3
+      return [x[o], x[o + 1], x[o + 2]]
+    }
+    const along = [0]
+    for (let j = 1; j < nv; j++) along.push(along[j - 1] + step(j - 1))
+    const out = x.slice()
+    let side = 0
+    for (let j = 0; j < nv; j++) {
+      const r = rows[j]
+      const gather = Math.min(1, Math.max(0, (r[7] / (2 * r[3]) - 1) / 1.2))
+      const open = smooth(0, hem, Math.min(along[j], along[nv - 1] - along[j]))
+      for (let i = 0; i < nu; i++) {
+        const p = at(i, j)
+        const u = sum(at(i + 1, j), at(i - 1, j), -1)
+        const v = sum(at(i, j + 1), at(i, j - 1), -1)
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+        const l = Math.hypot(...n) || 1
+        const q = far.near(...p)
+        // The body says which side of the cloth is outside. Free ends keep the side of the row above.
+        if (q >= 0)
+          side = Math.sign(n[0] * far.s[q + 3] + n[1] * far.s[q + 4] + n[2] * far.s[q + 5])
+        const s = (i / (nu - 1)) * 2 - 1
+        const ridge = 0.5 + 0.5 * Math.cos(Math.PI * folds * s + 0.7 * Math.sin(j * 0.23 + nu))
+        const h = thick * gather * (0.25 + 0.75 * open) * (1 - s ** 4) * (0.4 + 0.6 * ridge)
+        for (let k = 0; k < 3; k++) out[(j * nu + i) * 3 + k] += (n[k] / l) * (side || 1) * h
+      }
+    }
+    w.grid(out, nu, nv, {
       tile,
       repeat,
       blur: 3,
+      outline: nu > 3,
       uv: (s, t) => [t, s * (1 - inner) + inner / 2],
-      weight: p => w.weigh(p, weights)
+      weight: p => {
+        const m = w.weigh(p, weights)
+        if (!skirted || p[1] > hips[1]) return m
+        // Below the hips the cloth rides on the front skirt panel, which opens for a knee.
+        const k = smooth(hips[1], hips[1] - 0.1, p[1]) * 0.75
+        const o = new Map([...m].map(([b, v]) => [b, v * (1 - k)]))
+        for (const [b, v] of panels([0, p[1], 1], [0, 0, 0], hips[1] + 0.02, knee))
+          o.set(b, (o.get(b) ?? 0) + v * k)
+        return o
+      }
     })
   },
 
@@ -2148,6 +2266,11 @@ function build(look) {
   }
   const posed = w.posed()
   const ao = openness(posed, normals(posed, tri), tri)
+  if (process.env.PEOPLE_DUMP)
+    writeFileSync(
+      path.join(process.env.PEOPLE_DUMP, `${look.id}.dump.bin`),
+      pack({}, { pos: posed, tri: Uint32Array.from(tri), uv: Float32Array.from(uv) })
+    )
   const nrm = normals(pos, tri)
   // Loose hair takes the shape of the head, or each flat card would catch the light on its own.
   const loose = v => {
@@ -2194,7 +2317,7 @@ function build(look) {
   const closed = Uint32Array.from(idx.filter((_, i) => !mouth(idx[i - (i % 3)])))
   const features = Uint8Array.from({ length: n }, (_, v) => {
     const [s, t] = where(v, 'face')
-    return s > 0.2 && s < 0.8 && t > 0.28 && t < 0.8 ? 1 : 0
+    return w.keep?.has(v) || (s > 0.2 && s < 0.8 && t > 0.28 && t < 0.8) ? 1 : 0
   })
   const cut = (from, count, err, lock = null) =>
     MeshoptSimplifier.simplifyWithAttributes(
@@ -2348,7 +2471,9 @@ if (!process.env.PEOPLE_CHILD) {
       ...(l.gear && { gear: true }),
       areas: l.areas ?? [],
       ...(l.child && { child: true }),
-      ...(l.wear?.some(([k]) => k === 'skirt' || k === 'dhoti') && { skirt: true }),
+      ...(l.wear?.some(([k, o]) => k === 'skirt' || k === 'dhoti' || o?.skirted) && {
+        skirt: true
+      }),
       ...(l.normal && { normal: true }),
       ...(l.variants && { variants: l.variants, base: base(l) }),
       ...(l.eyes && { eyes: l.eyes }),
