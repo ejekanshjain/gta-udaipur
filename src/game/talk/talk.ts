@@ -7,6 +7,7 @@ import { num } from '../save'
 import { store } from '../store'
 import { type Act, answer, type Goods, type Meeting, options, purse, type Reply } from './choices'
 import { Commentary } from './commentary'
+import { INSTEAD, Passing, SINGLE } from './passing'
 import { type Kind, kindOf, looksFor, voiceOf } from './people'
 import { type Line, Script, speakTime, type VoiceId } from './script'
 
@@ -98,6 +99,7 @@ const GESTURE: Record<string, Action> = {
 export class Talk {
   script: Script | null = null
   readonly commentary: Commentary
+  private readonly passing: Passing
   /** The person you face or talk to. */
   partner: Npc | null = null
   /** Someone agreed to follow you. The visitors' system listens. */
@@ -133,6 +135,7 @@ export class Talk {
 
   constructor(private readonly g: Game) {
     this.commentary = new Commentary(g, () => this.script)
+    this.passing = new Passing(g)
     void Script.load().then(s => {
       this.script = s
       // The heroes speak first and most often. Every other voice loads when its owner first speaks.
@@ -255,7 +258,8 @@ export class Talk {
     const { script, g } = this
     if (!script) return 0
     script.curses = g.settings.curses
-    const line = script.pick(s.voice, situation)
+    let line = script.pick(s.voice, situation)
+    if (!line && SINGLE.has(s.voice)) line = script.pick(s.voice, INSTEAD[situation] ?? '')
     return line ? this.utter(s, line, main, loud) : 0
   }
 
@@ -276,6 +280,14 @@ export class Talk {
     this.subtitle = { who: '', text: line.text, en: line.en === line.text ? '' : line.en }
     this.subtitleEnd = this.g.time + seconds + 0.4
     store.set({ subtitle: this.subtitle })
+  }
+
+  /**
+   * A single line from somewhere, outside any talk, such as a hawker's cry or a passenger's thanks. text shows it as a
+   * subtitle. Returns how long it takes, or 0 when the voice has no such line.
+   */
+  tell(voice: VoiceId, situation: string, at: THREE.Vector3, text = true, loud = 1) {
+    return this.say({ key: at, voice, at, person: null }, situation, text, loud)
   }
 
   /** The hero says something to nobody in particular. Returns how long it takes. */
@@ -333,9 +345,7 @@ export class Talk {
           : v.kind === 'oldScooter'
             ? 'uncle'
             : v.kind === 'auto'
-              ? (v.position.x + v.position.z) % 2 > 1
-                ? 'auto2'
-                : 'auto1'
+              ? this.driverOf(v)
               : crew.length
                 ? voiceOf(crew[0], riders[0]?.seed ?? 0.4)
                 : null
@@ -381,6 +391,22 @@ export class Talk {
       this.slapsBonnet(n)
     }
     if (how > 0.5) this.witness(f.at, f.npc, kind === 'bump' ? 'hitnear' : 'raw')
+  }
+
+  private readonly drivers = new WeakMap<object, VoiceId>()
+  /** An auto driver keeps his voice for as long as you meet him. */
+  private driverOf(v: object) {
+    let voice = this.drivers.get(v)
+    if (!voice) {
+      voice = (['auto1', 'auto2', 'standDriver'] as const)[Math.floor(Math.random() * 3)]
+      this.drivers.set(v, voice)
+    }
+    return voice
+  }
+
+  /** Someone with the camera pointed at them, or close to it, has something to say about it. */
+  photo() {
+    this.anyone(10, 'photo')
   }
 
   /** A bystander joins the shouting a beat later. */
@@ -534,7 +560,8 @@ export class Talk {
       const face = (dx * sx + dz * sz) / d
       const look = (dx * camera.forward.x + dz * camera.forward.z) / d
       const q = Math.max(face, look) - d * 0.12 + (n === this.partner ? 0.25 : 0)
-      if (q > score && this.voiceFor(n)) {
+      const voice = q > score ? this.voiceFor(n) : null
+      if (voice && !SINGLE.has(voice)) {
         score = q
         best = n
       }
@@ -754,6 +781,7 @@ export class Talk {
       this.lookAt = time + 0.12
       this.overhear()
       this.around()
+      this.passing.update()
       this.search()
     }
     const n = this.partner
@@ -835,8 +863,8 @@ export class Talk {
               ? 'night'
               : hour > 12 && hour < 16 && g.weather.state === 'clear'
                 ? 'heat'
-                : 'sell'
-    this.anyone(say === 'sell' ? 12 : 7, say)
+                : ((Math.random() < 0.6 ? this.passing.topic() : null) ?? 'sell')
+    this.anyone(say === 'sell' || say === 'wedding' ? 12 : 8, say)
   }
 
   /** The nearest free person with words for a situation says them. */

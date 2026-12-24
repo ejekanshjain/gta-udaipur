@@ -24,6 +24,8 @@ export interface Cart {
   dir: 1 | -1
   at: THREE.Vector3
   heading: number
+  /** Women sell vegetables, and men cry out what they have. */
+  voice: 'vegetableSeller' | 'hawker'
   /** How far the cart has toppled in radians, or null while it stands. */
   tip: number | null
 }
@@ -164,9 +166,10 @@ export class Street {
     const area = crowd.areaKind(hit.x, hit.z)
     P.set(hit.x, player.pos.y + 1, hit.z)
     if (area === 'village' || P.distanceTo(player.pos) < 30 || seen(P)) return
+    const sex = Math.random() < 0.5 ? 'f' : 'm'
     const looks = people.crowdFor(area).filter(l => {
       const i = people.info(l)
-      return !i.child && i.sex === 'm'
+      return !i.child && i.sex === sex
     })
     if (!looks.length) return
     const dir = Math.random() < 0.5 ? 1 : -1
@@ -185,8 +188,10 @@ export class Street {
       dir,
       at: new THREE.Vector3(),
       heading: n.heading,
+      voice: sex === 'f' ? 'vegetableSeller' : 'hawker',
       tip: null
     }
+    this.g.talk.cast(n, c.voice)
     this.lane(c, 0)
     n.pos.set(P.x, this.g.surface(P.x, P.z), P.z)
     c.at.copy(n.pos)
@@ -233,6 +238,7 @@ export class Street {
       c.tip = 0
       sound.play('crash', { at: c.at, gain: 0.7 })
       debris.spill(c.at)
+      if (c.voice === 'vegetableSeller') this.g.talk.tell(c.voice, 'bumped', c.at, true, 1.4)
       n.mood = 'calm'
       n.keep = false
       if (v === player.vehicle) {

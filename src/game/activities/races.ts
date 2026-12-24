@@ -143,6 +143,19 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
     }
   })
   const field = new Set([me, ...rivals.map(k => k.v)])
+  let taunts = 3
+  let tauntAt = 0
+  /** The closest rival has something to say, a few times in a race. */
+  const taunt = () => {
+    if (!taunts || m.clock < tauntAt) return
+    for (const k of rivals)
+      if (k.v.position.distanceTo(p.pos) < 18) {
+        taunts--
+        tauntAt = m.clock + 40
+        g.talk.tell('rival', 'race', k.v.position, true, 1.5)
+        return
+      }
+  }
   const lights = new Gates(g, gates)
   store.set({ route: course.line(r.laps ? lap + line : end) })
   let going = false
@@ -190,6 +203,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
       if (n !== place) {
         place = n
         hud()
+        taunt()
       }
       for (const k of rivals) if (k.time !== null) first = Math.min(first, k.time)
     }
@@ -227,6 +241,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
     await countdown(g, s => m.wait(s))
     going = true
     start = m.clock
+    taunt()
     p.frozen = false
     // A clean getaway: revving as the count ends gives a small push.
     for (const k of rivals) k.d.cap = 99

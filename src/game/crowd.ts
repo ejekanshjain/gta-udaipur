@@ -219,10 +219,30 @@ export class Crowd {
         const k = `rank:${x}:${z}`
         const d = Math.hypot(x - player.pos.x, z - player.pos.z)
         if (this.posts.has(k) || d > 70 || (d < 12 && !this.hidden)) continue
-        const cast = this.g.talk.casting('old', true)
-        if (!cast) return
-        this.posts.set(k, this.ring(cast, x, z, 0)[0])
+        // At a square with one free spot, a chat and a lone driver take turns.
+        const alone = q.drivers.length > 1 ? x === q.drivers[1][0] : Math.random() < 0.5
+        const cast = alone ? null : this.g.talk.casting('old', true)
+        if (cast) this.posts.set(k, this.ring(cast, x, z, 0)[0])
+        else {
+          const n = this.spawnNpc('driver', x, z, Math.random() * 6.28)
+          this.g.talk.cast(n, 'standDriver')
+          n.person.play('phone', { loop: true, upper: true })
+          this.posts.set(k, n)
+          this.lone.add(n)
+        }
       }
+  }
+
+  /** Auto drivers who wait alone and offer you a ride. */
+  private readonly lone = new Set<Npc>()
+
+  /** A driver who waits for a passenger close to you, or null. */
+  waiting(range: number) {
+    for (const n of this.lone) {
+      if (n.gone || n.mood !== 'calm') this.lone.delete(n)
+      else if (n.pos.distanceTo(this.g.player.pos) < range) return n
+    }
+    return null
   }
 
   /** Vendors behind the market carts. */

@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
 import data from '../../../assets-src/voices/lines.json'
+import { SINGLE } from './passing'
+import { voiceOf } from './people'
 import { type Line, Script } from './script'
 
 const lines = data.lines as Line[]
@@ -41,4 +43,22 @@ test('a voice uses every line before it repeats one, and can leave out swearing'
   expect(new Set(said).size).toBe(n)
   s.curses = false
   for (let i = 0; i < n * 2; i++) expect(s.pick('auto1', 'bumped')?.curse).toBeUndefined()
+})
+
+test('someone keeps one voice, and those who only speak in passing are a minority without conversations', () => {
+  const locals = ['shirt_1', 'kurta_2', 'saree_1', 'ghagra_1']
+  let passing = 0
+  for (const look of locals)
+    for (let i = 0; i < 250; i++) {
+      const v = voiceOf(look, i / 250 + 0.0007)
+      expect(voiceOf(look, i / 250 + 0.0007)).toBe(v)
+      if (v && SINGLE.has(v)) passing++
+    }
+  expect(passing).toBeGreaterThan(150)
+  expect(passing).toBeLessThan(400)
+  expect(
+    new Script(data as ConstructorParameters<typeof Script>[0]).talks.some(t =>
+      t.some(l => SINGLE.has(l.voice))
+    )
+  ).toBe(false)
 })

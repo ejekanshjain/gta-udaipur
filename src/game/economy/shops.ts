@@ -146,6 +146,19 @@ export class Shops {
     return null
   }
 
+  /** Shops with their stall up inside some metres. */
+  *near(range: number) {
+    const p = this.g.player.pos
+    for (const { shop } of this.open.values())
+      if (Math.hypot(shop.x - p.x, shop.z - p.z) < range) yield shop
+  }
+
+  /** A man behind a counter says his line. The women keep their own voices. */
+  private word(o: Open, situation: string) {
+    if (o.keeper && this.g.people.info(o.shop.keeper).sex === 'm')
+      this.g.talk.tell('stallKeeper', situation, o.keeper.pos)
+  }
+
   private closed(o: Open) {
     const h = this.g.view.sky.hour
     return (
@@ -201,8 +214,11 @@ export class Shops {
       g.notify(o.shop.keeperName, desk)
       return true
     }
-    if (desk) this.e.counter.open(desk)
-    else {
+    if (desk) {
+      this.e.counter.open(desk)
+      if (kind === 'clothes') this.word(o, 'cloth')
+      if (kind === 'garage' && v && v.health < 0.9) this.word(o, 'garage')
+    } else {
       this.react(o, false)
       this.g.notify(o.shop.keeperName, GREET[kind as Rack][this.g.player.hero])
     }
@@ -360,6 +376,7 @@ export class Shops {
           }
           wardrobe.add(hero, x, color)
           this.react(o, true)
+          if (kind === 'clothes') this.word(o, 'cloth')
         }
         const was = wardrobe.worn(hero, x.slot)
         wardrobe.toggle(hero, x, color)
@@ -407,6 +424,7 @@ export class Shops {
           return say('poor')
         }
         this.react(o, true)
+        this.word(o, d.id)
         e.meals.eat(d)
         return say('food')
       },

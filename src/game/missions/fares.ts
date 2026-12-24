@@ -114,7 +114,10 @@ export function fares(g: Game, v: Vehicle): MissionDef {
           late = true
           m.objective('You took too long. Stop to let the passenger out')
         })
-        void m.say('Passenger', pick(CHAT, Math.random())).catch(() => {})
+        // The recorded passenger is a man.
+        const spoken = g.people.info(guest.look).sex === 'm'
+        if (!spoken || !g.talk.tell('fare', 'go', v.position))
+          void m.say('Passenger', pick(CHAT, Math.random())).catch(() => {})
         await m.goTo(tx, tz, {
           radius: 11,
           stop: true,
@@ -130,6 +133,8 @@ export function fares(g: Game, v: Vehicle): MissionDef {
         guest.keep = false
         guest.team = 'civilian'
         guest.mood = 'calm'
+        if (spoken)
+          g.talk.tell('fare', late || health - v.health > 0.06 ? 'bad' : 'good', guest.pos)
         if (late) {
           streak = 0
           g.notify('Too Slow', 'The passenger got out without paying.', 'bad')

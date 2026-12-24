@@ -61,7 +61,24 @@ const KINDS: Partial<Record<VoiceId, Kind>> = {
   guide: 'guide'
 }
 
+/** Looks of local men and women, some of whom only ever speak in passing. */
+const PASSERS: Partial<Record<LookId, VoiceId>> = {
+  shirt_1: 'townsman',
+  shirt_2: 'townsman',
+  kurta_1: 'townsman',
+  kurta_2: 'townsman',
+  turban_1: 'townsman',
+  saree_1: 'aunty',
+  saree_2: 'aunty',
+  ghagra_1: 'aunty',
+  salwar_2: 'aunty'
+}
+/** Share of them, small enough that most people you meet will talk. */
+const SHARE = 0.28
+
 export function voiceOf(look: LookId, seed: number): VoiceId | null {
+  const passer = PASSERS[look]
+  if (passer && (seed * 613) % 1 < SHARE) return passer
   const list = VOICES[look]
   return list ? list[Math.floor(seed * 997) % list.length] : null
 }

@@ -862,6 +862,7 @@ export class Game {
       case 'photo':
         this.sound.play('cameraClick')
         this.missions.photo()
+        this.talk.photo()
         break
       case 'sound':
         this.sound.play(
@@ -967,6 +968,7 @@ export class Game {
 
   /** Opens the counter at the hardware shop. */
   openShop() {
+    this.talk.tell('stallKeeper', 'arms', this.player.pos.clone())
     this.input.release()
     this.input.clear()
     this.input.active = false

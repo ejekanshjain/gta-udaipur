@@ -357,7 +357,9 @@ const tiffin: Run = async (m, keep) => {
     earned += pay
     g.pay(pay)
     g.activities.progress.add('tiffins')
-    void m.say('Customer', pick(THANKS, Math.random())).catch(() => {})
+    const man = g.people.info(who.look).sex === 'm'
+    if (!man || Math.random() < 0.5 || !g.talk.tell('fare', 'tiffin', who.pos))
+      void m.say('Customer', pick(THANKS, Math.random())).catch(() => {})
     keep({ score: n, earned })
     if (n >= 20) return { score: n, earned }
     await m.wait(1.2)

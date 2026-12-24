@@ -136,8 +136,11 @@ export class Homes {
     if (this.inside) return true
     const f = this.here()
     if (!f) return false
-    if (!this.owned.has(f.home.id)) this.e.counter.open(this.sale(f))
-    else if (!this.g.police.stars) void this.enter(f.home)
+    if (!this.owned.has(f.home.id)) {
+      this.e.counter.open(this.sale(f))
+      if (f.home.style === 'haveli')
+        this.g.talk.tell('stallKeeper', 'haveli', this.g.player.pos.clone())
+    } else if (!this.g.police.stars) void this.enter(f.home)
     return true
   }
 
