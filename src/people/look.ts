@@ -13,6 +13,8 @@ export interface LookInfo {
   sex: Sex
   /** Areas this look belongs to. An empty list keeps it out of random crowds. */
   areas: string[]
+  /** The hours of the day between which this look joins the crowd. Without it, all day. */
+  hours?: [number, number]
   /** Children only walk. They ignore violence. */
   child?: boolean
   /** Wears a skirt, robe, or dhoti that hangs from panel bones. */

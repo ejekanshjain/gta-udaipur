@@ -1464,6 +1464,8 @@ export const LOOKS = [
   }),
   man({
     id: 'sweater',
+    // Wool is for cold mornings and late evenings.
+    hours: [5, 10.5],
     sculpt: { full: 3, noseLong: 2, jowl: 2, brow: 1, eyes: -0.08 },
     strands: {
       scalp: { comb: 'side', long: 0.04, puff: 0.005 },

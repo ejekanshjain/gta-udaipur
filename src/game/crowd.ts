@@ -162,7 +162,12 @@ export class Crowd {
       const hour = this.g.view.sky.hour
       // Nobody wears the clothes of someone who is already close by, or the street fills with twins.
       const worn = new Set(this.all.filter(n => n.pos.distanceTo(P) < 28).map(n => n.look))
-      const out = list.filter(l => !people.info(l).child || (hour > 7 && hour < 19))
+      const out = list.filter(l => {
+        const { child, hours } = people.info(l)
+        return (
+          (!child || (hour > 7 && hour < 19)) && (!hours || (hour > hours[0] && hour < hours[1]))
+        )
+      })
       const fresh = out.filter(l => !worn.has(l))
       const look = pick(fresh.length ? fresh : out, Math.random())
       const n = this.spawnNpc(look, P.x, P.z, Math.atan2(hit.dx, hit.dz))

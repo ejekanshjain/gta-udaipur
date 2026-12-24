@@ -54,6 +54,15 @@ python3 tools/bake_people_textures.py veer meera
 - `bake_people_strands.py` draws the hair clumps that every card shares. Run it only after you change them.
 - `bake_people_extract.mjs` and `bake_people_import.py` fill `people/` from original Rocketbox FBX and PNG files. You need them only to add an avatar, a clip, or a normal map.
 
+After a change to colours, prints, or paint only, skip the mesh step: `bun tools/bake_people_mesh.mjs --layout` rewrites the layout, then run the texture script.
+
+Cloth comes from these parts of `bake_people_looks.mjs` and `bake_people_textures.py`:
+
+- `print` names a fabric: `bandhani`, `leheriya`, `mothra`, `block`, `buti`, `jaal`, `dabu`, `ajrakh`, `doria`, `zari`, `mirror`, `stripe`, `check`, `plaid`, `khadi`, or `knit`. `colors` lists its ground and motif colours, and `scale` resizes it.
+- `stitch`, `placket`, `pocket`, and `hems` paint seams and buttons at places on the body. A `shade` entry darkens cloth and keeps its colour choice.
+- `girth` makes a person stout or thin. Pass it as `shapeBody`.
+- A gold border is gota patti. Give a tile `border` or `bands` with a `gold` colour.
+
 These fields in `bake_people_looks.mjs` shape a face:
 
 - `sculpt` moves the nose, jaw, cheeks, brow, and lips by millimetres.

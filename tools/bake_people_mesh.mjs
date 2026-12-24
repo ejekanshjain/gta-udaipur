@@ -2296,6 +2296,7 @@ if (!process.env.PEOPLE_CHILD) {
       ...(l.normal && { normal: true }),
       ...(l.variants && { variants: l.variants, base: base(l) }),
       ...(l.eyes && { eyes: l.eyes }),
+      ...(l.hours && { hours: l.hours }),
       ...(l.gait && { gait: l.gait }),
       ...(l.idle && { idle: l.idle }),
       ...(l.size && { size: l.size })
