@@ -670,16 +670,12 @@ export const STORY: MissionDef[] = [
         m.vehicle('speedBoat', -290, 660, -2.7),
         m.vehicle('speedBoat', -330, 1010, -2.4)
       ]
-      const stops = boats.map(b => {
+      const stops = boats.map((b, i) => {
         m.seat(m.actor('tshirt', b.position.x, b.position.z, 0), b, 0)
         m.gunner('shirt_2', b, 1)
-        const d = m.chase(
-          b,
-          () => boat.position,
-          () => Math.abs(boat.speed)
-        )
+        const d = m.chase(b, m.quarter(boat, i ? 1 : -1), () => Math.abs(boat.speed))
         d.nerve = 1
-        d.gap = 5
+        d.gap = 2
         return m.track(b, 'enemy', 'Rocky’s boat')
       })
       g.sound.tension(3)
@@ -762,8 +758,9 @@ export const STORY: MissionDef[] = [
       const d = m.chase(rocky, () => to)
       d.ram = false
       d.rails = true
-      d.nerve = 0.78
-      d.pace = 1.6
+      d.nerve = 0.85
+      // Brisk, or the way to the lake is three silent minutes.
+      d.pace = 2.2
       const mark = m.track(rocky, 'enemy', 'Rocky')
       let near = 0
       let far = 0

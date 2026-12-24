@@ -174,13 +174,9 @@ export const ENCORE: MissionDef[] = [
       for (const b of boats) {
         m.seat(m.actor('tshirt', b.position.x, b.position.z, 0), b, 0)
         m.gunner('shirt_2', b, 1, 0.08)
-        const d = m.chase(
-          b,
-          () => boat.position,
-          () => Math.abs(boat.speed)
-        )
+        const d = m.chase(b, m.quarter(boat, b === boats[0] ? -1 : 1), () => Math.abs(boat.speed))
         d.nerve = 0.9
-        d.gap = 6
+        d.gap = 2
         stops.push(m.track(b, 'enemy', 'Cousin’s boat'))
       }
       g.sound.tension(3)

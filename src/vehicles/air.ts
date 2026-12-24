@@ -105,7 +105,11 @@ export class Plane extends Wheels {
         (Math.abs(input.pitch) < 0.05 && this.grounded === 0 ? (trim - a) * 3 : 0) -
         (this.stalled ? 0.7 : 0)
       const turn = air > 12 ? (GRAVITY * Math.tan(clamp(bank, -1.1, 1.1))) / air : 0
-      const rollRate = this.grounded ? 0 : roll * 1.7 - (Math.abs(roll) < 0.05 ? -bank * 0.35 : 0)
+      // It leans up to about 60 degrees, so a held key never turns a beginner on their back.
+      const room = clamp((0.95 - Math.atan2(l.y, u.y) * Math.sign(roll)) / 0.35, -1, 1)
+      const rollRate = this.grounded
+        ? 0
+        : roll * 1.5 * room - (Math.abs(roll) < 0.05 ? -bank * 0.35 : 0)
       const k = Math.min(1, h * 5.5) * bite
       b.spin(
         (-pitchRate - Math.abs(turn * Math.sin(bank)) - b.about(l)) * k,
@@ -116,6 +120,11 @@ export class Plane extends Wheels {
     this.rpm += ((parked ? 0 : 0.2 + this.lever * 0.8) - this.rpm) * Math.min(1, h * 2)
     this.propeller += (this.rpm * 62 + vf * 0.15) * h
     this.gear = `${Math.round(this.lever * 100)}%`
+  }
+
+  /** What keeps a car off its side would also keep a flying plane from leaning into a turn. */
+  protected balance(h: number, input: Input, parked: boolean) {
+    if (this.grounded || this.frame.speed < 14) super.balance(h, input, parked)
   }
 }
 

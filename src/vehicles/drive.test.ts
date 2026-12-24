@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
 import { GROUP } from '../game/physics'
 import type { Copter } from './air'
 import { Frame } from './body'
@@ -459,4 +460,19 @@ test('a rotor winds down after the pilot leaves, even once the helicopter sleeps
   v.mode = 'rest'
   run(9)
   expect((v.sim as Copter).spool).toBe(0)
+})
+
+test('a plane with the key held leans into a tight turn, keeps its height, and never rolls over', () => {
+  const { v, world } = whole('plane', 300, { solid: false })
+  v.put(0, 300, 0, 0, 66)
+  for (let i = 0; i < 8 / H; i++) {
+    v.input.throttle = 0.5
+    v.input.roll = 1
+    v.step(H)
+    world.step()
+    v.smooth(1)
+    expect(new THREE.Vector3(0, 1, 0).applyQuaternion(v.quaternion).y).toBeGreaterThan(0.45)
+  }
+  expect(Math.abs(v.heading)).toBeGreaterThan(1.2)
+  expect(Math.abs(v.position.y - 300)).toBeLessThan(15)
 })

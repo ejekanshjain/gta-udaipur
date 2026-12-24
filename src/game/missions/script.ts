@@ -757,6 +757,17 @@ export class Script {
     return { ...to, heading: 0 }
   }
 
+  /** Follows a place beside the stern of a boat. Boats that chase you come up there, and never lock bows with yours. */
+  quarter(v: Vehicle, side: 1 | -1) {
+    const at = { x: 0, z: 0 }
+    return () => {
+      const [s, c] = [Math.sin(v.heading), Math.cos(v.heading)]
+      at.x = v.position.x - s * 5 + c * side * 6
+      at.z = v.position.z - c * 5 - s * side * 6
+      return at
+    }
+  }
+
   /** A stretch of road behind a vehicle and out of view, facing the way it went. */
   behind(v: Vehicle, metres: number) {
     const w = this.g.world
