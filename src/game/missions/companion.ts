@@ -49,6 +49,8 @@ export class Companion {
       g.sound.play('doorClose', { at: v.position })
       return
     }
+    // No room for them, so they wait where they are.
+    if (v) return n.halt(dt)
     // Side by side when you stand, and a step behind when you walk.
     const side = place % 2 ? 1.1 : -1.1
     const back = p.speed > 1 ? 1.4 : 0.2
