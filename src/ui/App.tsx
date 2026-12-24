@@ -1,7 +1,7 @@
 /** The whole interface. It sits over the game canvas and picks a screen from the store. */
 import { useGame } from '../game/store'
 import { ActivityCards, PlayTable } from './Activity'
-import { Cards, MissionTitle } from './Cards'
+import { Cards } from './Cards'
 import { Counter } from './Counter'
 import { Hud } from './Hud'
 import { Loading } from './Loading'
@@ -22,7 +22,6 @@ export function App() {
       {(screen === 'play' || screen === 'phone') && <Hud />}
       <Letterbox />
       {screen === 'play' && <PlayTable />}
-      <MissionTitle />
       {screen === 'phone' && <Phone />}
       {screen === 'desk' && <Counter />}
       {(screen === 'pause' || screen === 'map') && <Pause />}

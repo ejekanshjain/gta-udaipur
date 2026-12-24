@@ -99,7 +99,12 @@ export class Markers {
 
   update(dt: number) {
     this.time.value += dt
+    const eye = this.g.view.camera.position
     for (const f of this.follows) {
+      // Small up close and still easy to spot from afar. In a fight the health bars take over.
+      const d = eye.distanceTo(f.at)
+      f.arrow.scale.setScalar(THREE.MathUtils.clamp(d / 24, 0.45, 2.2))
+      f.arrow.visible = f.kind !== 'enemy' || d > 12
       f.arrow.position.set(f.at.x, f.at.y + 2.35 + Math.sin(this.time.value * 3) * 0.08, f.at.z)
       f.arrow.rotation.y = this.time.value * 1.6
     }

@@ -4,6 +4,7 @@ import { BARS } from '../game/bars'
 import { store, useGame } from '../game/store'
 import { spec } from '../game/weapons/data'
 import { Banner, KeyHelp, PlayBars, PlayMeter } from './Activity'
+import { MissionTitle } from './Cards'
 import { fitCanvas, useFrame } from './frame'
 import { HeroSwitch } from './HeroSwitch'
 import { Icon, WeaponArt } from './icons'
@@ -409,11 +410,12 @@ function Counter() {
 }
 
 function BottomRight() {
+  const titled = useGame(s => !!s.mission)
   // The phone slides in over this corner.
   if (useGame(s => s.screen === 'phone')) return null
   return (
     <div className="absolute right-[1.2rem] bottom-[1rem] flex flex-col items-end gap-1.5">
-      <PlaceName />
+      {titled ? <MissionTitle /> : <PlaceName />}
       <VehicleName />
       <PlayBars />
       <Timer />
@@ -872,6 +874,9 @@ export function Hud() {
         <BottomCentre />
         <div className="absolute right-[1.6rem] bottom-[1.2rem] text-[0.95rem]">
           <Cap k="Space" /> Skip
+        </div>
+        <div className="absolute right-[1.6rem] bottom-[13vh]">
+          <MissionTitle />
         </div>
         <Choice />
       </div>

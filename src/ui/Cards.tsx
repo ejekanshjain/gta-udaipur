@@ -205,7 +205,7 @@ export function MissionTitle() {
   return (
     <div
       key={shown}
-      className="timed pointer-events-none absolute right-[1.2rem] bottom-[9rem] flex flex-col items-end"
+      className="timed flex flex-col items-end"
       style={
         { animation: 'linger 4.6s both', '--stay': '4.6s', '--from': '0' } as React.CSSProperties
       }

@@ -453,7 +453,8 @@ export class Script {
   }
 
   private get fighting() {
-    return this.people.some(n => n.alive && this.g.gang.isAwake(n))
+    const { gang } = this.g
+    return this.people.some(n => n.alive && gang.isAwake(n) && !gang.surrendered(n))
   }
 
   /** Whether a camera at eye has open air around it and nothing between it and a face. */
