@@ -93,6 +93,17 @@ export class Gear {
           bool gold = texel.r > texel.b * 2.4;
           roughnessFactor = gold ? 0.28 : 0.12;
           metalnessFactor = gold ? 0.75 : 0.0;
+        } else {
+          // Cloth: prints and folds stand out a little, and loose fibres catch the light at the edges, as on the wearer.
+          float relief = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1) * faceDirection;
+          vec2 dh = vec2(dFdx(relief), dFdy(relief)) * 0.0022;
+          normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+          float fuzz = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+          diffuseColor.rgb *= 1.0 + 0.55 * fuzz * fuzz * fuzz;
+          roughnessFactor = 0.94;
         }`
     })
     return new Gear(

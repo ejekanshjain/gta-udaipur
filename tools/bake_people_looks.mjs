@@ -142,20 +142,105 @@ const CITY = ['old', 'modern']
 const TURBAN = [40.95, 34]
 const JEANS = { on: 'bottom', color: '#33475f', denim: 1, slot: 'b', contrast: 0.9 }
 
-/** White kurta and pyjama that other outfits start from. */
+/** A seam or crease at a place on the body in the bind pose. A shade below 1 darkens the cloth and keeps its colour choice. */
+const stitch = (where, shade = 0.8) => ({ on: 'all', shade, where })
+/** A buttoned front from y = low up to y = top, with a doubled strip of cloth and a stitch line along each edge. */
+const placket = (low, top, { wide = 0.015, button = '#d9d2c2', step = 0.065 } = {}) => {
+  const span = `(z > 0) * (y > ${low}) * (y < ${top})`
+  const row = `(y - ${low + 0.018}) % ${step} - ${step / 2}`
+  return [
+    stitch(`${span} * (ax < ${wide})`, 1.05),
+    stitch(`${span} * (np.abs(ax - ${wide}) < 0.003)`, 0.74),
+    stitch(`(z > 0) * (ax < ${wide}) * (np.abs(y - ${low}) < 0.003)`, 0.74),
+    stitch(`${span} * (y > ${low + 0.018}) * (np.hypot(x - 0.002, ${row} + 0.004) < 0.0105)`, 0.66),
+    {
+      on: 'all',
+      color: button,
+      hard: true,
+      where: `${span} * (y > ${low + 0.018}) * (np.hypot(x, ${row}) < 0.0072)`
+    }
+  ]
+}
+/** A patch pocket whose lower corner nearest the middle is at x and y. */
+const pocket = (x, y, w = 0.095, h = 0.1) => {
+  const box = `np.maximum(np.abs(x - ${x + w / 2}) - ${w / 2}, np.abs(y - ${y + h / 2}) - ${h / 2})`
+  return [
+    stitch(`(z > 0) * (np.abs(${box}) < 0.003)`, 0.76),
+    stitch(`(z > 0) * (${box} < 0) * (np.abs(y - ${y + h - 0.02}) < 0.002)`, 0.86)
+  ]
+}
+/** The turned-up hem of a kurta at height y, and its cuffs. */
+const hems = y => [
+  stitch(`(np.abs(y - ${y + 0.022}) < 0.003)`, 0.8),
+  stitch(`(y < ${y + 0.022}) * (y > ${y - 0.02})`, 0.95),
+  stitch('(np.abs(arm - 1.82) < 0.014)', 0.78)
+]
+/** Distance in the front view from the line between two points, as an expression for the painter. */
+const line = (x0, y0, x1, y1) => {
+  const [dx, dy] = [x1 - x0, y1 - y0]
+  const t = `np.clip(((x - ${x0}) * ${dx} + (y - ${y0}) * ${dy}) / ${dx * dx + dy * dy}, 0, 1)`
+  return `np.hypot(x - ${x0} - ${t} * ${dx}, y - ${y0} - ${t} * ${dy})`
+}
+const CORD = `(z > 0) * (np.minimum(${line(0.205, 1.5, 0.175, 1.4)}, ${line(0.175, 1.4, 0.108, 1.352)}) < 0.0058)`
+const BADGE = (near, far, wide) =>
+  `(x > 0) * (arm > ${near}) * (arm < ${far}) * (y > 1.44 - (ax - 0.21) * 0.961) * (np.abs(z + 0.01) < ${wide})`
+/**
+ * What a khaki uniform carries: a name plate over the right pocket, a whistle cord from the left shoulder to the
+ * pocket, and a badge on the left arm. The crest belongs to no real force.
+ */
+const POLICE_TRIM = [
+  {
+    on: 'all',
+    color: '#15161a',
+    hard: true,
+    where: '(z > 0) * (x < -0.07) * (x > -0.15) * (np.abs(y - 1.39) < 0.009)'
+  },
+  {
+    on: 'all',
+    color: '#d9d6cc',
+    hard: true,
+    where: '(z > 0) * (x < -0.085) * (x > -0.135) * (np.abs(y - 1.39) < 0.0028)'
+  },
+  stitch(CORD.replace('0.0058', '0.011'), 0.8),
+  { on: 'all', color: '#1d2547', where: CORD },
+  { on: 'all', color: '#8a2430', where: `${CORD} * ((x * 1.4 + y) % 0.03 < 0.008)` },
+  { on: 'all', color: '#1d2547', where: '(x > 0) * (np.abs(arm - 0.075) < 0.014)' },
+  { on: 'all', color: '#c9a03c', hard: true, where: BADGE(0.2, 0.42, 0.043) },
+  { on: 'all', color: '#1f2a55', hard: true, where: BADGE(0.215, 0.405, 0.036) },
+  { on: 'all', color: '#b3242c', hard: true, where: BADGE(0.28, 0.34, 0.014) }
+]
+const KURTA_SEAMS = [...placket(1.27, 1.525), ...pocket(0.062, 1.265), ...hems(0.575)]
+
+/** Hand-spun kurta and pyjama that other outfits start from. */
 const kurta = (top, bottom = '#e6dfd1', extra = []) => ({
   body: 'Male_Adult_15',
   bare: ['shoes'],
   paint: [
-    { on: 'top', slot: 'a', ...top },
-    { on: 'bottom', color: bottom, slot: 'b' },
+    {
+      on: 'top',
+      slot: 'a',
+      ...(top.print ? top : { print: 'khadi', colors: [top.color], ...top, color: undefined })
+    },
+    typeof bottom === 'string' ? { on: 'bottom', color: bottom, slot: 'b' } : bottom,
     mojari,
+    ...(top.plain ? [] : KURTA_SEAMS),
     ...extra
   ]
 })
 /** Sleeveless jacket painted over a kurta, with buttons and a slightly raised edge. */
 const waistcoat = (color, button = '#2a2320') => [
-  { on: 'all', color, slot: 'c', contrast: 0.7, where: '(K == 1) * smooth(0.925, 0.93, y)' },
+  {
+    on: 'all',
+    print: 'khadi',
+    colors: [color],
+    slot: 'c',
+    contrast: 0.7,
+    where: '(K == 1) * smooth(0.925, 0.93, y)'
+  },
+  // A welt pocket on the chest, two at the waist, and a stitched hem.
+  stitch('(K == 1) * (z > 0) * (x > 0.06) * (x < 0.14) * (np.abs(y - 1.335) < 0.004)', 0.68),
+  stitch('(K == 1) * (z > 0) * (ax > 0.05) * (ax < 0.15) * (np.abs(y - 1.07) < 0.004)', 0.68),
+  stitch('(K == 1) * (np.abs(y - 0.95) < 0.003)', 0.84),
   {
     on: 'all',
     color: '#0c0a09',
@@ -170,6 +255,18 @@ const waistcoat = (color, button = '#2a2320') => [
   }
 ]
 const raised = ([, y], n) => (/Spine|Pelvis|Neck/.test(n) && y > 0.93 ? 0.007 : 0)
+/** Girth in metres added at the belly and the chest, mostly at the front. Negative values make a thin person. */
+const girth =
+  (belly, chest = belly * 0.35) =>
+  ([, y], n, [, , front]) =>
+    /Spine|Pelvis/.test(n)
+      ? (belly * Math.exp(-(((y - 1.07) / 0.14) ** 2)) +
+          chest * Math.exp(-(((y - 1.32) / 0.13) ** 2))) *
+        (0.6 + 0.4 * Math.max(-0.5, front))
+      : 0
+/** A sleeveless pullover over a shirt, with a V neck and ribbing at the waist. */
+const SWEATER =
+  '(K == 1) * (arm < 0.03) * (y > 0.97) * (y < 1.53) * (1 - (z > 0) * (ax < (y - 1.33) * 0.5))'
 
 const saree = (colors, o = {}) => ({
   skirt: {
@@ -333,27 +430,37 @@ export const LOOKS = [
     {
       id: 'veer_achkan',
       // A pale base keeps gold thread gold when the cloth is recoloured darker.
-      ...kurta({ color: '#cbc6bd', slot: 'a', contrast: 0.6 }, '#e2dccd', [
-        pyjama('#e2dccd'),
+      ...kurta(
         {
-          on: 'all',
-          color: '#0d111d',
-          alpha: 0.7,
-          where: '(K == 1) * (z > 0) * (np.abs(x) < 0.0016) * (y < 1.5)'
+          print: 'jaal',
+          colors: ['#cbc6bd', '#bbb5aa', '#d9d4cb'],
+          scale: 0.7,
+          plain: true,
+          contrast: 0.6
         },
-        {
-          on: 'all',
-          color: '#d9ab4c',
-          where:
-            '(K == 1) * (z > 0) * (np.hypot(x + 0.012, (y - 0.8) % 0.082 - 0.041) < 0.0075) * (y > 0.88) * (y < 1.46)'
-        },
-        {
-          on: 'all',
-          color: '#a3202c',
-          where:
-            '(K == 1) * (z > 0.02) * (x > 0.088) * (x < 0.135) * (np.abs(y - 1.3 - 0.12 * (x - 0.11)) < 0.012)'
-        }
-      ]),
+        '#e2dccd',
+        [
+          pyjama('#e2dccd'),
+          {
+            on: 'all',
+            color: '#0d111d',
+            alpha: 0.7,
+            where: '(K == 1) * (z > 0) * (np.abs(x) < 0.0016) * (y < 1.5)'
+          },
+          {
+            on: 'all',
+            color: '#d9ab4c',
+            where:
+              '(K == 1) * (z > 0) * (np.hypot(x + 0.012, (y - 0.8) % 0.082 - 0.041) < 0.0075) * (y > 0.88) * (y < 1.46)'
+          },
+          {
+            on: 'all',
+            color: '#a3202c',
+            where:
+              '(K == 1) * (z > 0.02) * (x > 0.088) * (x < 0.135) * (np.abs(y - 1.3 - 0.12 * (x - 0.11)) < 0.012)'
+          }
+        ]
+      ),
       variants: [{}, { a: '#232c48' }, { a: '#5a1f2c' }, { a: '#1f4a3a' }, { a: '#2a2a2c' }]
     },
     {
@@ -361,7 +468,7 @@ export const LOOKS = [
       ...kurta({ color: '#dcd6c8' }, '#e3ddcf', [pyjama('#e3ddcf')]),
       hide: (_, y) => y > 0.1 && y < 0.6,
       tiles: {
-        dhoti: { color: '#e6dfd0', cm: [70, 60] },
+        dhoti: { print: 'khadi', colors: ['#e6dfd0'], cm: [70, 60] },
         gamcha: {
           print: 'check',
           colors: ['#c43b2c', '#efe4d0'],
@@ -416,12 +523,12 @@ export const LOOKS = [
       allBare: ['sleeves'],
       bare: ['torso'],
       paint: [
-        { on: 'top', print: 'block', colors: ['#c9502f', '#f4e2b8', '#7a1f2c'], slot: 'a' },
+        { on: 'top', print: 'buti', colors: ['#c9502f', '#f4e2b8', '#7a1f2c'], slot: 'a' },
         { on: 'bottom', color: '#e6dcc6', slot: 'b', contrast: 0.28 },
         { on: 'shoes', color: '#7a4a28' },
         {
           on: 'all',
-          print: 'block',
+          print: 'buti',
           colors: ['#c9502f', '#f4e2b8', '#7a1f2c'],
           slot: 'a',
           contrast: 0.5,
@@ -444,7 +551,7 @@ export const LOOKS = [
       body: 'Medical_Female_01',
       bare: ['torso', 'sleeves'],
       paint: [
-        { on: 'top', print: 'block', colors: ['#1f7a6d', '#f2e3b8', '#e0a030'], slot: 'a' },
+        { on: 'top', print: 'jaal', colors: ['#1f7a6d', '#f2e3b8', '#e0a030'], slot: 'a' },
         { on: 'bottom', color: '#e9ddc2', slot: 'b' },
         { on: 'shoes', color: '#8a5a34' }
       ],
@@ -471,7 +578,7 @@ export const LOOKS = [
       id: 'meera_saree',
       ...knot(0.72),
       sindoor: false,
-      tiles: saree(['#b3202f', '#e6b34d', '#7d1a35']),
+      tiles: saree(['#b3202f', '#e6b34d'], { print: 'zari' }),
       variants: [
         {},
         { a: '#1f6f7d', b: '#c2571f' },
@@ -698,26 +805,37 @@ export const LOOKS = [
     greying: { pale: '#a19c95', share: 0.45 },
     beardGrey: { share: 0 },
     browGrey: { share: 0 },
-    ...kurta({ color: '#1a2136', slot: undefined, contrast: 0.6 }, '#d9d2c4', [
+    ...kurta(
       {
-        on: 'all',
-        color: '#0d111d',
-        alpha: 0.7,
-        where: '(K == 1) * (z > 0) * (np.abs(x) < 0.0016) * (y < 1.5)'
+        print: 'jaal',
+        colors: ['#1a2136', '#232c48', '#141a2c'],
+        scale: 0.7,
+        plain: true,
+        slot: undefined,
+        contrast: 0.6
       },
-      {
-        on: 'all',
-        color: '#d9ab4c',
-        where:
-          '(K == 1) * (z > 0) * (np.hypot(x + 0.012, (y - 0.8) % 0.082 - 0.041) < 0.0075) * (y > 0.88) * (y < 1.46)'
-      },
-      {
-        on: 'all',
-        color: '#a3202c',
-        where:
-          '(K == 1) * (z > 0.02) * (x > 0.088) * (x < 0.135) * (np.abs(y - 1.3 - 0.12 * (x - 0.11)) < 0.012)'
-      }
-    ]),
+      '#d9d2c4',
+      [
+        {
+          on: 'all',
+          color: '#0d111d',
+          alpha: 0.7,
+          where: '(K == 1) * (z > 0) * (np.abs(x) < 0.0016) * (y < 1.5)'
+        },
+        {
+          on: 'all',
+          color: '#d9ab4c',
+          where:
+            '(K == 1) * (z > 0) * (np.hypot(x + 0.012, (y - 0.8) % 0.082 - 0.041) < 0.0075) * (y > 0.88) * (y < 1.46)'
+        },
+        {
+          on: 'all',
+          color: '#a3202c',
+          where:
+            '(K == 1) * (z > 0.02) * (x > 0.088) * (x < 0.135) * (np.abs(y - 1.3 - 0.12 * (x - 0.11)) < 0.012)'
+        }
+      ]
+    ),
     head: 'Male_Adult_20',
     face: 'Male_Adult_21',
     normal: 512,
@@ -847,7 +965,8 @@ export const LOOKS = [
       { on: 'top', color: '#a58a5c' },
       { on: 'bottom', color: '#9c8155' },
       { on: 'shoes', color: '#4a2a18' },
-      { on: 'all', color: '#40261a', where: '(K == 1) * (y > 0.985) * (y < 1.03)' }
+      { on: 'all', color: '#40261a', hard: true, where: '(K == 1) * (y > 0.985) * (y < 1.03)' },
+      ...POLICE_TRIM
     ],
     tiles: { cap: { color: '#8c7143', cm: [60, 30] } },
     wear: [['cap', { kind: 'beret' }]]
@@ -871,7 +990,28 @@ export const LOOKS = [
         ]
       },
       { on: 'bottom', color: '#9c8155' },
-      { on: 'shoes', color: '#4a2a18' }
+      { on: 'shoes', color: '#4a2a18' },
+      ...POLICE_TRIM,
+      // Three stars and a ribbon on each shoulder strap mark the inspector.
+      {
+        on: 'all',
+        color: '#1f2a55',
+        hard: true,
+        where: '(y > 1.47) * (ax > 0.168) * (ax < 0.186) * (np.abs(z + 0.01) < 0.05)'
+      },
+      {
+        on: 'all',
+        color: '#b3242c',
+        hard: true,
+        where: '(y > 1.47) * (ax > 0.174) * (ax < 0.18) * (np.abs(z + 0.01) < 0.05)'
+      },
+      {
+        on: 'all',
+        color: '#d8d6d0',
+        hard: true,
+        where:
+          '(y > 1.47) * (np.hypot((ax - 0.115) % 0.02 - 0.01, z + 0.01) < 0.0062) * (ax > 0.105) * (ax < 0.165)'
+      }
     ],
     paintHead: [
       { box: [0.33, 0.63, 0.67, 0.78], color: '#14110f', contrast: 0, dark: true },
@@ -947,7 +1087,7 @@ export const LOOKS = [
     skin: SKIN.brown,
     stubble: 0.12,
     paint: [
-      { on: 'top', color: '#cfd6dc', slot: 'a' },
+      { on: 'top', print: 'stripe', colors: ['#cfd6dc', '#7f93a8'], slot: 'a' },
       { on: 'bottom', color: '#5a4b3a', slot: 'b' },
       { on: 'shoes', color: '#2e1c12' }
     ],
@@ -972,7 +1112,11 @@ export const LOOKS = [
     face: 'Male_Adult_15',
     skin: SKIN.brown,
     stubble: 0,
-    paint: [{ on: 'top', color: '#b9583f', slot: 'a' }, JEANS, { on: 'shoes', color: '#5b3a24' }],
+    paint: [
+      { on: 'top', print: 'check', colors: ['#b9583f', '#ead9c4', 1.3], slot: 'a' },
+      JEANS,
+      { on: 'shoes', color: '#5b3a24' }
+    ],
     variants: [
       {},
       { a: '#5d7f8f' },
@@ -1126,10 +1270,10 @@ export const LOOKS = [
         cm: [36.27, 34],
         slot: 'c'
       },
-      dhoti: { color: '#e6dfd0', cm: [70, 60] }
+      dhoti: { print: 'khadi', colors: ['#e6dfd0'], cm: [70, 60] }
     },
     variants: [{}, { c: '#d32f7a' }, { c: '#e0701c' }, { c: '#7a3fa0' }],
-    wear: [['dhoti'], ['turban', { wraps: 9, bulk: 0.034, roll: 0.018 }]]
+    wear: [['dhoti'], ['turban', { wraps: 10, bulk: 0.044, roll: 0.02, tail: 0.34 }]]
   }),
   man({
     id: 'turban_2',
@@ -1158,14 +1302,14 @@ export const LOOKS = [
         cm: TURBAN,
         slot: 'c'
       },
-      dhoti: { color: '#ddd4c0', cm: [70, 60] },
+      dhoti: { print: 'khadi', colors: ['#ddd4c0'], cm: [70, 60] },
       gamcha: { print: 'check', colors: ['#e8dfcc', '#b03a2e'], cm: [150, 45], kind: 'cloth' }
     },
     variants: [{}, { c: '#d9a01c' }, { c: '#c9441f' }, { c: '#a81f5e' }],
     wear: [
       ['dhoti'],
       ['sash', { tile: 'gamcha', ...GAMCHA }],
-      ['turban', { wraps: 10, bulk: 0.04, roll: 0.019, twist: 1.6 }]
+      ['turban', { wraps: 11, bulk: 0.05, roll: 0.02, twist: 1.6 }]
     ]
   }),
   man({
@@ -1251,6 +1395,126 @@ export const LOOKS = [
     ]
   }),
 
+  man({
+    id: 'farmer',
+    sculpt: { hollow: 5, cheekbone: 4, noseLong: 2, noseHook: 2, brow: 2, eyes: -0.14 },
+    strands: { scalp: { comb: 'crop', long: 0.026 }, moustache: { style: 'handlebar', size: 1.2 } },
+    greying: { share: 0.75 },
+    areas: ['village', 'old'],
+    ...kurta({ color: '#d8d2c2' }, '#ded6c4'),
+    head: 'Male_Adult_20',
+    face: 'Male_Adult_05',
+    elder: true,
+    cards: false,
+    skin: SKIN.deep,
+    hair: GREY,
+    beard: '#b9b3a8',
+    stubble: 0.3,
+    gait: 'm_stroll',
+    size: 0.94,
+    hide: (_, y) => y > 0.1 && y < 0.6,
+    shapeBody: girth(-0.014),
+    tiles: {
+      turban: { print: 'khadi', colors: ['#e2dac8'], cm: TURBAN, slot: 'c' },
+      dhoti: { print: 'khadi', colors: ['#ddd4c0'], cm: [70, 60] }
+    },
+    variants: [{}, { c: '#c9441f' }, { c: '#d9a01c' }, { c: '#b3202f' }],
+    wear: [['dhoti'], ['turban', { wraps: 10, bulk: 0.05, roll: 0.021, twist: 1.5, tail: 0.4 }]]
+  }),
+  man({
+    id: 'seth',
+    sculpt: { full: 7, jowl: 6, nostrils: 0.12, noseLong: 1, eyes: -0.06 },
+    strands: { scalp: { comb: 'back', long: 0.028 }, moustache: { style: 'rajput', size: 1.05 } },
+    greying: { share: 0.35 },
+    areas: ['old'],
+    ...kurta({ color: '#e9e2cf' }, '#e6dfd1'),
+    head: 'Male_Adult_14',
+    cards: false,
+    skin: SKIN.olive,
+    tilak: '#c8321c',
+    gait: 'm_stroll',
+    size: 0.94,
+    hide: (_, y) => y > 0.1 && y < 0.6,
+    shapeBody: girth(0.05, 0.02),
+    tiles: {
+      turban: {
+        print: 'mothra',
+        colors: ['#e0701c', '#f0c040', '#c2204a'],
+        cm: TURBAN,
+        slot: 'c',
+        gold: '#e3b445'
+      },
+      dhoti: { print: 'khadi', colors: ['#e6dfd0'], cm: [70, 60] }
+    },
+    variants: [{}, { c: '#c2204a' }, { c: '#d9a01c' }, { c: '#2f7a55' }],
+    wear: [
+      ['dhoti'],
+      ['mala', { drop: 0.22, bead: 0.0045, n: 60, gold: true }],
+      ['turban', { wraps: 7, bulk: 0.03, roll: 0.017, height: 0.085, cross: 0.028 }]
+    ]
+  }),
+  man({
+    id: 'sweater',
+    sculpt: { full: 3, noseLong: 2, jowl: 2, brow: 1, eyes: -0.08 },
+    strands: {
+      scalp: { comb: 'side', long: 0.04, puff: 0.005 },
+      moustache: { style: 'chevron', size: 0.9 }
+    },
+    greying: { share: 0.45 },
+    areas: CITY,
+    body: 'Male_Adult_14',
+    head: 'Male_Adult_08',
+    face: 'Male_Adult_15',
+    skin: SKIN.olive,
+    hair: '#3a3532',
+    paint: [
+      { on: 'top', print: 'stripe', colors: ['#dfe3e6', '#93a2b5', 0.9], slot: 'b' },
+      { on: 'bottom', color: '#4a4238' },
+      { on: 'shoes', color: '#2e1c12' },
+      { on: 'all', print: 'knit', colors: ['#7a2f35'], slot: 'a', contrast: 0.45, where: SWEATER },
+      stitch(`${SWEATER} * (y < 1.025)`, 0.86)
+    ],
+    shapeBody: ([, y], n) => (/Spine|Pelvis/.test(n) && y > 0.97 ? 0.006 : 0),
+    variants: [{}, { a: '#3f5a46' }, { a: '#2f3f5a' }, { a: '#8a6a3a' }, { a: '#5a5a5e' }]
+  }),
+  man({
+    id: 'bohra',
+    sculpt: { long: 2, noseHook: 2, brow: 1, eyes: -0.08 },
+    strands: {
+      scalp: { comb: 'crop', long: 0.024 },
+      beard: { long: 0.045, side: 0.02 },
+      moustache: { style: 'chevron', size: 0.8 }
+    },
+    greying: { share: 0.3 },
+    areas: ['old'],
+    ...kurta({ color: '#e9e7e0' }, '#e6e4dc'),
+    head: 'Male_Adult_08',
+    face: 'Male_Adult_21',
+    cards: false,
+    skin: SKIN.fair,
+    tiles: { cap: { print: 'zari', colors: ['#ece9df', '#c9a03c'], scale: 0.45, cm: [60, 30] } },
+    wear: [['cap', { kind: 'taqiyah' }]]
+  }),
+  man({
+    id: 'youth',
+    sculpt: { noseLong: 1, wide: -0.02, lips: 0.6, chin: -1, jaw: 1 },
+    strands: {
+      scalp: { comb: 'side', long: 0.06, puff: 0.012 },
+      beard: { long: 0.012, side: 0.008 }
+    },
+    areas: ['modern', 'old', 'tourist'],
+    ...kurta({ print: 'dabu', colors: ['#27457a', '#e6e0d0'] }, JEANS, [
+      { ...pyjama('#33475f'), denim: 1 }
+    ]),
+    head: 'Male_Adult_10',
+    face: 'Male_Adult_17',
+    cards: false,
+    skin: SKIN.wheat,
+    gait: 'm_cool',
+    shapeBody: girth(-0.01),
+    variants: [{}, { a: '#7a2a22' }, { a: '#2f5a46' }, { a: '#3a3a40' }, { a: '#a0541c' }]
+  }),
+
   // Women
   woman({
     ...blouse(SKIN.fair, '#7d1a35'),
@@ -1265,7 +1529,7 @@ export const LOOKS = [
     paintFace: 'Female_Adult_10',
     bindi: '#a01020',
     sindoor: true,
-    tiles: saree(['#b3202f', '#e6b34d', '#7d1a35']),
+    tiles: saree(['#b3202f', '#f3e2b0', '#e6b34d'], { print: 'bandhani' }),
     variants: [
       {},
       { a: '#1f6f7d', b: '#c2571f' },
@@ -1394,12 +1658,12 @@ export const LOOKS = [
     bangles: ['#eae4d6', '#eae4d6', '#c23030'],
     tiles: {
       skirt: {
-        print: 'block',
+        print: 'buti',
         colors: ['#1f1b1e', '#d23a2a', '#e8c25a'],
         cm: [100, 98],
         slot: 'a',
         bands: [
-          { at: 88, wide: 10, print: 'block', colors: ['#a81c26', '#f0d48a'] },
+          { at: 88, wide: 10, print: 'mirror', colors: ['#a81c26', '#f0d48a', '#2f7a5a'] },
           { at: 95.5, wide: 3, gold: '#c9c4b8' }
         ]
       },
@@ -1439,7 +1703,8 @@ export const LOOKS = [
     ],
     tiles: {
       dupatta: {
-        color: '#d9822b',
+        print: 'leheriya',
+        colors: ['#d9822b', '#f0c24a', '#d9822b', '#c2483a'],
         cm: [190, 40],
         kind: 'cloth',
         slot: 'c',
@@ -1466,7 +1731,7 @@ export const LOOKS = [
     bare: ['shoes'],
     scarf: '#c9487a',
     paint: [
-      { on: 'top', color: '#5a4f8a', slot: 'a' },
+      { on: 'top', print: 'jaal', colors: ['#5a4f8a', '#d9cfe8', '#c9a84a'], slot: 'a' },
       { on: 'bottom', color: '#4a4076', slot: 'b' }
     ],
     paintHead: [{ box: [0, 0, 1, 1], color: '#c9487a', white: true, slot: 'c', contrast: 1 }],
@@ -1489,12 +1754,12 @@ export const LOOKS = [
     allBare: ['sleeves'],
     bare: ['torso'],
     paint: [
-      { on: 'top', print: 'block', colors: ['#c9502f', '#f4e2b8', '#7a1f2c'], slot: 'a' },
+      { on: 'top', print: 'buti', colors: ['#c9502f', '#f4e2b8', '#7a1f2c'], slot: 'a' },
       { on: 'bottom', color: '#e6dcc6', slot: 'b', contrast: 0.28 },
       { on: 'shoes', color: '#7a4a28' },
       {
         on: 'all',
-        print: 'block',
+        print: 'buti',
         colors: ['#c9502f', '#f4e2b8', '#7a1f2c'],
         slot: 'a',
         contrast: 0.5,
@@ -1540,8 +1805,20 @@ export const LOOKS = [
     kajal: 0,
     bare: ['shoes'],
     paint: [
-      { on: 'top', color: '#8fb3c4', slot: 'a', contrast: 0.7 },
-      { on: 'bottom', color: '#8fb3c4', slot: 'a', contrast: 0.7 },
+      {
+        on: 'top',
+        print: 'jaal',
+        colors: ['#8fb3c4', '#b4cfdb', '#dfe9ec'],
+        slot: 'a',
+        contrast: 0.7
+      },
+      {
+        on: 'bottom',
+        print: 'jaal',
+        colors: ['#8fb3c4', '#b4cfdb', '#dfe9ec'],
+        slot: 'a',
+        contrast: 0.7
+      },
       {
         on: 'all',
         print: 'block',
@@ -1550,6 +1827,161 @@ export const LOOKS = [
       }
     ],
     variants: [{}, { a: '#d3a0b0' }, { a: '#b8c79a' }, { a: '#d9c08a' }, { a: '#b0a3cc' }]
+  }),
+  woman({
+    id: 'burqa',
+    sculpt: { noseLong: 1, lips: 0.6, cheekbone: 1 },
+    areas: ['old'],
+    body: 'Female_Adult_06',
+    bare: ['shoes'],
+    kajal: 0.55,
+    scarf: '#1b1a1d',
+    hide: legs(0.9),
+    paint: [
+      { on: 'all', color: '#1d1c20', contrast: 0.5, where: '(K != 3) * (K != 4)' },
+      {
+        on: 'all',
+        print: 'zari',
+        colors: ['#1d1c20', '#8a8f9c'],
+        scale: 0.5,
+        where: '(np.abs(arm - 1.78) < 0.06)'
+      }
+    ],
+    paintHead: [{ box: [0, 0, 1, 1], color: '#1b1a1d', white: true, contrast: 1 }],
+    tiles: {
+      skirt: {
+        color: '#1d1c20',
+        cm: [90, 98],
+        bands: [{ at: 92, wide: 7, print: 'zari', colors: ['#1d1c20', '#8a8f9c'], scale: 0.5 }]
+      }
+    },
+    wear: [['skirt', { waist: 0.12, hem: 0.03, flare: 1.7, folds: 7 }]]
+  }),
+  woman({
+    ...blouse(SKIN.olive, '#2f6a70', { hem: 1.1, sleeve: 0.8 }),
+    id: 'saree_3',
+    ...knot(0.8),
+    sculpt: { full: 5, jowl: 3, lips: 0.8, noseLong: 1 },
+    strands: { lashes: { long: 0.009 }, scalp: { comb: 'part', long: 0.05, puff: 0.002 } },
+    areas: ['old', 'modern'],
+    head: 'Female_Adult_11',
+    face: 'Female_Adult_14',
+    cards: false,
+    bindi: '#a01020',
+    sindoor: true,
+    gait: 'f_slow',
+    size: 0.92,
+    shapeBody: (p, n, d) => sleeves(p, n) + girth(0.035, 0.012)(p, n, d),
+    tiles: saree(['#e7c9d6', '#b02a5a'], { print: 'doria' }),
+    variants: [
+      {},
+      { a: '#c9dcc4', b: '#8a3a20' },
+      { a: '#e6d6a8', b: '#7a2a4a' },
+      { a: '#c4d4e6', b: '#a04a1a' }
+    ],
+    wear: [
+      ['trim'],
+      ['garland'],
+      ['earrings', { drop: 0.016 }],
+      ['nosepin'],
+      ['skirt', SAREE_SKIRT],
+      ['sash', { tile: 'pallu', ...PALLU }],
+      ['bangles', { count: 6 }]
+    ]
+  }),
+  woman({
+    ...blouse(SKIN.deep, '#5a1420', { hem: 1.05, sleeve: 0.95 }),
+    id: 'ghagra_3',
+    ...knot(0.8, WHITE),
+    sculpt: { hollow: 4, cheekbone: 3, noseLong: 2, jaw: 1, eyes: -0.08 },
+    strands: { lashes: { long: 0.008 }, scalp: { comb: 'part', long: 0.05, puff: 0.002 } },
+    greying: { dark: '#6b665f', share: 0.85 },
+    elder: true,
+    areas: ['village', 'old'],
+    head: 'Female_Adult_11',
+    face: 'Female_Adult_12',
+    cards: false,
+    hair: WHITE,
+    kajal: 0.3,
+    gait: 'f_slow',
+    size: 0.9,
+    shapeBody: (p, n, d) => sleeves(p, n) + girth(-0.01)(p, n, d),
+    bangles: ['#eae4d6', '#eae4d6', '#eae4d6'],
+    tiles: {
+      skirt: {
+        print: 'dabu',
+        colors: ['#3a1820', '#d9b98a'],
+        cm: [100, 98],
+        slot: 'a',
+        bands: [
+          { at: 90, wide: 6, print: 'mothra', colors: ['#b3202f', '#e8b23a', '#1f6a4a'] },
+          { at: 95.5, wide: 3, gold: '#c9c4b8' }
+        ]
+      },
+      odhni: {
+        print: 'mothra',
+        colors: ['#b3202f', '#e8a23a', '#7a1245'],
+        cm: [150, 105],
+        slot: 'c',
+        border: { gold: '#d9c48a', wide: 2.5, band: '#3a1820' }
+      }
+    },
+    variants: [
+      {},
+      { c: '#c9601a', a: '#1f2f4a' },
+      { c: '#a01a5a' },
+      { c: '#d8a81a', a: '#2a3a24' }
+    ],
+    wear: [
+      ['trim'],
+      ['earrings', { drop: 0.02 }],
+      ['nosepin', { ring: true }],
+      ['skirt', { waist: 0.095, flare: 3.4, hem: 0.06, folds: 14 }],
+      ['odhni', { wide: 1.6 }],
+      ['bangles', { count: 10, at: 0.4 }]
+    ]
+  }),
+  woman({
+    id: 'kurti_2',
+    ...knot(0),
+    sculpt: { wide: -0.02, lips: 1, noseLong: -0.5, chin: -1, eyes: 0.05 },
+    strands: { lashes: { long: 0.0095 }, scalp: { comb: 'part', long: 0.06, puff: 0.003 } },
+    areas: ['modern', 'old', 'tourist'],
+    body: 'Female_Adult_03',
+    head: 'Female_Adult_11',
+    face: 'Female_Adult_07',
+    skin: SKIN.fair,
+    allBare: ['sleeves'],
+    bare: ['torso'],
+    paint: [
+      { on: 'top', print: 'ajrakh', colors: ['#8a2a22', '#1d2f55'], slot: 'a' },
+      { ...JEANS, contrast: 0.5 },
+      { on: 'shoes', color: '#d9d4cc' },
+      {
+        on: 'all',
+        print: 'ajrakh',
+        colors: ['#8a2a22', '#1d2f55'],
+        slot: 'a',
+        contrast: 0.5,
+        where: `${top(1.2, 0.85)} * (K != 2)`
+      }
+    ],
+    neckline: { ...NECKLINE, front: -0.08 },
+    shapeBody: (p, n, d) => sleeves(p, n) + girth(-0.008)(p, n, d),
+    tiles: { bag: { color: '#3a3f4a', cm: [70, 45], slot: 'c' } },
+    wear: [
+      ['trim'],
+      ['earrings', { drop: 0.012 }],
+      ['braid', { long: 0.4 }],
+      ['bag', { size: 0.85 }]
+    ],
+    cards: false,
+    variants: [
+      {},
+      { a: '#1f5a5a', c: '#6a3a2a' },
+      { a: '#2a3a6a', c: '#7a2a3a' },
+      { a: '#4a6a2a', c: '#2a2a30' }
+    ]
   }),
 
   // Visitors
@@ -1593,7 +2025,7 @@ export const LOOKS = [
     erase: [[0.5, 0.52, 0.62, 0.68]],
     waistline: 0.95,
     bare: ['legs', 'torso'],
-    paint: [{ on: 'top', color: '#d9cdb4', slot: 'a', contrast: 0.6 }],
+    paint: [{ on: 'top', print: 'khadi', colors: ['#d9cdb4'], slot: 'a', contrast: 0.6 }],
     variants: [{}, { a: '#9ab8b0' }, { a: '#d8a090' }]
   }),
 
@@ -1611,7 +2043,7 @@ export const LOOKS = [
     skin: '#c9826a',
     size: 1.01,
     paint: [
-      { on: 'top', color: '#e6dcc4', slot: 'a', contrast: 0.7 },
+      { on: 'top', print: 'khadi', colors: ['#e6dcc4'], slot: 'a', contrast: 0.7 },
       { on: 'bottom', color: '#a89468', slot: 'b' },
       { on: 'all', color: '#c98f78', contrast: 0.12, where: '(K == 1) * (y < 0.5) * (y > 0.1)' },
       { on: 'shoes', color: '#6b5138' }
@@ -1674,8 +2106,8 @@ export const LOOKS = [
       { on: 'top', color: '#ece5d4', slot: 'a', contrast: 0.6 },
       {
         on: 'bottom',
-        print: 'block',
-        colors: ['#1f6f78', '#f0dcae', '#c2483a'],
+        print: 'dabu',
+        colors: ['#1f4f78', '#f0e6d0'],
         slot: 'b',
         contrast: 0.6
       },
@@ -1734,13 +2166,17 @@ export const LOOKS = [
     id: 'groom',
     sculpt: { jaw: 1.5, eyes: -0.05 },
     strands: { scalp: { comb: 'crop', long: 0.03 }, moustache: { style: 'chevron', size: 0.8 } },
-    ...kurta({ color: '#ead6a8', contrast: 0.7 }, '#8e1a2c', [
-      {
-        on: 'all',
-        color: '#c9952e',
-        where: '(K == 1) * (z > 0) * (np.abs(ax - 0.028) < 0.006) * (y > 0.6) * (y < 1.5)'
-      }
-    ]),
+    ...kurta(
+      { print: 'zari', colors: ['#ead6a8', '#c9952e'], scale: 0.6, plain: true, contrast: 0.7 },
+      '#8e1a2c',
+      [
+        {
+          on: 'all',
+          color: '#c9952e',
+          where: '(K == 1) * (z > 0) * (np.abs(ax - 0.028) < 0.006) * (y > 0.6) * (y < 1.5)'
+        }
+      ]
+    ),
     head: 'Male_Adult_07',
     face: 'Male_Adult_17',
     skin: SKIN.wheat,
@@ -1790,7 +2226,7 @@ export const LOOKS = [
     stubble: 0,
     hide: (_, y) => y > 0.1 && y < 0.6,
     tiles: {
-      dhoti: { color: '#e58a2a', cm: [70, 60] },
+      dhoti: { print: 'khadi', colors: ['#e58a2a'], cm: [70, 60] },
       gamcha: {
         color: '#d9601e',
         cm: [150, 45],

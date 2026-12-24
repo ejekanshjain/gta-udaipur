@@ -208,7 +208,7 @@ export class Look {
       vertexHead: `attribute float ao; varying float vAo; varying vec4 vEye; ${henna ? 'varying vec3 vBind;' : ''}`,
       // Eyeballs hang on their own two bones. Their rest direction says where the iris goes.
       vertex: `vAo = ao; vEye = vec4(normal, skinIndex.x == ${BONE.LEye}.0 || skinIndex.x == ${BONE.REye}.0 ? 1.0 : 0.0);`,
-      fragmentHead: `varying float vAo; varying vec4 vEye; float skin, relief; ${henna ? MEHNDI : ''}
+      fragmentHead: `varying float vAo; varying vec4 vEye; float skin, relief, woven; ${henna ? MEHNDI : ''}
         uniform sampler2D tMask; uniform mat3 uSlotA; uniform mat3 uSlotB; uniform mat3 uSlotC; uniform float uRest; uniform vec3 uIris;
         // Drawn from the direction on the ball, so an eye stays sharp at any distance.
         vec3 eyeball(vec3 d) {
@@ -226,8 +226,15 @@ export class Look {
         vec4 texel = texture2D(map, vMapUv);
         vec4 mask = texture2D(tMask, vMapUv);
         vec3 slots = mask.rgb;
-        skin = (1.0 - mask.a) * 2.0 * (1.0 - vEye.w);
+        // The mask's alpha runs from skin at a half, past leather and hair, to woven cloth at one.
+        skin = clamp(3.0 - mask.a * 4.0, 0.0, 1.0) * (1.0 - vEye.w);
+        woven = clamp(mask.a * 4.0 - 3.0, 0.0, 1.0);
         relief = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
+        // Threads cross about every three millimetres. They fade out before they are too small to draw.
+        vec2 thread = vMapUv * 1150.0;
+        float fine = woven * smoothstep(0.75, 0.25, max(fwidth(thread.x), fwidth(thread.y)));
+        float weave = cos(thread.x * 3.1416) * cos(thread.y * 3.1416) * fine;
+        texel.rgb *= 1.0 + 0.1 * weave;
         float bare = 1.0 - clamp(slots.r + slots.g + slots.b, 0.0, 1.0);
         texel.rgb = max(vec3(0.0), texel.rgb * bare * uRest + uSlotA * texel.rgb * slots.r + uSlotB * texel.rgb * slots.g + uSlotC * texel.rgb * slots.b);
         ${henna ? 'if (uMehndi > 0.5) texel.rgb *= mix(vec3(1.0), vec3(0.42, 0.17, 0.1), min(1.0, skin) * mehndi(vBind));' : ''}
@@ -240,14 +247,20 @@ export class Look {
         diffuseColor *= texel;`,
       // Pores and creases come from the painted skin itself, so every face gets them without another texture.
       normal: `#include <normal_fragment_maps>
-        if (skin > 0.1) {
+        // Cloth gets its creases, raised prints, and threads the same way.
+        float bump = max(skin, woven);
+        if (bump > 0.1) {
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1) * faceDirection;
-          vec2 dh = vec2(dFdx(relief), dFdy(relief)) * 0.006 * skin;
+          float high = relief * mix(0.0022, 0.006, skin) + weave * 0.001;
+          vec2 dh = vec2(dFdx(high), dFdy(high)) * bump;
           normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }
-        roughnessFactor = mix(mix(roughnessFactor, 0.58, skin), 0.08, vEye.w);`,
+        // Loose fibres catch the light where cloth turns away from the eye, which keeps it from looking like plastic.
+        float fuzz = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+        diffuseColor.rgb *= 1.0 + woven * 0.55 * fuzz * fuzz * fuzz;
+        roughnessFactor = mix(mix(mix(roughnessFactor, 0.94, woven), 0.58, skin), 0.08, vEye.w);`,
       emissive: `
         vec3 sunView = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
         if (vEye.w > 0.5) {

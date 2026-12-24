@@ -97,69 +97,261 @@ def unpack(path):
 # Cloth prints. Every print takes centimetre coordinates and returns colour.
 
 
+def rnd(i, j, seed=0.0):
+    """A steady random number between 0 and 1 for each cell of a grid."""
+    v = np.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453
+    return v - np.floor(v)
+
+
+def wobble(x, y, cell, seed=0.0):
+    """Smooth noise in centimetre space, so a print keeps its shape on any tile size."""
+    gx, gy = np.floor(x / cell), np.floor(y / cell)
+    fx, fy = x / cell - gx, y / cell - gy
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b = rnd(gx, gy, seed), rnd(gx + 1, gy, seed)
+    c, d = rnd(gx, gy + 1, seed), rnd(gx + 1, gy + 1, seed)
+    return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
+
+
+def lay(o, k, col):
+    k = np.clip(k, 0, 1)[..., None]
+    return o * (1 - k) + col * k
+
+
+def ground(x, y, c, depth=0.16):
+    """Hand-dyed cloth: the dye takes a little unevenly."""
+    return rgb(c) * (1 - depth / 2 + depth * wobble(x, y, 9, 3))[..., None]
+
+
+def stripes_diag(p, q, cols):
+    """Leheriya stripes along p: bands of uneven width with pale resist lines where the cloth was bound."""
+    widths = np.array([1.5, 0.55, 0.95, 0.55, 1.25, 0.8])
+    edges = np.concatenate([[0], np.cumsum(widths)])
+    p = p + 0.16 * np.sin(q * 0.55) + 0.3 * (wobble(p, q, 3.1, 5) - 0.5)
+    f = p % edges[-1]
+    i = np.clip(np.searchsorted(edges, f, side='right') - 1, 0, len(widths) - 1)
+    turn = np.floor(p / edges[-1]).astype(int)
+    out = np.stack(cols)[(i + turn * len(widths)) % len(cols)]
+    d = np.minimum(f - edges[i], edges[i + 1] - f)
+    line = smooth(0.0, 0.11, d)
+    return out, line
+
+
 def leheriya(x, y, c):
-    """Tie-dyed diagonal waves in several colours."""
+    """Tie-dyed diagonal stripes of Rajasthan, as worn in turbans, odhnis, and sarees."""
     cols = [rgb(q) for q in c]
-    zig = np.abs(((y / 9) % 2) - 1) * 5.5
-    p = (x * 0.75 + zig + y * 0.25 + 0.25 * np.sin(y * 2.1 + x)) / 1.7
-    i = np.floor(p).astype(int)
-    f = p - i
-    out = np.stack(cols)[i % len(cols)]
-    line = smooth(0.0, 0.12, f) * smooth(1.0, 0.88, f)
-    return out * (0.55 + 0.45 * line[..., None]) + (1 - line[..., None]) * 0.45 * np.array([0.95, 0.9, 0.8])
+    p, q = (x + y) * 0.7071, (x - y) * 0.7071
+    out, line = stripes_diag(p, q, cols)
+    dye = 0.9 + 0.2 * wobble(x, y, 6, 9)
+    crinkle = 1 + 0.05 * np.sin(q * 7.0 + 2 * np.sin(p * 0.7))
+    pale = np.array([0.95, 0.9, 0.78])
+    return (out * (0.5 + 0.5 * line[..., None]) + pale * 0.42 * (1 - line[..., None])) * (dye * crinkle)[..., None]
+
+
+def mothra(x, y, c):
+    """Leheriya tied twice, so the stripes cross into small checks."""
+    cols = [rgb(q) for q in c]
+    p, q = (x + y) * 0.7071, (x - y) * 0.7071
+    a, la = stripes_diag(p, q, cols)
+    b, lb = stripes_diag(q + 3.3, p, cols[::-1])
+    line = (la * lb)[..., None]
+    pale = np.array([0.95, 0.9, 0.78])
+    out = np.sqrt(np.clip(a * b, 0, 1))
+    return (out * (0.5 + 0.5 * line) + pale * 0.45 * (1 - line)) * (0.9 + 0.2 * wobble(x, y, 6, 9))[..., None]
 
 
 def bandhani(x, y, c):
-    """Tied dots in rings and diamonds on a dyed ground."""
-    base, dot = rgb(c[0]), rgb(c[1])
+    """Tied dots on a dyed ground: each dot is a pale ring with a speck of dye in the middle."""
+    dot = rgb(c[1])
     alt = rgb(c[2]) if len(c) > 2 else dot
-    s = 1.05
+    s = 1.1
     gx, gy = np.floor(x / s), np.floor(y / s)
-    j = np.sin(gx * 12.99 + gy * 78.2) * 0.16
-    dx, dy = (x / s - gx - 0.5 + j), (y / s - gy - 0.5 - j)
-    d = np.hypot(dx, dy)
-    big = 13
-    u, v = (x / s) % big - big / 2, (y / s) % big - big / 2
-    diamond = np.abs(u) + np.abs(v)
-    on = ((np.abs(diamond - 5.5) < 0.75) | (np.abs(diamond - 2) < 0.7) | ((gx + gy * 3) % 7 == 0)).astype(np.float32)
-    ring = smooth(0.42, 0.26, d) * (0.45 + 0.55 * smooth(0.04, 0.14, d))
-    k = (ring * on)[..., None]
-    col = np.where((diamond < 3)[..., None], alt, dot)
-    return base * (1 - k) + col * k
+    jx, jy = rnd(gx, gy, 1) - 0.5, rnd(gx, gy, 2) - 0.5
+    d = np.hypot(x / s - gx - 0.5 + jx * 0.22, y / s - gy - 0.5 + jy * 0.22)
+    big = 14
+    u, v = gx % big - big / 2, gy % big - big / 2
+    dia = np.abs(u) + np.abs(v)
+    # A second lattice half a repeat away fills the corners with small flowers.
+    u2, v2 = (gx + big / 2) % big - big / 2, (gy + big / 2) % big - big / 2
+    dia2 = np.abs(u2) + np.abs(v2)
+    on = (dia == 6) | (dia == 3) | (dia == 0) | (dia2 == 2) | (dia2 == 0) | ((dia == 7) & ((gx + gy) % 2 == 0))
+    r = 0.36 + 0.07 * rnd(gx, gy, 3)
+    ring = smooth(r, r - 0.14, d) * (0.3 + 0.7 * smooth(0.05, 0.16, d))
+    halo = smooth(r + 0.2, r, d) * 0.16
+    o = ground(x, y, c[0], 0.22)
+    o = lay(o, halo * on, dot)
+    col = np.where((dia <= 3)[..., None] | (dia2 == 0)[..., None], alt, dot)
+    return lay(o, ring * on, col)
+
+
+def petals(u, v, n, size, turn=0.0):
+    """Distance outside a flower of n round petals."""
+    r, t = np.hypot(u, v), np.arctan2(v, u) + turn
+    return r - size * (0.45 + 0.55 * np.abs(np.cos(t * n / 2)) ** 0.8)
 
 
 def block(x, y, c):
-    """Hand-block flowers on a half-drop grid."""
-    base, a = rgb(c[0]), rgb(c[1])
+    """Sanganeri hand-block: small flower sprigs in a half-drop, each filled first and outlined with a second block."""
+    a = rgb(c[1])
     b = rgb(c[2]) if len(c) > 2 else a
-    s = 5.2
+    s = 3.7
+    row = np.floor(y / s)
+    col = np.floor(x / s + 0.5 * (row % 2))
+    flip = np.where(rnd(col, row, 4) > 0.5, 1.0, -1.0)
+    u = ((x / s + 0.5 * (row % 2)) % 1 - 0.5) * s * flip
+    v = (y / s - row - 0.5) * s
+    o = ground(x, y, c[0], 0.1)
+    line = rgb(c[0]) * 0.3
+    f = petals(u, v + 0.55, 5, 0.78, 1.57)
+    stem = np.abs(u - 0.3 * np.sin((v - 0.2) * 1.5))
+    stalk = smooth(0.11, 0.04, stem) * (v > 0.1) * (v < 1.5)
+    leaf = np.minimum(np.hypot((u - 0.55) * 1.0, (v - 0.75) * 2.1), np.hypot((u + 0.3) * 1.0, (v - 1.15) * 2.1)) - 0.36
+    bud = np.hypot(u + 1.15, v + 0.2) - 0.2
+    o = lay(o, np.maximum(stalk, smooth(0.08, 0.0, leaf)), b)
+    o = lay(o, smooth(0.08, 0.0, f), a)
+    o = lay(o, smooth(0.08, 0.0, bud), a)
+    # The outline block never sits exactly on the fill.
+    off = 0.07
+    f2 = petals(u - off, v + 0.55 - off, 5, 0.78, 1.57)
+    o = lay(o, smooth(0.09, 0.03, np.abs(f2)) * 0.75, line)
+    o = lay(o, smooth(0.09, 0.03, np.abs(leaf - 0.02)) * 0.5, line)
+    o = lay(o, smooth(0.1, 0.0, np.hypot(u - off, v + 0.55 - off) - 0.2), b)
+    return o
+
+
+def buti(x, y, c):
+    """Small mango motifs that lean left and right on alternate rows."""
+    a = rgb(c[1])
+    b = rgb(c[2]) if len(c) > 2 else a
+    s = 3.1
+    row = np.floor(y / s)
+    u = ((x / s + 0.5 * (row % 2)) % 1 - 0.5) * s * np.where(row % 2 == 0, 1.0, -1.0)
+    v = (y / s - row - 0.5) * s
+    # A drop whose tip curls to one side.
+    bend = u + 0.35 * np.clip(-v, 0, 1.2) ** 2
+    drop = np.hypot(bend * (1 + 0.55 * np.clip(-v, -1, 1)), v * 0.82) - 0.62
+    o = ground(x, y, c[0], 0.1)
+    o = lay(o, smooth(0.07, 0.0, drop), a)
+    o = lay(o, smooth(0.07, 0.0, np.abs(drop + 0.2) - 0.045), rgb(c[0]))
+    o = lay(o, smooth(0.07, 0.0, np.hypot(u, v - 0.12) - 0.14), b)
+    o = lay(o, smooth(0.06, 0.0, np.hypot(np.abs(u) - s / 2, np.abs(v) - s / 2 + 0.0) - 0.16), b)
+    return o
+
+
+def jaal(x, y, c):
+    """A trellis of curving vines with a flower in every opening."""
+    a = rgb(c[1])
+    b = rgb(c[2]) if len(c) > 2 else a
+    s = 4.4
     row = np.floor(y / s)
     u = ((x / s + 0.5 * (row % 2)) % 1 - 0.5) * s
     v = (y / s - row - 0.5) * s
-    r, t = np.hypot(u, v + 0.4), np.arctan2(v + 0.4, u)
-    petal = smooth(0.18, 0.0, r - (0.85 + 0.42 * np.cos(t * 5 + 1.57)))
-    heart = smooth(0.12, 0.0, r - 0.32)
-    stem = smooth(0.12, 0.03, np.abs(u - 0.25 * np.sin(v * 1.6))) * (v > 0.6) * (v < 2.2)
-    leaf = smooth(0.12, 0.0, np.hypot((np.abs(u) - 0.5) * 1.1, (v - 1.5) * 2.2) - 0.42)
-    dot = smooth(0.1, 0.0, np.hypot(np.abs(u) - s / 2, np.abs(v) - 0.1) - 0.2)
-    o = base * np.ones(x.shape + (1,))
-    for m, q in ((petal, a), (np.maximum(stem, leaf), b), (heart, base), (dot, b)):
-        o = o * (1 - m[..., None]) + q * m[..., None]
+    vine = np.abs(np.abs(u) - s / 4 - s / 4 * np.cos(v / s * 2 * np.pi))
+    o = ground(x, y, c[0], 0.1)
+    o = lay(o, smooth(0.16, 0.06, vine), b)
+    o = lay(o, smooth(0.08, 0.0, petals(u, v, 6, 0.72)), a)
+    o = lay(o, smooth(0.08, 0.0, np.hypot(u, v) - 0.2), b)
+    return o
+
+
+def dabu(x, y, c):
+    """Mud-resist indigo: pale dots and wavy lines that the dye left out."""
+    pale = rgb(c[1])
+    s = 2.6
+    row = np.floor(y / s)
+    u = ((x / s + 0.5 * (row % 2)) % 1 - 0.5) * s
+    v = (y / s - row - 0.5) * s
+    r = np.hypot(u, v)
+    o = ground(x, y, c[0], 0.3)
+    k = np.maximum(smooth(0.1, 0.02, np.abs(r - 0.62)), smooth(0.24, 0.14, r))
+    k = np.maximum(k, smooth(0.14, 0.05, np.hypot(np.abs(u) - s / 2, np.abs(v) - s / 2)))
+    # Mud cracks let a little dye through.
+    crack = 0.72 + 0.28 * smooth(0.3, 0.55, wobble(x, y, 0.7, 7))
+    return lay(o, k * crack, pale)
+
+
+def ajrakh(x, y, c):
+    """Stars inside circles in madder red and indigo, with pale outlines."""
+    a = rgb(c[1])
+    pale = rgb(c[2]) if len(c) > 2 else np.array([0.86, 0.8, 0.66], np.float32)
+    s = 4.2
+    u, v = (x / s % 1 - 0.5) * s, (y / s % 1 - 0.5) * s
+    r = np.hypot(u, v)
+    star = np.minimum(np.maximum(np.abs(u), np.abs(v)), (np.abs(u) + np.abs(v)) * 0.7071) - 0.95
+    o = ground(x, y, c[0], 0.2)
+    o = lay(o, smooth(0.08, 0.0, r - 1.75), a)
+    o = lay(o, smooth(0.08, 0.0, star), rgb(c[0]))
+    for d in (np.abs(r - 1.75), np.abs(star), np.abs(r - 0.3)):
+        o = lay(o, smooth(0.11, 0.03, d), pale)
+    corner = np.hypot(np.abs(u) - s / 2, np.abs(v) - s / 2)
+    o = lay(o, smooth(0.08, 0.0, corner - 0.55), a)
+    o = lay(o, smooth(0.11, 0.03, np.abs(corner - 0.55)), pale)
+    return o
+
+
+def doria(x, y, c):
+    """Kota doria: sheer cotton woven in small squares, with an optional second colour as a far wider check."""
+    o = ground(x, y, c[0], 0.06)
+    s = 0.72
+    k = np.maximum(smooth(0.16, 0.06, np.abs(x / s % 1 - 0.5)), smooth(0.16, 0.06, np.abs(y / s % 1 - 0.5)))
+    o = lay(o, k * 0.3, np.array([1.0, 0.98, 0.93], np.float32))
+    if len(c) > 1:
+        w = 6.5
+        k = np.maximum(smooth(0.035, 0.02, np.abs(x / w % 1 - 0.5)), smooth(0.035, 0.02, np.abs(y / w % 1 - 0.5)))
+        o = lay(o, k * 0.45, rgb(c[1]))
+    return o
+
+
+def zari(x, y, c):
+    """Ribbed silk with small woven gold motifs."""
+    gold = rgb(c[1])
+    s = 4.0
+    row = np.floor(y / s)
+    u = ((x / s + 0.5 * (row % 2)) % 1 - 0.5) * s
+    v = (y / s - row - 0.5) * s
+    o = rgb(c[0]) * (0.93 + 0.07 * np.sin(y * 14))[..., None] * (0.95 + 0.1 * wobble(x, y, 11, 2))[..., None]
+    d = np.abs(u) + np.abs(v) * 0.75
+    k = np.maximum(smooth(0.62, 0.5, d) * smooth(0.2, 0.3, d), smooth(0.16, 0.08, d))
+    glint = 0.8 + 0.4 * (np.sin(x * 16) * np.sin(y * 16) > 0)
+    return lay(o, k, gold * glint[..., None])
+
+
+def mirror(x, y, c):
+    """Mirror work: round mirrors held by rings of thread, with stitched diamonds between."""
+    thread = rgb(c[1])
+    b = rgb(c[2]) if len(c) > 2 else thread
+    s = 3.0
+    row = np.floor(y / s)
+    u = ((x / s + 0.5 * (row % 2)) % 1 - 0.5) * s
+    v = (y / s - row - 0.5) * s
+    r = np.hypot(u, v)
+    o = ground(x, y, c[0], 0.1)
+    o = lay(o, smooth(0.08, 0.0, np.abs(np.abs(u) + np.abs(v) - 1.25) - 0.07) * (0.5 + 0.5 * (np.sin((u - v) * 14) > 0)), b)
+    spokes = 0.75 + 0.25 * np.sin(np.arctan2(v, u) * 16)
+    o = lay(o, smooth(0.08, 0.0, r - 0.72), thread * spokes[..., None])
+    glass = np.array([0.6, 0.65, 0.68], np.float32) * (0.55 + 0.75 * smooth(0.5, -0.3, u + v))[..., None]
+    o = lay(o, smooth(0.07, 0.0, r - 0.44), glass)
     return o
 
 
 def stripe(x, y, c):
-    base, a = rgb(c[0]), rgb(c[1])
-    k = smooth(0.12, 0.02, np.abs((x / 1.6) % 1 - 0.5))[..., None]
-    return base * (1 - k) + a * k
+    """Woven shirt stripes: a broad stripe with a hairline beside it."""
+    a = rgb(c[1])
+    s = float(c[2]) if len(c) > 2 else 1.6
+    t = x / s % 1
+    k = np.maximum(smooth(0.13, 0.08, np.abs(t - 0.5)), smooth(0.035, 0.015, np.abs(t - 0.78)) * 0.7)
+    return lay(ground(x, y, c[0], 0.05), k, a)
 
 
 def check(x, y, c):
-    """Woven checks, as on gamchas and everyday shirts."""
+    """Woven gingham, as on gamchas and everyday shirts: the colour deepens where warp and weft stripes cross."""
     base, a = rgb(c[0]), rgb(c[1])
     s = float(c[2]) if len(c) > 2 else 2.4
-    k = ((x / s) % 1 < 0.42).astype(np.float32) * 0.5 + ((y / s) % 1 < 0.42).astype(np.float32) * 0.5
-    return base * (1 - k[..., None]) + a * k[..., None]
+    wx = smooth(0.4, 0.44, np.abs(x / s % 1 - 0.5) * 2 * 0.5 + 0.21)
+    wy = smooth(0.4, 0.44, np.abs(y / s % 1 - 0.5) * 2 * 0.5 + 0.21)
+    k = (wx + wy) * 0.5
+    twill = 1 + 0.05 * np.sin((x + y) * 9)
+    return (base * (1 - k[..., None]) + a * k[..., None]) * twill[..., None]
 
 
 def plaid(x, y, c):
@@ -173,6 +365,22 @@ def plaid(x, y, c):
     return o
 
 
+def khadi(x, y, c):
+    """Hand-spun cotton: threads of uneven thickness show as short streaks both ways."""
+    weft = wobble(x, y * 9, 2.4, 1) - 0.5
+    warp = wobble(x * 9, y, 2.4, 2) - 0.5
+    return rgb(c[0]) * (1 + 0.09 * weft + 0.06 * warp)[..., None]
+
+
+def knit(x, y, c):
+    """Chunky hand-knitted wool: columns of V-shaped stitches."""
+    s = 0.85
+    u = x / s - np.floor(x / s) - 0.5
+    v = (y / (s * 0.8) + np.abs(u) * 0.9) % 1
+    vee = np.abs(v - 0.5) * 2
+    return rgb(c[0]) * (0.84 + 0.2 * vee * (1 - 1.2 * np.abs(u)))[..., None]
+
+
 def camo(x, y, c):
     o = rgb(c[0]) * np.ones(x.shape + (1,))
     h, w = x.shape
@@ -182,24 +390,31 @@ def camo(x, y, c):
     return o
 
 
-PRINTS = {f.__name__: f for f in (leheriya, bandhani, block, stripe, check, plaid, camo)}
+PRINTS = {
+    f.__name__: f
+    for f in (leheriya, mothra, bandhani, block, buti, jaal, dabu, ajrakh, doria, zari, mirror, stripe, check, plaid, khadi, knit, camo)
+}
 
 
 def cloth(x, y, spec):
     p = spec.get('print')
     if not p:
         return rgb(spec['color']) * np.ones(x.shape + (1,), np.float32)
-    return PRINTS[p](x, y, spec['colors'])
+    k = spec.get('scale', 1)
+    return PRINTS[p](x / k, y / k, spec['colors']).astype(np.float32)
 
 
 def gota(t, along, c, w):
-    """Metallic ribbon border. t is the distance from the cloth edge and w the ribbon width, both in centimetres."""
+    """Gota patti border: a gold ribbon with a row of leaf shapes pressed into it. t is the distance from the cloth edge and w the ribbon width, both in centimetres."""
     g = rgb(c)
-    zig = np.abs(((along / 1.1) % 2) - 1)
     k = smooth(w, w * 0.94, t)
-    shine = 0.72 + 0.4 * ((t / w * 3 + zig) % 1) + 0.12 * np.sin(along * 9)
-    edge = 1 - 0.45 * smooth(0.12, 0.02, np.abs(t / w - 0.93))
-    return g * (shine * edge)[..., None], k
+    a, b = (along / (w * 0.85)) % 1 - 0.5, t / w - 0.5
+    leaf = smooth(1.0, 0.8, np.abs(a) * 2.1 + np.abs(b) * 2.9)
+    vein = smooth(0.05, 0.0, np.abs(b)) * leaf
+    rails = smooth(0.06, 0.02, np.abs(np.abs(b) - 0.43))
+    ribs = 0.5 + 0.5 * np.sin(along * 26)
+    shine = 0.52 + 0.1 * ribs + 0.5 * leaf - 0.3 * vein + 0.4 * rails
+    return g * shine[..., None], k
 
 
 class Atlas:
@@ -212,6 +427,8 @@ class Atlas:
         self.mask = np.zeros((self.S, self.S, 3), np.float32)
         # How much each texel is bare skin, which shines and glows differently from cloth.
         self.skin = np.zeros((self.S, self.S), np.float32)
+        # How much each texel is woven cloth, which shows its threads up close.
+        self.weave = np.zeros((self.S, self.S), np.float32)
         self.nrm = np.ones((self.S, self.S, 3), np.float32) * np.array([0.5, 0.5, 1], np.float32)
         self.used = np.zeros((self.S, self.S), bool)
         self.mesh = unpack(os.path.join(CACHE, f'{look["id"]}.mesh.bin'))
@@ -220,7 +437,7 @@ class Atlas:
         x, y, w, h = (round(v * self.k) for v in self.look['rects'][name])
         return slice(y, y + h), slice(x, x + w)
 
-    def put(self, name, col, alpha=None, mask=None, nrm=None, skin=None):
+    def put(self, name, col, alpha=None, mask=None, nrm=None, skin=None, weave=None):
         s = self.box(name)
         self.col[s] = np.clip(col, 0, 1)
         self.used[s] = True
@@ -232,6 +449,8 @@ class Atlas:
             self.nrm[s] = nrm
         if skin is not None:
             self.skin[s] = skin
+        if weave is not None:
+            self.weave[s] = weave
 
     def places(self, name):
         """Bind-pose position of each texel in a rectangle."""
@@ -335,8 +554,9 @@ class Atlas:
         Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8)).save(
             name + '.webp', quality=look.get('quality', 84), alpha_quality=80, exact=True, method=5
         )
-        # Alpha stays above a half, because browsers may drop the colour of clear texels.
-        m = np.dstack([self.mask, 1 - 0.5 * self.skin])
+        # Alpha says what a texel is made of: a half for skin, three quarters for leather, hair, and metal, one for cloth.
+        # It stays above a half, because browsers may drop the colour of clear texels.
+        m = np.dstack([self.mask, 0.75 - 0.25 * self.skin + 0.25 * self.weave * (1 - self.skin)])
         m = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.BOX)
         m.save(name + '.mask.webp', quality=70, alpha_quality=60, method=5)
         if look.get('normal'):
@@ -776,15 +996,24 @@ def body(at, look):
         k = R['skin'][..., None]
         out = out * (1 - k) + sk * k
     env = {'x': x, 'y': y, 'z': z, 'ax': np.abs(x), 'arm': R['arm'], 'np': np, 'smooth': smooth, 'skin': R['skin'], 'src': blur(lum(c), 1), 'u': xx / 226, 'v': yy / 226, 'K': K, 'neckline': lambda: neckline(x, y, z, look['neckline'])}
+    woven = np.clip((R['top'] + R['bottom']).astype(np.float32), 0, 1)
     for q in look.get('paint', []):
         k = R[q['on']].astype(np.float32) if isinstance(q['on'], str) and q['on'] in R else np.ones((size, size), np.float32) * (K > 0)
         if 'where' in q:
             k = k * np.asarray(eval(q['where'], {}, env), np.float32)
-        k = blur(k, 0.7)
+        k = blur(k, q.get('soft', 0.7))
+        if 'shade' in q:
+            # Seams, stitches, and creases darken or lift the cloth under them and keep its colour choice.
+            out = out * (1 + (q['shade'] - 1) * k[..., None])
+            continue
         l = lum(c)
         sel = k > 0.5
         if sel.sum() < 30:
             continue
+        if q['on'] != 'shoes' and not q.get('hard'):
+            woven = np.maximum(woven, k) if lum(rgb(q.get('color', '#000000'))) != lum(rgb(look.get('skin') or '#000001')) else woven * (1 - k)
+        else:
+            woven = woven * (1 - k)
         # Shading from the source cloth or skin, relative to its usual brightness nearby.
         ref = blur(l * sel, size / 14) / np.maximum(blur(sel.astype(np.float32), size / 14), 1e-3) if q.get('even', 1) else np.median(l[sel])
         shade = np.clip(l / np.maximum(ref, 0.02), 0.3, 2.0) ** q.get('contrast', 0.75)
@@ -825,7 +1054,8 @@ def body(at, look):
             else np.full((1024, 1024, 3), [0.5, 0.5, 1], np.float32)
         )
         n = np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS), np.float32) / 255
-    at.put('body', out, mask=m, nrm=n, skin=np.clip(R['skin'] * (1 - painted), 0, 1))
+    skin = np.clip(R['skin'] * (1 - painted), 0, 1)
+    at.put('body', out, mask=m, nrm=n, skin=skin, weave=woven * (1 - skin) * (K > 0) * (K != 3))
 
 
 def opacity(at, look):
@@ -942,7 +1172,7 @@ def tiles(at, look):
         m = np.zeros((h, w, 3), np.float32)
         if t.get('slot'):
             m[..., 'abc'.index(t['slot'])] = slot
-        at.put(name, c, mask=m)
+        at.put(name, c, mask=m, weave=0 if t.get('hard') else 1)
 
 
 def bake(look):

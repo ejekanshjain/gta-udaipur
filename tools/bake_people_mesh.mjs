@@ -892,6 +892,17 @@ const WEAR = {
         [0.07, 0.12, 0.86, 0, 0],
         [0.069, 0, 0.8, 0, 0]
       ],
+      // A round skullcap with a flat top.
+      taqiyah: [
+        [-0.004, 1, 1, 0, 0.003],
+        [0.02, 1, 1, 0, 0.004],
+        [0.045, 0.98, 0.99, 0, 0.004],
+        [0.062, 0.93, 0.95, 0, 0.003],
+        [0.07, 0.8, 0.84, 0, 0.001],
+        [0.073, 0.5, 0.54, 0, 0],
+        [0.074, 0.2, 0.22, 0, 0],
+        [0.074, 0, 0, 0, 0]
+      ],
       sunhat: [
         [-0.012, 1.78, 1.62, 0, 0],
         [-0.002, 1.5, 1.4, 0, 0],
@@ -2231,9 +2242,11 @@ if (!process.env.PEOPLE_CHILD)
     JSON.stringify({ face: FACE, neck: NECK, bones: BONES.map(b => b[0]), looks: plain })
   )
 
-const want = process.argv.slice(2)
+// --layout writes only the files the painter and the game read. It is enough after a change to colours, prints, or paint.
+const layoutOnly = process.argv.includes('--layout')
+const want = process.argv.slice(2).filter(a => a !== '--layout')
 // Hair grows where the painted head shows it, so the painter goes first.
-if (!process.env.PEOPLE_CHILD) {
+if (!process.env.PEOPLE_CHILD && !layoutOnly) {
   const p = Bun.spawnSync(
     ['python3', path.join(import.meta.dirname, 'bake_people_textures.py'), '--hair', ...want],
     {
@@ -2243,7 +2256,7 @@ if (!process.env.PEOPLE_CHILD) {
   )
   if (p.exitCode) process.exit(1)
 }
-const list = LOOKS.filter(l => !want.length || want.includes(l.id))
+const list = layoutOnly ? [] : LOOKS.filter(l => !want.length || want.includes(l.id))
 if (list.length > 1) {
   // One process per look. Three at once fit in memory next to the game.
   const queue = [...list]
