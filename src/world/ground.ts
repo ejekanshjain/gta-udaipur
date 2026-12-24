@@ -128,6 +128,13 @@ export class Ground {
     return null
   }
 
+  /** Whether a ghat already paves a footpath from end to end, so that no bridge carries it. */
+  paves(e: number) {
+    const { nodes, edgeA, edgeB } = this.w
+    const on = (n: number) => this.quay(nodes[n * 2], nodes[n * 2 + 1]) !== null
+    return on(edgeA[e]) && on(edgeB[e])
+  }
+
   /** Height of the road surface at a point on an edge. Bridges run straight between their ends. */
   roadY(edge: number, x: number, z: number, s: number) {
     const { w } = this

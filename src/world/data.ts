@@ -201,8 +201,9 @@ export class World {
     const len = (k: string) => h.sections[k][1]
     this.height = new Uint16Array(buf, at('height'), len('height') / 2)
     this.soil = new Uint8Array(buf, at('soil'), len('soil'))
-    this.shore = new Int8Array(buf, at('shore'), len('shore'))
-    this.lakeId = new Uint8Array(buf, at('lake'), len('lake'))
+    // Copies, because embank() changes them. Every worker reads the same file, and must find it as it was.
+    this.shore = new Int8Array(buf, at('shore'), len('shore')).slice()
+    this.lakeId = new Uint8Array(buf, at('lake'), len('lake')).slice()
     this.cover = new Uint8Array(buf, at('cover'), len('cover'))
     this.nodes = new Float32Array(buf, at('nodes'), len('nodes') / 4)
     this.nodeCount = this.nodes.length / 2
@@ -214,6 +215,16 @@ export class World {
     this.fh = (h.nz * h.tile) / h.fstep + 1
     this.places = h.places.map(([x, z, name, kind]) => ({ x, z, name, kind }))
     this.levels = []
+    // The map measures joined lakes one by one. Each here takes the level of the lake it flows into under a road.
+    const lake = (x: number, z: number) => h.lakes.find(l => l.id === this.lakeId[this.cell(x, z)])
+    const [sagar, pichola] = [lake(-1500, -2300), lake(-500, 400)]
+    for (const [arm, main] of [
+      [lake(-1980, -2040), sagar],
+      [lake(-1800, -1650), sagar],
+      [lake(-560, -3632), sagar],
+      [lake(-400, -880), pichola]
+    ])
+      if (arm && main) arm.level = main.level
     for (const l of h.lakes) this.levels[l.id] = l.level
 
     const m = h.edges

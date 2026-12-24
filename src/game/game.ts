@@ -544,7 +544,12 @@ export class Game {
     const s = this.world.segmentsNear(x, z)
     for (let i = 0; i < s.length; i += 2)
       if (this.world.deck[s[i]]) {
-        const hit = this.world.nearestRoad(x, z, 12, e => !!this.world.deck[e])
+        const hit = this.world.nearestRoad(
+          x,
+          z,
+          12,
+          e => !!this.world.deck[e] && !this.ground.paves(e)
+        )
         if (!hit || hit.d > this.world.edgeWidth[hit.edge] / 2 + 0.6) return null
         return this.ground.roadY(hit.edge, hit.x, hit.z, hit.s) + 0.05
       }

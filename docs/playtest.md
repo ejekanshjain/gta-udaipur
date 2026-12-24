@@ -773,3 +773,14 @@ Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road.
 | Win a street race | Gold, and it feels earned | Third, sixth, sixth, and second in the first tries, each within 9 s of the winner. The first race is meant to teach, so its rivals are a little slower now. Won in a sports car in 2:57 after a fight for the lead | game | fixed |
 | Dabok Dash, start to end | A dash and a crash on the runway | Passed in 4:21 with 36% health left | game, two sittings | fine |
 | The Sun of Mewar, start to end | A sneak, an alarm, and an escape | Passed in 6:55. The police lose you 27 s after the gate | game, two sittings | fine |
+
+## The Fourth Tester
+
+Played with `tools/play/session.mjs` at normal speed, unless the row says otherwise.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Swim to the steps of Ambrai Ghat and walk out, at five places | You climb the steps | You stopped at an unseen ledge, and a bank of grass covered the steps. The streets were built from changed map data, so 23 bridges and banks differed from the ground you walk on. Now all five walks reach the top | game | fixed |
+| Drive the Rani Road causeway | A dry road | Its south end lay under water, because an arm of the lake had a level of its own. Joined waters now share one level, and a test guards it | game | fixed |
+| Cross the Chandpol bridge | A bridge over the lake | Swaroop Sagar stood 4 m above Lake Pichola and covered it. Both now have one level | game | fixed |
+| Look at the crossroads near -582, -3597 | Streets | A strip of water hung over the roofs, and a street ran 4.8 m below it | game | fixed |

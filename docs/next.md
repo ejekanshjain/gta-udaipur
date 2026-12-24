@@ -24,8 +24,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
 - For the world agent: the opening view at Gangaur Ghat, from -122, -416 towards -112, -406 at 7:36 am, is a slope of plain grey paving. A brown strip of dirt shows where it meets the road. Colour begins only at the bazaar behind you.
 - The digger's front bucket lifts and throws cars and bikes. Its rear arm still does nothing, and the arms' shapes for collisions stay where they were.
-- For the world agent: the steps of Ambrai Ghat block you on foot along their whole west side. The old lakeside footpath (edge 4891, a deck) runs over the ghat at x -410, and `src/world/tile.ts` still adds its solid shelf 1.7 m above the water from x -418 to -408, although nothing shows there. Press Space to climb it. The forgery lands beside the steps for now, at -414, -222.
-- For the world agent: the end of the Rani Road causeway lies under water, near -2010, -2170 on the way to -2050, -2200. The lake there has two levels, 594.92 m and 588.49 m, from one point to the next, and the road falls to 594.9 m. Cars drive in water up to their windows. It is part of the Rani Road Sprint and the Rani Road Bends.
 - A horse pushed against the railing of the lake road can end up half through it.
 - For the world agent: `src/world/landmarks/clear.ts` now keeps a strip clear at every stunt ramp, read from `JUMPS`.
 - For the story agent: Khamma Ghani turns the camera to the auto after Kaka's talk, one line before `m.board`.

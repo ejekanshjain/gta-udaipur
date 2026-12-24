@@ -884,8 +884,7 @@ export class Tiler {
     edges.sort((a, b) => w.edgeClass[a] - w.edgeClass[b])
     for (const e of edges) {
       const cls = w.edgeClass[e]
-      if (w.deck[e] && this.ground.quay(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1]))
-        continue
+      if (w.deck[e] && this.ground.paves(e)) continue
       if (detail === 0 && (cls === ROAD.foot || cls === ROAD.service)) continue
       if (detail < 0 && cls > (detail < -1 ? ROAD.primary : ROAD.tertiary)) continue
       const hw = w.edgeWidth[e] / 2 + (detail < 0 ? 1 : 0)

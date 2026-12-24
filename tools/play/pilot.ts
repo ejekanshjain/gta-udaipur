@@ -1229,3 +1229,88 @@ const api = {
 }
 
 export { g as game, store }
+
+/** A fixed line of x, z pairs to race along, and how far along it you are. */
+let track = { line: null as ArrayLike<number> | null, at: 0 }
+/** Sideways grip a racer trusts in m/s², how hard they brake, and how far left of the middle they ride. */
+export const racing = { grip: 6.5, brake: 6, left: 0.6, top: 60 }
+/**
+ * Races along a fixed line. It looks at the bends ahead and brakes for them, and never plans a new way, so a hairpin or a
+ * fall cannot send it back down the hill.
+ */
+export function race(line: ArrayLike<number>) {
+  const v = g.player.vehicle
+  const n = line.length / 2
+  if (!v || n < 3) return
+  const { x, z } = v.position
+  if (track.line !== line) track = { line, at: 0 }
+  const off = (i: number) => Math.hypot(line[i * 2] - x, line[i * 2 + 1] - z)
+  const [from, to] = track.at ? [Math.max(0, track.at - 8), Math.min(n, track.at + 40)] : [0, n]
+  let near = from
+  for (let i = from; i < to; i++) if (off(i) < off(near)) near = i
+  track.at = near
+  const speed = Math.max(0, v.speed)
+  const reach = clamp(speed * 0.6, 5.5, 20)
+  let i = Math.min(n - 1, near + 1)
+  while (i < n - 1 && off(i) < reach) i++
+  const [dx, dz] = [
+    line[i * 2] - line[(i - 1) * 2] || 1e-3,
+    line[i * 2 + 1] - line[(i - 1) * 2 + 1]
+  ]
+  // The point on the line one look ahead, so that sparse lines steer as smoothly as dense ones.
+  const [px, pz] = [line[(i - 1) * 2], line[(i - 1) * 2 + 1]]
+  const l = Math.hypot(dx, dz)
+  let t = 1
+  while (t > 0 && Math.hypot(px + dx * t - x, pz + dz * t - z) > reach) t -= 0.05
+  t = Math.max(0, t)
+  const tx = px + dx * t + (dz / l) * racing.left
+  const tz = pz + dz * t - (dx / l) * racing.left
+  const a = wrap(Math.atan2(tx - x, tz - z) - v.heading)
+  // Bends ahead: how sharply the line turns within about 14 m of each point.
+  let most = racing.top
+  let way = off(near)
+  for (let k = near; k < n - 1 && way < 140; k++) {
+    const step = Math.hypot(line[k * 2 + 2] - line[k * 2], line[k * 2 + 3] - line[k * 2 + 1])
+    if (k > near) way += step
+    let turn = 0
+    let run = 0
+    for (let q = Math.max(1, k); q < n - 1 && run < 14; q++) {
+      const h0 = Math.atan2(line[q * 2] - line[q * 2 - 2], line[q * 2 + 1] - line[q * 2 - 1])
+      const h1 = Math.atan2(line[q * 2 + 2] - line[q * 2], line[q * 2 + 3] - line[q * 2 + 1])
+      turn += wrap(h1 - h0)
+      run += Math.hypot(line[q * 2 + 2] - line[q * 2], line[q * 2 + 3] - line[q * 2 + 1])
+    }
+    const bend = Math.sqrt(racing.grip / Math.max(1e-3, Math.abs(turn) / Math.max(14, run)))
+    most = Math.min(most, Math.sqrt(bend * bend + 2 * racing.brake * Math.max(0, way - 4)))
+  }
+  if (Math.abs(a) > 1.2) most = Math.min(most, 5)
+  // Against a wall: back off with the wheel turned the other way, as anyone would.
+  if (speed < 0.8) wedged.t += g.time - wedged.last
+  else if (speed > 3) wedged.t = 0
+  wedged.last = g.time
+  if (wedged.t > 1.6) {
+    wedged.t = 0
+    wedged.until = g.time + 1.5
+  }
+  if (g.time < wedged.until) {
+    steer(clamp(a * 2, -1, 1))
+    pedal(-1)
+    return
+  }
+  steer(clamp(-a * 2.4, -1, 1))
+  pedal(clamp((most - speed) * 0.5, -1, 1))
+  if (pad.analog) press(5, 0)
+}
+const wedged = { t: 0, last: 0, until: 0 }
+/** The middle of the road from here to a place, as x, z pairs every 6 m. */
+export function lane(x: number, z: number, heading: number, fx: number, fz: number) {
+  const r = new Route()
+  if (!r.plan(g.world, g.nav, { x, z }, heading, { x: fx, z: fz })) return null
+  const at = { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 }
+  const out: number[] = []
+  for (let s = 0; s < r.length; s += 6) {
+    r.at(s, at)
+    out.push(at.x, at.z)
+  }
+  return out
+}

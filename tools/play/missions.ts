@@ -10,9 +10,11 @@ import {
   game as g,
   hopOut,
   key,
+  lane,
   letGo,
   look,
   mouse,
+  race,
   ride,
   skill,
   special,
@@ -174,23 +176,6 @@ special.dabok = (s, _dt) => {
     v.position.x + Math.sin(v.heading) * v.speed * t,
     v.position.z + Math.cos(v.heading) * v.speed * t
   )
-  return true
-}
-
-special.recce = (_s, dt) => {
-  // From the lake side the gap is round the north-west corner of the yard, on foot and unseen by the gate.
-  const { pos, inVehicle } = g.player
-  if (objective(/^Get close.*gap in the back/) && !inVehicle && pos.x < -2005) {
-    if (pos.x > -2047 && pos.z < -1478) walk(-2050, -1485, dt)
-    else walk(-2057, -1458, dt)
-    return true
-  }
-  if (!objective(/Press/)) return false
-  if (g.player.inVehicle) hopOut()
-  else {
-    letGo()
-    tap('KeyE')
-  }
   return true
 }
 
@@ -401,4 +386,48 @@ special.gangaur = (s, dt) => {
   if (dark) dash(dark.x, dark.z, 14)
   else drive(at.x - 26, at.z - 8, dt, { stop: 2 })
   return true
+}
+
+// Park out of sight, then walk crouched from one photo spot to the next, and wait while a guard looks this way.
+special.recce = (s, dt) => {
+  const p = g.player
+  const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
+  if (objective(/^Press/)) {
+    if (p.inVehicle) hopOut()
+    else {
+      letGo()
+      tap('KeyE')
+    }
+    return true
+  }
+  if (!objective(/^Get close/) || !goal) return false
+  if (p.inVehicle) {
+    if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) > 45) return false
+    if (Math.abs(p.speed) > 1) key('KeyS', true)
+    else hopOut()
+    return true
+  }
+  if (store.state.counter?.label === 'Suspicion' && store.state.counter.value > 2) {
+    const near = s.people
+      .filter(n => n.alive && n.pos.distanceTo(p.pos) < 25 && g.clearView(n.pos, p.pos))
+      .sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0]
+    if (near) {
+      walk(p.pos.x * 2 - near.pos.x, p.pos.z * 2 - near.pos.z, dt, { quiet: true })
+      return true
+    }
+  }
+  // Round the outside of the yard wall, not back along the streets.
+  const corner = objective(/gap in the back/) && p.pos.z < -1478 && p.pos.x > -2047
+  const [x, z] = corner ? [-2050, -1485] : [goal.x, goal.z]
+  walk(x, z, dt, { quiet: Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 40, near: 1.5 })
+  return true
+}
+
+// One fixed line from the start to the top. The next hairpin is never a surprise.
+let hill: number[] | null = null
+special.climb = () => {
+  if (!g.player.inVehicle || g.player.frozen || !objective(/^Race/)) return false
+  hill ??= lane(-2493, -1596, Math.atan2(-1, 0.2), -4420, -1892)
+  if (hill) race(hill)
+  return !!hill
 }
