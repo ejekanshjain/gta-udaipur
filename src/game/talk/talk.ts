@@ -610,6 +610,12 @@ export class Talk {
     this.chats.push({ cast, lines: c.lines, next: 0, at: 0 })
   }
 
+  /** Whether someone stands in a chat, where their eyes follow whoever speaks. */
+  chatting(n: Npc) {
+    for (const c of this.chats) for (const m of c.cast.values()) if (m === n) return true
+    return false
+  }
+
   private overhear() {
     const { g, chats } = this
     const p = g.player.pos
@@ -642,6 +648,14 @@ export class Talk {
       c.at = g.time + t + 0.35
       const a: Action = /laugh/.test(line.emotion) ? 'laugh' : 'talk'
       n.person.play(a, { loop: true })
+      // The others stop talking with their hands, watch the speaker, and nod now and then.
+      for (const o of c.cast.values()) {
+        if (o === n) continue
+        o.person.play('listen', { loop: true })
+        o.person.lookAt(V.copy(n.pos).setY(n.pos.y + n.person.eyeHeight))
+        this.later(t * (0.5 + Math.random() * 0.5), () => o.person.agree())
+      }
+      n.person.lookAt(null)
     }
   }
 

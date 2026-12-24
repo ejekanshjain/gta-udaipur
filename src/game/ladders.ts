@@ -21,8 +21,8 @@ export interface Ladder {
 /** Metres that climbers keep between their middle and the wall. */
 export const OFF = 0.44
 /** Share of houses with a ladder up the back. */
-const SHARE = 0.16
-const SEGMENTS = 420
+const SHARE = 0.12
+const SEGMENTS = 700
 const NEAR = 170
 const TYPES = new Set<number>([BUILDING.oldHouse, BUILDING.oldShop, BUILDING.house, BUILDING.shop])
 
@@ -176,21 +176,24 @@ export class Ladders {
 
   private draw() {
     this.near.length = 0
+    const { pos } = this.g.player
+    for (const list of this.tiles.values()) this.near.push(...list)
+    // The closest ones go up first, in case there are more than fit.
+    const far = (l: Ladder) => (l.x - pos.x) ** 2 + (l.z - pos.z) ** 2
+    this.near.sort((a, b) => far(a) - far(b))
     let n = 0
-    for (const list of this.tiles.values())
-      for (const l of list) {
-        this.near.push(l)
-        this.turn.setFromAxisAngle(this.mesh.up, Math.atan2(l.nx, l.nz))
-        const high = l.top + 0.12 - l.foot
-        const pieces = Math.max(1, Math.round(high))
-        for (let i = 0; i < pieces && n < SEGMENTS; i++) {
-          const y = l.foot + (i * high) / pieces
-          this.at.makeRotationFromQuaternion(this.turn)
-          this.at.scale(new THREE.Vector3(1, high / pieces, 1))
-          this.at.setPosition(l.x, y, l.z)
-          this.mesh.setMatrixAt(n++, this.at)
-        }
+    for (const l of this.near) {
+      this.turn.setFromAxisAngle(this.mesh.up, Math.atan2(l.nx, l.nz))
+      const high = l.top + 0.12 - l.foot
+      const pieces = Math.max(1, Math.round(high))
+      for (let i = 0; i < pieces && n < SEGMENTS; i++) {
+        const y = l.foot + (i * high) / pieces
+        this.at.makeRotationFromQuaternion(this.turn)
+        this.at.scale(new THREE.Vector3(1, high / pieces, 1))
+        this.at.setPosition(l.x, y, l.z)
+        this.mesh.setMatrixAt(n++, this.at)
       }
+    }
     this.mesh.count = n
     this.mesh.instanceMatrix.needsUpdate = true
   }
@@ -200,12 +203,12 @@ export class Ladders {
     for (const l of this.near) {
       const out = (p.x - l.x) * l.nx + (p.z - l.z) * l.nz
       const side = Math.abs((p.x - l.x) * l.nz - (p.z - l.z) * l.nx)
-      if (side > 0.5) continue
+      if (side > 0.65) continue
       const into = -(dx * l.nx + dz * l.nz)
       // From the ground or a jump, against the wall.
       if (into > 0.7 && out > 0 && out < 0.75 && p.y > l.foot - 1 && p.y < l.top - 1) return l
       // From the roof, over the edge.
-      if (into < -0.75 && out < 0 && out > -1.35 && Math.abs(p.y - l.roof) < 0.7) return l
+      if (into < -0.75 && out < 0 && out > -1.2 && Math.abs(p.y - l.roof) < 0.7) return l
     }
     return null
   }

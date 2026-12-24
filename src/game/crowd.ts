@@ -155,10 +155,11 @@ export class Crowd {
       // shirt_3 comes in Veer's colours, so it stays out of the crowd.
       const list = people.crowdFor(this.areaKind(P.x, P.z)).filter(l => l !== 'shirt_3')
       const hour = this.g.view.sky.hour
-      const look = pick(
-        list.filter(l => !people.info(l).child || (hour > 7 && hour < 19)),
-        Math.random()
-      )
+      // Nobody wears the clothes of someone who is already close by, or the street fills with twins.
+      const worn = new Set(this.all.filter(n => n.pos.distanceTo(P) < 28).map(n => n.look))
+      const out = list.filter(l => !people.info(l).child || (hour > 7 && hour < 19))
+      const fresh = out.filter(l => !worn.has(l))
+      const look = pick(fresh.length ? fresh : out, Math.random())
       const n = this.spawnNpc(look, P.x, P.z, Math.atan2(hit.dx, hit.dz))
       const roll = Math.random()
       if (roll < 0.74) {
@@ -207,7 +208,7 @@ export class Crowd {
       const a = heading + Math.PI + (i / k) * Math.PI * 2
       return this.spawnNpc(look, x + Math.sin(a) * ring, z + Math.cos(a) * ring, a + Math.PI)
     })
-    for (const m of group) m.person.play('talk', { loop: true })
+    for (const m of group) m.person.play('listen', { loop: true })
     this.g.talk.chat(group, cast)
     return group
   }
@@ -582,7 +583,7 @@ export class Crowd {
           else n.halt(dt)
           if (d < 3.2 && player.speed < 0.4 && !k)
             n.person.lookAt(P.copy(player.pos).setY(player.pos.y + 1.6))
-          else n.person.lookAt(null)
+          else if (!this.g.talk.chatting(n)) n.person.lookAt(null)
         } else if (n.mood === 'flee') this.flee(n, dt)
         else if (n.mood === 'cower') {
           n.halt(dt)

@@ -436,7 +436,8 @@ export class Player {
     this.person.stop('fall')
     if (this.pos.y > l.top - 1.2) {
       const y = l.top - 1.5
-      this.swingOver(Math.atan2(-l.nx, -l.nz), x, y, z, 0.75, Math.max(l.top, l.roof) + 0.35)
+      this.swingOver(Math.atan2(-l.nx, -l.nz), x, y, z, 0.95, l.top + 0.5)
+      this.person.play('ladder', { loop: true, rate: 1.4 })
       return
     }
     this.state = 'ladder'
@@ -624,7 +625,18 @@ export class Player {
     const up = Math.min(1, k / 0.72)
     const over = Math.max(0, (k - 0.45) / 0.55)
     this.last.copy(this.pos)
-    if (l.over) {
+    if (this.rungs) {
+      // Backwards over the edge first, and only then down to the rungs.
+      const out = Math.min(1, k / 0.6)
+      const drop = Math.max(0, (k - 0.5) / 0.5)
+      const top = Math.max(l.fromY, l.over - 0.45)
+      const e = drop * drop * (3 - 2 * drop)
+      this.pos.set(
+        l.fromX + (l.x - l.fromX) * out,
+        l.fromY + (top - l.fromY) * Math.min(1, k / 0.3) + (l.y - top) * e,
+        l.fromZ + (l.z - l.fromZ) * out
+      )
+    } else if (l.over) {
       const e = k * k * (3 - 2 * k)
       // The hips clear the top by the height that the legs swing to.
       const lift = Math.max(0.05, l.over - 0.5 - Math.max(l.fromY, l.y))
@@ -935,6 +947,12 @@ export class Player {
         p.root.quaternion.premultiply(TURN)
         p.root.position.y += 0.9
         p.root.position.add(V.set(0, -0.9, 0).applyQuaternion(TURN))
+      }
+      if (this.rungs) {
+        // The view comes round behind the climber, away from the wall.
+        const d = Math.atan2(-this.rungs.nx, -this.rungs.nz) - this.g.camera.yaw
+        const off = Math.atan2(Math.sin(d), Math.cos(d))
+        if (Math.abs(off) > 1) this.g.camera.yaw += off * Math.min(1, dt * 4)
       }
       if (this.state === 'ladder') {
         p.locomote(0)
