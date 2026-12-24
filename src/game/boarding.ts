@@ -439,7 +439,7 @@ export class Boarding {
     this.leg = 0
     if (this.kind === 'steps') this.route()
     if (this.wet) this.g.sound.play('splash', { at: p.pos, gain: 0.4 })
-    else if (!this.hinged && this.kind !== 'steps') this.g.sound.play('step', { at: p.pos })
+    else if (!this.hinged && this.kind !== 'steps') this.g.sound.play('stepTin', { at: p.pos })
   }
 
   /** Notes where both feet stand, in the vehicle's own space. */
@@ -750,7 +750,7 @@ export class Boarding {
       }
       if (!this.stride(this.path[this.leg], dt)) return null
       this.leg++
-      if (this.leg === 2) g.sound.play('step', { at: p.pos })
+      if (this.leg === 2) g.sound.play('stepTin', { at: p.pos })
       if (this.leg === 3) {
         this.mark = t
         v.openDoor(this.via, false)

@@ -10,7 +10,7 @@ import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { padInUse, rumble } from './gamepad'
 import { type Ladder, OFF } from './ladders'
-import { doorSound, startSound, stepSound } from './noises'
+import { doorSound, fallSound, startSound, stepSound } from './noises'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
 import { type HeroId, store } from './store'
@@ -1464,7 +1464,7 @@ export class Player {
       force,
       ...how
     })
-    this.g.sound.play('bodyFall', { at: this.pos })
+    this.g.sound.play(fallSound(this.g, this.pos.x, this.pos.z), { at: this.pos })
     this.g.talk.cry(this, (velocity ?? this.vel).length() > 9 ? 'plunge' : 'hit')
   }
 

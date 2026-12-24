@@ -5,6 +5,7 @@ import { COVER, inBazaar, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import { SQUARES } from '../world/squares'
 import type { Game } from './game'
+import { fallSound } from './noises'
 import { Npc } from './npc'
 import { other } from './roads'
 import type { Casting } from './talk/talk'
@@ -450,7 +451,7 @@ export class Crowd {
     }
     w.shown = 0
     n.fall()
-    this.g.sound.play('bodyFall', { at: n.pos, gain: 0.5 })
+    this.g.sound.play(fallSound(this.g, n.pos.x, n.pos.z), { at: n.pos, gain: 0.5 })
   }
 
   /** Freezes or jumps clear of vehicles, and gets knocked down. Returns true while it moves the person. */

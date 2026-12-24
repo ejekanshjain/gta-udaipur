@@ -37,6 +37,7 @@ export const FRESH = {
   stepEarth: ['step_earth', 'step'],
   stepGrass: ['step_grass', 'step'],
   stepRun: ['step_run', 'step'],
+  stepTin: ['step_tin', 'step', 0.8, 1],
   climbWall: ['climb_wall', 'jump'],
   doorTruckOpen: ['door_truck_open', 'doorOpen'],
   doorTruckClose: ['door_truck_close', 'doorClose'],

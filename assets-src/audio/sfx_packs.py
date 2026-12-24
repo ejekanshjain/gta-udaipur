@@ -67,6 +67,24 @@ def span(a, w):
     return max(0, first - 1), last
 
 
+def walk(path):
+    """Every single step in a take, because many hold a few in a row. Heel and toe stay together."""
+    a = read(path)
+    a -= a.mean()
+    rms = frames(a)
+    starts = []
+    for e in events(rms):
+        if not starts or e - starts[-1] > 44:
+            starts.append(e)
+    cut = []
+    for e, after in zip(starts, starts[1:] + [len(rms)]):
+        end = min(after - 4, e + 70)
+        quiet = np.flatnonzero(rms[e:end] > rms[e:e + 30].max() * 0.06)
+        if len(quiet) and quiet[-1] > 10 and rms[e:end].max() > rms.max() * 0.4:
+            cut.append(a[max(0, e - 1) * HOP:(e + quiet[-1] + 4) * HOP].copy())
+    return cut
+
+
 def fault(path, w):
     """How far a take is from what we asked for. 0 is perfect."""
     try:
@@ -100,7 +118,10 @@ def tidy(a, w, level):
     if np.abs(a).max() < 1e-2:
         return None
     first, last = span(a, w)
-    a = a[first * HOP:last * HOP]
+    return finish(a[first * HOP:last * HOP], level)
+
+
+def finish(a, level):
     power = np.convolve((a[:len(a) // HOP * HOP].reshape(-1, HOP) ** 2).mean(1), np.ones(16) / 16, 'same' if len(a) > 16 * HOP else 'valid')
     a = a * 10 ** (level / 20) / np.sqrt(power.max())
     over = np.abs(a) > 0.7
@@ -124,8 +145,9 @@ def seamless(a, level):
 
 def bake(job):
     path, w = job
+    level = next(db for start, db in LEVELS if w['id'].startswith(start))
     try:
-        a = seamless(read(path), -22) if w['loop'] else tidy(read(path), w, next(db for start, db in LEVELS if w['id'].startswith(start)))
+        a = finish(path, level) if isinstance(path, np.ndarray) else seamless(read(path), -22) if w['loop'] else tidy(read(path), w, level)
     except subprocess.CalledProcessError:
         a = None
     if a is None:
@@ -144,6 +166,10 @@ def main():
         faults = dict(zip([f for f, _ in all_takes], pool.map(lambda j: fault(*j), all_takes)))
         jobs = []
         for w in wanted:
+            if w['group'] == 'steps' and w['id'].startswith('step'):
+                steps = [c for f, x in all_takes if x is w and faults[f][0] < 90 for c in walk(f)]
+                jobs += [(c, w) for c in steps[:w['takes'] + 2]]
+                continue
             mine = sorted((f for f, x in all_takes if x is w), key=lambda f: faults[f][0])
             jobs += [(f, w) for f in mine[:w['takes']] if faults[f][0] < 3]
             if mine and faults[mine[0]][0] > 1:
@@ -152,7 +178,7 @@ def main():
     packs, takes, bad = {}, {}, []
     for (f, w), r in zip(jobs, done):
         if r is None:
-            bad.append(f.stem)
+            bad.append(w['id'])
             continue
         pack = packs.setdefault(w['group'], bytearray())
         takes.setdefault(w['id'], []).append([list(packs).index(w['group']), len(pack), len(r[0]), r[1]])

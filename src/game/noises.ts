@@ -46,3 +46,9 @@ export function stepSound(g: Game, x: number, z: number, up: number, fast: boole
   if (cover === COVER.park || cover === COVER.farm) return 'stepGrass'
   return cover === COVER.paved || cover === COVER.airfield ? 'stepRoad' : 'stepEarth'
 }
+
+/** The thud of a body on the ground at a place. */
+export function fallSound(g: Game, x: number, z: number): SoundId {
+  const on = stepSound(g, x, z, 0, false)
+  return on === 'stepEarth' || on === 'stepGrass' ? 'bodyEarth' : 'bodyFall'
+}
