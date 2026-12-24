@@ -379,6 +379,15 @@ export const DISHES: readonly Dish[] = [
     served: 'bite'
   },
   {
+    id: 'rabdi',
+    name: 'Kesar Rabdi',
+    note: 'Milk boiled down for hours, with saffron on top.',
+    price: 50,
+    heal: 30,
+    energy: 4,
+    served: 'cup'
+  },
+  {
     id: 'kachori',
     name: 'Pyaaz Kachori',
     note: 'Onion and spice in a crisp shell.',
