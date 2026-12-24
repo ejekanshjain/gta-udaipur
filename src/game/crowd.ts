@@ -504,7 +504,9 @@ export class Crowd {
           : cv === COVER.park
             ? 0.8
             : 0.25
-    return busy * (h < 5.5 || h > 23.5 ? 0.18 : h < 7 || h > 22 ? 0.5 : 1)
+    // Rain and dust storms send most people indoors.
+    const out = 1 - 0.65 * this.g.weather.shelter
+    return busy * out * (h < 5.5 || h > 23.5 ? 0.18 : h < 7 || h > 22 ? 0.5 : 1)
   }
 
   private forget(n: Npc) {

@@ -36,7 +36,7 @@ import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store, taxiFare } from './store'
 import { Traffic } from './traffic'
-import { Weather } from './weather'
+import { road, Weather } from './weather'
 
 export interface Goal {
   x: number
@@ -216,9 +216,10 @@ export class Game {
       water: (x, z) => (w.shoreAt(x, z) < 0 ? w.waterLevel(x, z) : Number.NEGATIVE_INFINITY),
       firm: (x, z) => {
         const r = w.nearestRoad(x, z, 9, e => w.edgeClass[e] <= 6)
-        if ((r && r.d < w.edgeWidth[r.edge] / 2 + 0.4) || onLandmark(x, z)) return 1
+        // Rain and dust make every surface a little looser.
+        if ((r && r.d < w.edgeWidth[r.edge] / 2 + 0.4) || onLandmark(x, z)) return road.grip
         const c = w.coverAt(x, z)
-        return c === COVER.urban || c === COVER.paved ? 0.8 : 0
+        return c === COVER.urban || c === COVER.paved ? 0.8 * road.grip : 0
       }
     })
     // The evening express waits at platform 1, nose to the north.

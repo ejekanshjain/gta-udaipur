@@ -91,6 +91,7 @@ export class Ambience {
     g.sound.wind(
       Math.max(
         g.weather.rain * 0.35,
+        g.weather.air.dust * 0.9,
         g.player.vehicle ? Math.min(1, Math.abs(g.player.vehicle.speed) / 45) : 0
       )
     )
