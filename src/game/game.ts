@@ -131,7 +131,6 @@ export class Game {
   private overAt = 0
   private frames = 0
   private fpsAt = 0
-  private smooth = 0
   readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   private readonly ball = new RAPIER.Ball(0.26)
 
@@ -287,6 +286,8 @@ export class Game {
     }
     this.loading = false
     this.streamer.rush = false
+    // Loading made every frame long, which says nothing about play.
+    this.view.pace.reset()
     // Build every shader now. Compiling one mid-game freezes the picture for an instant.
     if (!thumbed) {
       thumbed = true
@@ -826,10 +827,7 @@ export class Game {
     store.set({ settings: s })
     setVibration(s.vibration)
     this.sound.volume({ master: s.master, music: s.music, effects: s.effects })
-    if (q) {
-      this.view.adapt = 1
-      this.view.setQuality(s.quality)
-    }
+    if (q) this.view.setQuality(s.quality)
     this.fill()
   }
 
@@ -1219,7 +1217,7 @@ export class Game {
     store.set({ prompt: text || this.hints.text() })
   }
 
-  /** Lowers the drawing resolution when the frame rate drops, and restores it when there is room. */
+  /** Counts frames for the frame rate readout. */
   private measure(now: number) {
     this.frames++
     if (now - this.fpsAt < 1000) return
@@ -1228,17 +1226,6 @@ export class Game {
     this.fpsAt = now
     if (this.settings.showFps || store.state.fps)
       store.set({ fps: this.settings.showFps ? Math.round(fps) : 0 })
-    if (this.loading || document.hidden || store.state.screen !== 'play') return
-    // Changing resolution costs a frame, so step down at once and only step up after a long smooth spell.
-    const { view } = this
-    this.smooth = fps > 56 ? this.smooth + 1 : 0
-    if (fps < 42 && view.adapt > 0.6)
-      view.adapt = Math.max(0.6, view.adapt - (fps < 30 ? 0.2 : 0.1))
-    else if (this.smooth > 10 && view.adapt < 1) {
-      view.adapt = Math.min(1, view.adapt + 0.1)
-      this.smooth = 0
-    } else return
-    view.resize()
   }
 }
 

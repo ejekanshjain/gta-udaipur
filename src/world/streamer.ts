@@ -6,9 +6,23 @@ import type { LandmarkData } from './landmarks'
 import type { TileData } from './tile'
 import type { Job } from './worker'
 
+/** One patch of a detailed tile. Far away it draws only its large triangles, which come first in its index range. */
+interface Part {
+  geo: THREE.BufferGeometry
+  start: number
+  count: number
+  core: number
+  x: number
+  y: number
+  z: number
+  r: number
+  fine: boolean
+}
+
 interface Piece {
   group: THREE.Group
   data: TileData
+  parts: Part[]
 }
 
 interface Slot {
@@ -24,6 +38,8 @@ interface Block {
   bx: number
   bz: number
   far: Piece | null
+  /** True when far holds the horizon version, with only main roads and the largest buildings. */
+  coarse: boolean
   pending: boolean
   slots: Slot[]
   split: boolean
@@ -33,6 +49,8 @@ export interface StreamOptions {
   near: number
   mid: number
   far: number
+  /** Past this distance a block shows only main roads and its largest buildings. */
+  horizon: number
 }
 
 const PRIMER = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
@@ -56,7 +74,7 @@ export class Streamer {
   private readonly busy: number[] = []
   private readonly jobs = new Map<number, (d: never) => void>()
   private readonly queue: {
-    kind: 'near' | 'mid' | 'far'
+    kind: 'near' | 'mid' | 'far' | 'horizon'
     tx: number
     tz: number
     d: number
@@ -77,7 +95,9 @@ export class Streamer {
   /** Runs when a near tile appears or goes, so physics and street life can follow. */
   onNear: ((t: TileData, shown: boolean) => void) | null = null
   onTrees: (() => void) | null = null
-  options: StreamOptions = { near: 150, mid: 1150, far: 15000 }
+  options: StreamOptions = { near: 150, mid: 1150, far: 15000, horizon: 3000 }
+  /** Slots and landmarks swapped to their simple versions while the lake mirror is drawn. */
+  private readonly swapped: THREE.Object3D[] = []
 
   constructor(
     private readonly w: World,
@@ -114,7 +134,7 @@ export class Streamer {
             if (tx < w.h.nx && tz < w.h.nz)
               slots.push({ tx, tz, near: null, mid: null, want: null, pending: new Set() })
           }
-        this.blocks.push({ bx, bz, far: null, pending: false, slots, split: false })
+        this.blocks.push({ bx, bz, far: null, coarse: false, pending: false, slots, split: false })
       }
   }
 
@@ -169,9 +189,11 @@ export class Streamer {
       mesh.matrixAutoUpdate = false
       g.add(mesh)
     }
+    const parts: Part[] = []
     if (t.city.index.length) {
       const geo = toGeometry(t.city)
       const p = t.city.patches
+      const core = t.city.core
       if (!p) add(geo, this.city, true)
       else
         for (let i = 0; i < p.length; i += 6) {
@@ -179,11 +201,24 @@ export class Streamer {
           const part = new THREE.BufferGeometry()
           for (const k in geo.attributes) part.setAttribute(k, geo.attributes[k])
           part.setIndex(geo.index)
-          part.setDrawRange(p[i], p[i + 1])
+          const large = core ? core[i / 6] : p[i + 1]
+          part.setDrawRange(p[i], large)
           part.boundingSphere = new THREE.Sphere(
             new THREE.Vector3(p[i + 2], p[i + 3], p[i + 4]),
             p[i + 5]
           )
+          if (large < p[i + 1])
+            parts.push({
+              geo: part,
+              start: p[i],
+              count: p[i + 1],
+              core: large,
+              x: g.position.x + p[i + 2],
+              y: p[i + 3],
+              z: g.position.z + p[i + 4],
+              r: p[i + 5],
+              fine: false
+            })
           add(part, this.city, true)
         }
     }
@@ -205,7 +240,7 @@ export class Streamer {
     g.updateMatrixWorld()
     g.visible = false
     this.group.add(g)
-    return { group: g, data: t }
+    return { group: g, data: t, parts }
   }
 
   /** Sends a new piece to the graphics card over a few frames, then runs show. One big upload would stall a frame. */
@@ -283,8 +318,9 @@ export class Streamer {
     return want ? have / want : 0
   }
 
-  update(x: number, z: number, y: number) {
-    const { near, mid, far } = this.options
+  /** x, z, and eye place the camera. y is its height above the ground. */
+  update(x: number, z: number, y: number, eye: number) {
+    const { near, mid, far, horizon } = this.options
     const { x0, z0 } = this.w.h
     // From the air, near detail is wasted. Drop it as you climb.
     const high = Math.max(0, y - 140)
@@ -296,9 +332,11 @@ export class Streamer {
         const bd = this.dist(x0 + b.bx * 1024, z0 + b.bz * 1024, 1024, x, z)
         b.split = bd < mid
         const wantFar = !b.split && bd < far
-        if (wantFar && !b.far && !b.pending)
+        // A band of 300 m either side stops a block from flipping back and forth at the line.
+        const coarse = bd > horizon + (b.far && !b.coarse ? 300 : b.far ? -300 : 0)
+        if (wantFar && !b.pending && (!b.far || b.coarse !== coarse))
           this.queue.push({
-            kind: 'far',
+            kind: coarse ? 'horizon' : 'far',
             tx: b.bx,
             tz: b.bz,
             d: 3000 + bd,
@@ -306,7 +344,9 @@ export class Streamer {
               const p = this.piece(t, 1024, false)
               this.warm(p, () => {
                 b.pending = false
+                this.drop(b.far)
                 b.far = p
+                b.coarse = coarse
               })
             }
           })
@@ -346,6 +386,7 @@ export class Streamer {
         }
       }
       this.queue.sort((a, b) => b.d - a.d)
+      this.refine(x, eye, z)
     }
     this.dispatch()
     if (this.rush) for (const f of this.ready.splice(0)) f.run()
@@ -364,12 +405,13 @@ export class Streamer {
       while (this.busy[i] < 2 && this.queue.length) {
         const q = this.queue.pop()
         if (!q) break
+        const block = q.kind === 'far' || q.kind === 'horizon'
         const b =
           this.blocks[
-            Math.floor(q.kind === 'far' ? q.tz : q.tz / 4) * Math.ceil(this.w.h.nx / 4) +
-              Math.floor(q.kind === 'far' ? q.tx : q.tx / 4)
+            Math.floor(block ? q.tz : q.tz / 4) * Math.ceil(this.w.h.nx / 4) +
+              Math.floor(block ? q.tx : q.tx / 4)
           ]
-        if (q.kind === 'far') b.pending = true
+        if (block) b.pending = true
         else b.slots.find(s => s.tx === q.tx && s.tz === q.tz)?.pending.add(q.kind)
         this.send(i, { id: this.nextId++, kind: q.kind, tx: q.tx, tz: q.tz }, ((t: TileData) => {
           this.ready.push({ d: q.d, run: () => q.done(t) })
@@ -399,6 +441,50 @@ export class Streamer {
         if (was !== (!!n || !!s.mid?.group.visible)) this.stamp++
       }
     }
+  }
+
+  /** Draws the small parts of detailed tiles only near the camera: pots, railings, bulbs, and wires. */
+  private refine(x: number, y: number, z: number) {
+    for (const b of this.blocks) {
+      if (!b.split) continue
+      for (const s of b.slots) {
+        if (!s.near?.group.visible) continue
+        for (const q of s.near.parts) {
+          const fine = Math.hypot(q.x - x, q.y - y, q.z - z) - q.r < (q.fine ? 52 : 45)
+          if (fine === q.fine) continue
+          q.fine = fine
+          q.geo.setDrawRange(q.start, fine ? q.count : q.core)
+        }
+      }
+    }
+  }
+
+  /**
+   * Swaps detailed tiles and landmarks for their simple versions, or back.
+   * The lake mirror is small and rippled, so it never shows the difference.
+   */
+  simplify(on: boolean) {
+    const list = this.swapped
+    if (!on) {
+      for (const o of list) o.visible = !o.visible
+      list.length = 0
+      return
+    }
+    for (const b of this.blocks) {
+      if (!b.split) continue
+      for (const s of b.slots)
+        if (s.near?.group.visible && s.mid) {
+          s.near.group.visible = false
+          s.mid.group.visible = true
+          list.push(s.near.group, s.mid.group)
+        }
+    }
+    for (const { mesh, coarse } of this.landmarkMeshes)
+      if (mesh.visible && coarse) {
+        mesh.visible = false
+        coarse.visible = true
+        list.push(mesh, coarse)
+      }
   }
 
   /** Picks the full or coarse model of each landmark by distance. */

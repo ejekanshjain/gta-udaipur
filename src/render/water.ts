@@ -214,7 +214,8 @@ export class Water {
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     cam: THREE.PerspectiveCamera,
-    hide: THREE.Object3D[]
+    hide: THREE.Object3D[],
+    city: { simplify(on: boolean): void }
   ) {
     let best = 900
     let level = 0
@@ -238,6 +239,8 @@ export class Water {
     c.up.set(0, 1, 0)
     c.lookAt(V.add(c.position))
     c.near = 1
+    // Nothing further than this shows through the ripples.
+    c.far = 7000
     c.layers.set(0)
     c.layers.enable(LAYER.solid)
     c.updateProjectionMatrix()
@@ -248,6 +251,7 @@ export class Water {
     const shown = hide.map(h => h.visible)
     for (const h of hide) h.visible = false
     this.group.visible = false
+    city.simplify(true)
     const auto = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false
     renderer.setRenderTarget(this.target)
@@ -255,6 +259,7 @@ export class Water {
     renderer.render(scene, c)
     renderer.setRenderTarget(null)
     renderer.shadowMap.autoUpdate = auto
+    city.simplify(false)
     this.group.visible = true
     hide.forEach((h, i) => {
       h.visible = shown[i]

@@ -4,7 +4,7 @@ import type { MeshData } from './mesh'
 import { type TileData, Tiler } from './tile'
 
 export type Job =
-  | { id: number; kind: 'near' | 'mid' | 'far'; tx: number; tz: number }
+  | { id: number; kind: 'near' | 'mid' | 'far' | 'horizon'; tx: number; tz: number }
   | { id: number; kind: 'landmarks' }
 export type ToWorker = { init: ArrayBuffer } | Job
 
@@ -32,7 +32,8 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
     self.postMessage({ id: job.id, data: list }, { transfer: moved as ArrayBuffer[] })
     return
   }
-  const t: TileData = tiler[job.kind](job.tx, job.tz)
+  const t: TileData =
+    job.kind === 'horizon' ? tiler.far(job.tx, job.tz, true) : tiler[job.kind](job.tx, job.tz)
   const list = new Set<ArrayBufferLike>([...buffers(t.city), ...buffers(t.terrain)])
   for (const a of [
     t.trees,
@@ -42,7 +43,8 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
     t.river,
     t.solid?.pos,
     t.solid?.index,
-    t.city.patches
+    t.city.patches,
+    t.city.core
   ])
     if (a?.length) list.add(a.buffer)
   self.postMessage({ id: job.id, data: t }, { transfer: [...list] as ArrayBuffer[] })

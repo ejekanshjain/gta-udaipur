@@ -7,6 +7,7 @@ import { type Atlas, loadAtlas } from './atlas'
 import { Clutter } from './clutter'
 import { cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
+import { Pace } from './pace'
 import { Rain } from './rain'
 import { LAYER, Shadows } from './shadows'
 import { shared } from './shared'
@@ -30,6 +31,7 @@ interface Preset {
   near: number
   mid: number
   far: number
+  horizon: number
   trees: number
   samples: number
 }
@@ -47,6 +49,7 @@ export const PRESETS: Record<Quality, Preset> = {
     near: 70,
     mid: 620,
     far: 7000,
+    horizon: 1800,
     trees: 700,
     samples: 0
   },
@@ -62,6 +65,7 @@ export const PRESETS: Record<Quality, Preset> = {
     near: 110,
     mid: 850,
     far: 11000,
+    horizon: 2600,
     trees: 1000,
     samples: 0
   },
@@ -77,6 +81,7 @@ export const PRESETS: Record<Quality, Preset> = {
     near: 200,
     mid: 1300,
     far: 16000,
+    horizon: 4200,
     trees: 1700,
     samples: 0
   }
@@ -95,8 +100,8 @@ export class View {
   readonly clutter: Clutter
   readonly rain = new Rain()
   readonly shadows: Shadows
-  /** Share of the preset resolution in use, lowered when frames run long. */
-  adapt = 1
+  /** Trims the drawing size when frames run long. */
+  readonly pace: Pace
   private quality: Quality = 'medium'
   /** Lightning brightness, 0 to 1. */
   flash = 0
@@ -125,6 +130,7 @@ export class View {
     this.preset = PRESETS[quality]
     this.output = new Output(renderer, this.preset.samples)
     this.shadows = new Shadows(renderer, scene)
+    this.pace = new Pace(renderer)
     this.clutter = new Clutter(world, ground, new Occupancy(world), trees.sheet, trees.cells)
     this.noMirror.push(this.clutter.group)
     this.scene.add(this.rain.mesh, this.clutter.group, streamer.group, water.group, trees.group)
@@ -202,11 +208,12 @@ export class View {
     this.output.bloom = p.bloom
     this.output.occlusion = q !== 'low'
     this.water.mirror = p.mirror
-    this.streamer.options = { near: p.near, mid: p.mid, far: p.far }
+    this.streamer.options = { near: p.near, mid: p.mid, far: p.far, horizon: p.horizon }
     this.trees.farRange = p.trees
     this.trees.nearRange = q === 'low' ? 60 : 105
     this.trees.dirty = true
     this.clutter.enabled = q !== 'low'
+    this.pace.reset()
     this.sky.setShadow(p.shadow, p.reach)
     this.shadows.resize(...p.shadowNear, ...p.shadowFar)
     this.resize()
@@ -219,7 +226,7 @@ export class View {
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(w, h, false)
     const most = Math.sqrt(PIXELS[this.quality] / (w * h * dpr * dpr))
-    this.output.scale = Math.min(this.preset.scale, most) * this.adapt
+    this.output.scale = Math.min(this.preset.scale, most)
     this.output.resize(w * dpr, h * dpr, this.preset.samples)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -266,7 +273,8 @@ export class View {
     this.streamer.update(
       cam.position.x,
       cam.position.z,
-      cam.position.y - this.ground.at(cam.position.x, cam.position.z)
+      cam.position.y - this.ground.at(cam.position.x, cam.position.z),
+      cam.position.y
     )
     this.streamer.cullLandmarks(cam.position.x, cam.position.z)
     this.trees.update(cam.position, this.streamer.trees())
@@ -282,15 +290,19 @@ export class View {
       this.paintLamps()
     }
     cam.updateMatrixWorld()
+    this.pace.begin()
     // The lake mirror and the cached shadows take turns, so no frame pays for both.
-    if (this.frame++ % 2 === 0) this.water.reflect(this.renderer, this.scene, cam, this.noMirror)
+    if (this.frame++ % 2 === 0)
+      this.water.reflect(this.renderer, this.scene, cam, this.noMirror, this.streamer)
     else {
       this.shadows.stamp = this.streamer.stamp
       this.shadows.update(this.focus, shared.uSunDir.value, dt * 2)
     }
     this.output.exposure = this.sky.exposure * (1 + this.flash * 1.6)
     this.sky.refreshReflections()
+    this.output.fraction = this.pace.fraction
     this.output.render(this.scene, cam)
+    this.pace.end(dt)
   }
 }
 

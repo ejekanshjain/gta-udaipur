@@ -77,8 +77,6 @@ async function measure(s, seconds) {
   const x = road?.x ?? s.at[0]
   const z = road?.z ?? s.at[1]
   await g.travel(x, z, 0)
-  g.view.adapt = 1
-  g.view.resize()
   g.view.sky.hour = s.hour
   const w = g.weather
   if (typeof w.state === 'string') w.set(s.weather ?? 'clear', 600, true)
@@ -338,8 +336,8 @@ try {
   await page.waitForFunction('window.game', { timeout: 90_000 })
   await page.evaluate(() => {
     window.game.command({ do: 'start', fresh: true })
-    // Resolution stays fixed, so runs compare like for like.
-    window.game.measure = () => {}
+    // Resolution stays fixed, so runs compare like for like. The pacer's own timer would also clash with the one here.
+    window.game.view.pace.fixed = true
   })
   await page.waitForFunction(() => window.game.input.active, { timeout: 90_000 })
   const file = fileOf(label + (uncapped ? '-uncapped' : ''), quality)

@@ -291,8 +291,8 @@ export class Tiler {
     }
   }
 
-  /** One 1024 m block of distant land with only its larger buildings. */
-  far(bx: number, bz: number): TileData {
+  /** One 1024 m block of distant land with only its larger buildings. horizon keeps just main roads and landmarks-sized buildings, for blocks kilometres away. */
+  far(bx: number, bz: number, horizon = false): TileData {
     const ox = this.w.h.x0 + bx * 1024
     const oz = this.w.h.z0 + bz * 1024
     const m = new MeshBuilder(ox, oz)
@@ -302,7 +302,7 @@ export class Tiler {
     for (let j = 0; j < side; j++)
       for (let i = 0; i < side; i++)
         grid[j * side + i] = this.ground.base(ox + i * step, oz + j * step)
-    this.roads(m, ox, oz, 1024, grid, side, -1, null)
+    this.roads(m, ox, oz, 1024, grid, side, horizon ? -2 : -1, null)
     const g = (x: number, z: number) => sample(grid, side, (x - ox) / step, (z - oz) / step)
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 4; j++)
@@ -313,7 +313,8 @@ export class Tiler {
             const q = b.pts[(k + 1) % b.pts.length]
             a += p[0] * q[1] - q[0] * p[1]
           }
-          if (a / 2 > 130 || hash(b.seed, k0) < 0.3) this.simple(m, b, g, false)
+          if (a / 2 > (horizon ? 600 : 130) || hash(b.seed, k0) < (horizon ? 0.05 : 0.3))
+            this.simple(m, b, g, false)
         }
     return {
       tx: bx,
@@ -732,7 +733,7 @@ export class Tiler {
       if (w.deck[e] && this.ground.quay(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1]))
         continue
       if (detail === 0 && (cls === ROAD.foot || cls === ROAD.service)) continue
-      if (detail < 0 && cls > ROAD.tertiary) continue
+      if (detail < 0 && cls > (detail < -1 ? ROAD.primary : ROAD.tertiary)) continue
       const hw = w.edgeWidth[e] / 2 + (detail < 0 ? 1 : 0)
       const one = !!(w.edgeFlags[e] & 1)
       const old = cls >= ROAD.street
