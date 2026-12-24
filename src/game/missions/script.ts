@@ -194,8 +194,9 @@ export class Script {
     this.free(dt)
     for (const f of this.loops) f(dt)
     if (this.ended) return
-    for (let i = this.waiting.length - 1; i >= 0; i--)
-      if (this.waiting[i].test()) {
+    // A test may end the mission, which empties the list.
+    for (let i = this.waiting.length - 1; i >= 0 && !this.ended; i--)
+      if (this.waiting[i].test() && !this.ended) {
         const w = this.waiting.splice(i, 1)[0]
         w.ok()
       }
@@ -729,17 +730,27 @@ export class Script {
     for (const n of list) this.g.gang.wake(n)
     const stops = list.map(n => this.track(n, 'enemy', 'Enemy'))
     const live = list.map(() => true)
+    let warned = false
     try {
       await this.until(() => {
         let left = 0
+        let near = 1e9
         list.forEach((n, i) => {
-          if (n.alive && !n.gone && !this.g.gang.surrendered(n)) left++
-          else if (live[i]) {
+          if (n.alive && !n.gone && !this.g.gang.surrendered(n)) {
+            left++
+            near = Math.min(near, n.pos.distanceTo(this.g.player.pos))
+          } else if (live[i]) {
             live[i] = false
             stops[i]()
           }
         })
         this.counter('Defeated', list.length - left, list.length)
+        if (left && near > 130) {
+          if (!warned)
+            this.g.notify('Too Far', 'Go back to the fight, or the mission fails.', 'bad')
+          warned = true
+          if (near > 220) this.lose('You walked away from the fight.')
+        } else warned = false
         return left === 0
       })
     } finally {
