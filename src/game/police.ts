@@ -6,6 +6,7 @@ import type { Game } from './game'
 import { Officer, type Orders } from './officer'
 import { other } from './roads'
 import { store, type WeaponId } from './store'
+import { Witness } from './witness'
 
 export type Crime =
   | 'theft'
@@ -57,6 +58,8 @@ interface Unit {
   /** Seconds the jeep has stood still while chasing. */
   idle: number
   home: { x: number; z: number }
+  /** When a boat crew may fire next. */
+  fireAt: number
 }
 
 const P = new THREE.Vector3()
@@ -72,6 +75,7 @@ export class Police {
   private readonly loose: Officer[] = []
   private readonly beat: Officer[] = []
   private unseen = 0
+  private told = false
   private callAt = 0
   private beatAt = 0
   private blockAt = 0
@@ -96,37 +100,80 @@ export class Police {
   /** Stars can't fall below this while a mission holds them. */
   floor = 0
 
-  constructor(private readonly g: Game) {}
+  /** The clothes and vehicle in the description. */
+  private wantedLook = ''
+  private wantedRide: Vehicle | null = null
+  private readonly witness: Witness
 
+  constructor(private readonly g: Game) {
+    this.witness = new Witness(g)
+  }
+
+  /** Reports something the player did. Officers act on what they see or hear. Quiet crimes need a caller. */
   crime(c: Crime, at: THREE.Vector3) {
     if (!this.enabled || this.g.safe) return
     const watched = this.beat.some(
       o => o.up && o.n.pos.distanceTo(at) < 48 && this.g.clearView(o.n.pos, at)
     )
-    // Small crimes need a witness.
-    const seen =
-      watched ||
-      c === 'murder' ||
-      c === 'hitCop' ||
-      c === 'gunfire' ||
-      this.g.crowd.all.some(
-        n => n.alive && n.pos.distanceTo(at) < 38 && n.pos.distanceTo(at) > 0.5
-      ) ||
-      this.sees()
-    if (!seen) return
+    const loud = c === 'murder' || c === 'hitCop' || c === 'gunfire'
+    if (watched || loud || this.stars || this.sees()) {
+      this.add(c)
+      // A constable who sees it happen steps in at once.
+      if (watched) this.first()
+      return
+    }
+    const place = this.g.player.pos.clone()
+    const ride = this.g.player.ridden
+    this.witness.look(at, c === 'theft' || c === 'carjack' ? null : at, () => {
+      this.add(c)
+      this.first()
+      // The caller describes what they saw, not where you went since.
+      this.lastSeen.copy(place)
+      this.wantedRide = ride
+    })
+  }
+
+  private add(c: Crime) {
     this.heat = Math.min(330, this.heat + HEAT[c] * (this.stars ? 0.7 : 1))
-    // A constable who sees it happen steps in at once.
-    if (watched) this.heat = Math.max(this.heat, STARS[0] + 1)
     this.unseen = 0
-    this.lastSeen.copy(this.g.player.pos)
+    this.spotted()
     this.count()
+  }
+
+  /** Lights the first star. */
+  private first() {
+    this.heat = Math.max(this.heat, STARS[0] + 1)
+    this.count()
+  }
+
+  /** Officers note where you are, what you wear, and what you drive. */
+  private spotted() {
+    const { player } = this.g
+    this.lastSeen.copy(player.pos)
+    this.wantedLook = player.person.look
+    this.wantedRide = player.vehicle
+  }
+
+  /** True when you no longer match the description: other clothes, or another vehicle than the one they look for. */
+  get disguised() {
+    const { player } = this.g
+    if (this.unseen < 2) return false
+    return (
+      player.person.look !== this.wantedLook ||
+      (player.inVehicle && !!player.vehicle && player.vehicle !== this.wantedRide)
+    )
+  }
+
+  /** Whether this person is on the phone to the police, so the crowd leaves them standing. */
+  phoning(at: THREE.Vector3) {
+    return this.witness.at === at
   }
 
   /** Sets the wanted level outright. */
   set(stars: number) {
     this.heat = stars ? STARS[stars - 1] + 1 : 0
     this.unseen = 0
-    this.lastSeen.copy(this.g.player.pos)
+    this.spotted()
     this.count()
   }
 
@@ -160,19 +207,24 @@ export class Police {
   /** Whether any officer has eyes on the player. */
   private sees() {
     const p = this.g.player.pos
+    // Someone who no longer fits the description must come close to be recognised.
+    const eye = this.disguised ? 0.25 : 1
     for (const u of this.units)
       if (
         u.crew &&
-        u.driver.v.position.distanceTo(p) < 60 &&
+        u.driver.v.position.distanceTo(p) < 60 * eye &&
         this.g.clearView(u.driver.v.position, p)
       )
         return true
     for (const o of this.feet())
-      if (o.up && o.far < 45 * this.g.combat.stealth.shown && this.g.clearView(o.n.pos, p))
+      if (o.up && o.far < 45 * eye * this.g.combat.stealth.shown && this.g.clearView(o.n.pos, p))
         return true
     if (this.heli) {
       const h = this.heli.v.position
-      if (Math.hypot(h.x - p.x, h.z - p.z) < 75 && this.g.clearView(P.copy(h).setY(h.y - 2), p))
+      if (
+        Math.hypot(h.x - p.x, h.z - p.z) < 75 * eye &&
+        this.g.clearView(P.copy(h).setY(h.y - 2), p)
+      )
         return true
     }
     return false
@@ -201,10 +253,71 @@ export class Police {
       state,
       since: time,
       idle: 0,
-      home: { x, z }
+      home: { x, z },
+      fireAt: 0
     }
     this.units.push(u)
     return u
+  }
+
+  /** True while the player is out on a lake, where jeeps are no use. */
+  private get afloat() {
+    const { player, world: w } = this.g
+    const cls = player.vehicle?.spec.class
+    return (cls === 'boat' || player.state === 'swim') && w.shoreAt(player.pos.x, player.pos.z) < -8
+  }
+
+  /** Sends a police boat from open water behind the camera or far across the lake. */
+  private launch() {
+    const { world: w, player, view, fleet, time, night } = this.g
+    const look = view.camera.getWorldDirection(Q)
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2
+      const r = 70 + Math.random() * 90
+      const [dx, dz] = [Math.sin(a), Math.cos(a)]
+      const [x, z] = [player.pos.x + dx * r, player.pos.z + dz * r]
+      if (w.shoreAt(x, z) > -9 || !this.free(x, z)) continue
+      if (dx * look.x + dz * look.z > 0.3 && r < 130) continue
+      // The same lake, not one behind a dam.
+      if (Math.abs(w.waterLevel(x, z) - w.waterLevel(player.pos.x, player.pos.z)) > 0.5) continue
+      let open = true
+      for (let k = 0.1; k < 1; k += 0.1)
+        if (w.shoreAt(player.pos.x + dx * r * k, player.pos.z + dz * r * k) > 0) open = false
+      if (!open) continue
+      const v = fleet.spawn('policeBoat', x, w.waterLevel(x, z), z, a + Math.PI, { mode: 'driven' })
+      v.siren = true
+      v.lights = night > 0.3
+      const d = new Driver(this.g, v)
+      d.nerve = Math.min(1, 0.8 + this.stars * 0.05)
+      this.units.push({
+        driver: d,
+        crew: 2,
+        out: [],
+        state: 'chase',
+        since: time,
+        idle: 0,
+        home: { x, z },
+        fireAt: time + 3
+      })
+      return
+    }
+  }
+
+  /** Works a police boat: closes in, comes alongside, and fires when the law allows it. */
+  private patrolBoat(u: Unit, o: Orders, dt: number) {
+    const { player, time, combat, sound } = this.g
+    const { v } = u.driver
+    const run = player.vehicle ? Math.abs(player.vehicle.speed) : 0
+    u.driver.ram = this.stars >= 3
+    u.driver.gap = 6
+    u.driver.update(dt, o.goal.x, o.goal.z, run)
+    const d = v.position.distanceTo(player.pos)
+    if (!o.lethal || !o.seen || d > 45 || time < u.fireAt) return
+    u.fireAt = time + 0.9 + Math.random() * 1.4
+    P.copy(v.position).setY(v.position.y + 2)
+    if (!this.g.clearView(v.position, player.pos)) return
+    combat.volley(P, player.pos, 0.06)
+    sound.play('pistol', { at: v.position })
   }
 
   private free(x: number, z: number) {
@@ -349,6 +462,7 @@ export class Police {
     const { player, time, combat } = this.g
     const p = player.pos
     this.patrol()
+    this.witness.update(dt)
     if (this.stars === 0) {
       this.heat = Math.max(0, this.heat - dt * 0.8)
       this.goHome(dt)
@@ -357,8 +471,20 @@ export class Police {
     const seen = this.sees()
     if (seen) {
       this.unseen = 0
-      this.lastSeen.copy(p)
-    } else this.unseen += dt
+      this.spotted()
+    } else {
+      // They look for the wrong person, so the search dies down sooner.
+      const hidden = this.disguised
+      this.unseen += dt * (hidden ? 2.5 : 1)
+      if (hidden && !this.told) {
+        this.told = true
+        this.g.notify(
+          'They Lost Your Description',
+          'Stay calm and keep away from officers.',
+          'good'
+        )
+      }
+    }
     const evading = this.unseen > 2
     store.set({ evading })
     if (this.unseen > 9 + this.stars * 7 && !this.floor) {
@@ -425,7 +551,11 @@ export class Police {
     ).length
     if (active < JEEPS[this.stars] && time > this.callAt) {
       this.callAt = time + 6.5 - this.stars * 0.8
-      this.dispatch()
+      if (!this.afloat) this.dispatch()
+      else if (
+        this.units.filter(u => u.driver.v.kind === 'policeBoat').length < Math.min(3, this.stars)
+      )
+        this.launch()
     }
     const v = player.vehicle
     if (
@@ -450,6 +580,10 @@ export class Police {
       }
     if (v.dead || v === player.vehicle) {
       this.loose.push(...u.out.splice(0))
+      return
+    }
+    if (v.spec.class === 'boat') {
+      this.patrolBoat(u, o, dt)
       return
     }
     const run = player.inVehicle
@@ -532,7 +666,14 @@ export class Police {
     const { player, combat } = this.g
     const v = player.vehicle
     const reach = v ? v.spec.size.x / 2 + 1.7 : 2
-    const held = feet.some(o => o.far < reach)
+    const held =
+      feet.some(o => o.far < reach) ||
+      this.units.some(
+        u =>
+          u.driver.v.spec.class === 'boat' &&
+          !u.driver.v.dead &&
+          u.driver.v.position.distanceTo(player.pos) < 9
+      )
     const still = (v ? Math.abs(v.speed) : player.speed) < 0.8 && !combat.busy && !player.aiming
     if (held && !still) this.patience -= dt * 2
     else if (held) this.patience -= dt * 0.25
@@ -653,6 +794,7 @@ export class Police {
   private standDown() {
     const { player, time, sound } = this.g
     sound.siren(false, null)
+    this.told = false
     this.cuffs = 0
     if (player.person.playing('handsUp')) player.person.stop('handsUp')
     for (const u of this.units) {
@@ -723,6 +865,8 @@ export class Police {
 
   /** Clears the wanted level and every officer. */
   reset() {
+    this.witness.stop()
+    this.told = false
     this.heat = 0
     this.floor = 0
     this.unseen = 0
@@ -745,5 +889,6 @@ export class Police {
     for (const u of this.units) if (this.stars && !u.driver.v.dead) yield u.driver.v.position
     if (this.stars) for (const o of this.feet()) if (o.n.alive) yield o.n.pos
     if (this.heli) yield this.heli.v.position
+    if (this.witness.at) yield this.witness.at
   }
 }

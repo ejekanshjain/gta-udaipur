@@ -38,6 +38,7 @@ import { areaAt, Navigator, streetAt } from './roads'
 import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store, taxiFare } from './store'
+import { Street } from './street'
 import { Traffic } from './traffic'
 import { sell } from './weapons/shop'
 import { drawThumbs } from './weapons/thumbs'
@@ -84,6 +85,7 @@ export class Game {
   readonly player: Player
   readonly crowd: Crowd
   readonly traffic: Traffic
+  readonly street: Street
   readonly police: Police
   readonly combat: Combat
   readonly gang: Gang
@@ -157,6 +159,7 @@ export class Game {
     this.camera = new GameCamera(view.camera, physics)
     this.crowd = new Crowd(this)
     this.traffic = new Traffic(this)
+    this.street = new Street(this)
     this.police = new Police(this)
     this.combat = new Combat(this)
     this.cheats = new Cheats(this)
@@ -302,6 +305,7 @@ export class Game {
     const back = store.state.screen
     store.set({ screen: 'loading', loading: { label: `Heading to ${areaAt(x, z)}`, done: 0 } })
     this.input.active = false
+    this.street.clear()
     this.traffic.clear()
     this.crowd.clear()
     this.fauna.clear()
@@ -481,7 +485,8 @@ export class Game {
     let best: { v: Vehicle; d: number } | null = null
     for (const v of this.fleet.all) {
       if (v.dead || v.kind === 'airliner' || Math.abs(v.speed) > 8) continue
-      const d = v.position.distanceTo(at) - Math.max(v.spec.size.x, v.spec.size.z * 0.6) / 2
+      if (Math.abs(v.position.x - at.x) > 20 || Math.abs(v.position.z - at.z) > 20) continue
+      const d = v.gap(at)
       // The vehicle a mission asks for wins over traffic that happens to pass.
       if (d < range - 1.6 && this.markers.wants(v.position)) return { v, d }
       if (d < range - 1.6 && (!best || d < best.d)) best = { v, d }
@@ -933,6 +938,7 @@ export class Game {
       this.contacts.update()
       this.debris.update(dt)
       this.traffic.update(dt)
+      this.street.update(dt)
       this.rideAlong()
       this.fauna.update(dt)
       this.riding.carry()
@@ -1198,7 +1204,8 @@ export class Game {
       if (!text && beast) text = `Press {F} to ride the ${beast.kind}`
       else if (!text && near)
         text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
-    } else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()
+    } else if (player.wiring > 0 && player.inVehicle) text = 'Hot-wiring the engine…'
+    else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()
     else if (player.state === 'riding') text = this.riding.prompt()
     if (!text && player.state === 'foot' && !player.frozen) text = this.fauna.dogs.prompt()
     if (this.police.arresting) text = 'Keep still to give up, or run to escape'

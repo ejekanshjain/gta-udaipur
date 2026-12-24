@@ -83,6 +83,8 @@ function city(x: number, z: number, hour: number) {
     police: { stars: 0 },
     sound: { play() {} },
     seats: new Map(),
+    street: { carts: [] },
+    missions: { active: true },
     later() {}
   }
   const traffic = new Traffic(g as unknown as Game)

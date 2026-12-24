@@ -38,6 +38,8 @@ export class Player {
   stamina = 1
   vehicle: Vehicle | null = null
   seat = 0
+  /** Seconds of work left under the dashboard before a stolen engine starts. */
+  wiring = 0
   /** Locks movement during scripted moments. */
   frozen = false
   aiming = false
@@ -616,10 +618,17 @@ export class Player {
     this.person.seatTime = 0.22
     this.g.settle(this.person, v, seat)
     v.openDoor(seat, false)
-    v.engineOn = !v.dead
     if (seat === 0) v.mode = 'driven'
     this.g.sound.play('doorClose', { at: v.position })
-    this.g.sound.play('starter', { at: v.position })
+    this.wiring = v.locked && seat === 0 ? (v.spec.class === 'bike' ? 1 : 1.9) : 0
+    if (this.wiring) {
+      v.locked = v.engineOn = false
+      if (v.doors.size) this.g.sound.play('glass', { at: v.position })
+      this.g.traffic.alarm(v)
+    } else {
+      v.engineOn = !v.dead
+      this.g.sound.play('starter', { at: v.position })
+    }
     this.g.onBoard(v)
     this.ride()
   }
@@ -638,9 +647,20 @@ export class Player {
     this.person.locomote(0)
   }
 
-  private drive(_dt: number) {
+  private drive(dt: number) {
     const v = this.vehicle
     if (!v || this.seat !== 0) return
+    if (this.wiring > 0) {
+      const was = this.wiring
+      this.wiring -= dt
+      // The first spark never catches. The second one does.
+      if (this.wiring <= 0 || (was > 0.8 && this.wiring <= 0.8))
+        this.g.sound.play('starter', { at: v.position, rate: this.wiring <= 0 ? 1 : 0.85 })
+      v.input.throttle = v.input.steer = 0
+      v.input.handbrake = true
+      if (this.wiring <= 0) v.engineOn = !v.dead
+      return
+    }
     const { input } = this.g
     const i = v.input
     // The left trigger brakes, so controllers aim from a vehicle with the left bumper.

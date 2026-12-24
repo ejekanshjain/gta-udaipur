@@ -9,7 +9,7 @@ import { GROUP } from './physics'
 type Rgb = [number, number, number]
 type Parts = THREE.BufferGeometry[]
 
-const paint = (g: THREE.BufferGeometry, [r, gr, b]: Rgb) => {
+export const paint = (g: THREE.BufferGeometry, [r, gr, b]: Rgb) => {
   const flat = g.index ? g.toNonIndexed() : g
   const n = flat.getAttribute('position').count
   const c = new THREE.Color().setRGB(r / 255, gr / 255, b / 255, THREE.SRGBColorSpace)
@@ -19,8 +19,16 @@ const paint = (g: THREE.BufferGeometry, [r, gr, b]: Rgb) => {
   flat.deleteAttribute('uv')
   return flat
 }
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: Rgb, lean = 0) =>
-  paint(new THREE.BoxGeometry(w, h, d).rotateX(lean).translate(x, y, z), c)
+export const box = (
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  c: Rgb,
+  lean = 0
+) => paint(new THREE.BoxGeometry(w, h, d).rotateX(lean).translate(x, y, z), c)
 /** A turned shape from pairs of radius and height. */
 const turned = (p: [number, number][], c: Rgb, sides = 14) =>
   paint(
@@ -32,7 +40,7 @@ const turned = (p: [number, number][], c: Rgb, sides = 14) =>
   )
 
 const WOOD: Rgb = [168, 128, 84]
-const crate = (fruit: Rgb): Parts => {
+export const crate = (fruit: Rgb): Parts => {
   const out: Parts = [box(0.5, 0.02, 0.34, 0, -0.13, 0, WOOD)]
   for (const y of [-0.09, 0.01, 0.11])
     out.push(
@@ -318,6 +326,12 @@ export class Debris {
     const t: Thing = { kind, body, spot, fall: 0, quiet: 0 }
     this.things.push(t)
     this.bodies.set(body.handle, t)
+  }
+
+  /** Scatters fruit crates around a point. */
+  spill(at: THREE.Vector3) {
+    for (let i = 0; i < 3 && this.things.length < MAX; i++)
+      this.add(i % 2, at.x + Math.cos(i * 2.1) * 0.8, at.y + 0.5, at.z + Math.sin(i * 2.1) * 0.8, i)
   }
 
   /** Stands a police barricade across a road. */

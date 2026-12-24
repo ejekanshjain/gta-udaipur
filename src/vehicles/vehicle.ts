@@ -173,6 +173,8 @@ export class Vehicle {
   /** Share of the height under water, for vehicles that aren't boats. */
   wet = 0
   splashed = false
+  /** The owner took the key, so the engine must be hot-wired. */
+  locked = false
   /** Share of every hit that is shrugged off, and the health that hits can't take. Missions set them. */
   soak = 0
   least = 0
@@ -794,6 +796,15 @@ export class Vehicle {
   openDoor(seat: number, open: boolean) {
     const d = this.doors.get(seat)
     if (d) d.want = open ? 1 : 0
+  }
+
+  /** Metres from the bodywork to someone beside it. Wings and rotors don't count. */
+  gap(p: THREE.Vector3) {
+    const { size } = this.spec
+    V.copy(p).sub(this.position).applyQuaternion(Q.copy(this.quaternion).invert())
+    const up = Math.max(0, V.y - size.y, -V.y - 1.6)
+    const side = Math.max(0, Math.abs(V.x) - Math.min(size.x / 2, 1.5))
+    return Math.hypot(side, up, Math.max(0, Math.abs(V.z) - size.z / 2))
   }
 
   /** World transform of a seat's cushion. */

@@ -5,6 +5,7 @@ import { SPECS } from '../vehicles/specs'
 import { COVER, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import { PARK_STRIDE } from '../world/tile'
+import { Berths } from './berths'
 import type { Game } from './game'
 import { Npc } from './npc'
 import { type Fright, Reckless } from './reckless'
@@ -36,6 +37,8 @@ export interface Car {
   off: [number, number]
   /** Half the width of the last two streets laid. */
   half: [number, number]
+  /** Dressed with marigold strings. */
+  wedding: boolean
   /** Rides against the traffic along the right-hand edge. */
   wrong: boolean
   /** Everyone aboard. They only get bodies near the player. */
@@ -213,9 +216,11 @@ export class Traffic {
 
   /** Tells who got a fright from the player's driving. Voices and crowds listen to it. */
   readonly reckless: Reckless
+  private readonly berths: Berths
 
   constructor(private readonly g: Game) {
     this.reckless = new Reckless(g)
+    this.berths = new Berths(g)
     this.reckless.listeners.add(f => this.react(f))
   }
 
@@ -394,14 +399,18 @@ export class Traffic {
           ? w.edgeA[hit.edge]
           : w.edgeB[hit.edge]
       if (!canEnter(w, hit.edge, start)) continue
-      const kind = this.kindFor(hit.edge)
+      const wedding = Math.random() < 0.012 && w.edgeWidth[hit.edge] > 5.4
+      const kind = wedding ? 'ambassador' : this.kindFor(hit.edge)
       const long = SPECS[kind].size.z / 2 + 4
       let clear = true
       for (const v of this.g.fleet.all)
         if (Math.hypot(v.position.x - P.x, v.position.z - P.z) < long + v.spec.size.z / 2)
           clear = false
       if (!clear) continue
-      const v = this.g.fleet.spawn(kind, P.x, P.y, P.z, 0, { mode: 'rail' })
+      const v = this.g.fleet.spawn(kind, P.x, P.y, P.z, 0, {
+        mode: 'rail',
+        ...(wedding ? { color: 0xeceae4 } : {})
+      })
       const two = TWO.has(kind)
       const near = Math.random()
       const c: Car = {
@@ -422,6 +431,7 @@ export class Traffic {
         off: [-2, -2],
         half: [w.edgeWidth[hit.edge] / 2, w.edgeWidth[hit.edge] / 2],
         wrong: two && w.edgeWidth[hit.edge] > 6 && !(w.edgeFlags[hit.edge] & 1) && near > 0.92,
+        wedding,
         crew: this.crewFor(v, crowd.areaKind(P.x, P.z)),
         riders: [],
         hollow: false,
@@ -507,7 +517,7 @@ export class Traffic {
     return { s: at, d }
   }
 
-  private inView(p: THREE.Vector3) {
+  inView(p: THREE.Vector3) {
     return FRUSTUM.containsPoint(p)
   }
 
@@ -662,6 +672,8 @@ export class Traffic {
     for (const a of animals.all)
       if (Math.abs(a.position.x - px) < reach && Math.abs(a.position.z - pz) < reach)
         see(a.position.x, a.position.z, a.radius, a.radius, 0, LIVING)
+
+    for (const o of this.g.street.carts) see(o.at.x, o.at.z, 0.6, 1.2, 0, 0)
 
     const two = TWO.has(me.kind)
     // The longer they wait, the tighter the gaps they try.
@@ -969,7 +981,9 @@ export class Traffic {
       }
     }
     this.reckless.update(this.cars)
+    this.wail()
     if (!this.enabled) return
+    this.berths.update(false)
     if (time > this.spawnAt && this.cars.length < this.target * this.density()) {
       this.spawnAt = time + 0.06
       this.spawn()
@@ -983,6 +997,7 @@ export class Traffic {
   /** Fills the streets at once, behind the loading screen. */
   populate() {
     this.hidden = true
+    this.berths.update(true)
     const want = this.target * this.density()
     for (let i = 0; i < 150 && this.cars.length < want; i++) this.spawn()
     for (let i = 0; i < 8; i++) this.park()
@@ -1108,6 +1123,31 @@ export class Traffic {
     c.riders.length = 0
   }
 
+  /** Sets off a car's alarm, which brings the street's eyes to it. */
+  alarm(v: Vehicle) {
+    if (v.spec.class !== 'car' || v.kind === 'auto' || hash(v.seed, 8) > 0.6) return
+    this.alarms.set(v, this.g.time + 14)
+  }
+  private readonly alarms = new Map<Vehicle, number>()
+  private wailAt = 0
+
+  /** Hoots and blinks every vehicle whose alarm is on. */
+  private wail() {
+    const { time, sound, fleet, night } = this.g
+    // A hard knock wakes the alarm of a parked car as well.
+    for (const v of this.parked.values()) if (v.crashed > 2.5 && !this.alarms.has(v)) this.alarm(v)
+    if (!this.alarms.size || time < this.wailAt) return
+    this.wailAt = time + 0.42
+    const beat = Math.floor(time / 0.42) % 2 === 0
+    for (const [v, until] of this.alarms) {
+      const over = time > until || v.dead || !fleet.all.has(v)
+      v.indicator = over ? 0 : beat ? 1 : -1
+      if (v !== this.g.player.vehicle) v.lights = !over && beat && night > 0
+      if (over) this.alarms.delete(v)
+      else if (beat) sound.play('horn', { at: v.position, gain: 0.7, rate: 1.18 })
+    }
+  }
+
   /** Hands a vehicle to the player, turning out whoever was in it. */
   release(v: Vehicle, jacked: boolean) {
     for (const [k, q] of this.parked)
@@ -1171,10 +1211,9 @@ export class Traffic {
                   ],
                   r
                 )
-        this.parked.set(
-          key,
-          fleet.spawn(kind, a[i], a[i + 1] + 0.012, a[i + 2], a[i + 3], { mode: 'rest' })
-        )
+        const v = fleet.spawn(kind, a[i], a[i + 1] + 0.012, a[i + 2], a[i + 3], { mode: 'rest' })
+        v.locked = true
+        this.parked.set(key, v)
         made++
       }
     }
@@ -1185,6 +1224,7 @@ export class Traffic {
     while (this.cars.length) this.drop(0)
     for (const v of this.parked.values()) this.g.fleet.remove(v)
     this.parked.clear()
+    this.berths.clear()
     for (const v of this.loose) if (v !== this.g.player.vehicle) this.g.fleet.remove(v)
     this.loose.clear()
   }

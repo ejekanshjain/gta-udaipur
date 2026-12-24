@@ -379,7 +379,8 @@ export class Crowd {
           continue
         }
         if (n.mood === 'calm') {
-          if (k) this.walk(n, k, dt)
+          if (this.g.police.phoning(n.pos)) n.halt(dt)
+          else if (k) this.walk(n, k, dt)
           else n.halt(dt)
           if (d < 3.2 && player.speed < 0.4 && !k)
             n.person.lookAt(P.copy(player.pos).setY(player.pos.y + 1.6))
