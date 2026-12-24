@@ -104,6 +104,23 @@ export const CAST: Face[] = [
     hair: '#1d1226',
     head: 'bun',
     jewel: true
+  },
+  {
+    skin: '#b57442',
+    cloth: '#ea3a24',
+    trim: '#fff3dc',
+    ground: '#e0b04a',
+    hair: '#1d1226',
+    head: 'crop'
+  },
+  {
+    skin: '#c88a55',
+    cloth: '#7fa552',
+    trim: '#ffd23f',
+    ground: '#5b2a6e',
+    hair: '#1d1226',
+    head: 'crop',
+    beard: true
   }
 ]
 
@@ -119,11 +136,11 @@ const NAMED: Record<string, Face> = {
   pappu: CAST[1],
   doctor: CAST[3],
   Pappu: CAST[1],
-  Chhotu: CAST[4],
+  Chhotu: CAST[8],
   'Ustad Rahim': CAST[5],
   'Raftaar Rani': CAST[6],
   Bhima: CAST[0],
-  Munna: CAST[1],
+  Munna: CAST[7],
   Bhuaji: CAST[3],
   'Inspector Rathore': CAST[4]
 }

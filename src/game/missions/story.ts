@@ -261,7 +261,7 @@ export const STORY: MissionDef[] = [
     z: -406,
     hour: 8.2,
     after: [],
-    goals: [minutes(4), gentle('Kaka’s auto'), unhurt(10)],
+    goals: [minutes(5), gentle('Kaka’s auto'), unhurt(10)],
     run: async m => {
       const { g } = m
       // The first job teaches driving. An arrest for a bumped shoulder would only frustrate.
@@ -475,7 +475,7 @@ export const STORY: MissionDef[] = [
     after: ['khamma'],
     goals: [
       minutes(3),
-      unhurt(60),
+      unhurt(35),
       { text: 'Fight without firing a gun', met: m => m.slips === 0 }
     ],
     run: async m => {
@@ -508,7 +508,7 @@ export const STORY: MissionDef[] = [
       ]
       const looks = ['enforcer', 'shirt_2', 'tshirt', 'shirt_2', 'tshirt'] as const
       const men = spots.map(([x, z, h], i) =>
-        m.enemy(looks[i], x, z, h, i > 2 ? 'lathi' : 'fists', i === 0 ? 130 : 65)
+        m.enemy(looks[i], x, z, h, i > 2 ? 'lathi' : 'fists', i === 0 ? 170 : 95)
       )
       men[0].person.play('argue', { loop: true })
       await m.goTo(-108, -264, { radius: 9, text: 'Go to the haveli on Lal Ghat', label: 'Haveli' })
@@ -519,8 +519,8 @@ export const STORY: MissionDef[] = [
       await m.until(() => men.filter(n => n.alive).length < 2)
       // Two more come down the lane from the road.
       const late = [
-        m.enemy('enforcer', -104, -288, 0, 'lathi', 90),
-        m.enemy('shirt_2', -102.4, -290, 0)
+        m.enemy('enforcer', -104, -288, 0, 'lathi', 130),
+        m.enemy('shirt_2', -102.4, -290, 0, 'fists', 95)
       ]
       void m.meanwhile(m.say('Enforcer', 'What is taking so long? Oh. Oh, no.', null, 'worried'))
       await first

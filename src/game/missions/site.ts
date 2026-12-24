@@ -15,7 +15,7 @@ export const SAFE = { x: SITE.x - 13.4, z: SITE.z + 11 }
 const KEY = 'site'
 const LEAF = 'site-gate'
 const CEMENT = hex('#b9b4a8')
-const BRICK = hex('#b8674a')
+const BRICK = hex('#f0d2c2')
 
 /** Rocky's half-built hotel: a walled yard with a gate, a concrete frame, cover, and the office with the safe. */
 export class Site {
@@ -55,6 +55,23 @@ export class Site {
         layer,
         c
       )
+    // Trodden earth, laid in patches so it follows the ground.
+    for (let dx = -18; dx < 20; dx += 4)
+      for (let dz = -16; dz < 18; dz += 4) {
+        const at = (a: number, c: number) =>
+          [x + dx + a, y(dx + a, dz + c) + 0.05, z + dz + c] as const
+        b.quad(
+          [at(-2, 2), at(2, 2), at(2, -2), at(-2, -2)],
+          [
+            [dx / 4, dz / 4],
+            [dx / 4 + 1, dz / 4],
+            [dx / 4 + 1, dz / 4 + 1],
+            [dx / 4, dz / 4 + 1]
+          ],
+          L.DIRT,
+          hex('#efe3d0')
+        )
+      }
     // The wall, with the gate in the east and a gap in the west.
     block(0, -18, 20, 2.5, 0.13, L.BRICK, BRICK)
     block(0, 18, 20, 2.5, 0.13, L.BRICK, BRICK)
@@ -129,7 +146,26 @@ export class Site {
       [-3, 9, 0.7, 1.4],
       [2, -13, 1.6, 0.7]
     ])
-      block(dx, dz, hx, 1.15, hz, L.PLASTER_WORN, hex('#a9a69c'))
+      for (let row = 0; row < 5; row++) {
+        const long = hx > hz
+        const n = long ? Math.round(hx * 2.4) : Math.round(hz * 2.4)
+        for (let i = 0; i < n - (row === 4 ? 1 : 0); i++) {
+          const o = ((i + 0.5) / n - 0.5) * 2 + (row % 2 ? 0.12 : -0.04)
+          const turn = Math.sin(row * 7 + i * 5 + dx) * 0.09
+          b.box(
+            x + dx + (long ? o * hx : 0),
+            y(dx, dz) + row * 0.23 - 0.03,
+            z + dz + (long ? 0 : o * hz),
+            long ? hx / n - 0.02 : hx,
+            0.22,
+            long ? hz : hz / n - 0.02,
+            Math.cos(turn),
+            Math.sin(turn),
+            L.PLASTER_WORN,
+            hex(i % 3 ? '#cfc9b8' : '#b9b7ad')
+          )
+        }
+      }
     for (const [dx, dz] of [
       [8, 14],
       [-2, 15],

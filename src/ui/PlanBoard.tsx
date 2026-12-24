@@ -89,7 +89,7 @@ export function PlanBoard() {
                     sound('ok')
                   }}
                 >
-                  <span className="w-[9rem] shrink-0 -rotate-2 border-4 border-white shadow-md">
+                  <span className="w-[9rem] shrink-0 -rotate-2 self-start border-4 border-white shadow-md">
                     <Sketch way={id} />
                   </span>
                   <span>
