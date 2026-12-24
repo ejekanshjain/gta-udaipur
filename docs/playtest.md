@@ -265,7 +265,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Run low on rounds | The count turns yellow and a small R Reload shows beside it | There was no sign | game | fixed |
 | Aim in with the pistol, rifle, and launcher | The crosshair stays on the same spot | It now stays within 0.01 degrees | game | fixed |
 | Click once while aiming at a wall 17 m away | The shot leaves at once and lands on the crosshair | 8 to 17 ms after the click, 5 pixels off at most | game | fine |
-| Turn the camera all the way round with your back to a wall, in five places | The camera stays on your side of the wall | It stood behind the wall in 56 of 180 frames. Now it is never more than 5 cm too deep | game | fixed |
+| Turn the camera all the way round with your back to a wall, in five places | The camera stays on your side of the wall | It stood behind the wall in 56 of 180 frames. Now none in four places, and 12 of 180 under one awning | game | open |
 | Scroll through four guns quickly | A gun in the hand all the time | No empty hands in 207 frames | game | fine |
 | Press R on a horse | The pistol reloads | As it should | game | fixed |
 | Fire the minigun at a car, at night, while walking, and until it overheats | The car burns, the street lights up, you walk slowly, and the gun stops to cool | The car burned within a second. Overheating and cooling worked | game | fine |
