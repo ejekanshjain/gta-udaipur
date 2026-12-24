@@ -84,7 +84,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Safe houses: sleep, save, wardrobe, television, parking | done | economy |
+| Safe houses: sleep, save, wardrobe, television, parking | played | economy |
 | Buy businesses that pay each day and need help at times | done | economy |
 | Clothes, barber, turban tying, mehndi, jewellery | done | economy |
 | Food and chai that restore health | done | economy |
@@ -98,8 +98,9 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | --- | --- | --- |
 | Street, bike, boat, and farm road races | played | activities |
 | Stunt jumps with a slow camera, and flying trials | basic | activities |
+| Digger whose bucket and rear arm move | basic | driving |
 | Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | done | activities |
-| Strangers with short stories, and random events on the street | basic | activities |
+| Strangers with short stories, and random events on the street | played | activities |
 | Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | played | activities |
 | Collectibles across the city with a reward | basic | activities |
 | Rampage-style survival waves | played | activities |

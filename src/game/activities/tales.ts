@@ -611,6 +611,11 @@ export const EVENTS: {
     look: 'tourist_f',
     tale: async (m, who) => {
       const { g } = m
+      // Everyone saw who stole the phone, so the police leave you alone while you chase it.
+      g.police.enabled = false
+      m.after(() => {
+        g.police.enabled = true
+      })
       const at = corner(g, who.pos.x, who.pos.z, 25, 70, 4)
       if (!at) throw new MissionEnd('')
       const v = m.vehicle('commuter', at.x, at.z, Math.atan2(at.dx, at.dz))

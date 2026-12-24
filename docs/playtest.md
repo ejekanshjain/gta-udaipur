@@ -643,3 +643,40 @@ Played at normal speed with keys and mouse, in sessions of 80 s that continue fr
 | Watch Veer and Meera walk, run, aim, kick, swim, and fall in their new clothes | Gamcha, dupatta, and jhola stay on the body | They stay on in every frame of the strips. Not played with keys | test page | open |
 | Seat Veer and Meera in a car, an auto, on a bike, and in a boat | Nothing passes through the seat | Meera's jhola sinks into the seat. Veer's gamcha lifts off his chest on the bike | test page | open |
 | Run the frame budget check with the folds and the new heroes | Every scene inside its budget | Passed. Jagdish Chowk 13.3 of 14 ms with 88 people at 60 fps | bench | fine |
+
+## The Second Tester: Hours Two to Five
+
+Played with `tools/play/session.mjs` at normal speed through real keys, with a picture every 2 to 5 s. The test player walks on the pavement, looks 12 m ahead, and steps round people.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Walk up to seven people and talk | The prompt shows as you arrive | It read the prompt twice a second. Now it reads ten times a second, and shows within 0.05 s for six of seven people | game | fixed |
+| Listen to Kaka's first talk | Only Kaka speaks | Now no dog prompt, hint, joke, or shout from the street comes in, and nothing for 1.5 s after a line | game | fixed |
+| Walk close along shop fronts, on foot and by auto | The view stays clear | It went under awnings and inside balconies. The camera now treats both as solid | film | fixed |
+| Someone passes right through the camera | They do not fill the picture | Anyone within 85 cm of the lens is left out for that moment. No rider passed that close in the films | code | fixed |
+| Step off a bus | The view stays outside | It swings to the door side and closes in once you stand on the street | film | fixed |
+| Ram three parked cars | An alarm at some of them | One wailed, one stayed silent as four in ten do, and one was hardly touched | game | fixed |
+| Work the digger with Shift, Ctrl, and Space | The arms move | The front bucket lifts to 2.8 m and the rear arm stretches out. Neither lifts vehicles yet | film | fixed |
+| Drive to the spot where you already are | The driver stops | The vehicle's position broke, and all sound stopped for good. It could happen to any driver in the city | game | fixed |
+| Hear out all eight strangers | You help and get paid | All eight work. Two stood in closed yards, and nobody could bring a horse there. Both moved to the street | game | fixed |
+| Get thrown off on the way to the wedding, and walk back | You still need the horse | The story ended without it. Now it sends you back for the horse | code | fixed, not played again |
+| Wedding, Gangaur, Holi, and an accident in the bazaar | They go on around you | All fled within 0 to 23 s, because a passing car brushed someone. Now all four played for 24 s with nobody lost | film | fixed |
+| The aarti at Gangaur Ghat | Priests, lamps, and a crowd | It did not start in 12 s at 6:36 pm | game | open |
+| Five street events | You can help each time | The bag, the phone, the fight, the coins, and the auto that needs a push all end well | game | fine |
+| Chase the phone thief | Praise, not an arrest | Bystanders called the police on you, and you ended up Busted. The police now stay out of it | code | fixed, not played again |
+| Walk into a corner of any home | You stand in the corner | The room vanished, and you fell 70 m to your death | game | fixed |
+| Buy a home, change channel, open the wardrobe, sleep, and leave | All by one key | As expected | game | fine |
+| Park in the yard at home, reload the page, and get in | The car stands there | As expected | game | fine |
+| Stand at the counter of a business or before a home for sale | A prompt | None, unless you stood at the door behind the counter. Now the whole yard counts | game | fixed |
+| Buy the chai corner and fetch stock | A short drive | It sent you up to 1.3 km on foot to find the vehicle. Now that waits at your shop. The way back was not driven | game | fixed |
+| Saheli Marg speed camera at 129 km/h | A flash and a medal | Silver | game | fine |
+| Slide through Rani Road Bends with the handbrake | Points for sliding | 1,415 points in half the zone. The medal at the end was not reached | game | fine |
+| Two Lakes Tour by helicopter | Rings in order and a time | Nine of sixteen rings in 60 s, no trouble | game | fine |
+| City bus for 100 s, sunset boat for 95 s | They follow their way | No stops or jams. The last stop of each was not reached | game | open |
+| A taxi shift in the bazaar | The passenger talks | They ask for a place and chat on the way | game | fine |
+| Three stars in a jeep for 60 s | A chase you can shake off | Three police vehicles kept 25 to 230 m behind. No fifth star, and no escape was reached | game | open |
+| The White Durbar and Trouble at Lal Ghat | Tension, clear goals | Both play well for as long as watched, 62 to 115 s | film | fine |
+| Monsoon Climb | A race | All three rivals rode in a bunch behind you, out of sight. They now start ahead and hold 10 to 45 m | game | fixed |
+| Very Small Letters | A quiet theft by boat | The boat could not dock at the new steps. Now it plays to the end | fast | fixed |
+| The Camel Decides | A race and a chase | Nothing showed the course, and the obvious road lost the race. A marker and the map line lead now. A retry left Toofan 500 m away, and a fall lost him | fast | fixed |
+| Horn OK Please | A gun on a moving lorry | It stood 300 m from Pappu, and the last 4 minutes were empty. It now takes 3.5 minutes | fast | fixed |
