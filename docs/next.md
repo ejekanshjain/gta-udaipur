@@ -31,7 +31,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Jagdish Chowk with 74 people takes 14 ms of the graphics card on medium, and the goal is 13. Cut the points of the middle models of people and the near models of vehicles first.
 - The middle models of people now have 2,000 triangles, and the far ones 650, down from 3,400 and 1,400. Measure Jagdish Chowk with 74 people again. Still to do for a fuller square: stop cloth movement past 25 m and draw people past 45 m as flat pictures.
-- Clothing still missing: raincoats, rings, helmets for riders, the angarkha cut, standing collars, the pallu over the head or in front, an open shirt over a vest, and school and sling bags for the crowd. Kurta slits are painted dark wedges, not real openings.
+- Clothing still missing: raincoats, rings, helmets for riders, the angarkha cut, standing collars, an open shirt over a vest, and school and sling bags for the crowd. Kurta slits are painted dark wedges, not real openings.
 - New looks since the last round: `pappu`, `widow`, `munna`, `rani`, `ustad` for the story, and `shawl_m`, `shawl_f`, `jacket`, `cook` for the crowd. `when: 'cold'` keeps wool to before 9:30 and after 18:30, and `when: 'rain'` is ready for a raincoat. Walkers open umbrellas in rain: seen on the test page, and counted in the game, but not yet seen in a street picture.
 - Kaka Bhanwar and the sadhu share one old head that still comes out paler than their skin tone asks for.
 - Hair has a sheen and painted strands now, and skin tones are darker and warmer. Still open: curls, balding from the hair bake, strands that break the outline, new moustache shapes, and better hair, beard, and mojari for Veer and a looser plait for Meera.

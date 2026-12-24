@@ -266,7 +266,7 @@ class Wearer {
   }
 
   /** First surface hit when looking from outside towards c along -d. Returns the distance from c. */
-  reach(c, d, re = /Hand|Finger|Arm/, limit = 9) {
+  reach(c, d, re = /Hand|Finger|Arm|Forearm/, limit = 9) {
     this.rays ??= new Map()
     if (!this.rays.has(re.source)) this.rays.set(re.source, this.pick(re))
     const t = this.rays.get(re.source)
@@ -548,7 +548,7 @@ const WEAR = {
     const ring = Array.from({ length: nu }, (_, i) => {
       const a = (i / nu) * Math.PI * 2
       const d = [Math.sin(a), 0, Math.cos(a)]
-      return Math.max(w.reach(c, d, /Hand|Finger|Arm/), 0.07) + start
+      return Math.max(w.reach(c, d, /Hand|Finger|Arm|Forearm/), 0.07) + start
     })
     const smoothRing = ring.map(
       (_, i) => [-2, -1, 0, 1, 2].reduce((a, k) => a + ring[(i + k + nu) % nu], 0) / 5
@@ -567,16 +567,18 @@ const WEAR = {
       at: (i, j) => {
         const a = (i / nu) * Math.PI * 2
         const v = j / (nv - 1)
+        // A saree's front pleats: knife folds that start at the waist and fan out to the hem.
         const front = Math.exp(-((Math.min(i, nu - i) / nu / 0.055) ** 2))
         const r =
           smoothRing[i] +
           v * (0.16 + 0.05 * Math.sin(a * folds)) * Math.min(1, flare / 3) +
-          v * pleats * front * (0.03 + 0.03 * Math.sin(i * 2.1))
+          pleats * front * (0.2 + 0.8 * v) * (0.022 + (i % 2 ? 0.016 : -0.016))
         return [c[0] + Math.sin(a) * r, top - len * v * 0.96, c[2] + Math.cos(a) * r]
       },
       rest: (i, j, di, dj) => {
-        const front = pleats * Math.exp(-((Math.min(i, nu - i) / nu / 0.06) ** 2)) * smooth(0, 3, j)
-        const u = (around(j + dj / 2) / nu) * (1 + front) * di
+        const front = pleats * Math.exp(-((Math.min(i, nu - i) / nu / 0.06) ** 2)) * 1.4
+        // A thread two columns long keeps its plain length, so the extra cloth folds into pleats and does not balloon.
+        const u = (around(j + dj / 2) / nu) * (Math.abs(di) === 2 ? 1 : 1 + front) * di
         return Math.hypot(u, (len / (nv - 1)) * dj)
       },
       pin: (_, j) => j === 0
@@ -671,7 +673,7 @@ const WEAR = {
         return null
       })
       const c = reach[Math.floor(nu / 2)] ?? reach.find(t => t !== null) ?? 0
-      return { line, n, reach: reach.map(t => Math.min(c + 0.03, Math.max(c - 0.03, t ?? c))) }
+      return { line, n, reach: reach.map(t => Math.min(c + 0.03, Math.max(c - 0.07, t ?? c))) }
     })
     // Neighbouring rows share their travel, so one row that met an arm or a pocket leaves no kink.
     const start = lines.map(({ line, n }, j) =>
@@ -938,7 +940,7 @@ const WEAR = {
           const s = (k / 8) * 2 - 1
           const y = o[1] - 0.015 - v * tail
           const back = Math.max(
-            w.reachBind([0.03, y, -0.01], [0, 0, -1], /Hand|Finger|Arm/),
+            w.reachBind([0.03, y, -0.01], [0, 0, -1], /Hand|Finger|Arm|Forearm/),
             0.075 - v * 0.02
           )
           x.push(
@@ -1084,7 +1086,7 @@ const WEAR = {
     const spine = []
     for (let i = 0; i < n; i++) {
       const y = top - (i / (n - 1)) * long
-      const back = w.reachBind([0, y, 0], [0, 0, -1], /Hand|Finger|Arm/)
+      const back = w.reachBind([0, y, 0], [0, 0, -1], /Hand|Finger|Arm|Forearm/)
       spine.push(i ? Math.max(back, spine[i - 1] - 0.0022) : back - 0.012)
     }
     const spread = v => size * lerp(0.0108, 0.0068, v) * smooth(0, 0.04, v) * (v > tie ? 0.55 : 1)
@@ -1434,7 +1436,7 @@ const WEAR = {
   bag(w, { tile = 'bag', size = 1 }) {
     const s2 = w.joint('Spine2', false)
     const c = [0, s2[1] - 0.05 * size, 0]
-    c[2] = -w.reachBind(c, [0, 0, -1], /Hand|Finger|Arm/) - 0.05 * size
+    c[2] = -w.reachBind(c, [0, 0, -1], /Hand|Finger|Arm|Forearm/) - 0.05 * size
     const chest = new Map([
       [BONE.Spine2, 0.6],
       [BONE.Spine1, 0.4]
@@ -1501,7 +1503,7 @@ const WEAR = {
   jhola(w, { tile = 'jhola', size = 1 }) {
     const hip = w.joint('Pelvis', false)
     const c = [0, hip[1] - 0.03, -0.035]
-    c[0] = w.reachBind(c, [1, 0, 0], /Hand|Finger|Arm/) + 0.028 * size
+    c[0] = w.reachBind(c, [1, 0, 0], /Hand|Finger|Arm|Forearm/) + 0.028 * size
     const weight = new Map([
       [BONE.Pelvis, 0.75],
       [BONE.Spine, 0.25]
@@ -1613,7 +1615,7 @@ const WEAR = {
 }
 
 // Bind-pose twins of the posed helpers, for things that stay rigid on one bone.
-Wearer.prototype.reachBind = function (c, d, re = /Hand|Finger|Arm/, limit = 9) {
+Wearer.prototype.reachBind = function (c, d, re = /Hand|Finger|Arm|Forearm/, limit = 9) {
   const keep = this.skin
   this.skin = this.bindSkin
   const r = this.reach(c, d, re, limit)

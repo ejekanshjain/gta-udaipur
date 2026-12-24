@@ -136,25 +136,60 @@ const GAMCHA = {
   pins: [[0.4, 0.6, 3]]
 }
 
-/** The loose end of a saree: across the chest from the right hip, over the left shoulder, and down the back. */
+/**
+ * The loose end of a saree in the nivi way: from the right hip across the body, pleated on the left shoulder, and down the back.
+ * Its width runs square to its length, so it covers the waist in front and leaves it bare only at the right side.
+ */
 const PALLU = {
   nu: 16,
   nv: 54,
-  gap: 0.011,
+  gap: 0.008,
+  thick: 0.009,
+  hem: 0.25,
   path: [
-    [-0.17, 0.99, 0.02, 0.09, 0, 1, 0, 0.3],
-    [-0.12, 1.07, 0.13, 0.12, 0.35, 0.94, 0, 0.42],
-    [0, 1.2, 0.16, 0.12, 0.55, 0.8, 0, 0.5],
-    [0.105, 1.35, 0.08, 0.066, 0.9, 0.4, 0, 0.36],
-    [0.137, 1.41, -0.04, 0.046, 1, 0, 0, 0.3],
-    [0.125, 1.3, -0.17, 0.075, 1, 0, 0, 0.38],
-    [0.1, 1.0, -0.22, 0.13, 1, 0, 0, 0.5],
-    [0.1, 0.68, -0.24, 0.16, 1, 0, 0, 0.5]
+    [-0.17, 1.03, 0.02, 0.11, 0, -1, 0, 0.4],
+    [-0.11, 1.08, 0.13, 0.13, 0.35, -0.94, 0, 0.46],
+    [0, 1.2, 0.165, 0.14, 0.65, -0.76, 0, 0.5],
+    [0.09, 1.33, 0.11, 0.1, 0.85, -0.5, 0, 0.44],
+    [0.135, 1.42, -0.03, 0.055, 1, 0, 0, 0.38],
+    [0.125, 1.3, -0.17, 0.075, 1, 0, 0, 0.42],
+    [0.11, 1.0, -0.22, 0.11, 1, 0, 0, 0.5],
+    [0.105, 0.72, -0.24, 0.14, 1, 0, 0, 0.5]
   ],
   pins: [
     [0, 0.02],
     [0.52, 0.6, 3]
   ]
+}
+
+/**
+ * The loose end of a saree in the Rajasthani and Gujarati way: up the back, over the right shoulder, and spread
+ * across the front with its corners tucked in at the hips, so the worked end shows.
+ */
+const PALLU_FRONT = {
+  nu: 16,
+  nv: 50,
+  gap: 0.008,
+  thick: 0.008,
+  hem: 0.3,
+  path: [
+    [-0.12, 0.97, -0.19, 0.08, -1, 0, 0, 0.46],
+    [-0.125, 1.25, -0.17, 0.07, -1, 0, 0, 0.42],
+    [-0.13, 1.43, -0.03, 0.05, -1, 0, 0, 0.4],
+    [-0.1, 1.33, 0.12, 0.07, -1, 0, 0, 0.42],
+    [-0.05, 1.2, 0.16, 0.11, -1, 0, 0, 0.46],
+    [-0.015, 1.08, 0.17, 0.14, -1, 0, 0, 0.48],
+    [-0.005, 1.0, 0.19, 0.148, -1, 0, 0, 0.5],
+    [0, 0.955, 0.2, 0.145, -1, 0, 0, 0.5]
+  ],
+  pins: [
+    [0, 0.02],
+    [0.26, 0.32, 3],
+    [0.32, 1, 15],
+    [0.93, 1, 1]
+  ],
+  slack: 0.97,
+  over: [[0.8, 1.1, 0.012]]
 }
 
 const man = o => ({
@@ -443,7 +478,7 @@ const saree = (colors, o = {}) => ({
     bands: undefined
   }
 })
-const SAREE_SKIRT = { waist: 0.095, hem: 0.03, flare: 1.75, pleats: 1.4, folds: 9 }
+const SAREE_SKIRT = { waist: 0.095, hem: 0.025, flare: 1.52, pleats: 1.4, folds: 7 }
 
 /** The trouser legs of the kurta body, which its islands do not tell apart from the shirt. */
 const pyjama = color => ({
@@ -741,27 +776,6 @@ export const LOOKS = [
           colors: ['#8a2f3a', '#d9a02f', '#e2c78f'],
           contrast: 0.5,
           where: '(np.abs(arm - 0.9) < 0.05)'
-        },
-        // A painter wipes her brush on whatever is nearest.
-        {
-          on: 'all',
-          color: '#c8402a',
-          where: `(K == 2) * (z > 0) * (${line(-0.115, 0.74, -0.085, 0.69)} < 0.011)`
-        },
-        {
-          on: 'all',
-          color: '#e3b23a',
-          where: `(K == 2) * (z > 0) * (${line(-0.07, 0.655, -0.1, 0.63)} < 0.008)`
-        },
-        {
-          on: 'all',
-          color: '#e9e3d3',
-          where: `(K == 2) * (z > 0) * (${line(0.09, 0.6, 0.118, 0.585)} < 0.009)`
-        },
-        {
-          on: 'all',
-          color: '#2a7f7a',
-          where: '(K == 2) * (z > 0) * (np.hypot(x - 0.075, y - 0.7) < 0.011)'
         },
         {
           on: 'all',
@@ -1246,7 +1260,7 @@ export const LOOKS = [
     wear: [['sash', { tile: 'gamcha', ...GAMCHA }]]
   }),
   woman({
-    ...blouse(SKIN.wheat, '#20384a', { hem: 1.09, sleeve: 0.85 }),
+    ...blouse(SKIN.wheat, '#20384a', { hem: 1.05, sleeve: 0.85 }),
     id: 'curator',
     ...knot(0.72),
     sculpt: {
@@ -1866,7 +1880,7 @@ export const LOOKS = [
 
   // Women
   woman({
-    ...blouse(SKIN.fair, '#7d1a35'),
+    ...blouse(SKIN.fair, '#7d1a35', { hem: 1.07 }),
     id: 'saree_1',
     ...knot(0.72),
     sculpt: { full: 2, lips: 0.8, noseLong: 1 },
@@ -2209,7 +2223,7 @@ export const LOOKS = [
     wear: [['skirt', { waist: 0.12, hem: 0.03, flare: 1.7, folds: 7 }]]
   }),
   woman({
-    ...blouse(SKIN.olive, '#2f6a70', { hem: 1.1, sleeve: 0.8 }),
+    ...blouse(SKIN.olive, '#2f6a70', { hem: 1.05, sleeve: 0.8 }),
     id: 'saree_3',
     ...knot(0.8),
     sculpt: { full: 5, jowl: 3, lips: 0.8, noseLong: 1 },
@@ -2236,7 +2250,7 @@ export const LOOKS = [
       ['earrings', { drop: 0.016 }],
       ['nosepin'],
       ['skirt', SAREE_SKIRT],
-      ['sash', { tile: 'pallu', ...PALLU }],
+      ['sash', { tile: 'pallu', ...PALLU_FRONT }],
       ['bangles', { count: 6 }]
     ]
   }),
@@ -2697,8 +2711,8 @@ export const LOOKS = [
     ]
   }),
   woman({
-    // The widow of the haveli: plain white, head covered, no bangles and no bindi.
-    ...blouse(SKIN.dusk, '#e4ded2', { hem: 0.99, sleeve: 1.1 }),
+    // The widow of the haveli: a plain unbleached saree with a thin indigo edge, its end drawn over her head. No bangles, no bindi, no jewellery.
+    ...blouse(SKIN.dusk, '#cfc6b2', { hem: 1.0, sleeve: 0.72 }),
     id: 'widow',
     ...knot(0.8, GREY),
     elder: true,
@@ -2722,27 +2736,33 @@ export const LOOKS = [
     tiles: {
       skirt: {
         print: 'khadi',
-        colors: ['#e6e0d4'],
+        colors: ['#d6cfbd'],
         cm: [90, 98],
-        bands: [{ at: 93, wide: 5, color: '#8f9aa3' }]
+        bands: [{ at: 95.5, wide: 2.5, color: '#4a5878' }]
+      },
+      pallu: {
+        print: 'khadi',
+        colors: ['#d6cfbd'],
+        cm: [170, 60],
+        kind: 'cloth',
+        border: { gold: '#4a5878', wide: 2 }
       },
       odhni: {
         print: 'khadi',
-        colors: ['#e9e4d9'],
-        cm: [150, 105],
-        border: { gold: '#9aa3ab', wide: 2.5 }
+        colors: ['#d6cfbd'],
+        cm: [120, 80],
+        border: { gold: '#4a5878', wide: 2 }
       }
     },
     wear: [
       ['trim'],
-      ['skirt', { ...SAREE_SKIRT, flare: 1.8 }],
-      ['odhni', { wide: 1.4, long: 1.05 }],
-      ['mala', { drop: 0.2, bead: 0.0045, n: 54 }]
-    ],
-    beads: '#6b4a2e'
+      ['skirt', { ...SAREE_SKIRT, flare: 1.3 }],
+      ['sash', { tile: 'pallu', ...PALLU }],
+      ['odhni', { wide: 1.35, long: 0.98 }]
+    ]
   }),
   man({
-    // Munna: a yard boy in a football shirt, with a checked cloth knotted at the waist.
+    // Munna: a yard boy in a football shirt, with a checked gamcha round his neck against the dust.
     id: 'munna',
     sculpt: { hollow: 2, cheekbone: 2, noseLong: -0.5, jaw: -1, eyes: 0.05, lips: 0.5 },
     strands: { scalp: { comb: 'side', long: 0.06, puff: 0.014, messy: 0.5 } },
@@ -2759,11 +2779,12 @@ export const LOOKS = [
       { on: 'shoes', color: '#3a4a8a', contrast: 0.7 }
     ],
     shapeBody: girth(-0.02, -0.008),
+    erase: [[0.4, 0.5, 0.62, 0.7]],
     tiles: {
-      waist: { print: 'check', colors: ['#2f6a8a', '#e9e2d0'], cm: [120, 28], kind: 'cloth' }
+      gamcha: { print: 'check', colors: ['#2f6a8a', '#e9e2d0'], cm: [150, 30], kind: 'cloth' }
     },
     wear: [
-      ['sash', { tile: 'waist', ...waistband(0.99, 0.11, 0.165, 0.125) }],
+      ['sash', { tile: 'gamcha', ...GAMCHA }],
       ['bangles', { count: 2, arms: ['R'] }]
     ]
   }),
@@ -2886,7 +2907,7 @@ export const LOOKS = [
   }),
   woman({
     // A saree with a wool shawl over both shoulders, which hides the pallu.
-    ...blouse(SKIN.olive, '#7a2a3a', { hem: 1.06, sleeve: 0.9 }),
+    ...blouse(SKIN.olive, '#7a2a3a', { hem: 0.99, sleeve: 0.9 }),
     id: 'shawl_f',
     when: 'cold',
     ...knot(0.75),

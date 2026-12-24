@@ -69,6 +69,8 @@ Cloth comes from these parts of `bake_people_looks.mjs` and `bake_people_texture
 - A gold border is gota patti. Give a tile `border` or `bands` with a `gold` colour.
 - `SHAWL`, `MUFFLER`, `APRON`, and `waistband()` are cuts for the `sash` garment: a shawl wrapped with one end thrown back over the left shoulder, a muffler, a bib apron, and a cloth tied at the waist.
 - A `sash` starts on the skin along its `path`, then falls. Each path point is a place, a half width as laid, a width direction, and the true width of the cloth. Where the cloth lies narrower than its true width it bunches: `thick` is the height of those folds and `hem` the length over which they open flat at each end. `over` lifts one stretch above the layer under it, `flat` keeps an apron at full width, and `skirted` lets the part below the hips swing clear of the legs.
+- `PALLU` is the loose end of a saree in the nivi way, over the left shoulder and down the back. `PALLU_FRONT` is the Rajasthani and Gujarati way: over the right shoulder and spread across the front. An `odhni` after either one draws the end over the head, as older women wear it.
+- `pleats` on a `skirt` folds knife pleats into the front of a saree.
 - `PEOPLE_DUMP=some_folder` makes the mesh bake write the standing pose there, and `tools/preview_people.py` draws it from any side in two seconds without the graphics card.
 - `when: 'cold'` or `when: 'rain'` keeps a look out of the crowd at other times. `elder: true` gives the stoop and the slow walk of age.
 - `EXTRA` at the end of the file adds a watch, spectacles, anklets, or a build to a look by name.
