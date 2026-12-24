@@ -575,6 +575,11 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Meet people at 5 Mbit/s right after a jump across the map | Nobody speaks late | Three gasps stayed silent while their voices loaded | sound log | fine |
 | Empty a submachine gun in a crowd | The crowd gasps once | It gasped at every shot, now once | sound log | fixed |
 | Run from the police, and gallop on a horse | The commentator chants | Once each time | sound log | fine |
+| Stand at a stall in a storm, then by the fountain at Sukhadia Circle | Rain drums on the tin roof, and the fountain runs | As expected, and each stops when you leave | sound log | fine |
+| Dive in Fateh Sagar, then go on land | The underwater sound ends | It went on inside a jeep. Now it is silent on land | sound log | fixed |
+| Drive a jeep on asphalt and dirt, slide, and get out | Tyres, gears, and gravel, then silence | As expected. Only the stove of a tea stall nearby went on | sound log | fine |
+| Count the sound that downloads | Little before play | 6 MB before play, 12 MB after 3 s of play, 21 MB after 30 s. All sound together is 68 MB | measured | fine |
+| Hear horns, the shotgun pump, and the kick starter | New recordings | These still use the older sounds | sound log | open |
 | Fall 14 m | A scream on the way down, then the landing | As expected | sound log | fine |
 
 ## The First Hour as a New Player
