@@ -205,15 +205,16 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
       back(g, me, course, lights.next ? gates[lights.next - 1].s : line)
     away = p.vehicle === me || p.state === 'boarding' ? 0 : away + dt
     if (away > 15) m.lose(`You left the ${me.spec.name} behind.`)
-    if (Number.isFinite(first) && live.clock > first + 75)
+    if (Number.isFinite(first) && live.clock > first + 120)
       m.lose('The others went home without you.')
   })
   hud()
   g.sound.tension(1)
   // Officers look away from a race. They come back when it ends.
   g.police.enabled = false
+  // Narrow streets jam when a whole field meets ordinary traffic.
   const crowd = g.traffic.target
-  g.traffic.target = Math.round(crowd * (wide ? 0.2 : 0.55))
+  g.traffic.target = Math.round(crowd * (wide || course.at(20, A).half < 3.2 ? 0.2 : 0.55))
   try {
     await m.wait(0.6)
     await countdown(g, s => m.wait(s))
