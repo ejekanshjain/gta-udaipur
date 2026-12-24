@@ -115,7 +115,7 @@ void main() {
     glow *= 1.0 - k;
   }
   // The eye sees a brighter sky than the streets are lit by, because houses hide the lowest part of it.
-  c *= mix(vec3(1.0), vec3(1.36, 1.4, 1.46), uPale.x * step(0.5, uDisc));
+  c *= mix(vec3(1.0), vec3(1.75, 1.88, 2.05), uPale.x * step(0.5, uDisc));
   c += glow + uFlash * vec3(0.1, 0.12, 0.18);
   // Only light probes see these: sunlit ground glows up into the shade, and sunlit walls glow back across the street.
   if (d.y < 0.0) c = mix(c, uBounce, smoothstep(0.0, -0.08, d.y));
