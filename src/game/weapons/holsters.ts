@@ -10,7 +10,8 @@ const SPOTS = {
   back: { bone: 'spine', at: [0.03, -0.02, -0.165], z: [0.5, 0.86, -0.06], x: [0, 0.07, -1] },
   tube: { bone: 'spine', at: [-0.02, 0.02, -0.2], z: [0.5, 0.86, -0.06], x: [0, 0.07, -1] },
   hip: { bone: 'hips', at: [-0.185, 0.02, 0.01], z: [0.04, -1, 0.1], x: [1, 0.04, 0] },
-  belt: { bone: 'hips', at: [0.175, 0.05, 0.03], z: [0.05, -0.62, -0.78], x: [1, 0, 0.06] }
+  /** Nearly level behind the left hip and turned outwards, so the leg never swings through a long blade. */
+  belt: { bone: 'hips', at: [0.21, 0.07, 0.06], z: [0.22, 0.1, -0.97], x: [0.97, 0, 0.21] }
 } as const
 type Spot = keyof typeof SPOTS
 

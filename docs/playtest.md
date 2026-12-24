@@ -277,7 +277,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Run low on rounds | The count turns yellow and a small R Reload shows beside it | There was no sign | game | fixed |
 | Aim in with the pistol, rifle, and launcher | The crosshair stays on the same spot | It now stays within 0.01 degrees | game | fixed |
 | Click once while aiming at a wall 17 m away | The shot leaves at once and lands on the crosshair | 8 to 17 ms after the click, 5 pixels off at most | game | fine |
-| Turn the camera all the way round with your back to a wall, in five places | The camera stays on your side of the wall | It stood behind the wall in 56 of 180 frames. Now none in four places, and 12 of 180 under one awning | game | open |
+| Turn the camera all the way round with your back to a wall, in five places | The camera stays on your side of the wall | It stood behind the wall in 56 of 180 frames. Now none in four places. Under one awning it still slips behind for moments in a fast spin | game | open |
 | Scroll through four guns quickly | A gun in the hand all the time | No empty hands in 207 frames | game | fine |
 | Press R on a horse | The pistol reloads | As it should | game | fixed |
 | Fire the minigun at a car, at night, while walking, and until it overheats | The car burns, the street lights up, you walk slowly, and the gun stops to cool | The car burned within a second. Overheating and cooling worked | game | fine |
@@ -286,7 +286,15 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Stand 17 m from a gunner with a minigun for 6 s, then strafe | It hurts, but you live | 43 health lost standing, 34 strafing | game | fine |
 | Hold the rifle trigger for 1.1 s | A climb you can hold down | 4.3 degrees up, 1.4 left after letting go | game | fine |
 | Shoot one of two gunmen | He flinches at once and his friend turns on you | Both within a tenth of a second. The friend fires after 1.7 s | game | fine |
-| Take the minigun out with a rifle on your back | Only the box on your back | The rifle stuck up through the box. Not filmed since the fix | game | open |
+| Take the minigun out with a rifle on your back | Only the box on your back | The rifle stuck up through the box | game | fixed |
+| Aim with nine weapons of every class | You stand in the left third, head to hip, with the target area clear | You stood at the far left edge, cut off | game | fixed |
+| Aim with a wall on your right, on your left, and behind you | The view uses the free shoulder | It now swaps to the left shoulder beside a wall on the right. With your back to a wall the camera is so close that you leave the picture | game | open |
+| Run, stand, and crouch with a sword or khukri on the belt | It clears the leg | The blade went through the thigh. It now rides level behind the hip | game | fixed |
+| Spray a rifle clip at a man 15 m away, with and without pulling down | Pulling down holds it | It climbed too fast. Now 17 of 17 hit with a pull, 9 of 18 without | game | fixed |
+| Watch a five-star gunner with a minigun from the front | He spins up, then fires, and drops it when beaten | As it should | game | fine |
+| Wound the last gunman | Some drop the gun and raise their hands | 10 of 20 did, and all 10 were unarmed | game | fine |
+| Fire in a busy bazaar on medium: standing, rifle, minigun, blast | 60 fps | 60, 58, 60, and 58 fps. One blast frame took 100 ms | game | open |
+| Fight in rain and on slopes | Same as on dry, flat ground | Not played: the storm was not drawn yet when the picture was taken | game | open |
 | Carry the minigun and fire it, seen from four sides | Both hands on it, belt from the box to the gun, brass, flame, glowing barrels | The straps stood up from the shoulders and the flame was too wide | game | fixed |
 | Hold and aim 12 guns, seen from both sides                          | Both hands on the gun, stock at the shoulder                        | Stocks came through the upper arm                                                         | game | fixed  |
 | Load 10 guns, frame by frame                                        | The left hand carries each magazine, shell, or rocket               | Magazines hung in the air at the belt, and the hand went into the body                    | game | fixed  |

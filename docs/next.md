@@ -17,7 +17,8 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - The hero slides through the closed side of buses and trucks when boarding.
 - The train passes through a building beside the line.
 - A street transformer stands in the yard of the Lal Ghat home.
-- Kicking someone on the ground uses a standing kick. Guns share a few recordings, and fire is silent.
+- Kicking someone on the ground uses a standing kick.
+- A blast costs one frame of about 100 ms.
 - Drives drop frames when streets, people, and animals first appear.
 
 ## Still to Build

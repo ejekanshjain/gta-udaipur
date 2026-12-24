@@ -200,6 +200,26 @@ export class GameCamera {
     this.shake = Math.min(1.4, this.shake + v)
   }
 
+  /** Looks past the other shoulder while a wall takes the room on the usual side. */
+  private swapped = false
+  private shoulder(t: CameraTarget, aiming: boolean) {
+    const { side } = this.sights
+    if (!aiming || !side || t.heading !== null) {
+      this.swapped = false
+      return side
+    }
+    const way = Math.sign(side)
+    const [x, z] = [-Math.cos(this.yaw) * way, Math.sin(this.yaw) * way]
+    const need = Math.abs(side) + 0.28
+    const y = this.at.y + t.height
+    const usual = this.feel(this.at.x, y, this.at.z, x, 0, z, 1.6, null)
+    // It takes more room to come back than to leave, so the view never flickers between the two.
+    if (this.swapped) this.swapped = usual < need + 0.25
+    else if (usual < need - 0.12)
+      this.swapped = this.feel(this.at.x, y, this.at.z, -x, 0, -z, 1.6, null) > usual + 0.25
+    return this.swapped ? -side : side
+  }
+
   /** Metres to the nearest wall along a line, or reach when there is none. */
   private feel(
     x: number,
@@ -301,7 +321,11 @@ export class GameCamera {
     }
     this.cinema = false
     // Raising a gun moves the camera to the shoulder. Hold the crosshair on the same spot, so the view does not swing.
-    const closing = !this.first && Math.abs((aiming ? 1 : 0) - this.aim) > 0.004
+    const shoulder = this.shoulder(t, aiming)
+    const moving =
+      Math.abs((aiming ? 1 : 0) - this.aim) > 0.004 ||
+      (aiming && Math.abs(shoulder - this.now.side) > 0.01)
+    const closing = !this.first && moving
     if (closing) this.sightOn()
     const [yaw0, pitch0] = [this.yaw, this.pitch]
     const k = (0.35 + s.sensitivity * 1.3) * (aiming ? (0.62 * this.now.fov) / 44 : 1)
@@ -323,7 +347,8 @@ export class GameCamera {
     }
     const ease = 1 - Math.exp(-dt * 13)
     for (const k of ['fov', 'back', 'side'] as const)
-      this.now[k] += (this.sights[k] - this.now[k]) * (this.aim < 0.1 ? 1 : ease)
+      this.now[k] +=
+        ((k === 'side' ? shoulder : this.sights[k]) - this.now[k]) * (this.aim < 0.1 ? 1 : ease)
     // A nudge of the mouse is no wish to look around.
     this.idle = Math.abs(dx) + Math.abs(dy) > 0.004 ? 0 : this.idle + dt
     this.aim += ((aiming ? 1 : 0) - this.aim) * Math.min(1, dt * 11)

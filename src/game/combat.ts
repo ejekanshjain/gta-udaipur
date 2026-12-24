@@ -52,6 +52,9 @@ const LOOK = new THREE.Vector3()
 const TURN = new THREE.Quaternion()
 const UP = new THREE.Vector3(0, 1, 0)
 
+/** Metres that the picture shows above and below the hero's shoulder while aiming: from over the head to the hips. */
+const FRAME = 0.94
+
 /** How a gun is used by someone who isn't the hero. */
 interface Shooter {
   held: Held | null
@@ -413,10 +416,19 @@ export class Combat {
       const thrown = isThrown(this.current)
       const aiming = player.aiming && !melee
       sights.fov = melee ? 54 : w.zoom - (a.fitted.includes('sight') && !w.scope ? 5 : 0)
-      sights.back = melee ? 2.7 : w.scope ? 0 : w.class === 'heavy' ? 2.3 : 1.75
+      // A longer zoom stands further back, so the hero fills the same left third of the picture with every gun.
+      const { aspect } = this.g.camera.camera
+      sights.back = melee
+        ? 2.7
+        : w.scope
+          ? 0
+          : Math.min(3, FRAME / Math.tan((sights.fov * Math.PI) / 360))
       sights.side = w.scope
         ? 0
-        : this.cover.shoulder(this.g.camera.yaw, w.class === 'heavy' ? 0.95 : 0.62)
+        : this.cover.shoulder(
+            this.g.camera.yaw,
+            FRAME * Math.min(1.9, aspect) * (w.class === 'heavy' ? 0.42 : 0.36)
+          )
       p.guard = melee && this.melee.squared && !this.stealth.sneaking
       const ready = aiming || (!melee && !thrown && time - this.shotAt < 0.9)
       if (ready) {
