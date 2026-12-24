@@ -1468,12 +1468,12 @@ def hv_shutters(seed, paint, wear, tint):
     return weather(l, 0.5 + wear * 0.5)
 
 
-def hv_triple(seed, paint, tint):
-    """Three small arched windows with closed red leaves, as around Jagdish Chowk."""
+def hv_triple(seed, paint, tint, shut=(1, 2, 1)):
+    """Three small arched windows with closed leaves, as around Jagdish Chowk."""
     l = plaster(seed, 0.6, tint)
     cornice(l, 0)
     for i in range(3):
-        arched_window(l, (i + 0.5) / 3, 0.17, 0.30, 0.78, paint, (1, 2, 1)[i], seed + i, frame='#efe6d2')
+        arched_window(l, (i + 0.5) / 3, 0.17, 0.30, 0.78, paint, shut[i], seed + i, frame='#efe6d2')
     painted_line(l, [(0, 0.155, 1, 0.166)], paint)
     return weather(l, 0.55)
 
@@ -1494,6 +1494,22 @@ def hv_doors(seed, paint, tint):
             for k in range(3):
                 l.put(rects(l, (a + 0.022, y0 + 0.03 + k * 0.25, b - 0.022, y0 + 0.24 + k * 0.25)), dh=-0.016)
     room(l, rects(l, (0.44, 0.24, 0.56, 0.31)), seed + 9)
+    return weather(l, 0.6)
+
+
+def hv_timber(seed, paint='#4a3020'):
+    """A carved timber gallery that hangs over a lane: slim posts, cusped heads, and a lattice rail."""
+    l = plaster(seed, 0.6)
+    wood(l, rects(l, (0, 0.06, 1, 0.99)), paint, h=0.05)
+    m = np.zeros((S, S), np.float32)
+    for c in (0.125, 0.375, 0.625, 0.875):
+        m = np.maximum(m, shape(l, arch(c, 0.19, 0.14, 0.70, 5)))
+    room(l, m, seed)
+    y, x = np.mgrid[0:S, 0:S] / S
+    u, v = x * 20, (y - 0.72) * 20 * MH / MW
+    q = ((np.abs((u + v) % 1 - 0.5) < 0.14) | (np.abs((u - v) % 1 - 0.5) < 0.14)).astype(np.float32)
+    l.put(rects(l, (0, 0.725, 1, 0.945)) * (1 - q), '#15100c', h=-0.06)
+    wood(l, rects(l, (0, 0.70, 1, 0.725), (0, 0.945, 1, 0.99), (0, 0.06, 1, 0.10)), paint, h=0.09)
     return weather(l, 0.6)
 
 
@@ -1532,7 +1548,10 @@ LAYERS = [
     ('HV_SHUT_TEAL', lambda: hv_shutters(64, '#2f8f90', 0.5, '#f1eee4')), ('HV_SHUT_BLUE', lambda: hv_shutters(65, '#3f78a8', 0.9, '#efe9da')),
     ('HV_TRIPLE', lambda: hv_triple(66, '#8c2f26', '#f3ecda')), ('HV_DOORS', lambda: hv_doors(67, '#3c7a68', '#f0eadb')),
     ('SH_CURIO', lambda: sh_open(68, '75315297', (0.075, 0.0, 0.30, 0.83), 1.1)), ('SH_PATCH', lambda: sh_open(69, '87571339', (0.0, 0.0, 0.84, 0.52), 1.15)),
-    ('SIGN_7', lambda: signs(7)), ('SIGN_8', lambda: signs(8))]
+    ('SIGN_7', lambda: signs(7)), ('SIGN_8', lambda: signs(8)),
+    # Windows that street photos of the old city show again and again.
+    ('HV_ARCH3', lambda: hv_triple(70, '#2aa6d8', '#f4ecd6', (1, 1, 1))), ('HV_SHUT_BROWN', lambda: hv_shutters(71, '#6a4630', 0.8, '#efe9da')),
+    ('HV_SHUT_MAROON', lambda: hv_shutters(72, '#7a2e2a', 0.8, '#f0ead8')), ('HV_TIMBER', lambda: hv_timber(73))]
 
 
 def bake(i):

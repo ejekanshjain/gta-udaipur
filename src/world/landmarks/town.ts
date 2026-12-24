@@ -1,8 +1,8 @@
 import { type Point, ROAD } from '../data'
 import { L } from '../layers'
-import { hex, type Rgb, shade } from '../mesh'
+import { GOLD, hex, type Rgb, shade } from '../mesh'
 import { Occupancy } from '../occupancy'
-import { banner, panel, pennants, SIGN_LAYERS, signUv } from '../props'
+import { banner, cart, cellUv, panel, pennants, SIGN_LAYERS, signUv, teaStall } from '../props'
 import { random } from '../rand'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
@@ -465,31 +465,91 @@ export function spire(
  */
 export function jagdishChowk(k: Kit) {
   const terracotta = hex('#8f4a34')
+  const r = random(20357)
   const f = new Line(57.5, -375.7, 47.5, -375.7)
   const y = k.g(52.5, -375.4)
   k.bar(f, 0, f.len, y - 0.3, y + 0.35, -0.25, 0, L.PLASTER, terracotta)
   k.crown(f, 0, f.len, y + 0.35, 'merlon', terracotta, L.PLASTER)
   k.block(f, 0, f.len, y - 0.3, y + 1.4, -0.25, 0)
-  // Yellow police barricades by the fence.
+  // Yellow police barricades stand in front of the grey power cabinets by the fence.
   for (const x of [59.6, 62]) {
-    k.m.box(x, y + 0.35, -375.2, 1, 0.75, 0.04, 1, 0, L.PAINT, hex('#e8c22e'), 1, true, true)
+    k.m.box(x, y + 0.35, -374.5, 1, 0.75, 0.04, 1, 0, L.PAINT, hex('#e8c22e'), 1, true, true)
     for (const e of [-0.85, 0.85])
-      k.m.box(x + e, y - 0.1, -375.2, 0.04, 1.3, 0.3, 1, 0, L.PAINT, TONE.iron)
-    k.s.box(x, y - 0.1, -375.2, 1, 1.2, 0.3, 1, 0)
+      k.m.box(x + e, y - 0.1, -374.5, 0.04, 1.3, 0.3, 1, 0, L.PAINT, TONE.iron)
+    k.s.box(x, y - 0.1, -374.5, 1, 1.2, 0.3, 1, 0)
   }
+  for (const x of [59.2, 60.5, 62.4]) {
+    k.m.box(x, y - 0.2, -375.75, 0.5, 1.75, 0.28, 1, 0, L.PAINT, hex('#8f9698'), 1, true)
+    k.s.box(x, y - 0.2, -375.75, 0.5, 1.75, 0.28, 1, 0)
+  }
+  // Stone bollards keep cars off the foot of the temple steps.
+  for (let i = -2; i <= 2; i++) {
+    const [x, z] = [51.7, -359 + i * 1.5]
+    const g = k.g(x, z)
+    k.m.lathe(
+      x,
+      g - 0.2,
+      z,
+      [
+        [0.17, 0],
+        [0.17, 1],
+        [0.2, 1.06],
+        [0.12, 1.16],
+        [0.02, 1.26]
+      ],
+      6,
+      L.ASHLAR,
+      hex('#b9b3a4')
+    )
+    k.s.box(x, g, z, 0.16, 1, 0.16, 1, 0)
+  }
+  // Handcarts and a tea stall wait at the edges of the square.
+  const cartAt = (x: number, z: number, dx: number, dz: number) => {
+    const g = k.g(x, z)
+    cart(k.m, { x, y: g, z, dx, dz }, r)
+    k.s.box(x, g, z, 1, 1, 0.55, dx, dz)
+  }
+  cartAt(53.4, -367.6, 1, 0)
+  cartAt(64.6, -374.6, 1, 0)
+  cartAt(49.6, -353.2, 0.94, 0.34)
+  teaStall(k.m, { x: 45.4, y: k.g(45.4, -374.9), z: -374.9, dx: 1, dz: 0 }, r, k.s)
   if (!k.fine) return
+  // Brass handrails climb the steps on ball-topped posts.
+  const steps = new Line(41, -371, 41, -345.5)
+  const rise = k.g(47, -359)
+  for (const at of [9.5, 12, 14.5]) {
+    const rail = (o: number, h: number) => steps.at(at, rise + ((9.6 - o) / 9.6) * 6.1 + h, o)
+    for (const h of [0.55, 0.98]) k.m.bar(rail(9.5, h), rail(0.1, h), 0.035, GOLD)
+    for (let o = 0.1; o < 9.6; o += 1.56) {
+      k.m.bar(rail(o, -0.1), rail(o, 1.06), 0.04, GOLD)
+      k.m.lathe(
+        ...rail(o, 1.04),
+        [
+          [0.02, 0],
+          [0.08, 0.05],
+          [0.08, 0.11],
+          [0.01, 0.16]
+        ],
+        6,
+        L.PAINT,
+        GOLD
+      )
+    }
+  }
+  // A yellow heritage board names the square, and wall adverts fade on the old plaster.
+  k.m.bar([57.6, y - 0.3, -376], [57.6, y + 2.5, -376], 0.035, TONE.iron)
+  k.m.box(57.6, y + 1.7, -376, 0.5, 0.75, 0.03, 1, 0, L.PAINT, hex('#e3b62c'), 1, true, true)
+  panel(k.m, [50.6, -376.45], [47.4, -376.45], y + 0.5, y + 2.3, cellUv(2, 2, 2), L.AD_A)
+  panel(k.m, [66.7, -352.2], [67.6, -349.4], y + 0.4, y + 2.1, cellUv(1, 2, 2), L.AD_B)
   const top = y + 6.7
   const saffron = hex('#e8862a')
   for (let x = 48; x <= 64; x += 4) k.flag(x, top, -377.2, 1.7, saffron)
   banner(k.m, [49, -376.2], [63.5, -376.2], top - 1.2, 50)
   banner(k.m, [53, -376.2], [62, -376.2], y + 3.5, 57)
   // Strings of pennants cross the square well above the traffic.
-  const r = random(20357)
   const g = (x: number, z: number, h: number): [number, number, number] => [x, k.g(x, z) + h, z]
   pennants(k.m, g(56, -376.4, 6.2), g(73.4, -368, 7.4), r)
   pennants(k.m, g(64, -376.4, 6.4), g(60, -348.6, 7), r)
-  pennants(k.m, g(73.4, -366, 8), g(47.5, -352, 6.6), r)
-  pennants(k.m, g(47, -374, 6.4), g(68, -352, 6.2), r)
 }
 
 export function jagdish(k: Kit) {

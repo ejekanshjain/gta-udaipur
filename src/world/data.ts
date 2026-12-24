@@ -1,5 +1,6 @@
 /** Loads and indexes the packed world map built by tools/build_map.py. Runs on the main thread and in the mesh worker. */
-import { LOOKS, type Look } from './fronts'
+import type { Look } from './fronts'
+import { LOOKS } from './houses'
 
 /** Road classes, widest first. Traffic uses 0 to 5. */
 export const ROAD = {

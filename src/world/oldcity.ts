@@ -97,7 +97,7 @@ export function chhajja(
 }
 
 /** A railing along the lip of a balcony and back to the wall. kind: 0 iron bars, 1 pierced stone, 2 plastered panel. */
-function railing(
+export function railing(
   m: MeshBuilder,
   f: Front,
   t: number,

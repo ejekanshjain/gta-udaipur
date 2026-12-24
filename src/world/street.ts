@@ -64,6 +64,7 @@ const ARROWS: readonly [number, number, number, number][] = [0, 1, 2].map(i => [
 ])
 const STONE: Rgb = [206, 192, 168]
 const STEEL: Rgb = [128, 132, 136]
+const CABLE: Rgb = [30, 30, 32]
 
 interface Wall {
   b: Building
@@ -198,8 +199,10 @@ export class Street {
       w.along(e, w.edgeLen[e] / 2, o)
       const old = inOldCity(o.x, o.z)
       if (w.edgeWidth[e] < (old ? 14 : 11) && (old || cls >= ROAD.tertiary)) this.lane(t, e, o)
-      if (old) this.poles(t, e, o)
-      else if (cls <= ROAD.tertiary) this.avenue(t, e, o)
+      if (old) {
+        this.poles(t, e, o)
+        this.cables(t, e, o)
+      } else if (cls <= ROAD.tertiary) this.avenue(t, e, o)
       else if (cls === ROAD.street) this.bumps(t, e, o)
     }
     for (const s of this.fuel()) if (t.within(s.x, s.z)) pumps(t.m, s, t.lamps, t.solid)
@@ -417,6 +420,102 @@ export class Street {
         const p = (d: number): Point => [o.x - o.dz * d, o.z + o.dx * d]
         banner(t.m, p(b.d), p(-a.d), y + 5.3 + r() * 0.7, Math.floor(r() * 24) + 48)
       }
+    }
+  }
+
+  /** Steel poles along the streets of the old city, with the black tangle of power, phone, and cable lines they carry. */
+  private cables(t: Dressing, e: number, o: { x: number; z: number; dx: number; dz: number }) {
+    const { w, ground } = this
+    if (w.edgeClass[e] > ROAD.service) return
+    const { m } = t
+    const hw = w.edgeWidth[e] / 2
+    const r = random(e * 67 + 5)
+    const side = r() < 0.5 ? -1 : 1
+    let last: [number, number, number] | null = null
+    for (let s = 3 + r() * 8; s < w.edgeLen[e] - 2; s += 19 + r() * 9) {
+      w.along(e, s, o)
+      const near = this.wall(o, side, hw)
+      // A pole stands against the wall, or at the edge of the tarmac where the side is open.
+      const d = (near ? Math.max(hw + 0.1, near.d - 0.05) : hw + 0.5) * side
+      const x = o.x - o.dz * d
+      const z = o.z + o.dx * d
+      if (!t.within(o.x, o.z) || onLandmark(x, z) || this.built.at(x, z)) {
+        last = null
+        continue
+      }
+      const y = ground.at(x, z)
+      // Where the wall stands on the tarmac's edge, the lines hang from a bracket on the wall instead of a pole.
+      const clear = this.gap(x, z) > 0.2
+      if (!clear && (!near || near.top - y < 5)) {
+        last = null
+        continue
+      }
+      const h = clear ? 7.2 + r() * 1.2 : Math.min(near ? near.top - y - 0.2 : 7, 6.8)
+      const steel: Rgb = r() < 0.5 ? [52, 52, 54] : [88, 84, 78]
+      if (clear) {
+        m.bar([x, y - 0.3, z], [x, y + h, z], 0.075, steel)
+        m.box(
+          x - o.dz * side * 0.14,
+          y + 2.7,
+          z + o.dx * side * 0.14,
+          0.17,
+          0.44,
+          0.09,
+          o.dx,
+          o.dz,
+          L.PAINT,
+          [126, 130, 132],
+          1
+        )
+        t.solid.box(x, y, z, 0.09, 3, 0.09, 1, 0)
+      }
+      for (const k of [0.25, 0.9])
+        m.bar(
+          [x + o.dz * 0.7, y + h - k, z - o.dx * 0.7],
+          [x - o.dz * 0.7, y + h - k, z + o.dx * 0.7],
+          0.035,
+          steel
+        )
+      const hang = (): [number, number, number] => {
+        const across = (r() - 0.5) * 1.3
+        return [x - o.dz * across, y + h - 0.2 - r() * 1.7, z + o.dx * across]
+      }
+      if (last && Math.hypot(last[0] - x, last[2] - z) < 40)
+        for (let i = 5 + Math.floor(r() * 4); i >= 0; i--) {
+          const from = hang()
+          wire(
+            m,
+            [last[0] + (from[0] - x), last[1] - (y + h - from[1]) * r(), last[2] + (from[2] - z)],
+            from,
+            0.2 + r() * r() * 1.5,
+            CABLE,
+            i ? 0.012 : 0.022,
+            3
+          )
+        }
+      // Lines drop from the pole to the houses on both sides.
+      for (const k of [-1, 1] as const) {
+        const q = this.wall(o, k, hw)
+        if (!q || q.top - y < 4) continue
+        for (let i = 0; i < 2; i++) {
+          const shift = (r() - 0.5) * 8
+          const reach = q.d * k
+          wire(
+            m,
+            hang(),
+            [
+              o.x - o.dz * reach + o.dx * shift,
+              y + Math.min(q.top - y - 0.3, 3.6 + r() * 3),
+              o.z + o.dx * reach + o.dz * shift
+            ],
+            0.15 + r() * 0.5,
+            CABLE,
+            0.012,
+            3
+          )
+        }
+      }
+      last = [x, y + h, z]
     }
   }
 

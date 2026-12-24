@@ -571,9 +571,9 @@ export class Tiler {
         }
         // Old-city lanes are worn grey stone and cement, not the pale paving of newer streets.
         if (look[3] > 120 && inOldCity(x, z)) {
-          r *= 0.8
-          gr *= 0.8
-          b *= 0.82
+          r *= 0.66
+          gr *= 0.66
+          b *= 0.68
         }
         const v = 0.86 + noise(x / 37, z / 37, 5) * 0.16 + noise(x / 9, z / 9, 6) * 0.08
         // Outside parks and paving, the satellite decides how green the ground is and what colour the soil takes.
@@ -775,12 +775,16 @@ export class Tiler {
                   : L.ROAD_TWO
       const col: Rgb =
         cls === ROAD.foot
-          ? [225, 214, 194]
+          ? inOldCity(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1])
+            ? [176, 168, 156]
+            : [225, 214, 194]
           : cls === ROAD.track
             ? [235, 225, 205]
             : cls === ROAD.rail
               ? [190, 180, 170]
-              : WHITE
+              : layer === L.ROAD_OLD
+                ? OLD_TARMAC
+                : WHITE
       const vlen = layer === L.ROAD_OLD ? w.edgeWidth[e] : 9
       const p0 = w.edgeStart[e]
       const p1 = w.edgeStart[e + 1] - 1
@@ -916,7 +920,7 @@ export class Tiler {
           side,
           lift + (detail > 0 ? 0.013 : 0.2),
           best >= ROAD.street || inOldCity(x, z) ? L.ROAD_OLD : L.ASPHALT,
-          WHITE
+          best >= ROAD.street || inOldCity(x, z) ? OLD_TARMAC : WHITE
         )
       }
   }
@@ -1836,6 +1840,8 @@ export class Tiler {
 }
 
 const NONE = new Float32Array(0)
+/** Tint of lanes and old streets: grey, worn tarmac under a film of dust. */
+const OLD_TARMAC: Rgb = [198, 194, 188]
 const k0 = 41
 /**
  * Parking spots that street photos show, as x, z, heading, and size: 0 two-wheeler, 1 car, 2 auto.
@@ -1846,7 +1852,11 @@ const STANDS: readonly (readonly [number, number, number, number])[] = [
   [51.7, -373.1, 0, 2],
   [54.4, -373.1, 0, 2],
   [57.1, -373.1, 0, 2],
-  ...[0, 1, 2, 3, 4].map(i => [72.4, -364.2 - i * 0.9, -Math.PI / 2, 0] as const)
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [72.4, -364.2 - i * 0.9, -Math.PI / 2, 0] as const),
+  // Scooters crowd the foot of the temple wall and the low shops across the square.
+  ...[0, 1, 2, 3].map(i => [52.6 + i * 0.9, -369.4, 0, 0] as const),
+  ...[0, 1, 2].map(i => [46.4 + i * 0.9, -352.6, Math.PI, 0] as const),
+  ...[0, 1, 2, 3].map(i => [65.9, -352.4 + i * 0.9, -Math.PI / 2, 0] as const)
 ]
 
 const MID_SHOPS = [L.SH_KIRANA, L.SH_SHUT_A, L.SH_SHOWROOM, L.SH_CLOTH, L.SH_SHUT_B, L.SH_BAGS]

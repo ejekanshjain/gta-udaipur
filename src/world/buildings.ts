@@ -1,5 +1,7 @@
 import { BUILDING, type Building, type Point, USE, ZONE } from './data'
+import { agedWall, copiedFront, roofThings } from './facade'
 import { at3, type BuildContext, type Front, lerp, on, type Shape, spotOn } from './front'
+import { parseSide } from './fronts'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import {
@@ -395,6 +397,12 @@ function walls(c: BuildContext, s: Shape) {
         150
       )
     const bays = Math.max(1, Math.round(len / (b.type === BUILDING.office ? 3.4 : 2.9)))
+    const copy = b.look?.sides?.[i]
+    if (copy) {
+      const f: Front = { a, d, len, nx, nz, dx: (d[0] - a[0]) / len, dz: (d[1] - a[1]) / len, bays }
+      copiedFront(c, s, f, parseSide(copy), roomFor(c, f))
+      continue
+    }
     if (!isFront) {
       const next = c.covered(mx + nx * 1.2, mz + nz * 1.2, b)
       // The side of a corner house faces a street too.
@@ -493,7 +501,11 @@ function frontage(
   if (floors > 1 && style !== OLD_STYLE.jetty) {
     const arcadeTop = b.type === BUILDING.haveli || (old && s.r() < 0.16)
     const upTo = floors - (arcadeTop && floors > 2 ? 1 : 0)
-    if (s.r() < 0.5 && bays > 1 && !deep) {
+    if (old) {
+      const alt = s.r() < 0.5 && bays > 1 && !deep ? second : main
+      for (let k = 1; k < upTo; k++)
+        agedWall(m, a, d, y + k * fh, y + (k + 1) * fh, bays, main, wall, b.seed + len, k, 236, alt)
+    } else if (s.r() < 0.5 && bays > 1 && !deep) {
       for (let k = 0; k < bays; k++) {
         const u = lerp(a, d, k / bays)
         const w = lerp(a, d, (k + 1) / bays)
@@ -1535,6 +1547,7 @@ function roof(c: BuildContext, s: Shape) {
   const l = Math.hypot(d[0] - a[0], d[1] - a[1])
   const dx = (d[0] - a[0]) / l
   const dz = (d[1] - a[1]) / l
+  if (b.look?.roof !== undefined) return roofThings(c, s, [cx, cz], dx, dz)
   // Spots stay between the middle of the roof and its corners, which keeps them inside convex outlines.
   const spot = (k: number, t: number) => lerp([cx, cz], p[k % p.length], t)
   const k0 = Math.floor(r() * p.length)
