@@ -1323,7 +1323,7 @@ export function wheelArch(
     face(a, e, f, d)
     // A lip turns inwards, so the opening has depth.
     const inner = (p: V3): V3 => [p[0] - side * 0.09, p[1], p[2]]
-    b.quad(a, e, inner(e), inner(a), LOOK.dark)
+    b.quad(a, e, inner(e), inner(a), LOOK.paint)
   }
   for (const [from, to] of [
     [z + r, z1],

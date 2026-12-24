@@ -548,6 +548,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Load a save from before the new vehicles | Your cars are still there | Every old kind keeps its name in the save, so nothing changes. Not played | code | open |
 | Get into, drive, and leave the premium SUV, open jeep, bus, city minibus, tanker, digger, and Bullet | You climb in by the right door and it drives like its size | As expected, 25 to 59 km/h after 2.6 s. The chase view goes inside the bus for a moment as you leave it | film | fine |
 | Frame rate at Fateh Sagar and on the city drive, before and after | 60 | 60 and 60 both times, slowest 1 percent 45 to 48 | bench | fine |
+| Drawing cost of vehicles alone at Jagdish Chowk, old fleet and new | No more than before | 3.3 ms before. The new fleet first cost the chowk about 3 fps, so vehicles now turn lighter sooner. Measured at 13 m, it cost 2.0 to 2.5 ms. The limit is 14 m now | gpu timer | fixed |
 
 ## Voices and Sound
 
