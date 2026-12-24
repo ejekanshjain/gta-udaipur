@@ -76,7 +76,6 @@ class Stream {
 /** Radio, mission tension, and the title theme. */
 export class Music {
   /** Everything the car radio plays goes through here. */
-  readonly radioBus: GainNode
   private readonly radioBus: GainNode
   private readonly songBus: GainNode
   private readonly voiceBus: GainNode
@@ -163,8 +162,9 @@ export class Music {
     return this.voiceBus
   }
 
-  /** Turns the song down while someone speaks over it. */
+  /** Turns the song down while someone speaks over it. Turning it back up also cuts the speaker off. */
   duck(on: boolean) {
+    this.voiceBus.gain.setTargetAtTime(on ? 1.4 : 0, this.bank.ctx.currentTime, on ? 0.01 : 0.06)
     this.songBus.gain.setTargetAtTime(on ? 0.22 : 1, this.bank.ctx.currentTime, on ? 0.12 : 0.5)
   }
 

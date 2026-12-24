@@ -74,8 +74,8 @@ export class Commentary {
     const { g } = this
     const mode = g.settings.commentary
     const s = store.state
-    // Story talk, phone calls, and cutscenes belong to the people in them.
-    if (s.cinema || s.screen === 'phone' || (s.subtitle && g.missions.active)) return
+    // Story talk, the radio, phone calls, and cutscenes belong to the people in them.
+    if (s.cinema || s.radio || s.screen === 'phone' || (s.subtitle && g.missions.active)) return
     // One of the two speaks, never both.
     if (g.time < this.endAt) return
     const words = this.words.pick(situation, g.player.hero, g.time, Math.random())

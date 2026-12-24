@@ -89,7 +89,7 @@ export class Radio {
       })
     }
     // People in the story talk first.
-    const busy = !!s.subtitle || s.cinema || g.sound.tense > 0
+    const busy = (!!g.missions.active && !!s.subtitle) || !!s.joke || s.cinema || g.sound.tense > 0
     if (s.radio) {
       if (busy) this.stop()
       return

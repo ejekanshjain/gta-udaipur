@@ -407,14 +407,6 @@ export class Sound {
     }
   }
 
-  /** Plays a recorded line on the car radio. Returns its length in seconds, or null when it has no recording. */
-  onAir(id: string, voice: string) {
-    const seconds = this.speech.length(id)
-    if (seconds !== null && this.music)
-      void this.speech.say(id, voice, null, 1, this.music.radioBus)
-    return seconds
-  }
-
   /** A band that walks through the city, or null before the first click. Call update() every frame, then stop(). */
   band(tune: Tune) {
     return this.bank ? new Band(this.bank, tune) : null
@@ -445,9 +437,12 @@ export class Sound {
   }
 
   /** Lets a radio voice speak over the song. Returns its length in seconds, or null when it has no recording. */
-  host(id: string | null, _voice = ''): number | null {
-    this.music?.duck(!!id)
-    return null
+  host(id: string | null, voice = ''): number | null {
+    const { music } = this
+    music?.duck(!!id)
+    const seconds = id ? this.speech.length(id) : null
+    if (id && music && seconds !== null) void this.speech.say(id, voice, null, 1, music.booth)
+    return seconds
   }
 
   /** null switches the radio off. */
