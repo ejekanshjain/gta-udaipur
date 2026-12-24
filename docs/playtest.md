@@ -326,3 +326,12 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Train, sunset boat, first survival wave, and towing: start, 7 s, then Leave This Activity | Starts, and gives you back control | All started and let go cleanly | game | fine |
 | Boat tour and lorry jobs, street events, flying trials, speed cameras, slide zones | Playable from start to finish | Built and type-checked, not played before the deadline | | open |
 | Everything here with a controller, while wanted, at night, and in rain | Works the same | Not played | | open |
+| Tap A or D for 0.1 s at 20 to 100 km/h in 11 vehicles | A small nudge, smaller the faster you go | It jerked to full turn in 3 frames at 60 km/h and above. Now 2.5° at 40, 1.4° at 60, and 1° at 100 km/h | rig | fixed |
+| Hold A or D at 20 to 100 km/h | A steady bend | The front tyres gave up at 60 km/h and the car ploughed wide, 59 m at 80 km/h. Now it builds to a steady bend with no overshoot | rig | fixed |
+| Let go of the key in a bend | Straight at once | It swung 0.24 rad/s the other way at 80 km/h. Now it settles in 0.1 to 0.25 s, 0.37 s at worst, with no swing back | rig | fixed |
+| Bikes: tap, hold, let go | Leans at once, stands up at once | It turned on for 0.6 s after release. Now 0.2 s | rig | fixed |
+| Full lock at full throttle, slalom, and brakes in a bend, all 19 land vehicles | No spin, no roll-over | The auto tipped after 1.5 s. Now none tips or spins | rig | fixed |
+| Drive Sukhadia Circle by keys at 50 km/h in the taxi and 40 in the bus | Holds the lane | Holds it, and the view turns into the bend | game | fine |
+| Old-city corner by the palace in the hatchback and auto | Round it without touching a wall | Taken at 22 to 28 km/h | game | fine |
+| Move the mouse a little while driving | The view keeps following | Any movement froze the view for a second. Small ones no longer count, and it turns with the car meanwhile | code | fixed |
+| Reverse for a moment, as in a three-point turn | The view stays put | It swung round at once. It now waits 1.2 s | code | fixed |

@@ -586,6 +586,7 @@ export class Game {
       const k = Math.min(1, force / 13)
       if (k < 0.12) return
       this.camera.jolt(k * 0.9)
+      this.traffic.reckless.aboard(v, k)
       this.sound.play(k > 0.45 ? 'crash' : 'crashSmall', { at: v.position, gain: 0.4 + k * 0.6 })
       if (k > 0.45) {
         this.talk.witness(v.position, null, 'crash')

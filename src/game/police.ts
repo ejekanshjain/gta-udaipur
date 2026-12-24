@@ -540,11 +540,13 @@ export class Police {
     orders.of = feet.length
     const busy = new Set<Officer>()
     for (const u of this.units) this.drive(u, orders, busy, dt)
+    const hand = this.haul(feet, dt)
+    if (hand) busy.add(hand)
     feet.forEach((o, i) => {
       orders.slot = i
       if (!busy.has(o)) o.update(orders, dt)
     })
-    this.arrest(feet, lethal, dt)
+    if (!hand) this.arrest(feet, lethal, dt)
     this.fly(orders, dt)
     const lead = this.units.find(u => u.driver.v.siren && u.crew && !u.driver.v.dead)
     this.g.sound.siren(!!lead, lead ? lead.driver.v.position : null)
@@ -724,6 +726,54 @@ export class Police {
       this.g.busted()
     }
   }
+
+  /**
+   * The nearest officer walks up to the driver's door of a stopped vehicle, opens it, and pulls you out. Driving off
+   * at any moment before that saves you. Returns the officer who does it, or null.
+   */
+  private haul(feet: Officer[], dt: number) {
+    const { player, sound, combat } = this.g
+    const v = player.vehicle
+    const o = feet.find(k => k.up && k.far < 5)
+    const kind = v?.spec.class
+    if (
+      !v ||
+      !o ||
+      kind === 'boat' ||
+      kind === 'air' ||
+      player.seat !== 0 ||
+      player.state !== 'driving' ||
+      Math.abs(v.speed) > 0.8 ||
+      (combat.dangerous && player.aiming)
+    ) {
+      this.grip = 0
+      return null
+    }
+    const door = P.copy(v.spec.seats[0].door).applyQuaternion(v.quaternion).add(v.position)
+    if (Math.hypot(o.n.pos.x - door.x, o.n.pos.z - door.z) > 0.75) {
+      o.board(door.x, door.z, dt)
+      this.grip = 0
+      return o
+    }
+    o.n.halt(dt)
+    o.n.face(v.position.x, v.position.z, dt)
+    if (!this.grip) {
+      v.openDoor(0, true)
+      sound.play('doorOpen', { at: door })
+      o.n.person.play('take', { rate: 1.3 })
+    }
+    this.grip += dt
+    this.cuffs = Math.max(this.cuffs, 0.4)
+    if (this.grip > 0.75) {
+      this.grip = 0
+      player.hauled(o.n.pos)
+      // From here on you lie at their feet, so the cuffs come quickly.
+      this.cuffs = 1.4
+    }
+    return o
+  }
+  /** Seconds an officer has had a hand on the door. */
+  private grip = 0
 
   /** At five stars a helicopter circles overhead and fires in bursts. */
   private fly(o: Orders, dt: number) {

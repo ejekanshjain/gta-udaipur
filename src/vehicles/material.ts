@@ -11,7 +11,7 @@ export const MAX_DENTS = 6
 /**
  * Reads one vehicle's row of state. Rows hold:
  * 0 paint rgb and dirt, 1 head, brake, left, and right lamps, 2 siren, scorch, reverse lamps, and dent count,
- * 3 packed plate letters, 4 first wheel part, wet, wear, and dash light, 5 smashed lamps, 6 to 11 dents (place, depth),
+ * 3 packed plate letters, 4 first wheel part, the only part to draw or 0 for all, unused, and dash light, 5 smashed lamps, 6 to 11 dents (place, depth),
  * 12 smashed windows as bits, where front side windows end, and the lowest window edge,
  * 13 paint finish, artwork, artwork colour as one number, and headlamp colour.
  */
@@ -293,6 +293,7 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
           '#include <begin_vertex>',
           `#include <begin_vertex>
           if (part > 0) transformed = partMove(transformed, part);
+          if (vWear.y > 0.5 && part != int(vWear.y + 0.5)) transformed = vec3(0.0);
           vLocal.w = dent(transformed, part);
           vLocal.xyz = transformed; vTint = tint; vSurf = vec4(surf.xy / 255.0, surf.z, float(part) >= vWear.x ? 1.0 : 0.0); vUv2 = uv;`
         )
@@ -322,7 +323,7 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
       .replace('#include <batching_vertex>', `#include <batching_vertex>\n${ROW}`)
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nif (part > 0) transformed = partMove(transformed, part);'
+        '#include <begin_vertex>\nif (part > 0) transformed = partMove(transformed, part);\nfloat only = state(4).y; if (only > 0.5 && part != int(only + 0.5)) transformed = vec3(0.0);'
       )
   }
   depth.customProgramCacheKey = () => 'fleet-depth'

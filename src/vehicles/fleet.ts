@@ -14,7 +14,7 @@ import { pickColor, SPECS } from './specs'
 import type { Mode, VehicleKind } from './types'
 import { Vehicle } from './vehicle'
 import { Hull, swell } from './water'
-import { Bike, type Wheel, Wheels } from './wheels'
+import { Bike, SHRED, type Wheel, Wheels } from './wheels'
 
 const V = new THREE.Vector3()
 const W = new THREE.Vector3()
@@ -23,6 +23,9 @@ const U = new THREE.Vector3()
 const L = new THREE.Vector3()
 const EYE = new THREE.Vector3()
 const TINT = new THREE.Color()
+const TURN = new THREE.Quaternion()
+/** Torn-off panels bounce off the street and each other, but never stop a vehicle or trip a person. */
+const LITTER = (0x0010 << 16) | 0x0011
 
 /** What the drawing code needs to know about a model's moving parts. */
 interface Rig {
@@ -307,11 +310,14 @@ export class Fleet {
       )
       v.level = level
       if (level < 0 && far > 900) continue
+      if (v.panels.size) v.flap(dt)
       this.pose(v, dt)
+      if (v.torn) this.shed(v, v.torn)
       this.shine(v, night, far)
       if (far < 8100) this.emit(v, dt, far)
     }
     for (const t of this.train) draw.show(t.slot, t.at, t.turn, t.radius, false)
+    this.litter()
     this.spotlight(mine, night)
     lamps.end()
     draw.end()
@@ -420,6 +426,8 @@ export class Fleet {
       o.body.applyImpulse(V, true)
       o.damage(0.75 * k, at)
     }
+    const lid = v.model.parts.findIndex(p => p.name === 'bonnet')
+    if (lid > 0 && !v.panels.get(lid)?.gone) this.shed(v, lid)
     this.onExplode?.(v, at)
     this.draw.set(v.slot, 2, 0, 1, 0, Math.min(6, v.dents))
   }
@@ -437,6 +445,11 @@ export class Fleet {
     const [ay, az] = [Math.cos(rake), -Math.sin(rake)]
     for (const p of rig.parts) {
       const n = p.name
+      const loose = v.panels.get(p.index)
+      if (loose?.gone) {
+        draw.hide(slot, p.index)
+        continue
+      }
       if (n.startsWith('wheel')) {
         let spin = 0
         let lift = 0
@@ -463,7 +476,16 @@ export class Fleet {
         const tilt = Math.atan2(p.box[5] - p.box[2], p.box[4] - p.box[1])
         draw.turn(slot, p.index, p.pivot, 0, Math.sin(tilt), Math.cos(tilt), steer * 3.4)
       } else if (n.startsWith('door')) this.door(v, p, dt)
-      else if (n === 'trolley') draw.turn(slot, p.index, HITCH, 0, 1, 0, v.hitch)
+      else if (n === 'bonnet' || n === 'boot') {
+        if (!loose) draw.still(slot, p.index)
+        else {
+          const front = n === 'bonnet'
+          HINGE[0] = 0
+          HINGE[1] = p.box[4]
+          HINGE[2] = front ? p.box[2] : p.box[5]
+          draw.turn(slot, p.index, HINGE, 1, 0, 0, (front ? -1 : 1) * loose.open * 1.05)
+        }
+      } else if (n === 'trolley') draw.turn(slot, p.index, HITCH, 0, 1, 0, v.hitch)
       else if (n === 'motor') draw.turn(slot, p.index, MOTOR, 0, 1, 0, -steer * 0.9)
       else if (n === 'prop' && sim instanceof Plane)
         draw.turn(slot, p.index, p.pivot, 0, 0, 1, sim.propeller)
@@ -474,6 +496,78 @@ export class Fleet {
     }
   }
 
+  /** Doors and lids lying on the road, oldest first. */
+  private readonly scraps: {
+    slot: number
+    body: RAPIER.RigidBody
+    middle: THREE.Vector3
+    born: number
+  }[] = []
+
+  /** Tears a panel off and lets it tumble down the road. */
+  private shed(v: Vehicle, part: number) {
+    v.torn = 0
+    const p = v.panels.get(part)
+    if (p) p.gone = true
+    else v.panels.set(part, { open: 0, speed: 0, gone: true })
+    if (this.scraps.length > 9) this.sweep(0)
+    const slot = this.draw.take(v.kind)
+    if (slot < 0) return
+    this.draw.lone(v.slot, slot, part)
+    const b = v.model.parts[part].box
+    const middle = new THREE.Vector3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2)
+    const lid = !v.model.parts[part].name.startsWith('door')
+    V.copy(middle)
+    V.y += lid ? 0.35 : 0.1
+    V.x += lid ? 0 : Math.sign(middle.x) * 0.35
+    V.applyQuaternion(v.quaternion).add(v.position)
+    const { v: s } = v.frame
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(V.x, V.y, V.z)
+        .setRotation(v.quaternion)
+        .setLinvel(s.x * 0.75, s.y + (lid ? 4 : 1.6), s.z * 0.75)
+        .setAngvel({ x: Math.random() * 6 - 3, y: Math.random() * 6 - 3, z: Math.random() * 6 - 3 })
+        .setAngularDamping(0.5)
+    )
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(
+        Math.max(0.03, (b[3] - b[0]) / 2),
+        Math.max(0.03, (b[4] - b[1]) / 2),
+        Math.max(0.03, (b[5] - b[2]) / 2)
+      )
+        .setMass(14)
+        .setFriction(0.55)
+        .setRestitution(0.2)
+        .setCollisionGroups(LITTER),
+      body
+    )
+    this.scraps.push({ slot, body, middle, born: this.time })
+  }
+
+  private sweep(i: number) {
+    const s = this.scraps[i]
+    this.world.removeRigidBody(s.body)
+    this.draw.give(s.slot)
+    this.scraps.splice(i, 1)
+  }
+
+  /** Draws torn-off panels and clears them once they are old or far away. */
+  private litter() {
+    for (let i = this.scraps.length - 1; i >= 0; i--) {
+      const s = this.scraps[i]
+      s.body.translation(W)
+      s.body.rotation(TURN)
+      const far = EYE.distanceToSquared(W)
+      if (far > 14400 || (this.time - s.born > 60 && far > 900) || W.y < EYE.y - 80) {
+        this.sweep(i)
+        continue
+      }
+      V.copy(s.middle).applyQuaternion(TURN)
+      this.draw.show(s.slot, W.sub(V), TURN, 2.4, true)
+    }
+  }
+
   private door(v: Vehicle, p: Rig['parts'][number], dt: number) {
     let open = 0
     for (const d of v.doors.values())
@@ -481,6 +575,7 @@ export class Fleet {
         d.now += THREE.MathUtils.clamp(d.want - d.now, -dt * 2.6, dt * 2.6)
         open = d.now
       }
+    open = Math.max(open, v.panels.get(p.index)?.open ?? 0)
     if (!open) {
       this.draw.still(v.slot, p.index)
       return
@@ -678,6 +773,14 @@ export class Fleet {
       if (!w.touching) {
         t.dark = 0
         return
+      }
+      if (w.flat && Math.abs(speed) > 2.5) {
+        // Strips of rubber fly off at first. After that the bare rim grinds sparks out of the road.
+        if (w.rolled < SHRED) {
+          if (Math.random() < dt * 14)
+            effects.puff('soot', w.at.x, w.at.y + 0.15, w.at.z, 0.22, 0, 0.5, 0, 0.3)
+        } else if (w.loose < 0.5 && Math.random() < dt * Math.min(50, Math.abs(speed) * 5))
+          effects.sparks(w.at.x, w.at.y + 0.04, w.at.z, 2, Math.min(5, 1.5 + Math.abs(speed) * 0.2))
       }
       const loose = w.loose > 0.5
       const slip = w.slip

@@ -46,6 +46,21 @@ export class Reckless {
 
   constructor(private readonly g: Game) {}
 
+  /** Passengers in the player's vehicle duck when it crashes or when it is thrown about, and one of them says so. */
+  aboard(v: Vehicle, how: number) {
+    const { g } = this
+    if (how < 0.3) return
+    for (const [n, s] of g.seats) {
+      if (s.v !== v || !s.seat || n.gone) continue
+      n.person.play('cower', { upper: true })
+      g.later(0.9 + how, () => n.person.stop('cower'))
+      if (g.time < this.cryAt) continue
+      this.cryAt = g.time + 6
+      g.talk.speak(n, how > 0.6 ? 'scared' : 'nearmiss', true, 1.2)
+    }
+  }
+  private cryAt = 0
+
   /** Tells every listener. Returns false when this person or vehicle complained a moment ago. */
   tell(kind: Fright['kind'], how: number, who: Car | Npc) {
     const { time } = this.g

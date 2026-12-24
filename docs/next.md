@@ -17,13 +17,11 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - The hero slides through the closed side of buses and trucks when boarding.
 - The train passes through a building beside the line.
 - A street transformer stands in the yard of the Lal Ghat home.
-- Cars barely lean, their tyres never spin at launch, and damage does not weaken the engine.
 - Kicking someone on the ground uses a standing kick. Guns share a few recordings, and fire is silent.
 - Drives drop frames when streets, people, and animals first appear.
 
 ## Still to Build
 
-- Headlight and indicator keys, loose doors and bonnets, sparking rims, a cinematic camera, and police who pull you out.
 - Heat haze, dogs fighting each other, langurs grooming, and egrets on buffaloes.
 - The branch `t3/overhaul-character-animation` holds one `wip:` commit: dragging a driver out of a car, and varied poses for fallen people. Film both before you merge it.
 

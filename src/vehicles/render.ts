@@ -183,6 +183,20 @@ export class Renderer {
     this.rows(slot, part, IDENTITY, 0, 0, 0)
   }
 
+  /** Folds a part away, once it fell off. */
+  hide(slot: number, part: number) {
+    this.rows(slot, part, NOTHING, 0, 0, 0)
+  }
+
+  /** Copies a vehicle's paint and dents to another slot that draws a single part of the same model. */
+  lone(from: number, to: number, part: number) {
+    const s = this.state
+    s.copyWithin(this.at(to, 0), this.at(from, 0), this.at(from, HEAD))
+    this.set(to, 1, 0, 0, 0, 0)
+    this.set(to, 4, s[this.at(from, 4)], part, 0, 0)
+    this.still(to, part)
+  }
+
   /** A wheel: spins about its axle, steers, and rides up and down. */
   wheel(
     slot: number,
@@ -321,6 +335,7 @@ export class Renderer {
 
 const R = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 const F = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+const NOTHING = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 
 function axis(x: number, y: number, z: number, a: number, m: number[]) {

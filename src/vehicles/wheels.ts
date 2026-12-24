@@ -305,7 +305,7 @@ export class Wheels implements Drive {
       const roll = vx * fx + vy * fy + vz * fz
       const slide = vx * lx + vy * ly + vz * lz
       const m = b.mass * i.share
-      const grip = t.grip * (1 - t.loose * i.loose) * (i.flat ? 0.45 : 1) * i.load
+      const grip = t.grip * (1 - t.loose * i.loose) * (i.flat ? 0.6 : 1) * i.load
       const locked = input.handbrake && !i.front && !parked && !(burn && i.driven)
       // Tyres hold better sideways than they pull, and the rear pair holds a little better than the front, so the tail stays put.
       const hold = grip * (i.front ? SIDE : locked ? 1 : SIDE * 1.15)

@@ -992,6 +992,8 @@ export class Player {
         sound.play('land', { at: v.position, gain: 0.25 + k * 0.6, rate: 0.9 + (1 - k) * 0.4 })
       }
     }
+    // Wild driving frightens whoever rides along.
+    if (Math.abs(v.roll) > 0.085 && Math.abs(v.speed) > 13) this.g.traffic.reckless.aboard(v, 0.35)
     if (v.slip > 0.5) rumble(0.12 * v.slip, 0.3 * v.slip, 60)
   }
   private thudAt = 0
@@ -1045,6 +1047,15 @@ export class Player {
       this.hurt(Math.abs(v.speed) * 0.9, null)
       if (this.health > 0) this.knock(vel.multiplyScalar(12), vel)
     }
+  }
+
+  /** An officer hauls the hero out of the driver's seat and onto the road. from is where the officer stands. */
+  hauled(from: THREE.Vector3) {
+    const v = this.vehicle
+    if (!v) return
+    const pull = new THREE.Vector3().copy(from).sub(v.position).setY(0).normalize()
+    this.exit(true)
+    if (this.health > 0) this.knock(pull.clone().multiplyScalar(90), pull.multiplyScalar(1.4))
   }
 
   private leave() {

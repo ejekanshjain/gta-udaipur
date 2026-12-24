@@ -142,9 +142,17 @@ const Y = new THREE.Vector3()
 const Z = new THREE.Vector3()
 const M = new THREE.Matrix4()
 const Q = new THREE.Quaternion()
+const TIP = new THREE.Quaternion()
 const PULL = { x: 0, y: 0, z: 0 }
 
 export type Sim = Wheels | Hull | Copter
+
+/** A door or lid that no longer latches. open runs from 0 to 1. */
+export interface Panel {
+  open: number
+  speed: number
+  gone: boolean
+}
 
 /** One vehicle. Create them with Fleet.spawn. */
 export class Vehicle {
@@ -203,6 +211,10 @@ export class Vehicle {
   readonly now = new THREE.Vector3()
   readonly turnNow = new THREE.Quaternion()
   dents = 0
+  /** Doors, bonnets, and boot lids that a crash shook loose. */
+  readonly panels = new Map<number, Panel>()
+  /** Set while a panel tears off, for the fleet to throw it on the road. */
+  torn = 0
   /** Smashed lamps: head left and right, tail left and right. */
   readonly broken = [0, 0, 0, 0]
   /** Trolley angle behind a tractor. */
@@ -736,6 +748,7 @@ export class Vehicle {
     V.z += (this.model.box[5] + this.model.box[2]) / 2
     if (hit > 2.6 && Math.abs(drop) < hit * 0.93) {
       this.dent(V, Math.min(0.32, 0.03 + (hit - 2.6) * 0.017))
+      this.shake(V, hit)
       const tough = { heavy: 80, bike: 40, car: 56, boat: 56, air: 24 }[this.spec.class]
       const harm = ((hit - 2.6) / tough) ** 1.15
       // A bump dents parked vehicles and two-wheelers, but only fire or bullets blow them up.
@@ -754,6 +767,67 @@ export class Vehicle {
   /** Set for one frame after a hit, for sparks and sound. */
   crashed = 0
   readonly crashAt = new THREE.Vector3()
+
+  /** A hard hit springs the nearest panel open, and a second one tears it off. at is in body space. */
+  private shake(at: THREE.Vector3, hit: number) {
+    if (hit < 4.5) return
+    const { parts } = this.model
+    let near = 0
+    let best = 0.75
+    parts.forEach((p, i) => {
+      if (!/^(door|bonnet|boot)/.test(p.name) || this.panels.get(i)?.gone) return
+      const b = p.box
+      const d = Math.hypot(
+        Math.max(b[0] - at.x, 0, at.x - b[3]),
+        Math.max(b[2] - at.z, 0, at.z - b[5])
+      )
+      if (d < best) {
+        best = d
+        near = i
+      }
+    })
+    if (!near) return
+    const p = this.panels.get(near)
+    if (!p) this.panels.set(near, { open: 0.04, speed: Math.min(3, hit * 0.25), gone: false })
+    else p.speed += Math.min(4, hit * 0.4)
+    if ((p && hit > 5.5) || hit > 11) this.torn = near
+  }
+
+  /** Swings loose panels: doors with the turns, and lids with the wind and the bumps. */
+  flap(dt: number) {
+    const v = this.speed
+    for (const [i, p] of this.panels) {
+      if (p.gone) continue
+      const { name, pivot } = this.model.parts[i]
+      const door = name.startsWith('door')
+      const pull = door
+        ? this.rock.side * -Math.sign(pivot[0]) * 0.9 -
+          this.rock.along * 0.5 -
+          Math.max(0, v) * p.open * 0.25 -
+          p.open * 1.2
+        : name === 'bonnet'
+          ? Math.max(0, v - 13) * 0.55 + Math.abs(this.rock.dipSpeed) * 9 - 7
+          : Math.abs(this.rock.dipSpeed) * 14 - 5
+      p.speed += (pull - p.speed * 1.4) * dt
+      p.open += p.speed * dt
+      const most = door ? 1 : 0.92
+      const least = 0.03
+      if (p.open > most) {
+        p.open = most
+        // Wind keeps tugging at a bonnet that stands up, until the hinges give.
+        if (name === 'bonnet' && v > 17) this.strain += dt
+        if (this.strain > 1.6) {
+          this.strain = 0
+          this.torn = i
+        }
+        p.speed *= -0.25
+      } else if (p.open < least) {
+        p.open = least
+        p.speed *= -0.3
+      }
+    }
+  }
+  private strain = 0
 
   /** Pushes metal in at a point in body space. */
   dent(at: THREE.Vector3, depth: number) {
@@ -777,6 +851,7 @@ export class Vehicle {
     this.burning = false
     this.panes = 0
     this.dents = 0
+    this.panels.clear()
     this.broken.fill(0)
     if ('wheels' in this.sim)
       for (const w of this.sim.wheels)
@@ -946,7 +1021,12 @@ export class Vehicle {
   seatMatrix(i: number, out: THREE.Matrix4) {
     const seat = this.spec.seats[i] ?? this.spec.seats[0]
     V.copy(seat.pos).applyQuaternion(this.quaternion).add(this.position)
-    return out.compose(V, this.quaternion, ONE)
+    if (!i || !(this.nod || this.roll)) return out.compose(V, this.quaternion, ONE)
+    // Passengers have no wheel to hold, so they sway further than the cabin.
+    Q.copy(this.quaternion)
+      .multiply(TIP.setFromAxisAngle(X.set(1, 0, 0), -this.nod * 1.6))
+      .multiply(TIP.setFromAxisAngle(Z.set(0, 0, 1), -this.roll * 1.6))
+    return out.compose(V, Q, ONE)
   }
 
   /** Blends the last two physics poses for drawing. */
