@@ -2,21 +2,21 @@
 
 These files are the inputs to the build scripts in `tools/`. The game loads only the outputs in `public/`.
 
-| Folder       | Contents                                          | Source and licence                                                                                       | Used by                  |
-| ------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `map/`       | Roads, lakes, places, businesses, and OpenStreetMap buildings | [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. The game shows a credit.                 | `tools/build_map.py`     |
-| `map/`       | `buildings.bin.gz`, 325,887 building outlines with measured heights | [Google Open Buildings v3 and 2.5D Temporal](https://sites.research.google/gr/open-buildings/), CC BY 4.0. `tools/fetch_buildings.py` downloads and packs them. | `tools/build_map.py`     |
-| `map/`       | `ground.webp`, the natural colour of the land at 17 m | [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus Sentinel data 2016, CC BY 4.0 | `tools/build_map.py`     |
-| `elevation/` | Terrarium height tiles at zoom 13                 | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), SRTM public domain data               | `tools/build_map.py`     |
-| `materials/` | Ground, wall, and wood textures                   | [Poly Haven](https://polyhaven.com/license), CC0                                                         | `tools/bake_textures.py` |
-| `photos/` | Shop interiors and wall paintings | [Wikimedia Commons](https://commons.wikimedia.org/), CC BY and CC BY-SA, credited under Photographs | `tools/bake_textures.py` |
-| `skies/` | HDR skies | [Poly Haven](https://polyhaven.com/license), CC0 | `tools/bake_sky.py` |
-| `trees/` | Leaf cards and trunks baked from tree scans | [Poly Haven](https://polyhaven.com/license), CC0. `tools/fetch_trees.py` downloads the scans. | `tools/pack_trees.py` |
-| `audio/`     | Recorded instruments, engines, and street sounds  | Freesound, Versilian Studios, and Karoryfer Samples, all CC0. See [audio/CREDITS.md](audio/CREDITS.md).    | `assets-src/audio/build.ts` |
-| `people/bodies/`, `people/tex/` | 28 character models with colour and normal maps | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation | `tools/bake_people_*` |
-| `people/clips/` | Walks, idles, talking, and dancing (`m_*`, `f_*`) | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation | `tools/bake_people_clips.mjs` |
-| `people/clips/` | Combat, driving, and swimming (`u_*`) | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), CC0 | `tools/bake_people_clips.mjs` |
-| `animals/` | Animal models and their textures | Sketchfab authors, all CC BY 4.0, credited under Animals | `tools/bake_animals.ts` |
+| Folder                          | Contents                                                            | Source and licence                                                                                                                                              | Used by                       |
+| ------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `map/`                          | Roads, lakes, places, businesses, and OpenStreetMap buildings       | [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. The game shows a credit.                                                                        | `tools/build_map.py`          |
+| `map/`                          | `buildings.bin.gz`, 325,887 building outlines with measured heights | [Google Open Buildings v3 and 2.5D Temporal](https://sites.research.google/gr/open-buildings/), CC BY 4.0. `tools/fetch_buildings.py` downloads and packs them. | `tools/build_map.py`          |
+| `map/`                          | `ground.webp`, the natural colour of the land at 17 m               | [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus Sentinel data 2016, CC BY 4.0                              | `tools/build_map.py`          |
+| `elevation/`                    | Terrarium height tiles at zoom 13                                   | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), SRTM public domain data                                                                      | `tools/build_map.py`          |
+| `materials/`                    | Ground, wall, and wood textures                                     | [Poly Haven](https://polyhaven.com/license), CC0                                                                                                                | `tools/bake_textures.py`      |
+| `photos/`                       | Shop interiors and wall paintings                                   | [Wikimedia Commons](https://commons.wikimedia.org/), CC BY and CC BY-SA, credited under Photographs                                                             | `tools/bake_textures.py`      |
+| `skies/`                        | HDR skies                                                           | [Poly Haven](https://polyhaven.com/license), CC0                                                                                                                | `tools/bake_sky.py`           |
+| `trees/`                        | Leaf cards and trunks baked from tree scans                         | [Poly Haven](https://polyhaven.com/license), CC0. `tools/fetch_trees.py` downloads the scans.                                                                   | `tools/pack_trees.py`         |
+| `audio/`                        | Recorded instruments, engines, and street sounds                    | Freesound, Versilian Studios, and Karoryfer Samples, all CC0. See [audio/CREDITS.md](audio/CREDITS.md).                                                         | `assets-src/audio/build.ts`   |
+| `people/bodies/`, `people/tex/` | 28 character models with colour and normal maps                     | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation                                                   | `tools/bake_people_*`         |
+| `people/clips/`                 | Walks, idles, talking, and dancing (`m_*`, `f_*`)                   | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation                                                   | `tools/bake_people_clips.mjs` |
+| `people/clips/`                 | Combat, driving, and swimming (`u_*`)                               | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), CC0                                                      | `tools/bake_people_clips.mjs` |
+| `animals/`                      | Animal models and their textures                                    | Sketchfab authors, all CC BY 4.0, credited under Animals                                                                                                        | `tools/bake_animals.ts`       |
 
 The `.overpassql` files hold the queries that produced the OpenStreetMap extracts. Send them to an Overpass server to refresh the map.
 
@@ -124,21 +124,23 @@ python3 tools/bake_animals_textures.py
 
 Every model below was changed: we re-posed and simplified the mesh, recoloured the coat, and added parts such as horns, tails, and tack.
 
-| Used For | File | Source Model | Author | Licence |
-| --- | --- | --- | --- | --- |
-| Street cow | `zebu.glb` | [Boi Zebu/ bull Zebu](https://sketchfab.com/3d-models/edcd0d2bd8ba4294b49cb9092c21a30e) | plinioranhel | CC BY 4.0 |
-| Water buffalo | `cow.glb` | [Cow](https://sketchfab.com/3d-models/dc8185e4e21747fb8b394e40d3ec125a) | hendrikReyneke | CC BY 4.0 |
-| Street dog | `dog.glb` | [Lowpoly Dog Walk](https://sketchfab.com/3d-models/66843ae01ed74b50bb1613cc05758037) | timesen | CC BY 4.0 |
-| Goat | `goat.glb` | [Goat](https://sketchfab.com/3d-models/2624ac2ce2364930ba2d5f70eb7aa1ea) | hendrikReyneke | CC BY 4.0 |
-| Langur body | `lemur.glb` | [Lemur](https://sketchfab.com/3d-models/08306520d01d4f41aaf5537067e525b0) | wirtualnemuzeawroclawia | CC BY 4.0 |
-| Langur head and fur | `macaque.glb` | [Realsitic Monkey](https://sketchfab.com/3d-models/50e4b1da03494429b1265fc095f2c530) | TdoubleU8 | CC BY 4.0 |
-| Camel | `camel.glb` | [camel](https://sketchfab.com/3d-models/44ef2ea4b50a49e395e5e3ebbdc99f98) | omarme37 | CC BY 4.0 |
-| Elephant | `elephant.glb` | [Elephant](https://sketchfab.com/3d-models/e0755e38063b4de0b152be78c6da99b5) | sdpm | CC BY 4.0 |
-| Wedding horse | `horse.glb` | [Horse](https://sketchfab.com/3d-models/29a679df4a014b55a9476b520b430895) | tungpv90 | CC BY 4.0 |
-| Peacock | `peacock.glb` | [Peacock](https://sketchfab.com/3d-models/77ebfe2aa4084e239bebb760bc848363) | cesarvonc | CC BY 4.0 |
-| Duck | `duck.glb` | [Duck](https://sketchfab.com/3d-models/278d7637c0da43058ae6bc06b0b99bf2) | chaitanyak | CC BY 4.0 |
-| Pigeon on the ground | `pigeon.glb` | [Pigeon 3](https://sketchfab.com/3d-models/4383b3f88d9646c7b2f336266eaad947) | tomkranis | CC BY 4.0 |
-| Pigeon in flight | `pigeon_wings.glb` | [Pigeon](https://sketchfab.com/3d-models/8cdbd8890ed84c228191cbe6241b420d) | hendrikReyneke | CC BY 4.0 |
+| Used For             | File               | Source Model                                                                            | Author                  | Licence   |
+| -------------------- | ------------------ | --------------------------------------------------------------------------------------- | ----------------------- | --------- |
+| Street cow           | `zebu.glb`         | [Boi Zebu/ bull Zebu](https://sketchfab.com/3d-models/edcd0d2bd8ba4294b49cb9092c21a30e) | plinioranhel            | CC BY 4.0 |
+| Water buffalo        | `cow.glb`          | [Cow](https://sketchfab.com/3d-models/dc8185e4e21747fb8b394e40d3ec125a)                 | hendrikReyneke          | CC BY 4.0 |
+| Street dog           | `dog.glb`          | [Lowpoly Dog Walk](https://sketchfab.com/3d-models/66843ae01ed74b50bb1613cc05758037)    | timesen                 | CC BY 4.0 |
+| Goat                 | `goat.glb`         | [Goat](https://sketchfab.com/3d-models/2624ac2ce2364930ba2d5f70eb7aa1ea)                | hendrikReyneke          | CC BY 4.0 |
+| Langur body          | `lemur.glb`        | [Lemur](https://sketchfab.com/3d-models/08306520d01d4f41aaf5537067e525b0)               | wirtualnemuzeawroclawia | CC BY 4.0 |
+| Langur head and fur  | `macaque.glb`      | [Realsitic Monkey](https://sketchfab.com/3d-models/50e4b1da03494429b1265fc095f2c530)    | TdoubleU8               | CC BY 4.0 |
+| Camel                | `camel.glb`        | [camel](https://sketchfab.com/3d-models/44ef2ea4b50a49e395e5e3ebbdc99f98)               | omarme37                | CC BY 4.0 |
+| Elephant             | `elephant.glb`     | [Elephant](https://sketchfab.com/3d-models/e0755e38063b4de0b152be78c6da99b5)            | sdpm                    | CC BY 4.0 |
+| Street pig           | `pig.glb`          | [Pig](https://sketchfab.com/3d-models/041ea96fc6ae4839bf9ce16f8ea4ad68)                 | hendrikReyneke          | CC BY 4.0 |
+| Street cat           | `cat.glb`          | [cat Walk](https://sketchfab.com/3d-models/fc6e597a81ce4dc291dcca6a9e6888ba)            | erinaekasyaharani       | CC BY 4.0 |
+| Horse and donkey     | `horse.glb`        | [Horse](https://sketchfab.com/3d-models/29a679df4a014b55a9476b520b430895)               | tungpv90                | CC BY 4.0 |
+| Peacock              | `peacock.glb`      | [Peacock](https://sketchfab.com/3d-models/77ebfe2aa4084e239bebb760bc848363)             | cesarvonc               | CC BY 4.0 |
+| Duck                 | `duck.glb`         | [Duck](https://sketchfab.com/3d-models/278d7637c0da43058ae6bc06b0b99bf2)                | chaitanyak              | CC BY 4.0 |
+| Pigeon on the ground | `pigeon.glb`       | [Pigeon 3](https://sketchfab.com/3d-models/4383b3f88d9646c7b2f336266eaad947)            | tomkranis               | CC BY 4.0 |
+| Pigeon in flight     | `pigeon_wings.glb` | [Pigeon](https://sketchfab.com/3d-models/8cdbd8890ed84c228191cbe6241b420d)              | hendrikReyneke          | CC BY 4.0 |
 
 Open `dev/animals.html` to check the result.
 
@@ -146,29 +148,29 @@ Open `dev/animals.html` to check the result.
 
 Each crop was colour-corrected and set into a wall texture. The results stay under the licence of the original.
 
-| File | Title | Author | Licence |
-| --- | --- | --- | --- |
-| `205174553.jpg` | [Rural Indian kirana grocery shop counter with jars and sachets, April 2020](https://commons.wikimedia.org/?curid=205174553) | Gautam Kumar Maurya | CC BY-SA 4.0 |
-| `22927343.jpg` | [New Market spice shops](https://commons.wikimedia.org/?curid=22927343) | McKay Savage from London, UK | CC BY 2.0 |
-| `26162802.jpg` | [India-6546 - Flickr - archer10 (Dennis)](https://commons.wikimedia.org/?curid=26162802) | Dennis G. Jarvis | CC BY-SA 2.0 |
-| `6373743.jpg` | [Rajasthan-Jodhpur-Sardar-Market-side-streets-Apr-2004-02](https://commons.wikimedia.org/?curid=6373743) | Acred99 | CC BY-SA 3.0 |
-| `64188533.jpg` | [Display of Bangles - Shimla - Himachal Pradesh - India (26434365032)](https://commons.wikimedia.org/?curid=64188533) | Adam Jones from Kelowna, BC, Canada | CC BY-SA 2.0 |
-| `75315007.jpg` | [India set-384 (5580856187)](https://commons.wikimedia.org/?curid=75315007) | Nico Crisafulli from USA | CC BY 2.0 |
-| `87571338.jpg` | [Old city in udaipur 06](https://commons.wikimedia.org/?curid=87571338) | Rakzika | CC BY-SA 4.0 |
-| `87571347.jpg` | [Old city in udaipur 08](https://commons.wikimedia.org/?curid=87571347) | Rakzika | CC BY-SA 4.0 |
-| `87571368.jpg` | [Old city in udaipur 14](https://commons.wikimedia.org/?curid=87571368) | Rakzika | CC BY-SA 4.0 |
-| `137983252.jpg` | [Moti Chowk mjural - Udaipur City Palace](https://commons.wikimedia.org/?curid=137983252) | Prof Ranga Sai | CC BY-SA 4.0 |
-| `87571352.jpg` | [Old city in udaipur 11](https://commons.wikimedia.org/?curid=87571352) | Rakzika | CC BY-SA 4.0 |
-| `19216511.jpg` | [SDIM1600-WandmalereiUdaipur](https://commons.wikimedia.org/?curid=19216511) | ArishG | CC BY-SA 3.0 |
-| `20553940.jpg` | [Blue mural embroidery, Udaipur, Rajasthan, India](https://commons.wikimedia.org/?curid=20553940) | Yann | CC BY-SA 4.0 |
-| `20553479.jpg` | [Mural embroidery, Udaipur, Rajasthan, India](https://commons.wikimedia.org/?curid=20553479) | Yann | CC BY-SA 4.0 |
-| `87571344.jpg` | [Old city in udaipur 07](https://commons.wikimedia.org/?curid=87571344) | Rakzika | CC BY-SA 4.0 |
-| `87571339.jpg` | [Old city in udaipur 04](https://commons.wikimedia.org/?curid=87571339) | Rakzika | CC BY-SA 4.0 |
-| `38763812.jpg` | [Mandana art work at shilpgram , udaipur](https://commons.wikimedia.org/?curid=38763812) | Chinmayisk | CC BY-SA 4.0 |
-| `75315297.jpg` | [Street scene (5580908691)](https://commons.wikimedia.org/?curid=75315297) | Nico Crisafulli from USA | CC BY 2.0 |
-| `93914049.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7068 DxO](https://commons.wikimedia.org/?curid=93914049) | Jakub Hałun | CC BY-SA 4.0 |
-| `93914050.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7067](https://commons.wikimedia.org/?curid=93914050) | Jakub Hałun | CC BY-SA 4.0 |
-| `93914061.jpg` | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0652 7072](https://commons.wikimedia.org/?curid=93914061) | Jakub Hałun | CC BY-SA 4.0 |
+| File            | Title                                                                                                                        | Author                              | Licence      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------ |
+| `205174553.jpg` | [Rural Indian kirana grocery shop counter with jars and sachets, April 2020](https://commons.wikimedia.org/?curid=205174553) | Gautam Kumar Maurya                 | CC BY-SA 4.0 |
+| `22927343.jpg`  | [New Market spice shops](https://commons.wikimedia.org/?curid=22927343)                                                      | McKay Savage from London, UK        | CC BY 2.0    |
+| `26162802.jpg`  | [India-6546 - Flickr - archer10 (Dennis)](https://commons.wikimedia.org/?curid=26162802)                                     | Dennis G. Jarvis                    | CC BY-SA 2.0 |
+| `6373743.jpg`   | [Rajasthan-Jodhpur-Sardar-Market-side-streets-Apr-2004-02](https://commons.wikimedia.org/?curid=6373743)                     | Acred99                             | CC BY-SA 3.0 |
+| `64188533.jpg`  | [Display of Bangles - Shimla - Himachal Pradesh - India (26434365032)](https://commons.wikimedia.org/?curid=64188533)        | Adam Jones from Kelowna, BC, Canada | CC BY-SA 2.0 |
+| `75315007.jpg`  | [India set-384 (5580856187)](https://commons.wikimedia.org/?curid=75315007)                                                  | Nico Crisafulli from USA            | CC BY 2.0    |
+| `87571338.jpg`  | [Old city in udaipur 06](https://commons.wikimedia.org/?curid=87571338)                                                      | Rakzika                             | CC BY-SA 4.0 |
+| `87571347.jpg`  | [Old city in udaipur 08](https://commons.wikimedia.org/?curid=87571347)                                                      | Rakzika                             | CC BY-SA 4.0 |
+| `87571368.jpg`  | [Old city in udaipur 14](https://commons.wikimedia.org/?curid=87571368)                                                      | Rakzika                             | CC BY-SA 4.0 |
+| `137983252.jpg` | [Moti Chowk mjural - Udaipur City Palace](https://commons.wikimedia.org/?curid=137983252)                                    | Prof Ranga Sai                      | CC BY-SA 4.0 |
+| `87571352.jpg`  | [Old city in udaipur 11](https://commons.wikimedia.org/?curid=87571352)                                                      | Rakzika                             | CC BY-SA 4.0 |
+| `19216511.jpg`  | [SDIM1600-WandmalereiUdaipur](https://commons.wikimedia.org/?curid=19216511)                                                 | ArishG                              | CC BY-SA 3.0 |
+| `20553940.jpg`  | [Blue mural embroidery, Udaipur, Rajasthan, India](https://commons.wikimedia.org/?curid=20553940)                            | Yann                                | CC BY-SA 4.0 |
+| `20553479.jpg`  | [Mural embroidery, Udaipur, Rajasthan, India](https://commons.wikimedia.org/?curid=20553479)                                 | Yann                                | CC BY-SA 4.0 |
+| `87571344.jpg`  | [Old city in udaipur 07](https://commons.wikimedia.org/?curid=87571344)                                                      | Rakzika                             | CC BY-SA 4.0 |
+| `87571339.jpg`  | [Old city in udaipur 04](https://commons.wikimedia.org/?curid=87571339)                                                      | Rakzika                             | CC BY-SA 4.0 |
+| `38763812.jpg`  | [Mandana art work at shilpgram , udaipur](https://commons.wikimedia.org/?curid=38763812)                                     | Chinmayisk                          | CC BY-SA 4.0 |
+| `75315297.jpg`  | [Street scene (5580908691)](https://commons.wikimedia.org/?curid=75315297)                                                   | Nico Crisafulli from USA            | CC BY 2.0    |
+| `93914049.jpg`  | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7068 DxO](https://commons.wikimedia.org/?curid=93914049)                   | Jakub Hałun                         | CC BY-SA 4.0 |
+| `93914050.jpg`  | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7067](https://commons.wikimedia.org/?curid=93914050)                       | Jakub Hałun                         | CC BY-SA 4.0 |
+| `93914061.jpg`  | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0652 7072](https://commons.wikimedia.org/?curid=93914061)                       | Jakub Hałun                         | CC BY-SA 4.0 |
 
 ## Fonts
 

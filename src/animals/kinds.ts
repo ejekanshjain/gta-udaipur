@@ -10,6 +10,8 @@ export type AnimalKind =
   | 'elephant'
   | 'horse'
   | 'donkey'
+  | 'pig'
+  | 'cat'
   | 'peacock'
   | 'duck'
 
@@ -401,6 +403,70 @@ export const KINDS: Record<AnimalKind, Kind> = {
         soft: 0.3
       },
       { share: 1, base: '#c9c0b4', patch: '#b5aca0', cover: 0.4, scale: 2, keep: 0.05, soft: 0.3 }
+    ]
+  },
+  pig: {
+    walk: 0.8,
+    trot: 2.2,
+    run: 5,
+    gaits: { walk: LATERAL, trot: TROT, run: GALLOP },
+    lift: 0.12,
+    turn: 1.8,
+    lie: [0.17, 0.17],
+    sit: null,
+    settle: 1.8,
+    paws: false,
+    graze: [0.55, 0.12],
+    carry: [0.1, 0],
+    chew: 1,
+    shy: 3.5,
+    acts: { stand: 1.5, graze: 6, lie: 1.5, sit: 0, sleep: 0, scratch: 0, stroll: 4 },
+    health: 60,
+    flank: 0.17,
+    mass: 0.09,
+    look: [230, 0.8, 0.003, 0],
+    vary: 0.1,
+    tail: { wave: 0.3, pace: 6, flick: 0.5 },
+    coats: [
+      { share: 4, base: '#2c2725', patch: '#40362f', cover: 0.4, scale: 3, keep: 0.05, soft: 0.25 },
+      {
+        share: 1.5,
+        base: '#4a3d35',
+        patch: '#2e2724',
+        cover: 0.45,
+        scale: 3,
+        keep: 0.05,
+        soft: 0.2
+      },
+      { share: 1, base: '#c9a596', patch: '#2f2926', cover: 0.46, scale: 2.6, keep: 0.1 }
+    ]
+  },
+  cat: {
+    walk: 0.6,
+    trot: 1.8,
+    run: 7,
+    gaits: { walk: LATERAL, trot: TROT, run: GALLOP },
+    lift: 0.1,
+    turn: 3.4,
+    lie: [0.055, 0.075],
+    sit: 0.075,
+    settle: 0.9,
+    paws: true,
+    graze: null,
+    carry: [0.05, 0],
+    chew: 0,
+    shy: 6,
+    acts: { stand: 1.5, graze: 0, lie: 2, sit: 5, sleep: 0, scratch: 1, stroll: 2.5 },
+    health: 20,
+    mass: 0.005,
+    look: [520, 0.7, 0, 0],
+    vary: 0.08,
+    tail: { wave: 0.18, pace: 1.6, flick: 0.4 },
+    coats: [
+      { share: 3, base: '#cdcdcd', patch: '#cdcdcd', cover: 0, scale: 1, keep: 1 },
+      { share: 2, base: '#8a7f70', patch: '#3c342d', cover: 0.5, scale: 9, keep: 0, brindle: true },
+      { share: 1.5, base: '#e8e2d8', patch: '#26211f', cover: 0.5, scale: 7, keep: 0 },
+      { share: 1, base: '#23201f', patch: '#2d2827', cover: 0.3, scale: 5, keep: 0, soft: 0.2 }
     ]
   },
   peacock: {

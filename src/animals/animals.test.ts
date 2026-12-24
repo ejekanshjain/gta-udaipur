@@ -128,7 +128,7 @@ describe('hurt animals', () => {
       const hip = rig.at[0]
       a.anchor(0, [hip.x, hip.y, hip.z], P, Q)
       // Its left side points at the sky or the ground.
-      expect(Math.abs(P.set(1, 0, 0).applyQuaternion(Q).y)).toBeGreaterThan(0.9)
+      expect([kind, Math.abs(P.set(1, 0, 0).applyQuaternion(Q).y) > 0.9]).toEqual([kind, true])
       a.anchor(0, [hip.x, hip.y, hip.z], P)
       expect(P.y - 600).toBeGreaterThan(0)
       expect(P.y - 600).toBeLessThan(hip.y * 0.75)

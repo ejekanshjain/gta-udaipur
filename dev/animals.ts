@@ -75,6 +75,8 @@ const KINDS: AnimalKind[] = [
   'buffalo',
   'horse',
   'donkey',
+  'pig',
+  'cat',
   'camel',
   'elephant',
   'goat',

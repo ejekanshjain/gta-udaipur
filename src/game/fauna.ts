@@ -265,9 +265,10 @@ export class Fauna {
 
   private kindAt(cv: number): AnimalKind {
     const r = Math.random()
-    if (cv === COVER.urban) return r < 0.42 ? 'cow' : r < 0.78 ? 'dog' : 'goat'
+    if (cv === COVER.urban)
+      return r < 0.4 ? 'cow' : r < 0.72 ? 'dog' : r < 0.84 ? 'goat' : r < 0.93 ? 'cat' : 'pig'
     if (cv === COVER.suburb || cv === COVER.paved)
-      return r < 0.45 ? 'cow' : r < 0.9 ? 'dog' : 'buffalo'
+      return r < 0.4 ? 'cow' : r < 0.72 ? 'dog' : r < 0.82 ? 'pig' : r < 0.9 ? 'goat' : 'buffalo'
     if (cv === COVER.forest || cv === COVER.rock || cv === COVER.park)
       return r < 0.4 ? 'peacock' : r < 0.7 ? 'langur' : 'goat'
     return pick(['goat', 'goat', 'cow', 'buffalo', 'dog', 'peacock'] as const, r)
@@ -341,7 +342,7 @@ export class Fauna {
       const at = Math.random() < 0.35 ? beside(1, 1.7) : null
       if (at) put(at.x, at.z, true).behave('follow', first.position)
     }
-    if (k === 'dog' || k === 'goat') {
+    if (k === 'dog' || k === 'goat' || k === 'pig') {
       const n = k === 'dog' ? Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 4)
       for (let i = 1; i <= n; i++) {
         const at = beside(i, 1.8)
