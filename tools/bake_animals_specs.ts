@@ -261,10 +261,14 @@ function drape(o: {
   /** Atlas rectangle: left, top, right, bottom in 0 to 1. */
   uv: [number, number, number, number]
   gloss?: number
+  /** Shows only on animals that wear tack. */
+  accessory?: number
+  /** Multiplies the texture. */
+  tint?: P
   /** Hips, middle, and shoulders. The cloth follows the back and never the legs. */
   spine: [number, number, number]
 }): Extra {
-  const e: Extra = { ...empty(), color: [], coat: 0, bones: [] }
+  const e: Extra = { ...empty(), color: [], coat: 0, bones: [], accessory: o.accessory }
   const over = 9
   const down = 7
   const rows = over + down
@@ -369,7 +373,7 @@ function drape(o: {
       const w = run[i] / run[rows * across + c]
       e.uv.push(o.uv[0] + ((o.uv[2] - o.uv[0]) * c) / o.columns, o.uv[1] + (o.uv[3] - o.uv[1]) * w)
       e.mat.push(-1)
-      e.color.push(1, 1, 1, o.gloss ?? 0.1)
+      e.color.push(...(o.tint ?? [1, 1, 1]), o.gloss ?? 0.1)
       const k = THREE.MathUtils.clamp(
         p.z < o.spine[1]
           ? (p.z - o.spine[0]) / (o.spine[1] - o.spine[0])
@@ -1528,7 +1532,6 @@ export const SPECS: Spec[] = [
           gap: 0.014,
           top: 2,
           half: 0.36,
-          accessory: 1,
           columns: 14,
           uv: r,
           spine: [j.pelvis.z, j.spine.z, j.chest.z]
@@ -1974,6 +1977,7 @@ SPECS.push({
         half: 0.4,
         columns: 10,
         accessory: 1,
+        tint: [0.62, 0.5, 0.34],
         uv: [w, w, w + 0.001, w + 0.001],
         spine: [j.pelvis.z, j.spine.z, j.chest.z]
       }),

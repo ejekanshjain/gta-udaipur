@@ -26,6 +26,8 @@ const step = (v: number, to: number, by: number) =>
 const APPROACH = 2.6
 /** Ground this much higher than the feet stops an animal like a wall. */
 const STEP = 0.55
+/** The deepest drop it walks off on its own. */
+const DROP = 1.7
 
 type Phase = 'walk' | 'kneel' | 'up' | 'rise' | 'ride' | 'fold' | 'down'
 
@@ -219,8 +221,15 @@ export class Riding {
     const c = Math.cos(a.heading)
     const z = at[2] * a.size
     out.set(a.position.x + c * off + s * z, 0, a.position.z - s * off + c * z)
-    out.y = this.g.surface(out.x, out.z, a.position.y)
+    out.y = this.stand(out.x, out.z, a.position.y)
     return out
+  }
+
+  /** Where the hero's feet go at a point: the ground, or treading water. */
+  private stand(x: number, z: number, from: number) {
+    const { g } = this
+    const y = g.surface(x, z, from)
+    return g.world.shoreAt(x, z) < 5 ? Math.max(y, g.world.waterLevel(x, z) - 1.32) : y
   }
 
   /** Runs once a frame before physics. */
@@ -464,13 +473,17 @@ export class Riding {
     const nx = this.pos.x + Math.sin(this.heading) * ahead
     const nz = this.pos.z + Math.cos(this.heading) * ahead
     const lead = this.floor(nx, nz)
+    const down = this.pos.y - lead
+    // The map's shore runs a little outside the wall that holds the water.
+    const wet = g.world.shoreAt(nx, nz) < 5 ? g.world.waterLevel(nx, nz) - lead : 0
     const deep =
       !spec.swims &&
       this.bond(this.kind) < 0.3 &&
       !this.rein.swim &&
-      g.world.shoreAt(nx, nz) < 0 &&
-      g.world.waterLevel(nx, nz) - lead > spec.body[2] * size * 0.85
-    if (this.speed > 0.05 && (deep || (lead - this.pos.y > STEP && !this.rein.swim))) {
+      wet > spec.body[2] * size * 0.85
+    // No animal steps off a roof, though one that swims jumps into a lake.
+    const cliff = down > DROP && wet < 1.2 && !this.air && !this.leap
+    if (this.speed > 0.05 && (deep || cliff || (lead - this.pos.y > STEP && !this.rein.swim))) {
       dx = dz = 0
       if (this.speed > 4 && !deep) this.balk()
       this.speed = Math.min(this.speed, 0.3)
@@ -611,6 +624,7 @@ export class Riding {
       if (this.speed > 1) this.trust((this.speed * dt) / 900)
       this.patFor = Math.max(0, this.patFor - dt)
       this.hooves(dt)
+      if (this.rein.swim) this.wake(dt)
       this.traffic()
       this.crowd()
     }
@@ -656,8 +670,11 @@ export class Riding {
     }
     const face = d > 0.35 ? Math.atan2(gx, gz) : a.heading - (this.side * Math.PI) / 2
     player.heading += wrap(face - player.heading) * Math.min(1, dt * 11)
-    player.pos.y +=
-      (g.surface(player.pos.x, player.pos.z, player.pos.y) - player.pos.y) * Math.min(1, dt * 14)
+    const feet = this.stand(player.pos.x, player.pos.z, player.pos.y)
+    player.pos.y += (feet - player.pos.y) * Math.min(1, dt * 14)
+    const afloat = feet > g.surface(player.pos.x, player.pos.z, player.pos.y) + 0.3
+    if (afloat && !p.playing('swim')) p.play('swim', { loop: true })
+    else if (!afloat && p.playing('swim')) p.stop('swim')
     p.root.position.copy(player.pos)
     p.root.rotation.set(0, player.heading, 0)
     p.locomote(d > 0.3 ? APPROACH : 0.6)
@@ -782,6 +799,31 @@ export class Riding {
     this.publish()
     if ((g.stats.rode ?? 0) < 1) g.stats.rode = 0
     this.applaud(16, 'laugh')
+  }
+
+  /** Spray off the shoulders and the sound of paddling. */
+  private wake(dt: number) {
+    const { g } = this
+    this.hoofAt -= dt
+    if (this.hoofAt > 0 || this.speed < 0.4) return
+    this.hoofAt = 0.16
+    const a = this.beast as Animal
+    const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)]
+    const reach = this.spec.body[0] * a.size
+    const y = g.world.waterLevel(this.pos.x, this.pos.z) + 0.05
+    for (const side of [-1, 1])
+      g.fleet.effects.puff(
+        'spray',
+        this.pos.x + s * reach + c * side * 0.35,
+        y,
+        this.pos.z + c * reach - s * side * 0.35,
+        0.28,
+        c * side * 0.8,
+        0.35,
+        -s * side * 0.8,
+        0.6
+      )
+    if (Math.random() < 0.16) g.sound.play('stepWater', { at: this.pos, gain: 1, rate: 0.8 })
   }
 
   /** Beats of the hooves, for the ears and the hands on a controller. */

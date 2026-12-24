@@ -660,6 +660,39 @@ export class Keepers {
     return out
   }
 
+  /** Dry, level, open ground nearest to where a stand should be. Null while its streets are still loading. */
+  private ground(i: number) {
+    const now = this.spots.get(i)
+    if (now) return now
+    const { g } = this
+    const s = STANDS[i]
+    const reach = s.kind === 'elephant' ? 2 : 1.3
+    for (let r = 0; r < 90; r += 1.5)
+      for (let k = 0; k < Math.max(1, r * 2); k++) {
+        const a = (k / Math.max(1, r * 2)) * Math.PI * 2
+        const x = s.x + Math.sin(a) * r
+        const z = s.z + Math.cos(a) * r
+        if (g.world.shoreAt(x, z) < 6 || g.occupancy.blocked(x, z)) continue
+        const y = g.surface(x, z)
+        // A stand needs room all round, away from its neighbours and from traffic.
+        let ok = !g.solidAt(x, z, y)
+        for (let j = 0; j < 8 && ok; j++) {
+          const [px, pz] = [x + Math.sin(j * 0.785) * reach, z + Math.cos(j * 0.785) * reach]
+          ok = !g.solidAt(px, pz, y) && Math.abs(g.surface(px, pz) - y) < 0.35
+        }
+        const road = ok
+          ? g.world.nearestRoad(x, z, 12, e => g.world.edgeClass[e] <= ROAD.street)
+          : null
+        if (!ok || (road && road.d < g.world.edgeWidth[road.edge] / 2 + 0.6)) continue
+        if ([...this.spots.values()].some(q => Math.hypot(q.x - x, q.z - z) < 3.2)) continue
+        const spot = { x, z }
+        this.spots.set(i, spot)
+        return spot
+      }
+    return null
+  }
+  private readonly spots = new Map<number, { x: number; z: number }>()
+
   /** Stocks the places where keepers wait with their animals. */
   private keepStands() {
     const { g } = this
@@ -684,8 +717,9 @@ export class Keepers {
         return
       }
       if (d > 130 || g.time < (this.empty.get(i) ?? 0)) return
-      if (g.solidAt(s.x, s.z, g.surface(s.x, s.z))) return
-      const a = g.fauna.stock(s.kind, s.x, s.z, s.heading)
+      const at = this.ground(i)
+      if (!at) return
+      const a = g.fauna.stock(s.kind, at.x, at.z, s.heading)
       a.behave('still')
       const wedding = s.label === 'Wedding Horses'
       if (s.kind === 'horse') a.wear(wedding, wedding ? 0 : 1 + (i % 4))
@@ -694,7 +728,7 @@ export class Keepers {
       if (s.keeper) {
         const h = s.heading + 0.35
         const r = a.radius + 1.1
-        keeper = g.crowd.spawnNpc(s.keeper, s.x + Math.sin(h) * r, s.z + Math.cos(h) * r, h + 2.2)
+        keeper = g.crowd.spawnNpc(s.keeper, at.x + Math.sin(h) * r, at.z + Math.cos(h) * r, h + 2.2)
         keeper.keep = true
         keeper.setMood('scripted')
         g.fauna.mind(a, keeper)
@@ -710,7 +744,8 @@ export class Keepers {
       const id = `${s.label}${Math.round(s.x / 200)}`
       if (seen.has(id)) continue
       seen.add(id)
-      yield { id: `ride-${id}`, x: s.x, z: s.z, kind: 'stable', label: s.label }
+      const at = this.spots.get(STANDS.indexOf(s)) ?? s
+      yield { id: `ride-${id}`, x: at.x, z: at.z, kind: 'stable', label: s.label }
     }
   }
 

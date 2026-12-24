@@ -221,7 +221,7 @@ export class Animal {
     if (this.perch !== null) return this.perch
     if (this.rein) return this.rein.floor(x, z)
     const g = this.env.ground(x, z)
-    return this.kind === 'duck' ? Math.max(g, this.env.water(x, z) - 0.1) : g
+    return Math.max(g, this.env.water(x, z) - this.draught)
   }
 
   /** Half of all dogs lie flat on their side. */
@@ -231,12 +231,45 @@ export class Animal {
 
   private get afloat() {
     if (this.rein) return this.rein.swim
-    return (
-      this.kind === 'duck' &&
-      this.env.water(this.position.x, this.position.z) - 0.1 >
-        this.env.ground(this.position.x, this.position.z)
-    )
+    return this.floats
   }
+
+  private floats = false
+  private soundAt = 0
+  /** Measures the water a few times a second, because looking up the ground is slow. */
+  private sound(dt: number) {
+    this.soundAt -= dt
+    if (this.soundAt > 0) return
+    this.soundAt = 0.2 + this.random() * 0.1
+    const { x, z } = this.position
+    const water = this.env.water(x, z)
+    this.floats = water > -1e8 && water - this.draught > this.env.ground(x, z)
+  }
+
+  /** How deep its feet hang when it floats. Ducks ride on the water, and the rest swim up to their backs. */
+  private get draught() {
+    return this.kind === 'duck' ? 0.1 : this.rig.at[CHEST].y * this.scale * 1.12
+  }
+
+  /** The way to shallow water, for an animal left out of its depth. */
+  private ashore() {
+    const { x, z } = this.position
+    let best = this.heading
+    let high = -1e9
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      for (const d of [8, 20, 40]) {
+        const y = this.env.ground(x + Math.sin(a) * d, z + Math.cos(a) * d) - d * 0.05
+        if (y > high) {
+          high = y
+          best = a
+        }
+      }
+    }
+    return best
+  }
+  private shoreAt = 0
+  private shoreWay = 0
 
   private makeFolds(): [Fold, Fold] {
     const [f, , h] = this.rig.legs
@@ -549,7 +582,7 @@ export class Animal {
   private free(x: number, z: number) {
     if (this.env.blocked(x, z)) return false
     const wet = this.env.water(x, z) > this.env.ground(x, z) + 0.15
-    return this.kind === 'duck' ? wet || !this.afloat : !wet
+    return this.kind === 'duck' ? wet || !this.afloat : !wet || this.afloat
   }
 
   /** Chooses the next thing to do. */
@@ -635,6 +668,17 @@ export class Animal {
     this.actLeft -= dt
     const p = this.position
     this.eating = Math.max(0, this.eating - dt)
+    if (this.kind !== 'duck' && this.perch === null && this.afloat) {
+      this.shoreAt -= dt
+      if (this.shoreAt <= 0) {
+        this.shoreAt = 2
+        this.shoreWay = this.ashore()
+      }
+      this.act = 'stroll'
+      this.actLeft = 1
+      this.want = this.spec.walk * 1.3
+      return this.shoreWay
+    }
     if (this.butting > 0 && this.rival) {
       this.butting -= dt
       const dx = this.rival.position.x - p.x
@@ -881,6 +925,7 @@ export class Animal {
       this.follow(this.rein, dt)
       return
     }
+    this.sound(dt)
     this.watch(threats, count)
     const wish = this.steer(dt)
     const { spec } = this
@@ -1121,7 +1166,7 @@ export class Animal {
       const free = Math.max(this.loose, ease(this.side))
       if (free > 0.001) {
         const paddle = swim
-          ? this.rein
+          ? this.kind !== 'duck'
             ? Math.sin(this.clock * (3.2 + v * 1.6) + phases[i] * Math.PI * 2) * hip * 0.2
             : Math.sin(this.clock * (3 + v * 9) + i * Math.PI) * 0.03 * Math.min(1, 0.25 + v * 3)
           : 0
@@ -1261,6 +1306,11 @@ export class Animal {
     }
     pose.head = spec.carry[1] - fast * 0.18 - nod * 0.4 + -(this.act === 'bark' ? 0.25 : 0)
 
+    if (swim && !waterfowl) {
+      // Chin up, nose just above the water.
+      pose.neck -= 0.3 + Math.sin(this.clock * 2.3) * 0.03
+      pose.head += 0.12
+    }
     if (this.lame > 0.02 && this.lameLeg && this.lameLeg < 3) pose.neck -= this.hitch * 0.2
     if (this.bite > 0) {
       // Teeth in, it braces its feet and shakes its head.
