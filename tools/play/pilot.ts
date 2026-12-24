@@ -854,6 +854,7 @@ export async function begin(
     g.resume()
     void g.missions.start(def)
   }
+  rest = { x: 1e9, z: 0, at: g.time, told: g.time + 12 }
   start(budget)
 }
 
@@ -864,7 +865,12 @@ export function again() {
 }
 
 /** What happened since the last call. */
-export const state = () => ({
+export const state = () => {
+  // Lock in the robbery plan the way it stands on the board.
+  if (store.state.screen === 'plan') store.send({ do: 'plan', plan: g.missions.plan })
+  return read()
+}
+const read = () => ({
   time: g.time - t0,
   screen: store.state.screen,
   mission: store.state.mission,

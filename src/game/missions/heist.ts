@@ -436,7 +436,7 @@ export const HEIST: MissionDef[] = [
         async last => {
           if (!last) return
           await m.resume(outside.x, outside.z, van, -1.57)
-          m.seat(smith, van, 1)
+          pal.ride(van)
         }
       )
 
@@ -544,7 +544,16 @@ async function sneak(
     text: `Walk ${first(lock)} to the site office, behind the guards’ backs`,
     label: 'Site office'
   })
-  await m.until(() => pal.riding === false && smith.pos.distanceTo(g.player.pos) < 6)
+  // He may have caught on something. Out of your sight he takes a better way.
+  const late = m.clock + 14
+  m.objective(`Wait for ${first(lock)}`)
+  await m.until(() => {
+    if (m.clock > late && !pal.riding && !g.traffic.inView(smith.pos)) {
+      const [x, z] = [SAFE.x + 2, SAFE.z - 2]
+      smith.pos.set(x, g.surface(x, z), z)
+    }
+    return !pal.riding && smith.pos.distanceTo(g.player.pos) < 6
+  })
   pal.following = false
   const there = errand(m, smith, [
     [SITE.x - 9, SITE.z + 11],

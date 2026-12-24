@@ -21,6 +21,12 @@ export class Companion {
     return !!this.seat
   }
 
+  /** Puts them in a seat at once, as after a checkpoint. */
+  ride(v: Vehicle) {
+    this.seat = { v, seat: this.place }
+    this.m.seat(this.n, v, this.place)
+  }
+
   private update(dt: number) {
     const { g } = this.m
     const { n, place } = this

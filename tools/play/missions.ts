@@ -92,6 +92,14 @@ special.sun = (_s, dt) => {
 }
 
 const AT = new THREE.Vector3()
+/** Stands in for a truck, so that the gun aims at it. */
+const dummy = {
+  alive: true,
+  gone: false,
+  downFor: 0,
+  pos: new THREE.Vector3(),
+  person: { crouch: false }
+} as unknown as Npc
 special.madri = (s, dt) => {
   if (!objective(/Blow up/)) return false
   const p = g.player
@@ -123,22 +131,17 @@ special.madri = (s, dt) => {
     walk(t.position.x, t.position.z, dt, { near: 11, run: d > 30 })
     return true
   }
-  // A sutli bomb from 14 m, thrown a little high, then away.
+  // A sutli bomb from 14 m, then away.
   if (!g.combat.ammo.sutli.clip && !g.combat.ammo.sutli.spare) {
-    const dummy = {
-      alive: true,
-      gone: false,
-      downFor: 0,
-      pos: AT.copy(t.position),
-      person: { crouch: false }
-    } as unknown as Npc
+    dummy.pos.copy(t.position)
     return fight([dummy], dt)
   }
   if (g.combat.current !== 'sutli') g.combat.select('sutli')
   letGo()
   mouse(2, true)
   const yaw = Math.atan2(t.position.x - p.pos.x, t.position.z - p.pos.z)
-  look(yaw, 0.2, dt)
+  const eye = g.camera.camera.position
+  look(yaw, Math.atan2(t.position.y + 0.5 - eye.y, d + 2), dt)
   if (
     Math.abs(Math.sin((yaw - g.camera.yaw) / 2)) < 0.03 &&
     g.camera.aim > 0.7 &&
