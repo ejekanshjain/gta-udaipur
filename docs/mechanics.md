@@ -14,7 +14,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Fall damage, ragdoll, get up, limp when hurt | basic | animation |
 | Stealth: quiet walk, sight cones, takedowns, hiding | none | weapons |
 | Parachute and base jumps from Sajjangarh | none | activities |
-| First-person view on foot and in vehicles | none | driving |
+| First-person view on foot and in vehicles | basic | driving |
 | Two heroes with a sky-high switch and lives of their own | basic | economy |
 | One special ability for each hero, with a meter | none | economy |
 | Skills that grow: stamina, driving, shooting, strength, stealth, riding, flying | none | economy |
@@ -37,8 +37,12 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | --- | --- | --- |
 | Handling, damage, fire, wrecks, horn, radio, lights | basic | driving |
 | Carjacking, locked cars, hot-wiring, alarms | basic | driving |
-| Tricks: wheelies, stoppies, drifts, bail out | none | driving |
+| Tricks: wheelies, stoppies, drifts, bail out | basic | driving |
 | Boats, helicopter, plane | basic | driving |
+| Boats at the ghats, aircraft at the airport, and rare cars to find | basic | driving |
+| Vehicles float, flood, and sink in lakes | done | driving |
+| Rush hours, jams that clear, autos that stop anywhere, wrong-side riders, handcarts, quarrels, wedding cars | basic | driving |
+| Drivers who dodge, hoot, flash, chase, and get out | basic | driving |
 | Riding cows, buffaloes, camels, horses, elephants | none | animals |
 | Garage storage, insurance, recovery of lost vehicles | none | economy |
 | Custom paint, truck art, horns, plates, engine, brakes, tyres | none | economy |
@@ -50,8 +54,9 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Mechanic | Status | Area |
 | --- | --- | --- |
 | Five stars, search, escape, arrest, roadblocks, helicopter | basic | driving |
-| Witnesses who phone the police, and stopping them | none | driving |
-| Police know your clothes and vehicle: change them to escape | none | driving |
+| Police boats on the lakes | basic | driving |
+| Witnesses who phone the police, and stopping them | basic | driving |
+| Police know your clothes and vehicle: change them to escape | basic | driving |
 | Respray to lose stars | none | economy |
 | Bribes, fines, bail, lost weapons | none | economy |
 

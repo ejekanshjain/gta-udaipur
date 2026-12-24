@@ -696,6 +696,14 @@ export class Player {
       i.boost = false
     }
     v.lights = this.g.night > 0.35
+    if (v.landed) {
+      const hard = Math.min(1, v.landed / 9)
+      if (hard > 0.2) {
+        this.g.camera.jolt(hard * 0.55)
+        this.g.sound.play('land', { at: v.position, gain: 0.5 + hard, rate: 0.7 })
+      }
+      v.landed = 0
+    }
   }
 
   /** Steps out beside the vehicle, on whichever side is clear. now skips the climb out, for crashes and blasts. */

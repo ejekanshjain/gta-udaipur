@@ -939,6 +939,7 @@ export class Game {
       this.debris.update(dt)
       this.traffic.update(dt)
       this.street.update(dt)
+      this.police.seatCrew()
       this.rideAlong()
       this.fauna.update(dt)
       this.riding.carry()

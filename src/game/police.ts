@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Person } from '../people'
 import type { Vehicle } from '../vehicles'
 import { COVER } from '../world/data'
 import { Driver, roomy } from './driver'
@@ -60,10 +61,14 @@ interface Unit {
   home: { x: number; z: number }
   /** When a boat crew may fire next. */
   fireAt: number
+  /** Bodies of the officers inside, only near the player. */
+  bodies: Person[]
 }
 
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
+const M = new THREE.Matrix4()
+const SCALE = new THREE.Vector3()
 const SPOT = { x: 0, z: 0, dx: 0, dz: 1 }
 
 /** The wanted level and the officers who answer it. */
@@ -254,7 +259,8 @@ export class Police {
       since: time,
       idle: 0,
       home: { x, z },
-      fireAt: 0
+      fireAt: 0,
+      bodies: []
     }
     this.units.push(u)
     return u
@@ -297,7 +303,8 @@ export class Police {
         since: time,
         idle: 0,
         home: { x, z },
-        fireAt: time + 3
+        fireAt: time + 3,
+        bodies: []
       })
       return
     }
@@ -785,7 +792,28 @@ export class Police {
     this.beatAt = time + 6
   }
 
+  /** Seats bodies for the officers inside, and takes them away when they get out or drive far off. Runs after physics. */
+  seatCrew() {
+    const { people, player } = this.g
+    for (const u of this.units) {
+      const { v } = u.driver
+      const near = v.position.distanceToSquared(player.pos) < 5000
+      const want = near && !v.dead && v !== player.vehicle ? Math.min(u.crew, 2) : 0
+      while (u.bodies.length > want) u.bodies.pop()?.dispose()
+      while (u.bodies.length < want) {
+        const p = people.create(this.stars >= 4 ? 'armed' : 'constable')
+        this.g.settle(p, v, u.bodies.length)
+        u.bodies.push(p)
+      }
+      u.bodies.forEach((p, i) => {
+        v.seatMatrix(i, M)
+        M.decompose(p.root.position, p.root.quaternion, SCALE)
+      })
+    }
+  }
+
   private scrap(u: Unit) {
+    for (const p of u.bodies.splice(0)) p.dispose()
     for (const o of u.out) if (o.n.alive && !o.n.gone) this.g.crowd.drop(o.n)
     if (u.driver.v !== this.g.player.vehicle) this.g.fleet.remove(u.driver.v)
   }
@@ -858,6 +886,7 @@ export class Police {
   lost(v: Vehicle) {
     this.units = this.units.filter(u => {
       if (u.driver.v !== v) return true
+      for (const p of u.bodies.splice(0)) p.dispose()
       this.loose.push(...u.out)
       return false
     })

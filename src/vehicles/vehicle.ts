@@ -173,6 +173,9 @@ export class Vehicle {
   /** Share of the height under water, for vehicles that aren't boats. */
   wet = 0
   splashed = false
+  /** Seconds with every wheel off the ground, and how hard it last came down in m/s until someone reads it. */
+  airborne = 0
+  landed = 0
   /** The owner took the key, so the engine must be hot-wired. */
   locked = false
   /** Share of every hit that is shrugged off, and the health that hits can't take. Missions set them. */
@@ -503,6 +506,12 @@ export class Vehicle {
       sim.step(h, this.input, parked, boost, this.touching(), f.p.y - this.env.ground(f.p.x, f.p.z))
     else sim.step(h, this.input, parked, boost)
     if (!(sim instanceof Copter)) this.braking = sim.braking
+    if (sim instanceof Wheels && !this.fallen) {
+      if (sim.grounded) {
+        if (this.airborne > 0.3) this.landed = Math.max(0, -f.v.y)
+        this.airborne = 0
+      } else this.airborne += h
+    }
     // Remember where our own forces and gravity should leave the velocity. Anything else is a crash.
     this.last.x = f.v.x + f.push.x / f.mass
     this.last.y = f.v.y + f.push.y / f.mass - (body.isSleeping() ? 0 : 9.81 * h)
