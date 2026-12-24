@@ -3,11 +3,13 @@
 Usage: python3 assets-src/audio/sfx_packs.py [folder]
 
 The folder holds the takes that wanted.json asks for, as <id>_<n>.mp3. It defaults to claude-scratchpad/sfx/raw. Takes that
-are missing are left out, so you can run this at any time. Each group becomes public/audio/sfx/<group>.bin, which holds
+are missing are left out, so you can run this at any time. When there are more takes than wanted.json asks for, the best
+ones by measurement win: one clean onset, the right length, and no clipping. Each group becomes public/audio/sfx/<group>.bin, which holds
 small Ogg files one after the other, and src/audio/sfx.json lists them. Needs ffmpeg and NumPy.
 """
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -31,24 +33,81 @@ def read(path):
     return np.frombuffer(raw, np.float32).copy()
 
 
-def tidy(a, level):
-    """Starts a take on its first loud sample, drops the silent end, and sets the loudness."""
-    a -= a.mean()
+def single(w):
+    """Whether the prompt asks for one event, so a second one is a fault."""
+    return bool(re.search(r'\b(One|one|once|Single)\b', w['prompt'])) and w['group'] not in ('animals', 'temple')
+
+
+def frames(a):
     n = len(a) // HOP
-    rms = np.sqrt((a[:n * HOP].reshape(n, HOP) ** 2).mean(1))
+    return np.sqrt((a[:n * HOP].reshape(n, HOP) ** 2).mean(1))
+
+
+def events(rms):
+    """Frames where the level jumps by 12 dB to at least a quarter of the peak. A file that starts loud counts as one."""
+    # Quiet frames ahead make the very first sample an onset too.
+    r, found = np.concatenate([np.zeros(14), rms]), []
+    for i in range(14, len(r)):
+        if r[i] > rms.max() * 0.25 and r[i] > 4 * r[i - 14:i - 2].mean() and (not found or i - found[-1] > 18):
+            found.append(i)
+    return [i - 14 for i in found]
+
+
+def span(a, w):
+    """First and last frame of a take worth keeping."""
+    rms = frames(a)
     loud = np.flatnonzero(rms > rms.max() * 0.05)
-    if not len(loud) or rms.max() < 1e-3:
+    # A blow or a shot must land on its frame, so nothing quiet stays ahead of it.
+    first = int(np.argmax(rms > rms.max() * 0.2)) if single(w) and w['seconds'] <= 2 else int(loud[0])
+    last = min(int(loud[-1]) + 12, first + int(w['seconds'] * 1.6 * RATE / HOP), len(rms))
+    if single(w):
+        later = [e for e in events(rms) if e > first + 18]
+        if later:
+            last = min(last, later[0] - 2)
+    return max(0, first - 1), last
+
+
+def fault(path, w):
+    """How far a take is from what we asked for. 0 is perfect."""
+    try:
+        a = read(path)
+    except subprocess.CalledProcessError:
+        return 99, 'broken'
+    a -= a.mean()
+    peak = np.abs(a).max()
+    if peak < 0.03:
+        return 99, 'silent'
+    rms = frames(a)
+    first, last = span(a, w)
+    seconds = (last - first) * HOP / RATE
+    top = np.abs(a) > peak * 0.995
+    flat = int((top[:-2] & top[1:-1] & top[2:]).sum())
+    parts = {
+        'length': 0 if w['loop'] else max(0, abs(np.log2(seconds / w['seconds'])) - 0.5),
+        'second event': 1.5 * max(0, len(events(rms)) - 1) if single(w) else 0,
+        'clipping': min(2, flat / 20),
+        'quiet': max(0, 0.15 - peak) * 10
+    }
+    if w['loop']:
+        body = rms[len(rms) // 20:-len(rms) // 20]
+        parts['uneven'] = float(np.std(20 * np.log10(np.convolve(body, np.ones(40) / 40, 'valid') + 1e-6))) / 4
+    return sum(parts.values()), ', '.join(f'{k} {v:.1f}' for k, v in parts.items() if v > 0.3)
+
+
+def tidy(a, w, level):
+    """Cuts a take to its sound and sets the loudness."""
+    a -= a.mean()
+    if np.abs(a).max() < 1e-2:
         return None
-    # Impacts must land on their frame, so only 5 ms stay ahead of them.
-    a = a[max(0, loud[0] - 1) * HOP:min(n, loud[-1] + 12) * HOP]
-    w = 16
-    power = np.convolve((a[:len(a) // HOP * HOP].reshape(-1, HOP) ** 2).mean(1), np.ones(w) / w, 'same' if len(a) > w * HOP else 'valid')
-    a *= 10 ** (level / 20) / np.sqrt(power.max())
+    first, last = span(a, w)
+    a = a[first * HOP:last * HOP]
+    power = np.convolve((a[:len(a) // HOP * HOP].reshape(-1, HOP) ** 2).mean(1), np.ones(16) / 16, 'same' if len(a) > 16 * HOP else 'valid')
+    a = a * 10 ** (level / 20) / np.sqrt(power.max())
     over = np.abs(a) > 0.7
     a[over] = np.sign(a[over]) * (0.7 + 0.24 * np.tanh((np.abs(a[over]) - 0.7) / 0.24))
-    fade = min(len(a) // 3, RATE // 20)
+    fade = min(len(a) // 3, RATE // 12)
     a[:48] *= np.linspace(0, 1, 48)
-    a[-fade:] *= np.linspace(1, 0, fade)
+    a[-fade:] *= np.linspace(1, 0, fade) ** 1.5
     return a
 
 
@@ -66,7 +125,7 @@ def seamless(a, level):
 def bake(job):
     path, w = job
     try:
-        a = seamless(read(path), -22) if w['loop'] else tidy(read(path), next(db for start, db in LEVELS if w['id'].startswith(start)))
+        a = seamless(read(path), -22) if w['loop'] else tidy(read(path), w, next(db for start, db in LEVELS if w['id'].startswith(start)))
     except subprocess.CalledProcessError:
         a = None
     if a is None:
@@ -80,8 +139,15 @@ def bake(job):
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'claude-scratchpad/sfx/raw'
     wanted = json.loads((Path(__file__).parent / 'wanted.json').read_text('utf8'))
-    jobs = [(f, w) for w in wanted for f in sorted(folder.glob(f"{w['id']}_[0-9]*.mp3"))]
+    all_takes = [(f, w) for w in wanted for f in sorted(folder.glob(f"{w['id']}_[0-9]*.mp3"))]
     with ThreadPoolExecutor(3) as pool:
+        faults = dict(zip([f for f, _ in all_takes], pool.map(lambda j: fault(*j), all_takes)))
+        jobs = []
+        for w in wanted:
+            mine = sorted((f for f, x in all_takes if x is w), key=lambda f: faults[f][0])
+            jobs += [(f, w) for f in mine[:w['takes']] if faults[f][0] < 3]
+            if mine and faults[mine[0]][0] > 1:
+                print(f"Weak: {w['id']}, best take has {faults[mine[0]][1]}")
         done = list(pool.map(bake, jobs))
     packs, takes, bad = {}, {}, []
     for (f, w), r in zip(jobs, done):
