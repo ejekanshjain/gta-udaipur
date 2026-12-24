@@ -247,7 +247,7 @@ export class Look {
         texel.rgb *= mix(1.0, 0.66, smoothstep(0.3, 0.85, dot(texel.rgb, vec3(0.3, 0.59, 0.11))));
         // A valley between folds is dark and keeps more of its colour. A ridge catches a little more light.
         float crease = fold / (0.0028 + abs(fold)), dip = max(-crease, 0.0), pale = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
-        texel.rgb = mix(vec3(pale), texel.rgb, 1.0 + 0.3 * dip) * (1.0 - dip * mix(0.5, 0.7, smoothstep(0.2, 0.55, pale)) + 0.14 * max(crease, 0.0));
+        texel.rgb = max(vec3(0.0), mix(vec3(pale), texel.rgb, 1.0 + 0.3 * dip)) * (1.0 - dip * mix(0.5, 0.7, smoothstep(0.2, 0.55, pale)) + 0.14 * max(crease, 0.0));
         // Shade on white cotton takes the blue of the sky.
         texel.rgb *= mix(vec3(1.0), vec3(0.94, 0.98, 1.04), dip * smoothstep(0.3, 0.55, pale));
         // Painted skin carries its own shading, which reads as near black in the shade. Lift the darkest skin the most.
@@ -263,7 +263,9 @@ export class Look {
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1) * faceDirection;
           float high = relief * mix(0.0022, 0.006, skin) + weave * 0.001${this.normal ? '' : ' + fold * 2.4'};
-          vec2 dh = vec2(dFdx(high), dFdy(high)) * bump;
+          // A seam in the picture can jump in height between two pixels. No real slope is steeper than this.
+          float steep = 1.5 * max(length(sx), length(sy));
+          vec2 dh = clamp(vec2(dFdx(high), dFdy(high)), -steep, steep) * bump;
           normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }
         // Loose fibres catch the light where cloth turns away from the eye, which keeps it from looking like plastic.

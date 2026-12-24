@@ -1213,6 +1213,9 @@ def tiles(at, look):
         if t.get('slot'):
             m[..., 'abc'.index(t['slot'])] = slot
         high, slope = cloth_folds.drape(kind, u, v, [W, H], sum(map(ord, look['id'] + name)))
+        # Folds flatten over the last texels of a tile, or the tile beside it would show as a step along the cloth's edge.
+        rim = np.clip(np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)) / 3, 0, 1)
+        high, slope = high * rim, slope * rim
         c = c * (1 - 0.3 * np.clip(slope, -0.7, 0.7))[..., None]
         at.put(name, c, alpha=cloth_folds.encode(high), mask=m, weave=0 if t.get('hard') else 1)
 

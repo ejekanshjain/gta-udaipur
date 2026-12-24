@@ -228,13 +228,15 @@ def folds(look, P, K, B, C, R, cloth, bones):
     H = np.zeros(K.shape, np.float32)
     S = np.zeros(K.shape, np.float32)
 
-    def run(mask, s, t, wrap, build, flip=1.0):
+    def run(mask, s, t, wrap, build, flip=1.0, edge=1.0):
+        """Lays one chart. edge fades its folds out where it meets the next chart, so no step shows at the join."""
         if mask.sum() < 200:
             return
         c = Chart(s[mask], t[mask], wrap, density(P, mask), seed + int(mask.sum()) % 977, sharp)
         build(c)
-        H[mask] += c.out[0]
-        S[mask] += (c.out[1] - c.out[0]) / 0.0005 * flip
+        k = edge[mask] if isinstance(edge, np.ndarray) else edge
+        H[mask] += c.out[0] * k
+        S[mask] += (c.out[1] - c.out[0]) / 0.0005 * flip * k
 
     # Sleeves. The arm coordinate runs from 0 at the shoulder past 1 at the elbow.
     sh, el = ((0.172, 1.383), (0.35, 1.21)) if f else ((0.21, 1.428), (0.416, 1.23))
@@ -251,7 +253,7 @@ def folds(look, P, K, B, C, R, cloth, bones):
         zc = float(np.median(z[m]))
         # s = 0 on top of the arm, a quarter of the girth at the front where the elbow folds.
         s = np.arctan2(z - zc, q) * radius
-        run(m, s, R['arm'] * length, 2 * np.pi * radius, lambda c: sleeve(c, g, length, g.get('wide', 1)), flip=-1.0)
+        run(m, s, R['arm'] * length, 2 * np.pi * radius, lambda c: sleeve(c, g, length, g.get('wide', 1)), flip=-1.0, edge=smooth(0.03, 0.16, R['arm']))
 
     # Legs are the pieces below the fork that leave the middle open. A kurta, a robe, or a skirt covers the middle.
     rest = on & ~R['armband']
@@ -269,7 +271,7 @@ def folds(look, P, K, B, C, R, cloth, bones):
         cx, cz = float(np.median(ax[m])), float(np.median(z[m]))
         girth = 2 * np.pi * (0.062 if f else 0.068)
         s = np.arctan2((ax - cx), z - cz) * girth / (2 * np.pi)
-        run(m, s, y, girth, lambda c: leg(c, b, k, b.get('wide', 1), sign))
+        run(m, s, y, girth, lambda c: leg(c, b, k, b.get('wide', 1), sign), edge=smooth(0.7 * k, 0.63 * k, y))
 
     body = rest & ~legs
     radius = 0.135 if f else 0.155
@@ -278,7 +280,11 @@ def folds(look, P, K, B, C, R, cloth, bones):
     top = dict(g) if (body & ~bottom).any() else {}
     # Whiskers belong to trousers, never to the skirt of a kurta.
     low = b if (body & bottom).sum() > 200 else {}
-    run(body, np.arctan2(x, z) * radius, y, 2 * np.pi * radius, lambda c: trunk(c, top, low, radius, k, hem, g.get('wide', 1)))
+    # The trunk gives way to the sleeves at the shoulders and to the legs below the fork.
+    edge = 1 - smooth(sh[0] - 0.05, sh[0] - 0.005, ax) * smooth(1.26 * k, 1.32 * k, y)
+    if legs.any():
+        edge = edge * np.where(bottom, smooth(0.7 * k, 0.77 * k, y), 1)
+    run(body, np.arctan2(x, z) * radius, y, 2 * np.pi * radius, lambda c: trunk(c, top, low, radius, k, hem, g.get('wide', 1)), edge=edge.astype(np.float32))
 
     # Nothing folds evenly. Some patches lie smooth.
     idx = np.where(on)

@@ -635,3 +635,8 @@ Played at normal speed with keys and mouse, in sessions of 80 s that continue fr
 | Look at people at 13 m and 36 m after their triangles fell to 2,000 and 650 | The same outline and colours as the fuller versions | No difference in still shots. Nobody judged them while they walk | test page | fine |
 | Walk the bazaar at 2 pm | Nobody wears a sweater | Not played. The sweater is limited to 5 am to 10:30 am | code | open |
 | Open the people test page | People cast shadows on the ground | No shadows since the sun shadow cache landed. The game itself still draws them | test page | open |
+| Stand six townspeople and both heroes in the street near Jagdish Chowk at 10 am and 4:30 pm, 5 m away | Shirts, kurtas, robes, dhotis, and jeans show folds | Folds read on all of them. White kurtas show them faintly at 10 am | game, placed by script | fine |
+| Look at the same row for dark specks | No black pixels on cloth | Specks sat where sleeves join the body, and a black line on saffron cloth. Both are gone | game, placed by script | fixed |
+| Watch Veer and Meera walk, run, aim, kick, swim, and fall in their new clothes | Gamcha, dupatta, and jhola stay on the body | They stay on in every frame of the strips. Not played with keys | test page | open |
+| Seat Veer and Meera in a car, an auto, on a bike, and in a boat | Nothing passes through the seat | Meera's jhola sinks into the seat. Veer's gamcha lifts off his chest on the bike | test page | open |
+| Run the frame budget check with the folds and the new heroes | Every scene inside its budget | Passed. Jagdish Chowk 13.3 of 14 ms with 88 people at 60 fps | bench | fine |
