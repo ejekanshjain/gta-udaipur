@@ -25,6 +25,8 @@ export async function tow(
   rope.frustumCulled = false
   let joint: RAPIER.ImpulseJoint | null = null
   let strain = 0
+  /** The rope is as long as the gap you tied it over. */
+  let long = LONG
   const world = g.physics.world
   const ends = () => {
     A.set(back.x, back.y, back.z).applyQuaternion(v.quaternion).add(v.position)
@@ -49,7 +51,7 @@ export async function tow(
     car.input.throttle = 0
     car.input.handbrake = false
     // A slack rope hangs, and a tight one runs straight.
-    const slack = Math.max(0, LONG - gap) * 0.3
+    const slack = Math.max(0, long - gap) * 0.3
     for (let i = 0; i < 9; i++) {
       const t = i / 8
       pts[i * 3] = A.x + (B.x - A.x) * t
@@ -58,8 +60,8 @@ export async function tow(
     }
     line.attributes.position.needsUpdate = true
     // Yanking it at speed or dragging it sideways past a corner snaps it.
-    strain = gap > LONG + 1.4 ? strain + 1 / 60 : 0
-    if (strain > 0.7 || gap > LONG + 4) {
+    strain = gap > long + 1.4 ? strain + 1 / 60 : 0
+    if (strain > 0.7 || gap > long + 4) {
       free()
       g.sound.play('whoosh')
       g.activities.banner('Snap!', 'Hook it up again, and pull gently.', 'bad')
@@ -71,7 +73,7 @@ export async function tow(
       m.objective(`Back up to the ${car.spec.name}`)
       const stop = m.track(car, 'objective', car.spec.name)
       await m.until(() => {
-        const near = ends() < LONG + 1.6 && Math.abs(v.speed) < 3 && g.player.vehicle === v
+        const near = ends() < LONG + 2.8 && Math.abs(v.speed) < 3 && g.player.vehicle === v
         if (near !== g.activities.hook) g.activities.hook = near
         return near && g.input.hit('use')
       })
@@ -80,8 +82,9 @@ export async function tow(
       car.mode = 'driven'
       car.engineOn = false
       if ('free' in car.sim) car.sim.free = true
+      long = Math.max(LONG, ends())
       joint = world.createImpulseJoint(
-        RAPIER.JointData.rope(LONG, back, front),
+        RAPIER.JointData.rope(long, back, front),
         v.body,
         car.body,
         true
