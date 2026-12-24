@@ -14,6 +14,8 @@ export class Npc {
   heading: number
   speed = 0
   health = 60
+  /** Most health seen so far, which the bar over their head counts as full. */
+  full = 0
   mood: Mood = 'calm'
   /** Seconds since the mood last changed. */
   since = 0
@@ -49,6 +51,10 @@ export class Npc {
 
   get alive() {
     return this.mood !== 'dead'
+  }
+
+  get tall() {
+    return this.person.height + 0.18
   }
 
   setMood(m: Mood) {
@@ -165,6 +171,8 @@ export class Npc {
   /** Applies damage and knocks the person down when it is enough. */
   hurt(amount: number, by: 'player' | 'other', push?: THREE.Vector3, bone = 'spine') {
     if (!this.alive || this.person.isChild) return
+    this.full = Math.max(this.full, this.health)
+    if (by === 'player') this.g.foes.hit(this)
     this.health -= amount
     const dead = this.health <= 0
     if (dead) {

@@ -269,6 +269,11 @@ body {
     opacity: 0.18;
   }
 }
+@keyframes throb {
+  50% {
+    box-shadow: 0 0 0 0.35rem rgba(255, 59, 42, 0.85);
+  }
+}
 @keyframes unroll {
   from {
     clip-path: inset(0 100% 0 0);

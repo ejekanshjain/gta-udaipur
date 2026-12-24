@@ -19,6 +19,7 @@ import { Contacts } from './contact'
 import { Crowd } from './crowd'
 import { Debris } from './debris'
 import { Fauna } from './fauna'
+import { Foes } from './foes'
 import { brandOf, padInUse, setVibration } from './gamepad'
 import { Gang } from './gang'
 import { Hints } from './hints'
@@ -79,6 +80,7 @@ export class Game {
   readonly police: Police
   readonly combat: Combat
   readonly gang: Gang
+  readonly foes: Foes
   readonly markers: Markers
   readonly missions: Missions
   readonly fauna: Fauna
@@ -148,6 +150,7 @@ export class Game {
     this.police = new Police(this)
     this.combat = new Combat(this)
     this.gang = new Gang(this)
+    this.foes = new Foes(this)
     this.markers = new Markers(this)
     this.missions = new Missions(this)
     this.fauna = new Fauna(this)
@@ -857,6 +860,7 @@ export class Game {
       this.fauna.update(dt)
       this.riding.carry()
       this.combat.update(dt)
+      this.foes.update(dt)
       this.markers.update(dt)
       this.weather.update(dt)
       this.cables.update()

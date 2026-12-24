@@ -636,6 +636,7 @@ export class Combat {
       const v = g.fleet.fromCollider(hit.collider.handle)
       if (v) {
         v.damage(damage / 420, P)
+        if (by === 'player') g.foes.hit(v)
         if (v === g.player.vehicle && by !== 'player') g.player.hurt(damage * 0.35, by?.pos ?? from)
         this.g.fleet.effects.sparks(P.x, P.y, P.z, 5, 3)
       } else if (!g.debris.shove(hit.collider.parent(), d, P, damage * 0.12)) {

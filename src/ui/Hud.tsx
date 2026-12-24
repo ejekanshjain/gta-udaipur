@@ -1,5 +1,6 @@
 /** Everything on screen during play. Fast values are written through refs, so React stays idle while you drive. */
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { BARS } from '../game/bars'
 import { store, useGame, type WeaponId } from '../game/store'
 import { fitCanvas, useFrame } from './frame'
 import { HeroSwitch } from './HeroSwitch'
@@ -633,6 +634,126 @@ function Hurt() {
   )
 }
 
+/** One bar whose colour drops at once while a pale trail catches up, so you see how much each hit cost. */
+function trail(m: { value: number; lag: number; hold: number }, value: number, dt: number) {
+  if (value < m.value - 0.001) m.hold = 0.45
+  m.value = value
+  m.hold = Math.max(0, m.hold - dt)
+  if (value >= m.lag) m.lag = value
+  else if (!m.hold) m.lag = Math.max(value, m.lag - dt * 0.55)
+  return m.lag
+}
+
+const LOW = 0.3
+
+/** Your health and armour, always on screen under the minimap. */
+function Vitals() {
+  const box = useRef<HTMLDivElement>(null)
+  const health = useRef<HTMLDivElement>(null)
+  const lost = useRef<HTMLDivElement>(null)
+  const armour = useRef<HTMLDivElement>(null)
+  const mem = useRef({ value: 1, lag: 1, hold: 0, armour: -1, key: '' })
+  const armoured = useGame(s => s.armour > 0.004)
+  const low = useGame(s => s.health < LOW)
+  useFrame(dt => {
+    const s = store.state
+    const m = mem.current
+    const lag = trail(m, Math.max(0, Math.min(1, s.health)), dt)
+    const key = `${m.value.toFixed(3)} ${lag.toFixed(3)} ${s.armour.toFixed(3)}`
+    if (key === m.key || !health.current || !lost.current) return
+    m.key = key
+    health.current.style.transform = `scaleX(${m.value})`
+    lost.current.style.transform = `scaleX(${lag})`
+    if (armour.current) armour.current.style.transform = `scaleX(${Math.min(1, s.armour)})`
+  })
+  return (
+    <div
+      ref={box}
+      className="absolute bottom-[1.05rem] left-[1.3rem] flex w-[14.8rem] flex-col gap-[0.28rem]"
+      role="img"
+      aria-label="Health and armour"
+    >
+      {armoured && (
+        <div className="bg-raat h-[0.85rem] -skew-x-[18deg] p-[0.16rem]">
+          <div ref={armour} className="h-full origin-left bg-[#35b8ff]" />
+        </div>
+      )}
+      <div className="flex items-center">
+        <div
+          className={`relative h-[1.75rem] flex-1 -skew-x-[18deg] p-[0.22rem] ${low ? 'animate-[throb_.8s_ease-in-out_infinite]' : ''} bg-raat`}
+        >
+          <div className="relative h-full overflow-hidden bg-[#4a1430]">
+            <div ref={lost} className="absolute inset-0 origin-left bg-[#ffe0a8]" />
+            <div
+              ref={health}
+              className={`absolute inset-0 origin-left ${low ? 'bg-[#ff3b2a]' : 'bg-[#4fd15c]'}`}
+            />
+            <div className="absolute inset-x-0 top-0 h-[34%] bg-white/25" />
+            {[25, 50, 75].map(p => (
+              <div
+                key={p}
+                className="bg-raat/55 absolute inset-y-0 w-[0.12rem]"
+                style={{ left: `${p}%` }}
+              />
+            ))}
+          </div>
+          <div className="absolute inset-0 flex skew-x-[18deg] items-center gap-1 pl-[0.55rem]">
+            <Icon name="friend" className="inked size-[1.1rem] overflow-visible" />
+            <Live
+              className="inked figures tight text-[1.25rem] leading-none font-extrabold"
+              read={() => String(Math.max(0, Math.ceil(store.state.health * 100)))}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Small bars over whoever you fight. The game places them, and this only moves the elements. */
+function FoeBars() {
+  const els = useRef<(HTMLDivElement | null)[]>([])
+  const mem = useRef(BARS.map(() => ({ value: 1, lag: 1, hold: 0, on: null as object | null })))
+  useFrame(dt => {
+    for (let i = 0; i < BARS.length; i++) {
+      const b = BARS[i]
+      const el = els.current[i]
+      const m = mem.current[i]
+      if (!el) continue
+      if (!b.on || b.alpha < 0.01) {
+        if (m.on) el.style.opacity = '0'
+        m.on = null
+        continue
+      }
+      if (m.on !== b.on) {
+        m.on = b.on
+        m.lag = m.value = b.value
+      }
+      const lag = trail(m, b.value, dt)
+      const size = Math.max(0.6, Math.min(1, 11 / b.far))
+      el.style.opacity = b.alpha.toFixed(2)
+      el.style.transform = `translate(${(b.x * innerWidth).toFixed(1)}px, ${(b.y * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${size.toFixed(2)})`
+      const [late, now] = el.children as unknown as HTMLElement[]
+      late.style.transform = `scaleX(${lag.toFixed(3)})`
+      now.style.transform = `scaleX(${m.value.toFixed(3)})`
+      now.style.background = m.value < LOW ? '#ff3b2a' : '#ffb91f'
+    }
+  })
+  return BARS.map((_, i) => (
+    <div
+      // biome-ignore lint/suspicious/noArrayIndexKey: this is a fixed pool of bars.
+      key={i}
+      ref={el => {
+        els.current[i] = el
+      }}
+      className="absolute top-0 left-0 h-[0.75rem] w-[6.4rem] overflow-hidden border-[0.16rem] border-[#0b1034] bg-[#4a1430] opacity-0 will-change-transform"
+    >
+      <div className="absolute inset-0 origin-left bg-[#ffe9cf]" />
+      <div className="absolute inset-0 origin-left" />
+    </div>
+  ))
+}
+
 export function Hud() {
   // During a conversation only the subtitles stay.
   if (useGame(s => s.cinema))
@@ -647,11 +768,13 @@ export function Hud() {
   return (
     <div className="pointer-events-none absolute inset-0">
       <Hurt />
+      <FoeBars />
       <Crosshair />
       <TopLeft />
       <Radio />
       <TopRight />
       <Minimap />
+      <Vitals />
       <BottomCentre />
       <BottomRight />
       <WeaponWheel />

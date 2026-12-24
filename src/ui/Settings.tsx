@@ -111,6 +111,9 @@ export function Settings() {
         <Row label="Subtitles">
           <Switch label="Subtitles" on={s.subtitles} set={subtitles => change({ subtitles })} />
         </Row>
+        <Row label="Enemy health bars" help="Shown over whoever you hit or aim at">
+          <Switch label="Enemy health bars" on={s.foeBars} set={foeBars => change({ foeBars })} />
+        </Row>
         <Row label="Frame rate counter">
           <Switch label="Frame rate counter" on={s.showFps} set={showFps => change({ showFps })} />
         </Row>

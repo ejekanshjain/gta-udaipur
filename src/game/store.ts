@@ -152,6 +152,8 @@ export interface Settings {
   effects: number
   showFps: boolean
   subtitles: boolean
+  /** Small health bars over whoever you fight. */
+  foeBars: boolean
   vibration: boolean
 }
 
@@ -167,6 +169,7 @@ export const defaults: Settings = {
   effects: 0.8,
   showFps: false,
   subtitles: true,
+  foeBars: true,
   vibration: true
 }
 

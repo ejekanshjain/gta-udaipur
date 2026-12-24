@@ -1,4 +1,4 @@
-/** The minimap: a stained-glass disc inside a Mewar sun. Its rays are your health and armour. */
+/** The minimap: a stained-glass disc inside a Mewar sun, which turns red when your health is low. */
 import { useEffect, useRef } from 'react'
 import { type GameState, store } from '../game/store'
 import { fitCanvas, useFrame } from './frame'
@@ -30,27 +30,13 @@ function paintRing(c: CanvasRenderingContext2D, u: number, s: GameState, low: bo
     c.closePath()
   }
   const inner = r + 0.62 * u
-  // Health climbs the left side and armour climbs the right, both from the bottom.
-  for (const side of [-1, 1]) {
-    const value = side < 0 ? s.health : s.armour
-    const color = side < 0 ? (low ? '#ff4a30' : '#ffb91f') : '#22d3c2'
-    for (let i = 0; i < RAYS; i++) {
-      const a = Math.PI / 2 - side * ((i + 0.62) / (RAYS + 0.24)) * Math.PI
-      const lit = Math.max(0, Math.min(1, value * RAYS - i))
-      const half = Math.PI / RAYS / 2.25
-      const tip = inner + (i % 2 ? 0.86 : 1.22) * u
-      ray(a, half, inner, tip)
-      c.strokeStyle = '#0b1034'
-      c.lineWidth = 0.34 * u
-      c.stroke()
-      c.fillStyle = side > 0 && value <= 0 ? '#26306e' : '#39215a'
-      c.fill()
-      if (lit > 0) {
-        ray(a, half * (0.4 + lit * 0.6), inner, inner + (tip - inner) * (0.25 + lit * 0.75))
-        c.fillStyle = color
-        c.fill()
-      }
-    }
+  for (let i = 0; i < RAYS * 2; i++) {
+    ray((i / RAYS) * Math.PI, Math.PI / RAYS / 2.25, inner, inner + (i % 2 ? 0.86 : 1.22) * u)
+    c.strokeStyle = '#0b1034'
+    c.lineWidth = 0.34 * u
+    c.stroke()
+    c.fillStyle = low ? '#ff4a30' : '#ffb91f'
+    c.fill()
   }
   const circle = (rad: number, width: number, color: string) => {
     c.beginPath()
@@ -102,8 +88,8 @@ export function Minimap() {
     const ratio = fitCanvas(c, 1.5)
     fitCanvas(o, 1.5)
     const u = o.width / SIDE
-    const low = s.health < 0.25
-    const ringKey = `${Math.round(s.health * 200)},${Math.round(s.armour * 200)},${Math.round(s.stamina * 200)},${o.width}`
+    const low = s.health < 0.3
+    const ringKey = `${low},${Math.round(s.stamina * 200)},${o.width}`
     if (ringKey !== m.ringKey) {
       m.ringKey = ringKey
       paintRing(o.getContext('2d') as CanvasRenderingContext2D, u, s, low)
@@ -227,7 +213,7 @@ export function Minimap() {
 
   return (
     <div
-      className="absolute bottom-[0.7rem] left-[0.9rem]"
+      className="absolute bottom-[3.5rem] left-[0.9rem]"
       style={{ width: `${SIDE}rem`, height: `${SIDE}rem` }}
     >
       <canvas
