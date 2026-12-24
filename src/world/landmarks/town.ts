@@ -7,8 +7,8 @@ import { cloister, outward, Plan } from './lake'
 import { arch } from './palace'
 
 const { buff, cream, pale, white } = TONE
-const stone = hex('#c9bda2')
-const slate = hex('#a39a88')
+const stone = hex('#d6d0c2')
+const slate = hex('#bdb9b0')
 const paving = hex('#e6d9c0')
 const maroon: Win = { w: 1.15, h: 1.9, sill: 0.8, gap: 3.3, fill: 'shutter', hood: true }
 
@@ -29,7 +29,7 @@ export function gangaur(k: Kit, t: Tiler) {
   const y =
     Math.max(
       k.high([f.flat(97, 0), f.flat(40, 0), f.flat(97, 16)].map((p): Point => p)),
-      level + 1.5
+      level + 1.1
     ) + 0.1
   k.ghat(outward(pave), y, level - 1.6, L.PAVER, paving)
   k.flood(f.part(2, 92), 11, 3)
@@ -102,25 +102,49 @@ function gate(k: Kit, f: Line, y: number) {
     L.ASHLAR
   )
   const up: Storey[] = [
-    { h: 4.2, win: { ...maroon, gap: 3 }, band: true },
-    { h: 3.2, win: { ...maroon, w: 0.9, h: 1.4, gap: 4.4, fill: 'jali' }, band: true, eave: 0.7 }
+    { h: 4.2, win: { ...maroon, w: 1, h: 2.1, sill: 0.95, gap: 2.1 }, band: true },
+    { h: 3.4, win: { ...maroon, w: 0.8, h: 1.5, gap: 2.2, fill: 'jali' }, band: true, eave: 0.6 }
   ]
   const deck: Point[] = [g.flat(0), g.flat(18), g.flat(18, -7), g.flat(0, -7)]
-  k.mass(deck, y + h - 0.02, up, { crown: 'rail', tone: hex('#efe3c6') })
+  k.mass(deck, y + h - 0.02, up, { crown: 'merlon', tone: hex('#ece2cb') })
   k.eave(g, 0, 18, y + h + 0.3, 1.5, cream, 1.5, 0, [0.6, 0.6])
-  k.jharokha(g, 9, y + h + 0.5, 4.4, 2.7, 1.2, cream, { bays: 3, roof: 'flat', back: 'shutter' })
-  for (const s of [3.4, 14.6])
-    k.jharokha(g, s, y + h + 0.5, 1.8, 2.7, 1, cream, { bays: 1, roof: 'flat', back: 'shutter' })
-  const roof = y + h + 7.4
-  const a = Math.atan2(g.dz, g.dx)
-  k.chhatri(...at3(g, 9, -1.4, roof - 2.6), 2.3, 4.6, cream, {
-    roof: 'bangla',
-    hz: 1.4,
-    turn: a,
-    solid: false
-  })
-  for (const s of [3.4, 14.6])
-    k.chhatri(...at3(g, s, -1.2, roof - 2.6), 1.05, 4.2, cream, { turn: a, solid: false })
+  // Blue and white tiles run under the windows, with a row of red lozenges below them.
+  for (let s = 0.7; s < 17; s += 2.1) {
+    k.bar(g, s, s + 1.5, y + h + 0.62, y + h + 0.92, 0, 0.03, L.LATTICE, hex('#9fb6cf'))
+    k.bar(g, s, s + 1.5, y + h + 0.4, y + h + 0.58, 0, 0.03, L.BANDHANI, hex('#c58d78'))
+  }
+  // Small iron balconies, and above them open pavilions that rise past the parapet.
+  for (const [s, w, bays] of [
+    [9, 4.8, 3],
+    [3.2, 1.9, 1],
+    [14.8, 1.9, 1]
+  ]) {
+    k.bar(g, s - w / 2, s + w / 2, y + h + 0.95, y + h + 1.07, 0, 0.55, L.WHITE, cream)
+    for (let q = -w / 2 + 0.2; q <= w / 2 - 0.1; q += w / 6)
+      k.bracket(g, s + q, y + h + 0.95, 0.5, 0.4, 0.06, cream)
+    k.arcade(
+      g,
+      s - w / 2,
+      s + w / 2,
+      y + h + 1.07,
+      y + h + 1.75,
+      bays * 4,
+      0.52,
+      0.05,
+      hex('#4f5564'),
+      {
+        kind: 'rect',
+        r: 0.03,
+        solid: false,
+        single: true
+      }
+    )
+    k.jharokha(g, s, y + h + 4.6, w, bays > 1 ? 3 : 2.5, 1.15, cream, {
+      bays,
+      roof: 'bangla',
+      back: 'dark'
+    })
+  }
   // Half bastion on the north side.
   const [x, z] = f.flat(88.5, -1.5)
   k.tower(
@@ -170,7 +194,12 @@ function bagore(k: Kit, f: Line, y: number) {
       band: true,
       eave: 0.9
     },
-    { h: 4.2, win: { ...maroon, w: 1.3, gap: 2.5 }, band: true, eave: 0.8 }
+    {
+      h: 4.2,
+      win: { ...maroon, w: 1.15, h: 2.2, sill: 0.7, gap: 1.75, kind: 'rect' },
+      band: true,
+      eave: 0.9
+    }
   ]
   const quad = (a: number, b: number, c: number, d: number): Point[] => [
     front.flat(a, b),
@@ -182,8 +211,15 @@ function bagore(k: Kit, f: Line, y: number) {
   k.mass(quad(0, 0, n - 5, -5.5), y - 3, [{ ...body[0], h: 7.6 }, ...body.slice(1)], o)
   arch(k, front.part(n - 5, n), y, 5.5, [[2.5, 3, 3.6]], 4.7, tone, false)
   k.mass(quad(n - 5, 0, n, -5.5), y + 4.6, body.slice(1), o)
+  // A painted procession runs along the foot of the wall, as on the real haveli.
+  const paint = 4.1
+  for (let i = 0; i < 5; i++) {
+    const [a, b] = [front.flat(1.4 + i * paint, 0.02), front.flat(1.4 + (i + 1) * paint, 0.02)]
+    const v = i % 2 ? 0.002 : 0.502
+    k.m.wall(...a, ...b, y + 0.75, y + 3.15, 0, 1, v, v + 0.496, L.PROCESSION, white)
+  }
   // Carved gallery along the first floor.
-  const g = front.part(3, n - 7)
+  const g = front.part(1, n - 5.6)
   k.bar(g, 0, g.len, y + 4.3, y + 4.6, 0, 1.4, L.WHITE, slate)
   for (let s = 0.4; s < g.len; s += 1.7) k.bracket(g, s, y + 4.3, 1.1, 1, 0.1, slate)
   k.arcade(g, 0.1, g.len - 0.1, y + 4.6, y + 7.6, 11, 1.4, 0.2, slate, {
@@ -194,7 +230,9 @@ function bagore(k: Kit, f: Line, y: number) {
   k.eave(g, 0, g.len, y + 8, 2, cream, 0, 0, [0.5, 0.5])
   k.block(g, 0, g.len, y + 4.3, y + 5.5, 0, 1.4)
   // Red signboard over the roof line.
-  k.bar(front, 7, 12, y + 14.7, y + 15.9, -0.6, -0.4, L.PAINT, hex('#a8323a'))
+  k.bar(front, 6.5, 13, y + 14.7, y + 15.75, -0.6, -0.4, L.PAINT, hex('#a8323a'))
+  const [ba, bb] = [front.flat(6.6, -0.38), front.flat(12.9, -0.38)]
+  k.m.wall(...ba, ...bb, y + 14.75, y + 15.7, 0, 1, 0.004, 0.121, L.SIGN_6, white)
   // Court and the ranges around it.
   k.slab(quad(n - 4.1, 1.2, n - 0.9, -5.5), y - 3, y + 0.01, L.PAVER, paving, L.RUBBLE)
   // Steps climb from the passage to the court, which sits on higher ground.
@@ -244,7 +282,7 @@ export function ghats(k: Kit, t: Tiler) {
   // Ambrai Ghat: a broad paved point that faces City Palace.
   const amb = rect(-411, -191, -366, -145)
   const level = w.waterLevel(-390, -130)
-  const y = level + 2.75
+  const y = level + 1.4
   k.ghat(amb, y, level - 1.6, L.PAVER, paving, 0.36)
   for (const [x, z] of [
     [-408.5, -188],

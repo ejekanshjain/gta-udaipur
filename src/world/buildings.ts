@@ -276,6 +276,17 @@ function facesOut(c: BuildContext, b: Building, x: number, z: number, nx: number
   return true
 }
 
+/** True when a wall looks over the lake with nothing in between. */
+function facesLake(c: BuildContext, b: Building, x: number, z: number, nx: number, nz: number) {
+  if (b.zone !== ZONE.lakefront || c.shore(x, z) > 30) return false
+  let wet = false
+  for (const d of [3, 8, 14, 22]) {
+    if (c.covered(x + nx * d, z + nz * d, b)) return false
+    if (c.shore(x + nx * d, z + nz * d) < 0) wet = true
+  }
+  return wet
+}
+
 /** The upper-storey texture layer used across a whole building when it is far away. */
 export function facadeLayer(b: Building) {
   const r = hash(b.seed, 5)
@@ -387,6 +398,8 @@ function walls(c: BuildContext, s: Shape) {
         facesOut(c, b, mx, mz, nx, nz)
       )
         frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, false)
+      else if (!next && old && len > 3.2 && facesLake(c, b, mx, mz, nx, nz))
+        frontage(c, s, a, d, len, nx, nz, bays, main, second, trim, false, true)
       else flank(c, s, a, d, len, nx, nz, bays, main, next)
       continue
     }
@@ -407,19 +420,21 @@ function frontage(
   main: number,
   second: number,
   trim: Rgb,
-  first: boolean
+  first: boolean,
+  lake = false
 ) {
   const { m } = c
   const { b, y, top, floors, wall, fh } = s
   const old = b.type <= BUILDING.haveli
-  const shop = b.type === BUILDING.oldShop || b.type === BUILDING.shop || b.type === BUILDING.office
+  const shop =
+    !lake && (b.type === BUILDING.oldShop || b.type === BUILDING.shop || b.type === BUILDING.office)
   const style = old ? oldStyle(b) : -1
   const deep = style === OLD_STYLE.gallery || style === OLD_STYLE.jetty
   // Ground floor, one quad per bay.
   const doorBay = Math.floor(s.r() * bays)
   const bay: number[] = []
   const painted =
-    old && !shop && hash(b.seed, 67) < (b.type === BUILDING.haveli || b.use ? 0.7 : 0.3)
+    old && !shop && !lake && hash(b.seed, 67) < (b.type === BUILDING.haveli || b.use ? 0.7 : 0.3)
   for (let k = 0; k < bays; k++) {
     const u = lerp(a, d, k / bays)
     const w = lerp(a, d, (k + 1) / bays)
@@ -431,6 +446,7 @@ function frontage(
           : b.type === BUILDING.office && s.r() < 0.6
             ? L.SH_SHOWROOM
             : pick(b.type === BUILDING.oldShop ? SHOPS : NEW_SHOPS, s.r())
+    else if (lake) layer = s.r() < 0.6 ? L.HV_WIN : s.r() < 0.5 ? L.HV_ARCADE : L.HV_JALI
     else if (old)
       layer =
         k === doorBay
@@ -496,7 +512,7 @@ function frontage(
   if (shop) shopFront(c, s, f, bay)
   else if (b.type === BUILDING.institution)
     civic(c, s, f, Math.floor(((bay.indexOf(L.MD_DOOR) + 0.5) / bays) * 1e3) / 1e3)
-  else doorstep(c, s, f, bay, old)
+  else if (!lake) doorstep(c, s, f, bay, old)
   if (first && b.use && !shop && b.type !== BUILDING.institution) {
     const h = Math.min(0.9, len * 0.1)
     const w = Math.min(len * 0.4, h * 3.6)
@@ -1317,7 +1333,11 @@ function roof(c: BuildContext, s: Shape) {
   const old = b.type <= BUILDING.haveli
   m.cap(p, top, old ? L.PAVER : L.CONCRETE, old ? [214, 204, 186] : [206, 202, 194], 1 / 3)
   const area = areaOf(p)
-  const cafe = old && area > 50 && b.floors > 1 && r() < (b.type === BUILDING.haveli ? 0.4 : 0.2)
+  const cafe =
+    old &&
+    area > 50 &&
+    b.floors > 1 &&
+    r() < (b.type === BUILDING.haveli || b.zone === ZONE.lakefront ? 0.5 : 0.2)
   // Pierced stone rails crown the better houses. The strip comes from the arcade's balustrade.
   const jali = old && r() < 0.42
   const h = jali ? 0.85 : 0.5 + r() * 0.65

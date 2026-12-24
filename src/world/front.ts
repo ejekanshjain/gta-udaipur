@@ -12,6 +12,8 @@ export interface BuildContext {
   covered: (x: number, z: number, self: Building) => Building | null
   /** Metres from a point to the nearest road edge. */
   gap: (x: number, z: number) => number
+  /** Metres from a point to the nearest lake shore, negative over water. */
+  shore: (x: number, z: number) => number
   solid: Solid
   /** Collects light heads as x, y, z. */
   lamps: number[]

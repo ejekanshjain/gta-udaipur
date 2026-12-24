@@ -1,4 +1,5 @@
-import { COVER, ROAD, type World } from './data'
+import { COVER, type Point, ROAD, type World } from './data'
+import { inside } from './occupancy'
 
 /** Spacing of the detailed ground mesh, in metres. */
 export const STEP = 8
@@ -12,6 +13,65 @@ const smooth = (a: number, b: number, v: number) => {
 
 const AT = { x: 0, z: 0, dx: 0, dz: 0 }
 const NONE: readonly number[] = []
+
+/** Low lakeside platforms: their outline and how far the paving stands above the water. */
+const QUAYS: readonly { pts: readonly Point[]; up: number }[] = [
+  // Gangaur Ghat with its gate and passage.
+  {
+    pts: [
+      [-120, -424],
+      [-129, -352],
+      [-143, -352],
+      [-170, -432],
+      [-150, -440]
+    ],
+    up: 1.2
+  },
+  // Lal Ghat.
+  {
+    pts: [
+      [-120, -280],
+      [-120, -255],
+      [-134, -255],
+      [-134, -280]
+    ],
+    up: 1.1
+  },
+  // Hanuman Ghat.
+  {
+    pts: [
+      [-318, -508],
+      [-318, -477],
+      [-333, -477],
+      [-333, -508]
+    ],
+    up: 1.1
+  },
+  // Ambrai Ghat.
+  {
+    pts: [
+      [-364, -193],
+      [-364, -143],
+      [-413, -143],
+      [-413, -193]
+    ],
+    up: 1.4
+  }
+]
+
+/** Metres from a point to an outline, 0 inside it. */
+function away(x: number, z: number, p: readonly Point[]) {
+  if (inside(x, z, p)) return 0
+  let best = 1e9
+  for (let i = 0; i < p.length; i++) {
+    const [ax, az] = p[i]
+    const [bx, bz] = p[(i + 1) % p.length]
+    const [dx, dz] = [bx - ax, bz - az]
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z))
+  }
+  return best
+}
 
 /**
  * The walkable ground. Meshes, physics, traffic, and people all read heights from here, so they always agree.
@@ -52,10 +112,18 @@ export class Ground {
     return h
   }
 
+  /** Height of the paving where a point lies on a ghat, or null elsewhere. */
+  quay(x: number, z: number) {
+    for (const { pts, up } of QUAYS) if (inside(x, z, pts)) return this.w.waterLevel(x, z) + up
+    return null
+  }
+
   /** Height of the road surface at a point on an edge. Bridges run straight between their ends. */
   roadY(edge: number, x: number, z: number, s: number) {
     const { w } = this
     if (!w.deck[edge]) return this.at(x, z)
+    const paved = this.quay(x, z)
+    if (paved !== null) return paved
     const a = w.edgeA[edge]
     const b = w.edgeB[edge]
     const ya = this.nodeY(a)
@@ -165,7 +233,7 @@ export class Ground {
           cap = Math.min(cap, Math.max(this.nodeY(w.edgeA[e]), this.nodeY(w.edgeB[e])) - 0.5)
           if (d < deckD) {
             deckD = d
-            deckY = this.roadY(e, 0, 0, s)
+            deckY = this.roadY(e, x, z, s)
           }
         }
         continue
@@ -180,7 +248,13 @@ export class Ground {
       wt += g
       if (k > most) most = k
     }
-    const out = wt > 0 ? h + (sum / wt - h) * most : h
+    let out = wt > 0 ? h + (sum / wt - h) * most : h
+    // Ghats are cut into the bank: their paving lies just above the lake and the land climbs away behind.
+    for (const { pts, up } of QUAYS) {
+      if (Math.abs(x - pts[0][0]) > 140 || Math.abs(z - pts[0][1]) > 140) continue
+      const l = w.waterLevel(x, z)
+      if (l > -1e6) out = Math.min(out, l + up - 0.2 + away(x, z, pts) * 0.17)
+    }
     // The first grid points under a deck form its abutment, level with the road that arrives there.
     if (deckD < 1e9 && roadD < 11) return deckD <= roadD ? deckY - 0.06 : out
     return cap < out && w.shoreAt(x, z) < 6 ? cap : out

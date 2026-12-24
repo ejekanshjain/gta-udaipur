@@ -1566,7 +1566,7 @@ if __name__ == '__main__':
         for im, name in ((A, 'albedo'), (N, 'surface'), (G, 'glow'), (D, 'height')):
             im.paste(Image.open(OUT / f'{name}.webp').convert(im.mode))
     todo = [i for i, (n, _) in enumerate(LAYERS) if not ONLY or n in ONLY]
-    with Pool(4) as pool:
+    with Pool(3) as pool:
         for i, (c, n, g, d) in zip(todo, pool.imap(bake, todo)):
             x, y = i % COLS, i // COLS
             A.paste(c, (x * AL, y * AL))

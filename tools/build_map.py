@@ -760,8 +760,10 @@ for i in order_:
     segs = near_segs(p)
     ok = True
     for a, b, hw, cl, ei in segs:
-        if cl == 6 and A0 > 60 or (cl == 5 and A0 > 900) or cl == 7:
+        if cl == 7:
             continue
+        # A path may cut a corner off a large building, but it never removes the building.
+        big = cl == 6 and A0 > 60 or cl == 5 and A0 > 900
         dx, dz = b[0] - a[0], b[1] - a[1]
         L = math.hypot(dx, dz)
         if L < 0.3:
@@ -776,7 +778,10 @@ for i in order_:
             continue
         d0 = nx * a[0] + nz * a[1]
         side = 1 if nx * c[0] + nz * c[1] >= d0 else -1
-        p = clip(p, nx * side, nz * side, d0 * side + hw + 0.45)
+        cut = clip(p, nx * side, nz * side, d0 * side + hw + 0.45)
+        if big and (len(cut) < 3 or area(cut) < A0 * 0.45):
+            continue
+        p = cut
         if len(p) < 3 or area(p) < max(10, A0 * 0.3):
             ok = False
             break

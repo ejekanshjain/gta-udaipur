@@ -201,6 +201,7 @@ export class Tiler {
       ground: g,
       covered: (x: number, z: number, s: Building) => this.built.at(x, z, s),
       gap: (x: number, z: number) => this.roadGap(x, z),
+      shore: (x: number, z: number) => this.w.shoreAt(x, z),
       solid,
       lamps
     }
@@ -712,6 +713,8 @@ export class Tiler {
     const lift = detail > 0 ? 0.01 : detail === 0 ? 0.35 : 2.2
     for (const e of w.edgesIn(ox, oz, ox + size - 1, oz + size - 1)) {
       const cls = w.edgeClass[e]
+      if (w.deck[e] && this.ground.quay(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1]))
+        continue
       if (detail === 0 && (cls === ROAD.foot || cls === ROAD.service)) continue
       if (detail < 0 && cls > ROAD.tertiary) continue
       const hw = w.edgeWidth[e] / 2 + (detail < 0 ? 1 : 0)
