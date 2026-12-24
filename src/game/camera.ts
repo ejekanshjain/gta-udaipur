@@ -23,6 +23,8 @@ export interface CameraTarget {
   distance: number
   height: number
   speed: number
+  /** Whether the driver works the pedals, even when nothing moves. */
+  pedal: boolean
   /** How steeply the vehicle climbs, in radians. */
   climb: number
   /** Where the hero's eyes are, for the first-person view. */
@@ -364,11 +366,12 @@ export class GameCamera {
         if (this.idle < 0.9 && !this.first) this.yaw += spun
       }
       this.backing = t.speed < -3 ? this.backing + dt : 0
-      if (this.idle >= 0.9 && Math.abs(t.speed) > 1.2) {
+      // Stuck or creeping in a lane, you still want to see past the bonnet, not the wall beside you.
+      if (this.idle >= 0.9 && (Math.abs(t.speed) > 1.2 || t.pedal)) {
         // The view swings into the bend a little ahead of the bonnet, so you see where you go.
         const lead = t.speed > 0 ? THREE.MathUtils.clamp(this.turning * 0.42, -0.5, 0.5) : 0
         const want = this.backing > 1.2 ? t.heading + Math.PI : t.heading + lead
-        const pace = Math.min(5.5, 1.2 + Math.abs(t.speed) * 0.3)
+        const pace = Math.min(5.5, (t.pedal ? 2 : 1.2) + Math.abs(t.speed) * 0.3)
         this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-dt * pace))
         this.pitch += (-0.13 + this.climb * 0.75 - this.pitch) * Math.min(1, dt * 1.2)
       }

@@ -408,7 +408,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Crash at 40 km/h | The view closes in softly | It jumped by almost a metre in one frame | game | fixed |
 | Stop or drive under a tree | You see your car | Leaves filled the screen twice in a minute. Leaves near the camera now thin out | game | fixed |
 | Officers catch a thrown rider at two stars | They arrest you | They beat you to death in 39 s. The lathi now puts you down for an arrest and never kills | fast | fixed |
-| Power poles at (67, -374) and (75, -394) in the old city | Clear of the lane | They stand where a car drives, and stop it dead | game | open, world |
+| Power poles at (67, -374) and (75, -394) in the old city | Clear of the lane | They stand where a car drives, and stopped it dead. Vehicles now glance off poles | rig | fixed |
 | Awnings over old-city lanes | The view stays clear | One filled the screen for a moment | game | open, world |
 | Auto past the clock tower at a busy hour, 20 s | Slow, but moving | A stopped minibus jammed the lane: 42 m, and 19 s at a crawl. Traffic ahead of a waiting player now clears, sooner when you hoot: 108 m and 9 s | game | fixed |
 | Four and five stars by car, after limiting gunfire | Moving keeps you alive | 34 health lost in 60 s and 969 m while moving. Boxed in by a roadblock and up to 15 officers, you die after 23 to 27 s | fast | fine |
@@ -449,3 +449,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Rain on the ground by day | Dark and wet | Looked like snow after the day got brighter | game | fixed |
 | Wires and railings while the camera moves | Whole lines | Broke into dots. Now at least a pixel wide | game | fixed |
 | Leaves up close at Fateh Sagar | Loose and leafy | A grid of dots from their own shadow | game | fixed |
+| Auto from the bazaar at (330, -470) by keys, 26 s | A drive through the lanes | It locked against a shop front at the edge of the lane. Now it drives the whole time, and the view stays behind it | game | fixed |
+| Anything solid that reaches into an old-city street, all 637 streets checked | Nothing | 341 places: shop steps, quilts, chairs, porch posts. The worst left 1.1 m of an 11 m road. Props that reach into a road are no longer solid | rig | fixed |
+| Press W against a wall at 10 to 70 degrees, a pole, or a corner, from a standstill, 12 vehicles | You scrape along or glance off | All move 4 m within 1 to 4 s, up to 5 s at a pole in the middle of the bumper. Square to a wall takes 3 to 6 s | rig | fixed |
+| Ten narrow lanes for 40 s each, steered badly on purpose, 12 vehicles | You never get stuck | The auto stood still for 67 of 400 s before, and 0.6 s now. Bus and tractor still have to back out of the tightest corners | rig | fixed |

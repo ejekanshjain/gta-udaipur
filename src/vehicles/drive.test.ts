@@ -320,6 +320,44 @@ describe('steering with keys', () => {
   })
 })
 
+describe('walls and poles from a standstill', () => {
+  /** Holds the throttle against a box and returns the seconds until the vehicle has moved 4 m. */
+  const push = (kind: VehicleKind, turn: number, x: number, z: number, hx: number, hz: number) => {
+    const { v, run, world } = whole(kind, 0.03)
+    run(0.6)
+    v.put(0, v.position.y, 0, -turn, 0)
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(hx, 4, hz)
+        .setTranslation(x, 2, z)
+        .setFriction(0.9)
+        .setCollisionGroups(GROUP.world)
+    )
+    for (let t = 0; t < 6; t += H) {
+      run(H, 1)
+      if (Math.hypot(v.position.x, v.position.z) > 4) return t
+    }
+    return 99
+  }
+  for (const kind of [
+    'auto',
+    'scooter',
+    'bullet',
+    'hatch',
+    'thar',
+    'sports',
+    'bus',
+    'truck'
+  ] as const) {
+    const { x, z } = SPECS[kind].size
+    test(`${kind}: slides along a wall at 50 degrees and past a pole and a corner`, () => {
+      const reach = (Math.sin(0.87) * z + Math.cos(0.87) * x) / 2
+      expect(push(kind, 0.87, -(reach + 0.55), 0, 0.5, 60)).toBeLessThan(2.8)
+      expect(push(kind, 0, x * 0.18, z / 2 + 0.3, 0.12, 0.12)).toBeLessThan(3.4)
+      expect(push(kind, 0, x * 0.25 + 3, z / 2 + 3.2, 3, 3)).toBeLessThan(3)
+    })
+  }
+})
+
 describe('mishaps', () => {
   test('brushing a wall at 30 degrees costs little speed and throws nobody', () => {
     for (const kind of ['hatch', 'auto', 'bullet', 'bus'] as const) {

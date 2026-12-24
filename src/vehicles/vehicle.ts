@@ -143,6 +143,10 @@ const Z = new THREE.Vector3()
 const M = new THREE.Matrix4()
 const Q = new THREE.Quaternion()
 const TIP = new THREE.Quaternion()
+const HIT = { x: 0, z: 0, side: 0, n: 0 }
+const FEEL = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 })
+/** A blow this hard, in m/s, throws the rider off a two-wheeler. */
+export const SPILL = 8.5
 const PULL = { x: 0, y: 0, z: 0 }
 
 export type Sim = Wheels | Hull | Copter
@@ -588,6 +592,7 @@ export class Vehicle {
       this.sink(h)
     }
     const boost = this.input.boost && !parked ? 1 : 0
+    if (sim instanceof Wheels && !(sim instanceof Plane)) this.glance(h, parked, sim)
     if (sim instanceof Wheels) this.ail(sim)
     if (sim instanceof Copter)
       sim.step(h, this.input, parked, boost, this.touching(), f.p.y - this.env.ground(f.p.x, f.p.z))
@@ -689,6 +694,128 @@ export class Vehicle {
     )
   }
 
+  /**
+   * Holding the pedal against a wall turns the nose along it and keeps the vehicle moving, as a driver in a game
+   * expects. A pole or a corner off the middle of the bumper is passed on its near side. Only a square hit stops you,
+   * and if nothing has moved for two seconds after that, the vehicle quietly eases itself free.
+   */
+  private glance(h: number, parked: boolean, sim: Wheels) {
+    const { frame: b, input, world, spec } = this
+    sim.fence = 0
+    const pedal = input.throttle
+    if (parked || this.fallen || this.state !== 'driven' || Math.abs(pedal) < 0.15) {
+      this.held = Math.max(0, this.held - h * 2)
+      this.easing = 0
+      return
+    }
+    const way = Math.sign(pedal)
+    const flat = Math.hypot(b.f.x, b.f.z) || 1
+    const [dx, dz] = [(b.f.x / flat) * way, (b.f.z / flat) * way]
+    // Where walls touch the bodywork, and which way they push it.
+    HIT.x = HIT.z = HIT.side = HIT.n = 0
+    for (const own of this.handles) {
+      const mine = world.getCollider(own)
+      world.contactPairsWith(mine, other => {
+        const host = other.parent()
+        if (host && !host.isFixed()) return
+        world.contactPair(mine, other, (m, flipped) => {
+          const n = m.normal()
+          // The normal points from the first shape to the second one.
+          const k = flipped ? 1 : -1
+          if (Math.abs(n.y) > 0.6) return
+          const across = (n.x * b.l.x + n.z * b.l.z) * k
+          const ahead = (n.x * dx + n.z * dz) * k < -0.04
+          // Contacts are listed a little before the shapes touch, so take the ones that really press.
+          for (let i = 0; i < m.numContacts(); i++) {
+            if (m.contactDist(i) > 0.03) continue
+            if (Math.abs(across) > 0.3) sim.fence = -Math.sign(across)
+            if (!ahead) return
+            const p = flipped ? m.localContactPoint2(i) : m.localContactPoint1(i)
+            if (!p) continue
+            const q = mine.rotation()
+            V.set(p.x, p.y, p.z)
+              .applyQuaternion(Q.set(q.x, q.y, q.z, q.w))
+              .add(mine.translation() as THREE.Vector3)
+            HIT.x += n.x * k
+            HIT.z += n.z * k
+            HIT.side += (V.x - b.com.x) * b.l.x + (V.z - b.com.z) * b.l.z
+            HIT.n++
+          }
+        })
+      })
+    }
+    const speed = Math.hypot(b.v.x, b.v.z)
+    if (speed > 2.5) this.eased = 0
+    this.held = speed < 0.5 ? this.held + h : Math.max(0, this.held - h * 3)
+    if (this.held > 2 && this.easing <= 0) {
+      // Each try that didn't help makes the next one longer.
+      this.eased = Math.min(3, this.eased + 1)
+      this.easing = 0.7 + this.eased * 0.4
+      this.easeTo = input.steer ? -Math.sign(input.steer) : this.roomier()
+      this.held = 0
+    }
+    const yaw = b.about(b.u)
+    if (this.easing > 0) {
+      // Back off a little, swing towards the open side, and slide clear of what holds the bumper.
+      this.easing -= h
+      const back = this.easing > 0.45 ? -way * 1.5 : way * 0.8
+      const [vx, vz] = [
+        (b.f.x / flat) * back + b.l.x * this.easeTo * 0.9,
+        (b.f.z / flat) * back + b.l.z * this.easeTo * 0.9
+      ]
+      const k = Math.min(1, h * 9) * b.mass
+      b.centre((vx - b.v.x) * k, 0, (vz - b.v.z) * k)
+      b.spin(0, (this.easeTo * way * 1.1 - yaw) * Math.min(1, h * 9), 0)
+      return
+    }
+    const size = Math.hypot(HIT.x, HIT.z)
+    if (!HIT.n || size < 0.05) return
+    const [nx, nz] = [HIT.x / size, HIT.z / size]
+    const into = -(dx * nx + dz * nz)
+    const side = HIT.side / HIT.n
+    let turn: number
+    if (into < 0.86) turn = Math.sign((dx + nx * into) * dz - (dz + nz * into) * dx)
+    else if (Math.abs(side) > spec.size.x * 0.16) turn = -Math.sign(side) * way
+    else if (input.steer) turn = -Math.sign(input.steer) * way
+    else return
+    if (!turn) return
+    // Quick at a crawl and gentle at speed, where the blow itself already turns the vehicle.
+    const slow = Math.max(0.25, 1 - speed / 14)
+    const want = turn * (0.5 + 1.5 * into) * slow
+    if (want * turn > yaw * turn) b.spin(0, (want - yaw) * Math.min(1, h * 12), 0)
+    const [tx, tz] = [dx + nx * into, dz + nz * into]
+    const long = Math.hypot(tx, tz) || 1
+    const along = (b.v.x * tx + b.v.z * tz) / long
+    const pull = along < 5 ? Math.abs(pedal) * 2.6 * b.mass * h * Math.min(1, long * 1.6) : 0
+    const away = Math.max(0, 0.45 - (b.v.x * nx + b.v.z * nz)) * b.mass * Math.min(1, h * 8)
+    b.centre((tx / long) * pull + nx * away, 0, (tz / long) * pull + nz * away)
+  }
+  /** Seconds the pedal was held without moving, seconds left of easing free, and the side it goes to: 1 is left. */
+  private held = 0
+  private easing = 0
+  private eased = 0
+  private easeTo = 1
+
+  /** Which side has more open space: 1 for left and -1 for right. */
+  private roomier() {
+    const { frame: b, world, spec } = this
+    const reach = (side: number) => {
+      let far = 6
+      for (const z of [0.4, 0, -0.4]) {
+        FEEL.origin.x = b.com.x + b.f.x * z * spec.size.z
+        FEEL.origin.y = b.com.y + 0.4
+        FEEL.origin.z = b.com.z + b.f.z * z * spec.size.z
+        FEEL.dir.x = b.l.x * side
+        FEEL.dir.y = 0
+        FEEL.dir.z = b.l.z * side
+        const hit = world.castRay(FEEL, 6, true, undefined, GROUP.rayWorld, undefined, this.body)
+        if (hit) far = Math.min(far, hit.timeOfImpact)
+      }
+      return far
+    }
+    return reach(1) >= reach(-1) ? 1 : -1
+  }
+
   /** Bodywork that lies on the road grips it, so a fallen bike or an overturned car soon comes to rest. */
   private scrape() {
     const lies = this.fallen || this.frame.u.y < 0.35
@@ -788,14 +915,14 @@ export class Vehicle {
     if (hit > 2.6 && Math.abs(drop) < hit * 0.93) {
       this.dent(V, Math.min(0.32, 0.03 + (hit - 2.6) * 0.017))
       this.shake(V, hit)
-      const tough = { heavy: 80, bike: 40, car: 56, boat: 56, air: 24 }[this.spec.class]
+      const tough = { heavy: 100, bike: 60, car: 80, boat: 56, air: 24 }[this.spec.class]
       const harm = ((hit - 2.6) / tough) ** 1.15
       // A bump dents parked vehicles and two-wheelers, but only fire or bullets blow them up.
       const spare = this.state === 'rest' || this.dazed || this.spec.class === 'bike'
       this.hurt(spare ? Math.min(harm, this.health - 0.25) : harm)
     }
     // A hit this hard also throws the rider, so nobody is left sitting on a bike that lies on its side.
-    if (this.sim instanceof Bike && hit > 6.5 && !this.sim.fallen) {
+    if (this.sim instanceof Bike && hit > SPILL && !this.sim.fallen) {
       this.sim.fallen = true
       this.frame.spin(0, 0, V.x > 0 ? 3.4 : -3.4)
     }

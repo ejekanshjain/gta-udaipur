@@ -122,6 +122,7 @@ export class Player {
     distance: 3.6,
     height: 1.5,
     speed: 0,
+    pedal: false,
     climb: 0,
     lean: 0,
     nod: 0,
@@ -239,6 +240,7 @@ export class Player {
       t.distance = v.spec.camera.distance
       t.height = v.spec.camera.height
       t.speed = v.speed
+      t.pedal = Math.abs(v.input.throttle) > 0.1
       t.lean = v.spec.class === 'bike' ? 0 : v.roll
       t.nod = v.nod
       return t
@@ -255,6 +257,7 @@ export class Player {
     t.heading = null
     t.up = null
     t.climb = t.lean = t.nod = 0
+    t.pedal = false
     t.distance = this.carried?.distance ?? (this.glide ? 10 : 3.5)
     t.height = this.carried?.height ?? (this.state === 'down' || this.state === 'dead' ? 0.7 : 1.5)
     t.speed = 0

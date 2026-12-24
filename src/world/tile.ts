@@ -83,9 +83,29 @@ export interface TileData {
 }
 
 /** Collects simplified shapes for physics. */
+const CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [0, 0]
+]
+
 export class Solid {
   readonly pos: number[] = []
   readonly index: number[] = []
+
+  /** gap gives the metres from a point to the edge of the nearest road, below 0 on it. */
+  constructor(private readonly gap?: (x: number, z: number) => number) {}
+
+  /** Whether a prop of this size stands partly on a road. */
+  private onRoad(x: number, z: number, hx: number, hz: number, dx: number, dz: number) {
+    if (!this.gap || Math.max(hx, hz) > 2.2) return false
+    for (const [a, b] of CORNERS)
+      if (this.gap(x + dx * hx * a - dz * hz * b, z + dz * hx * a + dx * hz * b) < -0.04)
+        return true
+    return false
+  }
 
   quad(a: number[], b: number[], c: number[], d: number[]) {
     const i = this.pos.length / 3
@@ -104,7 +124,9 @@ export class Solid {
     for (const [a, b, c] of triangulate(p)) this.index.push(s + a, s + c, s + b)
   }
 
+  /** A box. Steps, piles of goods, chairs, and posts that reach into a road stay passable, so nothing there stops a vehicle. */
   box(x: number, y: number, z: number, hx: number, h: number, hz: number, dx: number, dz: number) {
+    if (this.onRoad(x, z, hx, hz, dx, dz)) return
     this.prism(
       [
         [x - dx * hx + dz * hz, z - dz * hx - dx * hz],
@@ -207,7 +229,7 @@ export class Tiler {
     const ox = this.w.h.x0 + tx * 256
     const oz = this.w.h.z0 + tz * 256
     const m = new MeshBuilder(ox, oz)
-    const solid = new Solid()
+    const solid = new Solid((x, z) => this.roadGap(x, z))
     const grid = this.ground.tile(tx, tz)
     const g = (x: number, z: number) => this.ground.at(x, z)
     this.roads(m, ox, oz, 256, grid, SIDE, 1, solid)

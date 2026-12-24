@@ -71,6 +71,8 @@ export class Wheels implements Drive {
   /** Share of its power the engine still gives, and how far bent steering pulls to the left, in radians. */
   vigour = 1
   bias = 0
+  /** A wall touches this side: 1 is left. Front wheels turned hard into it would only hold the vehicle there. */
+  fence = 0
   /** Hardest knock from the road since someone last read it, in m/s of spring travel. */
   thump = 0
   /** Seconds left of a gear change, while the engine is off the wheels. */
@@ -242,7 +244,7 @@ export class Wheels implements Drive {
       else drive = input.throttle
     } else if (input.throttle < 0) {
       if (speed > 0.6) brake = -input.throttle
-      else drive = input.throttle * 0.55
+      else drive = input.throttle * 0.8
     } else if (idle) brake = 1
     this.braking = brake > 0.05 && !parked
     this.reversing = !parked && (drive < 0 || speed < -0.6)
@@ -270,6 +272,7 @@ export class Wheels implements Drive {
         const most = PEAK + 0.1 * loose + Math.max(0, 6 - speed) * 0.12
         want = Math.max(path - most, Math.min(path + most, want))
       }
+      if (want * this.fence > 0) want = clamp(want, 0.05)
       this.steer += clamp(Math.max(-t.lock, Math.min(t.lock, want)) - this.steer, 9 * h)
     }
 
@@ -534,7 +537,8 @@ export class Bike extends Wheels {
 
     const wheelOn = wheels.filter(i => i.touching).length
     const loose = wheels.reduce((s, i) => s + (i.touching ? i.loose : 0), 0) / Math.max(1, wheelOn)
-    const want = parked ? 0.35 : this.hands(h, input, speed, loose)
+    let want = parked ? 0.35 : this.hands(h, input, speed, loose)
+    if (!parked && want * this.fence > 0) want = clamp(want, 0.03)
     this.steer += clamp(want - this.steer, (parked ? 4 : 9) * h)
     const grip = t.grip * (1 - t.loose * loose) * GRAVITY
     const rearOn = wheels.some(i => !i.front && i.touching)

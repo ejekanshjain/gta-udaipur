@@ -7,6 +7,7 @@ import { shared } from '../render/shared'
 import { View } from '../render/view'
 import { Fleet, type Vehicle } from '../vehicles'
 import { SPECS } from '../vehicles/specs'
+import { SPILL } from '../vehicles/vehicle'
 import { COVER, type World } from '../world/data'
 import type { Ground } from '../world/ground'
 import { onLandmark } from '../world/landmarks/clear'
@@ -599,7 +600,7 @@ export class Game {
           null,
           'crash'
         )
-      if (force > 6.5 && v.spec.class === 'bike' && this.player.vehicle === v) {
+      if (force > SPILL && v.spec.class === 'bike' && this.player.vehicle === v) {
         const push = new THREE.Vector3(
           Math.sin(v.heading),
           0.55,
