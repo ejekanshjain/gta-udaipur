@@ -636,6 +636,16 @@ function mission(s: ScriptView, dt: number) {
   if (p.inVehicle && /^Get out|^Leave the boat|^Step ashore/.test(st.objective)) return hopOut()
   if (goal) {
     const r = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z)
+    // Nobody walks far when their own vehicle stands near.
+    if (r > 120 && p.state === 'foot') {
+      const own = s.vehicles
+        .filter(v => !v.dead && v.mode === 'rest' && v.spec.class !== 'boat')
+        .sort((a, b) => a.gap(p.pos) - b.gap(p.pos))[0]
+      if (own && own.gap(p.pos) < 160) {
+        board(own, dt)
+        return
+      }
+    }
     if (p.inVehicle) {
       // The last metres on foot, when the place is off the road.
       const road = g.world.nearestRoad(goal.x, goal.z, 200, () => true)
@@ -783,18 +793,23 @@ function start(budget: number) {
   }
   T.live = () => ['play', 'wasted', 'busted'].includes(store.state.screen)
   let since = 0
+  const bare = new Set<string>()
   T.hold = () => {
     const { pos, heading, vehicle } = g.player
     const far = Math.min(60, 12 + Math.abs(vehicle?.speed ?? 0) * 2.5)
     const h = vehicle?.heading ?? heading
     const solid = [0, far / 2, far].every(d => {
       const [tx, tz] = g.world.tileOf(pos.x + Math.sin(h) * d, pos.z + Math.cos(h) * d)
-      return g.physics.hasStatic(`${tx}:${tz}`)
+      return bare.has(`${tx}:${tz}`) || g.physics.hasStatic(`${tx}:${tz}`)
     })
     if (solid && !(g as unknown as { pending: boolean }).pending) since = 0
     else since ||= Date.now()
-    // Some places have nothing solid at all, such as open water.
-    return since > 0 && Date.now() - since < 2500
+    if (!since || Date.now() - since < 1500) return since > 0
+    // Some places have nothing solid at all, such as open water. Do not wait for them twice.
+    since = 0
+    for (const d of [0, far / 2, far])
+      bare.add(g.world.tileOf(pos.x + Math.sin(h) * d, pos.z + Math.cos(h) * d).join(':'))
+    return false
   }
   T.before = before
 }
