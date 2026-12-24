@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { GROUP } from '../game/physics'
+import type { Copter } from './air'
 import { Frame } from './body'
-import type { Part } from './models'
+import type { Model, Part } from './models'
 import { SPECS, TUNING } from './specs'
 import type { Input, VehicleKind } from './types'
 import { Vehicle } from './vehicle'
@@ -214,4 +215,28 @@ test('every vehicle seats a driver whose hands reach the controls', () => {
       expect(hand.distanceTo(seat)).toBeLessThan(0.85)
     }
   }
+})
+
+test('a rotor winds down after the pilot leaves, even once the helicopter sleeps', () => {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = H
+  world.createCollider(
+    RAPIER.ColliderDesc.cuboid(400, 1, 400).setTranslation(0, -1, 0).setCollisionGroups(GROUP.world)
+  )
+  const env = { ground: () => 0, water: () => Number.NEGATIVE_INFINITY }
+  const model = { box: [-1, 0, -5, 1, 3, 5], parts: [], lods: [], lamps: [] } as unknown as Model
+  const v = new Vehicle(world, env, 'heli', model, 0, 1, 0, 0, 0.1, 0, 0, 'rest')
+  const run = (seconds: number) => {
+    for (let i = 0; i < seconds / H; i++) {
+      v.step(H)
+      world.step()
+      v.smooth(1)
+    }
+  }
+  v.mode = 'driven'
+  run(4)
+  expect((v.sim as Copter).spool).toBeGreaterThan(0.8)
+  v.mode = 'rest'
+  run(9)
+  expect((v.sim as Copter).spool).toBe(0)
 })

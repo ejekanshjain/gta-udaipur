@@ -488,6 +488,8 @@ export class Vehicle {
         parked ||
         !(i.throttle || i.steer || i.up || (sim instanceof Plane && sim.lever > 0.03))
       ) {
+        // The rotor keeps spinning up or running down.
+        if (sim instanceof Copter) sim.wind(h, parked)
         // A sleeping body stands still, so whatever wakes it shows up as a sudden change of speed.
         this.last.x = this.last.y = this.last.z = 0
         this.fresh = false

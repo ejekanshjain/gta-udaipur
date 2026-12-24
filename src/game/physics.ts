@@ -13,6 +13,8 @@ export const GROUP = {
   rayWorld: bits(0xffff, 0x0001),
   /** For taking cover: buildings and vehicles. */
   rayCover: bits(0xffff, 0x0003),
+  /** For the camera: vehicles only. */
+  rayVehicle: bits(0xffff, 0x0002),
   /** For bullets: buildings, vehicles, and props. People are tested separately. */
   rayShot: bits(0xffff, 0x0013)
 }

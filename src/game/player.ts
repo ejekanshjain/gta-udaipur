@@ -692,7 +692,7 @@ export class Player {
       i.pitch =
         v.kind === 'heli'
           ? 0
-          : climb * (climb > 0 ? THREE.MathUtils.clamp((v.speed - 21) / 22, 0.12, 0.6) : 0.5)
+          : climb * (climb > 0 ? THREE.MathUtils.clamp((v.speed - 23) / 22, -0.25, 0.6) : 0.5)
       i.boost = false
     }
     v.lights = this.g.night > 0.35

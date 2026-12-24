@@ -134,13 +134,19 @@ export class Copter implements Drive {
     readonly top: number
   ) {}
 
+  /** Speeds the rotor up, or lets it run down when nobody flies. */
+  wind(h: number, parked: boolean) {
+    this.spool = clamp(this.spool + (parked ? -0.16 : 0.24) * h, 0, 1)
+    this.rotor += this.spool ** 1.5 * 34 * h
+    if (parked) this.rpm = this.spool * 0.8
+  }
+
   step(h: number, input: Input, parked: boolean, boost: number, touching: boolean, height: number) {
     const b = this.frame
     const { v, f, u, l } = b
-    this.spool = clamp(this.spool + (parked ? -0.16 : 0.24) * h, 0, 1)
+    this.wind(h, parked)
     this.rpm =
       this.spool * (0.82 + 0.18 * Math.min(1, Math.abs(input.up) + Math.abs(input.throttle)))
-    this.rotor += this.spool ** 1.5 * 34 * h
     this.gear = parked ? 'P' : 'F'
     const power = clamp((this.spool - 0.72) / 0.2, 0, 1)
     if (power <= 0 || (touching && input.up <= 0.05 && Math.abs(v.y) < 0.6)) return
@@ -154,10 +160,10 @@ export class Copter implements Drive {
     const climb =
       input.up < 0 ? Math.max(input.up * 8, -Math.max(1, height * 0.6)) : Math.min(1, input.up) * 11
     const [ex, ez] = [fx * ahead + lx * across - v.x, fz * ahead + lz * across - v.z]
-    const most = 6.2
+    const most = 8.5
     const gain = Math.min(1, most / Math.max(1e-3, Math.hypot(ex, ez) * 0.75)) * 0.75
     const [ax, az] = [ex * gain, ez * gain]
-    const ay = clamp((climb - v.y) * 1.8, -7, 7)
+    const ay = clamp((climb - v.y) * 2.8, -9, 9)
     b.centre(ax * b.mass * h * power, (ay + GRAVITY) * b.mass * h * power, az * b.mass * h * power)
     // The body tilts the way it accelerates, and leans into its cruise.
     const push = ax * fx + az * fz

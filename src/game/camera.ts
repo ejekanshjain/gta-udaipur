@@ -8,6 +8,8 @@ import type { Settings } from './store'
 const V = new THREE.Vector3()
 const EYE = new THREE.Vector3()
 const RIGHT = new THREE.Vector3()
+const SPOT = { x: 0, y: 0, z: 0 }
+const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
 
 export interface CameraTarget {
   /** Point to orbit, in world space. */
@@ -59,6 +61,8 @@ export class GameCamera {
   shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null
   private readonly look = new THREE.Vector3()
   private filming: object | null = null
+  private lift = 0
+  private readonly ball = new RAPIER.Ball(0.35)
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
 
   constructor(
@@ -220,6 +224,25 @@ export class GameCamera {
     this.reach +=
       (Math.min(room, far) - this.reach) * Math.min(1, dt * (room < this.reach ? 24 : 4))
     EYE.set(ox - fx * this.reach, oy - fy * this.reach, oz - fz * this.reach)
+    // Rise over a bus or car that drives where the camera is, instead of looking out from inside it.
+    let over = 0
+    for (; over < 3.6; over += 0.4) {
+      SPOT.x = EYE.x
+      SPOT.y = EYE.y + over
+      SPOT.z = EYE.z
+      const inside = this.physics.world.intersectionWithShape(
+        SPOT,
+        UPRIGHT,
+        this.ball,
+        undefined,
+        GROUP.rayVehicle,
+        undefined,
+        ignore ?? undefined
+      )
+      if (!inside) break
+    }
+    this.lift += (over - this.lift) * Math.min(1, dt * (over > this.lift ? 14 : 2.5))
+    EYE.y += this.lift
 
     this.shake *= Math.exp(-dt * 7)
     const c = this.camera
@@ -236,7 +259,7 @@ export class GameCamera {
       EYE.y += Math.sin(this.bump * 0.83) * Math.sin(this.bump * 0.31) * hum
     }
     c.position.copy(EYE)
-    c.lookAt(EYE.x + fx * 10, EYE.y + fy * 10, EYE.z + fz * 10)
+    c.lookAt(EYE.x + fx * 10, EYE.y + fy * 10 - this.lift * 1.6, EYE.z + fz * 10)
     if (this.roll) c.rotateZ(this.roll)
     this.widen(dt, 62 - this.aim * (62 - this.now.fov) + Math.min(20, Math.abs(t.speed) * 0.42))
   }
