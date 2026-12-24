@@ -17,7 +17,7 @@ import { type Front, on } from './front'
 import { type Part, parseSide } from './fronts'
 import { Ground, SIDE, STEP, sample } from './ground'
 import { byLake, facesLake, lakeFront, lakeRoof, towardsLake } from './lakeside'
-import { onLandmark, underAwning } from './landmarks/clear'
+import { CIRCLES, onLandmark, underAwning } from './landmarks/clear'
 import { L } from './layers'
 import {
   hex,
@@ -1009,6 +1009,24 @@ export class Tiler {
               under.push(() => {
                 if (!one) strip(hw, hw + 1.7, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
                 strip(-hw - 1.7, -hw, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
+                // Slabs are missing every few steps, and dust fills the holes.
+                for (let q = 3; q < l - 3; q += 7) {
+                  const k = hash(e, Math.round(s0 + q), 37)
+                  if (k > 0.55) continue
+                  const near = hw + 0.35 + k
+                  const far = near + 0.35 + ((k * 13) % 1) * 0.6
+                  for (const side of one ? [-1] : [-1, 1]) {
+                    const p = (u: number, d: number) => {
+                      const t = (q + u * (0.5 + k * 2)) / l
+                      const x = ax + (bx - ax) * t + (A[0] + (B[0] - A[0]) * t) * d * side
+                      const z = az + (bz - az) * t + (A[1] + (B[1] - A[1]) * t) * d * side
+                      return [x, z, x / 2.3, z / 2.3]
+                    }
+                    const hole = [p(-1, near), p(1, near + 0.1), p(0.8, far), p(-0.7, far)]
+                    const c: Rgb = [206, 190, 164]
+                    this.drape(m, hole, ox, oz, size, grid, SIDE, 0.0095, L.DIRT, c)
+                  }
+                }
                 // An open drain and stained cement run on to the shops and walls.
                 if (!one) {
                   strip(hw + 1.7, hw + 2.25, 0.004, L.GUTTER, WHITE, 0.16, 0.44, 3.4)
@@ -1853,8 +1871,10 @@ export class Tiler {
         const [qx, qz] = px(d + 0.8)
         if (this.built.at(x, z) || (!small && this.built.at(qx, qz))) continue
         const heading = Math.atan2(o.dx * -side, o.dz * -side)
-        // Two-wheelers stand in rows of up to four outside old-city shops.
-        const row = small && inOldCity(x, z) ? 1 + Math.floor(spin * 4) : 1
+        // Two-wheelers stand in rows of up to four outside shops.
+        const [sx, sz] = px(hw + 4.6)
+        const shop = main && this.built.at(sx, sz)?.type === BUILDING.shop
+        const row = small && (shop || inOldCity(x, z)) ? 1 + Math.floor(spin * 4) : 1
         for (let k = 0; k < row; k++) {
           const [bx, bz] = [x + o.dx * k * 0.85, z + o.dz * k * 0.85]
           if (
@@ -1994,6 +2014,8 @@ export class Tiler {
       if (
         onLandmark(x, z) ||
         underAwning(x, z) ||
+        // Nothing hides the centre of a circle.
+        CENTRES.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < (r + 9) ** 2) ||
         this.street.taken(x, z) ||
         w.shoreAt(x, z) < 2.5 ||
         this.roadGap(x, z) < (k === TREE.bush || k === TREE.dry ? 0.8 : 1.5)
@@ -2113,6 +2135,7 @@ export class Tiler {
 }
 
 const NONE = new Float32Array(0)
+const CENTRES = Object.values(CIRCLES)
 /** Tint of lanes and old streets: grey, worn tarmac under a film of dust. */
 const OLD_TARMAC: Rgb = [198, 194, 188]
 /** Tint of the cement and dust between a footpath and the shops of a newer road. */

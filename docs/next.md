@@ -59,14 +59,15 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Ten loved local spots stand at their mapped places, but no open photo of them was found. Compare them with real ones: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the zoo gate, the rose garden, Ambrai park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
 - Street fronts: about 660 houses are written one per line in `src/world/houses.ts`. About 270 photographed fronts found no wall on the map, most along Mochiwada.
 - Fetching new Mapillary photos needs an access token, which this project does not have.
-- Chetak Circle, Court Circle, and the new city have shop rows, garages, tea stalls, and yards on their open plots. No open street photo shows these roads, so the fronts are invented.
 - Sky and water: the sun's glow before sunset is wider and whiter than in photos. The water at dusk is darker than in photos. On low, the lakes mirror no buildings or lamps, so they are nearly black at night.
 - Lake Pichola: the banks from Lal Ghat to Gangaur Ghat, Hanuman Ghat, and Ambrai are built house by house. Still open: only one hotel copies its real front, the east bank south of Lal Ghat keeps 5 to 10 m of ghat in front of its houses, houses on the slope behind the first row keep the older fronts, and old trees between the houses are fewer than in photos. A boat close to the west bank cannot see Sajjangarh over the roofs. Strings of bulbs on the roofs show from the terrace, not from across the water at night.
-- City Palace from the lake: of the two restaurants with white canopies south of the hotel range, one is built. Chetak, Court, and Sukhadia Circle and Saheliyon ki Bari street have been looked at, but no open photo of them was found to compare.
+- City Palace from the lake: both restaurants with white canopies stand south of the hotel range. The second follows a photo taken from far away, so its details are guesses. Sukhadia Circle's surroundings and Saheliyon ki Bari street have no open photo to compare.
+- Newer city: 10,465 invented buildings fill the empty plots beside main and named roads. Of the frontage on built-up ground, 84% has a house within 25 m, up from 48%. `bun tools/frontage.ts --gaps` lists what is left. Streets without a name were not filled, and land behind the first row can still be open.
+- After you add a place to the game beside a main road, run `bun tools/fill_plots.ts`, so no invented building covers it. `src/world/plots.test.ts` fails when one does.
+- Invented shops share about 90 printed boards, so the same name can show twice on one road. More boards need new layers in `tools/bake_textures.py`.
+- Six circles have invented centres: Court Chouraha, Fatehpura, Shastri Circle, Udaipole, Reti Stand, and Rithas Circle. Compare them when a photo turns up.
 - Door pictures on old houses: five exist. Camel, peacock, parrots, lotus, and wedding greetings need new painted textures in `tools/bake_textures.py`.
-- Jag Mandir: four hedged lawns stand in the east court. The ground round Gul Mahal is still open paving, where the real island has courts and restaurant wings.
-- Open ground round Court Circle, Fatehpura, and Savina is still bare sand behind the roadside plots. Real plots have walls, sheds, and parked lorries.
-- Hiran Magri, University Road, Saheli Marg, and Pratap Nagar have more boundary walls, stalls, and trees. Long stretches of open sand remain, and nobody has looked at 100 Feet Road: the map has a `120 feet road` and an `80 Feet Road`, but no road by that name.
+- Jag Mandir: hedged courts lie on both sides of Gul Mahal, and grass panels line the north walk. The real restaurant wings are still missing.
 
 ## Voices
 
