@@ -177,8 +177,8 @@ export function tibetanMarket(k: Kit) {
   const r = random(351)
   const tones = ['#c8342c', '#2f62a8', '#e0a52a', '#3f8a55', '#8a3f86'].map(hex)
   const rows: [Line, number][] = [
-    [new Line(306, 330, 338, 330), 7],
-    [new Line(306, 341.5, 338, 341.5).flip(), 7]
+    [new Line(338, 330, 306, 330), 7],
+    [new Line(309, 341.5, 341, 341.5), 7]
   ]
   k.drape(rect(303, 328, 341, 344), L.DIRT, hex('#d8c8a8'), 0.05)
   for (const [f, n] of rows)
@@ -252,7 +252,7 @@ export function tibetanMarket(k: Kit) {
 
 /** The gate of Sajjangarh Biological Park: rough boulders, a ticket window, and a leopard over the way in. */
 export function zooGate(k: Kit) {
-  gateway(k, new Line(-3690, -2063, -3677, -2063), 'SAJJANGARH', hex('#a9906a'), 0.7, 5)
+  gateway(k, new Line(-3677, -2063, -3690, -2063), 'SAJJANGARH', hex('#a9906a'), 0.7, 5)
   const booth = rect(-3673, -2066, -3669, -2062)
   const y = k.high(booth)
   k.slab(booth, y - 1, y + 2.9, L.PLASTER, hex('#6f8a55'))
@@ -298,9 +298,9 @@ export function zooGate(k: Kit) {
   ])
     rock(x, z, r)
   // A leopard walks along the lintel.
-  const top = k.g(-3683.5, -2063) + 5
+  const top = Math.max(k.g(-3677, -2063), k.g(-3690, -2063)) + 4.95
   const coat = hex('#d99a3e')
-  const [x, z] = [-3683.5, -2062.35]
+  const [x, z] = [-3683.5, -2063.65]
   k.m.box(x, top + 0.55, z, 0.75, 0.45, 0.2, 1, 0, L.PAINT, coat, 1, true, true)
   k.m.box(x + 0.95, top + 0.8, z, 0.24, 0.36, 0.17, 1, 0, L.PAINT, coat, 1, true, true)
   for (const u of [-0.62, -0.42, 0.45, 0.65])
@@ -342,11 +342,11 @@ export function roseGarden(k: Kit) {
         hex('#86a854'),
         1 / 1.4
       )
-      for (let q = 0; q < (k.fine ? 4 : 1); q++) {
-        const t = k.fine ? (q - 1.5) * w * 0.48 : 0
-        const e = k.fine ? 0.16 : 0.45
+      for (let q = 0; q < (k.fine ? 9 : 1); q++) {
+        const t = k.fine ? (q - 4) * w * 0.23 : 0
+        const e = k.fine ? 0.07 + ((q * 7 + i) % 4) * 0.02 : 0.45
         k.m.box(
-          px - Math.sin(a) * t,
+          px - Math.sin(a) * t + (k.fine ? Math.cos(a) * (((q * 5 + i) % 7) - 3) * 0.13 : 0),
           y + 0.5,
           pz + Math.cos(a) * t,
           e,
@@ -440,13 +440,10 @@ function classic(k: Kit, x: number, z: number, a: number, c: Rgb) {
     box(u * 0.76, 0, 0.36, 0.14, 0.05, 0.8, [40, 40, 42])
     box(u * 0.55, 2.1, 0.92, 0.13, 0.24, 0.1, chrome)
     for (const v of [1.35, -1.35]) {
-      const [wx, wz] = p(u * 0.76, v)
-      k.m.bar(
-        [wx - q * 0.09, y + 0.33, wz + s * 0.09],
-        [wx + q * 0.09, y + 0.33, wz - s * 0.09],
-        0.34,
-        [28, 28, 30]
-      )
+      // Two crossed boxes make a round-looking tyre with a pale hub.
+      box(u * 0.76, v, -0.04, 0.1, 0.72, 0.28, [28, 28, 30])
+      box(u * 0.76, v, 0.1, 0.1, 0.44, 0.4, [28, 28, 30])
+      box(u * 0.8, v, 0.18, 0.09, 0.28, 0.14, chrome)
     }
   }
   k.s.box(x, y, z, 0.85, 1.4, 2.2, q, -s)
