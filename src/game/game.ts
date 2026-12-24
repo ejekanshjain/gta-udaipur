@@ -28,6 +28,7 @@ import { brandOf, padInUse, setVibration } from './gamepad'
 import { Gang } from './gang'
 import { Hints } from './hints'
 import { Input } from './input'
+import { Ladders } from './ladders'
 import { Life } from './life'
 import { Markers } from './markers'
 import { Missions } from './missions'
@@ -100,6 +101,7 @@ export class Game {
   readonly crowd: Crowd
   readonly traffic: Traffic
   readonly owners: Owners
+  readonly ladders: Ladders
   readonly street: Street
   readonly police: Police
   readonly combat: Combat
@@ -179,6 +181,7 @@ export class Game {
     this.crowd = new Crowd(this)
     this.traffic = new Traffic(this)
     this.owners = new Owners(this)
+    this.ladders = new Ladders(this)
     this.street = new Street(this)
     this.police = new Police(this)
     this.combat = new Combat(this)
@@ -1194,6 +1197,7 @@ export class Game {
       this.debris.update(dt)
       this.traffic.update(dt)
       this.street.update(dt)
+      this.ladders.update()
       this.police.seatCrew()
       this.rideAlong()
       this.fauna.update(dt)

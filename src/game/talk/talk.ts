@@ -314,7 +314,7 @@ export class Talk {
     const seconds = speech.length(id) ?? speakTime(line)
     this.rests.set(s.key, g.time + seconds)
     this.lines.set(s.key, { id, end: g.time + seconds })
-    void speech.say(id, s.at, { loud })
+    void speech.say(id, s.at, { loud, mouth: s.person ?? undefined })
     if (s.person) s.person.speech = seconds
     // People you only overhear are heard, not subtitled, so the screen stays clear.
     if (main) this.show(line, seconds)

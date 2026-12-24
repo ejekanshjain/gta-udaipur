@@ -9,6 +9,7 @@ import { Boarding } from './boarding'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { padInUse, rumble } from './gamepad'
+import { type Ladder, OFF } from './ladders'
 import { doorSound, startSound, stepSound } from './noises'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
@@ -41,7 +42,8 @@ export type Harm =
   | 'beaten'
   | 'lathi'
 
-type State = 'foot' | 'boarding' | 'driving' | 'riding' | 'swim' | 'down' | 'dead' | 'climb'
+type State =
+  'foot' | 'boarding' | 'driving' | 'riding' | 'swim' | 'down' | 'dead' | 'climb' | 'ladder'
 
 /** The hero you control: walking, climbing, swimming, driving, fighting, and getting hurt. */
 export class Player {
@@ -369,6 +371,20 @@ export class Player {
       this.aiming = false
       return
     }
+    if (this.state === 'ladder') {
+      // Pushing the stick up climbs, whichever way the camera looks.
+      this.wantSpeed = my * push
+      if (input.hit('jump') || input.hit('enter') || input.hit('crouch')) this.letGo()
+      return
+    }
+    if (this.state === 'foot' && push > 0.3 && burden < 2 && !this.aiming && !this.frozen) {
+      const l =
+        this.g.time - this.offAt > 0.6 && this.g.ladders.reach(this.pos, this.wantX, this.wantZ)
+      if (l) {
+        this.grasp(l)
+        return
+      }
+    }
     const free = burden < 2 && !this.frozen && this.stunned <= 0
     if (free && input.hit('jump') && this.aiming && push > 0.3 && this.grounded) {
       // Aiming and jumping dives into a roll.
@@ -407,6 +423,66 @@ export class Player {
     if (this.pressing < 0.22 || this.g.world.waterLevel(x, z) - this.pos.y > 1.5) return
     this.pressing = 0
     this.climb()
+  }
+
+  /** The ladder the hero is on or swings onto, and when they last let go of one. */
+  private rungs: Ladder | null = null
+  private offAt = -9
+
+  /** Takes hold of a ladder: from the ground at once, and from the roof by stepping over the edge backwards. */
+  private grasp(l: Ladder) {
+    this.rungs = l
+    const [x, z] = [l.x + l.nx * OFF, l.z + l.nz * OFF]
+    this.person.stop('fall')
+    if (this.pos.y > l.top - 1.2) {
+      const y = l.top - 1.5
+      this.swingOver(Math.atan2(-l.nx, -l.nz), x, y, z, 0.75, Math.max(l.top, l.roof) + 0.35)
+      return
+    }
+    this.state = 'ladder'
+    this.aiming = false
+    this.vel.set(0, 0, 0)
+    this.g.sound.play('step', { at: this.pos })
+  }
+
+  private letGo() {
+    this.rungs = null
+    this.offAt = this.g.time
+    this.state = 'foot'
+    this.person.stop('ladder', 0.2)
+    this.vy = 0
+    this.airFrom = this.pos.y
+    this.grounded = false
+  }
+
+  /** Moves the hero along the rungs: up over the top, down to the ground, or a slide down with sprint. */
+  private rung(h: number) {
+    const l = this.rungs
+    if (!l) return
+    this.last.copy(this.pos)
+    const w = this.wantSpeed
+    const pace = w > 0.2 ? 1.55 * w : w < -0.2 ? (this.g.input.held('sprint') ? -5 : 1.9 * w) : 0
+    this.vy += (pace - this.vy) * Math.min(1, h * 12)
+    const k = Math.min(1, h * 12)
+    this.pos.x += (l.x + l.nx * OFF - this.pos.x) * k
+    this.pos.z += (l.z + l.nz * OFF - this.pos.z) * k
+    this.pos.y += this.vy * h
+    const d = Math.atan2(-l.nx, -l.nz) - this.heading
+    this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * k
+    this.airFrom = this.pos.y
+    this.speed = 0
+    this.syncBody()
+    if (this.pos.y < l.foot + 0.05 && this.vy <= 0) {
+      this.pos.y = l.foot + 0.05
+      this.letGo()
+      this.grounded = true
+    } else if (this.pos.y > l.top - 1.15 && this.vy > 0) {
+      this.rungs = null
+      this.offAt = this.g.time + 0.6
+      this.person.stop('ladder', 0.15)
+      const [x, z] = [l.x - l.nx * 0.75, l.z - l.nz * 0.75]
+      this.swingOver(this.heading, x, l.roof + 0.03, z, 0.72, l.top + 0.3)
+    }
   }
 
   /** Spends air under water and gets it back at the surface. dive holds the swimmer down. */
@@ -570,6 +646,11 @@ export class Player {
     this.body.setEnabled(true)
     this.person.stop('climb')
     this.vy = 0
+    if (this.rungs) {
+      this.state = 'ladder'
+      this.vel.set(0, 0, 0)
+      return
+    }
     const go = l.over ? 2.8 : 1.6
     this.vel.set(Math.sin(this.heading) * go, 0, Math.cos(this.heading) * go)
     this.grounded = true
@@ -590,6 +671,10 @@ export class Player {
     }
     if (this.state === 'climb') {
       this.pull(h)
+      return
+    }
+    if (this.state === 'ladder') {
+      this.rung(h)
       return
     }
     if (this.state === 'riding') {
@@ -851,7 +936,10 @@ export class Player {
         p.root.position.y += 0.9
         p.root.position.add(V.set(0, -0.9, 0).applyQuaternion(TURN))
       }
-      if (swims) {
+      if (this.state === 'ladder') {
+        p.locomote(0)
+        p.play('ladder', { loop: true, rate: Math.min(3, Math.abs(this.vy) / 0.6) })
+      } else if (swims) {
         // Still swimmers tread water.
         const stroke = this.wantSpeed > 0.3 || this.depth > 0.3 ? 'swim' : 'tread'
         if (!p.playing(stroke)) p.play(stroke, { loop: true })
@@ -1284,6 +1372,7 @@ export class Player {
       this.g.onLeave(v)
     }
     this.vehicle = null
+    this.rungs = null
     this.boarding?.drop()
     this.boarding = null
     this.person.pose(null)
@@ -1303,6 +1392,7 @@ export class Player {
   knock(force: THREE.Vector3, velocity?: THREE.Vector3, how?: Cause) {
     if (this.state === 'down' || this.state === 'dead') return
     if (this.vehicle || this.state === 'riding') this.leave()
+    this.rungs = null
     this.state = 'down'
     this.down = 0
     // The ragdoll takes the blows from here, not the standing body.

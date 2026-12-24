@@ -390,11 +390,27 @@ export class Script {
       // The hero talks from where they are. Anyone else you cannot see is on the phone.
       const mine = !speaker && who.toLowerCase() === p.hero
       speech.yield(voiced.id)
-      void speech.say(voiced.id, speaker?.pos ?? (mine ? p.pos : null), { loud: 1.1 })
+      void speech.say(voiced.id, speaker?.pos ?? (mine ? p.pos : null), {
+        loud: 1.1,
+        mouth: body ?? (mine ? p.person : undefined)
+      })
       if (body) body.speech = long
       else if (mine) p.person.speech = long
     }
-    body?.play('talk', { upper: true, loop: true })
+    const act = mood === 'angry' ? 'argue' : 'talk'
+    body?.play(act, { upper: true, loop: true })
+    // The other one listens: they face the speaker and nod at the end of a phrase.
+    const ear = film ? (speaker ? p.person : other?.person) : null
+    ear?.play('listen', { upper: true, loop: true })
+    // Everyone else in the scene looks at whoever speaks.
+    const circle =
+      film && speaker
+        ? g.crowd.all.filter(
+            n => n.mood === 'scripted' && n !== other && n.pos.distanceTo(speaker.pos) < 6
+          )
+        : []
+    let nodAt = this.clock + 1
+    let turnAt = this.clock + 4.5
     body?.feel(mood)
     if (film) p.frozen = true
     const until = this.clock + (long === null ? 1.4 + text.length * 0.048 : long + 0.25)
@@ -405,8 +421,28 @@ export class Script {
           // Both turn to face each other while they talk.
           other.face(p.pos.x, p.pos.z, 1 / 60)
           p.turnTo(other.pos.x, other.pos.z)
-          other.person.lookAt(EYES.copy(p.pos).setY(p.pos.y + p.person.eyeHeight))
-          p.person.lookAt(EYES.copy(other.pos).setY(other.pos.y + other.person.eyeHeight))
+          // Whoever talks looks away for a moment now and then. Listeners keep their eyes on the speaker.
+          const aside = (this.clock * 0.31) % 1 > 0.82 ? 0.7 : 0
+          EYES.copy(p.pos).setY(p.pos.y + p.person.eyeHeight)
+          if (speaker) EYES.x += aside
+          other.person.lookAt(EYES)
+          EYES.copy(other.pos).setY(other.pos.y + other.person.eyeHeight)
+          if (!speaker) EYES.x += aside
+          p.person.lookAt(EYES)
+          for (const n of circle) {
+            n.face(other.pos.x, other.pos.z, 1 / 60)
+            n.person.lookAt(EYES)
+          }
+          if (this.clock > nodAt && (body?.voice ?? 0) < 0.12) {
+            nodAt = this.clock + 1.4 + Math.random() * 2
+            ear?.agree(0.8 + Math.random() * 0.6)
+          }
+          // A long line brings a new gesture.
+          if (this.clock > turnAt) {
+            turnAt = this.clock + 4.5
+            body?.stop(act, 0.4)
+            body?.play(act, { upper: true, loop: true })
+          }
           if (wide && this.clock > TITLE) {
             wide = false
             close()
@@ -422,7 +458,9 @@ export class Script {
         speech.yield(null)
       }
       if (body && long !== null) body.speech = null
-      body?.stop('talk')
+      body?.stop(act)
+      ear?.stop('listen')
+      for (const n of circle) n.person.lookAt(null)
       body?.feel('neutral')
       store.set({ subtitle: null })
       if (film) {

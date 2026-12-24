@@ -17,6 +17,7 @@ export type Action =
   | 'climb'
   | 'roll'
   | 'talk'
+  | 'listen'
   | 'argue'
   | 'laugh'
   | 'phone'
@@ -115,7 +116,8 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   land: { clips: ['land'], rate: 1.4, fade: 0.07 },
   climb: { clips: ['climb'], fade: 0.08, holds: true },
   roll: { clips: ['roll'], rate: 1.35, fade: 0.08, violent: true },
-  talk: { clips: ['_talk', '_talk2', '_listen'], loop: true, fade: 0.4, speaks: true },
+  talk: { clips: ['_talk', '_talk2'], loop: true, fade: 0.4, speaks: true },
+  listen: { clips: ['_listen'], loop: true, fade: 0.5 },
   argue: { clips: ['argue'], loop: true, fade: 0.35, speaks: true },
   laugh: { clips: ['laugh'], loop: true, fade: 0.35, speaks: true },
   phone: { clips: ['_phone'], loop: true, fade: 0.4, speaks: true, props: [['phone', 'handR']] },

@@ -77,6 +77,13 @@ const mien = (m: Partial<Mien> = {}) => Float32Array.from(FACES, k => m[k] ?? 0)
 const [JAW, WIDE, SMILE, UPPER_LIP, LOWER_LIP, BROW_IN, BROW_OUT, PINCH, CHEEK, LID, SQUINT] =
   FACES.keys()
 
+/** How far each mood bends the chest and the neck forward, in radians. */
+const BEARING: Record<Mood, [chest: number, neck: number]> = {
+  neutral: [0, 0],
+  happy: [-0.05, 0.02],
+  angry: [0.09, -0.1],
+  worried: [0.12, 0.1]
+}
 const MOODS: Record<Mood, Float32Array> = {
   neutral: mien({ lid: 0.08 }),
   happy: mien({
@@ -150,6 +157,10 @@ const PAIRS = [
 
 /** Closer than this, heads get rounder and hair gets soft edges. */
 const LOD_CLOSE = 5.5
+/** Moves in the air, in water, or on a wall, where the feet do not look for the ground. */
+const AIRBORNE = new Set<Action>(
+  'jump fall climb vault ladder swim tread dive dodge roll'.split(' ') as Action[]
+)
 /** How far a planted foot may stay behind or ahead of its clip, in metres. */
 const REACH = 0.16
 const LOD_NEAR = 11
@@ -238,6 +249,7 @@ export class Person {
   private phrase = 0
   /** Head nod on stressed words, as an angle and its speed. */
   private readonly nod = [0, 0]
+  private readonly bearing = [0, 0]
   private stress = 0
   /** Where the eyes look from the head: yaw, pitch, then the next glance and its time. */
   private readonly eyes = [0, 0, 0, 0, 0]
@@ -504,6 +516,8 @@ export class Person {
    * leaves the mouth to actions that speak.
    */
   voice: number | null = null
+  /** How bright the voice sounds, from 0 for a dark vowel to 1 for a hiss. */
+  tone = 0
   private heard = 0
 
   /** Keeps low, with bent knees. */
@@ -1301,6 +1315,16 @@ export class Person {
       qaxis(Q2, 1, 0, 0, -0.42 * low)
       rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
     }
+    // A mood shows from behind too: anger leans in, worry sinks, and good cheer lifts the chest.
+    const bearing = BEARING[this.mood]
+    for (let k = 0; k < 2; k++)
+      this.bearing[k] += (bearing[k] - this.bearing[k]) * Math.min(1, dt * 2.5)
+    if (Math.abs(this.bearing[0]) + Math.abs(this.bearing[1]) > 0.004) {
+      qaxis(Q2, 1, 0, 0, this.bearing[0])
+      rig.turn(BONE.Spine1, Q2, 1, NB)
+      qaxis(Q2, 1, 0, 0, this.bearing[1])
+      rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
+    }
     if (this.exert > 0.03) {
       const x = this.exert
       const breath = Math.sin(this.life * (5.2 + x * 4.5))
@@ -1649,14 +1673,22 @@ export class Person {
     this.stress *= Math.exp(-dt * 3.5)
     if (loud < 0.06) this.viseme = VISEMES[SHUT]
     else if (this.syllable <= 0 || rise > 0.2) {
-      this.viseme = VISEMES[Math.floor(Math.random() * 4)]
-      this.syllable = 0.09 + Math.random() * 0.08
+      // Dark sounds round the lips, bright ones spread them, and a hiss brings the teeth together.
+      const t = this.tone
+      this.viseme =
+        VISEMES[t < 0.13 ? (Math.random() < 0.5 ? 2 : 3) : t < 0.3 ? 0 : t < 0.6 ? 1 : 5]
+      this.syllable = 0.07
       if (rise > 0.3) {
         this.nod[1] += 0.5 + loud * 0.5
         this.stress = 0.4 + loud * 0.5
       }
     }
     return clamp(loud * 1.7, 0, 1)
+  }
+
+  /** A small nod, as listeners give at the end of a phrase. */
+  agree(k = 1) {
+    this.nod[1] += 0.5 * k
   }
 
   /** Picks the next mouth shape. Syllables come in phrases, with pauses, nods, and raised brows on stressed words. */
@@ -1768,16 +1800,7 @@ export class Person {
     const { ground } = this.host
     if (!ground) return
     for (const t of this.tracks)
-      if (
-        !t.upper &&
-        (t.action === 'jump' ||
-          t.action === 'fall' ||
-          t.action === 'climb' ||
-          t.action === 'swim' ||
-          t.action === 'dodge' ||
-          t.action === 'roll') &&
-        !t.leaving
-      ) {
+      if (!t.upper && AIRBORNE.has(t.action) && !t.leaving) {
         this.steps[0].down = this.steps[1].down = false
         return
       }

@@ -19,6 +19,40 @@ const LATE = 0.35
 /** Which actor a person has: the first, second, or third recording of the same words. */
 export type Cast = '' | '@b' | '@c'
 
+/** Whoever says a line. Every frame gives them its loudness and how bright it sounds, both from 0 to 1, then null. */
+export interface Mouth {
+  voice: number | null
+  tone: number
+}
+
+/** Seconds of sound behind each step of the lips. */
+const STEP = 0.04
+
+/** Loudness and brightness of a recording, step by step, for the lips. Even steps hold one and odd steps the other. */
+function outline(buffer: AudioBuffer) {
+  const data = buffer.getChannelData(0)
+  const size = Math.floor(buffer.sampleRate * STEP)
+  const out = new Float32Array(Math.ceil(data.length / size) * 2)
+  let top = 0.02
+  for (let i = 0; i < out.length; i += 2) {
+    let power = 0
+    let crossed = 0
+    const from = (i / 2) * size
+    const to = Math.min(data.length, from + size)
+    // Every other sample is plenty to see a syllable.
+    for (let k = from + 2; k < to; k += 2) {
+      power += data[k] * data[k]
+      if (data[k] > 0 !== data[k - 2] > 0) crossed++
+    }
+    out[i] = Math.sqrt(power / (size / 2))
+    top = Math.max(top, out[i])
+    // Vowels cross zero up to about 1,500 times a second, and an s far more.
+    out[i + 1] = Math.min(1, crossed / STEP / 5000)
+  }
+  for (let i = 0; i < out.length; i += 2) out[i] = Math.min(1, (out[i] / top) * 1.35)
+  return out
+}
+
 interface Speaking {
   source: AudioBufferSourceNode
   pan: PannerNode
@@ -37,6 +71,8 @@ interface Say {
   rate?: number
   /** A gasp or a scream. It plays over talk, but only at once. */
   cry?: boolean
+  /** Whose lips follow the sound. */
+  mouth?: Mouth
 }
 
 /**
@@ -49,6 +85,12 @@ export class Voices {
   /** Loaded packs, the one used last at the end. */
   private readonly loaded = new Map<number, Promise<ArrayBuffer | null>>()
   private readonly now: Speaking[] = []
+  private readonly mouths = new Set<{
+    mouth: Mouth
+    steps: Float32Array
+    from: number
+    rate: number
+  }>()
   /** Lines that play or load now, so that cut() can end them. */
   private readonly live = new Map<string, AudioBufferSourceNode | null>()
 
@@ -109,7 +151,7 @@ export class Voices {
 
   /** Says a line. at is read every frame, so the voice moves with the speaker. Null plays it flat. */
   async say(id: string, at: At | null, o: Say = {}) {
-    const { loud = 1, out, rate = 1, cry = false } = o
+    const { loud = 1, out, rate = 1, cry = false, mouth } = o
     const cue = this.index[id]
     const bank = this.bank()
     if (!cue || !bank || (this.lead && this.lead !== id)) return
@@ -127,6 +169,14 @@ export class Voices {
     }
     const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate })
     this.live.set(id, source)
+    if (mouth) {
+      const m = { mouth, steps: outline(buffer), from: ctx.currentTime, rate }
+      this.mouths.add(m)
+      source.addEventListener('ended', () => {
+        this.mouths.delete(m)
+        if (![...this.mouths].some(o => o.mouth === mouth)) mouth.voice = null
+      })
+    }
     const gain = new GainNode(ctx, { gain: 1.15 * loud })
     source.connect(gain)
     source.addEventListener('ended', () => {
@@ -179,6 +229,12 @@ export class Voices {
     const bank = this.bank()
     if (!bank || !dt) return
     let near = !!this.flat && [...this.live.values()].includes(this.flat)
+    for (const { mouth, steps, from, rate } of this.mouths) {
+      // The lips lead the sound a little, as real ones do.
+      const i = Math.floor(((bank.ctx.currentTime - from) * rate + 0.05) / STEP) * 2
+      mouth.voice = steps[i] ?? 0
+      mouth.tone = steps[i + 1] ?? 0
+    }
     for (const s of this.now) {
       move(s.pan, s.at)
       const d = Math.hypot(s.at.x - bank.ear.x, s.at.y - bank.ear.y, s.at.z - bank.ear.z)
