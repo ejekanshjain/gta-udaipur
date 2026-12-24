@@ -37,7 +37,9 @@ export const shared = {
   },
   uShadowFarMat: { value: new THREE.Matrix4().set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1) },
   /** Near map: 1 / size, then metres to step off the surface. The same pair for the far map. */
-  uShadowBias: { value: new THREE.Vector4(0.001, 0.1, 0.001, 1) }
+  uShadowBias: { value: new THREE.Vector4(0.001, 0.1, 0.001, 1) },
+  /** A soft light on the speakers in night conversations: x, y, z, and strength. */
+  uFilm: { value: new THREE.Vector4() }
 }
 
 /** GLSL that reads the cached city shadows. 1 is lit, and 0 is shaded. */
@@ -143,7 +145,7 @@ export function patch(
         varying vec3 vWorld;
         uniform float uNight; uniform float uTime; uniform float uWet;
         uniform vec3 uSunDir; uniform vec3 uSunColor;
-        uniform sampler2D uLamps; uniform vec3 uLampRect;
+        uniform sampler2D uLamps; uniform vec3 uLampRect; uniform vec4 uFilm;
         ${SKY_GLSL}
         ${HAZE_GLSL}
         ${SHADOW_GLSL}`
@@ -165,6 +167,11 @@ export function patch(
           if (all(greaterThan(luv, vec2(0.0))) && all(lessThan(luv, vec2(1.0)))) {
             vec3 pool = texture2D(uLamps, luv).rgb;
             totalEmissiveRadiance += diffuseColor.rgb * pool * pool * 1.1 * uNight;
+          }
+          if (uFilm.w > 0.01) {
+            vec3 toFilm = uFilm.xyz - vWorld;
+            float lit = 0.25 + 0.75 * max(0.0, dot(normal, normalize((viewMatrix * vec4(toFilm, 0.0)).xyz)));
+            totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.58) * uFilm.w * lit / (1.0 + dot(toFilm, toFilm) * 0.14);
           }
         }`
         }`

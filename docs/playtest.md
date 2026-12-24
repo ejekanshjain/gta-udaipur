@@ -1,6 +1,6 @@
 # Playtest
 
-Every case someone played, with what happened. Result is **fixed**, **open**, or **fine**. How shows the method: **game** is real keys in the running game, **fast** is the running game sped up without drawing, and **rig** is the real vehicle code on a test track or the real map without the game around it.
+Every case someone played, with what happened. Result is **fixed**, **open**, or **fine**. How shows the method: **game** is real keys in the running game, **fast** is the running game sped up without drawing, and **code** means found and fixed by reading, not yet played again, and **rig** is the real vehicle code on a test track or the real map without the game around it.
 
 ## Vehicles
 
@@ -89,3 +89,32 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Let a dog chase you | It barks, catches up, and bites a leg | Lost 8 health, and tapping Space kicked it off | game | fine |
 | Eight kinds of animal die | Knees buckle, they topple, and rest on the ground | No kind sinks or floats | game | fine |
 | Hooves at every speed, all five ridden kinds | A planted hoof never slides | Under 5 cm a frame, even at 45 km/h | rig | fine |
+
+
+## Interface, Saves, and Sound
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Opened every title and pause page by mouse, keys, and controller | Every page opens, closes, and hands focus back | Works | game | fine |
+| Read the Controls page at 1280x720 without a mouse | The page scrolls with the arrow keys or the D-pad | The Driving part was out of reach | game | fixed |
+| Pressed right in the mission list with a controller | Focus moves to Start Mission | It jumped to the Settings tab | code | fixed |
+| Pressed Escape while the mouse was locked | The game pauses | The browser took the key, and the game ran on | game | fixed |
+| Hid the browser tab during play | The game pauses and goes quiet | Engines and traffic droned on | game | fixed |
+| Pressed M, T, and P again on the map, phone, and pause menu | The same key closes them | Nothing happened | game | fixed |
+| Clicked the title screen for the first time | Menu sounds and the title music start | Silence until a game began | game | fixed |
+| Started a mission from the pause menu | Sound returns with the game | The city stayed mute | code | fixed |
+| Started a new game over an old save | Everything starts from zero | Stats, waypoint, armour, and messages stayed | code | fixed |
+| Looked at the portraits in Contacts | Kaka is an old man, and Dr. Lalita is a woman | Both had the wrong face | code | fixed |
+| Called a taxi from the phone | The price in the app is the price you pay | Two different prices | code | fixed |
+| Read the driving hint with a controller | It names the handbrake button | It named the jump button | code | fixed |
+| Set Low quality and reloaded | Fewer vehicles and people from the start | The count changed only after touching the setting | code | fixed |
+| Saved in a car and a boat, then reloaded | You sit in the same vehicle at the same spot | You stood on foot, or in the water | game | fixed |
+| Saved on a roof, then reloaded | You stand on the same roof | You stood in the street or inside the house | game | fixed |
+| Saved while flying, then reloaded | You stand on the nearest road | Works | game | fixed |
+| Saved while swimming, then reloaded | You stand on the nearest shore | Works | game | fixed |
+| Closed the tab in the middle of a mission | Money and weapons stay, and you stand at its start | Nothing was saved | code | fixed |
+| Loaded a save with a position off the map, text for money, and unknown weapons | The game starts with safe values | It could stop loading | game | fixed |
+| Drove every radio station, off, and back | Each plays, and Off is silent | Works | game | fine |
+| Fired explosions, guns, crashes, and a siren at once | The sum stays under the limiter | Loudest sum reached -0.4 dB before the limiter | game | fine |
+| Moved all three volume sliders to zero | Each one mutes its part | Works | game | fine |
+| Left the car, then quit to the title | No engine, skid, siren, or radio keeps playing | Works | game | fine |

@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { shared } from '../../render/shared'
 import { clearSky } from '../clock'
 import type { Game } from '../game'
 import { fields } from '../save'
@@ -246,6 +247,7 @@ export class Missions {
     const { g } = this
     this.active?.script.update(dt)
     this.site.update(dt)
+    this.light(dt)
     if (this.busy) return
     if (g.input.hit('use') && !g.player.frozen) {
       const m = this.here()
@@ -257,6 +259,17 @@ export class Missions {
           void this.start(fares(g, v))
       }
     }
+  }
+
+  /** Lifts faces out of the dark while people talk at night. */
+  private light(dt: number) {
+    const f = shared.uFilm.value
+    const want = store.state.cinema ? this.g.night * 0.7 : 0
+    f.w += (want - f.w) * Math.min(1, dt * 5)
+    const { position } = this.g.view.camera
+    f.x = position.x
+    f.y = position.y + 0.7
+    f.z = position.z
   }
 
   *blips(): Iterable<Blip> {
