@@ -67,7 +67,8 @@ export class Ladders {
     this.mesh = new THREE.InstancedMesh(segment(), m, SEGMENTS)
     this.mesh.count = 0
     this.mesh.frustumCulled = false
-    this.mesh.castShadow = this.mesh.receiveShadow = true
+    // Bars this thin cast no shadow that anyone would miss.
+    this.mesh.receiveShadow = true
     g.fleet.group.add(this.mesh)
   }
 

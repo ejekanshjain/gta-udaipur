@@ -429,7 +429,10 @@ export class Player {
     this.pressing = blocked && this.depth < 0.3 ? this.pressing + dt : 0
     if (this.pressing < 0.22 || deep > 1.5) return
     this.pressing = 0
-    this.climb(0.6, 3.2)
+    if (this.climb(0.6, 3.2)) return
+    // Too low to grab and too high to step on: a push up lifts the feet over it.
+    if (this.state === 'swim') this.float = 0.45
+    this.vy = 3.2
   }
 
   /** The ladder the hero is on or swings onto, and when they last let go of one. */
@@ -609,7 +612,14 @@ export class Player {
     if (drop === null) return false
     const ground = top + 0.25 - drop
     if (ground > top - 0.45) return false
-    this.swingOver(a, x + sx * far, ground, z + sz * far, Math.max(0.5, far / Math.max(3.4, this.speed)), top)
+    this.swingOver(
+      a,
+      x + sx * far,
+      ground,
+      z + sz * far,
+      Math.max(0.5, far / Math.max(3.4, this.speed)),
+      top
+    )
     return true
   }
 
@@ -1396,6 +1406,9 @@ export class Player {
     if (!v) return
     const pull = new THREE.Vector3().copy(from).sub(v.position).setY(0).normalize()
     this.exit(true)
+    // Out on the side of whoever pulls, not across the vehicle from them.
+    V.copy(from).addScaledVector(pull, 0.6)
+    if (this.fits(v, V)) this.place(V.x, V.z, this.heading)
     if (this.health > 0) this.knock(pull.clone().multiplyScalar(90), pull.multiplyScalar(1.4))
   }
 
