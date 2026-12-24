@@ -56,7 +56,7 @@ export const PRESETS: Record<Quality, Preset> = {
     samples: 0
   },
   medium: {
-    scale: 0.8,
+    scale: 0.76,
     shadow: 1024,
     reach: 32,
     shadowNear: [2048, 100],
