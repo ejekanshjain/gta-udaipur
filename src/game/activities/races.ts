@@ -138,6 +138,8 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
   let going = false
   let start = 0
   let away = 0
+  /** Furthest point so far, and seconds without getting further. */
+  let reached = 0
   let stuckHint = 0
   let place = size
   let at = 0
@@ -183,15 +185,18 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
     }
     if (lights.pass(p.pos)) {
       g.sound.play('pickup', { gain: 0.8 })
-      stuckHint = 0
       hud()
     }
+    if (at > reached + 10) {
+      reached = at
+      stuckHint = 0
+    }
     stuckHint += dt
-    if (stuckHint > 22) {
+    if (stuckHint > 14) {
       stuckHint = 0
       g.notify('Lost?', 'Press {R} to go back to the last gate.')
     }
-    if (g.input.hit('reload') && p.vehicle === me)
+    if (g.input.hit('reload') && p.state !== 'dead')
       back(g, me, course, lights.next ? gates[lights.next - 1].s : line)
     away = p.vehicle === me || p.state === 'boarding' ? 0 : away + dt
     if (away > 15) m.lose(`You left the ${me.spec.name} behind.`)
@@ -216,7 +221,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
     await m.until(() => {
       if (away > 3 && !hint) {
         hint = true
-        g.notify('Get Back In', `The race goes on without you in the ${me.spec.name}.`, 'bad')
+        g.notify('Get Back In', 'Or press {R} to start again from the last gate.', 'bad')
       }
       return lights.finished
     })
@@ -280,12 +285,14 @@ function pace(k: Rival, mine: number, clock: number, end: number) {
   }
 }
 
-/** Sets the player back on the course at a gate, facing the right way. */
+/** Sets the player back on the course at a gate, at the controls and facing the right way. */
 function back(g: Game, v: Vehicle, course: Route, s: number) {
   course.at(s, A)
   const wet = v.spec.class === 'boat'
   v.place(A.x, wet ? v.position.y : g.surface(A.x, A.z) + 0.3, A.z, Math.atan2(A.dx, A.dz))
   v.input.throttle = 0
+  if (g.player.vehicle !== v) g.player.place(A.x, A.z, v.heading)
+  mount(g, v)
   g.camera.snap(g.player.focus)
   g.sound.play('uiBack')
 }
