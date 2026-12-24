@@ -143,7 +143,11 @@ describe('driving', () => {
 })
 
 /** A whole vehicle over an endless plane, with an optional lake on top. */
-function whole(kind: VehicleKind, y: number, o: { water?: number; solid?: boolean } = {}) {
+function whole(
+  kind: VehicleKind,
+  y: number,
+  o: { water?: number; solid?: boolean; firm?: number } = {}
+) {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
   world.timestep = H
   if (o.solid !== false)
@@ -157,6 +161,7 @@ function whole(kind: VehicleKind, y: number, o: { water?: number; solid?: boolea
     world,
     {
       ground: () => 0,
+      firm: () => o.firm ?? 1,
       water: () => o.water ?? Number.NEGATIVE_INFINITY,
       solid: () => o.solid !== false
     },
@@ -189,8 +194,8 @@ function whole(kind: VehicleKind, y: number, o: { water?: number; solid?: boolea
 }
 
 /** Keys pressed the way a person drives, on the flat rig, with the throttle holding a set speed. */
-function keys(kind: VehicleKind, kmh: number) {
-  const { v, run, world } = whole(kind, 0.03)
+function keys(kind: VehicleKind, kmh: number, firm = 1) {
+  const { v, run, world } = whole(kind, 0.03, { firm })
   run(0.6)
   v.body.setLinvel({ x: 0, y: 0, z: kmh / 3.6 }, true)
   v.put(0, v.position.y, 0, 0, kmh / 3.6)
@@ -212,16 +217,16 @@ function keys(kind: VehicleKind, kmh: number) {
 describe('steering with keys', () => {
   /** Widest bend in metres at 20, 40, 60, and 100 km/h with the key held. 0 skips a speed the vehicle can't reach. */
   const BENDS: [VehicleKind, number, number, number, number][] = [
-    ['auto', 4, 11, 0, 0],
+    ['auto', 3.5, 11, 0, 0],
     ['scooter', 3, 10, 21, 0],
     ['bullet', 3, 10, 21, 58],
     ['hatch', 5, 9, 18, 62],
     ['taxi', 5, 10, 22, 68],
     ['thar', 5, 10, 22, 72],
-    ['fortuner', 5, 10.5, 24, 72],
+    ['fortuner', 5, 9, 21, 65],
     ['sports', 5, 7, 14, 42],
-    ['bus', 6.5, 17, 38, 0],
-    ['truck', 6.5, 16, 34, 0],
+    ['bus', 6.5, 14, 30, 0],
+    ['truck', 6.5, 13, 27, 0],
     ['tractor', 5, 0, 0, 0]
   ]
   for (const [kind, ...wide] of BENDS)
@@ -233,9 +238,9 @@ describe('steering with keys', () => {
         const turns: number[] = []
         press(1.7, 1, y => turns.push(y))
         const steady = turns.slice(-20).reduce((a, b) => a + b) / 20
-        // The first response comes within two frames, and 63% of the full turn within a quarter of a second.
+        // The first response comes within two frames, and 63% of the full turn within 0.3 s.
         expect(turns[1]).toBeGreaterThan(0.003)
-        expect(turns.findIndex(y => y > steady * 0.63) * H).toBeLessThan(slow ? 0.4 : 0.26)
+        expect(turns.findIndex(y => y > steady * 0.63) * H).toBeLessThan(slow ? 0.4 : 0.3)
         // It never turns in harder than it can hold, which would feel like a twitch followed by ploughing wide.
         expect(Math.max(...turns) / steady).toBeLessThan(1.2)
         expect(v.speed / steady).toBeLessThan(wide[i])
@@ -245,6 +250,45 @@ describe('steering with keys', () => {
         expect(after[Math.round((slow ? 0.45 : 0.3) / H)]).toBeLessThan(steady * 0.12)
       }
     })
+
+  test('a hold of 0.9 s turns you in town, on asphalt and on dirt', () => {
+    // Degrees turned with the throttle down, from 30 and from 45 km/h.
+    const least: [VehicleKind, number, number][] = [
+      ['auto', 52, 40],
+      ['scooter', 50, 38],
+      ['bullet', 50, 38],
+      ['hatch', 52, 36],
+      ['taxi', 48, 32],
+      ['fortuner', 48, 32],
+      ['tempo', 45, 30],
+      ['bus', 32, 23],
+      ['truck', 34, 27],
+      ['tractor', 45, 0]
+    ]
+    for (const [kind, slow, fast] of least)
+      for (const firm of [1, 0])
+        for (const [kmh, want] of [
+          [30, slow],
+          [45, fast]
+        ]) {
+          if (!want) continue
+          const { v, press } = keys(kind, kmh, firm)
+          press(0.9, 1)
+          expect(Math.abs(v.heading) * 57.3).toBeGreaterThan(want)
+        }
+  })
+
+  test('the auto lifts its inner wheel in a hard turn and always sets it down again', () => {
+    const { v, press } = keys('auto', 40)
+    let lifted = false
+    press(5, 1, () => {
+      lifted ||= (v.sim as Wheels).wheels.some(w => !w.touching)
+      expect(v.frame.u.y).toBeGreaterThan(0.95)
+    })
+    expect(lifted).toBe(true)
+    press(1, 0)
+    expect((v.sim as Wheels).grounded).toBe(3)
+  })
 
   test('a tap of a tenth of a second nudges less the faster you go', () => {
     for (const [kind] of BENDS) {

@@ -256,10 +256,12 @@ export class Game {
       ground: (x, z) => view.ground.at(x, z),
       water: (x, z) => (w.shoreAt(x, z) < 0 ? w.waterLevel(x, z) : Number.NEGATIVE_INFINITY),
       firm: (x, z) => {
-        const r = w.nearestRoad(x, z, 9, e => w.edgeClass[e] <= 6)
+        const r = w.nearestRoad(x, z, 9, () => true)
         // Rain and dust make every surface a little looser.
-        if ((r && r.d < w.edgeWidth[r.edge] / 2 + 0.4) || onLandmark(x, z)) return road.grip
+        if ((r && r.d < w.edgeWidth[r.edge] / 2 + 0.8) || onLandmark(x, z)) return road.grip
         const c = w.coverAt(x, z)
+        // Yards and trodden ground between houses.
+        if (c === COVER.suburb) return 0.6 * road.grip
         return c === COVER.urban || c === COVER.paved ? 0.8 * road.grip : 0
       },
       solid: (x, z) => {

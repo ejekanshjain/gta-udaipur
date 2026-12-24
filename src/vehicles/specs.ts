@@ -28,6 +28,8 @@ export interface Tuning {
   bend: number
   /** Extra pull when the clutch drops. Enough of it spins the tyres. */
   kick: number
+  /** Lean in radians where a hidden hand starts to hold the vehicle up. */
+  tip: number
   /** How far the body leans outward and nods, in radians for each m/s², and how fast it rocks, in Hz. */
   lean: number
   nod: number
@@ -55,6 +57,7 @@ const tune = (t: Partial<Tuning>): Tuning => {
     slide: 0.42,
     bend: 15,
     kick: 0.5,
+    tip: 0.16,
     lean: 0.0048,
     nod: 0.004,
     rock: 1.35,
@@ -117,23 +120,24 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.6
   }),
   auto: tune({
-    bend: 9.5,
-    pull: 2.9,
-    power: 17,
+    bend: 8.8,
+    pull: 3.3,
+    power: 26,
     brake: 6.6,
     grip: 0.92,
-    lock: 0.78,
+    lock: 0.98,
     spring: 1.9,
     damp: 0.34,
     mass: 0.56,
-    level: 0.76,
+    level: 0.5,
     drive: 'rear',
     gears: 4,
     slide: 0.62,
-    kick: 0.2,
-    lean: 0.006,
+    kick: 0.3,
+    lean: 0.008,
     nod: 0.005,
-    rock: 1.7
+    rock: 1.7,
+    tip: 0.1
   }),
   alto: tune({
     bend: 14,
@@ -175,7 +179,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0.7
   }),
   bolero: tune({
-    bend: 12.5,
+    bend: 14,
     pull: 3.2,
     power: 40,
     brake: 7.8,
@@ -204,7 +208,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0.7
   }),
   thar: tune({
-    bend: 13,
+    bend: 13.5,
     pull: 4.3,
     power: 62,
     loose: 0.14,
@@ -218,7 +222,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0.8
   }),
   fortuner: tune({
-    bend: 13.5,
+    bend: 15.5,
     pull: 4.4,
     power: 72,
     loose: 0.18,
@@ -252,7 +256,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0.9
   }),
   bus: tune({
-    bend: 7,
+    bend: 9.5,
     pull: 2.9,
     power: 14.5,
     brake: 6,
@@ -271,7 +275,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0
   }),
   minibus: tune({
-    bend: 8,
+    bend: 11,
     pull: 3,
     power: 18,
     brake: 6.6,
@@ -287,7 +291,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0.1
   }),
   truck: tune({
-    bend: 6.8,
+    bend: 9.5,
     pull: 2.9,
     power: 12.5,
     brake: 5.6,
@@ -306,7 +310,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0.1
   }),
   tractor: tune({
-    bend: 7,
+    bend: 9,
     pull: 3.3,
     power: 11,
     brake: 5,
@@ -325,9 +329,9 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     kick: 0.3
   }),
   tempo: tune({
-    bend: 9.5,
+    bend: 11.5,
     pull: 3,
-    power: 24,
+    power: 28,
     brake: 7,
     grip: 0.92,
     lock: 0.74,
@@ -337,10 +341,11 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     drive: 'rear',
     lean: 0.0025,
     rock: 1.2,
-    kick: 0.3
+    kick: 0.3,
+    tip: 0.12
   }),
   ambulance: tune({
-    bend: 11.5,
+    bend: 13,
     pull: 3.3,
     power: 42,
     brake: 7.8,

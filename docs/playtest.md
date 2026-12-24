@@ -371,3 +371,7 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | U-turn in the hatchback and lorry, three-point turn in the taxi, lane changes in the scooter and SUV, all by keys | The vehicle does what you press and the view stays behind it | Hatchback turned 145° in a 1.7 s hold, lane changes ended within 3° of straight, and the view stayed within 12° of the nose | game | fine |
 | Old-city corner by the palace at 32 to 43 km/h in the SUV | Round it without a wall | Took it 3 m wide of the lane without touching a wall. The key-press model then hit a parked car | game | fine |
 | Land the plane at the airport by keys | Touches down and rolls out | Touched down at 1.4 m/s without damage, still at 78 km/h after 22 s | game | open, brakes |
+| Hold D for 0.9 s in the auto at 30 and 45 km/h | Turns like a nimble three-wheeler | On dirt and lanes without a road underneath, every vehicle lost nearly half its turning: 24° and 17° in the auto. Now 60° and 48° on asphalt, 54° and 41° on dirt, with the inner wheel off the ground and no roll-over | game, rig | fixed |
+| Auto from a standstill to 45 km/h | About 4 s | It took 5.4 s, or 5.9 s on dirt. Now 4.1 s and 4.9 s | game, rig | fixed |
+| The same hold in the tempo, bus, lorry, and tractor at 30 km/h | A clear turn | 47°, 29°, 30°, and 41° before. Now 60°, 41°, 40°, and 61° | game, rig | fixed |
+| Palace corner in the SUV at 27 to 38 km/h | Holds its lane | Ran 3 m wide before. Now 1.5 m | game | fixed |

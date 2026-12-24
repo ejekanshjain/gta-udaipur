@@ -299,7 +299,8 @@ export class Vehicle {
     const span = kind === 'plane' ? 5 : w
     const inertia = {
       x: ((m * (h * h + l * l)) / 12) * bulk,
-      y: ((m * (span * span + l * l)) / 12) * bulk,
+      // Long vehicles swing round more willingly than their real twins.
+      y: ((m * (span * span + l * l)) / 12) * bulk * (spec.class === 'heavy' ? 0.55 : 1),
       z: ((m * (span * span + h * h)) / 12) * (spec.class === 'bike' ? 1.2 : 1.25)
     }
     desc.setAdditionalMassProperties(m, { x: 0, y: tuning.mass, z: tuning.ahead }, inertia, {

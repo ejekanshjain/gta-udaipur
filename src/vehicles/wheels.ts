@@ -156,7 +156,9 @@ export class Wheels implements Drive {
     // The first moments of a press turn gently, more so at speed. A tap is a small correction and a hold is a bend.
     // The stick of a controller already knows small from large, so it only gets the gentle start near its middle.
     const soft = Math.abs(this.hand) ** (1 + Math.min(CURVE, v * 0.06))
-    const bend = t.bend * (1 - t.loose * loose)
+    // Below about 45 km/h there is a little more to give, for street corners. On the highway there is a little less.
+    const pace = 1 + 0.15 * share((19 - v) / 7) - 0.18 * share((v - 20) / 7)
+    const bend = t.bend * (1 - t.loose * loose * LOOSE) * pace
     return (
       -Math.sign(this.hand) *
       soft *
@@ -308,7 +310,9 @@ export class Wheels implements Drive {
       const grip = t.grip * (1 - t.loose * i.loose) * (i.flat ? 0.6 : 1) * i.load
       const locked = input.handbrake && !i.front && !parked && !(burn && i.driven)
       // Tyres hold better sideways than they pull, and the rear pair holds a little better than the front, so the tail stays put.
-      const hold = grip * (i.front ? SIDE : locked ? 1 : SIDE * 1.15)
+      const hold =
+        ((grip * (1 - t.loose * i.loose * LOOSE)) / (1 - t.loose * i.loose)) *
+        (i.front ? SIDE : locked ? 1 : SIDE * 1.15)
       const angle = Math.atan2(Math.abs(slide), Math.abs(roll) + 0.7)
       const peak = PEAK + 0.1 * i.loose
       const bite =
@@ -403,8 +407,12 @@ export class Wheels implements Drive {
   protected balance(h: number, input: Input, parked: boolean) {
     const { frame: b } = this
     const lean = Math.asin(Math.max(-1, Math.min(1, b.l.y)))
-    if (this.grounded < this.wheels.length && b.u.y > 0.25 && Math.abs(lean) > 0.22)
-      b.spin(0, 0, -Math.sign(lean) * Math.min(1, Math.abs(lean) - 0.1) * 9 * h)
+    const { tip } = this.tuning
+    if (this.grounded < this.wheels.length && b.u.y > 0.25 && Math.abs(lean) > tip) {
+      // Where the driver's weight catches the vehicle: an inner wheel may lift, but it never goes over by itself.
+      const back = (Math.abs(lean) - tip) * 130 + 1.1
+      b.spin(0, 0, -(Math.sign(lean) * Math.min(26, back) + b.about(b.f) * 7) * h)
+    }
     if (!this.grounded) {
       const k = Math.min(1, 0.6 * h)
       b.spin(-b.about(b.l) * k, -b.about(b.u) * k, -b.about(b.f) * k)
@@ -472,8 +480,11 @@ const PEAK = 0.14
 const SLACK = 0.05
 /** How much gentler the first moments of a press are at speed than a straight line would be. */
 const CURVE = 0.5
-const SIDE = 1.4
+const SIDE = 1.6
+/** Share of a loose surface's grip loss that counts sideways. Dirt costs traction and braking first, or nothing would turn off the road. */
+const LOOSE = 0.3
 const ZERO = { x: 0, y: 0, z: 0 }
+const share = (v: number) => Math.max(0, Math.min(1, v))
 const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v))
 
 /** Motorcycles and scooters: two wheels in line, held up by balance instead of width. */
@@ -531,7 +542,7 @@ export class Bike extends Wheels {
 
     // Turn rate the front wheel asks for, held within what the tyres can take.
     const ask = (speed * Math.tan(this.steer)) / this.base
-    const most = (t.bend * (1 - t.loose * loose)) / Math.max(1.5, Math.abs(speed))
+    const most = (t.bend * (1 - t.loose * loose * LOOSE)) / Math.max(1.5, Math.abs(speed))
     const turn = Math.max(-most, Math.min(most, ask))
     let burn = false
     if (wheelOn) {
@@ -543,7 +554,12 @@ export class Bike extends Wheels {
       const flat = Math.hypot(l.x, l.z) || 1
       const [lx, lz] = [l.x / flat, l.z / flat]
       const slide = v.x * lx + v.z * lz
-      const hold = grip * SIDE * (input.handbrake && !parked ? 0.36 : 1) * b.mass * h
+      const hold =
+        ((grip * (1 - t.loose * loose * LOOSE)) / (1 - t.loose * loose)) *
+        SIDE *
+        (input.handbrake && !parked ? 0.36 : 1) *
+        b.mass *
+        h
       const across = clamp(-slide * b.mass * 0.7, hold)
       // Pushing at the tyres is what balances the lean, as on a real bike.
       const g = this.high
