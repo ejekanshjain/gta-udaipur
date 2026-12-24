@@ -33,6 +33,7 @@ import { Markers } from './markers'
 import { Missions } from './missions'
 import { type Ridable, ridable } from './mounts'
 import type { Npc } from './npc'
+import { Owners } from './owners'
 import { GROUP, Physics } from './physics'
 import { Player } from './player'
 import { Police, whyDead } from './police'
@@ -98,6 +99,7 @@ export class Game {
   readonly player: Player
   readonly crowd: Crowd
   readonly traffic: Traffic
+  readonly owners: Owners
   readonly street: Street
   readonly police: Police
   readonly combat: Combat
@@ -176,6 +178,7 @@ export class Game {
     this.camera = new GameCamera(view.camera, physics)
     this.crowd = new Crowd(this)
     this.traffic = new Traffic(this)
+    this.owners = new Owners(this)
     this.street = new Street(this)
     this.police = new Police(this)
     this.combat = new Combat(this)

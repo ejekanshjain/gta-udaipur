@@ -1322,10 +1322,7 @@ export class Traffic {
   private abandon(c: Car, scared = false, angry = false, keep = 0) {
     c.riders.forEach((p, k) => {
       if (k < keep) return
-      const door = P.copy(c.v.spec.seats[Math.min(k, c.v.spec.seats.length - 1)].door)
-        .applyQuaternion(c.v.quaternion)
-        .add(c.v.position)
-      const n = this.g.crowd.add(new Npc(this.g, p.look, door.x, door.z, c.v.heading, p.seed))
+      const n = this.g.owners.alight(p, c.v, k)
       if (scared) n.setMood('flee')
       else if (angry && k === 0) {
         n.setMood('hunt')
@@ -1334,7 +1331,6 @@ export class Traffic {
         n.person.play('argue', { upper: true })
         n.setMood('calm')
       }
-      p.dispose()
     })
     c.riders.length = 0
   }
@@ -1380,7 +1376,13 @@ export class Traffic {
     if (i >= 0) {
       const c = this.cars[i]
       const had = c.riders.length > 0
-      if (jacked && had) driver = c.riders[0]
+      if (jacked && had) {
+        driver = c.riders[0]
+        // Whoever has a stranger at the door stands on the brakes.
+        v.mode = 'driven'
+        v.input.throttle = v.input.steer = 0
+        v.input.handbrake = true
+      }
       this.abandon(c, true, false, driver ? 1 : 0)
       this.cars.splice(i, 1)
       if (jacked && had) {

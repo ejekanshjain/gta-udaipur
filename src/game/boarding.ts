@@ -61,6 +61,8 @@ export class Boarding {
   private readonly at = new THREE.Vector3()
   private leg = 0
   private yaw = 0
+  /** Whether the hero comes to a boat out of the water. */
+  private wet = false
   /** When the hero began to sit down or finished standing up on a bus. */
   private mark = 0
 
@@ -212,7 +214,8 @@ export class Boarding {
       this.victim.glance(p.pos)
     }
     if (this.phase === 'walk') {
-      if (Math.abs(v.speed) > 3 || this.age > 5 || v.wrecked) {
+      // A driver needs a moment to stop.
+      if ((Math.abs(v.speed) > 3 && this.age > 1.6) || this.age > 7 || v.wrecked) {
         this.eject(0)
         return 'lost'
       }
@@ -223,17 +226,23 @@ export class Boarding {
       const d = Math.hypot(dx, dz)
       const last = this.way.length === 1
       // The last steps slow down and turn to face along the vehicle.
-      const pace = last ? Math.min(WALK, 0.9 + d * 3.4) : WALK
+      const lake = g.world.shoreAt(p.pos.x, p.pos.z) < 0 ? g.world.waterLevel(p.pos.x, p.pos.z) : -1e9
+      const ground = g.surface(p.pos.x, p.pos.z, p.pos.y)
+      this.wet = ground < lake - 1.15
+      const run = this.wet ? 2 : this.victim ? 4.6 : WALK
+      const pace = last ? Math.min(run, 0.9 + d * 3.4) : run
       const step = Math.min(d, pace * dt)
       if (d > 0.02) {
         p.pos.x += (dx / d) * step
         p.pos.z += (dz / d) * step
         this.turn(last && d < 0.5 ? this.facing : Math.atan2(dx, dz), dt, 12)
       }
-      p.pos.y += (g.surface(p.pos.x, p.pos.z, p.pos.y) - p.pos.y) * Math.min(1, dt * 14)
+      const floor = this.wet ? lake - (d > 0.5 ? 0.95 : 1.2) : ground
+      p.pos.y += (floor - p.pos.y) * Math.min(1, dt * (this.wet ? 4 : 14))
+      if (this.wet) p.person.play(d > 0.5 ? 'swim' : 'tread', { loop: true })
       root.position.copy(p.pos)
       root.rotation.set(0, p.heading, 0)
-      p.person.locomote(d > 0.12 ? pace : 0)
+      p.person.locomote(d > 0.12 && !this.wet ? pace : 0)
       if (d < (last ? 0.06 : 0.2)) {
         this.way.shift()
         if (!this.way.length) this.begin()
@@ -248,7 +257,11 @@ export class Boarding {
             this.t -= dt
             this.drag(dt)
           }
-        } else if (this.kind !== 'steps') this.eject(150)
+        } else if (this.kind !== 'steps' && this.t > (this.drags ? 0.1 : 0)) {
+          this.t -= dt
+          if (this.drags) this.drag(dt)
+          else this.shove(dt)
+        }
       }
       if (this.kind === 'door') return this.doorIn()
       if (this.kind === 'cab') return this.cabIn()
@@ -330,6 +343,38 @@ export class Boarding {
     if (t > 0.74) this.eject(130)
   }
 
+  /** Whether the driver comes out on the hero's side. Riders and boatmen are pushed off the far side. */
+  private get drags() {
+    return (
+      this.hinged ||
+      this.kind === 'steps' ||
+      (this.kind === 'open' && this.vehicle.spec.class !== 'boat')
+    )
+  }
+
+  /** Pushes a rider off the far side: a hand on the shoulder, a step into it, and over they go. */
+  private shove(dt: number) {
+    const { p, victim } = this
+    if (!victim) return
+    if (!this.haul) {
+      victim.feel('worried')
+      this.g.sound.play('shout', { at: this.vehicle.position })
+    }
+    this.haul += dt
+    const t = this.haul
+    const lean = span(t, 0.16, 0.34)
+    victim.root.rotateZ(-this.side * 0.5 * lean)
+    V.setFromMatrixPosition(victim.bone('spine').matrixWorld)
+    V.y += 0.12
+    for (const l of ['handL', 'handR'] as const) p.person.reachFor(l, V, 1)
+    p.person.stoop = 0.35 * lean
+    p.person.glance(V)
+    if (t < 0.34) return
+    for (const l of ['handL', 'handR'] as const) p.person.reachFor(l, null)
+    p.person.stoop = 0
+    this.eject(150)
+  }
+
   /** True while the hero still walks to the door. The camera must not look through the vehicle yet. */
   get walking() {
     return this.phase === 'walk'
@@ -351,18 +396,23 @@ export class Boarding {
     victim.glance(null)
     const at = victim.root.position
     // Someone who was not dragged yet gets out at their door.
-    if (!this.haul && (this.hinged || this.kind === 'steps')) {
+    if (!this.haul) {
       const d = v.spec.seats[0].door
       this.world(d.x, 0, d.z, at)
     }
+    const [place, turn] = [at.clone(), victim.root.quaternion.clone()]
     const n = g.crowd.add(new Npc(g, victim.look, at.x, at.z, v.heading, victim.seed, victim))
     n.heading = Math.atan2(at.x - v.position.x, at.z - v.position.z)
-    n.setMood('flee')
-    if (!force) return
-    const side = this.hinged || this.kind === 'steps' ? this.side : -this.side
-    this.world(side * 0.85, 0.1, -0.5, V).sub(v.position)
-    n.hurt(4, 'player')
-    n.fall(V.normalize().multiplyScalar(force))
+    if (force) {
+      n.health -= 4
+      this.world(this.drags ? this.side : -this.side, 0.1, -0.5, V).sub(v.position)
+      // From the saddle or the last step of the pull, with the body where it is.
+      victim.root.position.copy(place)
+      victim.root.quaternion.copy(turn)
+      n.fall(V.normalize().multiplyScalar(force))
+    }
+    g.crowd.scare(v.position, 9)
+    g.owners.robbed(n, v)
   }
 
   /** The way the hero faces beside the vehicle: along it, or at the door of a bus. */
@@ -387,7 +437,8 @@ export class Boarding {
     this.at.copy(this.stand)
     this.leg = 0
     if (this.kind === 'steps') this.route()
-    if (!this.hinged && this.kind !== 'steps') this.g.sound.play('step', { at: p.pos })
+    if (this.wet) this.g.sound.play('splash', { at: p.pos, gain: 0.4 })
+    else if (!this.hinged && this.kind !== 'steps') this.g.sound.play('step', { at: p.pos })
   }
 
   /** Notes where both feet stand, in the vehicle's own space. */
@@ -815,8 +866,40 @@ export class Boarding {
     return 'out'
   }
 
+  /** Out of the water into a boat: hands on the side, a heave until the hips are over it, then the legs swing in. */
+  private heaveIn() {
+    const { p, t, vehicle: v } = this
+    const { person } = p
+    const edge = this.side * (v.spec.size.x / 2 - 0.08)
+    const top = v.spec.seats[this.via].pos.y - 0.12
+    this.pose(
+      span(t, 0.55, 1.25),
+      span(t, 0.6, 1.25),
+      0.72 * span(t, 0.2, 0.75) + 0.28 * span(t, 0.75, 1.25),
+      -this.side * 1.45 * (1 - span(t, 0.7, 1.2)),
+      span(t, 0, 0.25)
+    )
+    person.stoop = 0.9 * Math.sin(span(t, 0.35, 1.3) * Math.PI)
+    if (t < 0.95) {
+      for (const [l, z] of [
+        ['handL', 0.24 * this.side],
+        ['handR', -0.24 * this.side]
+      ] as const)
+        person.reachFor(l, this.world(edge, top, this.stand.z + z, V), 0.7)
+    } else {
+      person.reachFor('handL', null)
+      person.reachFor('handR', null)
+    }
+    if (t > 0.5) person.stop('tread', 0.3)
+    if (t > 0.9) this.sit(0.45)
+    if (t < 1.4) return null
+    this.release()
+    return 'in'
+  }
+
   /** Into an open cab or a boat: one foot up, then the rest. */
   private stepIn() {
+    if (this.wet) return this.heaveIn()
     const { p, t } = this
     const { person } = p
     const [, first] = this.near

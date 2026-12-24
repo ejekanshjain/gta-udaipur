@@ -564,6 +564,10 @@ export class Crowd {
           n.update(dt)
           continue
         }
+        if (n.act?.(dt)) {
+          n.update(dt)
+          continue
+        }
         const k = this.walks.get(n)
         if (
           n.mood === 'calm' &&

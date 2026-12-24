@@ -33,6 +33,8 @@ export class Npc {
   stunned = 0
   private slideX = 0
   private slideZ = 0
+  /** Runs instead of the usual habits while it returns true, such as chasing a stolen car. A fall pauses it. */
+  act: ((dt: number) => boolean) | null = null
   /** Runs when this person is hurt or killed. */
   onHurt: ((by: 'player' | 'other', dead: boolean) => void) | null = null
   private wall = 0
@@ -64,6 +66,7 @@ export class Npc {
 
   setMood(m: Mood) {
     if (this.mood === m || this.mood === 'dead') return
+    if (m !== 'calm') this.act = null
     this.mood = m
     this.since = 0
   }
