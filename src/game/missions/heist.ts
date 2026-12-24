@@ -146,8 +146,8 @@ export const HEIST: MissionDef[] = [
       'Rocky is in a cell, but the deeds he stole are still in his site office. Photograph the yard from three sides.',
     hero: 'meera',
     reward: 800,
-    x: -1284,
-    z: -1748,
+    x: -1313.4,
+    z: -1744.5,
     hour: 16.4,
     after: ['dabok'],
     goals: [
@@ -161,7 +161,7 @@ export const HEIST: MissionDef[] = [
       const ride = await m.part(
         async () => {
           // Close together, so that no billboard stands between them and the camera.
-          const veer = m.actor('veer', -1285.7, -1749.8, 0.75)
+          const veer = m.actor('veer', -1313.9, -1747, 0.2)
           await m.say('Veer', 'Rocky is inside. His hotel is outside. What is left to steal?', veer)
           await m.say(
             'Meera',
