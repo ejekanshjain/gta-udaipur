@@ -67,6 +67,11 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Get out of 13 kinds of vehicle: at rest, rolling, on the side, on the roof, between two lorries, with F tapped five times, and the moment you sit down | On foot at once, never inside anything | 1.1 s from a car, 0.8 s from a bike, 1.5 s from a cab, 2 s from a bus. A press could get lost when the browser drew two frames at one time or missed a key release | game | fixed |
 | Walk against a ladder, climb, step over the parapet, and climb down again | Hands on the rungs, over the wall, backwards over the edge | As expected. About one low house in eight has a ladder on a wall away from the street | game | fine |
 | Swim to a moored boat and press F | Pulls up over the side and takes the helm | As expected, in 1.4 s | game | fine |
+| Swim at the bank in eight places along the east side of Pichola | Walks or climbs out | Out in 4 to 9 s at six. One had a ledge too low to grab and too high to step on. Now the hero lifts himself over it. The palace wall is too high to climb, as it should be | game | fixed |
+| Jump from a roof over its parapet to the next roof | Lands and runs on | Clears a 0.5 m gap onto a roof 0.7 m higher. No wide gap was cleared: the one tried ended against a taller house, a 5 m drop, and 12 points of harm | game | open, try wide gaps |
+| Steal a saloon at 7 m/s, a big SUV from the far side, an auto, a Bullet, and a scooter from both sides, all in traffic | The vehicle stops, the driver comes out on the street, and wants it back | As expected. Riders are pushed off the far side. Owners get up after 2.4 to 4.6 s and bang on the vehicle | game | fixed |
+| Run along the bazaar and Jagdish Chowk for 35 s | People near you, none alike, none in walls | The street was almost empty, because people appeared up to 84 m away and only out of view. Now 9 stand within 25 m, one pair looked alike, and nobody overlapped or walked into a wall | game | fixed |
+| Listen to the opening talks of three missions | Lips follow the voice | Lips moved at random. Now they follow the loudness and brightness of the recording, listeners nod, and speakers glance away | game | fixed |
 
 ## Traffic
 

@@ -19,6 +19,10 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Nobody has filmed boarding the open jeep over its sill.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
 
+- Jagdish Chowk is thin on people for a real morning. Doubling the crowd cost 19 fps in the bazaar, so people need to get cheaper to draw first.
+- Nobody has filmed a jump over a wide gap between two roofs.
+- The two-minute look at the crowd covered 35 s. Sarees, dupattas, hands, and eyes up close were not judged.
+
 ## Still to Build
 
 - Heat haze, dogs fighting each other, langurs grooming, and egrets on buffaloes.
