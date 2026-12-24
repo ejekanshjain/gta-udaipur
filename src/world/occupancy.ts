@@ -5,9 +5,9 @@ const CELL = 16
 export const inside = (x: number, z: number, p: readonly Point[]) => {
   let c = false
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [ax, az] = p[i]
-    const [bx, bz] = p[j]
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c
+    const a = p[i]
+    const b = p[j]
+    if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c
   }
   return c
 }

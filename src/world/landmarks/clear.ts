@@ -82,6 +82,9 @@ export const underAwning = (x: number, z: number) =>
 /** The runway strip as start, unit direction, length, and half-width. */
 const RUNWAY = { x: 20400.7, z: -4395.7, dx: 0.98912, dz: -0.1471, len: 2278, half: 75 }
 
+const BOX = new Float64Array(BOXES.flat())
+const DISC = new Float64Array(DISCS.flat())
+
 /** True where a landmark stands, so the city mesher can keep trees, lamps, stalls, and parked cars off it. */
 export function onLandmark(x: number, z: number) {
   if (x > 20300) {
@@ -91,7 +94,13 @@ export function onLandmark(x: number, z: number) {
     if (s > -240 && s < RUNWAY.len + 240 && Math.abs(px * RUNWAY.dz - pz * RUNWAY.dx) < RUNWAY.half)
       return true
   }
-  for (const [x0, z0, x1, z1] of BOXES) if (x > x0 && x < x1 && z > z0 && z < z1) return true
-  for (const [cx, cz, r] of DISCS) if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true
+  // Feet, wheels, and hooves ask this thousands of times a second, so the loops run over flat lists and create nothing.
+  for (let i = 0; i < BOX.length; i += 4)
+    if (x > BOX[i] && z > BOX[i + 1] && x < BOX[i + 2] && z < BOX[i + 3]) return true
+  for (let i = 0; i < DISC.length; i += 3) {
+    const dx = x - DISC[i]
+    const dz = z - DISC[i + 1]
+    if (dx * dx + dz * dz < DISC[i + 2] * DISC[i + 2]) return true
+  }
   return false
 }
