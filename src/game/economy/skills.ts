@@ -34,13 +34,13 @@ export const SKILLS: readonly { id: Skill; name: string; grows: string; gives: s
     id: 'riding',
     name: 'Riding',
     grows: 'Ride horses, camels, and cows',
-    gives: 'You gain it as you ride'
+    gives: 'Animals throw you off less'
   },
   {
     id: 'flying',
     name: 'Flying',
     grows: 'Fly without hitting anything',
-    gives: 'Rough landings do less harm'
+    gives: 'Rough landings hurt you and the aircraft less'
   }
 ]
 

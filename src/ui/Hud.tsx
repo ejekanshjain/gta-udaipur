@@ -902,7 +902,7 @@ export function Hud() {
       <Vitals />
       <Bubbles />
       <Joke />
-      <div className="absolute bottom-[2.2rem] left-[21rem]">
+      <div className="absolute bottom-[1rem] left-[17rem]">
         <Special />
       </div>
       <BottomCentre />

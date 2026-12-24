@@ -575,7 +575,7 @@ export class Game {
         this.talk.witness(v.position, null, 'crash')
         this.talk.commentary.say('crash')
       }
-      if (k > 0.45) this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12), null)
+      if (k > 0.45) this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12) * this.economy.brace(v), null)
       if (force > 6.5 && v.spec.class === 'bike' && this.player.vehicle === v) {
         const push = new THREE.Vector3(
           Math.sin(v.heading),

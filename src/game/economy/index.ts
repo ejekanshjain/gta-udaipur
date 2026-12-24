@@ -192,6 +192,16 @@ export class Economy {
     return 1.1 - 0.45 * this.skill('stealth')
   }
 
+  /** How wild an animal gets under the hero, where 1 is a beginner. */
+  get seat() {
+    return 1 - 0.45 * this.skill('riding')
+  }
+
+  /** How much of a crash the hero feels, where 1 is a beginner. */
+  brace(v: Vehicle) {
+    return 1 - 0.4 * this.skill(v.spec.class === 'air' ? 'flying' : 'driving')
+  }
+
   private hits = 0
   private crashed = 0
   /** Turns what you do into practice. Runs four times a second. */

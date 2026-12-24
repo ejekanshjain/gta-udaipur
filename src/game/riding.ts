@@ -290,7 +290,8 @@ export class Riding {
   /** Makes the animal buck unless it trusts you. hard is from 0 to 1. */
   provoke(hard: number) {
     if (this.phase !== 'ride' || this.buckFor > 0 || this.rein.swim) return
-    const anger = hard * (1 - this.bond(this.kind) * 0.85)
+    // A practised rider sits so well that the animal calms down sooner.
+    const anger = hard * (1 - this.bond(this.kind) * 0.85) * this.g.economy.seat
     if (anger < 0.14) return
     this.buckFor = 2.2 + anger * 4.5
     this.anger = anger
