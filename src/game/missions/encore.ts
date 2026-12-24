@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Vehicle } from '../../vehicles'
 import { Route, spot } from '../driver'
 import { prop } from '../life/props'
 import type { Npc } from '../npc'
@@ -8,6 +9,10 @@ import { Mounted, remount, saddle } from './mounted'
 import type { MissionDef, Script } from './script'
 
 const A = spot()
+/** Where Pappu loads his lorry, on the highway to Dabok. */
+const HAUL = { x: 15222, z: -4480 }
+/** Height of the load on the lorry, in metres above its wheels. */
+const BED = 2.35
 
 /** The course through a list of places, by road. */
 function course(m: Script, stops: readonly (readonly [number, number])[]) {
@@ -663,6 +668,211 @@ export const ENCORE: MissionDef[] = [
         null,
         'happy'
       )
+    }
+  },
+  {
+    id: 'lorry',
+    title: 'Horn OK Please',
+    giver: 'Meera',
+    brief:
+      'The Sun of Mewar flies to Delhi for safekeeping. Pappu drives it to Dabok in his lorry. You ride on top, with something from a film set.',
+    hero: 'veer',
+    reward: 5000,
+    x: HAUL.x,
+    z: HAUL.z,
+    hour: 17,
+    after: ['baraat', 'letters'],
+    goals: [
+      { text: 'Keep the lorry above 60%', met: m => !(m.slips & 1) },
+      { text: 'Lose less than 40% health', met: m => m.harm.you < 40 },
+      { text: 'Stop every vehicle they send', met: m => !(m.slips & 2) }
+    ],
+    run: async m => {
+      const { g } = m
+      const p = g.player
+      g.police.enabled = false
+      g.traffic.enabled = false
+      g.traffic.clear()
+      const road = course(m, [
+        [HAUL.x, HAUL.z],
+        [17392, -5090],
+        [18553, -5396]
+      ])
+      const start = 16
+      road.at(start, A)
+      const truck = m.vehicle('truck', A.x, A.z, Math.atan2(A.dx, A.dz))
+      m.tough(truck, 0.88, 0)
+      m.failIf(
+        () => truck.wrecked || truck.health < 0.05,
+        'The lorry is finished, and the Sun is gone.'
+      )
+      const pappu = m.actor('shirt_1', A.x, A.z, 0)
+      const had = g.combat.ammo.minigun.owned
+      const up = () => {
+        m.seat(pappu, truck, 0)
+        const seat = { x: 0, y: 0, z: 0, heading: p.heading, distance: 4.4, height: 2, by: truck }
+        const at = new THREE.Vector3()
+        const ride = () => {
+          at.set(0, BED, -1.5).applyQuaternion(truck.quaternion).add(truck.position)
+          seat.x = at.x
+          seat.y = at.y
+          seat.z = at.z
+          seat.heading = g.camera.yaw
+        }
+        ride()
+        p.carried = seat
+        m.always(() => {
+          if (p.carried === seat) ride()
+        })
+        g.combat.give('minigun', 1200)
+        g.combat.select('minigun')
+        g.camera.yaw = truck.heading + Math.PI
+      }
+      const down = () => {
+        p.carried = null
+        if (!had) {
+          g.combat.ammo.minigun.owned = false
+          g.combat.select('fists')
+        }
+      }
+      m.after(down)
+      m.always(() => {
+        if (truck.health < 0.6) m.slips |= 1
+      })
+      const drive = () => {
+        const d = m.chase(truck, () => ({ x: 18553, z: -5396 }))
+        d.ram = false
+        d.pace = 1.2
+        d.cap = 15.5
+        return d
+      }
+      let driver: ReturnType<typeof drive>
+      const foes: Vehicle[] = []
+      const send = (kind: 'bullet' | 'fortuner', gap: number) => {
+        const at = m.behind(truck, 95)
+        const v = m.vehicle(
+          kind,
+          at.x,
+          at.z,
+          at.heading,
+          kind === 'fortuner' ? { color: 0x1c1c1e } : {}
+        )
+        m.seat(m.actor('tshirt', at.x, at.z, 0), v, 0)
+        m.gunner('shirt_2', v, 1, 0.09)
+        const d = m.chase(
+          v,
+          () => truck.position,
+          () => Math.abs(truck.speed)
+        )
+        d.nerve = 0.95
+        d.gap = gap
+        foes.push(v)
+        const stop = m.track(v, 'enemy', 'Cousin’s men')
+        // Now and then one comes close enough to push.
+        m.always(() => {
+          d.gap = kind === 'fortuner' && (m.clock + gap) % 17 < 4 ? 3 : gap
+        })
+        void m.meanwhile(m.until(() => v.wrecked).then(stop))
+      }
+      const alive = () =>
+        foes.filter(v => !v.wrecked && v.position.distanceTo(truck.position) < 160).length
+      const wave = async (list: ['bullet' | 'fortuner', number][]) => {
+        for (const [k, gap] of list) {
+          send(k, gap)
+          await m.wait(1.6)
+        }
+        const from = m.clock
+        await m.until(() => !alive() || m.clock > from + 32)
+      }
+      await m.part(
+        async () => {
+          pappu.person.play('namaste')
+          await m.say(
+            'Pappu',
+            'Boss! Forty bags of cement, one golden sun, and me. What can go wrong?',
+            pappu,
+            'happy'
+          )
+          await m.say('Veer', 'What is that thing on the roof?')
+          await m.say(
+            'Pappu',
+            'From a film. My cousin does props. The gun is real. He has not noticed yet.',
+            pappu
+          )
+          await m.goTo(truck.position.x, truck.position.z, {
+            radius: 6,
+            text: 'Climb on Pappu’s lorry',
+            label: 'Lorry'
+          })
+          g.sound.play('doorClose', { at: truck.position })
+          up()
+        },
+        async last => {
+          if (!last) return
+          await m.resume(truck.position.x + 4, truck.position.z, undefined, truck.heading)
+          up()
+        }
+      )
+      await m.part(
+        async () => {
+          driver = drive()
+          g.sound.play('hornTruck', { at: truck.position })
+          m.objective('Hold {Left Mouse|RT} to fire. Let the barrels cool when they glow.')
+          await m.wait(4)
+          void m.meanwhile(m.say('Pappu', 'Company! Two wheels, bad intentions!'))
+          await wave([['bullet', 15]])
+          m.objective('Keep Rocky’s cousin off the lorry')
+          await wave([
+            ['bullet', 13],
+            ['bullet', 19]
+          ])
+          await m.say('Pappu', 'A Fortuner! It is always a Fortuner!')
+          await wave([['fortuner', 14]])
+        },
+        async last => {
+          if (!last) return
+          const k = Math.min(road.length - 1500, start + 1500)
+          road.at(k, A)
+          truck.place(A.x, g.surface(A.x, A.z) + 0.4, A.z, Math.atan2(A.dx, A.dz))
+          await m.resume(A.x, A.z, undefined, Math.atan2(A.dx, A.dz))
+          truck.place(A.x, g.surface(A.x, A.z) + 0.4, A.z, Math.atan2(A.dx, A.dz))
+          up()
+          driver = drive()
+          m.objective('Keep Rocky’s cousin off the lorry')
+        }
+      )
+      g.sound.tension(3)
+      await wave([
+        ['fortuner', 13],
+        ['bullet', 20]
+      ])
+      await m.say('Pappu', 'Did you hear that? That was my good mirror!', null, 'worried')
+      await wave([
+        ['fortuner', 12],
+        ['fortuner', 21],
+        ['bullet', 16]
+      ])
+      g.sound.tension(1)
+      m.objective('Hold on. Dabok is close.')
+      await m.until(() => driver.arrived || driver.left < 25)
+      if (foes.some(v => !v.wrecked)) m.slips |= 2
+      g.sound.tension(0)
+      m.halt(truck)
+      await m.until(() => Math.abs(truck.speed) < 0.6)
+      down()
+      const k = m.kerb(truck.position.x, truck.position.z)
+      p.place(k.x, k.z, k.heading)
+      m.unseat(pappu)
+      pappu.pos.set(k.x + 1.4, g.surface(k.x + 1.4, k.z), k.z)
+      await m.say(
+        'Pappu',
+        'We did it! Boss, the props man called. He asks if anyone has seen his gun.',
+        pappu,
+        'happy'
+      )
+      await m.say('Veer', 'What did you tell him?')
+      await m.say('Pappu', 'I told him: horn OK please. And I hung up.', pappu, 'happy')
+      m.keepVehicle(truck)
     }
   }
 ]

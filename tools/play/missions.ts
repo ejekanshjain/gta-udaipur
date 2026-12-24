@@ -9,6 +9,7 @@ import {
   hopOut,
   key,
   letGo,
+  look,
   mouse,
   ride,
   special,
@@ -224,5 +225,32 @@ special.letters = (_s, dt) => {
   if (!objective(/Take the painting/) || !goal || foes(42).length) return false
   if (g.player.inVehicle) hopOut()
   else walk(goal.x, goal.z, dt, { quiet: true, near: 1 })
+  return true
+}
+
+// From the back of the lorry: hold the trigger on the nearest vehicle, and let the barrels cool.
+let cooling = false
+special.lorry = (s, dt) => {
+  if (!g.player.carried) return false
+  const p = g.player.pos
+  const t = s.vehicles
+    .filter(v => v.kind !== 'truck' && !v.wrecked && v.position.distanceTo(p) < 90)
+    .sort((a, b) => a.position.distanceTo(p) - b.position.distanceTo(p))[0]
+  const heat = store.state.heat
+  if (heat > 0.85 || store.state.overheated) cooling = true
+  else if (heat < 0.4) cooling = false
+  if (!t) {
+    letGo()
+    return true
+  }
+  mouse(2, true)
+  const eye = g.camera.camera.position
+  const yaw = Math.atan2(t.position.x - eye.x, t.position.z - eye.z)
+  const pitch = Math.atan2(
+    t.position.y + 0.8 - eye.y,
+    Math.hypot(t.position.x - eye.x, t.position.z - eye.z)
+  )
+  look(yaw, pitch, dt)
+  mouse(0, !cooling && Math.abs(Math.sin((yaw - g.camera.yaw) / 2)) < 0.05)
   return true
 }

@@ -59,6 +59,8 @@ export class Player {
     heading: number
     distance: number
     height: number
+    /** What carries them, when it is a vehicle. Their own shots pass through it. */
+    by?: Vehicle
   } | null = null
   /** Set while a parachute carries the hero: the velocity it gives. */
   glide: THREE.Vector3 | null = null
@@ -264,6 +266,8 @@ export class Player {
     }
     if (this.state === 'boarding' || this.state === 'down' || this.state === 'climb') return
     this.aiming = !this.frozen && input.held('aim') && this.state === 'foot'
+    // On the back of a lorry there is nowhere to walk, climb, or board.
+    if (this.carried) return
     let mx = this.frozen ? 0 : input.moveX
     let my = this.frozen ? 0 : input.moveY
     const push = Math.min(1, Math.hypot(mx, my))

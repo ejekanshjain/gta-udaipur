@@ -104,7 +104,8 @@ export class Ballistics {
   reach(from: THREE.Vector3, dir: THREE.Vector3, most: number) {
     O.copy(from)
     D.copy(dir)
-    return this.cast(most, this.g.player.vehicle?.body)?.timeOfImpact ?? most
+    const { player } = this.g
+    return this.cast(most, (player.vehicle ?? player.carried?.by)?.body)?.timeOfImpact ?? most
   }
 
   /** Follows the bullet to the next thing it meets. keep is the share of its force that goes on. */
@@ -112,7 +113,7 @@ export class Ballistics {
     const { g, fx } = this
     const { by } = s
     const mine = by === 'player'
-    const own = mine ? (g.player.vehicle?.body ?? undefined) : undefined
+    const own = mine ? (g.player.vehicle ?? g.player.carried?.by)?.body : undefined
     let hit = this.cast(reach, own)
     if (pass === 0 && s.speed && hit && hit.timeOfImpact > 60) {
       D.y -= drop(s.speed, hit.timeOfImpact) / hit.timeOfImpact
