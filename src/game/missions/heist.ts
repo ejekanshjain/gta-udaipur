@@ -160,8 +160,8 @@ export const HEIST: MissionDef[] = [
       g.police.enabled = false
       const ride = await m.part(
         async () => {
-          const k = m.kerb(-1288, -1755)
-          const veer = m.actor('veer', k.x, k.z, k.heading)
+          // Close together, so that no billboard stands between them and the camera.
+          const veer = m.actor('veer', -1285.7, -1749.8, 0.75)
           await m.say('Veer', 'Rocky is inside. His hotel is outside. What is left to steal?', veer)
           await m.say(
             'Meera',
