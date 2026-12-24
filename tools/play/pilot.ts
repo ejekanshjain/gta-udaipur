@@ -154,7 +154,8 @@ export function drive(
   const far = Math.hypot(x - v.position.x, z - v.position.z)
   const bike = v.spec.class === 'bike'
   d.nerve = skill.nerve
-  d.pace = skill.pace
+  // Two and three wheels want a calmer hand in narrow streets.
+  d.pace = bike || v.kind === 'auto' ? skill.pace * 0.85 : skill.pace
   d.grip = bike ? skill.grip : v.spec.class === 'heavy' ? 2.6 : v.kind === 'auto' ? 3.4 : 5
   d.ram = !!o.ram
   d.gap = o.gap ?? 0
@@ -565,7 +566,9 @@ function mission(s: ScriptView, dt: number) {
   }
   mouse(2, false)
   mouse(0, false)
-  const goal = (g as unknown as { goal: { x: number; z: number; label: string } | null }).goal
+  const goal = (
+    g as unknown as { goal: { x: number; z: number; label: string; kind: string } | null }
+  ).goal
   const want = tracked('objective').find(b =>
     s.vehicles.some(v => Math.hypot(v.position.x - b.x, v.position.z - b.z) < 1.5)
   )
@@ -594,7 +597,7 @@ function mission(s: ScriptView, dt: number) {
         !/Drive|drive|Park/.test(st.objective)
       )
         return hopOut()
-      drive(goal.x, goal.z, dt, { stop: 3 })
+      drive(goal.x, goal.z, dt, goal.kind === 'race' ? {} : { stop: 3 })
     } else if (p.state === 'riding') ride(goal.x, goal.z, dt, { near: 1.5 })
     else walk(goal.x, goal.z, dt, { run: r > 12, near: 0.6 })
     return

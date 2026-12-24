@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../../vehicles'
 import { Plane } from '../../vehicles/air'
+import { sweep } from '../activities/races'
 import { Route } from '../driver'
 import type { Npc } from '../npc'
 import { store } from '../store'
@@ -266,8 +267,17 @@ export const STORY: MissionDef[] = [
       const { g } = m
       // The first job teaches driving. An arrest for a bumped shoulder would only frustrate.
       g.police.enabled = false
+      // The lane up from the ghat has room for one auto, so nobody comes down it on your first drive.
+      g.traffic.enabled = false
+      g.traffic.clear()
+      for (const [x, z] of [
+        [-106, -420],
+        [-94, -423],
+        [-71, -427]
+      ])
+        sweep(g, x, z, 9)
       const lend = () => {
-        const v = m.vehicle('auto', -109, -414, 1.75)
+        const v = m.vehicle('auto', -99, -421.8, 1.76)
         m.failIf(() => v.wrecked, 'You wrecked Kaka’s auto.')
         m.tough(v)
         return v
@@ -294,7 +304,7 @@ export const STORY: MissionDef[] = [
         },
         async last => {
           const v = lend()
-          if (last) await m.resume(-109, -414, v, 1.75)
+          if (last) await m.resume(-99, -421.8, v, 1.76)
           return v
         }
       )
@@ -325,6 +335,7 @@ export const STORY: MissionDef[] = [
           return girl
         }
       )
+      g.traffic.enabled = true
       await m.say('Meera', 'You are late.')
       await m.say('Veer', 'You are early. Where to?')
       await m.say('Meera', 'Hathi Pol. And if a white Fortuner shows up behind us, drive faster.')
@@ -386,6 +397,8 @@ export const STORY: MissionDef[] = [
     goals: [minutes(5), gentle('the scooter'), unhurt(15)],
     run: async m => {
       const { g } = m
+      // The whole city wants its kachori on time, the police included.
+      g.police.enabled = false
       const lend = () => {
         const v = m.vehicle('scooter', 230.5, -583.4, -1.98)
         m.failIf(() => v.wrecked, 'The scooter is finished, and so are the kachori.')
