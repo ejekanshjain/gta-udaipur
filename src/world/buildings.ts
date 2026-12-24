@@ -217,6 +217,7 @@ export function buildingHeight(b: Building) {
 
 /** Colour of the walls, shared by near and distant versions. */
 export function wallColor(b: Building): Rgb {
+  if (b.look?.wall) return b.look.wall
   const r = hash(b.seed, 3)
   if (b.zone === ZONE.lakefront) return pick(LAKE, r)
   if (b.type <= BUILDING.haveli) return pick(OLD, r)
@@ -232,6 +233,7 @@ export function wallColor(b: Building): Rgb {
 
 /** Paint of the ground floor: usually the wall colour, sometimes a stronger one. */
 export function baseColor(b: Building): Rgb {
+  if (b.look?.wall) return b.look.base ?? b.look.wall
   const r = hash(b.seed, 21)
   if (b.type === BUILDING.institution) return shade(pick(CIVIC, r), 1.1)
   const often = b.zone === ZONE.lakefront ? 0.1 : b.zone === ZONE.villas ? 0.12 : 0.34
@@ -294,6 +296,7 @@ function facesLake(c: BuildContext, b: Building, x: number, z: number, nx: numbe
 
 /** The upper-storey texture layer used across a whole building when it is far away. */
 export function facadeLayer(b: Building) {
+  if (b.look?.windows !== undefined) return b.look.windows
   const r = hash(b.seed, 5)
   switch (b.type) {
     case BUILDING.oldHouse:

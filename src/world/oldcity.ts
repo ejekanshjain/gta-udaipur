@@ -10,6 +10,7 @@ export const OLD_STYLE = { windows: 0, gallery: 1, jharokha: 2, jetty: 3, arcade
 
 /** Picks one style a house, so its street sides match and neighbours differ. */
 export function oldStyle(b: Building): number {
+  if (b.look?.style) return OLD_STYLE[b.look.style]
   const r = hash(b.seed, 61)
   if (b.type === BUILDING.haveli) return r < 0.6 ? OLD_STYLE.jharokha : OLD_STYLE.arcade
   if (b.floors < 2) return OLD_STYLE.windows
@@ -142,7 +143,7 @@ export function galleries(c: BuildContext, s: Shape, f: Front, room: number) {
   const h = (k: number) => hash(s.b.seed, k)
   const out = Math.min(0.95, Math.max(0.5, room + 0.45))
   const kind = h(62) < 0.62 ? 0 : h(62) < 0.84 ? 1 : 2
-  const iron = pick(IRON, h(63))
+  const iron = s.b.look?.iron ?? pick(IRON, h(63))
   const stone = shade(s.wall, 0.97)
   const posts = h(64) < 0.45
   const every = h(65) < 0.7

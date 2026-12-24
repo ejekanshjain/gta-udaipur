@@ -388,5 +388,8 @@
   "mahakaleshwar": { "from": [-880, -1518, 2.5], "to": [-880, -1561, 8], "hour": 10 },
   "bohraganesh": { "from": [4775, -1457, 2], "to": [4775, -1430, 5], "hour": 10 },
   "bahubali": { "from": [-6696, -5313, 3], "to": [-6683, -5301, 1], "hour": 17 },
-  "machla_lookout": { "from": [603, 1451, 3], "to": [613, 1459, 0.5], "hour": 17 }
+  "machla_lookout": { "from": [603, 1451, 3], "to": [613, 1459, 0.5], "hour": 17 },
+  "jagdish_chowk_hotel": { "from": [47.5, -364, 4], "to": [73.5, -379, 6], "hour": 12 },
+  "jagdish_chowk_north": { "from": [47.5, -364, 4], "to": [50, -394, 5], "hour": 12 },
+  "jagdish_chowk_east": { "from": [47.5, -364, 4], "to": [75.7, -353.7, 5], "hour": 12 }
 }

@@ -2,7 +2,8 @@ import { type Point, ROAD } from '../data'
 import { L } from '../layers'
 import { hex, type Rgb, shade } from '../mesh'
 import { Occupancy } from '../occupancy'
-import { panel, SIGN_LAYERS, signUv } from '../props'
+import { banner, panel, pennants, SIGN_LAYERS, signUv } from '../props'
+import { random } from '../rand'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
 import { cloister, outward, Plan } from './lake'
@@ -458,6 +459,39 @@ export function spire(
 }
 
 /** Jagdish Temple on its high plinth: 32 steps guarded by elephants, a pillared hall, and a tall carved spire. */
+/**
+ * The square below the Jagdish temple steps: a terracotta fence where autos wait,
+ * bunting and cloth banners overhead, and saffron flags on the long house to the north.
+ */
+export function jagdishChowk(k: Kit) {
+  const terracotta = hex('#8f4a34')
+  const f = new Line(57.5, -375.7, 47.5, -375.7)
+  const y = k.g(52.5, -375.4)
+  k.bar(f, 0, f.len, y - 0.3, y + 0.35, -0.25, 0, L.PLASTER, terracotta)
+  k.crown(f, 0, f.len, y + 0.35, 'merlon', terracotta, L.PLASTER)
+  k.block(f, 0, f.len, y - 0.3, y + 1.4, -0.25, 0)
+  // Yellow police barricades by the fence.
+  for (const x of [59.6, 62]) {
+    k.m.box(x, y + 0.35, -375.2, 1, 0.75, 0.04, 1, 0, L.PAINT, hex('#e8c22e'), 1, true, true)
+    for (const e of [-0.85, 0.85])
+      k.m.box(x + e, y - 0.1, -375.2, 0.04, 1.3, 0.3, 1, 0, L.PAINT, TONE.iron)
+    k.s.box(x, y - 0.1, -375.2, 1, 1.2, 0.3, 1, 0)
+  }
+  if (!k.fine) return
+  const top = y + 6.7
+  const saffron = hex('#e8862a')
+  for (let x = 48; x <= 64; x += 4) k.flag(x, top, -377.2, 1.7, saffron)
+  banner(k.m, [49, -376.2], [63.5, -376.2], top - 1.2, 50)
+  banner(k.m, [53, -376.2], [62, -376.2], y + 3.5, 57)
+  // Strings of pennants cross the square well above the traffic.
+  const r = random(20357)
+  const g = (x: number, z: number, h: number): [number, number, number] => [x, k.g(x, z) + h, z]
+  pennants(k.m, g(56, -376.4, 6.2), g(73.4, -368, 7.4), r)
+  pennants(k.m, g(64, -376.4, 6.4), g(60, -348.6, 7), r)
+  pennants(k.m, g(73.4, -366, 8), g(47.5, -352, 6.6), r)
+  pennants(k.m, g(47, -374, 6.4), g(68, -352, 6.2), r)
+}
+
 export function jagdish(k: Kit) {
   const tone = hex('#bcb7a9')
   const pale2 = hex('#cdc8bb')

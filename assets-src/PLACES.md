@@ -16,6 +16,8 @@ Notes for making each part of the map look like the real Udaipur. Every place li
 
 The photos are references only. None of them are in the repo unless `README.md` lists them. Never copy images from Google Maps, Street View, or Esri.
 
+For street fronts, Mapillary street photos are the main reference. They are CC BY-SA 4.0, so credit the contributor beside each one. A copied house gets an entry in `src/world/fronts.ts` with its wall colour, floors, and upper-floor form.
+
 ## Where the Shapes Come From
 
 - **Outlines and heights** of ordinary buildings come from Google Open Buildings, measured from space. Heights match known towers in the city to within 3 m.
@@ -79,14 +81,18 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A tight junction of lanes below the temple, two to four storeys, with cloth, puppets, and leather hung outside every shop.
 
-**In the game:** Real plots, heights, and lanes. Every wall that faces a lane or a square has shops or doors, not only the first one. Upper floors take one of five forms: long balconies on stone brackets with iron or pierced stone rails, single jharokhas, overhanging storeys, arcades, or shuttered windows under stone hoods. Shutters are sea green, sky blue, or red. Elephants and riders face each other across many doors, copied from paintings in the city. Cloth sellers hang patchworks and mandalas over their shops. Lanes are patched grey tarmac without kerbs or lines, with transformers, cables, banners, and rows of parked scooters.
+**In the game:** Real plots, heights, and lanes. Every wall that faces a lane or a square has shops or doors, not only the first one. Upper floors take one of five forms: long balconies on stone brackets with iron or pierced stone rails, single jharokhas, overhanging storeys, arcades, or shuttered windows under stone hoods. Shutters are sea green, sky blue, or red. Elephants and riders face each other across many doors, copied from paintings in the city. Cloth sellers hang patchworks and mandalas over their shops. Lanes are patched grey tarmac without kerbs or lines, with cables, banners, and rows of parked scooters.
 
-**Still wrong:** The buildings around the chowk are the right height and place, but none copies its real front.
+Eleven houses round Jagdish Chowk copy the Mapillary photos in colour, floors, and upper-floor form. Clockwise from the temple steps: a long cream house with an arched upper floor, flags, and cloth banners. Two white houses up Jagdish Temple Road. A five-storey ochre hotel with teal windows. A pale blue haveli. Ochre houses with green shutters. Low shops, then a pale green house with a black iron balcony. Autos wait in a row by a terracotta fence, motorbikes line the hotel wall, and strings of pennants cross the square.
+
+**Still wrong:** The copied houses use the game's stock windows, doors, and boards, so details differ from the photos. The hotel has no roof pavilion. The four lanes off the chowk are not copied yet. The temple steps have no brass rails.
 
 **Viewpoints:** `jagdish_chowk`, `jagdish_chowk_lane`, `badabazaar`, `badabazaar_shops`
 
 **Photos:**
 
+- [Mapillary 3974941249251733](https://www.mapillary.com/app/?pKey=3974941249251733), one of 19 frames turned round the chowk from the temple steps (shlublu, 2017, CC BY-SA 4.0)
+- [Mapillary 2549993535294698](https://www.mapillary.com/app/?pKey=2549993535294698), Jagdish Temple Road towards the chowk (shravan91, 2016, CC BY-SA 4.0)
 - [20191207 Lake Pichola, Udaipur, 1652 7315](https://commons.wikimedia.org/wiki/File:20191207_Lake_Pichola,_Udaipur,_1652_7315.jpg) (Jakub Hałun, CC BY-SA 4.0)
 - [20191207 Lake Pichola, City Palace, Udaipur, 1516 7254](https://commons.wikimedia.org/wiki/File:20191207_Lake_Pichola,_City_Palace,_Udaipur,_1516_7254.jpg) (Jakub Hałun, CC BY-SA 4.0)
 - [IN Udaipur 0906 (18)](https://commons.wikimedia.org/?curid=126979677) (the chowk from the temple steps at night)

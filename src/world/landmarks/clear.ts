@@ -44,6 +44,7 @@ const DISCS: readonly (readonly [number, number, number])[] = [
 
 /** Axis-aligned boxes as [x0, z0, x1, z1] where a landmark covers the ground. */
 const BOXES: readonly (readonly [number, number, number, number])[] = [
+  [46.5, -377, 63.5, -371.5],
   // City Palace, its slope to the lake, and the hotels.
   [-50, -200, 86, -128],
   [-120, -128, 100, 0],

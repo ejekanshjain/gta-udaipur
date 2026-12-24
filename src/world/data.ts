@@ -1,4 +1,5 @@
 /** Loads and indexes the packed world map built by tools/build_map.py. Runs on the main thread and in the mesh worker. */
+import { LOOKS, type Look } from './fronts'
 
 /** Road classes, widest first. Traffic uses 0 to 5. */
 export const ROAD = {
@@ -140,6 +141,8 @@ export interface Building {
   seed: number
   /** World-space corners, wound so that outward normals are (dz, -dx). */
   pts: Point[]
+  /** The real front of this house, when a street photo was copied. */
+  look?: Look
 }
 
 const SEG_CELL = 64
@@ -594,6 +597,11 @@ export class World {
       if (CLEARED.some(([cx, cz, r]) => (b.pts[0][0] - cx) ** 2 + (b.pts[0][1] - cz) ** 2 < r * r))
         continue
       if (this.blocksWay(b.pts)) continue
+      const look = LOOKS[`${Math.round(b.pts[0][0])},${Math.round(b.pts[0][1])}`]
+      if (look) {
+        b.look = look
+        b.floors = look.floors ?? b.floors
+      }
       if (b.type === BUILDING.oldHouse && b.setback < 7 && inBazaar(...b.pts[0]))
         b.type = BUILDING.oldShop
       // The city has long since grown over the villages inside this box.

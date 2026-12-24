@@ -1406,6 +1406,8 @@ export class Tiler {
     const within = (x: number, z: number) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
     const steel: Rgb = [128, 132, 136]
+    for (const [x, z, h, size] of STANDS)
+      if (within(x, z)) parking.push(x, ground.at(x, z), z, h, size)
     for (const e of w.edgesIn(ox, oz, ox + 255, oz + 255)) {
       const cls = w.edgeClass[e]
       if (cls > ROAD.service || w.deck[e]) continue
@@ -1813,6 +1815,18 @@ export class Tiler {
 
 const NONE = new Float32Array(0)
 const k0 = 41
+/**
+ * Parking spots that street photos show, as x, z, heading, and size: 0 two-wheeler, 1 car, 2 auto.
+ * Autos wait by the fence at Jagdish Chowk, and motorbikes line the hotel wall across the square.
+ */
+const STANDS: readonly (readonly [number, number, number, number])[] = [
+  [49, -373.1, 0, 2],
+  [51.7, -373.1, 0, 2],
+  [54.4, -373.1, 0, 2],
+  [57.1, -373.1, 0, 2],
+  ...[0, 1, 2, 3, 4].map(i => [72.4, -364.2 - i * 0.9, -Math.PI / 2, 0] as const)
+]
+
 const MID_SHOPS = [L.SH_KIRANA, L.SH_SHUT_A, L.SH_SHOWROOM, L.SH_CLOTH, L.SH_SHUT_B, L.SH_BAGS]
 
 /** Keeps the part of a [x, z, u, v] polygon where nx*x + nz*z >= d. */

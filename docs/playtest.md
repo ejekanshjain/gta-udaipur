@@ -123,6 +123,9 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Run from the Karni Mata ridge onto the sunset terrace | Walk on at ground level | A 2.3 m wall and the rail met the path. The terrace now meets the ridge on its east side, and the run takes 6 s | game | fixed |
 | Drive a hatchback down both lanes of Bapu Bazaar past the parking strip | Never touches a parked two-wheeler | Both lanes clear, 210 m in 10 s each way | game | fine |
 | Count mapped houses on the railway and on footpaths | None | 17 stood within a train's width of the rails. 13 had a footpath through them, two of them by Lal Ghat. All but one large hall now make way | map check | fixed, not walked |
+| Run onto Pratap Park, the Mahakaleshwar and Bohra Ganesh terraces, and both hill lookouts | Walk on by steps or at ground level | All five reached in 2 to 8 s. The Bohra Ganesh run ends at the pillared hall, as it should | game | fine |
+| Drive a hatchback up Jagdish Temple Road on its centre and 2 m to each side, past 67, -374 and 75, -394 | Nothing stops the car | A transformer and a power pole stood in the paving. The transformer is gone and the pole stands at the wall. All three runs pass in 4 to 6 s | game | fixed |
+| Stand on the Jagdish temple steps and turn from north to south-east, beside the Mapillary photos | The same houses in the same places | Eleven houses match in colour, floors, and form. Autos wait by the fence and pennants cross the square. Doors, boards, and roof pavilions still differ | game | open |
 
 ## Animals
 
@@ -260,7 +263,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Meera's sharp eye | Slows time and empties its meter | It ran and drained. Nobody was near enough to be marked | game | open |
 | Every new phone app | Opens with your own figures | Works by mouse. Keyboard and controller inside the apps not tried | game | open |
 | Buy the haveli room, go in, sleep, go out | A furnished room, a new morning, full health | All of that, but the room had no ceiling. One is added, not looked at again | game | open |
-| Yard of the haveli room at Lal Ghat | Clear ground | A street transformer stands in the middle of it | game | open |
+| Yard of the haveli room at Lal Ghat | Clear ground | A street transformer stood in the middle of it. Transformers now need open ground 1.1 m clear of every road, and one photo of the yard shows none | game | fixed |
 | Buy the chai stall, then wait for midnight at the puppet shop | It pays its daily income | ₹880 paid, one day of stock used | game | fine |
 | Ignore goondas at a business for 11 hours | They take money and stock | Both gone. The fight itself was not played | game | open |
 | Start a stock run | A wholesaler appears on the map | It does. The drive back was not played | game | open |

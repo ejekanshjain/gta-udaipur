@@ -18,7 +18,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - The hero steps through the closed door of eight cars: the small hatchback, Ambassador, both jeeps, the off-roader, the big SUV, the sports car, and the ambulance. Their doors are part of the body. The vehicle bake can now cut a door out of a body by a box, but these need a shaped cut.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
-- A street transformer stands in the yard of the Lal Ghat home.
 - Kicking someone on the ground uses a standing kick.
 - Opening the map costs a few frames of about 50 ms.
 
@@ -33,6 +32,8 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Ride the train to Pratap Nagar and walk the Lal Ghat footpaths, to confirm in the game that the houses on the line and on the paths are gone.
 - One lane east of the clock tower, near 484, -675, is too narrow for a car at its bend.
 - Ten more loved local spots are still to build: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, Ambrai ghat park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
+- Copy street fronts house by house from Mapillary photos, as `assets-src/PLACES.md` describes. Jagdish Chowk has its first 11 houses. Still to do: the four lanes off the chowk, Bada Bazaar to the clock tower, Gangaur Ghat Marg, Lal Ghat, City Palace Road, Hathi Pol, Bapu Bazaar, Delhi Gate, and Surajpole.
+- At Jagdish Chowk the copied houses still need their own doors, boards, and roof pavilions, and the temple steps need brass rails.
 - Copy the real fronts of the known hotels and restaurants by the lake.
 
 ## Voices

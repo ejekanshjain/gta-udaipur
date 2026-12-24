@@ -18,7 +18,7 @@ import {
   sukhadia
 } from './parks'
 import { bahubali, bohraGanesh, machlaPlatform, mahakaleshwar, pratapPark } from './spots'
-import { aharWall, cityGates, clockTower, gangaur, ghats, jagdish } from './town'
+import { aharWall, cityGates, clockTower, gangaur, ghats, jagdish, jagdishChowk } from './town'
 import { airport, station } from './transport'
 
 export interface LandmarkData {
@@ -125,7 +125,17 @@ const SITES: Site[] = [
   },
   { name: 'Gangaur Ghat', x: -140, z: -380, range: 3000, near: 220, build: gangaur },
   { name: 'Lake Ghats', x: -270, z: -320, range: 3000, near: 330, build: ghats },
-  { name: 'Jagdish Temple', x: 20, z: -357, range: 4000, near: 200, build: jagdish },
+  {
+    name: 'Jagdish Temple',
+    x: 20,
+    z: -357,
+    range: 4000,
+    near: 200,
+    build: k => {
+      jagdish(k)
+      jagdishChowk(k)
+    }
+  },
   ...GATES.map(
     ([name, x, z]): Site => ({
       name,
