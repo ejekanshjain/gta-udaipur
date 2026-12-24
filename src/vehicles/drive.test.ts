@@ -218,6 +218,16 @@ describe('steering with keys', () => {
   /** Widest bend in metres at 20, 40, 60, and 100 km/h with the key held. 0 skips a speed the vehicle can't reach. */
   const BENDS: [VehicleKind, number, number, number, number][] = [
     ['auto', 3.5, 11, 0, 0],
+    ['erickshaw', 3.7, 0, 0, 0],
+    ['escooter', 3, 10, 21, 0],
+    ['old800', 5, 11, 24, 74],
+    ['alto', 5, 10, 22, 70],
+    ['wagon', 5, 10, 22, 70],
+    ['omni', 5, 11, 26, 80],
+    ['venue', 5, 10, 21, 66],
+    ['bolero', 5, 10, 22, 70],
+    ['jeep', 5, 11, 26, 80],
+    ['scorpio', 5, 10, 22, 70],
     ['scooter', 3, 10, 21, 0],
     ['bullet', 3, 10, 21, 58],
     ['hatch', 5, 9, 18, 62],
@@ -227,11 +237,14 @@ describe('steering with keys', () => {
     ['sports', 5, 7, 14, 42],
     ['bus', 6.5, 14, 30, 0],
     ['truck', 6.5, 13, 27, 0],
+    ['minibus', 6, 13, 28, 0],
+    ['tanker', 7, 14, 30, 0],
+    ['digger', 6, 0, 0, 0],
     ['tractor', 5, 0, 0, 0]
   ]
   for (const [kind, ...wide] of BENDS)
     test(`${kind}: a hold builds to a steady bend and a release straightens at once`, () => {
-      const slow = kind === 'bus' || kind === 'truck'
+      const slow = SPECS[kind].class === 'heavy'
       for (const [i, kmh] of [20, 40, 60, 100].entries()) {
         if (!wide[i]) continue
         const { v, press } = keys(kind, kmh)
@@ -258,6 +271,15 @@ describe('steering with keys', () => {
       ['scooter', 50, 38],
       ['bullet', 50, 38],
       ['hatch', 52, 36],
+      ['erickshaw', 50, 0],
+      ['old800', 44, 30],
+      ['alto', 46, 32],
+      ['wagon', 46, 32],
+      ['omni', 42, 28],
+      ['scorpio', 44, 30],
+      ['minibus', 34, 26],
+      ['tanker', 32, 24],
+      ['digger', 34, 0],
       ['taxi', 48, 32],
       ['fortuner', 48, 32],
       ['tempo', 45, 30],

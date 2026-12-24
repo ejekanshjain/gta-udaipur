@@ -3,201 +3,6 @@ import { add, type Build, curve, LOOK, type Look, tinted, type V3 } from './bake
 
 const TAU = Math.PI * 2
 
-/** Canvas hood, frame, and fittings that turn the open rickshaw body into an Udaipur auto. */
-export function buildAutoHood(b: Build) {
-  const canvas = LOOK.canvas
-  const trim = tinted(LOOK.canvas, '#d9a21b')
-  // The roof arches across and sags a little between its ribs.
-  const zs = [0.8, 0.66, 0.5, 0.3, 0.08, -0.14, -0.36, -0.58, -0.8, -0.98, -1.1, -1.18]
-  const top = (z: number) => {
-    const rib = Math.cos(((z - 0.72) / 0.44) * TAU) * 0.012
-    const back = Math.max(0, -z - 0.86)
-    const front = Math.max(0, z - 0.55)
-    return 1.79 + rib - back * back * 2.4 - front * 0.22
-  }
-  const half = (z: number) => 0.62 - Math.max(0, z - 0.6) * 0.18
-  const section = (z: number, drop: number): V3[] => {
-    const t = top(z)
-    const w = half(z)
-    const pts: V3[] = [[w * 1.01, t - drop, z]]
-    for (let i = 0; i <= 10; i++) {
-      const a = (i / 10) * Math.PI
-      const c = Math.cos(a)
-      const s = Math.sin(a)
-      pts.push([Math.sign(c) * Math.abs(c) ** 0.42 * w, t - 0.2 + s ** 0.55 * 0.2, z])
-    }
-    pts.push([-w * 1.01, t - drop, z])
-    return pts.reverse()
-  }
-  const rows = [...zs].reverse().map(z => section(z, 0.27))
-  b.sheet(rows, canvas)
-  b.sheet(
-    rows.map(r => r.map(p => [p[0] * 0.985, p[1] - 0.014, p[2]] as V3).reverse()),
-    tinted(LOOK.canvas, '#3a3431')
-  )
-  // Yellow piping along the valance.
-  for (const s of [1, -1]) {
-    b.tube(
-      zs.map(z => [half(z) * 1.012 * s, top(z) - 0.27, z] as V3),
-      0.009,
-      trim,
-      6
-    )
-    // Rear quarter: canvas from the valance down to the body.
-    const quarter = [-0.5, -0.7, -0.9, -1.08, -1.18].map(z => {
-      const up = top(z) - 0.25
-      const low = 0.79
-      return [0, 0.25, 0.5, 0.75, 1].map(k => {
-        const lean = Math.sin(k * Math.PI) * 0.012
-        return [
-          (half(z) + lean - (1 - k) * 0.035) * s,
-          low + (up - low) * k,
-          z - (z < -1.1 ? (1 - k) * 0.07 : 0)
-        ] as V3
-      })
-    })
-    b.sheet(s > 0 ? quarter : quarter.map(r => [...r].reverse()), canvas)
-    b.tube(
-      [
-        [0.585 * s, 0.79, -0.5],
-        [0.612 * s, 1.2, -0.5],
-        [0.615 * s, 1.52, -0.5]
-      ],
-      0.011,
-      trim,
-      6
-    )
-    // Posts, grab rails, and the side guard.
-    const post = tinted(LOOK.steel, '#2a2a2c', { metal: 0.3, rough: 0.45 })
-    b.tube(
-      [
-        [0.565 * s, 0.5, -0.12],
-        [0.59 * s, 1.0, -0.1],
-        [0.6 * s, 1.62, -0.08]
-      ],
-      0.017,
-      post,
-      8
-    )
-    b.tube(
-      [
-        [0.56 * s, 0.9, 0.76],
-        [0.575 * s, 1.3, 0.76],
-        [0.57 * s, 1.66, 0.74]
-      ],
-      0.017,
-      post,
-      8
-    )
-    b.tube(
-      [
-        [0.59 * s, 1.52, 0.72],
-        [0.605 * s, 1.55, 0.3],
-        [0.605 * s, 1.55, -0.3],
-        [0.61 * s, 1.52, -0.52]
-      ],
-      0.014,
-      post,
-      8
-    )
-    b.tube(
-      [
-        [0.53 * s, 0.79, -0.98],
-        [0.54 * s, 1.02, -0.92],
-        [0.55 * s, 1.03, -0.62],
-        [0.56 * s, 0.8, -0.52]
-      ],
-      0.013,
-      LOOK.steel,
-      8
-    )
-  }
-  // Back curtain with a clear plastic window, cut to the arch of the roof.
-  const edge = section(-1.18, 0.27)
-  const crown = (x: number) => {
-    let y = edge[0][1]
-    for (let i = 0; i + 1 < edge.length; i++) {
-      const [p, q] = [edge[i], edge[i + 1]]
-      if ((p[0] - x) * (q[0] - x) <= 0 && Math.abs(p[0] - q[0]) > 1e-6)
-        y = Math.max(y, p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0]))
-    }
-    return y
-  }
-  const at = (x: number, y: number): V3 => [x, y, -1.182 - 0.07 * (1 - (y - 0.75) / 0.8)]
-  const xs = [-0.61, -0.5, -0.33, 0, 0.33, 0.5, 0.61]
-  const ys = [0.75, 1.13, 1.36, 9]
-  for (let i = 0; i < 6; i++)
-    for (let j = 0; j < 3; j++) {
-      const win = (i === 2 || i === 3) && j === 1
-      const p = (k: number, m: number) => at(xs[k], Math.min(ys[m], crown(xs[k])))
-      b.quad(
-        p(i + 1, j),
-        p(i, j),
-        p(i, j + 1),
-        p(i + 1, j + 1),
-        win ? tinted(LOOK.glass, '#59605f', { rough: 0.25 }) : canvas
-      )
-    }
-  b.tube(
-    [at(-0.33, 1.13), at(0.33, 1.13), at(0.33, 1.36), at(-0.33, 1.36), at(-0.33, 1.13)],
-    0.008,
-    trim,
-    5
-  )
-  const o: V3 = [0, 0, -0.012]
-  b.decal(
-    'd:autoBack',
-    add(at(0.34, 0.87), o),
-    add(at(-0.34, 0.87), o),
-    add(at(-0.34, 1.04), o),
-    add(at(0.34, 1.04), o)
-  )
-  // Partition behind the driver, fare meter, and mirrors.
-  b.tube(
-    [
-      [-0.6, 1.02, -0.1],
-      [0.6, 1.02, -0.1]
-    ],
-    0.014,
-    LOOK.steel,
-    8
-  )
-  b.tube(
-    [
-      [-0.6, 1.3, -0.09],
-      [0.6, 1.3, -0.09]
-    ],
-    0.012,
-    LOOK.steel,
-    8
-  )
-  b.box(0.4, 1.02, 0.78, 0.54, 1.13, 0.86, tinted(LOOK.white, '#e2b32a'), 0.012)
-  b.box(0.42, 1.045, 0.775, 0.52, 1.105, 0.781, { ...LOOK.dark, code: 'dash' })
-  for (const s of [1, -1]) {
-    b.tube(
-      curve(
-        [
-          [0.59 * s, 1.2, 0.86],
-          [0.7 * s, 1.24, 0.9],
-          [0.74 * s, 1.33, 0.9]
-        ],
-        4
-      ),
-      0.007,
-      LOOK.dark,
-      6
-    )
-    b.box(0.74 * s - 0.05, 1.32, 0.885, 0.74 * s + 0.05, 1.48, 0.915, LOOK.dark, 0.012)
-    b.quad(
-      [0.74 * s + 0.042, 1.33, 0.883],
-      [0.74 * s - 0.042, 1.33, 0.883],
-      [0.74 * s - 0.042, 1.47, 0.883],
-      [0.74 * s + 0.042, 1.47, 0.883],
-      LOOK.chrome
-    )
-  }
-}
-
 /** Flashing red and blue bar, with a speaker in the middle. */
 export function lightBar(b: Build, x: number, y: number, z: number, w: number) {
   const h = w / 2
@@ -236,13 +41,15 @@ export function lightBar(b: Build, x: number, y: number, z: number, w: number) {
 }
 
 /** Luggage rail on a bus roof, a ladder up the back, and a few tied bundles. */
-export function roofRack(b: Build, w: number, y: number, z0: number, z1: number) {
-  const s = tinted(LOOK.steel, '#8f9295')
+/** A steel luggage rack. Buses carry bundles on theirs, and a car's is a part of its own that only some cars wear. */
+export function roofRack(b: Build, w: number, y: number, z0: number, z1: number, load = true) {
+  const s = tinted(LOOK.steel, '#8f9295', load ? {} : { part: 'rack' })
+  const top = y + (load ? 0.24 : 0.15)
   for (const x of [-w, w]) {
     b.tube(
       [
-        [x, y + 0.24, z0],
-        [x, y + 0.24, z1]
+        [x, top, z0],
+        [x, top, z1]
       ],
       0.016,
       s,
@@ -250,8 +57,8 @@ export function roofRack(b: Build, w: number, y: number, z0: number, z1: number)
     )
     b.tube(
       [
-        [x, y + 0.12, z0],
-        [x, y + 0.12, z1]
+        [x, y + (load ? 0.12 : 0.08), z0],
+        [x, y + (load ? 0.12 : 0.08), z1]
       ],
       0.011,
       s,
@@ -261,8 +68,8 @@ export function roofRack(b: Build, w: number, y: number, z0: number, z1: number)
   for (const z of [z0, z1])
     b.tube(
       [
-        [-w, y + 0.24, z],
-        [w, y + 0.24, z]
+        [-w, top, z],
+        [w, top, z]
       ],
       0.016,
       s,
@@ -275,7 +82,7 @@ export function roofRack(b: Build, w: number, y: number, z0: number, z1: number)
       b.tube(
         [
           [x, y - 0.06, z],
-          [x, y + 0.24, z]
+          [x, top, z]
         ],
         0.012,
         s,
@@ -291,6 +98,7 @@ export function roofRack(b: Build, w: number, y: number, z0: number, z1: number)
       6
     )
   }
+  if (!load) return
   const cloth = ['#7c4a2a', '#3f5a34', '#8b6a3c', '#4a5568']
   for (let i = 0; i < 4; i++) {
     const z = z0 + 0.7 + i * 0.95
@@ -1029,4 +837,497 @@ export function buildCoach(b: Build) {
       ? b.decal('d:rail', [x, 3.0, 1.9], [x, 3.0, -1.9], [x, 3.24, -1.9], [x, 3.24, 1.9])
       : b.decal('d:rail', [x, 3.0, -1.9], [x, 3.0, 1.9], [x, 3.24, 1.9], [x, 3.24, -1.9])
   }
+}
+
+/** Seven chillies and a lemon on a thread, hung on the bumper against the evil eye. Only some vehicles wear one. */
+export function nimbuMirchi(b: Build, x: number, y: number, z: number) {
+  const part = 'charm'
+  b.tube(
+    [
+      [x, y + 0.1, z],
+      [x, y - 0.1, z]
+    ],
+    0.003,
+    { ...LOOK.dark, part },
+    3
+  )
+  const green = tinted(LOOK.white, '#3f7d22', { part, rough: 0.35 })
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.1
+    const top = y + 0.055 - i * 0.012
+    b.tube(
+      [
+        [x, top, z],
+        [x + Math.cos(a) * 0.022, top - 0.02, z + Math.sin(a) * 0.022],
+        [x + Math.cos(a) * 0.03, top - 0.065, z + Math.sin(a) * 0.03]
+      ],
+      0.006,
+      green,
+      4
+    )
+  }
+  b.box(
+    x - 0.021,
+    y - 0.105,
+    z - 0.021,
+    x + 0.021,
+    y - 0.055,
+    z + 0.021,
+    tinted(LOOK.white, '#e0c21e', { part, rough: 0.4 }),
+    0.021
+  )
+}
+
+/** A marigold string that sags between two points. It shares a part with the lemon and chillies. */
+export function garland(b: Build, from: V3, to: V3, sag: number) {
+  const n = 22
+  const tones = ['#e8860f', '#f2b01c', '#d9660c']
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    const [x, y, z] = [0, 1, 2].map(a => from[a] + (to[a] - from[a]) * t)
+    const r = 0.017 + (i % 3) * 0.002
+    const drop = sag * 4 * t * (1 - t)
+    b.lathe(
+      x,
+      y - drop,
+      z,
+      [
+        [-r, 0.002],
+        [0, r],
+        [r, 0.002]
+      ],
+      tinted(LOOK.canvas, tones[i % 3], { part: 'charm', rough: 0.9 }),
+      5
+    )
+  }
+}
+
+/** Seats, dash, floor, and steering wheel for models whose windows were modelled as solid black panes. */
+export function cabin(
+  b: Build,
+  o: {
+    /** Half the inner width, and the heights of the floor and the seat cushion. */
+    half: number
+    floor: number
+    seat: number
+    /** Middle of the front seats, of the rear bench, and the front edge of the dash. */
+    front: number
+    rear: number
+    dash: number
+    dashTop: number
+    cloth?: string
+  }
+) {
+  const cloth = tinted(LOOK.canvas, o.cloth ?? '#4a4642')
+  const { half, floor, seat, front, rear, dash, dashTop } = o
+  b.box(-half, floor - 0.03, rear - 0.6, half, floor, dash + 0.3, LOOK.dark)
+  b.box(-half, dashTop - 0.24, dash, half, dashTop, dash + 0.42, LOOK.plastic, 0.05)
+  // A bench or a chair: cushion, back, and headrest.
+  const place = (x: number, w: number, z: number) => {
+    b.box(x - w, floor + 0.06, z - 0.24, x + w, seat, z + 0.26, cloth, 0.05)
+    b.tube(
+      [
+        [x, seat - 0.04, z - 0.24],
+        [x, seat + 0.24, z - 0.29],
+        [x, seat + 0.5, z - 0.36]
+      ],
+      0.05,
+      cloth,
+      6
+    )
+    const back = (y0: number, y1: number, q: number, dz: number) =>
+      b.box(x - q, y0, z - 0.31 - dz, x + q, y1, z - 0.2 - dz, cloth, 0.05)
+    back(seat - 0.02, seat + 0.3, w, 0)
+    back(seat + 0.24, seat + 0.54, w * 0.94, 0.05)
+    if (w < 0.4) back(seat + 0.56, seat + 0.72, w * 0.55, 0.08)
+  }
+  place(half * 0.5, half * 0.4, front)
+  place(-half * 0.5, half * 0.4, front)
+  place(0, half * 0.94, rear)
+}
+
+/** The electric rickshaw that carries most of the short hops around the bazaars: tube frame, flat roof, and facing benches. */
+export function buildErickshaw(b: Build) {
+  const paint: Look = { ...LOOK.paint }
+  const steel = tinted(LOOK.steel, '#b9bcbf')
+  const seat = tinted(LOOK.vinyl, '#6d1f24')
+  const dark = LOOK.dark
+  // Chassis, floor, and side skirts.
+  b.box(-0.47, 0.3, -1.28, 0.47, 0.36, 0.62, dark)
+  b.box(-0.5, 0.36, -1.3, 0.5, 0.39, 0.62, tinted(LOOK.plastic, '#3a3d40'))
+  for (const s of [1, -1]) {
+    b.box(s * 0.47, 0.3, -1.3, s * 0.52, 0.56, -0.62, paint, 0.012)
+    b.box(s * 0.47, 0.3, -0.62, s * 0.51, 0.42, 0.3, paint, 0.012)
+    b.box(s * 0.47, 0.3, 0.3, s * 0.51, 0.56, 0.62, paint, 0.012)
+  }
+  // Rear wall with its lamps.
+  b.box(-0.52, 0.3, -1.33, 0.52, 0.98, -1.29, paint, 0.015)
+  for (const s of [1, -1]) {
+    b.box(s * 0.36, 0.62, -1.36, s * 0.48, 0.74, -1.325, LOOK.tail, 0.012)
+    b.box(
+      s * 0.36,
+      0.76,
+      -1.36,
+      s * 0.48,
+      0.83,
+      -1.325,
+      {
+        ...LOOK.lens,
+        color: [0.75, 0.2, 0.01],
+        code: s > 0 ? 'left' : 'right'
+      },
+      0.012
+    )
+  }
+  b.box(-0.5, 0.24, -1.4, 0.5, 0.31, -1.34, steel, 0.02)
+  // Two benches that face each other, with a battery box below each.
+  for (const [z, w] of [
+    [-1.02, 1],
+    [-0.16, -1]
+  ] as const) {
+    b.box(-0.46, 0.39, z - 0.2, 0.46, 0.62, z + 0.2, tinted(LOOK.plastic, '#54585c'), 0.02)
+    b.box(-0.48, 0.62, z - 0.23, 0.48, 0.71, z + 0.23, seat, 0.04)
+    b.box(-0.48, 0.74, z - w * 0.26 - 0.04, 0.48, 1.12, z - w * 0.26 + 0.04, seat, 0.035)
+  }
+  // The driver's seat shares its back with the bench behind.
+  b.box(-0.3, 0.39, 0.16, 0.3, 0.62, 0.5, tinted(LOOK.plastic, '#54585c'), 0.02)
+  b.box(-0.32, 0.62, 0.14, 0.32, 0.7, 0.54, seat, 0.04)
+  // Posts and roof.
+  for (const s of [1, -1]) {
+    for (const [z, top] of [
+      [-1.27, 1.72],
+      [-0.6, 1.73],
+      [0.28, 1.73]
+    ])
+      b.tube(
+        [
+          [s * 0.49, 0.38, z],
+          [s * 0.49, top, z]
+        ],
+        0.016,
+        steel,
+        6
+      )
+    b.tube(
+      [
+        [s * 0.47, 0.5, 1.02],
+        [s * 0.48, 1.0, 0.98],
+        [s * 0.49, 1.72, 0.74]
+      ],
+      0.018,
+      paint,
+      6
+    )
+    for (const y of [0.86, 1.02])
+      b.tube(
+        [
+          [s * 0.49, y, -1.27],
+          [s * 0.49, y, -0.6]
+        ],
+        0.012,
+        steel,
+        6
+      )
+    b.tube(
+      [
+        [s * 0.49, 1.6, -1.27],
+        [s * 0.49, 1.6, 0.28]
+      ],
+      0.012,
+      steel,
+      6
+    )
+  }
+  const roof: V3[][] = []
+  for (let i = 0; i <= 10; i++) {
+    const z = -1.42 + (i / 10) * 2.36
+    const end = Math.max(0, Math.abs(i / 5 - 1) - 0.8) * 0.18
+    roof.push(
+      [-0.58, -0.54, -0.35, 0, 0.35, 0.54, 0.58].map(
+        (x, j) => [x, 1.73 + [0, 0.05, 0.085, 0.1, 0.085, 0.05, 0][j] - end, z] as V3
+      )
+    )
+  }
+  b.sheet(roof, paint)
+  b.sheet(
+    roof.map(r => [...r].reverse().map(p => [p[0], p[1] - 0.02, p[2]] as V3)),
+    tinted(LOOK.canvas, '#cfc9bb')
+  )
+  // A tasselled fringe under the roof edge.
+  const tones = ['#c2185b', '#e8a013', '#1f7a4d']
+  for (const s of [1, -1])
+    for (let i = 0; i < 22; i++) {
+      const z = -1.38 + i * 0.105
+      b.box(
+        s * 0.575 - 0.004,
+        1.645,
+        z,
+        s * 0.575 + 0.004,
+        1.735,
+        z + 0.07,
+        tinted(LOOK.canvas, tones[i % 3])
+      )
+    }
+  // Front cowl, windscreen, and lamps.
+  const cowl: V3[][] = [
+    [0.4, 1.0, 0.36],
+    [0.62, 1.09, 0.44],
+    [0.85, 1.07, 0.48],
+    [1.0, 1.0, 0.48]
+  ].map(([y, z, w]) =>
+    [-1, -0.6, 0, 0.6, 1].map((x, i) => [x * w, y, z + [-0.12, 0, 0.05, 0, -0.12][i]] as V3)
+  )
+  b.sheet(cowl.reverse(), paint)
+  b.quad([-0.46, 1.0, 0.98], [0.46, 1.0, 0.98], [0.47, 1.7, 0.75], [-0.47, 1.7, 0.75], LOOK.glass)
+  b.tube(
+    [
+      [-0.47, 1.0, 0.98],
+      [0.47, 1.0, 0.98]
+    ],
+    0.014,
+    paint,
+    6
+  )
+  b.disc(0, 0.86, 1.115, 0.085, 1, LOOK.chrome, 0.012)
+  b.disc(0, 0.86, 1.125, 0.07, 1, LOOK.lens, 0.018)
+  for (const s of [1, -1])
+    b.disc(s * 0.3, 0.8, 1.075, 0.035, 1, {
+      ...LOOK.lens,
+      color: [0.75, 0.2, 0.01],
+      code: s > 0 ? 'left' : 'right'
+    })
+  // Handlebar and front fork turn together.
+  const fork: Look = { ...steel, part: 'fork' }
+  b.tube(
+    [
+      [-0.3, 1.02, 0.66],
+      [-0.12, 1.06, 0.76],
+      [0.12, 1.06, 0.76],
+      [0.3, 1.02, 0.66]
+    ],
+    0.013,
+    fork,
+    6
+  )
+  for (const s of [1, -1]) {
+    b.tube(
+      [
+        [s * 0.2, 1.045, 0.72],
+        [s * 0.32, 1.015, 0.65]
+      ],
+      0.019,
+      { ...LOOK.rubber, part: 'fork' },
+      6
+    )
+    b.tube(
+      [
+        [s * 0.07, 0.26, 1.05],
+        [s * 0.07, 0.62, 0.92],
+        [s * 0.04, 1.05, 0.76]
+      ],
+      0.017,
+      fork,
+      6
+    )
+  }
+  const guard: V3[][] = []
+  for (let i = 0; i <= 10; i++) {
+    const a = -0.35 + (i / 10) * 2.7
+    guard.push(
+      [-0.075, -0.05, 0.05, 0.075].map(
+        (x, j) =>
+          [
+            x,
+            0.26 + Math.sin(a) * (j % 3 ? 0.3 : 0.27),
+            1.05 - Math.cos(a) * -(j % 3 ? 0.3 : 0.27)
+          ] as V3
+      )
+    )
+  }
+  b.sheet(guard, { ...paint, part: 'fork' })
+  const rim = tinted(LOOK.white, '#b4b8bb', { rough: 0.4 })
+  const wheel = (x: number, z: number, part: string) => {
+    b.lathe(
+      x,
+      0.26,
+      z,
+      [
+        [-0.045, 0.17],
+        [-0.052, 0.21],
+        [-0.035, 0.25],
+        [0, 0.26],
+        [0.035, 0.25],
+        [0.052, 0.21],
+        [0.045, 0.17]
+      ],
+      { ...LOOK.rubber, part },
+      22
+    )
+    b.lathe(
+      x,
+      0.26,
+      z,
+      [
+        [-0.045, 0.17],
+        [-0.03, 0.15],
+        [-0.02, 0.05],
+        [-0.06, 0.03],
+        [-0.06, 0.001]
+      ],
+      { ...rim, part },
+      16
+    )
+    b.lathe(
+      x,
+      0.26,
+      z,
+      [
+        [0.06, 0.001],
+        [0.06, 0.03],
+        [0.02, 0.05],
+        [0.03, 0.15],
+        [0.045, 0.17]
+      ],
+      { ...rim, part },
+      16
+    )
+  }
+  wheel(0, 1.05, 'wheelF')
+  wheel(0.44, -0.86, 'wheelRL')
+  wheel(-0.44, -0.86, 'wheelRR')
+  b.tube(
+    [
+      [-0.42, 0.26, -0.86],
+      [0.42, 0.26, -0.86]
+    ],
+    0.03,
+    dark,
+    6
+  )
+  for (const s of [1, -1])
+    b.tube(
+      [
+        [s * 0.5, 1.1, 0.95],
+        [s * 0.6, 1.16, 0.98]
+      ],
+      0.008,
+      steel,
+      5
+    )
+  for (const s of [1, -1]) b.box(s * 0.58, 1.08, 0.965, s * 0.67, 1.24, 0.985, LOOK.dark, 0.012)
+  b.plate(0, 0.46, -1.345, 0.34, 0.2, -1, 'yellowPlate2')
+  b.plate(0, 0.56, 1.135, 0.3, 0.08, 1, 'yellowPlate')
+}
+
+/** A water carrier's tank and ladder on a lorry chassis, with the painted tailboard below. */
+export function buildTank(b: Build) {
+  const paint: Look = { ...LOOK.paint }
+  const [y, r, z0, z1] = [1.93, 0.92, -4.0, 1.95]
+  const ring = (z: number, k: number, sides = 30): V3[] =>
+    Array.from({ length: sides + 1 }, (_, i) => {
+      const a = (i / sides) * Math.PI * 2
+      return [Math.sin(a) * r * 1.18 * k, y + Math.cos(a) * r * k, z]
+    })
+  const skin: V3[][] = [
+    ring(z0 - 0.17, 0.02),
+    ring(z0 - 0.16, 0.45),
+    ring(z0 - 0.1, 0.82),
+    ring(z0, 1)
+  ]
+  for (let i = 1; i < 6; i++) skin.push(ring(z0 + ((z1 - z0) * i) / 6, 1))
+  skin.push(ring(z1, 1), ring(z1 + 0.1, 0.82), ring(z1 + 0.16, 0.45), ring(z1 + 0.17, 0.02))
+  b.sheet(skin, paint)
+  const steel = tinted(LOOK.steel, '#8f9295')
+  for (const z of [z0 + 0.05, -2.1, 0, z1 - 0.05]) {
+    b.tube(ring(z, 1.012, 24), 0.022, tinted(LOOK.steel, '#5a5d60'), 5)
+    b.box(-0.95, 0.98, z - 0.07, 0.95, 1.35, z + 0.07, LOOK.dark)
+  }
+  // Filling hatch, walkway, and ladder.
+  b.box(-0.24, y + r - 0.03, -1.2, 0.24, y + r + 0.14, -0.75, steel, 0.04)
+  b.box(-0.22, y + r, -3.6, 0.22, y + r + 0.025, 1.5, tinted(LOOK.steel, '#6b6e70'))
+  for (const x of [0.28, 0.62]) {
+    b.tube(
+      [
+        [x, 0.8, z0 - 0.24],
+        [x, y + r * 0.7, z0 - 0.24],
+        [x, y + r + 0.12, z0 + 0.12]
+      ],
+      0.018,
+      steel,
+      6
+    )
+  }
+  for (let i = 0; i < 7; i++)
+    b.tube(
+      [
+        [0.28, 0.95 + i * 0.27, z0 - 0.24],
+        [0.62, 0.95 + i * 0.27, z0 - 0.24]
+      ],
+      0.013,
+      steel,
+      5
+    )
+  // Outlet pipe and valve.
+  b.tube(
+    [
+      [-0.35, 1.1, z0 - 0.05],
+      [-0.35, 0.95, z0 - 0.3],
+      [-0.35, 0.7, z0 - 0.38]
+    ],
+    0.05,
+    steel,
+    8
+  )
+}
+
+/** Side panel around a wheel: a flat sheet between z0 and z1 with a round opening, for bodies whose arches were cut away. */
+export function wheelArch(
+  b: Build,
+  /** Distance from the middle at z0 and at z1. Negative on the right. */
+  [xa, xb]: [number, number],
+  z: number,
+  y: number,
+  r: number,
+  [z0, z1]: [number, number],
+  top: number,
+  bottom: number
+) {
+  const n = 20
+  const side = Math.sign(xa)
+  const out = (y1: number, zz: number): V3 => [xa + ((xb - xa) * (zz - z0)) / (z1 - z0), y1, zz]
+  const face = (p: V3, q: V3, u: V3, v: V3) =>
+    side > 0
+      ? b.quad(p, q, u, v, LOOK.paint, [
+          [1, 0, 0],
+          [1, 0, 0],
+          [1, 0, 0],
+          [1, 0, 0]
+        ])
+      : b.quad(v, u, q, p, LOOK.paint, [
+          [-1, 0, 0],
+          [-1, 0, 0],
+          [-1, 0, 0],
+          [-1, 0, 0]
+        ])
+  const at = (i: number): [V3, V3] => {
+    const a = (i / n) * Math.PI
+    const [c, s] = [Math.cos(a), Math.sin(a)]
+    const reach = Math.min(
+      c > 1e-6 ? (z1 - z) / c : c < -1e-6 ? (z0 - z) / c : 99,
+      s > 1e-6 ? (top - y) / s : 99
+    )
+    return [out(y + s * r, z + c * r), out(y + s * Math.max(r, reach), z + c * Math.max(r, reach))]
+  }
+  for (let i = 0; i < n; i++) {
+    const [[a, d], [e, f]] = [at(i), at(i + 1)]
+    face(a, e, f, d)
+    // A lip turns inwards, so the opening has depth.
+    const inner = (p: V3): V3 => [p[0] - side * 0.09, p[1], p[2]]
+    b.quad(a, e, inner(e), inner(a), LOOK.dark)
+  }
+  for (const [from, to] of [
+    [z + r, z1],
+    [z0, z - r]
+  ])
+    if (to - from > 0.01) face(out(bottom, to), out(bottom, from), out(y, from), out(y, to))
 }

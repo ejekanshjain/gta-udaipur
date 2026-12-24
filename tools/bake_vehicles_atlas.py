@@ -10,7 +10,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SIZE = 4096
 PAD = 8
@@ -104,6 +104,20 @@ def decals():
     text(d, (512, 206), 'मेरा भारत महान', font(HINDI, 88), '#f0c22b', width=480)
     text(d, (512, 306), 'USE DIPPER AT NIGHT', font(LATIN, 46), '#f3efe4', width=470)
     out['d:tailboard'] = im
+    im, d = board(640, 112, '#101214')
+    text(d, (320, 52), '७  सूरजपोल - फतहसागर', font(HINDI, 60), '#ffa52e', width=610)
+    out['d:cityroute'] = im
+    im, d = board(1024, 118, '#f4f1e8')
+    text(d, (350, 56), 'नगर बस सेवा उदयपुर', font(HINDI, 66), '#a3201a', width=600)
+    text(d, (850, 60), 'UDAIPUR CITY BUS', font(LATIN, 38), '#17478f', width=320)
+    out['d:city'] = im
+    im, d = board(1024, 190, '#f2efe4')
+    d.rectangle((0, 0, 1023, 9), fill='#1f7a4d')
+    d.rectangle((0, 180, 1023, 189), fill='#b8201c')
+    text(d, (370, 92), 'पीने का पानी', font(HINDI, 118), '#14509a', width=680)
+    text(d, (875, 66), 'WATER', font(LATIN, 62), '#b8201c', width=250)
+    text(d, (875, 132), 'TANKER', font(LATIN, 62), '#b8201c', width=250)
+    out['d:water'] = im
     im, d = board(512, 128, '#1a1b1d')
     text(d, (256, 60), 'फिर मिलेंगे', font(HINDI, 74), '#f0c22b', width=460)
     out['d:autoBack'] = im
@@ -171,12 +185,32 @@ def repaint(a, mask, ops):
             # Turns one hue into bare white paint that takes the body colour.
             hue, sat, val = hsv(a)
             d = np.abs((hue - o['hue'] + 0.5) % 1 - 0.5)
-            m = smooth(o.get('tol', 0.06), o.get('tol', 0.06) * 0.5, d) * smooth(o.get('sat', 0.3), o.get('sat', 0.3) + 0.15, sat) * smooth(0.12, 0.25, val)
+            m = smooth(o.get('tol', 0.06), o.get('tol', 0.06) * 0.5, d) * smooth(o.get('sat', 0.3), o.get('sat', 0.3) + 0.15, sat) * smooth(o.get('dark', 0.12), o.get('dark', 0.12) + 0.13, val)
             lum = val
             ref = np.median(lum[m > 0.8]) if (m > 0.8).any() else 1
             clean = np.clip(lum / ref, 0, 1.12)[..., None] * 0.9
             a[:] = a * (1 - m[..., None]) + clean * m[..., None]
             mask[:] = np.maximum(mask, m)
+        elif k == 'smudge':
+            # Washes lettering out of a photographed panel and keeps its colour.
+            x0, y0, x1, y1 = [int(v * q) for v, q in zip(o['rect'], (w, h, w, h))]
+            part = Image.fromarray((np.clip(a[y0:y1, x0:x1], 0, 1) * 255).astype(np.uint8))
+            for _ in range(3):
+                part = part.filter(ImageFilter.MedianFilter(9))
+            a[y0:y1, x0:x1] = np.asarray(part.filter(ImageFilter.GaussianBlur(2)), np.float32) / 255
+        elif k == 'two':
+            # A control picture: red holds the shade, green picks the first paint over the second, and blue marks what is painted.
+            shade, first, painted = a[..., 0].copy(), a[..., 1] > 0.5, a[..., 2] > 0.5
+            for which, tone in ((painted & first, None), (painted & ~first, o['second'])):
+                if not which.any():
+                    continue
+                ref = max(0.05, np.percentile(shade[which], 70))
+                v = np.clip(shade / ref, 0.35, 1.1)[..., None] * 0.9
+                c = np.ones(3) if tone is None else np.array([int(tone[i : i + 2], 16) / 255 for i in (1, 3, 5)])
+                a[which] = (v * c)[which]
+                if tone is None:
+                    mask[which] = 1
+            a[~painted] = shade[~painted][..., None]
         elif k == 'light':
             hue, sat, val = hsv(a)
             m = smooth(o.get('val', 0.6), o.get('val', 0.6) + 0.12, val) * smooth(0.22, 0.12, sat)
@@ -198,8 +232,16 @@ def repaint(a, mask, ops):
     return a, mask
 
 
-def load(path, size, mode='RGB'):
-    im = Image.open(path)
+def cropped(im, crop):
+    if not crop:
+        return im
+    w, h = im.size
+    x0, y0 = int(crop[0] * w), int(crop[1] * h)
+    return im.crop((x0, y0, max(x0 + 1, math.ceil(crop[2] * w)), max(y0 + 1, math.ceil(crop[3] * h))))
+
+
+def load(path, size, mode='RGB', crop=None):
+    im = cropped(Image.open(path), crop)
     if im.mode == 'P':
         im = im.convert('RGBA')
     if im.mode == 'RGBA' and mode == 'RGB':
@@ -214,14 +256,15 @@ def main():
     for j in jobs:
         if j['key'] in signs:
             w, h = signs[j['key']].size
-            w, h = w // 2 if j['key'] != 'd:tailboard' else w, h // 2 if j['key'] != 'd:tailboard' else h
+            w, h = w // 2 if j['key'] not in ('d:tailboard', 'd:water') else w, h // 2 if j['key'] not in ('d:tailboard', 'd:water') else h
         else:
-            src = Image.open(j['color'] or j['normal'] or j['surface'])
+            src = cropped(Image.open(j['color'] or j['normal'] or j['surface']), j.get('crop'))
             asp = src.size[1] / src.size[0]
-            w, h = j['size'], max(16, int(round(j['size'] * min(1, asp) / 4)) * 4)
+            big = j['size'] if not j.get('crop') else min(j['size'], max(16, (max(src.size) + 3) // 4 * 4))
+            w, h = big, max(16, int(round(big * min(1, asp) / 4)) * 4)
             if asp > 1:
-                w = max(16, int(round(j['size'] / asp / 4)) * 4)
-                h = j['size']
+                w = max(16, int(round(big / asp / 4)) * 4)
+                h = big
         boxes.append([j, w, h])
     glyph_w, glyph_h = 36, 64
     chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -261,7 +304,7 @@ def main():
             continue
         rx, ry = j['repeat']
         tw, th = max(4, w // rx), max(4, h // ry)
-        a = np.asarray(load(j['color'], (tw, th)), np.float32) / 255 if j['color'] else np.ones((th, tw, 3), np.float32)
+        a = np.asarray(load(j['color'], (tw, th), crop=j.get('crop')), np.float32) / 255 if j['color'] else np.ones((th, tw, 3), np.float32)
         a, m = repaint(a.copy(), np.zeros((th, tw), np.float32), j['ops'])
         full = np.tile(np.dstack([a, m]), (ry, rx, 1))
         full = np.asarray(np.stack([np.asarray(Image.fromarray((np.clip(full[..., c], 0, 1) * 255).astype(np.uint8)).resize((w, h))) for c in range(4)], -1), np.float32) / 255

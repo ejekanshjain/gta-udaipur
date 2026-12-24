@@ -16,7 +16,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 ## Known Faults
 
-- The Ambassador, sports car, and ambulance now open a shaped front door. The hatchback, both jeeps, and the big SUV have the same cut, but the vehicle artist replaces their models and cuts the doors again. Nobody has filmed boarding the open off-roader over its sill.
+- Nobody has filmed boarding the open jeep over its sill.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
 - Kicking someone on the ground uses a standing kick.
 

@@ -5,7 +5,7 @@ import { Sound } from '../audio'
 import { People, type Person } from '../people'
 import { shared } from '../render/shared'
 import { View } from '../render/view'
-import { Fleet, type Vehicle } from '../vehicles'
+import { Fleet, RICKSHAWS, type Vehicle } from '../vehicles'
 import { SPECS } from '../vehicles/specs'
 import { SPILL } from '../vehicles/vehicle'
 import { COVER, type World } from '../world/data'
@@ -1294,7 +1294,7 @@ export class Game {
         this.fauna.startle(v.position, 13, 0.7)
         if (!this.economy.horn(v))
           this.sound.play(
-            v.spec.class === 'bike' || v.kind === 'auto'
+            v.spec.class === 'bike' || RICKSHAWS.has(v.kind)
               ? 'hornBike'
               : v.kind === 'bus'
                 ? 'hornBus'

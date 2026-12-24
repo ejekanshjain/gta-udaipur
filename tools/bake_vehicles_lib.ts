@@ -51,6 +51,24 @@ export interface Soup {
   images: Image[]
 }
 
+/** A list of numbers that grows without boxing them, because some models hold millions of triangles. */
+class Grow<T extends Float32Array | Int32Array> {
+  length = 0
+  constructor(private data: T) {}
+  push(...v: number[]) {
+    if (this.length + v.length > this.data.length) {
+      const Kind = this.data.constructor as new (n: number) => T
+      const next = new Kind(this.data.length * 2)
+      next.set(this.data)
+      this.data = next
+    }
+    for (const x of v) this.data[this.length++] = x
+  }
+  get list() {
+    return this.data.slice(0, this.length) as T
+  }
+}
+
 export function readGlb(bytes: Uint8Array): Soup {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const jl = dv.getUint32(12, true)
@@ -127,9 +145,9 @@ export function readGlb(bytes: Uint8Array): Soup {
     const v = view(im.bufferView)
     return { bytes: bin.subarray(v.at, v.at + v.len), mime: im.mimeType }
   })
-  const corner: number[] = []
-  const mat: number[] = []
-  const node: number[] = []
+  const corner = new Grow(new Float32Array(1 << 20))
+  const mat = new Grow(new Int32Array(1 << 16))
+  const node = new Grow(new Int32Array(1 << 16))
   const nodes: string[] = []
   const mul = (a: number[], b: number[]) => {
     const o = new Array(16).fill(0)
@@ -221,9 +239,9 @@ export function readGlb(bytes: Uint8Array): Soup {
   for (const r of j.scenes[j.scene ?? 0].nodes)
     walk(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], '')
   return {
-    corner: Float32Array.from(corner),
-    mat: Int32Array.from(mat),
-    node: Int32Array.from(node),
+    corner: corner.list,
+    mat: mat.list,
+    node: node.list,
     nodes,
     materials,
     images
@@ -402,4 +420,166 @@ export class RayTree {
     }
     return false
   }
+}
+
+/** What the surface numbers in a packed model mean. */
+const SURFACES = ['plain', 'paint', 'second', 'dark', 'metal', 'head', 'tail', 'beacon', 'signal']
+const JOINTS = ['body', 'steer', 'wheel2', 'wheel3', 'wheel4', 'wheel5']
+
+/**
+ * Reads a packed model: a JSON header, then meshopt vertices and indices. The makers' originals need a login to download,
+ * so these reduced copies stand in for them. Each triangle has a plain colour, and materials are named after the surface.
+ * Call it once MeshoptDecoder is ready.
+ */
+export function readPacked(
+  bytes: Uint8Array,
+  picture: Uint8Array,
+  decoder: {
+    decodeVertexBuffer: (t: Uint8Array, n: number, size: number, s: Uint8Array) => void
+    decodeIndexBuffer: (t: Uint8Array, n: number, size: number, s: Uint8Array) => void
+  }
+): Soup {
+  const base = 4 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true)
+  const h = JSON.parse(new TextDecoder().decode(bytes.subarray(4, base)))
+  const part = ([at, size]: number[]) => bytes.subarray(base + at, base + at + size)
+  const raw = new Uint8Array(h.n * 20)
+  decoder.decodeVertexBuffer(raw, h.n, 20, part(h.vb))
+  const v = new DataView(raw.buffer)
+  const corner: number[] = []
+  const mat: number[] = []
+  const node: number[] = []
+  const nodes: string[] = []
+  const materials: Material[] = []
+  const known = new Map<string, number>()
+  const known2 = new Map<string, number>()
+  for (const [glass, list] of [
+    [false, h.lods[0]],
+    [true, h.glass[0]]
+  ] as const) {
+    const index = new Uint32Array(list[2])
+    if (!index.length) continue
+    decoder.decodeIndexBuffer(new Uint8Array(index.buffer), index.length, 4, part(list))
+    for (let t = 0; t < index.length; t += 3) {
+      const o = index[t] * 20
+      const kind = raw[o + 6] & 15
+      // Number plates come from code.
+      if (kind === 9) continue
+      const extra = raw[o + 6] >> 4
+      // A picture is in use wherever the corners sit on different spots of it.
+      const flat = [1, 2].every(k => v.getUint32(o + 12) === v.getUint32(index[t + k] * 20 + 12))
+      const rgb = [0, 1, 2].map(a => (raw[o + 16 + a] / 255) ** 2.2)
+      const name = `${glass ? 'glass' : SURFACES[kind]}${flat ? '' : ' picture'} rgb${[0, 1, 2].map(a => raw[o + 16 + a])}`
+      const key = `${name} ${raw[o + 7]}`
+      let m = known.get(key)
+      if (m === undefined) {
+        m = materials.length
+        known.set(key, m)
+        materials.push({
+          name,
+          color: [rgb[0], rgb[1], rgb[2], glass ? 0.4 : 1],
+          rough: kind === 4 ? 0.4 - (raw[o + 7] / 255) * 0.26 : 0.9 - (raw[o + 7] / 255) * 0.62,
+          metal: kind === 4 ? 1 : 0,
+          image: flat ? -1 : 0,
+          normal: -1,
+          surface: -1,
+          gloss: false,
+          blend: glass
+        })
+      }
+      const where = `${JOINTS[raw[o + 11]] ?? 'body'}${extra ? ` extra${extra}` : ''}`
+      let d = known2.get(where)
+      if (d === undefined) {
+        d = nodes.push(where) - 1
+        known2.set(where, d)
+      }
+      for (let k = 0; k < 3; k++) {
+        const c = index[t + k] * 20
+        for (let a = 0; a < 3; a++) corner.push(v.getInt16(c + a * 2, true) / 2500)
+        const n = [0, 1, 2].map(a => v.getInt8(c + 8 + a))
+        const l = Math.hypot(...n) || 1
+        corner.push(n[0] / l, n[1] / l, n[2] / l)
+        corner.push(v.getUint16(c + 12, true) / 65535, v.getUint16(c + 14, true) / 65535)
+      }
+      mat.push(m)
+      node.push(d)
+    }
+  }
+  return {
+    corner: Float32Array.from(corner),
+    mat: Int32Array.from(mat),
+    node: Int32Array.from(node),
+    nodes,
+    materials,
+    images: [{ bytes: picture, mime: 'image/webp' }]
+  }
+}
+
+/** Cuts a model with millions of triangles down to about the given number, one material of one node at a time. Call it once the simplifier is ready. */
+export function thin(
+  s: Soup,
+  target: number,
+  simplify: (
+    index: Uint32Array,
+    pos: Float32Array,
+    stride: number,
+    attributes: Float32Array,
+    size: number,
+    weights: number[],
+    lock: null,
+    count: number,
+    error: number
+  ) => [Uint32Array, number]
+): Soup {
+  if (s.mat.length <= target) return s
+  const groups = new Map<string, number[]>()
+  for (let t = 0; t < s.mat.length; t++) {
+    const k = `${s.node[t]}|${s.mat[t]}`
+    const g = groups.get(k)
+    if (g) g.push(t)
+    else groups.set(k, [t])
+  }
+  const corner = new Grow(new Float32Array(1 << 20))
+  const mat: number[] = []
+  const node: number[] = []
+  const box = emptyBox()
+  for (let i = 0; i < s.corner.length; i += 8)
+    grow(box, s.corner[i], s.corner[i + 1], s.corner[i + 2])
+  const unit = Math.max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
+  const keep = target / s.mat.length
+  for (const list of groups.values()) {
+    const ids = new Map<string, number>()
+    const from: number[] = []
+    const index = new Uint32Array(list.length * 3)
+    list.forEach((t, i) => {
+      for (let k = 0; k < 3; k++) {
+        const o = t * 24 + k * 8
+        const c = s.corner
+        const key = `${Math.round((c[o] / unit) * 2e5)},${Math.round((c[o + 1] / unit) * 2e5)},${Math.round((c[o + 2] / unit) * 2e5)},${Math.round(c[o + 3] * 6)},${Math.round(c[o + 4] * 6)},${Math.round(c[o + 5] * 6)}`
+        let id = ids.get(key)
+        if (id === undefined) {
+          id = from.length
+          ids.set(key, id)
+          from.push(o)
+        }
+        index[i * 3 + k] = id
+      }
+    })
+    const pos = new Float32Array(from.length * 3)
+    const att = new Float32Array(from.length * 5)
+    from.forEach((o, i) => {
+      pos.set(s.corner.subarray(o, o + 3), i * 3)
+      att.set(s.corner.subarray(o + 3, o + 8), i * 5)
+    })
+    const goal = Math.max(Math.min(list.length, 150), Math.floor(list.length * keep))
+    const [out] =
+      list.length > goal
+        ? simplify(index, pos, 3, att, 5, [0.3, 0.3, 0.3, 0.1, 0.1], null, goal * 3, 1)
+        : [index]
+    for (const i of out) corner.push(...s.corner.subarray(from[i], from[i] + 8))
+    for (let i = 0; i < out.length; i += 3) {
+      mat.push(s.mat[list[0]])
+      node.push(s.node[list[0]])
+    }
+  }
+  return { ...s, corner: corner.list, mat: Int32Array.from(mat), node: Int32Array.from(node) }
 }

@@ -1,12 +1,11 @@
 {
-  "bullet": {
-    "title": "Yamaha Sports650 XS1 1970",
-    "author": "freeReef",
+  "enfield": {
+    "title": "Bike - Royal Enfield",
+    "author": "adderecreations",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/a72bb4dc5bd2484d88b3a7fdaeaaa8c8",
-    "uid": "a72bb4dc5bd2484d88b3a7fdaeaaa8c8",
-    "path": "glbs/000-134/a72bb4dc5bd2484d88b3a7fdaeaaa8c8.glb",
-    "sha256": "e2c643d407d7e45d12dcefa5e58d07ec577ef882dd5dac9eaafe94aec436699e"
+    "link": "https://sketchfab.com/3d-models/c281cd335877408bb541c9f5e3f647d0",
+    "uid": "c281cd335877408bb541c9f5e3f647d0",
+    "packed": "enfield"
   },
   "commuter": {
     "title": "125cc Naked Motorcycle",
@@ -17,14 +16,22 @@
     "path": "glbs/000-064/c8c2a4c00c464c99969b1fc7503b14d2.glb",
     "sha256": "10d7aea1911eddbd5f231138fb379503fcfbaf85bcc558a61553f3445eda071f"
   },
-  "scooter": {
-    "title": "scooter",
-    "author": "hadiamirudin",
+  "jupiter": {
+    "title": "TVS Jupiter Grande Scooter",
+    "author": "shyam11",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/c1cd90e4a11c43b0bcab34a6fac6c9c7",
-    "uid": "c1cd90e4a11c43b0bcab34a6fac6c9c7",
-    "path": "glbs/000-051/c1cd90e4a11c43b0bcab34a6fac6c9c7.glb",
-    "sha256": "72deaddf1ed27b6fa153596417969ed3cf28251ba14681a058c1abdcace0c0f7"
+    "link": "https://sketchfab.com/3d-models/ec06d06938f24660bb244712ac82f1ad",
+    "uid": "ec06d06938f24660bb244712ac82f1ad",
+    "path": "glbs/000-036/ec06d06938f24660bb244712ac82f1ad.glb",
+    "sha256": "e41c7a197da3e863db38ed094d9aa6d48ee0b48073506688d9c1aca7127692fd"
+  },
+  "escooter": {
+    "title": "OLA Electric Activa",
+    "author": "nijjarcreative",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/e1f193f3097344df851db30d07332257",
+    "uid": "e1f193f3097344df851db30d07332257",
+    "packed": "escooter"
   },
   "oldScooter": {
     "title": "Vespa 200 Rally",
@@ -35,16 +42,31 @@
     "path": "glbs/000-067/e3bfc0046bcf4ecea6e1b291311b8280.glb",
     "sha256": "22569a096736f2893cf4a0d61b174c38d3e08ed80dac6dc85463bbf2decec932"
   },
-  "auto": {
-    "title": "Tuk Tuk",
-    "author": "hariharan.htmfx",
+  "tuktuk": {
+    "title": "Autorikshaw - Indian Tuk Tuk",
+    "author": "bhagathartworks",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/22f4f16b3d30497b827b74c5a2931099",
-    "uid": "22f4f16b3d30497b827b74c5a2931099",
-    "path": "glbs/000-011/22f4f16b3d30497b827b74c5a2931099.glb",
-    "sha256": "72d984b8ecd24133a6ecef5cf5ad2b857b4198e9aff4e6ce30d3144d8d25fda2"
+    "link": "https://sketchfab.com/3d-models/5775d012693741008acff9dad410e92d",
+    "uid": "5775d012693741008acff9dad410e92d",
+    "packed": "auto"
   },
-  "alto": {
+  "old800": {
+    "title": "Maruti 800 AC",
+    "author": "BHP3D",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/adcc7ff83891422d9f3dcaf55debc073",
+    "uid": "adcc7ff83891422d9f3dcaf55debc073",
+    "packed": "maruti800"
+  },
+  "alto800": {
+    "title": "2020 Maruti Suzuki Alto 800",
+    "author": "BHP3D",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/dad66ee4a05a4f51bd0b9bf64ba6d4ef",
+    "uid": "dad66ee4a05a4f51bd0b9bf64ba6d4ef",
+    "packed": "alto800"
+  },
+  "nano": {
     "title": "Tata Nano",
     "author": "BumpkinCZ",
     "licence": "CC BY 4.0",
@@ -53,32 +75,49 @@
     "path": "glbs/000-045/b40695a12723449dbdc5976700c8f1b6.glb",
     "sha256": "284168d5cd448d8bc4cd11cc8cc83b8d0265a7e3212a90c3808ec14933783255"
   },
-  "hatch": {
-    "title": "Modern Hatchback - Low Poly model",
-    "author": "DanielZhabotinsky",
+  "dzire": {
+    "title": "2022 Maruti Suzuki Swift Dzire",
+    "author": "BHP3D",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd",
-    "uid": "055ff8a21b8d4d279debca089e2fafcd",
-    "path": "glbs/000-125/055ff8a21b8d4d279debca089e2fafcd.glb",
-    "sha256": "ee239312a0f7f51f6a78c5fa09f60188347e85bcafc2f1f3177a8422467ba48f"
+    "link": "https://sketchfab.com/3d-models/95451c00cb2d48778f67d798167e7237",
+    "uid": "95451c00cb2d48778f67d798167e7237",
+    "packed": "dzire"
   },
-  "sedan": {
-    "title": "Suzuki Esteem 1998",
-    "author": "temp0.crazy",
+  "swift": {
+    "title": "Suzuki Swift",
+    "author": "CasacadeOperations",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/d0ef65285179484191b75602d67804a1",
-    "uid": "d0ef65285179484191b75602d67804a1",
-    "path": "glbs/000-078/d0ef65285179484191b75602d67804a1.glb",
-    "sha256": "2c877c8d0d237cfff33e7f99c48e05ace9dec88c1b1c64585c1de49e72959168"
+    "link": "https://sketchfab.com/3d-models/218c3c0c6afd4d0eb343bd50d8868fd0",
+    "uid": "218c3c0c6afd4d0eb343bd50d8868fd0",
+    "path": "glbs/000-007/218c3c0c6afd4d0eb343bd50d8868fd0.glb",
+    "sha256": "c52d180486fb5a49b4d0327c8f2583647eead4699334388540914e9b41e40fbf"
   },
-  "taxi": {
-    "title": "Renault Logan 2004",
-    "author": "goooddenis",
+  "wagon": {
+    "title": "Maruti suzuki wagon r",
+    "author": "Gouravsuthar",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/e4f9463f6e004b90bb977d12f6375b9c",
-    "uid": "e4f9463f6e004b90bb977d12f6375b9c",
-    "path": "glbs/000-128/e4f9463f6e004b90bb977d12f6375b9c.glb",
-    "sha256": "370dae417d84388fa4af68d9b24e704146149d5d6bb18f92ca823a4647a0384e"
+    "link": "https://sketchfab.com/3d-models/e6a63979813c4ee8953a740f05aa3d9e",
+    "uid": "e6a63979813c4ee8953a740f05aa3d9e",
+    "path": "glbs/000-125/e6a63979813c4ee8953a740f05aa3d9e.glb",
+    "sha256": "1be67c3a69e2ad1a2108cd4db5349416e82283db317748b69189bbd5a8d1bee6"
+  },
+  "omni": {
+    "title": "Maruti Suzuki Omni x Outlaw Project",
+    "author": "subink",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/a5d4f141ecec45b3a7e4f3a632e9cdc4",
+    "uid": "a5d4f141ecec45b3a7e4f3a632e9cdc4",
+    "path": "glbs/000-142/a5d4f141ecec45b3a7e4f3a632e9cdc4.glb",
+    "sha256": "83a96d41738f7a5327af746e6296a819351e266e0792a493c1416ae289a46848"
+  },
+  "venue": {
+    "title": "2020 Hyundai Venue",
+    "author": "carzgfx",
+    "licence": "CC BY-SA 4.0",
+    "link": "https://sketchfab.com/3d-models/90472979c9a24f31a432b58c06381085",
+    "uid": "90472979c9a24f31a432b58c06381085",
+    "path": "glbs/000-046/90472979c9a24f31a432b58c06381085.glb",
+    "sha256": "eaddb8d2902216e4cad11b9feb07ac6acf904f20645f62722f1c071c45e65ce3"
   },
   "ambassador": {
     "title": "Ambassador",
@@ -89,16 +128,24 @@
     "path": "glbs/000-088/eafc990d622c4496af314b1f92105389.glb",
     "sha256": "8148f46c33211bb3b053285cc8f9bec41ab98190c2203ec90f63caeae6de1bcd"
   },
-  "bolero": {
-    "title": "Range Rover Classic 1991 (low poly)",
-    "author": "IvOfficial",
+  "maxitruck": {
+    "title": "Bolero Maxitruck",
+    "author": "shreyanshchaurasia13",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/2c87d94df1324140898607df63eda695",
-    "uid": "2c87d94df1324140898607df63eda695",
-    "path": "glbs/000-148/2c87d94df1324140898607df63eda695.glb",
-    "sha256": "aac0aaca514aa9b1ec41ccaa0712c49e232acbf3fdda206b1b6fe23735566485"
+    "link": "https://sketchfab.com/3d-models/e8a1eed782024ab9936238885d48eb9e",
+    "uid": "e8a1eed782024ab9936238885d48eb9e",
+    "packed": "maxitruck"
   },
   "thar": {
+    "title": "MAHINDRA THAR 4X4",
+    "author": "NEYCER",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/f045413d71d743c58682881cb7421d64",
+    "uid": "f045413d71d743c58682881cb7421d64",
+    "path": "glbs/000-036/f045413d71d743c58682881cb7421d64.glb",
+    "sha256": "bb5e7ad7575ac083932392796568f2f79a6681db61772b72870a9610829a7907"
+  },
+  "jeep": {
     "title": "Jeep Wrangler (free)",
     "author": "3DFU_XXX",
     "licence": "CC BY 4.0",
@@ -107,14 +154,23 @@
     "path": "glbs/000-122/4528c95e2c0c425585fc3a3f49f6bad9.glb",
     "sha256": "58468496df8e1af2971b36897abd33b4a90e4fe354f9b8f318551ee13400a011"
   },
-  "fortuner": {
-    "title": "2015 Audi Q7",
-    "author": "razor24",
+  "legender": {
+    "title": "2020 Toyota Fortuner Legender",
+    "author": "David_Holiday",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/65917c52e0b24f1289126128600ed7aa",
-    "uid": "65917c52e0b24f1289126128600ed7aa",
-    "path": "glbs/000-099/65917c52e0b24f1289126128600ed7aa.glb",
-    "sha256": "8f40bd0d2fc6028c8e20dc7ad23cb39084ecf97ac2d730262b95cd9518e87ec9"
+    "link": "https://sketchfab.com/3d-models/3d9701bc2610466198f2cea996bd0fdc",
+    "uid": "3d9701bc2610466198f2cea996bd0fdc",
+    "path": "glbs/000-063/3d9701bc2610466198f2cea996bd0fdc.glb",
+    "sha256": "02c3fb14d3ce5739ac79671379fde261c7710c6c46feddffb3bd773c1c137b46"
+  },
+  "scorpio": {
+    "title": "Scorpio (high poly)",
+    "author": "Gouravsuthar",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/72d817ff5bb5467a9a4af5b8bcec3049",
+    "uid": "72d817ff5bb5467a9a4af5b8bcec3049",
+    "path": "glbs/000-122/72d817ff5bb5467a9a4af5b8bcec3049.glb",
+    "sha256": "bfc1cdd62a4882a85494c101b48de31e6e40ade4330b1bc237eaaaea0b9540e5"
   },
   "sports": {
     "title": "Fictional supercar - V12 Goblin",
@@ -125,23 +181,22 @@
     "path": "glbs/000-112/0a20e49ad5774d778567cb5c3f345786.glb",
     "sha256": "9e9c3e082c502bffc45b9313e9cfc1998a6a50339fda5763d9d04f6aedf129eb"
   },
-  "bus": {
-    "title": "Generic Town Bus",
-    "author": "own.guest",
+  "citybus": {
+    "title": "Indian Bus",
+    "author": "khatriparth",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd",
-    "uid": "14fe03d792914d51b6c6250b393c44fd",
-    "path": "glbs/000-154/14fe03d792914d51b6c6250b393c44fd.glb",
-    "sha256": "a8750122cb211145706490e8fbd26ce821d6e8a4074f943974997b2331a02ab9"
+    "link": "https://sketchfab.com/3d-models/67b7998f0f3341a8a96655f96adc1a77",
+    "uid": "67b7998f0f3341a8a96655f96adc1a77",
+    "packed": "citybus"
   },
-  "minibus": {
-    "title": "Bus PAZ",
-    "author": "slavashatrovoy",
+  "etalon": {
+    "title": "Etalon A079 bus low poly easy stylised",
+    "author": "dzhusione",
     "licence": "CC BY 4.0",
-    "link": "https://sketchfab.com/3d-models/e36f7c642f344eaa849db4c0312ef7e2",
-    "uid": "e36f7c642f344eaa849db4c0312ef7e2",
-    "path": "glbs/000-043/e36f7c642f344eaa849db4c0312ef7e2.glb",
-    "sha256": "bd86754e1a101c42305d46f6958b459e8cdb15259198e4f23d61c6c298d7aa94"
+    "link": "https://sketchfab.com/3d-models/a1a4bc64ec224ba18208829f36a8d47d",
+    "uid": "a1a4bc64ec224ba18208829f36a8d47d",
+    "path": "glbs/000-007/a1a4bc64ec224ba18208829f36a8d47d.glb",
+    "sha256": "fe37032db4552dffad61eb3a7a4861e423eca571641d09439e367fae06ec9980"
   },
   "truck": {
     "title": "TATA 2515",
@@ -160,6 +215,15 @@
     "uid": "f000c34e5d2a4d2399ccf1ebb83f956c",
     "path": "glbs/000-013/f000c34e5d2a4d2399ccf1ebb83f956c.glb",
     "sha256": "839e2f7af5540c724deba7f39d50ff70f8bf7e111b81f327b636bc8b2a1193e3"
+  },
+  "digger": {
+    "title": "JCB Backhoe Loader 3CX Tractor",
+    "author": "chimeracreations",
+    "licence": "CC BY 4.0",
+    "link": "https://sketchfab.com/3d-models/5b2d02e1c1c14deba0f9c8d75fff54b6",
+    "uid": "5b2d02e1c1c14deba0f9c8d75fff54b6",
+    "path": "glbs/000-123/5b2d02e1c1c14deba0f9c8d75fff54b6.glb",
+    "sha256": "b7cc933487428241e797e0dfac70919782ef15961224827adb917d7ea53319c6"
   },
   "tempo": {
     "title": "Mini-Truck",

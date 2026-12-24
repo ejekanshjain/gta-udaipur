@@ -4,13 +4,13 @@ import { GROUP } from '../game/physics'
 import { Copter, Plane } from './air'
 import { type Env, Frame } from './body'
 import type { Model, Part } from './models'
-import { SPECS, TUNING, WATERLINE } from './specs'
+import { RICKSHAWS, SPECS, TUNING, WATERLINE } from './specs'
 import type { Input, Mode, VehicleKind, VehicleSpec } from './types'
 import { Hull } from './water'
 import { Bike, Wheels } from './wheels'
 
 /** Off-roaders, which clear steps that stop a low car. */
-const TALL = new Set<VehicleKind>(['thar', 'fortuner', 'bolero', 'police'])
+const TALL = new Set<VehicleKind>(['thar', 'jeep', 'scorpio', 'fortuner', 'bolero', 'police'])
 
 /** Half sizes and centres of the boxes that stand in for each shape. */
 type Shape = [half: [number, number, number], at: [number, number, number]]
@@ -20,6 +20,7 @@ function shapes(kind: VehicleKind, spec: VehicleSpec, m: Model): Shape[] {
   const mid = (m.box[5] + m.box[2]) / 2
   switch (kind) {
     case 'truck':
+    case 'tanker':
       return [
         [
           [w * 0.45, 1.15, 1.05],
@@ -32,6 +33,25 @@ function shapes(kind: VehicleKind, spec: VehicleSpec, m: Model): Shape[] {
         [
           [w * 0.4, 0.2, l * 0.48],
           [0, 0.72, 0]
+        ]
+      ]
+    case 'digger':
+      return [
+        [
+          [0.55, 0.85, 0.85],
+          [0, 2.05, -0.55]
+        ],
+        [
+          [0.9, 0.45, 2.1],
+          [0, 0.95, 0]
+        ],
+        [
+          [1.1, 0.4, 0.35],
+          [0, 0.6, 2.95]
+        ],
+        [
+          [0.35, 1.3, 0.5],
+          [0, 1.9, -2.6]
         ]
       ]
     case 'tractor':
@@ -122,7 +142,7 @@ function shapes(kind: VehicleKind, spec: VehicleSpec, m: Model): Shape[] {
       ]
     ]
   const low = kind === 'sports' ? 0.16 : TALL.has(kind) ? 0.4 : 0.29
-  const tall = kind === 'auto' || kind === 'ambulance' ? 0.46 : 0.3
+  const tall = RICKSHAWS.has(kind) || kind === 'ambulance' || kind === 'omni' ? 0.46 : 0.3
   return [
     [
       [w * 0.48, h * 0.21, l * 0.485],
@@ -221,6 +241,8 @@ export class Vehicle {
   dents = 0
   /** Doors, bonnets, and boot lids that a crash shook loose. */
   readonly panels = new Map<number, Panel>()
+  /** Bits of the parts this one goes without, such as a roof rack or a garland. */
+  bare = 0
   /** Set while a panel tears off, for the fleet to throw it on the road. */
   torn = 0
   /** Smashed lamps: head left and right, tail left and right. */

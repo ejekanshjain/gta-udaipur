@@ -106,6 +106,19 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     nod: 0.0042,
     rock: 1.75
   }),
+  escooter: tune({
+    bend: 14,
+    pull: 4.4,
+    power: 40,
+    brake: 7.6,
+    lock: 0.75,
+    spring: 2.1,
+    mass: 0.44,
+    drive: 'rear',
+    gears: 1,
+    nod: 0.0038,
+    rock: 1.7
+  }),
   oldScooter: tune({
     bend: 13,
     pull: 3.2,
@@ -120,7 +133,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.6
   }),
   auto: tune({
-    bend: 8.8,
+    bend: 9.2,
     pull: 3.3,
     power: 26,
     brake: 6.6,
@@ -138,6 +151,54 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     nod: 0.005,
     rock: 1.7,
     tip: 0.1
+  }),
+  erickshaw: tune({
+    bend: 7.6,
+    pull: 2.6,
+    power: 13,
+    brake: 5.4,
+    grip: 0.88,
+    lock: 0.98,
+    spring: 1.8,
+    damp: 0.36,
+    mass: 0.42,
+    level: 0.5,
+    drive: 'rear',
+    gears: 1,
+    slide: 0.66,
+    kick: 0,
+    lean: 0.007,
+    nod: 0.0045,
+    rock: 1.5,
+    tip: 0.1
+  }),
+  old800: tune({
+    bend: 13.5,
+    pull: 3.1,
+    power: 36,
+    brake: 7.6,
+    grip: 0.96,
+    lock: 0.72,
+    spring: 1.5,
+    gears: 4,
+    lean: 0.0058,
+    nod: 0.0048,
+    rock: 1.45,
+    kick: 0.3
+  }),
+  nano: tune({
+    bend: 13.5,
+    pull: 3,
+    power: 34,
+    grip: 0.96,
+    lock: 0.74,
+    spring: 1.6,
+    mass: 0.54,
+    drive: 'rear',
+    gears: 4,
+    lean: 0.006,
+    rock: 1.6,
+    kick: 0.25
   }),
   alto: tune({
     bend: 14,
@@ -157,6 +218,48 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     lean: 0.004,
     nod: 0.0036,
     rock: 1.6,
+    kick: 0.35
+  }),
+  wagon: tune({
+    bend: 14,
+    pull: 3.5,
+    power: 46,
+    lock: 0.7,
+    spring: 1.5,
+    mass: 0.56,
+    lean: 0.0058,
+    rock: 1.4,
+    kick: 0.3
+  }),
+  omni: tune({
+    bend: 12.5,
+    pull: 3.1,
+    power: 34,
+    brake: 7.2,
+    grip: 0.93,
+    lock: 0.76,
+    spring: 1.5,
+    mass: 0.62,
+    level: 0.66,
+    drive: 'rear',
+    gears: 4,
+    lean: 0.0062,
+    nod: 0.0052,
+    rock: 1.3,
+    kick: 0.25,
+    tip: 0.13
+  }),
+  venue: tune({
+    bend: 15,
+    pull: 4,
+    power: 60,
+    grip: 1.04,
+    loose: 0.3,
+    spring: 1.5,
+    mass: 0.58,
+    gears: 6,
+    lean: 0.0048,
+    rock: 1.35,
     kick: 0.35
   }),
   sedan: tune({ pull: 3.9, power: 56, lean: 0.0045, nod: 0.0036, rock: 1.3, kick: 0.25 }),
@@ -221,6 +324,38 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.1,
     kick: 0.8
   }),
+  jeep: tune({
+    bend: 12.5,
+    pull: 3.6,
+    power: 38,
+    brake: 7,
+    loose: 0.14,
+    spring: 1.6,
+    mass: 0.62,
+    level: 0.7,
+    drive: 'all',
+    gears: 4,
+    lean: 0.0056,
+    nod: 0.0052,
+    rock: 1.35,
+    kick: 0.6
+  }),
+  scorpio: tune({
+    bend: 14,
+    pull: 4,
+    power: 60,
+    brake: 8.2,
+    loose: 0.2,
+    spring: 1.35,
+    mass: 0.68,
+    level: 0.68,
+    drive: 'rear',
+    gears: 6,
+    lean: 0.0062,
+    nod: 0.005,
+    rock: 1,
+    kick: 0.7
+  }),
   fortuner: tune({
     bend: 15.5,
     pull: 4.4,
@@ -261,7 +396,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     power: 14.5,
     brake: 6,
     grip: 0.86,
-    lock: 0.8,
+    lock: 0.84,
     spring: 1.25,
     damp: 0.36,
     mass: 0.98,
@@ -308,6 +443,45 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     nod: 0.003,
     rock: 0.85,
     kick: 0.1
+  }),
+  tanker: tune({
+    bend: 9,
+    pull: 2.7,
+    power: 11,
+    brake: 5.4,
+    grip: 0.86,
+    lock: 0.8,
+    spring: 1.35,
+    damp: 0.34,
+    mass: 1.1,
+    level: 0.6,
+    drive: 'rear',
+    gears: 6,
+    slide: 0.62,
+    // Half-full tanks slosh.
+    lean: 0.006,
+    nod: 0.0038,
+    rock: 0.7,
+    kick: 0
+  }),
+  digger: tune({
+    bend: 8.6,
+    pull: 3.2,
+    power: 9,
+    brake: 5,
+    grip: 0.95,
+    loose: 0.08,
+    lock: 0.85,
+    spring: 2.2,
+    mass: 0.9,
+    level: 0.7,
+    drive: 'all',
+    gears: 4,
+    slide: 0.7,
+    lean: 0.0026,
+    nod: 0.0034,
+    rock: 1.5,
+    kick: 0.2
   }),
   tractor: tune({
     bend: 9,
@@ -418,12 +592,15 @@ const ROWS: Record<VehicleKind, Row> = {
   bullet: [
     'Aravalli Thump 350',
     'bike',
-    [0.88, 1.23, 2.13],
+    [0.78, 1.2, 2.16],
     190,
     122,
     [3.6, 1.35],
-    rider(0.78, -0.22, 0.38),
-    [[0, 1.06, 0.27], 0.34]
+    [
+      [[0, 0.75, -0.17], 'bike', 1],
+      [[0, 0.81, -0.54], 'pillion', 1]
+    ],
+    [[0, 1.0, 0.27], 0.31]
   ],
   commuter: [
     'Mewar Dhavak 110',
@@ -438,12 +615,22 @@ const ROWS: Record<VehicleKind, Row> = {
   scooter: [
     'Pichola Sathi',
     'bike',
-    [0.88, 1.4, 1.76],
-    107,
+    [0.86, 1.25, 1.83],
+    109,
     85,
     [3.3, 1.3],
-    rider(0.78, -0.2, 0.34),
-    [[0, 1.13, 0.18], 0.28]
+    rider(0.75, -0.2, 0.34),
+    [[0, 0.96, 0.28], 0.27]
+  ],
+  escooter: [
+    'Vidyut E1',
+    'bike',
+    [0.86, 1.2, 1.83],
+    121,
+    90,
+    [3.3, 1.3],
+    rider(0.76, -0.2, 0.34),
+    [[0, 1.05, 0.27], 0.25]
   ],
   oldScooter: [
     'Hathi Chaal 150',
@@ -458,24 +645,58 @@ const ROWS: Record<VehicleKind, Row> = {
   auto: [
     'Gangaur Auto',
     'car',
-    [1.4, 1.8, 2.7],
+    [1.3, 1.74, 2.68],
     370,
     56,
     [4.7, 1.9],
     [
-      [[0, 0.74, 0.28], 'auto', -1],
-      [[0.3, 0.72, -0.72], 'passenger', 1],
-      [[-0.3, 0.72, -0.72], 'passenger', -1],
-      [[0, 0.72, -0.72], 'passenger', 1]
+      [[0, 0.61, 0.12], 'auto', -1],
+      [[0.28, 0.58, -0.66], 'passenger', 1],
+      [[-0.28, 0.58, -0.66], 'passenger', -1],
+      [[0, 0.58, -0.66], 'passenger', 1]
     ],
-    [[0, 1.02, 0.86], 0.29]
+    [[0, 1.0, 0.62], 0.25]
+  ],
+  erickshaw: [
+    'Sheher Savari',
+    'car',
+    [1.05, 1.83, 2.78],
+    360,
+    28,
+    [4.6, 1.95],
+    [
+      [[0, 0.7, 0.3], 'auto', -1],
+      [[0.25, 0.71, -0.98], 'passenger', 1],
+      [[-0.25, 0.71, -0.98], 'passenger', -1]
+    ],
+    [[0, 1.03, 0.69], 0.26]
+  ],
+  old800: [
+    'Gauraiya 800',
+    'car',
+    [1.44, 1.4, 3.36],
+    650,
+    122,
+    [5, 1.75],
+    cabin(0.3, 0.37, -0.08, -0.74, false, 0.03),
+    [[-0.3, 0.93, 0.35], 0.15]
   ],
   alto: [
-    'Chidiya 800',
+    'Chidiya LX',
     'car',
-    [1.7, 1.65, 3.1],
+    [1.5, 1.47, 3.43],
+    730,
+    140,
+    [5.1, 1.75],
+    cabin(0.33, 0.4, -0.1, -0.86),
+    [[-0.29, 0.92, 0.29], 0.15]
+  ],
+  nano: [
+    'Titli',
+    'car',
+    [1.5, 1.65, 3.1],
     640,
-    128,
+    105,
     [5, 1.75],
     cabin(0.36, 0.55, 0.04, -0.78),
     [[-0.4, 1.02, 0.45], 0.14]
@@ -483,32 +704,62 @@ const ROWS: Record<VehicleKind, Row> = {
   hatch: [
     'Morni',
     'car',
-    [1.72, 1.45, 3.85],
-    920,
+    [1.72, 1.5, 3.84],
+    890,
     165,
     [5.3, 1.7],
-    cabin(0.36, 0.37, 0.02, -0.84),
-    [[-0.35, 0.95, 0.36], 0.15]
+    cabin(0.36, 0.4, -0.08, -0.86),
+    [[-0.36, 0.95, 0.34], 0.15]
+  ],
+  wagon: [
+    'Dabba VXi',
+    'car',
+    [1.48, 1.64, 3.6],
+    850,
+    150,
+    [5.2, 1.85],
+    cabin(0.3, 0.6, 0, -0.78),
+    [[-0.31, 0.98, 0.44], 0.15]
+  ],
+  omni: [
+    'Parivar Van',
+    'car',
+    [1.42, 1.62, 3.37],
+    790,
+    110,
+    [5.2, 1.9],
+    cabin(0.33, 0.52, 0.6, -0.3),
+    [[-0.33, 1.02, 1.02], 0.15]
+  ],
+  venue: [
+    'Nagina SX',
+    'car',
+    [1.76, 1.58, 4],
+    1120,
+    172,
+    [5.6, 1.85],
+    cabin(0.33, 0.52, 0.02, -0.8),
+    [[-0.34, 1.04, 0.46], 0.15]
   ],
   sedan: [
     'Fateh LX',
     'car',
-    [1.68, 1.42, 4.2],
-    980,
-    168,
-    [5.7, 1.7],
-    cabin(0.36, 0.37, 0.08, -0.82, true, 0.06),
-    [[-0.39, 0.76, 0.48], 0.16]
+    [1.74, 1.49, 3.98],
+    890,
+    172,
+    [5.6, 1.75],
+    cabin(0.35, 0.4, -0.06, -0.86, true, 0.03),
+    [[-0.325, 0.94, 0.34], 0.16]
   ],
   taxi: [
     'Fateh Tour',
     'car',
-    [1.74, 1.53, 4.25],
-    1020,
-    155,
-    [5.7, 1.8],
-    cabin(0.4, 0.51, 0.1, -0.75, true),
-    [[-0.4, 1, 0.5], 0.15]
+    [1.74, 1.56, 3.98],
+    920,
+    158,
+    [5.6, 1.8],
+    cabin(0.35, 0.4, -0.06, -0.86, true, 0.03),
+    [[-0.325, 0.94, 0.34], 0.16]
   ],
   ambassador: [
     'Rajdhani Mark 4',
@@ -523,42 +774,62 @@ const ROWS: Record<VehicleKind, Row> = {
   bolero: [
     'Dungar 4x2',
     'car',
-    [1.7, 1.75, 4.35],
+    [1.76, 1.79, 4.25],
     1620,
     130,
-    [6, 2],
-    cabin(0.4, 0.64, 0.24, -0.95, true, 0.03),
-    [[-0.38, 1.08, 0.62], 0.16]
+    [6, 2.05],
+    cabin(0.39, 0.71, 0.2, -0.75, true, 0.02),
+    [[-0.375, 1.04, 0.74], 0.17]
   ],
   police: [
     'Dungar Police',
     'car',
-    [1.7, 1.9, 4.35],
+    [1.76, 1.95, 4.25],
     1650,
     160,
-    [6, 2],
-    cabin(0.4, 0.64, 0.24, -0.95, true, 0.03),
-    [[-0.38, 1.08, 0.62], 0.16]
+    [6, 2.05],
+    cabin(0.39, 0.71, 0.2, -0.75, true, 0.02),
+    [[-0.375, 1.04, 0.74], 0.17]
   ],
   thar: [
     'Marudhar 4x4',
     'car',
+    [1.82, 1.71, 3.99],
+    1750,
+    152,
+    [5.8, 2],
+    cabin(0.36, 0.65, -0.1),
+    [[-0.36, 1.15, 0.42], 0.17]
+  ],
+  jeep: [
+    'Fauji Jeep',
+    'car',
     [1.9, 1.95, 3.9],
-    1550,
-    145,
+    1350,
+    105,
     [5.8, 2],
     cabin(0.38, 0.88, -0.62, -1.3),
     [[-0.34, 1.32, -0.2], 0.16]
   ],
+  scorpio: [
+    'Bichhu S11',
+    'car',
+    [1.82, 1.98, 4.45],
+    1900,
+    165,
+    [6.2, 2.1],
+    cabin(0.36, 0.75, 0.14, -0.72, true, 0.02),
+    [[-0.37, 1.2, 0.64], 0.16]
+  ],
   fortuner: [
     'Durbar V6',
     'car',
-    [1.9, 1.66, 4.8],
+    [1.86, 1.83, 4.8],
     2100,
     180,
-    [6.3, 2],
-    cabin(0.45, 0.56, 0.05, -0.85, true, 0.03),
-    [[-0.45, 1.06, 0.45], 0.16]
+    [6.4, 2.1],
+    cabin(0.42, 0.67, 0.12, -0.8, true, 0.02),
+    [[-0.42, 1.14, 0.55], 0.16]
   ],
   sports: [
     'Bijli GT',
@@ -573,40 +844,40 @@ const ROWS: Record<VehicleKind, Row> = {
   bus: [
     'Rajasthan Transport',
     'heavy',
-    [2.55, 2.95, 10.6],
-    9800,
+    [2.5, 2.98, 11.4],
+    10200,
     92,
-    [12.5, 3.9],
+    [13, 3.9],
     [
-      [[-0.61, 1.13, 4.12], 'car', 1],
-      ...[1.15, 0.05, -0.7, 2.9].flatMap(
+      [[-0.75, 1.24, 4.55], 'car', 1],
+      ...[1.6, 0.05, -0.96, -2.73].flatMap(
         z =>
           [
-            [[0.62, 0.95, z], 'passenger', 1],
-            [[-0.62, 0.95, z], 'passenger', 1]
+            [[0.79, 1.25, z], 'passenger', 1],
+            [[-0.79, 1.25, z], 'passenger', 1]
           ] as Row[6]
       )
     ],
-    [[-0.61, 1.4, 4.52], 0.2]
+    [[-0.75, 1.44, 5.02], 0.2]
   ],
   minibus: [
-    'Aravalli Yatra',
+    'Nagar Seva',
     'heavy',
-    [2.66, 3.2, 7],
+    [2.45, 3.15, 7.1],
     5200,
-    105,
+    95,
     [9.4, 3.4],
     [
-      [[-0.7, 1.12, 2.38], 'car', -1],
-      ...[1.2, 0.45, -0.3, -1.05].flatMap(
+      [[-0.73, 1.3, 2.42], 'car', -1],
+      ...[0.3, -0.5, -1.3].flatMap(
         z =>
           [
-            [[0.72, 1.12, z], 'passenger', 1],
-            [[-0.72, 1.12, z], 'passenger', 1]
+            [[0.88, 1.25, z], 'passenger', 1],
+            [[-0.88, 1.25, z], 'passenger', 1]
           ] as Row[6]
       )
     ],
-    [[-0.7, 1.35, 2.7], 0.2]
+    [[-0.73, 1.55, 2.86], 0.2]
   ],
   truck: [
     'Mewar Goods Carrier',
@@ -620,6 +891,29 @@ const ROWS: Record<VehicleKind, Row> = {
       [[0.57, 1.5, 3.02], 'passenger', 1]
     ],
     [[-0.55, 1.64, 3.3], 0.21]
+  ],
+  tanker: [
+    'Mewar Jal Tanker',
+    'heavy',
+    [2.6, 3.4, 8.5],
+    11500,
+    72,
+    [11.2, 3.9],
+    [
+      [[-0.57, 1.5, 3.02], 'car', -1],
+      [[0.57, 1.5, 3.02], 'passenger', 1]
+    ],
+    [[-0.55, 1.64, 3.3], 0.21]
+  ],
+  digger: [
+    'Khudai 3D',
+    'heavy',
+    [2.3, 3.4, 6.95],
+    7800,
+    38,
+    [9.4, 3.6],
+    [[[0, 1.45, -0.75], 'car', [1.35, 0, 0.2]]],
+    [[0, 1.72, -0.35], 0.17]
   ],
   tractor: [
     'Kisan 45',
@@ -756,10 +1050,10 @@ export const SPECS = Object.fromEntries(
               0,
               kind === 'bus'
                 ? p[2] > 3.5
-                  ? 3.8
-                  : 4.1
+                  ? 4.7
+                  : 5.05
                 : kind === 'minibus' && p[2] < 2
-                  ? 0.8
+                  ? 1.2
                   : p[2]
             )
       })),
@@ -815,10 +1109,87 @@ const PAINT: Partial<Record<VehicleKind, [number, number][]>> = {
     [0x5f7f5a, 2]
   ],
   auto: [
-    [0xe0a010, 4],
-    [0x176b3a, 3]
+    [0x24262a, 4],
+    [0x1f6a3a, 3]
+  ],
+  old800: [
+    [0xefeee6, 6],
+    [0x8c1b22, 4],
+    [0xa9adb2, 2],
+    [0x2f4a6b, 2],
+    [0x6e7d5f, 1]
+  ],
+  alto: [
+    [0xefeeea, 6],
+    [0xb9bcbe, 4],
+    [0x9c1c1a, 2],
+    [0x6e7377, 2],
+    [0x2a5a94, 1],
+    [0x8a9a3a, 1]
+  ],
+  nano: [
+    [0xd9a514, 3],
+    [0xefeeea, 2],
+    [0xb9bcbe, 2],
+    [0xb3301f, 1],
+    [0x7da0bd, 1]
   ],
   taxi: [[0xeceae4, 1]],
+  escooter: [
+    [0xb9bec6, 3],
+    [0x20242a, 3],
+    [0xefeeea, 2],
+    [0x2f4f6d, 2],
+    [0x8c1c1f, 1]
+  ],
+  erickshaw: [
+    [0xb3201c, 5],
+    [0x1c4f9c, 3],
+    [0x1f7a3f, 3],
+    [0xd99a10, 1]
+  ],
+  wagon: [
+    [0xefeeea, 5],
+    [0xb9bcbe, 4],
+    [0x8a6a4a, 1],
+    [0x9c1c1a, 1],
+    [0x4b5a6b, 1]
+  ],
+  omni: [
+    [0xefeee6, 8],
+    [0xa9adb2, 2],
+    [0x5f7488, 1],
+    [0x8c1b22, 1]
+  ],
+  venue: [
+    [0xefeeea, 4],
+    [0x6e7377, 2],
+    [0xa3201b, 2],
+    [0x16325c, 2],
+    [0x17191c, 1]
+  ],
+  jeep: [
+    [0x4b5638, 4],
+    [0x8a7d57, 2],
+    [0x2a4a3a, 1],
+    [0xc9c4b4, 1]
+  ],
+  scorpio: [
+    [0xefeeea, 6],
+    [0x15171a, 3],
+    [0xa9adb2, 1],
+    [0x7a1a1a, 1]
+  ],
+  bus: [
+    [0xefe9dc, 4],
+    [0xd9d4c4, 1]
+  ],
+  tanker: [
+    [0xe9e6dc, 3],
+    [0x2f6da8, 2],
+    [0x2f7a4a, 1]
+  ],
+  digger: [[0xffffff, 1]],
   ambassador: [
     [0xeceae4, 6],
     [0xd5cda9, 2],
@@ -850,8 +1221,9 @@ const PAINT: Partial<Record<VehicleKind, [number, number][]>> = {
     [0xe6e6e4, 1]
   ],
   minibus: [
-    [0xefece2, 3],
-    [0xe3d8b8, 1]
+    [0xd9651e, 4],
+    [0xe9e4d6, 2],
+    [0x2a63a8, 2]
   ],
   tempo: [
     [0xeceae4, 4],
@@ -877,6 +1249,11 @@ export function pickColor(kind: VehicleKind, r: number) {
   }
   return list[0][0]
 }
+
+/** Three-wheelers with a driver in the middle and open sides. */
+export const RICKSHAWS: ReadonlySet<VehicleKind> = new Set(['auto', 'erickshaw'])
+/** Two-wheelers with a floor for the feet instead of pegs. */
+export const SCOOTERS: ReadonlySet<VehicleKind> = new Set(['scooter', 'escooter', 'oldScooter'])
 
 /** Boats float with this height of the model at the surface. */
 export const WATERLINE: Partial<Record<VehicleKind, number>> = {

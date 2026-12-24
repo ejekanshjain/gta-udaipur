@@ -52,6 +52,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Tricks: wheelies, stoppies, drifts, bail out | basic | driving |
 | Boats, helicopter, plane | basic | driving |
 | Boats at the ghats, aircraft at the airport, and rare cars to find | basic | driving |
+| Streets full of Indian vehicles: 21 cars and vans, 6 two-wheelers, autos, e-rickshaws, city minibuses, tankers, and a digger, mixed by area and hour | done | driving |
+| Lemon and chillies, garlands, and roof racks that only some vehicles wear | done | driving |
 | Vehicles float, flood, and sink in lakes | done | driving |
 | Rush hours, jams that clear, autos that stop anywhere, wrong-side riders, handcarts, quarrels, wedding cars | basic | driving |
 | Drivers who dodge, hoot, flash, chase, and get out | basic | driving |

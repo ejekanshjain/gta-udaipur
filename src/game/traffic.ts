@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { LookId, Person } from '../people'
-import type { Vehicle, VehicleKind } from '../vehicles'
+import { RICKSHAWS, type Vehicle, type VehicleKind } from '../vehicles'
 import { SPECS } from '../vehicles/specs'
 import { COVER, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
@@ -80,59 +80,142 @@ const PV = new THREE.Matrix4()
 /** What drives where, with how common each kind is. Two of every three vehicles in Udaipur have two wheels. */
 type Mix = Partial<Record<VehicleKind, number>>
 const LANE: Mix = {
-  scooter: 30,
+  scooter: 27,
   commuter: 26,
   bullet: 9,
+  escooter: 4,
   oldScooter: 7,
-  auto: 20,
-  tempo: 5,
-  alto: 3
+  auto: 16,
+  erickshaw: 6,
+  tempo: 3,
+  old800: 3,
+  alto: 2
 }
-const TOWN: Mix = {
-  scooter: 25,
+/** Inside the old city walls: small, old, and mostly on two or three wheels. */
+const OLD: Mix = {
+  scooter: 24,
   commuter: 23,
   bullet: 8,
-  oldScooter: 5,
-  auto: 17,
-  hatch: 7,
-  alto: 5,
-  sedan: 4,
-  taxi: 3,
+  escooter: 4,
+  oldScooter: 7,
+  auto: 16,
+  erickshaw: 6,
+  old800: 5,
+  alto: 4,
+  wagon: 2,
+  omni: 2,
+  nano: 1.2,
+  hatch: 2,
+  taxi: 2.5,
+  ambassador: 1.2,
+  bolero: 1,
+  tempo: 3.5
+}
+const TOWN: Mix = {
+  scooter: 23,
+  commuter: 22,
+  bullet: 8,
+  escooter: 4.5,
+  oldScooter: 3.5,
+  auto: 14,
+  erickshaw: 4,
+  alto: 7,
+  hatch: 6,
+  wagon: 5,
+  old800: 2.5,
+  omni: 2,
+  nano: 1,
+  sedan: 3.5,
+  taxi: 3.5,
+  venue: 3,
   bolero: 3,
+  scorpio: 2,
+  thar: 1,
+  jeep: 0.4,
+  ambassador: 0.5,
+  fortuner: 0.8,
   tempo: 5,
-  thar: 2,
-  ambassador: 1.5,
-  fortuner: 2,
-  minibus: 3,
-  bus: 2.5,
+  minibus: 4,
+  bus: 1.6,
+  tanker: 0.8,
+  digger: 0.4,
   tractor: 0.6
 }
 const HIGHWAY: Mix = {
   truck: 16,
+  tanker: 4,
   bus: 7,
-  minibus: 5,
-  sedan: 10,
-  hatch: 10,
+  minibus: 3,
+  digger: 1,
+  tractor: 5,
+  alto: 8,
+  hatch: 8,
+  wagon: 6,
+  sedan: 8,
+  taxi: 7,
+  venue: 5,
   bolero: 9,
-  fortuner: 6,
-  alto: 6,
-  taxi: 5,
-  thar: 4,
-  commuter: 14,
+  scorpio: 5,
+  fortuner: 2,
+  thar: 2,
+  jeep: 1,
+  omni: 2.5,
+  old800: 2.5,
+  commuter: 15,
   bullet: 7,
   scooter: 6,
   tempo: 8,
-  tractor: 5,
   auto: 4
 }
+/** The walled city between the lake, Hathipol, Delhi Gate, Surajpole, and Udaipole, as [x, z] corners. */
+const WALLS: [number, number][] = [
+  [-300, -1000],
+  [400, -1180],
+  [1130, -1020],
+  [1300, -340],
+  [1500, 80],
+  [500, 700],
+  [-200, 500]
+]
+
+/** Whether a place lies inside the old city walls. */
+export function walled(x: number, z: number) {
+  let inside = false
+  WALLS.forEach(([ax, az], i) => {
+    const [bx, bz] = WALLS[(i + 1) % WALLS.length]
+    if (az > z !== bz > z && x < ax + ((bx - ax) * (z - az)) / (bz - az)) inside = !inside
+  })
+  return inside
+}
+
 /** Kinds that mostly stay at home after dark. */
-const DAY = new Set<VehicleKind>(['bus', 'minibus', 'tractor', 'tempo', 'oldScooter'])
+const DAY = new Set<VehicleKind>([
+  'bus',
+  'minibus',
+  'tractor',
+  'digger',
+  'tempo',
+  'oldScooter',
+  'erickshaw',
+  'old800'
+])
+/** Lorries are kept off the city's roads by day, so most of them move at night. */
+const NIGHT = new Set<VehicleKind>(['truck', 'tanker'])
+/** Vans full of schoolchildren, and tankers that fill the roof tanks, each in their own hours. */
+const EXTRA: Partial<Record<VehicleKind, [from: number, to: number, times: number][]>> = {
+  omni: [
+    [7, 8.5, 3],
+    [13, 14.5, 3]
+  ],
+  tanker: [[5.5, 9.5, 2.5]]
+}
 
 function draw(mix: Mix, heavy: boolean, hour: number): VehicleKind {
   const dark = hour < 6 || hour > 21.5
   const weight = (k: VehicleKind, n: number) => {
     if (!heavy && SPECS[k].class === 'heavy') return 0
-    return dark ? (k === 'truck' ? n * 2 : DAY.has(k) ? n * 0.15 : n) : n
+    const busy = EXTRA[k]?.find(([from, to]) => hour >= from && hour < to)?.[2] ?? 1
+    return n * busy * (dark ? (NIGHT.has(k) ? 2 : DAY.has(k) ? 0.15 : 1) : 1)
   }
   const list = Object.entries(mix) as [VehicleKind, number][]
   let at = Math.random() * list.reduce((sum, [k, n]) => sum + weight(k, n), 0)
@@ -180,7 +263,54 @@ export function rush(hour: number) {
   return p + ((q - p) * (hour - a)) / (b - a)
 }
 
-const TWO = new Set<VehicleKind>(['bullet', 'commuter', 'scooter', 'oldScooter'])
+/** Cars left at the kerb, in the old city and elsewhere. */
+const KERB_OLD: VehicleKind[] = [
+  'old800',
+  'alto',
+  'wagon',
+  'nano',
+  'ambassador',
+  'old800',
+  'hatch',
+  'omni',
+  'alto',
+  'taxi',
+  'bolero'
+]
+const KERB: VehicleKind[] = [
+  'alto',
+  'hatch',
+  'sedan',
+  'bolero',
+  'wagon',
+  'old800',
+  'venue',
+  'taxi',
+  'alto',
+  'scorpio',
+  'hatch',
+  'nano',
+  'wagon',
+  'omni',
+  'fortuner',
+  'thar',
+  'sedan',
+  'jeep',
+  'ambassador'
+]
+const KERB_TWO: VehicleKind[] = [
+  'scooter',
+  'commuter',
+  'bullet',
+  'scooter',
+  'commuter',
+  'escooter',
+  'commuter',
+  'scooter',
+  'oldScooter'
+]
+
+const TWO = new Set<VehicleKind>(['bullet', 'commuter', 'scooter', 'escooter', 'oldScooter'])
 
 /** Sideways lines each kind of driver considers, in metres to the right of the lane. */
 const LINES = {
@@ -373,9 +503,16 @@ export class Traffic {
     return l
   }
 
-  private kindFor(e: number): VehicleKind {
+  private kindFor(e: number, x: number, z: number): VehicleKind {
     const w = this.g.world
-    const mix = w.edgeWidth[e] < 5.4 ? LANE : w.edgeClass[e] === ROAD.trunk ? HIGHWAY : TOWN
+    const mix =
+      w.edgeWidth[e] < 5.4
+        ? LANE
+        : w.edgeClass[e] === ROAD.trunk
+          ? HIGHWAY
+          : walled(x, z)
+            ? OLD
+            : TOWN
     return draw(mix, w.edgeWidth[e] >= 6 && w.edgeClass[e] <= ROAD.tertiary, this.g.view.sky.hour)
   }
 
@@ -404,7 +541,7 @@ export class Traffic {
           : w.edgeB[hit.edge]
       if (!canEnter(w, hit.edge, start)) continue
       const wedding = Math.random() < 0.012 && w.edgeWidth[hit.edge] > 5.4
-      const kind = wedding ? 'ambassador' : this.kindFor(hit.edge)
+      const kind = wedding ? 'ambassador' : this.kindFor(hit.edge, hit.x, hit.z)
       const long = SPECS[kind].size.z / 2 + 4
       let clear = true
       for (const v of this.g.fleet.all)
@@ -476,19 +613,20 @@ export class Traffic {
     const men = looks.filter(l => people.info(l).sex === 'm')
     const two = TWO.has(v.kind)
     const crew: LookId[] = [
-      v.kind === 'auto' ? 'driver' : pick(men.length ? men : looks, Math.random())
+      RICKSHAWS.has(v.kind) ? 'driver' : pick(men.length ? men : looks, Math.random())
     ]
     const full = Math.random()
-    if (v.spec.seats.length > 1 && full < (two ? 0.42 : v.kind === 'auto' ? 0.7 : 0.35))
+    if (v.spec.seats.length > 1 && full < (two ? 0.42 : RICKSHAWS.has(v.kind) ? 0.7 : 0.35))
       crew.push(pick(looks, Math.random()))
-    if (full < (two ? 0.09 : v.kind === 'auto' ? 0.35 : 0)) crew.push(pick(looks, Math.random()))
+    if (full < (two ? 0.09 : RICKSHAWS.has(v.kind) ? 0.35 : 0))
+      crew.push(pick(looks, Math.random()))
     return crew
   }
 
   /** Gives the crew bodies near the player and takes them away again further off. */
   private seatRiders(c: Car, d: number) {
     const { people } = this.g
-    const open = TWO.has(c.v.kind) || c.v.kind === 'auto' || c.v.kind === 'tractor'
+    const open = TWO.has(c.v.kind) || RICKSHAWS.has(c.v.kind) || c.v.kind === 'tractor'
     const reach = open ? 105 : 42
     if (c.riders.length) {
       if (d < reach * 1.2) return
@@ -548,7 +686,13 @@ export class Traffic {
     const off = Math.atan2(dx, dz) - c.heading
     const miss = Math.atan2(Math.sin(off), Math.cos(off))
     const circle =
-      spec.class === 'bike' ? 2 : spec.class === 'heavy' ? 7.5 : spec.kind === 'auto' ? 2.6 : 4.4
+      spec.class === 'bike'
+        ? 2
+        : spec.class === 'heavy'
+          ? 7.5
+          : RICKSHAWS.has(spec.kind)
+            ? 2.6
+            : 4.4
     // Turning back on a narrow street takes a tighter lock than the map leaves room for.
     const lock = Math.abs(miss) > 1.3 ? 2.2 / circle : 1 / circle
     const want = THREE.MathUtils.clamp(
@@ -692,7 +836,7 @@ export class Traffic {
     const dodging = time < c.dodge
     const lines =
       LINES[
-        two ? 'bike' : me.kind === 'auto' ? 'auto' : me.spec.class === 'heavy' ? 'heavy' : 'car'
+        two ? 'bike' : RICKSHAWS.has(me.kind) ? 'auto' : me.spec.class === 'heavy' ? 'heavy' : 'car'
       ]
     let best = -1e9
     let to = c.shiftTo
@@ -888,7 +1032,7 @@ export class Traffic {
     this.hootAt = time + 1.6 + Math.random() * 2.4
     const k = c.v.spec
     const id =
-      k.class === 'bike' || k.kind === 'auto'
+      k.class === 'bike' || RICKSHAWS.has(k.kind)
         ? 'hornBike'
         : k.kind === 'bus'
           ? 'hornBus'
@@ -906,7 +1050,7 @@ export class Traffic {
   private rageAt = 0
   private hoot(c: Car, how: number) {
     const id =
-      TWO.has(c.v.kind) || c.v.kind === 'auto'
+      TWO.has(c.v.kind) || RICKSHAWS.has(c.v.kind)
         ? 'hornBike'
         : c.v.spec.class === 'heavy'
           ? 'hornTruck'
@@ -1068,7 +1212,7 @@ export class Traffic {
   private pullOver(c: Car, d: number) {
     const { time } = this.g
     const { kind } = c.v
-    const picks = kind === 'auto' || kind === 'bus' || kind === 'minibus' || kind === 'tempo'
+    const picks = RICKSHAWS.has(kind) || kind === 'bus' || kind === 'minibus' || kind === 'tempo'
     c.stopAt = time + (picks ? 25 + Math.random() * 60 : 60 + Math.random() * 160)
     if (!picks && Math.random() < 0.75) return
     // Not in the middle of a junction.
@@ -1082,7 +1226,7 @@ export class Traffic {
       c.v.indicator = 0
     })
     // A passenger gets down and walks off. Close to you nobody should pop out of a seat.
-    if (kind !== 'auto' || c.riders.length < 2 || d < 16) return
+    if (!RICKSHAWS.has(kind) || c.riders.length < 2 || d < 16) return
     this.g.later(2.5, () => {
       const p = c.riders[c.riders.length - 1]
       if (c.riders.length < 2 || c.v.mode !== 'rail' || c.speed > 1) return
@@ -1178,7 +1322,7 @@ export class Traffic {
 
   /** Sets off a car's alarm, which brings the street's eyes to it. */
   alarm(v: Vehicle) {
-    if (v.spec.class !== 'car' || v.kind === 'auto' || hash(v.seed, 8) > 0.6) return
+    if (v.spec.class !== 'car' || RICKSHAWS.has(v.kind) || hash(v.seed, 8) > 0.6) return
     this.alarms.set(v, this.g.time + 14)
   }
   private readonly alarms = new Map<Vehicle, number>()
@@ -1260,24 +1404,12 @@ export class Traffic {
           const size = a[i + 4]
           const kind: VehicleKind =
             size === 0 || size === 3
-              ? pick(['scooter', 'commuter', 'bullet', 'scooter', 'commuter', 'oldScooter'], r)
+              ? pick(KERB_TWO, r)
               : size === 2 || size === 4
-                ? 'auto'
-                : pick(
-                    [
-                      'alto',
-                      'hatch',
-                      'sedan',
-                      'bolero',
-                      'hatch',
-                      'thar',
-                      'alto',
-                      'ambassador',
-                      'fortuner',
-                      'taxi'
-                    ],
-                    r
-                  )
+                ? r < 0.22
+                  ? 'erickshaw'
+                  : 'auto'
+                : pick(walled(P.x, P.z) ? KERB_OLD : KERB, r)
           const v = fleet.spawn(kind, a[i], a[i + 1] + 0.012, a[i + 2], a[i + 3], { mode: 'rest' })
           v.locked = true
           this.parked.set(key, v)

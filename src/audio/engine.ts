@@ -17,7 +17,8 @@ const LEVEL: Record<EngineKind, [gain: number, near: number]> = {
   tractor: [0.7, 8],
   boat: [0.5, 7],
   prop: [0.9, 16],
-  heli: [1, 20]
+  heli: [1, 20],
+  electric: [0.2, 4]
 }
 const MAX_VOICES = 12
 const TAU = 0.045

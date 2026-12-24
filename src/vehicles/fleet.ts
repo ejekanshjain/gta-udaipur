@@ -10,7 +10,7 @@ import { Lamps } from './lamps'
 import { type Library, loadLibrary, type Part } from './models'
 import { CAPACITY, Renderer } from './render'
 import type { Tuning } from './specs'
-import { pickColor, SPECS } from './specs'
+import { pickColor, RICKSHAWS, SPECS } from './specs'
 import type { Mode, VehicleKind } from './types'
 import { Vehicle } from './vehicle'
 import { Hull, swell } from './water'
@@ -26,6 +26,21 @@ const TINT = new THREE.Color()
 const TURN = new THREE.Quaternion()
 /** Torn-off panels bounce off the street and each other, but never stop a vehicle or trip a person. */
 const LITTER = (0x0010 << 16) | 0x0011
+
+/** Parts that only some vehicles wear, and the share that does. Drivers who live off their vehicle are twice as careful. */
+const WORN: Record<string, number> = { charm: 0.32, rack: 0.24 }
+const DIESEL = new Set<VehicleKind>(['auto', 'bolero', 'tempo', 'jeep', 'scorpio', 'ambassador'])
+const ELECTRIC = new Set<VehicleKind>(['escooter', 'erickshaw'])
+const HIRED = new Set<VehicleKind>([
+  'taxi',
+  'auto',
+  'erickshaw',
+  'tempo',
+  'truck',
+  'tanker',
+  'bus',
+  'minibus'
+])
 
 /** What the drawing code needs to know about a model's moving parts. */
 interface Rig {
@@ -85,7 +100,7 @@ export class Fleet {
     this.group.add(this.draw.group, this.effects.group, this.lamps.group)
     for (const [name, m] of ready.models) {
       const bikeFront = m.parts.find(p => p.name === 'wheelF')
-      const rake = name === 'auto' ? 0.28 : 0.46
+      const rake = RICKSHAWS.has(name as VehicleKind) ? 0.28 : 0.46
       const r = bikeFront ? (bikeFront.box[4] - bikeFront.box[1]) / 2 : 0
       const z = bikeFront ? bikeFront.pivot[2] - Math.tan(rake) * (0.95 - r) - 0.04 : 0
       this.rigs.set(name, {
@@ -159,6 +174,10 @@ export class Fleet {
       o.tuning,
       o.top
     )
+    model.parts.forEach((p, i) => {
+      const share = WORN[p.name]
+      if (share && hash(seed, 41, i) > share * (HIRED.has(kind) ? 2 : 1)) v.bare |= 1 << i
+    })
     this.list.add(v)
     for (const h of v.handles) this.byCollider.set(h, v)
     TINT.setHex(color)
@@ -330,9 +349,11 @@ export class Fleet {
     const size =
       v.kind === 'auto' || v.kind === 'tractor'
         ? 0.0035
-        : v.kind === 'truck' || v.kind === 'bullet'
-          ? 0.002
-          : 0.0006
+        : v.kind === 'escooter' || v.kind === 'erickshaw'
+          ? 0
+          : v.kind === 'truck' || v.kind === 'tanker' || v.kind === 'digger' || v.kind === 'bullet'
+            ? 0.002
+            : 0.0006
     const a = size * (1.2 - v.rpm * 0.7)
     v.position.y += Math.sin(this.time * 88 + v.seed) * a
     v.position.x += Math.sin(this.time * 71 + v.seed * 2) * a * 0.6
@@ -446,7 +467,7 @@ export class Fleet {
     for (const p of rig.parts) {
       const n = p.name
       const loose = v.panels.get(p.index)
-      if (loose?.gone) {
+      if (loose?.gone || (v.bare >> p.index) & 1) {
         draw.hide(slot, p.index)
         continue
       }
@@ -682,7 +703,7 @@ export class Fleet {
           ? [0.3, 2, 0.75]
           : v.kind === 'policeBoat'
             ? [0.32, 2.7, 0.55]
-            : [0.34, 1.83, 0.35]
+            : [0.34, 1.94, 0.35]
       W.set(phase ? x : -x, y, z)
         .applyQuaternion(v.quaternion)
         .add(v.position)
@@ -727,9 +748,14 @@ export class Fleet {
     if (v.wet > 0.12) this.churn(v, dt)
     else v.splashed = false
     const close = far < 2500
-    if (v.engineOn && close && v.spec.class !== 'boat' && v.spec.class !== 'air') {
-      const diesel =
-        v.spec.class === 'heavy' || v.kind === 'auto' || v.kind === 'bolero' || v.kind === 'tempo'
+    if (
+      v.engineOn &&
+      close &&
+      v.spec.class !== 'boat' &&
+      v.spec.class !== 'air' &&
+      !ELECTRIC.has(v.kind)
+    ) {
+      const diesel = v.spec.class === 'heavy' || DIESEL.has(v.kind)
       const push = v.mode === 'rail' ? Math.max(0, v.dip * 20) : Math.max(0, v.input.throttle)
       if (Math.random() < dt * (diesel ? 7 + push * 26 : 4 + push * 6)) {
         const box = v.model.box

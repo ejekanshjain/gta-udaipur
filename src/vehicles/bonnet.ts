@@ -3,14 +3,21 @@ import type { Lod, Model } from './models'
 
 /** Where the bonnet lies on models that have it welded to the body: rear edge, front edge, and half width. */
 const LIDS: Record<string, [from: number, to: number, half: number]> = {
-  alto: [0.72, 1.3, 0.5],
-  sedan: [0.72, 1.88, 0.58],
-  taxi: [0.72, 1.86, 0.58],
+  nano: [0.72, 1.3, 0.5],
+  alto: [0.86, 1.5, 0.52],
+  old800: [0.8, 1.5, 0.55],
+  sedan: [0.96, 1.7, 0.6],
+  taxi: [0.96, 1.7, 0.6],
   ambassador: [0.74, 1.86, 0.45],
-  bolero: [0.86, 1.98, 0.52],
-  police: [0.86, 1.98, 0.52],
-  thar: [0.82, 1.72, 0.46],
-  fortuner: [0.72, 2.05, 0.62],
+  bolero: [0.92, 1.82, 0.55],
+  police: [0.92, 1.82, 0.55],
+  hatch: [0.9, 1.62, 0.6],
+  wagon: [0.86, 1.5, 0.52],
+  venue: [0.95, 1.72, 0.6],
+  jeep: [0.82, 1.72, 0.46],
+  thar: [0.75, 1.66, 0.55],
+  scorpio: [1.1, 1.98, 0.6],
+  fortuner: [0.98, 2.05, 0.65],
   sports: [0.98, 1.88, 0.5]
 }
 const FLOATS = ['position', 'uv', 'tint', 'normal'] as const

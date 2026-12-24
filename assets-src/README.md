@@ -70,48 +70,58 @@ Looks named `veer_*` and `meera_*` are outfits a player can buy. They share the 
 
 ## Vehicles
 
-`vehicles/models.json` lists the source models with their links, licences, and checksums. The bake downloads each one from the [Objaverse](https://huggingface.co/datasets/allenai/objaverse) copy of Sketchfab into `claude-scratchpad/vehicles/cache`, so the originals stay out of Git.
+`vehicles/models.json` lists the source models with their links, licences, and checksums. The bake downloads each one from the [Objaverse](https://huggingface.co/datasets/allenai/objaverse) copy of Sketchfab into `claude-scratchpad/vehicles/cache`, so the originals stay out of Git. Models that need a Sketchfab login come as reduced copies in `vehicles/packed/`: a `.bin` with meshopt vertices and indices, and a `.webp` picture. `readPacked` in `tools/bake_vehicles_lib.ts` reads them.
 
 ```sh
 bun tools/bake_vehicles.ts              # bake everything
 bun tools/bake_vehicles.ts bus auto     # rebake these and reuse the rest
 bun tools/bake_vehicles.ts --list bus   # print a model's loose pieces
+bun tools/bake_vehicles.ts --draft bus out.bin   # save the sorted triangles before the slow steps
+python3 tools/bake_electric_sound.py    # add the hum of electric rickshaws and scooters
 ```
 
 - `bake_vehicles_models.ts` says which pieces are wheels, doors, and lamps, and what gets removed or repainted.
-- `bake_vehicles_code.ts` builds the tourist boat, rickshaw hood, trolley, luggage racks, light bars, and railway coach.
+- `bake_vehicles_code.ts` builds the electric rickshaw, water tank, tourist boat, trolley, cabins, luggage racks, light bars, garlands, lemon and chillies, and railway coach.
 - `bake_vehicles_atlas.py` paints the signs and packs the textures.
 
 Every model below was changed: we removed maker's marks, recoloured the paint, simplified the mesh, and added Indian fittings. The game shows these credits.
 
-| Used For                  | Source Model                                                                                            | Author            | Licence   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------- | --------- |
-| Aravalli Thump 350        | [Yamaha Sports650 XS1 1970](https://sketchfab.com/3d-models/a72bb4dc5bd2484d88b3a7fdaeaaa8c8)           | freeReef          | CC BY 4.0 |
-| Mewar Dhavak 110          | [125cc Naked Motorcycle](https://sketchfab.com/3d-models/c8c2a4c00c464c99969b1fc7503b14d2)              | drydoctoregg      | CC BY 4.0 |
-| Pichola Sathi             | [scooter](https://sketchfab.com/3d-models/c1cd90e4a11c43b0bcab34a6fac6c9c7)                             | hadiamirudin      | CC BY 4.0 |
-| Hathi Chaal 150           | [Vespa 200 Rally](https://sketchfab.com/3d-models/e3bfc0046bcf4ecea6e1b291311b8280)                     | fakevalerie       | CC BY 4.0 |
-| Gangaur Auto              | [Tuk Tuk](https://sketchfab.com/3d-models/22f4f16b3d30497b827b74c5a2931099)                             | hariharan.htmfx   | CC BY 4.0 |
-| Chidiya 800               | [Tata Nano](https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6)                           | BumpkinCZ         | CC BY 4.0 |
-| Morni                     | [Modern Hatchback - Low Poly model](https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd)   | DanielZhabotinsky | CC BY 4.0 |
-| Fateh LX                  | [Suzuki Esteem 1998](https://sketchfab.com/3d-models/d0ef65285179484191b75602d67804a1)                  | temp0.crazy       | CC BY 4.0 |
-| Fateh Tour                | [Renault Logan 2004](https://sketchfab.com/3d-models/e4f9463f6e004b90bb977d12f6375b9c)                  | goooddenis        | CC BY 4.0 |
-| Rajdhani Mark 4           | [Ambassador](https://sketchfab.com/3d-models/eafc990d622c4496af314b1f92105389)                          | Rex172004         | CC BY 4.0 |
-| Dungar 4x2, Dungar Police | [Range Rover Classic 1991 (low poly)](https://sketchfab.com/3d-models/2c87d94df1324140898607df63eda695) | IvOfficial        | CC BY 4.0 |
-| Marudhar 4x4              | [Jeep Wrangler (free)](https://sketchfab.com/3d-models/4528c95e2c0c425585fc3a3f49f6bad9)                | 3DFU_XXX          | CC BY 4.0 |
-| Durbar V6                 | [2015 Audi Q7](https://sketchfab.com/3d-models/65917c52e0b24f1289126128600ed7aa)                        | razor24           | CC BY 4.0 |
-| Bijli GT                  | [Fictional supercar - V12 Goblin](https://sketchfab.com/3d-models/0a20e49ad5774d778567cb5c3f345786)     | ollitei           | CC BY 4.0 |
-| Rajasthan Transport bus   | [Generic Town Bus](https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd)                    | own.guest         | CC BY 4.0 |
-| Aravalli Yatra minibus    | [Bus PAZ](https://sketchfab.com/3d-models/e36f7c642f344eaa849db4c0312ef7e2)                             | slavashatrovoy    | CC BY 4.0 |
-| Mewar Goods Carrier       | [TATA 2515](https://sketchfab.com/3d-models/be4e08a68a0441f8a41619c3abd73a3a)                           | danieljorge435    | CC BY 4.0 |
-| Kisan 45                  | [Tractor_231220](https://sketchfab.com/3d-models/f000c34e5d2a4d2399ccf1ebb83f956c)                      | 3DError404        | CC BY 4.0 |
-| Gilehri Load              | [Mini-Truck](https://sketchfab.com/3d-models/71e499219de548a7a1be74c237b6a2fb)                          | roy.gearloft.in   | CC BY 4.0 |
-| Sewa Ambulance            | [Suzuki Carry Minivan](https://sketchfab.com/3d-models/5c0007c0c6ed4d298b8c80646efa09d2)                | ProPolyModels     | CC BY 4.0 |
-| Jal Bijli                 | [2008 212X Yamaha Wakeboard Boat](https://sketchfab.com/3d-models/df598113531f4c74ac48c6e0a530b6c0)     | boatusfoundation  | CC BY 4.0 |
-| Jal Police                | [Tow Boat](https://sketchfab.com/3d-models/86939cf48b914951aa3c6ed2bc8bb446)                            | boatusfoundation  | CC BY 4.0 |
-| Garuda Trainer            | [Piper Pa 28 "Cadet"](https://sketchfab.com/3d-models/ba310f1e1ba349c7a54ab9db92e48970)                 | helijah           | CC BY 4.0 |
-| Baaz 130                  | [Helicopter](https://sketchfab.com/3d-models/5052016c9a3b4f3c82c206974aba3fbf)                          | surveytown        | CC BY 4.0 |
-| Mewar Air jet             | [A320-200 with cockpit (ver VIII)](https://sketchfab.com/3d-models/8006237df31a4b1c8fd5f692194328e9)    | TonyWony          | CC BY 4.0 |
-| Diesel locomotive         | [Train](https://sketchfab.com/3d-models/e3307e04504f4e90a39c326212f5eeba)                               | MakerGamesStudios | CC BY 4.0 |
+| Used For                              | Source Model                                                                                               | Author               | Licence      |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------- | ------------ |
+| Aravalli Thump 350                    | [Bike - Royal Enfield](https://sketchfab.com/3d-models/c281cd335877408bb541c9f5e3f647d0)                   | adderecreations      | CC BY 4.0    |
+| Mewar Dhavak 110                      | [125cc Naked Motorcycle](https://sketchfab.com/3d-models/c8c2a4c00c464c99969b1fc7503b14d2)                 | drydoctoregg         | CC BY 4.0    |
+| Pichola Sathi                         | [TVS Jupiter Grande Scooter](https://sketchfab.com/3d-models/ec06d06938f24660bb244712ac82f1ad)             | shyam11              | CC BY 4.0    |
+| Vidyut E1                             | [OLA Electric Activa](https://sketchfab.com/3d-models/e1f193f3097344df851db30d07332257)                    | nijjarcreative       | CC BY 4.0    |
+| Hathi Chaal 150                       | [Vespa 200 Rally](https://sketchfab.com/3d-models/e3bfc0046bcf4ecea6e1b291311b8280)                        | fakevalerie          | CC BY 4.0    |
+| Gangaur Auto                          | [Autorikshaw - Indian Tuk Tuk](https://sketchfab.com/3d-models/5775d012693741008acff9dad410e92d)           | bhagathartworks      | CC BY 4.0    |
+| Gauraiya 800                          | [Maruti 800 AC](https://sketchfab.com/3d-models/adcc7ff83891422d9f3dcaf55debc073)                          | BHP3D                | CC BY 4.0    |
+| Chidiya LX                            | [2020 Maruti Suzuki Alto 800](https://sketchfab.com/3d-models/dad66ee4a05a4f51bd0b9bf64ba6d4ef)            | BHP3D                | CC BY 4.0    |
+| Titli                                 | [Tata Nano](https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6)                              | BumpkinCZ            | CC BY 4.0    |
+| Fateh LX, Fateh Tour                  | [2022 Maruti Suzuki Swift Dzire](https://sketchfab.com/3d-models/95451c00cb2d48778f67d798167e7237)         | BHP3D                | CC BY 4.0    |
+| Morni                                 | [Suzuki Swift](https://sketchfab.com/3d-models/218c3c0c6afd4d0eb343bd50d8868fd0)                           | CasacadeOperations   | CC BY 4.0    |
+| Dabba VXi                             | [Maruti suzuki wagon r](https://sketchfab.com/3d-models/e6a63979813c4ee8953a740f05aa3d9e)                  | Gouravsuthar         | CC BY 4.0    |
+| Parivar Van                           | [Maruti Suzuki Omni x Outlaw Project](https://sketchfab.com/3d-models/a5d4f141ecec45b3a7e4f3a632e9cdc4)    | subink               | CC BY 4.0    |
+| Nagina SX                             | [2020 Hyundai Venue](https://sketchfab.com/3d-models/90472979c9a24f31a432b58c06381085)                     | carzgfx              | CC BY-SA 4.0 |
+| Rajdhani Mark 4                       | [Ambassador](https://sketchfab.com/3d-models/eafc990d622c4496af314b1f92105389)                             | Rex172004            | CC BY 4.0    |
+| Dungar 4x2, Dungar Police             | [Bolero Maxitruck](https://sketchfab.com/3d-models/e8a1eed782024ab9936238885d48eb9e)                       | shreyanshchaurasia13 | CC BY 4.0    |
+| Marudhar 4x4                          | [MAHINDRA THAR 4X4](https://sketchfab.com/3d-models/f045413d71d743c58682881cb7421d64)                      | NEYCER               | CC BY 4.0    |
+| Fauji Jeep                            | [Jeep Wrangler (free)](https://sketchfab.com/3d-models/4528c95e2c0c425585fc3a3f49f6bad9)                   | 3DFU_XXX             | CC BY 4.0    |
+| Durbar V6                             | [2020 Toyota Fortuner Legender](https://sketchfab.com/3d-models/3d9701bc2610466198f2cea996bd0fdc)          | David_Holiday        | CC BY 4.0    |
+| Bichhu S11                            | [Scorpio (high poly)](https://sketchfab.com/3d-models/72d817ff5bb5467a9a4af5b8bcec3049)                    | Gouravsuthar         | CC BY 4.0    |
+| Bijli GT                              | [Fictional supercar - V12 Goblin](https://sketchfab.com/3d-models/0a20e49ad5774d778567cb5c3f345786)        | ollitei              | CC BY 4.0    |
+| Rajasthan Transport bus               | [Indian Bus](https://sketchfab.com/3d-models/67b7998f0f3341a8a96655f96adc1a77)                             | khatriparth          | CC BY 4.0    |
+| Nagar Seva city minibus               | [Etalon A079 bus low poly easy stylised](https://sketchfab.com/3d-models/a1a4bc64ec224ba18208829f36a8d47d) | dzhusione            | CC BY 4.0    |
+| Mewar Goods Carrier, Mewar Jal Tanker | [TATA 2515](https://sketchfab.com/3d-models/be4e08a68a0441f8a41619c3abd73a3a)                              | danieljorge435       | CC BY 4.0    |
+| Kisan 45                              | [Tractor_231220](https://sketchfab.com/3d-models/f000c34e5d2a4d2399ccf1ebb83f956c)                         | 3DError404           | CC BY 4.0    |
+| Khudai 3D                             | [JCB Backhoe Loader 3CX Tractor](https://sketchfab.com/3d-models/5b2d02e1c1c14deba0f9c8d75fff54b6)         | chimeracreations     | CC BY 4.0    |
+| Gilehri Load                          | [Mini-Truck](https://sketchfab.com/3d-models/71e499219de548a7a1be74c237b6a2fb)                             | roy.gearloft.in      | CC BY 4.0    |
+| Sewa Ambulance                        | [Suzuki Carry Minivan](https://sketchfab.com/3d-models/5c0007c0c6ed4d298b8c80646efa09d2)                   | ProPolyModels        | CC BY 4.0    |
+| Jal Bijli                             | [2008 212X Yamaha Wakeboard Boat](https://sketchfab.com/3d-models/df598113531f4c74ac48c6e0a530b6c0)        | boatusfoundation     | CC BY 4.0    |
+| Jal Police                            | [Tow Boat](https://sketchfab.com/3d-models/86939cf48b914951aa3c6ed2bc8bb446)                               | boatusfoundation     | CC BY 4.0    |
+| Garuda Trainer                        | [Piper Pa 28 "Cadet"](https://sketchfab.com/3d-models/ba310f1e1ba349c7a54ab9db92e48970)                    | helijah              | CC BY 4.0    |
+| Baaz 130                              | [Helicopter](https://sketchfab.com/3d-models/5052016c9a3b4f3c82c206974aba3fbf)                             | surveytown           | CC BY 4.0    |
+| Mewar Air jet                         | [A320-200 with cockpit (ver VIII)](https://sketchfab.com/3d-models/8006237df31a4b1c8fd5f692194328e9)       | TonyWony             | CC BY 4.0    |
+| Diesel locomotive                     | [Train](https://sketchfab.com/3d-models/e3307e04504f4e90a39c326212f5eeba)                                  | MakerGamesStudios    | CC BY 4.0    |
 
 Open `dev/vehicles.html` to check the result.
 

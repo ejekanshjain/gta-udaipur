@@ -80,6 +80,8 @@ export class Build {
 
   /** A box with rounded edges when r is above 0. */
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, l: Look, r = 0) {
+    // Mirrored calls give the corners the other way round, which would turn the box inside out.
+    if (x0 > x1) [x0, x1] = [x1, x0]
     if (!r) {
       const p = (i: number, j: number, k: number): V3 => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0]
       this.quad(p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1), l)

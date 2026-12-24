@@ -1,6 +1,6 @@
 import type * as THREE from 'three'
 import { shared } from '../../render/shared'
-import type { Vehicle } from '../../vehicles'
+import type { Vehicle, VehicleKind } from '../../vehicles'
 import { clearSky } from '../clock'
 import type { Game } from '../game'
 import { fields } from '../save'
@@ -13,6 +13,9 @@ import { type Checkpoint, type MissionDef, MissionEnd, Script } from './script'
 import { Site } from './site'
 import { Speech } from './speech'
 import { STORY } from './story'
+
+/** Vehicles that take passengers for money. */
+const HIRES = new Set<VehicleKind>(['auto', 'erickshaw', 'taxi'])
 
 /** Viewpoints that pay out when you photograph them. */
 const SPOTS: [id: string, name: string, x: number, z: number][] = [
@@ -222,7 +225,8 @@ export class Missions {
     if (
       !this.active &&
       p.inVehicle &&
-      (p.vehicle?.kind === 'auto' || p.vehicle?.kind === 'taxi') &&
+      p.vehicle &&
+      HIRES.has(p.vehicle.kind) &&
       !this.g.police.stars
     )
       return 'Press {E} to look for passengers'
@@ -272,7 +276,7 @@ export class Missions {
       else if (!this.active && !g.activities.prompt()) {
         if (g.economy.use() || this.buy()) return
         const v = g.player.vehicle
-        if (g.player.inVehicle && (v?.kind === 'auto' || v?.kind === 'taxi') && !g.police.stars)
+        if (g.player.inVehicle && v && HIRES.has(v.kind) && !g.police.stars)
           void this.start(fares(g, v))
       }
     }

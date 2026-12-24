@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Limb, Person } from '../people'
-import type { Vehicle } from '../vehicles'
+import { RICKSHAWS, SCOOTERS, type Vehicle } from '../vehicles'
 import type { Game } from './game'
 import { Npc } from './npc'
 import type { Player } from './player'
@@ -147,7 +147,7 @@ export class Boarding {
       // A driver comes out of their own door.
       if (i > 0 && (!twin || this.victim)) return
       // Two-wheelers, autos, and tractors are open on both sides.
-      const open = v.spec.class === 'bike' || v.kind === 'auto' || v.kind === 'tractor'
+      const open = v.spec.class === 'bike' || RICKSHAWS.has(v.kind) || v.kind === 'tractor'
       const sides = open ? [s.door.x, -s.door.x] : [s.door.x]
       for (const dx of sides) {
         const door = this.place(i, Math.sign(dx))
@@ -772,7 +772,7 @@ export class Boarding {
     person.stoop = 0.3 * Math.sin(span(t, 0.1, 0.8) * Math.PI)
     if (t > 0.42) this.sit(0.45)
     // Scooters have a step to walk through. Motorcycles need the leg over the back.
-    const scooter = v.kind === 'scooter' || v.kind === 'oldScooter'
+    const scooter = SCOOTERS.has(v.kind)
     B.set(0, scooter ? s.y - 0.34 : s.y + 0.24, scooter ? s.z + 0.42 : s.z - 0.46)
     this.swing(over, this.foot(over), this.rest(over, C), span(t, 0.16, 0.82), 0, B)
     person.reachFor(prop, this.world(this.foot(prop).x, this.foot(prop).y, this.foot(prop).z, V))
@@ -803,7 +803,7 @@ export class Boarding {
     this.pose(k, k, 1 - span(t, 0.08, 0.5), 0, 1)
     person.stoop = 0.3 * Math.sin(span(t, 0, 0.7) * Math.PI)
     if (t > 0.16) this.rise(0.4)
-    const scooter = v.kind === 'scooter' || v.kind === 'oldScooter'
+    const scooter = SCOOTERS.has(v.kind)
     B.set(0, scooter ? s.y - 0.34 : s.y + 0.24, scooter ? s.z + 0.42 : s.z - 0.46)
     // The far foot finds the ground first, and the body stands on it while the other leg comes over.
     this.swing(prop, this.rest(prop, C), this.foot(prop), span(t, 0, 0.2), 0.05)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { ACTIONS, type Action, type Area, type LookId, type Person } from '../../people'
+import { RICKSHAWS } from '../../vehicles'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
 import type { Fright } from '../reckless'
@@ -344,7 +345,7 @@ export class Talk {
           ? 'truckDriver'
           : v.kind === 'oldScooter'
             ? 'uncle'
-            : v.kind === 'auto'
+            : RICKSHAWS.has(v.kind)
               ? this.driverOf(v)
               : crew.length
                 ? voiceOf(crew[0], riders[0]?.seed ?? 0.4)

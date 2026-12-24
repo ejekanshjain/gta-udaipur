@@ -27,17 +27,24 @@ export interface RaceSpec {
 }
 
 const CARS: VehicleKind[] = [
+  'old800',
+  'nano',
   'alto',
+  'wagon',
+  'omni',
   'hatch',
+  'venue',
   'sedan',
   'taxi',
   'ambassador',
   'bolero',
   'thar',
+  'jeep',
+  'scorpio',
   'fortuner',
   'sports'
 ]
-const BIKES: VehicleKind[] = ['bullet', 'commuter', 'scooter', 'oldScooter']
+const BIKES: VehicleKind[] = ['bullet', 'commuter', 'scooter', 'escooter', 'oldScooter']
 
 export const RACES: RaceSpec[] = [
   {

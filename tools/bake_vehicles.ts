@@ -3,6 +3,7 @@
  *
  * Usage: bun tools/bake_vehicles.ts            bake everything
  *        bun tools/bake_vehicles.ts sedan bus  rebake these and reuse the rest from the cache
+ *        bun tools/bake_vehicles.ts --draft bus out.bin  save the sorted triangles before the slow steps, for a preview
  *        bun tools/bake_vehicles.ts --list bus  print the loose pieces of a model in vehicle space
  *
  * Source models download on first use from the links in assets-src/vehicles/models.json into
@@ -12,7 +13,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import { MeshoptEncoder } from 'meshoptimizer'
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import {
   type Box,
@@ -23,14 +24,16 @@ import {
   pieces,
   RayTree,
   readGlb,
-  type Soup
+  readPacked,
+  type Soup,
+  thin
 } from './bake_vehicles_lib'
 import { type Decal, MODELS, type Model, type Pick, type Repaint } from './bake_vehicles_models'
 import { Build, LOOK, type Look } from './bake_vehicles_parts'
 
 const root = path.resolve(import.meta.dirname, '..')
 const cache = path.join(root, 'claude-scratchpad/vehicles/cache')
-const SOURCES: Record<string, { uid: string; path: string; sha256: string }> = await Bun.file(
+const SOURCES: Record<string, { path?: string; packed?: string; sha256?: string }> = await Bun.file(
   path.join(root, 'assets-src/vehicles/models.json')
 ).json()
 
@@ -47,6 +50,8 @@ interface Texture {
   size: number
   /** How many times the picture repeats across the mesh. */
   repeat: [number, number]
+  /** The part of the picture to keep: left, top, right, bottom. */
+  crop?: [number, number, number, number]
   ops: Repaint[]
 }
 
@@ -61,9 +66,17 @@ interface Baked {
 /** 18 floats a vertex: position, normal, uv, colour, occlusion, rough, metal, code, part, glass, texture. */
 const W = 18
 
-async function source(id: string) {
+async function source(id: string, limit?: number) {
   const s = SOURCES[id]
   if (!s) throw new Error(`models.json has no entry for ${id}.`)
+  if (s.packed) {
+    const at = path.join(root, 'assets-src/vehicles/packed', s.packed)
+    const [bin, picture] = await Promise.all([
+      Bun.file(`${at}.bin`).bytes(),
+      Bun.file(`${at}.webp`).bytes()
+    ])
+    return readPacked(bin, picture, MeshoptDecoder)
+  }
   mkdirSync(cache, { recursive: true })
   const file = path.join(cache, `${id}.glb`)
   if (!existsSync(file)) {
@@ -77,7 +90,14 @@ async function source(id: string) {
   const sum = createHash('sha256').update(bytes).digest('hex')
   if (sum !== s.sha256)
     throw new Error(`Model ${id} does not match its checksum, so the bake stopped.`)
-  return readGlb(bytes)
+  const soup = readGlb(bytes)
+  if (!limit) return soup
+  return thin(soup, limit, (index, pos, stride, a, size, w, lock, count, error) =>
+    MeshoptSimplifier.simplifyWithAttributes(index, pos, stride, a, size, w, lock, count, error, [
+      'Permissive',
+      'Prune'
+    ])
+  )
 }
 
 /** Moves the model so that +z is forward, y = 0 is the ground, and the length is right. */
@@ -92,6 +112,16 @@ function place(s: Soup, m: Model, keep: Uint8Array) {
   const Y = up.map(v => v / ul)
   const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]
   const b = emptyBox()
+  if (m.above) {
+    const [nx, ny, nz, d] = m.above
+    for (let t = 0; t < keep.length; t++)
+      if (
+        [0, 8, 16].some(
+          k => c[t * 24 + k] * nx + c[t * 24 + k + 1] * ny + c[t * 24 + k + 2] * nz < d
+        )
+      )
+        keep[t] = 0
+  }
   for (let i = 0; i < c.length; i += 8) {
     for (const o of [i, i + 3]) {
       const [a, d, e] = [c[o], c[o + 1], c[o + 2]]
@@ -99,8 +129,9 @@ function place(s: Soup, m: Model, keep: Uint8Array) {
       c[o + 1] = a * Y[0] + d * Y[1] + e * Y[2]
       c[o + 2] = a * Z[0] + d * Z[1] + e * Z[2]
     }
-    if (keep[Math.floor(i / 24)]) grow(b, c[i], c[i + 1], c[i + 2])
   }
+  for (let i = 0; i < c.length; i += 8)
+    if (keep[Math.floor(i / 24)]) grow(b, c[i], c[i + 1], c[i + 2])
   const k = m.length / (b[5] - b[2])
   const [sx, sy, sz] = m.shift ?? [0, 0, 0]
   const flip = m.mirror ? -1 : 1
@@ -322,7 +353,7 @@ function project(d: Decal, corner: number[], looks: Tagged[]) {
   }
 }
 
-async function bake(name: string, list = false): Promise<Baked> {
+async function bake(name: string, list = false, draft = ''): Promise<Baked> {
   const m = MODELS[name]
   const t0 = performance.now()
   // Triangles: corners (8 floats each) plus a look and a source picture.
@@ -330,12 +361,24 @@ async function bake(name: string, list = false): Promise<Baked> {
   const looks: Tagged[] = []
   let s: Soup | null = null
   if (m.source) {
-    s = await source(m.source)
+    s = await source(m.source, m.thin)
     const src = s
     const names = () =>
       Array.from(src.mat, (i, t) => `${src.nodes[src.node[t]]}|${src.materials[i].name}|`)
     const kept = (label: string[]) => Uint8Array.from(label, l => (m.without?.test(l) ? 0 : 1))
-    place(s, m, kept(names()))
+    const solid = kept(names())
+    place(s, m, solid)
+    if (m.above) {
+      // A scan leaves its ground behind, once the vehicle has been measured without it.
+      const held = [...solid.keys()].filter(t => solid[t])
+      const corner = new Float32Array(held.length * 24)
+      held.forEach((t, i) => {
+        corner.set(src.corner.subarray(t * 24, t * 24 + 24), i * 24)
+      })
+      src.corner = corner
+      src.mat = Int32Array.from(held, t => src.mat[t])
+      src.node = Int32Array.from(held, t => src.node[t])
+    }
     const known = new Map<Pick, Face[]>()
     const bounds = (r: Pick) => known.get(r) ?? (known.set(r, planes(r)).get(r) as Face[])
     const panels = m.rules.filter(r => r.slice).map(bounds)
@@ -513,11 +556,16 @@ async function bake(name: string, list = false): Promise<Baked> {
   const textures: Texture[] = []
   const used = new Map<string, number>()
   const span = new Map<string, [number, number]>()
+  /** Materials that show the same picture with the same edits share one copy, even across two vehicles of one source. */
+  const editOf = (q: Soup['materials'][number]) =>
+    m.images?.findIndex(e => e.match.test(q.name)) ?? -1
   const keyOf = (l: Tagged) => {
     if (l.tex) return l.tex
     if (l.image < 0 || !s) return ''
     const q = s.materials[l.image]
-    return q.image < 0 && q.normal < 0 && q.surface < 0 ? '' : `${name}:${l.image}`
+    return q.image < 0 && q.normal < 0 && q.surface < 0
+      ? ''
+      : `${m.source}:${q.image}:${q.normal}:${q.surface}:${editOf(q)}`
   }
   const keys = looks.map(keyOf)
   for (let t = 0; t < n; t++) {
@@ -535,11 +583,45 @@ async function bake(name: string, list = false): Promise<Baked> {
       span.set(keys[t], w)
     }
   }
+  // Shared pictures hold much that a model never shows, so each use keeps only its own corner of them.
+  const crops = new Map<string, [number, number, number, number]>()
+  if (m.crop) {
+    for (let t = 0; t < n; t++) {
+      if (!keys[t] || looks[t].tex) continue
+      const c = crops.get(keys[t]) ?? [1, 1, 0, 0]
+      for (let k = 0; k < 3; k++) {
+        const o = t * 24 + k * 8 + 6
+        c[0] = Math.min(c[0], corner[o])
+        c[1] = Math.min(c[1], corner[o + 1])
+        c[2] = Math.max(c[2], corner[o])
+        c[3] = Math.max(c[3], corner[o + 1])
+      }
+      crops.set(keys[t], c)
+    }
+    for (const c of crops.values())
+      for (const a of [0, 1]) {
+        c[a] = Math.max(0, c[a] - 0.002)
+        c[a + 2] = Math.min(1, Math.max(c[a + 2], c[a]) + 0.002)
+      }
+    for (let t = 0; t < n; t++) {
+      const c = looks[t].tex ? undefined : crops.get(keys[t])
+      if (!c) continue
+      for (let k = 0; k < 3; k++)
+        for (const a of [0, 1]) {
+          const o = t * 24 + k * 8 + 6 + a
+          corner[o] = (corner[o] - c[a]) / (c[a + 2] - c[a])
+        }
+    }
+  }
   mkdirSync(path.join(cache, 'img'), { recursive: true })
   const write = async (i: number) => {
     if (i < 0 || !s) return ''
     const im = s.images[i]
-    const f = path.join(cache, 'img', `${m.source}_${i}.${im.mime.includes('png') ? 'png' : 'jpg'}`)
+    const f = path.join(
+      cache,
+      'img',
+      `${m.source}_${i}.${im.mime.includes('png') ? 'png' : im.mime.includes('webp') ? 'webp' : 'jpg'}`
+    )
     if (!existsSync(f)) await Bun.write(f, im.bytes)
     return f
   }
@@ -565,14 +647,17 @@ async function bake(name: string, list = false): Promise<Baked> {
     const rep = span.get(k) ?? [1, 1]
     // Long repeats would eat the atlas, so they are cut and wrapped here.
     const lim = over?.repeat ?? 2
+    const size = over?.size ?? m.texture ?? 512
+    const tile: [number, number] = [Math.min(rep[0], lim), Math.min(rep[1], lim)]
     textures.push({
-      key: k,
+      key: `${k}:${size}:${tile}:${(crops.get(k) ?? []).map(v => v.toFixed(3))}`,
       color: await write(q.image),
       normal: await write(q.normal),
       surface: await write(q.surface),
       gloss: q.gloss,
-      size: over?.size ?? m.texture ?? 512,
-      repeat: [Math.min(rep[0], lim), Math.min(rep[1], lim)],
+      size,
+      crop: crops.get(k),
+      repeat: tile,
       ops: over?.ops ?? []
     })
   }
@@ -591,6 +676,22 @@ async function bake(name: string, list = false): Promise<Baked> {
   for (let i = 0; i < corner.length; i += 8)
     for (let a = 0; a < 3; a++) corner[i + a] = Math.round(corner[i + a] * 4000) / 4000
   const all = Float32Array.from(corner)
+  if (draft) {
+    const rows = parts.map(
+      p =>
+        `${p} ${partBox
+          .get(p)
+          ?.map(v => v.toFixed(2))
+          .join(' ')}`
+    )
+    console.log(`${name}: ${n} triangles\n${rows.join('\n')}`)
+    const { serialize } = await import('node:v8')
+    await Bun.write(
+      draft,
+      serialize({ corner: all, looks, boxes: Object.fromEntries(partBox), keys, textures })
+    )
+    process.exit()
+  }
   const tris = (pick: (t: number) => boolean) => {
     const out: number[] = []
     for (let t = 0; t < n; t++)
@@ -747,13 +848,16 @@ async function bake(name: string, list = false): Promise<Baked> {
     const groups = new Map<number, number[]>()
     // A door sliced out of the body is cut down on its own, so no triangle ends up with corners on both.
     const DOOR = 1000
+    // Small things that only some vehicles wear stay whole up close, and are gone from afar.
+    const EXTRA = 2000
+    const worn = (p: number) => /^(charm|rack)$/.test(parts[p])
     const loose = (p: number) => sliced && parts[p].startsWith('door')
     for (let i = 0; i < g.index.length; i += 3) {
       const p = g.v[g.index[i] * W + 15]
       const isWheel = parts[p].startsWith('wheel')
       const code = g.v[g.index[i] * W + 14]
       const skin = m.skin && (code === CODE.paint || g.v[g.index[i] * W + 16])
-      const key = isWheel ? p : loose(p) ? DOOR + p : skin ? -2 : -1
+      const key = isWheel ? p : worn(p) ? EXTRA + p : loose(p) ? DOOR + p : skin ? -2 : -1
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key)!.push(g.index[i], g.index[i + 1], g.index[i + 2])
     }
@@ -779,14 +883,18 @@ async function bake(name: string, list = false): Promise<Baked> {
     let plain = 0
     for (const [k, l] of groups)
       if (k >= 0 && k < DOOR) rest -= Math.min(wheel, l.length / 3)
-      else plain += l.length / 3
+      else if (k < EXTRA) plain += l.length / 3
     // A door keeps enough triangles to hold its window frame, however dense the body is. The body pays for them.
     const door = (l: number[]) =>
       Math.min(l.length / 3, Math.max((rest * l.length) / 3 / plain, [700, 180, 28][level]))
     let doors = 0
-    for (const [k, l] of groups) if (k >= DOOR) doors += door(l)
+    for (const [k, l] of groups) if (k >= DOOR && k < EXTRA) doors += door(l)
     const out: number[] = []
     for (const [k, l] of groups) {
+      if (k >= EXTRA) {
+        if (level < (parts[k - EXTRA] === 'rack' ? 2 : 1)) for (const i of l) out.push(i)
+        continue
+      }
       const share = m.skin ? (k === -2 ? m.skin : 1 - m.skin) : 1
       const goal = Math.max(
         8,
@@ -892,7 +1000,10 @@ async function bake(name: string, list = false): Promise<Baked> {
             v[a * W + 1] - v[b * W + 1],
             v[a * W + 2] - v[b * W + 2]
           )
-          if (long > 0.3 * (m.reach ? 1.3 : 1) && Math.abs(v[a * W + 11] - v[b * W + 11]) > step)
+          if (
+            (long > 0.3 * (m.reach ? 1.3 : 1) && Math.abs(v[a * W + 11] - v[b * W + 11]) > step) ||
+            (rounds > 1 && m.facet && long > m.facet)
+          )
             split.add(key(a, b))
         }
       if (!split.size) break
@@ -978,14 +1089,18 @@ async function bake(name: string, list = false): Promise<Baked> {
 }
 
 if (!isMainThread) {
-  await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready])
+  await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready, MeshoptDecoder.ready])
   parentPort!.postMessage(await bake(workerData.name))
 } else {
   const args = process.argv.slice(2)
   if (args[0] === '--list') {
-    await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready])
+    await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready, MeshoptDecoder.ready])
     await bake(args[1], true)
     process.exit()
+  }
+  if (args[0] === '--draft') {
+    await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready, MeshoptDecoder.ready])
+    await bake(args[1], false, args[2])
   }
   await MeshoptEncoder.ready
   mkdirSync(cache, { recursive: true })
@@ -995,7 +1110,7 @@ if (!isMainThread) {
   const { deserialize, serialize } = await import('node:v8')
   let next = 0
   await Promise.all(
-    Array.from({ length: Math.min(6, todo.length) }, async () => {
+    Array.from({ length: Math.min(3, todo.length) }, async () => {
       while (next < todo.length) {
         const name = todo[next++]
         const r = await new Promise<Baked>((ok, bad) => {

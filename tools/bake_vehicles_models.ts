@@ -1,13 +1,18 @@
 /** How each vehicle is assembled: which source model, which pieces are wheels, lamps, or doors, and what gets built in code. */
 
 import {
-  buildAutoHood,
   buildCoach,
+  buildErickshaw,
   buildSacks,
+  buildTank,
   buildTourBoat,
   buildTrolley,
+  cabin,
+  garland,
   lightBar,
-  roofRack
+  nimbuMirchi,
+  roofRack,
+  wheelArch
 } from './bake_vehicles_code'
 import type { Code } from './bake_vehicles_lib'
 import { type Build, LOOK, type Look } from './bake_vehicles_parts'
@@ -56,7 +61,9 @@ export interface Rule extends Pick {
 
 export type Repaint =
   | { op: 'fill'; rect: [number, number, number, number]; color: string; mask?: number }
-  | { op: 'paint'; hue: number; tol?: number; sat?: number }
+  | { op: 'paint'; hue: number; tol?: number; sat?: number; dark?: number }
+  | { op: 'two'; second: string }
+  | { op: 'smudge'; rect: [number, number, number, number] }
   | { op: 'light'; val?: number }
   | { op: 'hue'; hue: number; to: string; tol?: number }
   | { op: 'gain'; by: number; gamma?: number }
@@ -70,25 +77,33 @@ export interface Model {
   length: number
   shift?: [number, number, number]
   mirror?: boolean
+  /** For scans: throws away whatever lies below this plane, given as its upward direction and height in the units of the source. */
+  above?: [number, number, number, number]
   /** Pieces thrown away before the model is measured. */
   without?: RegExp
   rules: Rule[]
   build?: (b: Build) => void
-  fix?: (m: { corner: number[]; looks: (Look & { image: number })[] }) => {
+  fix?: (m: { corner: number[]; looks: (Look & { image: number; piece?: number })[] }) => {
     corner: number[]
-    looks: (Look & { image: number })[]
+    looks: (Look & { image: number; piece?: number })[]
   }
   /** Sets every wheel on the ground. */
   level?: boolean
+  /** Cuts a source with millions of triangles to about this many before anything else. */
+  thin?: number
   tris: [number, number, number]
   wheelTris?: [number, number, number]
   texture?: number
+  /** Keeps only the used corner of each picture. */
+  crop?: boolean
   images?: { match: RegExp; size?: number; repeat?: number; ops?: Repaint[] }[]
   pivots?: Record<string, [number, number, number]>
   /** Parts whose hidden faces must stay, such as doors that open. */
   keepInside?: RegExp
   /** Share of the triangle budget kept for paint and glass, for models with heavy cabins. */
   skin?: number
+  /** Longest edge up close, in metres. Large flat panels need corners in the open to be lit right. */
+  facet?: number
   /** Longest occlusion ray in metres. */
   reach?: number
   /** Pictures laid over the body. rect is [left, bottom, right, top] in metres, read from outside. */
@@ -169,6 +184,22 @@ const wheels = (
     }))
   )
 
+/** Rules for a packed model, whose materials and nodes are named by tools/bake_vehicles_lib.ts. */
+const packed = (bike = false): Rule[] => [
+  { match: /extra/, drop: true },
+  { match: /\|(paint|second) rgb/, look: { ...paint } },
+  { match: /\|dark/, look: { ...LOOK.glass, glass: false } },
+  { match: /\|glass/, look: LOOK.glass },
+  { match: /\|head/, code: 'head' },
+  { match: /\|tail/, code: 'tail' },
+  { match: /\|signal/, code: 'signal' },
+  { match: /^steer/, part: bike ? 'fork' : 'steer' },
+  { match: /^wheel2/, part: bike ? 'wheelF' : 'wheelFL' },
+  { match: /^wheel3/, part: 'wheelFR' },
+  { match: /^wheel4/, part: bike ? 'wheelR' : 'wheelRL' },
+  { match: /^wheel5/, part: 'wheelRR' }
+]
+
 const paint: Partial<Look> = { color: LOOK.paint.color, rough: 0.3, metal: 0, code: 'paint' }
 const bikeWheels = (front: number, rear: number, r: number, half: number): Rule[] => [
   { part: 'wheelF', box: [-half, half, -0.1, r * 2 + 0.03, front - r - 0.03, front + r + 0.03] },
@@ -176,6 +207,31 @@ const bikeWheels = (front: number, rear: number, r: number, half: number): Rule[
 ]
 
 type Mesh = Parameters<NonNullable<Model['fix']>>[0]
+
+/** The exhaust, crossmembers, and floor pan under a low car, as one dark shape that also hides its riders' shoes. */
+const pan = (b: Build, half: number, y0: number, y1: number, z0: number, z1: number) =>
+  b.box(-half, y0, z0, half, y1, z1, LOOK.dark, 0.03)
+
+/**
+ * Turns outer panels that were saved facing the cabin, or they would be lit as if they were inside it.
+ * shell gives how far out, up, and back a panel must lie, and only what is behind z counts.
+ */
+const outward =
+  ([side, top, back]: [number, number, number], z: number) =>
+  (m: Mesh) => {
+    const c = m.corner
+    m.looks.forEach((l, t) => {
+      const at = [0, 1, 2].map(a => (c[t * 24 + a] + c[t * 24 + 8 + a] + c[t * 24 + 16 + a]) / 3)
+      const axis = Math.abs(at[0]) > side ? 0 : at[2] < -back ? 2 : at[1] > top ? 1 : -1
+      if (axis < 0 || at[2] > z || at[1] < 0.35 || l.part.startsWith('wheel')) return
+      const n = c[t * 24 + 3 + axis] + c[t * 24 + 11 + axis] + c[t * 24 + 19 + axis]
+      if (Math.abs(n) < 1.8 || n * (axis === 1 ? 1 : at[axis]) > 0) return
+      for (let k = t * 24; k < t * 24 + 24; k += 8) for (let a = 3; a < 6; a++) c[k + a] *= -1
+      // Its own piece, so the bake does not turn it back with its neighbours.
+      l.piece = undefined
+    })
+    return m
+  }
 
 /** Swaps front wheels saved at a steering angle for copies of the straight rear ones. */
 const straighten = (dz: number) => (m: Mesh) => {
@@ -235,26 +291,6 @@ const steering = (b: Build, x: number, y: number, z: number, r: number, tilt: nu
   )
 }
 
-/** Badge-free grille, bumper, and lamps for the utility SUV. */
-const boleroExtras = (b: Build) => {
-  steering(b, -0.38, 1.08, 0.62, 0.19, 0.9)
-  b.plate(0, 0.44, 2.2, 0.5, 0.11, 1, 'plate')
-  b.plate(-0.42, 0.62, -1.93, 0.42, 0.11, -1, 'plate')
-  for (const x of [-0.68, 0.68]) {
-    b.box(x - 0.08, 0.72, -1.86, x + 0.08, 0.98, -1.835, LOOK.tail, 0.01)
-    b.box(
-      x - 0.07,
-      0.36,
-      2.13,
-      x + 0.07,
-      0.42,
-      2.2,
-      { ...LOOK.lens, ...orange, code: x > 0 ? 'left' : 'right' },
-      0.01
-    )
-  }
-}
-
 /** Shrinks oversized wheels about their contact point and lowers the body to suit. */
 const smallerWheels = (k: number) => (m: Mesh) => {
   const mid = new Map<string, number[]>()
@@ -284,31 +320,147 @@ const smallerWheels = (k: number) => (m: Mesh) => {
   return m
 }
 
+/** The goods lorry, whose chassis and cab also carry the water tank. */
+const LORRY: Model = {
+  source: 'truck',
+  forward: turn(55.8),
+  length: 8.4,
+  without: /Mat_2/,
+  rules: [
+    { match: /Mat_1/, look: LOOK.glass },
+    { match: /WHEEL/, box: [_, _, _, _, 1.5, _], part: 'wheelF*' },
+    { match: /WHEEL/, box: [_, _, _, _, -1.7, 0], part: 'wheelR*' },
+    { match: /WHEEL/, box: [_, _, _, _, _, -1.7], part: 'wheelS*' },
+    { match: /material_3/, box: [_, _, 0.8, 1.2, 3.7, 3.9], code: 'head' },
+    { match: /material_3/, box: [_, _, 0.8, 1.05, _, -3.55], code: 'tail' },
+    { slice: true, box: [1.0, 1.3, 1.25, 2.47, 2.79, 3.62], part: 'doorFL' },
+    { slice: true, box: [-1.3, -1.0, 1.25, 2.47, 2.79, 3.62], part: 'doorFR' }
+  ],
+  keepInside: /door/,
+  fix: outward([1.12, 9, 9], 2.2),
+  facet: 0.42,
+  build: b => {
+    steering(b, -0.55, 1.62, 3.32, 0.24, 0.65)
+    b.decal(
+      'd:tailboard',
+      [1.02, 1.34, -4.135],
+      [-1.02, 1.34, -4.135],
+      [-1.02, 2.1, -4.135],
+      [1.02, 2.1, -4.135]
+    )
+    b.plate(0, 1.0, -4.1, 0.42, 0.24, -1, 'yellowPlate2')
+    b.plate(0, 0.72, 4.2, 0.5, 0.12, 1, 'yellowPlate')
+  },
+  tris: [22000, 5200, 700],
+  texture: 1024,
+  images: [
+    { match: /WHEEL/, size: 256, repeat: 1 },
+    { match: /material_3/, ops: [{ op: 'gain', by: 1.25 }] },
+    { match: /^material$/, repeat: 3, ops: [{ op: 'gain', by: 1.5, gamma: 0.9 }] }
+  ],
+  reach: 1.8
+}
+
+/** The compact saloon that half the taxis in the city are. */
+const dzire = (build: (b: Build) => void): Model => ({
+  source: 'dzire',
+  length: 3.98,
+  crop: true,
+  rules: [
+    ...packed(),
+    { box: [-0.09, 0.09, 0.5, 0.66, 1.9, _], size: 0.17, drop: true },
+    ...doors(
+      0.7,
+      0.54,
+      [
+        [-0.21, 0.24],
+        [0.75, 0.24],
+        [0.81, 0.6],
+        [0.81, 0.85],
+        [0.77, 1],
+        [-0.262, 1]
+      ],
+      [
+        [-0.262, 1],
+        [0.77, 1],
+        [0.64, 1.13],
+        [0.38, 1.32],
+        [0.08, 1.43],
+        [-0.36, 1.43]
+      ]
+    )
+  ],
+  keepInside: /door/,
+  build: b => {
+    b.badge(0, 0.58, 1.985, 0.055, 1)
+    pan(b, 0.6, 0.13, 0.28, -1.15, 0.9)
+    build(b)
+  },
+  skin: 0.6,
+  tris: [22000, 3800, 500],
+  wheelTris: [900, 170, 28]
+})
+
+/** The square utility that villages, contractors, and the police drive. */
+const utility = (build: (b: Build) => void, decals: Decal[] = []): Model => ({
+  source: 'maxitruck',
+  length: 4.25,
+  crop: true,
+  rules: [
+    ...packed(),
+    { match: /picture/, drop: true },
+    // Axle stubs must not swing with the front wheels.
+    { match: /^wheel/, cut: true, box: [-0.62, 0.62, _, _, _, _], part: 'body' },
+    ...doors(
+      0.62,
+      0.55,
+      [
+        [-0.167, 0.44],
+        [0.915, 0.44],
+        [0.925, 1.082],
+        [-0.167, 1.082]
+      ],
+      [
+        [-0.167, 1.082],
+        [0.925, 1.082],
+        [0.86, 1.14],
+        [0.53, 1.653],
+        [-0.167, 1.653]
+      ]
+    )
+  ],
+  keepInside: /door/,
+  build: b => {
+    // Dark wheel houses and floor, or you see daylight over the rear wheels.
+    b.box(-0.68, 0.4, -1.75, 0.68, 0.8, 0.9, LOOK.dark)
+    build(b)
+  },
+  decals,
+  fix: outward([0.76, 1.66, 1.8], -0.15),
+  facet: 0.5,
+  skin: 0.6,
+  tris: [22000, 3900, 500],
+  wheelTris: [1100, 200, 30]
+})
+
 export const MODELS: Record<string, Model> = {
   bullet: {
-    source: 'bullet',
-    length: 2.13,
+    source: 'enfield',
+    length: 2.16,
+    crop: true,
     rules: [
-      { match: /acmat_11\|/, look: { ...paint } },
-      { match: /acmat_(15|16|2|6)\|/, look: LOOK.chrome },
-      { match: /acmat_7\|/, code: 'tail' },
-      { match: /acmat_12\|/, look: { ...LOOK.lens } },
-      {
-        match: /acmat_(13|19)\|/,
-        look: { color: [0.75, 0.2, 0.01], rough: 0.2, metal: 0 },
-        code: 'signal'
-      },
-      { part: 'fork', box: [_, _, 0.24, _, 0.2, _] },
-      { part: 'fork', box: [_, _, 0.85, _, 0.13, _] },
-      ...bikeWheels(0.72, -0.7, 0.345, 0.09)
+      ...packed(true),
+      { match: /\|metal picture/, look: {}, metal: 0.7, rough: 0.42 },
+      { match: /\|plain picture/, rough: 0.6 }
     ],
     build: b => {
-      b.plate(0, 0.545, -1.055, 0.2, 0.15, -1, 'plate2', 'body', -0.2)
-      b.plate(0, 0.765, 0.7, 0.24, 0.06, 1, 'plate', 'fork', 0.25)
+      b.plate(0, 0.545, -1.05, 0.2, 0.15, -1, 'plate2', 'body', -0.1)
+      b.plate(0, 0.79, 0.62, 0.24, 0.06, 1, 'plate', 'fork', 0.3)
+      nimbuMirchi(b, 0.12, 0.72, 0.56)
     },
-    tris: [15000, 3200, 420],
-    wheelTris: [2600, 500, 60],
-    texture: 128
+    tris: [19000, 3600, 440],
+    wheelTris: [1700, 420, 60],
+    texture: 768
   },
   commuter: {
     source: 'commuter',
@@ -345,34 +497,75 @@ export const MODELS: Record<string, Model> = {
     ]
   },
   scooter: {
-    source: 'scooter',
-    length: 1.76,
+    source: 'jupiter',
+    forward: [-0.6929, -0.0189, 0.7208],
+    up: [-0.0503, 0.9989, 0.0015],
+    above: [-0.0385, 0.9992, -0.0108, -7.98],
+    length: 1.83,
+    // The scan loses the last bit of its tyres with the ground.
+    shift: [0, 0.018, 0],
     rules: [
-      { match: /Material\.(010|004|012|008|009|011)\|/, drop: true },
-      // Loose straps and buckles from the luggage it used to carry.
-      { box: [0.235, _, _, 0.98, _, -0.05], drop: true },
-      { box: [_, -0.235, _, 0.98, _, -0.05], drop: true },
-      { match: /\|Material\.001\|/, look: { ...paint } },
-      { match: /\|Material\|/, look: { color: [0.72, 0.72, 0.7], rough: 0.35, metal: 0 } },
-      { match: /Material\.002/, look: LOOK.chrome },
-      { match: /Material\.006/, code: 'tail', tint: [0.5, 0.02, 0.015] },
-      {
-        match: /Material\.005/,
-        look: { color: [0.75, 0.2, 0.01], rough: 0.2, metal: 0 },
-        code: 'signal'
-      },
-      { match: /Material\.007/, drop: true },
-      { match: /Material\.003/, box: [_, _, 0.8, _, _, _], look: LOOK.lens },
-      { part: 'fork', box: [_, _, 1.0, _, 0.1, _] },
-      { part: 'fork', box: [-0.17, 0.17, 0.0, 0.66, 0.34, _] },
-      ...bikeWheels(0.67, -0.55, 0.21, 0.12)
+      // It was scanned on its centre stand.
+      { cut: true, box: [_, _, _, 0.17, -0.32, 0.12], drop: true },
+      { cut: true, box: [_, _, 0.8, _, 0.2, _], part: 'fork' },
+      { cut: true, box: [-0.1, 0.1, 0.87, 0.99, 0.36, _], code: 'head' },
+      { cut: true, box: [-0.11, 0.11, 0.5, 0.66, _, -0.72], code: 'tail' },
+      { cut: true, box: [-0.2, 0.2, _, 0.52, 0.42, _], part: 'fork' },
+      { cut: true, box: [-0.075, 0.075, _, 0.44, 0.41, 0.865], part: 'wheelF' },
+      { cut: true, box: [-0.075, 0.075, _, 0.44, -0.79, -0.33], part: 'wheelR' }
     ],
     build: b => {
-      b.plate(0, 0.36, -0.86, 0.2, 0.15, -1, 'plate2', 'body', -0.15)
-      b.disc(0, 0.985, 0.475, 0.095, 1, { ...LOOK.lens, part: 'fork' }, 0.03)
+      const tyre = (z: number, y: number, part: string) =>
+        b.lathe(
+          0,
+          y,
+          z,
+          [
+            [-0.03, 0.175],
+            [-0.046, 0.19],
+            [-0.03, 0.205],
+            [0, 0.211],
+            [0.03, 0.205],
+            [0.046, 0.19],
+            [0.03, 0.175]
+          ],
+          { ...LOOK.rubber, part },
+          26
+        )
+      tyre(0.655, 0.211, 'wheelF')
+      tyre(-0.556, 0.211, 'wheelR')
+      b.plate(0, 0.875, 0.575, 0.24, 0.05, 1, 'plate', 'body', 0.35)
+      b.plate(0, 0.44, -0.86, 0.19, 0.15, -1, 'plate2', 'body', -0.25)
     },
-    tris: [15000, 3000, 420],
-    wheelTris: [1900, 360, 60]
+    images: [
+      {
+        match: /./,
+        ops: [
+          { op: 'smudge', rect: [0.126, 0.418, 0.163, 0.458] },
+          { op: 'smudge', rect: [0.716, 0.723, 0.752, 0.752] },
+          { op: 'smudge', rect: [0.2, 0.96, 0.226, 0.988] },
+          { op: 'smudge', rect: [0.05, 0.624, 0.066, 0.635] },
+          { op: 'smudge', rect: [0.836, 0.925, 0.872, 0.943] },
+          { op: 'fill', rect: [0.026, 0.592, 0.08, 0.61], color: '#c9c7c0' },
+          { op: 'fill', rect: [0, 0.918, 0.036, 0.964], color: '#c9c7c0' },
+          { op: 'paint', hue: 0.59, tol: 0.16, sat: 0.2, dark: 0.05 }
+        ]
+      }
+    ],
+    tris: [17000, 3300, 420],
+    wheelTris: [1300, 300, 50],
+    texture: 1024
+  },
+  escooter: {
+    source: 'escooter',
+    length: 1.83,
+    crop: true,
+    rules: packed(true),
+    build: b => {
+      b.plate(0, 0.46, -0.915, 0.2, 0.15, -1, 'plate2', 'body', -0.35)
+    },
+    tris: [16000, 3200, 420],
+    wheelTris: [1500, 360, 60]
   },
   oldScooter: {
     source: 'oldScooter',
@@ -395,47 +588,144 @@ export const MODELS: Record<string, Model> = {
     wheelTris: [1900, 360, 60]
   },
   auto: {
-    source: 'auto',
-    length: 2.7,
-    without: /MiniGun01/,
+    source: 'tuktuk',
+    length: 2.68,
+    crop: true,
     rules: [
-      { match: /BodyAcc_14/, box: [_, _, 0.5, _, _, 0.8], drop: true },
-      { match: /Fron_W|FrontSus|TukBody1\//, part: 'fork' },
-      { match: /TukBody1\//, part: 'fork' },
-      { match: /Handle\//, part: 'fork' },
-      { match: /number|Number|Plate/, box: [_, _, _, _, 0.9, _], drop: true },
-      { match: /BW_01/, part: 'wheelR*' },
-      { match: /Fron_W/, part: 'wheelF' },
-      { match: /Headglass/, look: LOOK.lens },
-      { match: /Tail_L/, code: 'tail' },
-      { match: /Sideindicate/, code: 'signal' },
-      { match: /Winshield\//, look: LOOK.glass }
+      ...packed(true).map(r => (r.part === 'wheelR' ? { ...r, part: 'wheelRL' } : r)),
+      // The mudguard turns with the front wheel.
+      { match: /^body/, cut: true, box: [-0.16, 0.16, 0.05, 0.62, 1.0, _], part: 'fork' }
     ],
     build: b => {
-      buildAutoHood(b)
-      b.plate(0, 0.52, -1.335, 0.34, 0.2, -1, 'yellowPlate2')
-      b.plate(0, 1.08, 1.1, 0.34, 0.08, 1, 'yellowPlate', 'body', 0.2)
+      const bar: Look = { ...LOOK.steel, part: 'fork' }
+      b.tube(
+        [
+          [-0.28, 1.0, 0.62],
+          [-0.1, 1.02, 0.72],
+          [0.1, 1.02, 0.72],
+          [0.28, 1.0, 0.62]
+        ],
+        0.014,
+        bar,
+        6
+      )
+      b.tube(
+        [
+          [0, 1.02, 0.72],
+          [0, 0.5, 0.86]
+        ],
+        0.03,
+        bar,
+        8
+      )
+      for (const s of [1, -1])
+        b.tube(
+          [
+            [s * 0.19, 1.01, 0.67],
+            [s * 0.31, 0.995, 0.6]
+          ],
+          0.02,
+          { ...LOOK.rubber, part: 'fork' },
+          6
+        )
+      b.plate(0, 0.62, -1.3, 0.34, 0.18, -1, 'yellowPlate2')
+      b.plate(0, 1.0, 1.06, 0.34, 0.08, 1, 'yellowPlate', 'body', 0.2)
+      nimbuMirchi(b, 0.36, 0.33, -1.35)
+      garland(b, [-0.4, 1.5, 0.76], [0.4, 1.5, 0.76], 0.12)
     },
-    tris: [20000, 3800, 520],
+    tris: [18000, 3600, 500],
     wheelTris: [900, 200, 40],
-    texture: 256,
-    images: [
-      { match: /TireandSeats/, size: 512 },
-      {
-        match: /Tuk_Bdy/,
-        size: 1024,
-        ops: [
-          { op: 'fill', rect: [0.24, 0.03, 0.32, 0.125], color: '#b80000' },
-          { op: 'fill', rect: [0.25, 0.3, 0.32, 0.39], color: '#b80000' },
-          { op: 'fill', rect: [0.435, 0.335, 0.47, 0.375], color: '#b80000' },
-          { op: 'paint', hue: 0, tol: 0.05, sat: 0.5 }
+    texture: 768,
+    images: [{ match: /^paint/, size: 768, ops: [{ op: 'two', second: '#d99a10' }] }]
+  },
+  erickshaw: {
+    length: 2.8,
+    rules: [],
+    build: buildErickshaw,
+    facet: 0.4,
+    tris: [16000, 3200, 460],
+    wheelTris: [700, 170, 36]
+  },
+  old800: {
+    source: 'old800',
+    length: 3.36,
+    crop: true,
+    rules: [
+      ...packed(),
+      ...doors(
+        0.6,
+        0.48,
+        [
+          [-0.225, 0.29],
+          [0.747, 0.29],
+          [0.757, 0.714],
+          [0.728, 0.914],
+          [-0.252, 0.914]
+        ],
+        [
+          [-0.252, 0.914],
+          [0.728, 0.914],
+          [0.547, 1.114],
+          [0.319, 1.314],
+          [0.167, 1.352],
+          [-0.31, 1.352]
         ]
-      }
+      )
     ],
-    keepInside: /fork/
+    keepInside: /door/,
+    build: b => {
+      b.plate(0, 0.44, 1.695, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.44, -1.7, 0.5, 0.11, -1, 'plate')
+      pan(b, 0.5, 0.12, 0.3, -1.1, 0.85)
+      nimbuMirchi(b, 0.3, 0.31, 1.69)
+      roofRack(b, 0.5, 1.42, -0.95, 0.15, false)
+    },
+    skin: 0.62,
+    tris: [20000, 3600, 480],
+    wheelTris: [900, 170, 28]
   },
   alto: {
-    source: 'alto',
+    source: 'alto800',
+    length: 3.43,
+    crop: true,
+    rules: [
+      ...packed(),
+      // The maker's ring makes room for the fleet's own badge.
+      { box: [-0.08, 0.08, 0.6, 0.78, 1.6, _], size: 0.15, drop: true },
+      ...doors(
+        0.62,
+        0.48,
+        [
+          [-0.245, 0.27],
+          [0.665, 0.27],
+          [0.74, 0.5],
+          [0.745, 0.75],
+          [0.7, 0.97],
+          [-0.285, 0.97]
+        ],
+        [
+          [-0.285, 0.97],
+          [0.7, 0.97],
+          [0.325, 1.27],
+          [0.045, 1.42],
+          [-0.365, 1.42]
+        ]
+      )
+    ],
+    keepInside: /door/,
+    build: b => {
+      b.badge(0, 0.695, 1.685, 0.042, 1)
+      b.plate(0, 0.46, 1.725, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.52, -1.722, 0.5, 0.11, -1, 'plate')
+      pan(b, 0.54, 0.13, 0.28, -1.1, 0.85)
+      nimbuMirchi(b, 0.3, 0.3, 1.71)
+    },
+    skin: 0.62,
+    tris: [20000, 3600, 480],
+    wheelTris: [900, 170, 28]
+  },
+  nano: {
+    source: 'nano',
     forward: turn(90),
     length: 3.1,
     mirror: true,
@@ -489,97 +779,249 @@ export const MODELS: Record<string, Model> = {
     images: [{ match: /pneu/, size: 256 }]
   },
   hatch: {
-    source: 'hatch',
-    forward: turn(90),
-    length: 3.85,
-    mirror: true,
+    source: 'swift',
+    length: 3.84,
+    thin: 110000,
+    without: /License_Plate/,
     rules: [
-      { match: /GLASS/, look: LOOK.glass },
-      { match: /headlights_GLASS/, look: LOOK.cover },
-      { match: /door_f[lr]/, part: 'doorF*' },
-      { match: /door_r[lr]/, part: 'doorR*' },
-      { match: /door_rear/, part: 'boot' },
-      { match: /hood/, part: 'bonnet' },
-      { cut: true, box: [0.4, 0.85, 0.6, 1.02, _, -1.45], code: 'tail' },
-      { cut: true, box: [-0.85, -0.4, 0.6, 1.02, _, -1.45], code: 'tail' },
-      ...wheels(1.095, -1.325, 0.29, 0.58, 0.83)
+      { match: /Ablaze_Red/, look: { ...paint } },
+      { match: /PARTS_GLASS/, look: LOOK.glass },
+      { match: /HEADLIGHT_GLASS/, look: LOOK.cover },
+      { match: /HEADLIGHT_(HALOGEN|LED|SHINEY|CHROME)/, look: LOOK.lens },
+      { match: /TAILLIGHT|BREAKLIGHT/, look: LOOK.tail },
+      { match: /ORRANGE/, look: orange, code: 'signal' },
+      { match: /WHEEL_(BLACK_MAT|CHROME)/, look: LOOK.steel },
+      { match: /DEFOGER/, drop: true },
+      { match: /REARCHROME/, drop: true },
+      { match: /PARTS_CHROME/, size: 0.3, drop: true },
+      ...wheels(1.12, -1.327, 0.31, 0.5, 0.95),
+      ...doors(
+        0.68,
+        0.52,
+        [
+          [-0.32, 0.27],
+          [0.68, 0.27],
+          [0.75, 0.6],
+          [0.76, 0.85],
+          [0.74, 1],
+          [-0.37, 1]
+        ],
+        [
+          [-0.37, 1],
+          [0.74, 1],
+          [0.33, 1.36],
+          [0.15, 1.4],
+          [-0.43, 1.4]
+        ]
+      )
     ],
     build: b => {
-      b.plate(0, 0.48, 1.94, 0.5, 0.11, 1, 'plate')
-      b.plate(0, 0.81, -1.905, 0.5, 0.11, -1, 'plate')
-    },
-    tris: [14000, 3600, 480],
-    texture: 1024,
-    images: [
-      { match: /body/, ops: [{ op: 'light', val: 0.5 }] },
-      { match: /INTERIOR/, size: 256, ops: [{ op: 'gain', by: 1.35 }] }
-    ],
-    keepInside: /door/
-  },
-  sedan: {
-    source: 'sedan',
-    length: 4.2,
-    mirror: true,
-    without: /number_plate|suzuki_logo|esteem_logo/,
-    rules: [
-      { match: /back_(light|side)|trunk_light/, code: 'tail' },
-      { match: /front_light_(cover|bulbs)|front_light_main/, code: 'head' },
-      { match: /front_light_cover/, look: LOOK.cover },
-      { match: /back_light_cover/, look: { ...LOOK.tail } },
-      { match: /front_side_light/, code: 'signal' },
-      { match: /plastic_trans/, box: [_, _, _, _, _, -1.7], look: { ...LOOK.tail } },
-      { match: /plastic_trans_refl/, drop: true },
-      { match: /glass_low/, look: LOOK.glass },
-      { match: /glass_trim/, drop: true },
-      { match: /front_door/, part: 'doorF*' },
-      { match: /back_door/, part: 'doorR*' },
-      { match: /steer_wheel/, part: 'steer' },
-      ...wheels(1.32, -1.195, 0.29, 0.58, 0.83)
-    ],
-    build: b => {
-      b.badge(0, 0.615, 1.995, 0.035, 1)
-      b.plate(0, 0.41, 2.115, 0.5, 0.11, 1, 'plate')
-      b.plate(0, 0.72, -2.02, 0.5, 0.11, -1, 'plate')
+      b.badge(0, 0.63, 1.9, 0.055, 1)
+      pan(b, 0.6, 0.13, 0.28, -1.0, 0.8)
+      b.plate(0, 0.46, 1.925, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.52, -1.92, 0.5, 0.11, -1, 'plate')
+      nimbuMirchi(b, 0.35, 0.24, 1.9)
     },
     keepInside: /door/,
-    tris: [24000, 3800, 500],
-    texture: 512,
-    images: [
-      { match: /paint_low/, ops: [{ op: 'paint', hue: 0.15, tol: 0.09, sat: 0.2 }] },
-      { match: /interior/, size: 256 },
-      { match: /tyre|disc/, size: 256 },
-      { match: /./, size: 128 }
-    ]
+    skin: 0.62,
+    tris: [22000, 3800, 500],
+    wheelTris: [1000, 180, 28]
   },
-  taxi: {
-    source: 'taxi',
-    length: 4.25,
-    mirror: true,
-    without: /Nomer_low|Lable_low/,
+  wagon: {
+    source: 'wagon',
+    length: 3.6,
+    thin: 130000,
+    without: /logo|Material\.00[578]\||Text/,
     rules: [
-      { match: /Glass_low/, look: LOOK.glass },
-      { match: /Fara_1/, look: LOOK.cover },
-      { match: /Fonar_low/, look: LOOK.tail },
-      { match: /Povorotnik/, code: 'signal' },
-      { match: /Fara_lamp|Fara_2/, code: 'head' },
-      { match: /Dver_[12]_low/, box: [_, _, _, _, -0.27, _], part: 'doorF*' },
-      { match: /Dver_[12]_low/, box: [_, _, _, _, _, -0.1], part: 'doorR*' },
-      ...wheels(1.31, -1.3, 0.31, 0.55, 0.9)
+      {
+        match: /\|(Material\.01[567]|Material\.001|Material\.006|material_0)\|/,
+        look: { ...paint }
+      },
+      { match: /Material\.014/, look: LOOK.glass },
+      { match: /Material\.00[23]\|/, look: LOOK.plastic },
+      { match: /Material\.004/, look: LOOK.steel },
+      { match: /Material\.010/, code: 'head' },
+      { match: /Material\.011/, code: 'tail' },
+      ...wheels(1.085, -1.251, 0.29, 0.5, 0.95),
+      { match: /Front door/, part: 'doorF*' },
+      { match: /Material\.014/, cut: true, box: [0.5, _, _, _, -0.4, 0.74], part: 'doorFL' },
+      { match: /Material\.014/, cut: true, box: [_, -0.5, _, _, -0.4, 0.74], part: 'doorFR' }
     ],
     build: b => {
-      b.badge(0, 0.685, 2.085, 0.05, 1)
-      b.badge(0, 0.93, -2.085, 0.04, -1)
-      b.plate(0, 0.42, 2.115, 0.5, 0.11, 1, 'yellowPlate')
-      b.plate(0, 0.6, -2.14, 0.5, 0.11, -1, 'yellowPlate')
+      cabin(b, {
+        half: 0.6,
+        floor: 0.32,
+        seat: 0.62,
+        front: 0.0,
+        rear: -0.78,
+        dash: 0.5,
+        dashTop: 0.98
+      })
+      steering(b, -0.31, 0.98, 0.44, 0.18, 0.9)
+      b.badge(0, 0.7, 1.72, 0.05, 1)
+      pan(b, 0.55, 0.17, 0.3, -0.95, 0.8)
+      b.plate(0, 0.46, 1.8, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.72, -1.72, 0.5, 0.11, -1, 'plate')
+      nimbuMirchi(b, 0.35, 0.24, 1.76)
     },
     keepInside: /door/,
-    tris: [20000, 3800, 500],
-    texture: 1024,
-    images: [
-      { match: /Kuzov1/, ops: [{ op: 'paint', hue: 0.99, tol: 0.09, sat: 0.3 }] },
-      { match: /Podveska/, size: 256 }
-    ]
+    skin: 0.66,
+    tris: [20000, 3700, 480],
+    texture: 256
   },
+  omni: {
+    source: 'omni',
+    length: 3.37,
+    thin: 130000,
+    without:
+      /Exhaust|Tyre\.Top|Wheel\.002|Carton|box_1|Rope|RoofRack|Fenders|Radiator|Pipe|NumPlate|Plate|Sticker|FrontVent|FrontText|Bumper|Copper|Antenna|Undercarriage/,
+    rules: [
+      { match: /\|Body\|/, plain: true, look: { ...paint } },
+      { match: /\|Glass\|/, look: LOOK.glass },
+      { match: /FrontGrill/, plain: true, look: LOOK.plastic },
+      { match: /DarkGlass|HeadlightCover|Display/, plain: true, look: LOOK.lens },
+      { match: /chrome_red/, look: LOOK.tail },
+      { match: /chrome_orange/, look: orange, code: 'signal' },
+      { match: /\|Tyre\|/, plain: true, look: LOOK.rubber },
+      { match: /_Rim/, look: LOOK.steel },
+      { match: /Tyre_F|Wheel_Rim/, part: 'wheelF*' },
+      { match: /Tyre_r|Wheel\.001/, part: 'wheelR*' },
+      { match: /\|Plastic\|/, cut: true, box: [_, _, 0.5, 0.67, -1.6, 1.4], drop: true },
+      // Brackets of the wide arches.
+      { cut: true, not: /Tyre|Wheel/, box: [0.76, _, _, 0.8, _, _], drop: true },
+      { cut: true, not: /Tyre|Wheel/, box: [_, -0.76, _, 0.8, _, _], drop: true },
+      ...doors(
+        0.56,
+        0.44,
+        [
+          [0.52, 0.54],
+          [1.3, 0.54],
+          [1.43, 0.95],
+          [0.52, 0.95]
+        ],
+        [
+          [0.52, 0.95],
+          [1.43, 0.95],
+          [1.33, 1.1],
+          [1.03, 1.46],
+          [0.53, 1.46]
+        ]
+      )
+    ],
+    // The show car's wide wheels go back to what the factory fitted.
+    fix: m => {
+      m.looks.forEach((l, t) => {
+        if (!l.part.startsWith('wheel')) return
+        const side = l.part.endsWith('L') ? 1 : -1
+        for (let i = t * 24; i < t * 24 + 24; i += 8)
+          m.corner[i] = side * 0.585 + (m.corner[i] - side * 0.725) * 0.42
+      })
+      return m
+    },
+    build: b => {
+      for (const s of [1, -1]) {
+        wheelArch(b, [s * 0.7, s * 0.655], 1.01, 0.27, 0.315, [0.4, 1.42], 0.58, 0.17)
+        wheelArch(b, [s * 0.675, s * 0.7], -0.85, 0.27, 0.315, [-1.65, -0.4], 0.64, 0.17)
+        // Plain hub caps, which are pressed flat with the wheels.
+        for (const z of [1.01, -0.85])
+          b.lathe(
+            s * 0.84,
+            0.27,
+            z,
+            [
+              [s * 0, 0.15],
+              [s * 0.05, 0.13],
+              [s * 0.08, 0.05],
+              [s * 0.084, 0.001]
+            ],
+            { ...LOOK.steel, part: `wheel${z > 0 ? 'F' : 'R'}${s > 0 ? 'L' : 'R'}` },
+            20
+          )
+      }
+      b.box(-0.655, 0.2, -1.67, 0.655, 0.62, -1.62, LOOK.paint, 0.01)
+      b.box(-0.68, 0.3, -1.76, 0.68, 0.44, -1.66, LOOK.plastic, 0.03)
+      b.box(-0.68, 0.3, 1.66, 0.68, 0.44, 1.76, LOOK.plastic, 0.03)
+      b.box(-0.6, 0.2, -1.6, 0.6, 0.32, 1.55, LOOK.dark)
+      for (const z of [1.01, -0.85]) b.box(-0.5, 0.3, z - 0.34, 0.5, 0.6, z + 0.34, LOOK.dark)
+      steering(b, -0.33, 1.02, 1.02, 0.18, 0.6)
+      b.plate(0, 0.38, 1.768, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.38, -1.768, 0.5, 0.11, -1, 'plate')
+      nimbuMirchi(b, 0.35, 0.26, 1.75)
+      roofRack(b, 0.5, 1.66, -1.3, 0.5, false)
+    },
+    keepInside: /door/,
+    skin: 0.66,
+    tris: [20000, 3700, 480],
+    texture: 128
+  },
+  venue: {
+    source: 'venue',
+    length: 3.995,
+    without: /Chrome_Logo/,
+    rules: [
+      { match: /\|(Material|Secondary)\|/, look: { ...paint } },
+      { match: /\|Window\|/, look: LOOK.glass },
+      { match: /Headlight_Lens/, look: LOOK.cover },
+      { match: /Headlight_Base|White_Emission/, look: LOOK.lens },
+      { match: /Tail_Lamp|Red_Emission/, look: LOOK.tail },
+      { match: /Orange/, look: orange, code: 'signal' },
+      { match: /Wheel_White|Wheel_Black/, look: LOOK.steel },
+      { match: /\|(Grill|Black|Side_Plastic|Window_Plastic)\|/, look: LOOK.plastic },
+      { match: /\|Tire\|/, look: LOOK.rubber },
+      { match: /\|Window\|/, box: [_, _, 1.5, _, _, _], look: LOOK.plastic },
+      ...wheels(1.207, -1.29, 0.33, 0.5, 0.95),
+      ...doors(
+        0.7,
+        0.55,
+        [
+          [-0.2, 0.47],
+          [0.66, 0.47],
+          [0.74, 0.75],
+          [0.72, 1.05],
+          [-0.25, 1.05]
+        ],
+        [
+          [-0.25, 1.05],
+          [0.72, 1.05],
+          [0.45, 1.35],
+          [0.2, 1.47],
+          [-0.33, 1.47]
+        ]
+      )
+    ],
+    build: b => {
+      cabin(b, {
+        half: 0.66,
+        floor: 0.36,
+        seat: 0.52,
+        front: 0.02,
+        rear: -0.8,
+        dash: 0.52,
+        dashTop: 1.06
+      })
+      steering(b, -0.34, 1.04, 0.46, 0.18, 0.9)
+      b.box(-0.17, 0.72, 1.85, 0.17, 0.85, 1.965, LOOK.plastic, 0.02)
+      b.badge(0, 0.79, 1.97, 0.05, 1)
+      b.plate(0, 0.5, 2.0, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.62, -1.98, 0.5, 0.11, -1, 'plate')
+      nimbuMirchi(b, 0.35, 0.26, 1.98)
+    },
+    keepInside: /door/,
+    skin: 0.7,
+    tris: [20000, 3700, 480]
+  },
+  sedan: dzire(b => {
+    b.plate(0, 0.42, 2.0, 0.5, 0.11, 1, 'plate')
+    b.plate(0, 0.86, -1.985, 0.5, 0.11, -1, 'plate')
+    nimbuMirchi(b, 0.35, 0.26, 1.96)
+  }),
+  taxi: dzire(b => {
+    b.plate(0, 0.42, 2.0, 0.5, 0.11, 1, 'yellowPlate')
+    b.plate(0, 0.86, -1.985, 0.5, 0.11, -1, 'yellowPlate')
+    nimbuMirchi(b, 0.35, 0.26, 1.96)
+    roofRack(b, 0.52, 1.5, -0.75, 0.3, false)
+    garland(b, [-0.3, 0.8, 1.98], [0.3, 0.8, 1.98], 0.13)
+  }),
   ambassador: {
     source: 'ambassador',
     forward: turn(90),
@@ -633,90 +1075,73 @@ export const MODELS: Record<string, Model> = {
     },
     tris: [22000, 3800, 500]
   },
-  bolero: {
-    source: 'bolero',
-    forward: [-0.005, 0.021, 1],
-    up: [-0.187, 0.982, -0.021],
-    length: 4.35,
-    shift: [0, -0.13, 0],
-    level: true,
-    palette: { paint: [0.077, 0.04], sat: 0.22 },
-    without: /Ground|Rock|RoofRack|Bag|Cube\.002|Plane\.00[34]\//,
-    rules: [
-      { match: /Glass/, look: LOOK.glass },
-      { match: /Plane\.002/, box: [_, _, _, _, 1.9, _], code: 'head' },
-      ...wheels(1.525, -0.82, 0.355, 0.47, 0.88),
-      ...doors(
-        0.66,
-        0.5,
-        [
-          [-0.014, 0.472],
-          [0.949, 0.472],
-          [0.949, 1.095],
-          [-0.014, 1.095]
-        ],
-        [
-          [-0.014, 1.095],
-          [0.949, 1.095],
-          [0.569, 1.547],
-          [-0.014, 1.547]
-        ]
-      )
-    ],
-    keepInside: /door/,
-    build: boleroExtras,
-    wheelTris: [1900, 220, 30],
-    tris: [20000, 3800, 500]
-  },
-  police: {
-    source: 'bolero',
-    forward: [-0.005, 0.021, 1],
-    up: [-0.187, 0.982, -0.021],
-    length: 4.35,
-    shift: [0, -0.13, 0],
-    level: true,
-    palette: { paint: [0.077, 0.04], sat: 0.22 },
-    without: /Ground|Rock|RoofRack|Bag|Cube\.002|Plane\.00[34]\//,
-    rules: [
-      { match: /Glass/, look: LOOK.glass },
-      { match: /Plane\.002/, box: [_, _, _, _, 1.9, _], code: 'head' },
-      ...wheels(1.525, -0.82, 0.355, 0.47, 0.88),
-      ...doors(
-        0.66,
-        0.5,
-        [
-          [-0.014, 0.472],
-          [0.949, 0.472],
-          [0.949, 1.095],
-          [-0.014, 1.095]
-        ],
-        [
-          [-0.014, 1.095],
-          [0.949, 1.095],
-          [0.569, 1.547],
-          [-0.014, 1.547]
-        ]
-      )
-    ],
-    keepInside: /door/,
-    build: b => {
-      boleroExtras(b)
-      lightBar(b, 0, 1.72, 0.35, 1.15)
+  bolero: utility(b => {
+    b.plate(0, 0.52, 2.105, 0.5, 0.11, 1, 'plate')
+    b.plate(-0.55, 0.62, -2.09, 0.42, 0.11, -1, 'plate')
+    nimbuMirchi(b, 0.3, 0.34, 2.12)
+    garland(b, [-0.5, 1.0, 2.0], [0.5, 1.0, 2.0], 0.16)
+    roofRack(b, 0.66, 1.8, -1.75, 0.5, false)
+  }),
+  police: utility(
+    b => {
+      b.plate(0, 0.52, 2.105, 0.5, 0.11, 1, 'plate')
+      b.plate(-0.55, 0.62, -2.09, 0.42, 0.11, -1, 'plate')
+      lightBar(b, 0, 1.83, 0.35, 1.2)
     },
-    decals: [
-      { tex: 'd:police', from: 'left', rect: [0.98, 0.66, 0.08, 0.86] },
-      { tex: 'd:police', from: 'right', rect: [0.08, 0.66, 0.98, 0.86] },
-      { tex: 'd:policeHindi', from: 'left', rect: [-0.95, 0.96, -1.72, 1.1] },
-      { tex: 'd:policeHindi', from: 'right', rect: [-1.72, 0.96, -0.95, 1.1] },
-      { tex: 'd:stripe', from: 'left', rect: [2.02, 0.875, -1.78, 0.94] },
-      { tex: 'd:stripe', from: 'right', rect: [-1.78, 0.875, 2.02, 0.94] },
+    [
+      { tex: 'd:police', from: 'left', rect: [0.8, 0.72, 0.02, 0.94] },
+      { tex: 'd:police', from: 'right', rect: [0.02, 0.72, 0.8, 0.94] },
+      { tex: 'd:policeHindi', from: 'left', rect: [-0.5, 0.93, -1.5, 1.08] },
+      { tex: 'd:policeHindi', from: 'right', rect: [-1.5, 0.93, -0.5, 1.08] },
+      { tex: 'd:stripe', from: 'left', rect: [1.0, 0.62, -0.85, 0.69] },
+      { tex: 'd:stripe', from: 'right', rect: [-0.85, 0.62, 1.0, 0.69] },
       { tex: 'd:police', from: 'top', rect: [-0.42, 1.62, 0.42, 1.36], depth: [0.8, 1.35] }
-    ],
-    wheelTris: [1900, 220, 30],
-    tris: [20000, 3800, 500]
-  },
+    ]
+  ),
   thar: {
     source: 'thar',
+    length: 3.99,
+    thin: 150000,
+    without: /Material\.003/,
+    rules: [
+      { match: /Car_Paint/, look: { ...paint } },
+      { match: /Glass_-_Tinted/, look: LOOK.glass },
+      { match: /Metal_-_Chrome/, drop: true },
+      { match: /Ridged_-_Trunk/, look: LOOK.cover },
+      { match: /emission|Material\.002|Mirror/, look: LOOK.lens },
+      { match: /white_Rear|GLOSYY|Red_-_Bump/, look: LOOK.tail },
+      { match: /Orange|Ridged_-_UV/, look: orange, code: 'signal' },
+      { match: /\|Tire\|/, look: LOOK.rubber },
+      ...wheels(1.36, -0.93, 0.41, 0.4, 1),
+      ...doors(
+        0.66,
+        0.58,
+        [
+          [-0.36, 0.42],
+          [0.6, 0.42],
+          [0.6, 1.15],
+          [-0.36, 1.15]
+        ],
+        [
+          [-0.36, 1.15],
+          [0.6, 1.15],
+          [0.41, 1.64],
+          [-0.36, 1.64]
+        ]
+      )
+    ],
+    build: b => {
+      b.badge(0, 0.98, 1.94, 0.05, 1)
+      b.plate(0, 0.6, 2.012, 0.5, 0.11, 1, 'plate')
+      b.plate(0.42, 0.62, -1.7, 0.34, 0.2, -1, 'plate2')
+      nimbuMirchi(b, 0.35, 0.42, 1.97)
+    },
+    keepInside: /door/,
+    tris: [23000, 3900, 500],
+    wheelTris: [1700, 220, 32]
+  },
+  jeep: {
+    source: 'jeep',
     length: 3.9,
     mirror: true,
     rules: [
@@ -739,53 +1164,108 @@ export const MODELS: Record<string, Model> = {
     texture: 720
   },
   fortuner: {
-    source: 'fortuner',
+    source: 'legender',
     length: 4.8,
-    mirror: true,
+    thin: 130000,
+    without: /\|material\|/,
     rules: [
-      { match: /varnish/, look: { ...paint } },
-      { match: /\|glass\|/, look: LOOK.glass },
-      { match: /blinker/, code: 'signal' },
-      { match: /brakelights/, code: 'tail' },
-      { match: /front_lamps/, look: LOOK.lens },
-      { match: /rearlights_white/, code: 'reverse' },
-      { match: /\|(chrome|metal)\|/, look: LOOK.chrome },
-      { match: /wheel_metal/, look: LOOK.steel },
-      { match: /exterior_chrome/, box: [-0.2, 0.2, _, _, _, _], drop: true },
+      { match: /parts16SG/, look: { ...paint }, inflate: 0.03 },
+      { match: /display30SG|parts10SG|button1SG/, look: LOOK.glass },
+      { match: /polySurface3216SG/, look: LOOK.tail },
+      { match: /Color_M03|Llight_BT3SG/, look: LOOK.lens },
+      { match: /pPlane13SG/, drop: true },
+      { match: /lambert9SG/, look: LOOK.rubber },
       {
-        match: /exterior_black_plastic/,
-        box: [-0.22, 0.22, 0.7, 0.92, 2.2, 2.45],
-        count: [150, 320],
-        drop: true
+        match: /group43|max5SG|brakedisk/,
+        look: { color: [0.5, 0.52, 0.54], rough: 0.35, metal: 0.25 }
       },
-      { match: /driving_wheel/, part: 'steer' },
-      ...wheels(1.48, -1.37, 0.38, 0.6, 0.95),
+      { match: /reflectorSG/, box: [-0.6, 0.6, 0.6, 1.4, _, -2.1], size: 0.5, drop: true },
+      ...wheels(1.38, -1.36, 0.39, 0.5, 1),
       ...doors(
-        0.74,
-        0.55,
+        0.78,
+        0.62,
         [
-          [-0.117, 0.309],
-          [0.949, 0.309],
-          [0.949, 1.13],
-          [-0.141, 1.13]
+          [-0.2, 0.48],
+          [0.87, 0.48],
+          [0.9, 0.8],
+          [0.86, 1.24],
+          [-0.2, 1.24]
         ],
         [
-          [-0.141, 1.13],
-          [0.949, 1.13],
-          [0.23, 1.547],
-          [-0.157, 1.547]
+          [-0.2, 1.24],
+          [0.86, 1.24],
+          [0.4, 1.62],
+          [0.15, 1.72],
+          [-0.2, 1.72]
         ]
       )
     ],
-    keepInside: /door/,
     build: b => {
-      b.plate(0, 0.6, 2.415, 0.5, 0.11, 1, 'plate')
-      b.plate(0, 0.9, -2.37, 0.5, 0.11, -1, 'plate')
-      b.badge(0, 0.805, 2.405, 0.055, 1)
-      b.badge(0, 1.01, -2.33, 0.045, -1)
+      b.badge(0, 1.0, 2.3, 0.055, 1)
+      b.plate(0, 0.58, 2.41, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.93, -2.4, 0.5, 0.11, -1, 'plate')
+      nimbuMirchi(b, 0.35, 0.4, 2.36)
     },
-    tris: [24000, 4000, 520],
-    wheelTris: [1500, 200, 32]
+    keepInside: /door/,
+    skin: 0.6,
+    tris: [27000, 4200, 520],
+    wheelTris: [2200, 260, 32]
+  },
+  scorpio: {
+    source: 'scorpio',
+    forward: turn(180),
+    length: 4.45,
+    thin: 140000,
+    rules: [
+      { match: /Material\.(00[6789]|021)\|/, look: { ...paint } },
+      { match: /Material\.022/, look: LOOK.glass },
+      { match: /Material\.02[0]\||Material\.01[089]\||material_0/, look: LOOK.plastic },
+      { match: /Material\.02[89]\|/, look: LOOK.tail },
+      {
+        match: /Material\.02[35]\|/,
+        look: { color: [0.42, 0.45, 0.48], rough: 0.12, metal: 0.5 },
+        code: 'head'
+      },
+      { match: /Material\.024/, look: orange, code: 'signal' },
+      { match: /\|Material(\.01[123])?\|/, look: LOOK.steel },
+      { match: /Material\.01[4567]/, look: LOOK.rubber },
+      ...wheels(1.51, -1.22, 0.4, 0.5, 1),
+      ...doors(
+        0.72,
+        0.6,
+        [
+          [-0.135, 0.42],
+          [0.78, 0.42],
+          [0.79, 1.25],
+          [-0.135, 1.25]
+        ],
+        [
+          [-0.135, 1.25],
+          [0.79, 1.25],
+          [0.38, 1.76],
+          [-0.1, 1.76]
+        ]
+      )
+    ],
+    build: b => {
+      cabin(b, {
+        half: 0.72,
+        floor: 0.5,
+        seat: 0.76,
+        front: 0.16,
+        rear: -0.72,
+        dash: 0.7,
+        dashTop: 1.22
+      })
+      steering(b, -0.37, 1.2, 0.64, 0.19, 0.85)
+      b.badge(0, 1.0, 2.22, 0.055, 1)
+      b.plate(0, 0.58, 2.24, 0.5, 0.11, 1, 'plate')
+      b.plate(0, 0.86, -2.17, 0.5, 0.11, -1, 'plate')
+      nimbuMirchi(b, 0.35, 0.4, 2.22)
+    },
+    keepInside: /door/,
+    skin: 0.66,
+    tris: [22000, 3900, 500]
   },
   sports: {
     source: 'sports',
@@ -826,141 +1306,140 @@ export const MODELS: Record<string, Model> = {
     texture: 512
   },
   bus: {
-    source: 'bus',
-    forward: turn(-90),
-    length: 10.6,
-    mirror: true,
-    without: /1616862037160/,
+    source: 'citybus',
+    length: 11.4,
+    crop: true,
     rules: [
-      { match: /\|glass\|/, look: LOOK.glass },
-      { match: /\|standard\|/, look: { color: [0.62, 0.6, 0.55], rough: 0.4, metal: 0 } },
-      { match: /\|standard21\|/, look: { color: [0.55, 0.54, 0.5], rough: 0.5, metal: 0 } },
-      {
-        match: /\|standard(111|1111)\|/,
-        look: { color: [0.015, 0.07, 0.27], rough: 0.4, metal: 0 }
-      },
-      { match: /\|standard2\|/, look: { color: [0.75, 0.2, 0.02], rough: 0.4, metal: 0 } },
-      { match: /\|chrome\|/, look: LOOK.steel },
-      { match: /\|seat\|/, look: { color: [0.03, 0.08, 0.2], rough: 0.75, metal: 0 } },
-      { match: /\|material_7\|/, look: LOOK.steel },
-      { match: /\|light\|/, look: { color: [0.9, 0.85, 0.7] } },
-      { cut: true, box: [0.4, 1.05, 0.6, 0.95, 5.05, _], look: LOOK.lens },
-      { cut: true, box: [-1.05, -0.4, 0.6, 0.95, 5.05, _], look: LOOK.lens },
-      { cut: true, box: [0.75, 1.15, 0.7, 1.35, _, -5.15], look: LOOK.tail },
-      { cut: true, box: [-1.15, -0.75, 0.7, 1.35, _, -5.15], look: LOOK.tail },
-      { match: /\|material\|/, part: 'wheelF*' },
-      { match: /\|material_4\|/, part: 'wheelR*' },
-      // The front door has two leaves that fold into the stairwell.
-      { cut: true, box: [0.95, 1.12, 0.3, 2.1, 4.045, 4.63], part: 'doorFL' },
-      { cut: true, box: [0.95, 1.12, 0.3, 2.1, 3.5, 4.045], part: 'doorFL2' }
+      ...packed(),
+      // Another town's signs.
+      { uv: [0, 0.3, 1, 0.6], count: [1, 60], drop: true },
+      { slice: true, box: [1.05, _, 0.42, 2.57, 4.9, 5.27], part: 'doorFL' },
+      { slice: true, box: [1.05, _, 0.42, 2.57, 4.52, 4.9], part: 'doorFL2' }
     ],
     keepInside: /door/,
     build: b => {
-      roofRack(b, 0.85, 2.62, -4.2, 1.2)
-      b.decal(
-        'd:route',
-        [-0.62, 2.3, 5.245],
-        [0.62, 2.3, 5.245],
-        [0.62, 2.58, 5.215],
-        [-0.62, 2.58, 5.215]
-      )
-      b.plate(0, 0.47, 5.33, 0.5, 0.12, 1, 'yellowPlate')
-      b.plate(0, 0.9, -5.33, 0.42, 0.24, -1, 'yellowPlate2')
+      roofRack(b, 0.9, 2.94, -4.6, 1.2)
+      b.plate(0, 0.5, 5.75, 0.5, 0.12, 1, 'yellowPlate')
+      b.plate(0, 0.62, -5.74, 0.42, 0.24, -1, 'yellowPlate2')
+      nimbuMirchi(b, 0.5, 0.32, 5.74)
+      garland(b, [-0.75, 2.2, 5.6], [0.75, 2.2, 5.6], 0.2)
     },
     decals: [
-      { tex: 'd:blue', from: 'left', rect: [5.2, 0.24, -5.3, 0.6] },
-      { tex: 'd:blue', from: 'right', rect: [-5.3, 0.24, 5.2, 0.6] },
-      { tex: 'd:roadways', from: 'left', rect: [2.1, 0.62, -1.3, 1.08] },
-      { tex: 'd:roadways', from: 'right', rect: [-1.3, 0.62, 2.1, 1.08] }
+      { tex: 'd:blue', from: 'left', rect: [5.74, 0.28, -5.74, 0.66] },
+      { tex: 'd:blue', from: 'right', rect: [-5.74, 0.28, 5.74, 0.66] },
+      { tex: 'd:blue', from: 'front', rect: [-1.25, 0.28, 1.25, 0.44], depth: [5, 9] },
+      { tex: 'd:roadways', from: 'left', rect: [2.1, 0.98, -1.3, 1.4] },
+      { tex: 'd:roadways', from: 'right', rect: [-1.3, 0.98, 2.1, 1.4] }
     ],
-    tris: [24000, 4800, 640],
-    texture: 256,
-    images: [{ match: /./, ops: [{ op: 'hue', hue: 0.58, to: '#8b8d8e', tol: 0.12 }] }],
+    tris: [25000, 5000, 660],
+    texture: 384,
     reach: 1.8
   },
   minibus: {
-    source: 'minibus',
-    forward: turn(-90),
-    length: 7,
+    source: 'etalon',
+    forward: turn(180),
+    length: 7.1,
     mirror: true,
+    without: /Text|FireExt|Object_520/,
     rules: [
-      { match: /M_Glass/, look: LOOK.glass },
-      {
-        match: /\|Grey\|/,
-        look: { color: [0.8, 0.78, 0.72], rough: 0.35, metal: 0, code: 'paint' }
-      },
-      {
-        match: /\|(red\.001|red\.002)\|/,
-        look: { color: [0.38, 0.03, 0.02], rough: 0.4, metal: 0 }
-      },
-      { match: /Metall/, look: LOOK.steel },
-      { match: /\|Material\|/, look: { color: [0.3, 0.31, 0.32], rough: 0.5, metal: 0.3 } },
-      { match: /\|material\|/, look: LOOK.tail },
-      { match: /\|(None|wight)\|/, box: [_, _, _, _, 3, _], look: LOOK.lens },
-      ...wheels(2.065, -1.565, 0.46, 0.9, 1.4),
-      { slice: true, box: [-1.4, -1.1, 1.0, 2.34, 2.14, 2.88], part: 'doorFR' }
+      { match: /\|yellow\|/, look: { ...paint } },
+      { match: /\|glass\|/, look: LOOK.glass },
+      { match: /red_lamp/, look: LOOK.tail },
+      { match: /\|metal\|/, look: { color: [0.2, 0.21, 0.22], rough: 0.5, metal: 0.3 } },
+      { cut: true, box: [0.5, 1.1, 0.68, 0.98, 3.35, _], look: LOOK.lens },
+      { cut: true, box: [-1.1, -0.5, 0.68, 0.98, 3.35, _], look: LOOK.lens },
+      ...wheels(2.26, -1.56, 0.44, 0.5, 1.4),
+      { slice: true, box: [1.0, _, 0.42, 2.92, 1.2, 1.6], part: 'doorFL' },
+      { slice: true, box: [1.0, _, 0.42, 2.92, 0.78, 1.2], part: 'doorFL2' },
+      { slice: true, box: [_, -1.0, 0.75, 2.8, 2.62, 3.3], part: 'doorFR' }
     ],
+    // Bodies built on this chassis in India sit lower than the city version it was modelled from.
+    fix: m => {
+      for (let i = 1; i < m.corner.length; i += 8)
+        if (m.corner[i] > 1) m.corner[i] = 1 + (m.corner[i] - 1) * 0.86
+      return m
+    },
     keepInside: /door/,
     build: b => {
-      roofRack(b, 0.9, 2.93, -2.7, 1.4)
-      steering(b, -0.7, 1.35, 2.7, 0.23, 0.7)
-      for (const z of [1.2, 0.45, -0.3, -1.05, -1.8, -2.55])
-        for (const x of [-0.72, 0.72]) {
-          b.box(x - 0.42, 1.0, z - 0.2, x + 0.42, 1.12, z + 0.22, LOOK.vinyl, 0.04)
-          b.box(x - 0.42, 1.1, z - 0.28, x + 0.42, 1.72, z - 0.17, LOOK.vinyl, 0.04)
-        }
-      b.box(-1.05, 0.62, 2.0, -0.35, 1.6, 2.15, LOOK.vinyl, 0.05)
       b.decal(
-        'd:miniroute',
-        [-0.5, 2.7, 3.24],
-        [0.5, 2.7, 3.24],
-        [0.5, 2.86, 3.2],
-        [-0.5, 2.86, 3.2]
+        'd:cityroute',
+        [-0.72, 2.95, 3.33],
+        [0.72, 2.95, 3.33],
+        [0.72, 3.2, 3.27],
+        [-0.72, 3.2, 3.27]
       )
-      b.plate(0, 0.65, 3.47, 0.5, 0.12, 1, 'yellowPlate')
-      b.plate(0, 0.9, -3.47, 0.42, 0.24, -1, 'yellowPlate2')
+      b.plate(0, 0.66, 3.57, 0.5, 0.12, 1, 'yellowPlate')
+      b.plate(0, 0.72, -3.57, 0.42, 0.24, -1, 'yellowPlate2')
+      nimbuMirchi(b, 0.5, 0.5, 3.57)
+      garland(b, [-0.8, 2.85, 3.36], [0.8, 2.85, 3.36], 0.2)
     },
     decals: [
-      { tex: 'd:yatra', from: 'left', rect: [-0.6, 1.02, -3.0, 1.36] },
-      { tex: 'd:yatra', from: 'right', rect: [-2.6, 1.02, 0.6, 1.36] }
+      { tex: 'd:city', from: 'left', rect: [0.6, 0.86, -2.0, 1.16] },
+      { tex: 'd:city', from: 'right', rect: [-2.0, 0.86, 1.4, 1.16] }
     ],
-    tris: [22000, 4200, 560],
+    tris: [23000, 4400, 580],
     reach: 1.8
   },
   truck: {
-    source: 'truck',
-    forward: turn(55.8),
-    length: 8.4,
-    without: /Mat_2/,
-    rules: [
-      { match: /Mat_1/, look: LOOK.glass },
-      { match: /WHEEL/, box: [_, _, _, _, 1.5, _], part: 'wheelF*' },
-      { match: /WHEEL/, box: [_, _, _, _, -1.7, 0], part: 'wheelR*' },
-      { match: /WHEEL/, box: [_, _, _, _, _, -1.7], part: 'wheelS*' },
-      { match: /material_3/, box: [_, _, 0.8, 1.2, 3.7, 3.9], code: 'head' },
-      { match: /material_3/, box: [_, _, 0.8, 1.05, _, -3.55], code: 'tail' },
-      { slice: true, box: [1.0, 1.3, 1.25, 2.47, 2.79, 3.62], part: 'doorFL' },
-      { slice: true, box: [-1.3, -1.0, 1.25, 2.47, 2.79, 3.62], part: 'doorFR' }
-    ],
-    keepInside: /door/,
+    ...LORRY,
+    build: b => {
+      LORRY.build?.(b)
+      nimbuMirchi(b, 0.5, 0.5, 4.2)
+      garland(b, [-0.8, 2.3, 3.72], [0.8, 2.3, 3.72], 0.22)
+    }
+  },
+  tanker: {
+    ...LORRY,
+    rules: [...LORRY.rules, { not: /WHEEL/, cut: true, box: [_, _, 1.0, _, _, 2.05], drop: true }],
     build: b => {
       steering(b, -0.55, 1.62, 3.32, 0.24, 0.65)
+      buildTank(b)
+      b.box(-1.0, 0.86, -4.28, 1.0, 1.42, -4.2, LOOK.dark)
       b.decal(
         'd:tailboard',
-        [1.02, 1.34, -4.135],
-        [-1.02, 1.34, -4.135],
-        [-1.02, 2.1, -4.135],
-        [1.02, 2.1, -4.135]
+        [1.0, 0.86, -4.29],
+        [-1.0, 0.86, -4.29],
+        [-1.0, 1.42, -4.29],
+        [1.0, 1.42, -4.29]
       )
-      b.plate(0, 1.0, -4.1, 0.42, 0.24, -1, 'yellowPlate2')
+      b.plate(0, 0.66, -4.24, 0.42, 0.24, -1, 'yellowPlate2')
       b.plate(0, 0.72, 4.2, 0.5, 0.12, 1, 'yellowPlate')
+      nimbuMirchi(b, 0.5, 0.5, 4.2)
     },
-    tris: [22000, 5200, 700],
-    texture: 1024,
+    decals: [
+      { tex: 'd:water', from: 'left', rect: [1.1, 1.62, -2.7, 2.32] },
+      { tex: 'd:water', from: 'right', rect: [-2.7, 1.62, 1.1, 2.32] }
+    ]
+  },
+  digger: {
+    source: 'digger',
+    length: 6.95,
+    rules: [
+      { match: /./, glass: false, tint: [0.86, 0.86, 0.86], metal: 0.25, rough: 0.8 },
+      ...wheels(1.24, -0.76, 0.52, 0.3, 1.25, 0.72)
+    ],
+    build: b => {
+      b.plate(0, 0.9, -2.35, 0.42, 0.24, -1, 'yellowPlate2')
+    },
+    tris: [26000, 5200, 760],
+    wheelTris: [1700, 260, 36],
+    texture: 832,
     images: [
-      { match: /WHEEL/, size: 256, repeat: 1 },
-      { match: /material_3/, ops: [{ op: 'gain', by: 1.25 }] },
-      { match: /^material$/, repeat: 3, ops: [{ op: 'gain', by: 1.5, gamma: 0.9 }] }
+      {
+        match: /./,
+        ops: [
+          [0.73, 0.226, 0.772, 0.275],
+          [0.737, 0.388, 0.778, 0.436],
+          [0.39, 0.596, 0.43, 0.622],
+          [0.582, 0.628, 0.617, 0.663],
+          [0.013, 0.218, 0.034, 0.246],
+          [0.84, 0.248, 0.856, 0.278]
+        ].map(rect => ({
+          op: 'fill',
+          rect: rect as [number, number, number, number],
+          color: '#e0981a'
+        }))
+      }
     ],
     reach: 1.8
   },
@@ -1232,7 +1711,7 @@ export const MODELS: Record<string, Model> = {
     rules: [],
     tris: [16000, 5000, 900],
     images: [{ match: /./, ops: [{ op: 'light', val: 0.6 }] }],
-    texture: 1024,
+    texture: 768,
     reach: 2.5
   },
   coach: { length: 22, rules: [], build: buildCoach, tris: [22000, 4000, 400], reach: 2 }
