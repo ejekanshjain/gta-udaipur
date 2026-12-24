@@ -354,5 +354,6 @@
   "lakepalace_east": { "from": [-200, 125, 3], "to": [-357, 125, 5], "hour": 9.5, "fov": 55 },
   "dudhtalai_road": { "from": [230, 860, 2], "to": [160, 960, 4], "hour": 16 },
   "fatehsagar_sluice": { "from": [-520, -3140, 2.5], "to": [-478, -3160, 3], "hour": 16.5 },
-  "fatehsagar_road": { "from": [-458, -2683, 2], "to": [-500, -2632, 2], "hour": 16.5 }
+  "fatehsagar_road": { "from": [-458, -2683, 2], "to": [-500, -2632, 2], "hour": 16.5 },
+  "sevashram": { "from": [4012, -300, 8.5], "to": [3950, -450, 8], "hour": 10 }
 }

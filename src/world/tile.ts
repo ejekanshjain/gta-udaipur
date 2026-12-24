@@ -996,6 +996,13 @@ export class Tiler {
     }
   }
 
+  /** Whether a point lies on the deck of another flyover. */
+  private besideSpan(e: number, x: number, z: number) {
+    const { w } = this
+    const r = w.nearestRoad(x, z, 14, q => q !== e && w.deck[q] === 2)
+    return !!r && r.d < w.edgeWidth[r.edge] / 2 + 0.3
+  }
+
   /** Whether a point beside an edge lies on another road. */
   private meets(e: number, [x, , z]: [number, number, number]) {
     const { w } = this
@@ -1195,7 +1202,10 @@ export class Tiler {
     // Barriers open at street level where another road joins.
     const open = (y0 + y1) / 2 - land < 1.6
     for (const o of [-1, 1]) {
-      if (open && [t0, (t0 + t1) / 2, t1].some(t => this.meets(e, at(t, o * w, 0)))) continue
+      const ends = [t0, (t0 + t1) / 2, t1].map(t => at(t, o * w, 0))
+      if (open && ends.some(p => this.meets(e, p))) continue
+      // Twin carriageways that overlap share one surface without a barrier between them.
+      if (ends.some(([x, , z]) => this.besideSpan(e, x, z))) continue
       const foot: [number, number] = ramp ? [land - 1.5, land - 1.5] : [y0 - 1.1, y1 - 1.1]
       side(o, w, foot, [y0, y1], L.CONCRETE, grey, [0, ramp ? 1 : 0.35])
       side(o, w, [y0, y1], [y0 + 0.9, y1 + 0.9], L.BANDS, WHITE, [v0, v1])

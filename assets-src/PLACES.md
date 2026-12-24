@@ -532,11 +532,11 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A divided highway with flyovers, toll plazas, and dhabas.
 
-**In the game:** The road and its lanes are real.
+**In the game:** The road and its lanes are real. Every mapped flyover longer than 160 m rises 6 m on ramps between crash barriers and round piers, and roads pass under it.
 
-**Still wrong:** Flyovers sit at ground level because the map has no height data for them.
+**Still wrong:** The map has no heights for flyovers, so every one rises by the same rule. Toll plazas are missing.
 
-**Viewpoints:** `pratapnagar`, `nh48`
+**Viewpoints:** `pratapnagar`, `sevashram`, `nh48`
 
 **Photos:**
 
