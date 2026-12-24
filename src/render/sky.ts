@@ -339,6 +339,8 @@ export class Sky {
       .multiplyScalar(1 / Math.PI)
     // The glow of a low sun spreads over the whole lake.
     high.lerp(shared.uHazeSun.value, 0.3)
+    // At dusk the lake is the brightest thing below the skyline.
+    high.multiplyScalar(1 + 1.6 * n)
     // Dry haze and mist wash the blue out. Far hills fade into the warm dust at the horizon.
     const milk = Math.min(1, this.haze * 0.75 + this.mist * 0.6)
     CLEAR.copy(BLUE).lerp(MILK, milk).multiplyScalar(white)

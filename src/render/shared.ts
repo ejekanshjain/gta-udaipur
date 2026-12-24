@@ -106,7 +106,7 @@ uniform sampler2D uSkyA; uniform sampler2D uSkyB; uniform float uSkyMix; uniform
 uniform sampler2D uSkyC; uniform float uCloudy; uniform float uCloudyGain; uniform vec2 uPale; uniform vec3 uSkyHigh; uniform vec3 uSkyLow;
 vec3 skyPhoto(vec3 d) {
   // Clean blue overhead, paling into the dust that hangs over Mewar.
-  vec3 clear = mix(uSkyHigh, uSkyLow, exp(-max(d.y, 0.0) * 4.2));
+  vec3 clear = mix(uSkyHigh, uSkyLow, exp(-max(d.y, 0.0) * 5.6));
   if (uPale.x > 0.99) return clear;
   float u = fract((atan(d.z, d.x) - uSkyTurn) / 6.2831853 + 0.5);
   float v = 1.0 - clamp(0.5 - asin(clamp(d.y, 0.0, 1.0)) / 3.14159265, 0.0, 0.5) * (1024.0 / 528.0);
