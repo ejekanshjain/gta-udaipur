@@ -93,6 +93,8 @@ export class Script {
   readonly harm = { you: 0, ride: 0 }
   /** Slips the script counts itself, such as being seen. */
   slips = 0
+  /** Money on top of the fixed reward. */
+  bonus = 0
   private health = 0
   private ride: { v: Vehicle; health: number } | null = null
   /** How many parts are behind you. */
@@ -383,6 +385,30 @@ export class Script {
         })
       }
     }
+  }
+
+  /** Opens the robbery board and waits until you lock in a plan. */
+  async plan() {
+    const { g } = this
+    const { missions } = g
+    missions.planned = false
+    g.input.release()
+    g.input.clear()
+    g.input.active = false
+    store.set({
+      screen: 'plan',
+      plan: { plan: missions.plan, munna: missions.choices.get('munna') === 0 }
+    })
+    await this.until(() => missions.planned)
+  }
+
+  /** Whites out the picture for an instant, like a camera flash. */
+  flash() {
+    const { view } = this.g
+    view.flash = 1
+    this.g.later(0.08, () => {
+      view.flash = 0
+    })
   }
 
   /** Asks a story question with two answers, and remembers the pick under key for later missions. An empty key forgets it. */

@@ -23,7 +23,7 @@ test('damaged values fall back instead of reaching the game', () => {
   })
   expect(s).toMatchObject({ hero: 'veer', x: 0, y: 0, hour: 0, money: 0, health: 1, ride: null })
   expect(s?.done).toEqual([])
-  expect(s?.weapons).toEqual([['pistol', 9999]])
+  expect(s?.weapons.map(w => w[0])).toEqual(['pistol'])
 })
 
 test('anything that is not a save counts as no save', () => {

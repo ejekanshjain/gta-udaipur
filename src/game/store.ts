@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { ActivityRow, PlayHud, ResultCard, StartCard, Tally } from './activities/types'
+import type { Plan } from './missions/plan'
 import type { Attachment, Paint, WeaponId } from './weapons/data'
 import type { Order } from './weapons/shop'
 
@@ -12,6 +13,8 @@ export type Screen =
   | 'phone'
   | 'desk'
   | 'shop'
+  /** The robbery board. */
+  | 'plan'
   | 'wasted'
   | 'busted'
   | 'passed'
@@ -193,6 +196,8 @@ export interface GameState {
   joke: { id: number; text: string; en: string } | null
   /** The person in front of you and what you can do. at is the marked option. */
   talk: { who: string; options: { act: string; label: string }[]; at: number } | null
+  /** What the robbery board starts from, and whether Munna owes you a favour. */
+  plan: { plan: Plan; munna: boolean } | null
   /** Two answers to a story question. */
   choice: { text: string; options: [string, string] } | null
   /** A key hint such as "Press F to get in". {key} parts become key caps. */
@@ -311,6 +316,7 @@ const initial: GameState = {
   subtitle: null,
   talk: null,
   joke: null,
+  plan: null,
   choice: null,
   prompt: '',
   notice: null,
@@ -349,6 +355,8 @@ export type Command =
   /** Tries the last mission again, from its last checkpoint unless fresh is set. */
   | { do: 'retry'; fresh?: boolean }
   | { do: 'leaveMission' }
+  /** You locked in the robbery plan. */
+  | { do: 'plan'; plan: Plan }
   /** You clicked an answer to a story question. */
   | { do: 'answer'; pick: 0 | 1 }
   | { do: 'continue' }

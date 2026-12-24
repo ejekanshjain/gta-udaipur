@@ -5,7 +5,9 @@ import { fields } from '../save'
 import { type Blip, type Message, store } from '../store'
 import { Contacts } from './contacts'
 import { fares } from './fares'
+import { DEFAULT_PLAN, type Plan, safePlan } from './plan'
 import { type Checkpoint, type MissionDef, MissionEnd, Script } from './script'
+import { Site } from './site'
 import { STORY } from './story'
 
 /** Viewpoints that pay out when you photograph them. */
@@ -30,6 +32,9 @@ const SHOPS: { id: string; name: string; kind: Blip['kind']; x: number; z: numbe
   { id: 'garage', name: 'Pappu Garage', kind: 'garage', x: 1380, z: -180 }
 ]
 
+/** Share of the reward that a replay pays. */
+const REPLAY = 0.2
+
 const reach = (a: THREE.Vector3, x: number, z: number) => Math.hypot(a.x - x, a.z - z)
 
 /** The story, side work, shops, and photo spots: what is open, what is running, and what is done. */
@@ -43,6 +48,11 @@ export class Missions {
   private mark: Checkpoint | null = null
   /** Story decisions, by key: 0 for the first answer and 1 for the second. */
   readonly choices = new Map<string, number>()
+  /** The robbery plan. */
+  plan: Plan = DEFAULT_PLAN
+  /** True once you locked it in on the board. */
+  planned = false
+  readonly site: Site
   /** The answer to the story question on screen. */
   answer: 0 | 1 | null = null
   /** Goals met so far, by mission. */
@@ -53,16 +63,19 @@ export class Missions {
 
   constructor(private readonly g: Game) {
     this.contacts = new Contacts(g)
+    this.site = new Site(g)
     g.saves.add('missions', {
       write: () => ({
         best: Object.fromEntries(this.best),
         choices: Object.fromEntries(this.choices),
-        friends: this.contacts.write()
+        friends: this.contacts.write(),
+        plan: this.plan
       }),
       read: data => {
         this.best.clear()
         this.choices.clear()
         this.contacts.read(fields(fields(data).friends))
+        this.plan = safePlan(fields(data).plan, this.choices.get('munna') === 0)
         for (const [k, v] of Object.entries(fields(fields(data).choices)))
           if (v === 0 || v === 1) this.choices.set(k, v)
         const best = fields(fields(data).best)
@@ -102,6 +115,15 @@ export class Missions {
     this.publish()
   }
 
+  /** Takes the plan from the board and goes back to the game. */
+  setPlan(p: Plan) {
+    if (store.state.screen !== 'plan') return
+    this.plan = safePlan(p, this.choices.get('munna') === 0)
+    this.planned = true
+    this.g.resume()
+    store.set({ plan: null })
+  }
+
   open(m: MissionDef) {
     return !this.done.has(m.id) && m.after.every(a => this.done.has(a))
   }
@@ -116,7 +138,7 @@ export class Missions {
         giver: m.giver,
         brief: m.brief,
         hero: m.hero,
-        reward: m.reward,
+        reward: Math.round(m.reward * (this.done.has(m.id) ? REPLAY : 1)),
         x: m.x,
         z: m.z,
         goals: (m.goals ?? []).map((q, i) => ({
@@ -223,6 +245,7 @@ export class Missions {
   update(dt: number) {
     const { g } = this
     this.active?.script.update(dt)
+    this.site.update(dt)
     if (this.busy) return
     if (g.input.hit('use') && !g.player.frozen) {
       const m = this.here()
@@ -317,11 +340,13 @@ export class Missions {
       def.id,
       goals.map((q, i) => q.met || !!best?.[i])
     )
+    const again = this.done.has(def.id)
     if (!side) this.done.add(def.id)
     this.refresh()
     if (def.onEnd) def.onEnd(null)
     if (side) return
-    g.pay(def.reward)
+    const reward = Math.round((def.reward + script.bonus) * (again ? REPLAY : 1))
+    g.pay(reward)
     g.sound.play('missionPass')
     g.input.release()
     g.input.active = false
@@ -330,7 +355,7 @@ export class Missions {
       screen: 'passed',
       mission: {
         title: def.title,
-        reward: def.reward,
+        reward,
         stats: [
           ['Time', `${m}:${String(Math.floor(clock % 60)).padStart(2, '0')}`],
           ['Driven', `${(((g.stats.drove ?? 0) - (before.drove ?? 0)) / 1000).toFixed(1)} km`],

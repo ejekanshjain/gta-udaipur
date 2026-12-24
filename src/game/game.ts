@@ -699,6 +699,9 @@ export class Game {
       case 'retry':
         void this.missions.retry(c.fresh)
         break
+      case 'plan':
+        this.missions.setPlan(c.plan)
+        break
       case 'answer':
         this.missions.answer = c.pick
         break

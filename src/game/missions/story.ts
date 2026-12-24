@@ -5,6 +5,7 @@ import { Route } from '../driver'
 import type { Npc } from '../npc'
 import { store } from '../store'
 import { Watch } from './guards'
+import { HEIST } from './heist'
 import type { MissionDef, MissionGoal, Script } from './script'
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =>
@@ -246,7 +247,7 @@ async function lift(m: Script) {
   return guards
 }
 
-/** Ten chapters: a stolen heirloom, a land grab on the ghats, and a runway at Dabok. */
+/** Thirteen chapters: a stolen heirloom, a land grab on the ghats, a runway at Dabok, and a safe by the lake. */
 export const STORY: MissionDef[] = [
   {
     id: 'khamma',
@@ -1313,6 +1314,7 @@ export const STORY: MissionDef[] = [
       g.sound.play('cheer', { at: boss.pos })
     }
   },
+  ...HEIST,
   {
     id: 'udaan',
     title: 'Udaan',
@@ -1324,7 +1326,7 @@ export const STORY: MissionDef[] = [
     x: 20905,
     z: -4560,
     hour: 16.8,
-    after: ['dabok'],
+    after: ['deeds'],
     goals: [
       minutes(12),
       { text: 'Keep the plane in one piece', met: m => m.harm.ride < 0.05 },

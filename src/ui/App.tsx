@@ -7,6 +7,7 @@ import { Hud } from './Hud'
 import { Loading } from './Loading'
 import { Pause } from './Pause'
 import { Phone } from './Phone'
+import { PlanBoard } from './PlanBoard'
 import { Shop } from './Shop'
 import { Title } from './Title'
 
@@ -26,6 +27,7 @@ export function App() {
       {screen === 'desk' && <Counter />}
       {(screen === 'pause' || screen === 'map') && <Pause />}
       {screen === 'shop' && <Shop />}
+      {screen === 'plan' && <PlanBoard />}
       <Cards />
       <ActivityCards />
     </div>

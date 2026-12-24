@@ -118,6 +118,12 @@ const NAMED: Record<string, Face> = {
   veer: FACES.veer,
   pappu: CAST[1],
   doctor: CAST[3],
+  Pappu: CAST[1],
+  Chhotu: CAST[4],
+  'Ustad Rahim': CAST[5],
+  'Raftaar Rani': CAST[6],
+  Bhima: CAST[0],
+  Munna: CAST[1],
   Bhuaji: CAST[3],
   'Inspector Rathore': CAST[4]
 }
