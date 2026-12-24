@@ -103,7 +103,7 @@ const bus: Run = async m => {
   m.seat(driver, v, 0)
   const looks = g.people.crowdFor('modern')
   for (let i = 2; i < Math.min(6, v.spec.seats.length); i++)
-    m.seat(m.actor(looks[i * 3], v.position.x, v.position.z, 0), v, i)
+    m.seat(m.actor(looks[(i * 3) % looks.length], v.position.x, v.position.z, 0), v, i)
   const p = g.player
   p.sit(v, 1)
   g.camera.snap(p.focus)

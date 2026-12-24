@@ -292,5 +292,8 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Ropeway up, and the train to Pratap Nagar, both skipped with Space | Set down at the far end | Both arrived. The train passes through a building beside the line | game | open |
 | Lost tourist, broken auto, and couple at Ambrai, opening scenes | Talk, then a task | All started. None played to the end | game | open |
 | First painting | Pick it up, get paid, read a clue | ₹150 and a clue to the next one | game | fine |
-| All six side jobs, survival waves, street events, flying trials, speed cameras, slide zones, bus and boat rides | Playable from start to finish | Built and type-checked, not played before the deadline | | open |
+| Tiffin, ambulance, and police jobs, first 26 s of each | Goal, timer, and a clean ending when you fail | All started and ended cleanly. No round was finished | game | open |
+| City bus ride | You take a seat and it drives off | It stopped with an error and kept the ₹20. Fixed, not ridden since | game | open |
+| Train, sunset boat, first survival wave, and towing: start, 7 s, then Leave This Activity | Starts, and gives you back control | All started and let go cleanly | game | fine |
+| Boat tour and lorry jobs, street events, flying trials, speed cameras, slide zones | Playable from start to finish | Built and type-checked, not played before the deadline | | open |
 | Everything here with a controller, while wanted, at night, and in rain | Works the same | Not played | | open |
