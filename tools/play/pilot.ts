@@ -22,6 +22,7 @@ declare global {
       before: (() => void) | null
       draw: boolean
       live: () => boolean
+      hold: () => boolean
     }
   }
 }
@@ -182,6 +183,11 @@ export function drive(
 ) {
   const v = g.player.vehicle
   if (!v) return
+  if (v.drowned) {
+    // Like anyone would: foot down, until something happens.
+    pedal(1)
+    return
+  }
   const { d, input } = wheel(v)
   const far = Math.hypot(x - v.position.x, z - v.position.z)
   const bike = v.spec.class === 'bike'
@@ -207,6 +213,16 @@ export function drive(
   pedal(input.throttle)
   if (pad.analog) press(5, input.handbrake && v.speed > 3 ? 1 : 0)
   else key('Space', input.handbrake && v.speed > 3)
+}
+
+/** Drives straight at a point over open ground, such as a runway. */
+export function dash(x: number, z: number) {
+  const v = g.player.vehicle
+  if (!v) return
+  const a = wrap(Math.atan2(x - v.position.x, z - v.position.z) - v.heading)
+  steer(clamp(-a * 2.2, -1, 1))
+  pedal(Math.abs(a) > 0.7 && v.speed > 9 ? -0.6 : 1)
+  press(5, 0)
 }
 
 // ---- Walking ----
@@ -765,13 +781,20 @@ function start(budget: number) {
     draw(Math.min(0.1, owed))
     owed = 0
   }
-  T.live = () => {
-    const { x, z } = g.player.pos
-    const [tx, tz] = g.world.tileOf(x, z)
-    return (
-      ['play', 'wasted', 'busted'].includes(store.state.screen) &&
-      g.physics.hasStatic(`${tx}:${tz}`)
-    )
+  T.live = () => ['play', 'wasted', 'busted'].includes(store.state.screen)
+  let since = 0
+  T.hold = () => {
+    const { pos, heading, vehicle } = g.player
+    const far = Math.min(60, 12 + Math.abs(vehicle?.speed ?? 0) * 2.5)
+    const h = vehicle?.heading ?? heading
+    const solid = [0, far / 2, far].every(d => {
+      const [tx, tz] = g.world.tileOf(pos.x + Math.sin(h) * d, pos.z + Math.cos(h) * d)
+      return g.physics.hasStatic(`${tx}:${tz}`)
+    })
+    if (solid && !(g as unknown as { pending: boolean }).pending) since = 0
+    else since ||= Date.now()
+    // Some places have nothing solid at all, such as open water.
+    return since > 0 && Date.now() - since < 2500
   }
   T.before = before
 }

@@ -222,8 +222,9 @@ export class Script {
       this.jamAt.copy(v.position)
       this.jam = 0
     }
-    if (!v.input.throttle) return
-    this.jam += dt
+    // One on the bed of a lake goes back soon, whether or not you push the pedal.
+    if (!v.input.throttle && !v.drowned) return
+    this.jam += v.drowned ? dt * 3 : dt
     if (this.jam < 6) return
     this.jam = 0
     const w = g.world
@@ -239,7 +240,9 @@ export class Script {
           o === v || o.position.distanceTo(spot) > (o.spec.size.z + v.spec.size.z) / 2 + 0.6
         if (p.distanceTo(spot) < 3 || ![...g.fleet.all].every(room)) continue
         const way = at.dx * Math.sin(v.heading) + at.dz * Math.cos(v.heading) >= 0 ? 1 : -1
-        v.place(at.x, g.surface(at.x, at.z, p.y) + 0.3, at.z, Math.atan2(at.dx * way, at.dz * way))
+        // From the bottom of a lake, the way back is up onto the bridge.
+        const from = v.drowned ? p.y + 12 : p.y
+        v.place(at.x, g.surface(at.x, at.z, from) + 0.3, at.z, Math.atan2(at.dx * way, at.dz * way))
         // One pulled out of a lake has to start again, or the mission could never go on.
         if (v.drowned) {
           v.drowned = false

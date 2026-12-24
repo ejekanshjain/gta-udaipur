@@ -29,6 +29,13 @@
   const tick = () => {
     raf(tick)
     const from = real()
+    // Streets that still load would let a fast vehicle fall through, so time almost stops until they are solid.
+    if (T.budget && T.live?.() && T.hold?.()) {
+      T.draw = true
+      T.skew += last + 0.5 - performance.now()
+      once(last + 0.5)
+      return
+    }
     if (!T.budget || !T.live?.()) {
       T.draw = true
       once(performance.now())
@@ -39,7 +46,7 @@
       T.skew += last + T.step - performance.now()
       T.draw = real() - from > T.budget
       once(last + T.step)
-    } while (!T.draw && T.budget && T.live())
+    } while (!T.draw && T.budget && T.live() && !T.hold?.())
   }
   raf(tick)
 

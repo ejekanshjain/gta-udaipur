@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import type { Npc } from '../../src/game/npc'
 import {
+  dash,
   drive,
   fight,
   foes,
@@ -154,12 +155,11 @@ special.dabok = (s, dt) => {
   const p = g.player
   const v = s.vehicles.find(q => q.kind === 'plane')
   if (!v || !p.inVehicle || !objective(/Ram/)) return false
-  const t = Math.min(3, v.position.distanceTo(p.pos) / 40)
-  drive(
+  // Aim where the tail will be.
+  const t = Math.min(3, v.position.distanceTo(p.pos) / 45)
+  dash(
     v.position.x + Math.sin(v.heading) * v.speed * t,
-    v.position.z + Math.cos(v.heading) * v.speed * t,
-    dt,
-    { ram: true, speed: v.speed + 14 }
+    v.position.z + Math.cos(v.heading) * v.speed * t
   )
   return true
 }
