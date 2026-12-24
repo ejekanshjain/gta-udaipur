@@ -414,8 +414,8 @@ export const CITY: MissionDef[] = [
       'The groom is at Sukhadia Circle. His camel is at Fateh Sagar. The camel has opinions about traffic.',
     hero: 'veer',
     reward: 1700,
-    x: -212.5,
-    z: -2116,
+    x: -204,
+    z: -2118,
     hour: 16.4,
     after: ['climb'],
     goals: [
@@ -426,7 +426,7 @@ export const CITY: MissionDef[] = [
     run: async m => {
       const { g } = m
       g.police.enabled = false
-      g.traffic.share = 0.45
+      g.traffic.share = 0.15
       const way = course(m, [
         [-211, -2111],
         [742, -1874],
@@ -435,7 +435,7 @@ export const CITY: MissionDef[] = [
       const party = way.length - 95
       await m.part(
         async () => {
-          const uncle = m.actor('nehru', -211, -2114.4, 2.4)
+          const uncle = m.actor('nehru', -205.6, -2116.2, 2.4)
           await m.say(
             'Groom’s Uncle',
             'My nephew’s wedding is at Sukhadia Circle, and the groom’s camel is standing here at Fateh Sagar!',
@@ -461,6 +461,7 @@ export const CITY: MissionDef[] = [
       let mood = 1
       let bucked = 0
       let grumble = 0
+      let calm = 0
       let on = true
       const show = bar(m, 'Raju’s Mood', 0.4)
       m.always(dt => {
@@ -473,9 +474,11 @@ export const CITY: MissionDef[] = [
         }
         for (const a of g.animals.all)
           if (a.kind === 'dog' && a.position.distanceTo(p) < 8) bother = Math.max(bother, 0.8)
-        // Standing still for a pat calms him. So does an empty stretch of road.
-        const patted = g.player.speed < 0.6 ? 0.16 : 0.035
-        mood = THREE.MathUtils.clamp(mood + (bother ? -bother * 0.1 : patted) * dt, 0, 1)
+        // A pat calms him whatever drives past. So does an empty stretch of road.
+        if (g.player.speed < 0.6 && g.input.hit('use')) calm = 1.6
+        calm = Math.max(0, calm - dt)
+        const change = calm ? 0.22 : bother ? bother * -0.07 : 0.035
+        mood = THREE.MathUtils.clamp(mood + change * dt, 0, 1)
         show(mood)
         if (bother > 0.4 && m.clock > grumble) {
           grumble = m.clock + 14
