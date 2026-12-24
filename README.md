@@ -13,9 +13,14 @@ This is a fan project. It is not affiliated with or endorsed by Rockstar Games o
 - **Follow the story:** ten missions with chases, races, a stealth heist in Manek Chowk, a boat escape, and a showdown on the runway.
 - **Work:** get in an auto or a taxi and press **E** to pick up passengers.
 - **Brawl:** lock on, chain punches into a kick, swing a lathi, or shove past the crowd. Some people hit back.
-- **Wait out the monsoon:** showers roll in, soak the streets, and mirror the lamps.
-- **Get in trouble:** five wanted stars, patrol jeeps, arrests, and hospital bills.
-- **Listen:** five radio stations of original music, from Maand to bhangra.
+- **Arm yourself:** lathis, a talwar, handguns, rifles, sutli bombs, and Diwali rockets, with cover, stealth, and a shop counter.
+- **Ride animals:** cows, buffaloes, camels, horses, and elephants. Dogs chase you, bite, or become your pet.
+- **Talk to people:** greet, tease, or calm them in Hindi, Mewari, and English. Drive badly and they scream at you.
+- **Spend money:** clothes, turbans, food, races, side jobs, and mini games such as gully cricket and kite fighting.
+- **Watch the weather:** lake mist, haze, dust storms, drizzle, and monsoon storms that soak the streets.
+- **Get in trouble:** five wanted stars, witnesses, roadblocks, a police helicopter, arrests, and hospital bills.
+- **Listen:** five radio stations with original music, hosts, absurd news, and adverts.
+- **Cheat:** type a code while you play, or dial it on the phone. **Pause**, then **Cheats** lists the ones you found.
 - **Find the views:** twelve photo spots pay out when you photograph them with your phone.
 
 ## Controls
