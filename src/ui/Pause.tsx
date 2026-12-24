@@ -12,7 +12,7 @@ import { sound, useMenu, usePadBrand } from './nav'
 import { FACES, faceOf, Portrait } from './Portrait'
 import { Settings } from './Settings'
 import { Frieze } from './Skyline'
-import { CONTROLS, clockText, HEROES, hindi, money } from './text'
+import { CONTROLS, clockText, HEROES, money } from './text'
 
 const TABS = [
   'Map',
@@ -334,7 +334,6 @@ function Quit({ stay }: { stay: () => void }) {
 
 export function Pause() {
   const onMap = useGame(s => s.screen === 'map')
-  const area = useGame(s => s.place.area)
   const clock = useGame(s => Math.floor(s.clock))
   const cash = useGame(s => s.money)
   const [tab, setTab] = useState<Tab>('Map')
@@ -404,7 +403,7 @@ export function Pause() {
                   setTab(t)
                   sound('tab')
                 }}
-                className={`font-sign relative px-[1.1rem] py-2 text-[1.65rem] leading-none transition-colors ${t === tab ? 'text-raat' : 'text-dhool hover:text-chuna'}`}
+                className={`font-sign relative px-[0.85rem] py-2 text-[1.5rem] leading-none whitespace-nowrap transition-colors ${t === tab ? 'text-raat' : 'text-dhool hover:text-chuna'}`}
               >
                 {t === tab && (
                   <span className="bg-haldi absolute inset-0 -skew-x-[9deg]" aria-hidden="true" />
@@ -420,10 +419,8 @@ export function Pause() {
             <div className="figures tight text-haldi text-[1.6rem] leading-none font-extrabold">
               {money(cash)}
             </div>
-            <div className="text-dhool mt-1 text-[1.1rem]">
+            <div className="text-dhool mt-1 text-[1.1rem] whitespace-nowrap">
               {clockText(clock)}
-              {area && ` in ${area}`}
-              {hindi(area) && <span className="text-rani ml-2">{hindi(area)}</span>}
             </div>
           </div>
         </div>

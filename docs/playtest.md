@@ -97,24 +97,38 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | --- | --- | --- | --- | --- |
 | Opened every title and pause page by mouse, keys, and controller | Every page opens, closes, and hands focus back | Works | game | fine |
 | Read the Controls page at 1280x720 without a mouse | The page scrolls with the arrow keys or the D-pad | The Driving part was out of reach | game | fixed |
-| Pressed right in the mission list with a controller | Focus moves to Start Mission | It jumped to the Settings tab | code | fixed |
+| Pressed right in the mission list with a controller | Focus moves to Start Mission | It jumped to the Settings tab | game | fixed |
 | Pressed Escape while the mouse was locked | The game pauses | The browser took the key, and the game ran on | game | fixed |
 | Hid the browser tab during play | The game pauses and goes quiet | Engines and traffic droned on | game | fixed |
 | Pressed M, T, and P again on the map, phone, and pause menu | The same key closes them | Nothing happened | game | fixed |
 | Clicked the title screen for the first time | Menu sounds and the title music start | Silence until a game began | game | fixed |
-| Started a mission from the pause menu | Sound returns with the game | The city stayed mute | code | fixed |
-| Started a new game over an old save | Everything starts from zero | Stats, waypoint, armour, and messages stayed | code | fixed |
-| Looked at the portraits in Contacts | Kaka is an old man, and Dr. Lalita is a woman | Both had the wrong face | code | fixed |
-| Called a taxi from the phone | The price in the app is the price you pay | Two different prices | code | fixed |
-| Read the driving hint with a controller | It names the handbrake button | It named the jump button | code | fixed |
-| Set Low quality and reloaded | Fewer vehicles and people from the start | The count changed only after touching the setting | code | fixed |
+| Started a mission from the pause menu | Sound returns with the game | The city stayed mute | game | fixed |
+| Started a new game over an old save | Everything starts from zero | Stats, waypoint, armour, and messages stayed | game | fixed |
+| Looked at the portraits in Contacts | Kaka is an old man, and Dr. Lalita is a woman | Both had the wrong face | game | fixed |
+| Called a taxi from the phone | The price in the app is the price you pay | Two different prices | game | fixed |
+| Read the driving hint with a controller | It names the handbrake button | It named the jump button | game | fixed |
+| Set Low quality and reloaded | Fewer vehicles and people from the start | The count changed only after touching the setting | game | fixed |
 | Saved in a car and a boat, then reloaded | You sit in the same vehicle at the same spot | You stood on foot, or in the water | game | fixed |
 | Saved on a roof, then reloaded | You stand on the same roof | You stood in the street or inside the house | game | fixed |
 | Saved while flying, then reloaded | You stand on the nearest road | Works | game | fixed |
 | Saved while swimming, then reloaded | You stand on the nearest shore | Works | game | fixed |
-| Closed the tab in the middle of a mission | Money and weapons stay, and you stand at its start | Nothing was saved | code | fixed |
+| Closed the tab in the middle of a mission | Money and weapons stay, and you stand at its start | Nothing was saved | game | fixed |
 | Loaded a save with a position off the map, text for money, and unknown weapons | The game starts with safe values | It could stop loading | game | fixed |
 | Drove every radio station, off, and back | Each plays, and Off is silent | Works | game | fine |
 | Fired explosions, guns, crashes, and a siren at once | The sum stays under the limiter | Loudest sum reached -0.4 dB before the limiter | game | fine |
 | Moved all three volume sliders to zero | Each one mutes its part | Works | game | fine |
 | Left the car, then quit to the title | No engine, skid, siren, or radio keeps playing | Works | game | fine |
+| Failed a mission, then chose Retry From Checkpoint | You sit in the mission's vehicle at the last checkpoint | Works | game | fine |
+| Died in a mission, then chose Give Up | Hospital, a bill, full health, normal picture and speed | Works | game | fine |
+| Paused with nine tabs in the header | One line that fits | The clock and place wrapped off the top | game | fixed |
+| Read subtitles in a film scene | They sit inside the black bar | They lay across its edge | game | fixed |
+| Paused and resumed after a notice | The notice stays gone | It came back each time | game | fixed |
+
+## Missions
+
+**Fast** here is a bot that plays with real key and mouse events, about seven times faster than normal, with damage on.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Trouble at Lal Ghat, start to end | A fight that takes some care | All seven men fell in 13 s, with 3% health lost. They are tougher now | fast | fixed |
+| Khamma Ghani, first drive to Jagdish Chowk | Meera gets in | Works in 75 to 200 s, depending on traffic | fast | fine |

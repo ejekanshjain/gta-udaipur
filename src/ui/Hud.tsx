@@ -412,14 +412,16 @@ function BottomRight() {
   )
 }
 
-function BottomCentre() {
+function BottomCentre({ film }: { film?: boolean }) {
   const subtitle = useGame(s => (s.settings.subtitles ? s.subtitle : null))
   const prompt = useGame(s => s.prompt)
   const who = subtitle?.who.toLowerCase()
   const color = who === 'veer' || who === 'meera' ? HEROES[who].color : '#5fe0d2'
   return (
-    <div className="absolute inset-x-0 bottom-[4.6rem] mx-auto flex w-[42rem] max-w-[46vw] flex-col items-center gap-4 text-center">
-      {prompt && (
+    <div
+      className={`absolute inset-x-0 mx-auto flex ${film ? 'bottom-[1.2rem]' : 'bottom-[4.6rem]'} w-[42rem] max-w-[46vw] flex-col items-center gap-4 text-center`}
+    >
+      {prompt && !film && (
         <div key={prompt} className="inked animate-[rise_.15s] text-[1.45rem]">
           <Keyed text={prompt} />
         </div>
@@ -467,10 +469,16 @@ function Objective() {
 
 const TONES = { info: '#ffb91f', good: '#22d3c2', bad: '#ff4a30' }
 
+/** When the last notice came up, so it does not return each time the HUD does. */
+const notified = { id: 0, at: 0 }
+
 function Notice() {
   const notice = useGame(s => s.notice)
+  if (notice && notice.id !== notified.id)
+    Object.assign(notified, { id: notice.id, at: performance.now() })
+  const [old] = useState(() => (performance.now() - notified.at > 6000 ? notified.id : 0))
   return (
-    <Brief on={notice?.id ?? 0} seconds={6}>
+    <Brief on={notice && notice.id !== old ? notice.id : 0} seconds={6}>
       {notice && (
         <div className="bg-raat w-[23rem] max-w-[34vw]" role="status">
           <div className="h-[0.40rem]" style={{ background: TONES[notice.tone] }} />
@@ -873,7 +881,7 @@ export function Hud() {
   if (useGame(s => s.cinema))
     return (
       <div className="pointer-events-none absolute inset-0 z-10">
-        <BottomCentre />
+        <BottomCentre film />
         <div className="absolute right-[2rem] bottom-[1.6rem] text-[1.15rem]">
           <Cap k="Space" /> Skip
         </div>
