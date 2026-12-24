@@ -472,3 +472,4 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Camel hears a hoot, buffalo comes near the lake | A small habit and a short note | The camel steps aside and hurries for 2 s, the buffalo trots faster | game | fine |
 | A car hits you on the horse at 43 km/h, and on the elephant | You are thrown, and the animal waits | Health fell to 59 and 79. Both animals lived and stood 5 to 8 m away | fast | fine |
 | Two stars on a horse for 45 s | A chase, and no jokes | You got away unhurt, and no mood note appeared | fast | fine |
+| Ride a buffalo from the bank into Fateh Sagar, get off, get on, swim | All of it by keys | It wades, you stand waist-deep beside it, and then it swims at 6 km/h with only its back above water | game | fine |
