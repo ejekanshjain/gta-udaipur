@@ -2092,14 +2092,20 @@ export class Tiler {
         const d = w.edgeWidth[e] / 2 + (drive ? 3.4 : cls <= ROAD.tertiary ? 2.6 : 1.7)
         const x = o.x - o.dz * d * side
         const z = o.z + o.dx * d * side
+        // Where a shop stands right behind, only a young tree fits between it and the road.
+        const tight =
+          cls <= ROAD.tertiary &&
+          !drive &&
+          !!this.built.at(o.x - o.dz * (d + 2.6) * side, o.z + o.dx * (d + 2.6) * side)
         if (
-          roll < (drive ? 0.8 : cls <= ROAD.tertiary ? 0.65 : 0.55) &&
+          roll < (drive ? 0.8 : tight ? 0.34 : cls <= ROAD.tertiary ? 0.65 : 0.55) &&
           x >= ox &&
           x < ox + 256 &&
           z >= oz &&
           z < oz + 256
         )
-          put(q() < 0.67 ? kind : pick(), x, z, 0.7 + roll * 0.7)
+          if (tight) put(q() < 0.7 ? TREE.neem : TREE.ashoka, x, z, 0.42 + roll * 0.5)
+          else put(q() < 0.67 ? kind : pick(), x, z, 0.7 + roll * 0.7)
       }
     }
     return new Float32Array(out)

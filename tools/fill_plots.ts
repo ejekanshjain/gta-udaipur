@@ -14,7 +14,7 @@ import { Ground } from '../src/world/ground'
 import { onLandmark } from '../src/world/landmarks/clear'
 import { inside, Occupancy } from '../src/world/occupancy'
 import { type Plot, packPlots, plotCorners } from '../src/world/plot'
-import { hash, pick, random } from '../src/world/rand'
+import { pick, random } from '../src/world/rand'
 import { Street } from '../src/world/street'
 
 /** The city as far as its built-up edge, clear of the airport and the villages. */

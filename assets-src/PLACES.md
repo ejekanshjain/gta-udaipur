@@ -217,7 +217,9 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 
 **In the game:** Gul Mahal, the elephants on plastered blocks, the arcades with red and white curtains, the garden, and landing steps are modelled.
 
-**Still wrong:** The ground round Gul Mahal is open paving where the real island has courts and hedges.
+Two garden courts with clipped hedges lie east and west of Gul Mahal, and grass panels line the north walk.
+
+**Still wrong:** The layout of the courts is a guess. The real island also has restaurant wings that are missing here.
 
 **Viewpoints:** `jagmandir`
 
@@ -441,7 +443,9 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 
 **In the game:** Real buildings, heights, and uses. The horse Chetak stands in bronze on a marble plinth in the middle of the circle, in a ring of lawn and jets.
 
-**Still wrong:** The statue follows descriptions, because no open photo was found. No open photos of the hospital front were found either.
+Court Chouraha has a stone clock pillar on its island.
+
+**Still wrong:** The statue follows descriptions, because no open photo was found. The clock pillar is a guess. No open photos of the hospital front were found either.
 
 **Viewpoints:** `chetak`, `courtcircle`, `mbhospital`
 
@@ -557,7 +561,7 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 
 **Recognise it by:** Plotted two and three storey homes with gates, balconies, black water tanks, and parked scooters.
 
-**In the game:** Every plot has its real outline and height. Houses wear bold painted frames, grooved stair towers, or tiled bases, in stronger colours than before.
+**In the game:** Every mapped plot has its real outline and height. Main roads that the satellite outlines left open are lined with invented shops, homes, flats, workshops, schools, and half-built houses. Houses wear bold painted frames, grooved stair towers, or tiled bases, in stronger colours than before.
 
 **Still wrong:** No open street photos were found. Colours are sampled from the wider city.
 
@@ -567,9 +571,11 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 
 - None found on Wikimedia Commons yet.
 
-### Roadside Plots
+### Filled Plots
 
-Open plots along main roads and named streets outside the old city hold rows of low concrete shops, garages, tea stalls, plant sellers, and builders' yards, or a painted wall. The code is in `src/world/roadside.ts`. The shop rows follow [Commons 129135076](https://commons.wikimedia.org/?curid=129135076). No open photos of Hiran Magri main road, 100 Feet Road, or Savina exist, so their shops and boards are invented.
+`tools/fill_plots.ts` puts a building on each empty plot beside a main or named road, and writes them to `src/world/plots.ts`. The kind follows the road and the houses around it. A plot keeps clear of roads, doors, landmarks, and every place that the game's files name, and `src/world/plots.test.ts` checks that. `bun tools/frontage.ts` measures the result.
+
+What stays open gets a wall with a gate, a tea stall, a plant seller, a builders' yard, or the gate of a wedding garden. Parks get a railing. That code is in `src/world/roadside.ts`. The shop rows follow [Commons 129135076](https://commons.wikimedia.org/?curid=129135076). No open photos of Hiran Magri main road, University Road, Saheli Marg, or Savina exist, so their buildings, shops, and boards are invented.
 
 ## Madri Industrial Area
 
@@ -629,6 +635,12 @@ Open plots along main roads and named streets outside the old city hold rows of 
 **Photos:**
 
 - None compared yet.
+
+### Invented Circle Centres
+
+No open photo shows the centre of these circles, so each one is a guess that looks like others in Rajasthan. They are in `src/world/landmarks/circles.ts`: a clock pillar at Court Chouraha, a marble pavilion at Fatehpura, a tall flag at Shastri Circle, a bird tower at Udaipole, a banyan with a round seat at Reti Stand, and brass water pots at Rithas Circle.
+
+**Viewpoints:** `court`, `fatehpura_circle`, `shastri`, `udaipol_circle`, `retistand`, `rithas`
 
 ### Ten Loved Spots
 

@@ -4,7 +4,7 @@ import { hex, type Rgb, shade } from '../mesh'
 import { TREE } from '../tile'
 import { weather } from './aging'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
-import { arch } from './palace'
+import { arch, parasol } from './palace'
 
 const { white, marble, cream } = TONE
 const paving = hex('#efe7d8')
@@ -413,6 +413,20 @@ export function doodhTalai(k: Kit, w: World) {
   k.jet(120, level - 0.1, 860, 5, 2, 8)
 }
 
+/** A lawn inside a clipped hedge, centred on (u, v) of a plan. */
+function lawnBed(k: Kit, p: Plan, u: number, v: number, hu: number, hv: number, y: number) {
+  k.m.cap(p.rect(u - hu, v - hv, u + hu, v + hv), y + 0.05, L.LUSH, hex('#cfe0a0'), 1 / 3)
+  for (const [du, dv, a, b] of [
+    [0, -hv, hu + 0.2, 0.28],
+    [0, hv, hu + 0.2, 0.28],
+    [-hu, 0, 0.28, hv - 0.2],
+    [hu, 0, 0.28, hv - 0.2]
+  ]) {
+    const [x, z] = p.at(u + du, v + dv)
+    k.hedge(x, z, a, b, 0.55, p.a, y)
+  }
+}
+
 /** The garden island: Gul Mahal's dome, two sandstone pavilions, arcades, and the elephants at the landing. */
 export function jagMandir(k: Kit, w: World) {
   const outline = outward(w.h.landmarks['Jagmandir Island'])
@@ -421,7 +435,7 @@ export function jagMandir(k: Kit, w: World) {
   const y = Math.max(k.high(base), level + 2.6) + 0.1
   const stone = hex('#dcc596')
   const buff = hex('#ead9b4')
-  const ivory = hex('#d2c3a4')
+  const ivory = hex('#b8a987')
   // Ghat steps on the north-east wall run down into the lake, so boats can land and swimmers can climb out.
   const dock = base.indexOf(nearest(base, -441, 935))
   const wall = new Line(...base[dock], ...base[(dock + 1) % base.length])
@@ -461,7 +475,7 @@ export function jagMandir(k: Kit, w: World) {
     k.m.prism(grow(block, 0.1), stand - 0.16, stand - 0.02, L.PAINT, hex('#4a4438'))
     k.elephant(x, stand, z, heading, 2.7, ivory, {
       trunkUp: true,
-      howdah: hex('#c9bb9c'),
+      howdah: hex('#9c8a66'),
       layer: L.STAINED
     })
   }
@@ -513,21 +527,36 @@ export function jagMandir(k: Kit, w: World) {
     [-5.4, 8.4],
     [5.4, 8.4]
   ]) {
-    k.m.cap(court.rect(u - 3.9, v - 6.4, u + 3.9, v + 6.4), y + 0.05, L.LUSH, hex('#cfe0a0'), 1 / 3)
-    for (const [du, dv, hu, hv] of [
-      [0, -6.4, 4.1, 0.28],
-      [0, 6.4, 4.1, 0.28],
-      [-3.9, 0, 0.28, 6.2],
-      [3.9, 0, 0.28, 6.2]
-    ]) {
-      const [x, z] = court.at(u + du, v + dv)
-      k.hedge(x, z, hu, hv, 0.55, court.a, y)
-    }
+    lawnBed(k, court, u, v, 3.9, 6.4, y)
     const [x, z] = court.at(u, v)
     k.tree(TREE.flower, x, z, 0.9, y)
     k.lamp(...court.at(Math.sign(u) * 1.2, v * 1.7), 3, y)
   }
   basin(k, ...court.at(0, 0), 1.25, y + 0.02)
+  // West of Gul Mahal a second garden court fills the ground up to the long hall.
+  const middle = new Plan(-494, 987, -0.12)
+  for (const u of [-6.6, 6.6])
+    for (const v of [-5, 5]) {
+      lawnBed(k, middle, u, v, 4.9, 3.6, y)
+      k.tree(TREE.flower, ...middle.at(u, v), 0.8, y)
+      k.tree(TREE.ashoka, ...middle.at(u * 1.5, v * 1.4), 0.6, y)
+    }
+  basin(k, ...middle.at(0, 0), 1.1, y + 0.02)
+  // The north walk has open grass between bands of stone, so people cross it freely.
+  const north = new Plan(-497, 946, -0.12)
+  for (const u of [-18, -6, 6, 18]) {
+    k.m.cap(north.rect(u - 5, -4.6, u + 5, 4.6), y + 0.05, L.LUSH, hex('#cfe0a0'), 1 / 3)
+    for (const v of [-4.9, 4.9])
+      k.m.cap(north.rect(u - 5.3, v - 0.3, u + 5.3, v + 0.3), y + 0.06, L.MARBLE, white, 1 / 2)
+  }
+  // Lunch tables under white umbrellas, close to the landing.
+  for (const [x, z] of [
+    [-473, 1006],
+    [-467, 1005.4],
+    [-473.6, 1012],
+    [-467.4, 1011.4]
+  ])
+    parasol(k, x, y, z, hex('#f4f1e8'), hex('#cfcabb'))
   // The landing pavilion on the south edge and the pillared restaurant wings.
   const south = nearest(base, -490, 1022)
   k.chhatri(south[0], y, south[1] - 6, 5, 3.6, white, { hz: 3.4, turn: -0.12, roof: 'bangla' })

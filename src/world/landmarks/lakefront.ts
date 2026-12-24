@@ -34,7 +34,17 @@ export function lakeSide(k: Kit, w: World) {
 export function queensSide(k: Kit) {
   queens(k)
   lakeRange(k)
-  marqueeHouse(k)
+  marqueeHouse(k, 83, 103, 605.6, [
+    [82.6, 89, 1.5],
+    [97, 103.4, 1.5],
+    [88.4, 97.6, 2.3]
+  ])
+  // Its smaller neighbour to the south, with a lower roof.
+  marqueeHouse(k, 104.6, 118, 603.2, [
+    [104.2, 109.2, 1.1],
+    [113.4, 118.4, 1.1],
+    [108.6, 114, 1.6]
+  ])
   for (const f of [new Line(-33, 92, -33, 8), new Line(-82, 64, -82, 20)]) k.flood(f)
 }
 
@@ -594,14 +604,23 @@ function lakeRange(k: Kit) {
   )
 }
 
-/** The lake restaurant above Bansi Ghat: a pale base with hanging windows, a brown timber hall, and white tent roofs. */
-function marqueeHouse(k: Kit) {
-  const plan = rect(-53, 83, -42.5, 103)
+/**
+ * A lake restaurant above Bansi Ghat: a pale base with hanging windows, a brown timber hall, and white tent roofs.
+ * floor is the height of its dining room, and tents lists the two ends and the rise of each roof.
+ */
+function marqueeHouse(
+  k: Kit,
+  from: number,
+  to: number,
+  floor: number,
+  tents: readonly (readonly [number, number, number])[]
+) {
+  const plan = rect(-53, from, -42.5, to)
   const tone = hex('#decb9f')
   const white = hex('#e9e4d6')
   const timber = hex('#5a3626')
   const y0 = k.low(grow(plan, 1)) - 1
-  const [level, floor] = [600.2, 605.6]
+  const level = floor - 5.4
   const arched: Win = { w: 1, h: 1.9, sill: 1.6, gap: 6, pair: 1.5, kind: 'round', fill: 'shutter' }
   k.age = weather([level, floor], y0 + 1, 0.5)
   k.mass(
@@ -631,11 +650,7 @@ function marqueeHouse(k: Kit) {
     k.block(f, 0, f.len, floor, top, -0.25, 0)
   }
   // Three tents side by side: a tall one in the middle, each with a flat crown.
-  for (const [z0, z1, h] of [
-    [82.6, 89, 1.5],
-    [97, 103.4, 1.5],
-    [88.4, 97.6, 2.3]
-  ]) {
+  for (const [z0, z1, h] of tents) {
     const [x0, x1] = [-53.4, -42.1]
     const low = rect(x0, z0, x1, z1)
     const mid = rect(x0 + 0.9, z0 + 0.8, x1 - 0.9, z1 - 0.8)
