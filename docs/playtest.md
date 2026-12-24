@@ -402,9 +402,12 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Helicopter: land on a 22 m roof, step out, get back in, take off | All by keys, without damage | All of that | fast | fine |
 | Walk away at one or two stars on foot | A chase | The stars went out after 16 to 23 s because no officer ever saw you. Bystanders now point the way for the first 11 s, officers can sprint, and one who catches you grabs you | fast | fixed |
 | Brush a wall at 30 degrees and 40 km/h | You scrape along it | The hatchback fell to 15 km/h and the Bullet threw its rider. Now both keep more than 30 km/h | rig | fixed |
-| Lake road for 22 s in traffic | Lively, not deafening | 100 hoots. Drivers now take turns | game | fixed |
+| Lake road for 22 s in traffic | Lively, not deafening | 100 hoots. Drivers now take turns: 10 hoots | game | fixed |
 | Crash at 40 km/h | The view closes in softly | It jumped by almost a metre in one frame | game | fixed |
 | Stop or drive under a tree | You see your car | Leaves filled the screen twice in a minute. Leaves near the camera now thin out | game | fixed |
 | Officers catch a thrown rider at two stars | They arrest you | They beat you to death in 39 s. The lathi now puts you down for an arrest and never kills | fast | fixed |
 | Power poles at (67, -374) and (75, -394) in the old city | Clear of the lane | They stand where a car drives, and stop it dead | game | open, world |
 | Awnings over old-city lanes | The view stays clear | One filled the screen for a moment | game | open, world |
+| Auto past the clock tower at a busy hour, 20 s | Slow, but moving | A stopped minibus jammed the lane: 42 m, and 19 s at a crawl. Traffic ahead of a waiting player now clears, sooner when you hoot: 108 m and 9 s | game | fixed |
+| Four and five stars by car, after limiting gunfire | Moving keeps you alive | 34 health lost in 60 s and 969 m while moving. Boxed in by a roadblock and up to 15 officers, you die after 23 to 27 s | fast | fine |
+| Ride a camel and a buffalo at two stars for 70 s | A chase with a chance | The buffalo rider lost no health. The camel threw its rider, and the officers beat them down to 22 health | fast | fine |
