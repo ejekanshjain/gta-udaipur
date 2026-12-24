@@ -5,6 +5,7 @@ import { sweep } from '../activities/races'
 import { Route } from '../driver'
 import type { Npc } from '../npc'
 import { store } from '../store'
+import { CITY } from './city'
 import { Watch } from './guards'
 import { HEIST } from './heist'
 import type { MissionDef, MissionGoal, Script } from './script'
@@ -1519,5 +1520,6 @@ export const STORY: MissionDef[] = [
       await m.say('Veer', 'Wherever the lake is. So, home.')
       m.keepVehicle(plane)
     }
-  }
+  },
+  ...CITY
 ]

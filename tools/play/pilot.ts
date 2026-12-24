@@ -5,7 +5,6 @@
 import * as THREE from 'three'
 import { Driver, Route } from '../../src/game/driver'
 import type { Game } from '../../src/game/game'
-import { CITY } from '../../src/game/missions/city'
 import { ENCORE } from '../../src/game/missions/encore'
 import type { Checkpoint } from '../../src/game/missions/script'
 import { STORY } from '../../src/game/missions/story'
@@ -30,7 +29,7 @@ declare global {
 
 const g = window.game
 // Missions that are not part of the story until they have been played through.
-for (const m of [...CITY, ...ENCORE]) if (!STORY.includes(m)) STORY.push(m)
+for (const m of ENCORE) if (!STORY.includes(m)) STORY.push(m)
 const T = window.T
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = THREE.MathUtils.clamp

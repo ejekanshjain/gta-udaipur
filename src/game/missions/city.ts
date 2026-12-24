@@ -493,10 +493,19 @@ export const CITY: MissionDef[] = [
         }
       })
       let lost = 0
+      const RIDE = 'Ride Raju to the wedding at Sukhadia Circle. Stop and press {E} to calm him.'
+      let arrow: (() => void) | null = null
       m.always(dt => {
-        lost = on && !g.riding.riding ? lost + dt : 0
+        const off = on && !g.riding.riding
+        lost = off ? lost + dt : 0
+        // A moment's grace, because getting on takes one.
+        if (lost > 1.5 === !!arrow) return
+        arrow?.()
+        const raju = g.riding.friend
+        arrow = lost > 1.5 && raju ? m.track(raju, 'objective', 'Raju') : null
+        if (on) m.objective(arrow ? 'Get on Raju again with {F|Y}. Press {H} to call him.' : RIDE)
       })
-      m.failIf(() => lost > 45, 'Raju went home without you.')
+      m.failIf(() => lost > 75, 'Raju went home without you.')
       const wedding = m.meanwhile(
         m
           .until(() => dist(g.player.pos, way.at(party, A)) < 330)
@@ -517,7 +526,7 @@ export const CITY: MissionDef[] = [
           )
           await m.goTo(x, z, {
             radius: 8,
-            text: 'Ride Raju to the wedding at Sukhadia Circle. Stop and press {E} to calm him.',
+            text: RIDE,
             label: 'Wedding'
           })
           if (m.left > 90) m.slips = 0

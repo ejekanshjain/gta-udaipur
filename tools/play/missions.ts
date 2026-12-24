@@ -54,6 +54,14 @@ special.lathi = (_s, dt) => {
 // Off the boat, up the lake stairs, and round the guards to the ledger.
 let stairs: [number, number][] | null = null
 special.pichola = (_s, dt) => {
+  // Back the same way: down the steps, then to the boat at their foot.
+  if (objective(/^Get back to your boat/) && g.player.state === 'foot' && !foes(30).length) {
+    const at = g.player.pos
+    if (Math.hypot(at.x + 435, at.z - 942.5) > 3 && at.x < -434) {
+      walk(-435, 942.5, dt, { run: true, near: 1 })
+      return true
+    }
+  }
   if (!objective(/^Leave the boat/)) {
     stairs = null
     return false

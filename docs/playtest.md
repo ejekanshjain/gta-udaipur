@@ -217,6 +217,11 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Start a mission when the clock passes dawn | Clear air | Thick fog for the whole mission | film | fixed |
 | Conversations of all 13, one picture a line | Lit faces that look at each other | They do. One shot showed the back of a head, and one a billboard | film | fixed |
 | Everything that covers the view, at 1600x900 and 1280x720 | Small, and at the edges | Place names, notices, prompts, titles, scores, and arrows are small now | shots | fixed |
+| Every Drop, the water tanker | Three stops with most of the water | 6:57 and 7:12. Water spilled while standing still at first | fast | fixed |
+| Not One Auto, the strike | Two roadblocks, then the hospital | 5:50 and 5:55. A parked truck could block the start | fast | fixed |
+| Raju Hates Tuesdays, the wedding camel | Ride, calm Raju, walk with the groom, fight, dance | 6:15. Scooters knocked you down in the first talk, and a pat did not calm him | fast | fixed |
+| Lamps on the Lake | Six lamps, then guard the procession | 4:05. Two dark boats started on land | fast | fixed |
+| Walk away from a mission's boat or car | It waits | The game cleared it away after 130 m, which also broke the physics once | fast | fixed |
 | Time with Meera and Pappu | Drive, talk, a question, a reply | Both finished. Bumps got you arrested, and nothing told you to wait for your friend. Kaka's drive ran out of test time | fast | fixed |
 | Khamma Ghani, first two minutes at normal speed, a picture every 4 s | Clear, fun, steady camera | The goal and the way are clear, and the camera behaves | real speed | fine |
 | Midnight on Pichola at normal speed | The same | Clear, but 75 s of empty water, and the boats behind you never came into view. There is talk on the way now, and one boat comes from the front. Not played since | real speed | open |
