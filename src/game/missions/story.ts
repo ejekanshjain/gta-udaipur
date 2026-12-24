@@ -938,6 +938,12 @@ export const STORY: MissionDef[] = [
       let shown = 0
       let racing = false
       m.always(dt => {
+        // After a fall the bike may lie down the slope, so somebody hands it back to you.
+        const p = g.player
+        if (p.state === 'foot' && racing && bike.position.distanceTo(p.pos) > 22) {
+          const at = road.at(gone, { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 })
+          bike.place(at.x, g.surface(at.x, at.z) + 0.3, at.z, Math.atan2(at.dx, at.dz))
+        }
         // Nobody moves before the flag.
         if (!racing) for (const d of riders) d.cap = 0
         if (!g.player.inVehicle || !racing) return
@@ -947,6 +953,13 @@ export const STORY: MissionDef[] = [
           // They ride about as fast as you do: a little ahead early on, and within reach near the top.
           const want = 40 - (gone / road.length) * 100 + i * 9
           d.cap = THREE.MathUtils.clamp(pace - (left() - d.left - want) * 0.15, 6.5, 25)
+          // Nobody rides into your back wheel. They wait until there is room beside you.
+          const gap = d.left - left()
+          const { position: at } = rivals[i]
+          const [dx, dz] = [at.x - bike.position.x, at.z - bike.position.z]
+          const beside = Math.abs(dx * Math.cos(bike.heading) - dz * Math.sin(bike.heading))
+          if (gap > -1 && gap < 10 && beside < 1.7)
+            d.cap = Math.min(d.cap, Math.max(3, bike.speed - 1.5))
         })
         const now = place()
         if (now === shown) return
@@ -1403,14 +1416,32 @@ export const STORY: MissionDef[] = [
           m.seat(veer, plane, 1)
           await m.board(plane, 'Get in the trainer')
         },
-        // Every retry starts on the runway, whatever you flew over before.
-        () => {
+        async last => {
           m.seat(veer, plane, 1)
-          return m.resume(plane.position.x, plane.position.z, plane, h)
+          if (last) await m.resume(plane.position.x, plane.position.z, plane, h)
         }
       )
-      m.objective('Hold {W|LS} to speed up along the runway, then hold {Shift|RT} to climb')
-      await m.until(() => plane.position.y > g.ground.at(plane.position.x, plane.position.z) + 60)
+      /** Back in the air after a retry, over a place and on the way to the next. */
+      const aloft = async (x: number, z: number, to: { x: number; z: number }) => {
+        const heading = Math.atan2(to.x - x, to.z - z)
+        await m.resume(x, z, undefined, heading)
+        plane.engineOn = true
+        plane.put(x, g.ground.at(x, z) + 300, z, heading, 55)
+        if (plane.sim instanceof Plane) plane.sim.lever = 0.8
+        g.player.sit(plane)
+        g.camera.snap({ ...g.player.focus, heading })
+      }
+      await m.part(
+        async () => {
+          m.objective('Hold {W|LS} to speed up along the runway, then hold {Shift|RT} to climb')
+          await m.until(
+            () => plane.position.y > g.ground.at(plane.position.x, plane.position.z) + 60
+          )
+        },
+        async last => {
+          if (last) await aloft(a[0], a[1], { x: 18300, z: -4000 })
+        }
+      )
       const over: [string, number, number, string][] = [
         ['Dabok village', 18300, -4000, 'Every roof has someone waving. Did you tell them?'],
         ['Udai Sagar', 11600, 1700, 'Udai Sagar. My grandfather swore it had crocodiles.'],
@@ -1445,8 +1476,10 @@ export const STORY: MissionDef[] = [
             g.sound.play('pickup')
             void m.meanwhile(m.say(speaker, line))
           },
-          last => {
-            if (last) g.notify('Back on the Runway', 'The landmarks you saw still count.', 'info')
+          async last => {
+            if (!last) return
+            const [, nx, nz] = over[i] ?? ['', x + 1000, z]
+            await aloft(x, z, { x: nx, z: nz })
           }
         )
       }
