@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../../vehicles'
+import { sweep } from '../activities/races'
 import { live } from '../activities/types'
 import { spot } from '../driver'
 import { prop } from '../life/props'
@@ -23,18 +24,23 @@ function bar(m: Script, label: string, from: number) {
   }
 }
 
-/** How hard a vehicle throws its load about, in m/s²: corners, brakes, and bumps. */
+/** How hard a vehicle throws its load about in corners and under braking, in m/s². Its engine shaking does not count. */
 function jolts(m: Script, v: Vehicle) {
   const out = { now: 0 }
-  const last = new THREE.Vector3()
-  const vel = new THREE.Vector3()
-  let fresh = true
+  // The speed over the ground a quarter of a second ago, smoothed.
+  let [x, z] = [0, 0]
   m.always(dt => {
     const l = v.body.linvel()
-    vel.set(l.x, l.y, l.z)
-    if (!fresh && dt > 0) out.now += (vel.distanceTo(last) / dt - out.now) * Math.min(1, dt * 6)
-    fresh = false
-    last.copy(vel)
+    if (Math.hypot(l.x, l.z) < 1.5 || m.g.player.vehicle !== v) {
+      ;[x, z] = [l.x, l.z]
+      out.now = 0
+      return
+    }
+    const k = Math.min(1, dt * 4)
+    const [ax, az] = [(l.x - x) * 4, (l.z - z) * 4]
+    x += (l.x - x) * k
+    z += (l.z - z) * k
+    out.now += (Math.hypot(ax, az) - out.now) * Math.min(1, dt * 5)
   })
   return out
 }
@@ -89,6 +95,8 @@ export const CITY: MissionDef[] = [
       const { g } = m
       g.police.enabled = false
       g.traffic.share = 0.35
+      // Room to pull out from the kerb.
+      sweep(g, 656, -1545, 22)
       const truck = m.vehicle('truck', 656, -1545, -0.32)
       m.tough(truck, 0.6, 0.2)
       m.failIf(() => truck.wrecked, 'The tanker is wrecked, and the street is wet.')
@@ -289,7 +297,7 @@ export const CITY: MissionDef[] = [
         }
       })
       m.failIf(() => calm <= 0, 'You shook them so hard that they got out and walked.')
-      m.timer(60 + way.length / 9)
+      m.timer(75 + way.length / 8.5)
       // Strikers stand across the road at two places. They let a horn through, not a hurry.
       const blocks = [0.3, 0.68].map(share => {
         const s = way.length * share
