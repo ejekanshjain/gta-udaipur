@@ -200,6 +200,8 @@ export class Traffic {
   private readonly taken = new Set<string>()
   /** Vehicles left behind by someone, removed once far away. */
   readonly loose = new Set<Vehicle>()
+  /** 1 floats every lane above the street, for the flying traffic cheat. */
+  lift = 0
   /** Vehicles on a normal street at a normal hour. */
   target = 34
   parkedMax = 20
@@ -557,7 +559,7 @@ export class Traffic {
     const ground = this.g.ground.at(c.x, c.z) + 0.012
     const y = Math.abs(P.y - ground) > 0.5 ? P.y : ground
     // The flying traffic cheat lifts every lane to its own height.
-    const up = this.g.cheats.lift * (5 + ((c.x * 0.013 + c.z * 0.017) % 1) * 2 + (c.v.seed % 7))
+    const up = this.lift * (5 + ((c.x * 0.013 + c.z * 0.017) % 1) * 2 + (c.v.seed % 7))
     const rise = up ? h * 0.8 : c.y - y > 1 ? h * 2 : h * 14
     c.y += (y + up - c.y) * Math.min(1, rise)
     c.v.moveTo(c.x, c.y, c.z, c.heading, c.speed)

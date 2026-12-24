@@ -117,9 +117,6 @@ export class Cheats {
   get soft() {
     return this.falling || this.has('LANGOOR') || this.has('RANAJI')
   }
-  get lift() {
-    return this.has('UDTIGAADI') ? 1 : 0
-  }
 
   /** Looks a code up by its letters or its phone number, and enters it. Returns false when there is none. */
   tryCode(text: string) {
@@ -273,7 +270,8 @@ export class Cheats {
     else if (code === 'GHOONSA') mods.punch = on
     else if (code === 'DAMAADJI') {
       if (on && !g.police.floor) g.police.reset()
-    } else if (code === 'SARDARD') g.people.headSize = on ? 2.1 : 1
+    } else if (code === 'UDTIGAADI') g.traffic.lift = on ? 1 : 0
+    else if (code === 'SARDARD') g.people.headSize = on ? 2.1 : 1
     else if (code === 'LAMBOO' || code === 'CHOTU') g.player.person.grow(this.size)
     else if (code === 'CHANDAMAMA') g.physics.world.gravity.y = -9.81 * this.gravity
     else if (code === 'DAARU') {
