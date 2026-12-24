@@ -302,6 +302,7 @@ export class Missions {
     // Going back to a checkpoint keeps what you did before it.
     if (!from) g.cheats.begin()
     const script = new Script(g, from)
+    if (STORY.includes(def)) g.traffic.share = 0.5
     this.mark = null
     this.active = { def, script }
     this.busy = false
@@ -343,6 +344,7 @@ export class Missions {
     this.g.police.floor = 0
     this.g.police.enabled = true
     this.g.traffic.enabled = true
+    this.g.traffic.share = 1
     this.g.sound.tension(0)
     this.refresh()
   }

@@ -209,6 +209,8 @@ export class Traffic {
   lift = 0
   /** Vehicles on a normal street at a normal hour. */
   target = 34
+  /** Share of that number which is out now. Story missions thin the streets, so their drives keep moving. */
+  share = 1
   parkedMax = 20
   private spawnAt = 0
   private parkAt = 0
@@ -1021,7 +1023,7 @@ export class Traffic {
     const cv = this.g.world.coverAt(x, z)
     const busy = cv === COVER.urban ? 1 : cv === COVER.suburb || cv === COVER.paved ? 0.8 : 0.5
     const hub = HUBS.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r) ? 1.3 : 1
-    return busy * hub * rush(this.g.view.sky.hour)
+    return busy * hub * rush(this.g.view.sky.hour) * this.share
   }
 
   /** Autos and buses stop wherever someone waves, with no warning. */

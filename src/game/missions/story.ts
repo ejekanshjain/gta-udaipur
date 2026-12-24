@@ -1029,8 +1029,12 @@ export const STORY: MissionDef[] = [
         () => m.resume(31, -177, ride, -2.3)
       )
       // The alarm reaches the police once you are out on the street, so nobody blocks the only gate.
-      m.objective('Drive out through the palace gate')
-      await m.until(() => dist(ride.position, { x: 31, z: -177 }) > 110)
+      await m.goTo(75, -345, {
+        radius: 40,
+        vehicle: ride,
+        text: 'Drive out through the palace gate',
+        label: 'Palace gate'
+      })
       g.police.enabled = true
       await shake(m, 1, 'Lose the police. Get out of their sight and keep moving.', ride)
       // The hard part is over, so the ride home is calm.
