@@ -697,6 +697,8 @@ export class Game {
   }
 
   busted() {
+    // Officers keep hold of you behind the card. One arrest costs one bail.
+    if (this.overAt) return
     store.set({ lost: this.police.caught })
     this.economy.caught(this.police.stars)
     this.economy.feed.post('arrest')

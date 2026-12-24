@@ -192,7 +192,9 @@ export class Police {
   }
 
   private add(c: Crime) {
-    this.heat = Math.min(330, this.heat + HEAT[c] * (this.stars ? 0.7 : 1))
+    // Fists and sticks alone never bring the jeeps: a street fight stays at one star.
+    const top = c === 'assault' && !this.g.combat.dangerous ? Math.max(this.heat, STARS[1] - 1) : 330
+    this.heat = Math.min(top, this.heat + HEAT[c] * (this.stars ? 0.7 : 1))
     this.unseen = 0
     this.spotted()
     this.count()
@@ -304,7 +306,10 @@ export class Police {
 
   /** What to press while an arrest is under way. */
   get prompt() {
-    if (this.grip) return 'An officer has your door. Hold {W} to drive off'
+    if (this.grip)
+      return this.g.player.vehicle?.spec.class === 'bike'
+        ? 'An officer has hold of your bike. Hold {W} to ride off'
+        : 'An officer has your door. Hold {W} to drive off'
     if (!this.arresting)
       return this.g.time < this.grabAt - 4.8 ? 'An officer has hold of you. Keep running' : ''
     if (this.g.player.inVehicle) return 'Keep still to give up, or drive off'
