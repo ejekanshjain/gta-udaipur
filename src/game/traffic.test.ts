@@ -96,6 +96,7 @@ function city(x: number, z: number, hour: number) {
     police: { stars: 0 },
     sound: { play() {} },
     seats: new Map(),
+    riding: { mood: { hears() {} } },
     street: { carts: [] },
     missions: { active: true },
     later() {}
