@@ -64,7 +64,7 @@ export const RACES: RaceSpec[] = [
     ride: 'hatch',
     own: CARS,
     field: ['hatch', 'alto', 'sedan', 'taxi', 'hatch'],
-    skill: 0.8
+    skill: 0.74
   },
   {
     id: 'race-gates',

@@ -770,3 +770,5 @@ Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road.
 | Udaan, take-off to the second landmark | A calm flight over the lakes | The first landmark took 163 s to reach, because the plane hardly turned. Now 71 s | game | fixed |
 | Rani Road Sprint, second try | A close field | Sixth after 3:25, 9 s behind the winner. All six stay within sight | game | fine |
 | Sneak through the palace in The Sun of Mewar | Guards to dodge | A dozen visitors stood about at 7:36 pm while you crouched past them. The palace is shut now, so only the guards are there | game | fixed |
+| Win a street race | Gold, and it feels earned | Third, sixth, sixth, and second in the first tries, each within 9 s of the winner. The first race is meant to teach, so its rivals are a little slower now. Won in a sports car in 2:57 after a fight for the lead | game | fixed |
+| Dabok Dash, start to end | A dash and a crash on the runway | Passed in 4:21 with 36% health left | game, two sittings | fine |
