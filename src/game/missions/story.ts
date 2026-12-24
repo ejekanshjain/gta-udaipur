@@ -603,8 +603,8 @@ export const STORY: MissionDef[] = [
     brief: 'Rocky’s ledger is on Jag Mandir tonight. Cross the lake, take it, and come back dry.',
     hero: 'meera',
     reward: 1000,
-    x: -50,
-    z: 110,
+    x: -46,
+    z: 122.5,
     hour: 21.5,
     after: ['lathi'],
     goals: [
@@ -615,7 +615,7 @@ export const STORY: MissionDef[] = [
     run: async m => {
       const { g } = m
       const launch = () => {
-        const v = m.vehicle('speedBoat', -67.9, 107.3, -2.64)
+        const v = m.vehicle('speedBoat', -66, 123, -2.1)
         m.failIf(() => v.wrecked, 'Your boat sank.')
         m.moor(v)
         return v
@@ -623,7 +623,7 @@ export const STORY: MissionDef[] = [
       let veer: Npc | null = null
       const boat = await m.part(
         async () => {
-          veer = m.actor('veer', -51.6, 111.4, 2.3)
+          veer = m.actor('veer', -47.6, 123.9, 2.3)
           await m.say('Veer', 'You want to rob a party. On an island. By boat.', veer, 'worried')
           await m.say(
             'Meera',
@@ -689,7 +689,7 @@ export const STORY: MissionDef[] = [
           .then(() => m.say('Veer', 'I can hear shooting. Is that for you?'))
           .then(() => m.say('Meera', 'No, Veer. It is a wedding.'))
       )
-      await m.goTo(-80, 104, {
+      await m.goTo(-80, 122, {
         radius: 15,
         vehicle: boat,
         text: 'Outrun the boats to Bansi Ghat',
@@ -698,9 +698,9 @@ export const STORY: MissionDef[] = [
       for (const s of stops) s()
       for (const b of boats) m.halt(b)
       g.sound.tension(0)
-      veer ??= m.actor('veer', -51.6, 111.4, 2.3)
+      veer ??= m.actor('veer', -47.6, 123.9, 2.3)
       if (g.player.inVehicle)
-        await m.goTo(-51.6, 111.4, {
+        await m.goTo(-47.6, 123.9, {
           radius: 6,
           text: 'Step ashore and meet Veer',
           label: 'Veer',

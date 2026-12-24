@@ -280,6 +280,26 @@ special.camel = (_s, dt) => {
 }
 
 special.letters = (_s, dt) => {
+  // A jetty stands between the talk and the boat. Walk straight at the boat, and hop when something holds you up.
+  const boat = _s.vehicles[0]
+  if (
+    objective(/^Take the speedboat|^Get back to your boat/) &&
+    boat &&
+    g.player.state !== 'boarding'
+  ) {
+    const p = g.player
+    const gap = boat.gap(p.pos)
+    if (p.inVehicle || gap > 26 || foes(20).length) return false
+    if (gap < 2) {
+      letGo()
+      tap('KeyF', 1.6)
+      return true
+    }
+    look(Math.atan2(boat.position.x - p.pos.x, boat.position.z - p.pos.z), -0.12, dt, 3.5)
+    key('KeyW', true)
+    if (p.speed < 0.6) tap('Space', 1.4)
+    return true
+  }
   // The landing is behind the headland, so round it first, both ways.
   const at = g.player.pos
   if (g.player.vehicle?.spec.class === 'boat' && at.x > -425)

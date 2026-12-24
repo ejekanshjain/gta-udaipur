@@ -37,8 +37,8 @@ export const ENCORE: MissionDef[] = [
       'Meera’s first forgery is about to be sold as real, at Ambrai Ghat, tonight. Cross the lake in the dark and take it back.',
     hero: 'meera',
     reward: 2600,
-    x: -50,
-    z: 110,
+    x: -46,
+    z: 122.5,
     hour: 22.4,
     after: ['deeds'],
     goals: [
@@ -50,7 +50,7 @@ export const ENCORE: MissionDef[] = [
       const { g } = m
       g.police.enabled = false
       const launch = () => {
-        const v = m.vehicle('speedBoat', -67.9, 107.3, -2.64)
+        const v = m.vehicle('speedBoat', -66, 123, -2.1)
         m.failIf(() => v.wrecked, 'Your boat sank.')
         m.moor(v)
         return v
@@ -59,7 +59,7 @@ export const ENCORE: MissionDef[] = [
       const dock = { x: -414, z: -222, heading: 0.1 }
       const boat = await m.part(
         async () => {
-          const veer = m.actor('veer', -51.6, 111.4, 2.3)
+          const veer = m.actor('veer', -47.6, 123.9, 2.3)
           await m.say('Veer', 'So the painting is fake.', veer, 'worried')
           await m.say('Meera', 'The painting is excellent. The signature is fake. I was nineteen.')
           await m.say('Veer', 'And who bought it?', veer)
@@ -196,7 +196,7 @@ export const ENCORE: MissionDef[] = [
           m.say('Meera', 'Goodbye, elephant. You were my best work.', null, 'worried')
         )
       }
-      await m.goTo(-80, 104, {
+      await m.goTo(-80, 122, {
         radius: 15,
         vehicle: boat,
         text: 'Lose the boats and get to Bansi Ghat',
@@ -205,8 +205,8 @@ export const ENCORE: MissionDef[] = [
       for (const s of stops) s()
       for (const b of boats) m.halt(b)
       g.sound.tension(0)
-      const veer = m.actor('veer', -51.6, 111.4, 2.3)
-      await m.goTo(-51.6, 111.4, {
+      const veer = m.actor('veer', -47.6, 123.9, 2.3)
+      await m.goTo(-47.6, 123.9, {
         radius: 6,
         text: 'Step ashore and meet Veer',
         label: 'Veer',
@@ -497,7 +497,7 @@ export const ENCORE: MissionDef[] = [
         d.cap = 15.5
         return d
       }
-      let driver: ReturnType<typeof drive>
+      let driver!: ReturnType<typeof drive>
       const foes: Vehicle[] = []
       const send = (kind: 'bullet' | 'fortuner', gap: number) => {
         const at = m.behind(truck, 95)
@@ -603,9 +603,20 @@ export const ENCORE: MissionDef[] = [
         ['fortuner', 21],
         ['bullet', 16]
       ])
+      // Quick shots would leave a long, quiet road, so more of them come until the first houses of Dabok.
+      const town = 620
+      for (let n = 0; driver.left > town + 260 && !driver.arrived; n++)
+        await wave(
+          n % 2
+            ? [['fortuner', 14]]
+            : [
+                ['bullet', 13],
+                ['bullet', 19]
+              ]
+        )
       g.sound.tension(1)
       m.objective('Hold on. Dabok is close.')
-      await m.until(() => driver.arrived || driver.left < 25)
+      await m.until(() => driver.arrived || driver.left < town)
       if (foes.some(v => !v.wrecked)) m.slips |= 2
       g.sound.tension(0)
       m.halt(truck)

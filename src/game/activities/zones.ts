@@ -51,6 +51,8 @@ export class Zones implements Feature {
   private lookAt = 0
   /** The slide zone you are in, and what you have scored. */
   private slide: { n: number; s: number; score: number; way: number; out: number } | null = null
+  /** The marker you crossed last. It rests until you are 40 m away. */
+  private done: Zones['ends'][number] | null = null
   private post: THREE.BufferGeometry | null = null
   private ready = false
 
@@ -191,7 +193,10 @@ export class Zones implements Feature {
     if (!s) {
       if (speed < 5) return
       for (const e of this.ends) {
-        if (Math.hypot(p.x - e.x, p.z - e.z) > e.half + 3) continue
+        const d = Math.hypot(p.x - e.x, p.z - e.z)
+        // The marker you finish on must not start the way back at once, or its message covers your medal.
+        if (e === this.done && d > 40) this.done = null
+        if (d > e.half + 3 || e === this.done) continue
         this.slide = { n: e.n, s: e.s, score: 0, way: e.way, out: 0 }
         live.meter = 0
         this.all.banner(
@@ -217,8 +222,10 @@ export class Zones implements Feature {
     course.at(s.s, A)
     s.out = Math.hypot(p.x - A.x, p.z - A.z) > 22 || speed < 1.5 ? s.out + dt : 0
     const done = s.way > 0 ? s.s >= to - 2 : s.s <= from + 2
-    if (done) this.endSlide(true)
-    else if (s.out > 3) this.endSlide(false)
+    if (done) {
+      this.done = this.ends.find(e => e.n === s.n && e.way !== s.way) ?? null
+      this.endSlide(true)
+    } else if (s.out > 3) this.endSlide(false)
   }
 
   private hud() {
@@ -242,7 +249,7 @@ export class Zones implements Feature {
     if (!s) return
     if (!full) {
       // Say why no medal came. Someone who only drove across the marker did not try.
-      if (s.score >= 40)
+      if (s.score >= 40 && this.g.player.health > 0)
         this.all.banner(
           `${Math.round(s.score)} Points`,
           'No medal. You left the road or stopped before the far marker'

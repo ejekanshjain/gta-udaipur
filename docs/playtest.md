@@ -739,3 +739,10 @@ Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road.
 | Play The White Durbar, Not One Auto, and Raju Hates Tuesdays | Passed | All three passed, with no falls | test player | fine |
 | Check every city tile for anything solid on a road | Nothing | Nothing from the new buildings. Old market carts reach 0.8 m over the rim of some lanes | count | fine |
 | Drive the city at 90 km/h before and after | No new long frames | Long frames went from 5 to 0, and the slowest 1% from 38 to 48 fps | bench | fine |
+| Reach the far marker of a slide zone with enough points | A medal | You got bronze and ₹210, but the marker started the way back at once, and its message covered the medal. Now a marker rests until you are 40 m away | game | fixed |
+| Start Midnight on Pichola, Very Small Letters, or the Gangaur mission | You talk, then board the boat | A new lake restaurant stood on the meeting place, so you were locked inside it and the story ended there. All three now start on the open slope south of it | game | fixed |
+| Ride a camel or horse at the low wall of a causeway | It stops | It climbed the wall and hung outside it, which lost the camel race. It now feels low walls too | game | fixed, not played again |
+| Horn OK Please to its end | Action until Dabok | Passed. The last two minutes were an empty road, so more men now come until the first houses | game | fixed |
+| Run with a rifle, aim, and fire | Both hands on the gun, the spare on the back | As expected | film | fine |
+| Drive at six people at 70 km/h without braking | Some get hit, some jump clear | Two hit, four got away | film | fine |
+| Ask a shop for clothes while an officer sees you | A clear no | "Dinesh Rangrez won’t serve you while police can see you" | game | fine |

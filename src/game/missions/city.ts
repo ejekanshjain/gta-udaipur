@@ -613,8 +613,8 @@ export const CITY: MissionDef[] = [
       'Tonight the Gangaur procession crosses the lake. Set the lamps out, then keep the boats without lights away from it.',
     hero: 'veer',
     reward: 1900,
-    x: -50,
-    z: 110,
+    x: -46,
+    z: 122.5,
     hour: 18.6,
     after: ['pichola'],
     goals: [
@@ -626,14 +626,14 @@ export const CITY: MissionDef[] = [
       const { g } = m
       g.police.enabled = false
       const launch = () => {
-        const v = m.vehicle('speedBoat', -67.9, 107.3, -2.64)
+        const v = m.vehicle('speedBoat', -66, 123, -2.1)
         m.failIf(() => v.wrecked, 'Your boat sank.')
         m.moor(v)
         return v
       }
       const boat = await m.part(
         async () => {
-          const sailor = m.actor('turban_2', -51.6, 111.4, 2.3)
+          const sailor = m.actor('turban_2', -47.6, 123.9, 2.3)
           await m.say(
             'Nathu the Boatman',
             'Tonight is the Gangaur procession. All Mewar is at the ghat, and my boat leads!',
@@ -657,7 +657,7 @@ export const CITY: MissionDef[] = [
         },
         async last => {
           const v = launch()
-          if (last) await m.resume(-67.9, 107.3, v, -2.64)
+          if (last) await m.resume(-66, 123, v, -2.64)
           return v
         }
       )

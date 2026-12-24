@@ -144,7 +144,7 @@ const boat: Run = async m => {
   fare(m, 300)
   // The last boat waits for the sun, so you see it set over the lake and not over your shoulder in the dark.
   const { sky } = g.view
-  if (sky.hour < 16.8 || sky.hour > 17.6) await clearSky(g, 16.8)
+  if (sky.hour < 15.9 || sky.hour > 16.6) await clearSky(g, 16.2)
   const course = new Route()
   course.open(
     [

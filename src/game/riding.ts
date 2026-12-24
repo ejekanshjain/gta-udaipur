@@ -663,7 +663,15 @@ export class Riding {
     ray.dir.x = Math.sin(this.heading) * end
     ray.dir.y = 0
     ray.dir.z = Math.cos(this.heading) * end
-    const hit = physics.world.castRayAndGetNormal(ray, reach, true, undefined, GROUP.rayWorld)
+    const cast = () =>
+      physics.world.castRayAndGetNormal(ray, reach, true, undefined, GROUP.rayWorld)
+    let hit = cast()
+    if (!hit) {
+      // The low wall of a causeway passes under the belly, so feel for it at the knees too. A slope is no wall.
+      ray.origin.y = this.pos.y + 0.6
+      hit = cast()
+      if (hit && Math.abs(hit.normal.y) > 0.5) return
+    }
     if (!hit) return
     // A wall it brushes past pushes it sideways. One it faces holds it back.
     const { x, z } = hit.normal
