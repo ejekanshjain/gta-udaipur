@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rig } from './rig'
+import { qmul, qrot, type Rig } from './rig'
 import { BONE } from './skeleton'
 
 /** How an object is held: pistols, long guns, a stick carried low, a blade or bat, a tube on the shoulder, a thing to throw, or a heavy gun at the hip. */
@@ -40,6 +40,14 @@ export interface Hold {
   work?: Work
   /** Where the object is in root space while the right hand is off it: x, y, and z axes, then the position. */
   frame?: number[]
+}
+
+/** How the body moves under a weapon: pace is 0 standing, 1 at a jog, and 2 at a sprint. bob is how far the hips are above their average height, in metres. */
+export interface Gait {
+  pace: number
+  bob: number
+  /** How far the knees are bent in a crouch, from 0 to 1. */
+  low: number
 }
 
 /** Where a closed hand holds an object, as a share of the way from the wrist to the knuckles. */
@@ -242,9 +250,10 @@ export function carry(
   dir: ArrayLike<number>,
   aim: number,
   kick: number,
-  free: number
+  free: number,
+  gait: Gait
 ) {
-  hands(rig, grip, dir, aim, kick, free)
+  hands(rig, grip, dir, aim, kick, free, gait)
   const draw = grip.work?.draw ?? 0
   if (draw < 0.01) return
   // The right hand comes from the hip, or from over the shoulder for anything long.
@@ -274,7 +283,8 @@ function hands(
   dir: ArrayLike<number>,
   aim: number,
   kick: number,
-  free: number
+  free: number,
+  gait: Gait
 ) {
   const { pos } = rig
   const { kind, work } = grip
@@ -290,28 +300,44 @@ function hands(
   const l = BONE.L_UpperArm * 3
   const c = BONE.Spine2 * 3
   const h = BONE.Pelvis * 3
+  const jog = Math.min(1, gait.pace)
+  const run = Math.max(0, gait.pace - 1)
   if (kind === 'stick' || kind === 'blade') {
-    // Tip low and ahead, clear of the ground on any step. A blade hangs a little lower.
-    D[0] = kind === 'blade' ? 0.2 : 0.12
-    D[1] = kind === 'blade' ? -0.95 : -0.36
-    D[2] = kind === 'blade' ? 0.55 : 0.92
+    // Tip low and ahead, outside the right leg and clear of the ground. The arm keeps part of its swing.
+    const blade = kind === 'blade'
+    D[0] = blade ? -0.1 : -0.14
+    D[1] = (blade ? -0.85 + 0.4 * jog : -0.36) + 0.3 * gait.low
+    D[2] = blade ? 0.55 + 0.2 * jog : 0.92
     frame()
     for (let k = 0; k < 3; k++) {
       F[k] = D[k]
       N[k] = S[k]
     }
-    place(rig, 'R', pos[h] - 0.23, pos[h + 1] + 0.04, pos[h + 2] + 0.14, 0.8, free * (1 - aim))
+    const w = BONE.R_Hand * 3
+    const swing = 0.3 + 0.25 * jog - 0.2 * run
+    G[0] = pos[h] - 0.25
+    G[1] = pos[h + 1] + 0.03 + 0.1 * gait.low
+    G[2] = pos[h + 2] + 0.12
+    for (let k = 0; k < 3; k++) G[k] += (pos[w + k] + D[k] * PALM + S[k] * 0.03 - G[k]) * swing
+    place(rig, 'R', G[0], G[1], G[2], 0.8, free * (1 - aim))
     return
   }
   const a = aim * aim * (3 - 2 * aim)
   if (kind === 'shoulder') {
-    // The tube rests on the shoulder. It points up a little until you aim.
-    for (let k = 0; k < 3; k++) D[k] = [0.05, 0.34, 0.94][k] * (1 - a) + dir[k] * a
+    // Carried low in both hands like a heavy rifle. The tube goes onto the shoulder to aim.
+    for (let k = 0; k < 6; k++) LOW[k] = HEAVY[k] + (DUCK[k] - HEAVY[k]) * gait.low
+    chestTurn(rig, 1)
+    lean(LOW, 0)
+    lean(LOW, 3)
+    for (let k = 0; k < 3; k++) D[k] = LOW[k] * (1 - a) + dir[k] * a
     D[1] += kick
     frame()
     twist(work ? work.pitch : 0, work ? work.roll : 0)
+    LOW[4] -= gait.bob
     for (let k = 0; k < 3; k++)
-      AT[k] = pos[r + k] + D[k] * (0.2 - kick * 0.6) - U[k] * 0.035 - S[k] * 0.035
+      AT[k] =
+        (pos[c + k] + LOW[3 + k]) * (1 - a) +
+        (pos[r + k] + D[k] * (0.2 - kick * 0.6) - U[k] * 0.035 - S[k] * 0.035) * a
     rightHand(rig, grip, 0.7, weight)
     leftHand(rig, grip, 0.4, weight)
     return
@@ -336,21 +362,46 @@ function hands(
     return
   }
   if (kind === 'long') {
-    // Barrel down and to the left while carried, then along the line of sight. Reloads bring it level.
-    for (let k = 0; k < 3; k++) {
-      const low = LOW[k] * (1 - near) + LEVEL[k] * near
-      D[k] = low * (1 - a) + dir[k] * a
+    // Held low across the body, and closer and higher the faster the legs go. The gun follows the chest, so it
+    // sways with every step. Reloads bring it level.
+    for (let k = 0; k < 6; k++) {
+      LOW[k] = STAND[k] + (JOG[k] - STAND[k]) * jog + (SPRINT[k] - JOG[k]) * run
+      LOW[k] += (DUCK[k] - LOW[k]) * gait.low
     }
+    for (let k = 0; k < 3; k++) LOW[k] += (LEVEL[k] - LOW[k]) * near
+    LOW[4] += near * 0.06
+    LOW[5] += near * 0.04
+    // The muzzle swings a little further than the shoulders do.
+    chestTurn(rig, 1 + 0.4 * jog)
+    lean(LOW, 0)
+    lean(LOW, 3)
+    for (let k = 0; k < 3; k++) D[k] = LOW[k] * (1 - a) + dir[k] * a
     D[1] += kick * 1.6
     frame()
     twist(work ? work.pitch : 0, work ? work.roll : 0)
     const shoulder = [pos[r] + S[0] * 0.09, pos[r + 1] + 0.035, pos[r + 2] + S[2] * 0.09]
-    const chest = [pos[c] - 0.15, pos[c + 1] - 0.24 + near * 0.08, pos[c + 2] + 0.21 + near * 0.05]
+    LOW[4] -= gait.bob
     for (let k = 0; k < 3; k++)
-      AT[k] = chest[k] * (1 - a) + (shoulder[k] + D[k] * (0.35 - kick)) * a
+      AT[k] = (pos[c + k] + LOW[3 + k]) * (1 - a) + (shoulder[k] + D[k] * (0.35 - kick)) * a
     rightHand(rig, grip, 0.75, weight)
     leftHand(rig, grip, 0.45, weight)
     return
+  }
+  if (near < 0.01 && aim < 1 && free > 0.01) {
+    // A pistol at the side swings with the arm, with the wrist bent so the muzzle never rises above the ground ahead.
+    const e = BONE.R_Forearm * 3
+    const w = BONE.R_Hand * 3
+    for (let k = 0; k < 3; k++) D[k] = pos[w + k] - pos[e + k]
+    const l = Math.hypot(D[0], D[1], D[2]) || 1
+    D[0] = D[0] / l - 0.05
+    D[1] = Math.min(D[1] / l, -0.45)
+    D[2] = Math.max(D[2] / l, 0.1)
+    frame()
+    for (let k = 0; k < 3; k++) {
+      F[k] = D[k]
+      N[k] = S[k]
+    }
+    rig.aimHand('R', F, N, free * (1 - a))
   }
   if (aim < 0.01 && near < 0.01) return
   if (near > 0.01) {
@@ -389,5 +440,48 @@ function hands(
 }
 
 const SAG = [0.16, -0.3, 0.94]
-const LOW = [0.62, -0.42, 0.66]
+/** Long gun carries: the way the barrel points, then the grip from the chest joint, both in the chest's own frame. */
+const STAND = [0.8, -0.36, 0.48, -0.14, -0.18, 0.17]
+const JOG = [0.78, -0.2, 0.59, -0.13, -0.2, 0.19]
+const SPRINT = [0.93, 0.1, 0.34, -0.11, -0.15, 0.2]
 const LEVEL = [0.42, 0.12, 0.9]
+const LOW = [0, 0, 0, 0, 0, 0]
+const CHEST = [0, 0, 0, 1]
+const BACK = [0, 0, 0, 1]
+const HEAVY = [0.74, -0.2, 0.64, -0.17, -0.2, 0.17]
+const DUCK = [0.84, -0.06, 0.54, -0.12, -0.1, 0.23]
+const TURN = [0, 1, 0, 1]
+
+/**
+ * Reads how the chest has turned from its rest pose: its heading, times swing, and half its lean, which stops at 20
+ * degrees so a crouch does not push a gun into the ground. lean() then applies it.
+ */
+function chestTurn(rig: Rig, swing: number) {
+  const b = BONE.Spine2 * 4
+  const r = rig.rest.rot
+  BACK[0] = -r[b]
+  BACK[1] = -r[b + 1]
+  BACK[2] = -r[b + 2]
+  BACK[3] = r[b + 3]
+  qmul(CHEST, 0, rig.rot, b, BACK, 0)
+  T[0] = 0
+  T[1] = 0
+  T[2] = 1
+  qrot(T, 0, CHEST, 0, T, 0)
+  const yaw = Math.atan2(T[0], T[2]) * swing
+  const pitch = Math.min(0.35, Math.max(-0.3, -Math.asin(Math.min(1, Math.max(-1, T[1]))) * 0.5))
+  TURN[0] = Math.sin(yaw)
+  TURN[1] = Math.cos(yaw)
+  TURN[2] = Math.sin(pitch)
+  TURN[3] = Math.cos(pitch)
+}
+
+/** Turns the vector at v[i] by what chestTurn() read. */
+function lean(v: number[], i: number) {
+  const y = v[i + 1] * TURN[3] - v[i + 2] * TURN[2]
+  const z = v[i + 1] * TURN[2] + v[i + 2] * TURN[3]
+  const x = v[i]
+  v[i] = x * TURN[1] + z * TURN[0]
+  v[i + 1] = y
+  v[i + 2] = z * TURN[1] - x * TURN[0]
+}

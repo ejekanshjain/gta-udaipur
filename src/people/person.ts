@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { ACTIONS, type Action, type Anchor, clipFor, type Held } from './actions'
-import { carry, grasp, gripOf, type Hold, PALM_AT } from './arms'
+import { carry, type Gait, grasp, gripOf, type Hold, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
 import { Footwork } from './footwork'
 import { Cuts, Gear, type GearSet } from './gear'
@@ -913,7 +913,7 @@ export class Person {
     this.recoil(dt)
     this.lookTowards(dt)
     if (near) {
-      this.handle()
+      this.handle(dt)
       this.clutch = clamp(this.clutch + (this.grasping ? dt : -dt) * 7, 0, 1)
       if (this.clutch > 0) {
         AX.copy(this.graspAt[0]).applyMatrix4(HAND.copy(this.root.matrixWorld).invert())
@@ -1397,19 +1397,17 @@ export class Person {
   }
 
   /** Brings the hands to whatever is held and closes the fingers around it. */
-  private handle() {
+  private handle(dt: number) {
     const [right, left] = this.grips
     if (right && !this.seat) {
       let busy = 0
-      for (const t of this.tracks)
-        if (
-          t.action !== 'aim' &&
-          t.action !== 'shoot' &&
-          t.action !== 'talk' &&
-          t.action !== 'land'
-        )
-          busy = Math.max(busy, ease(t.weight))
+      for (const t of this.tracks) if (!ARMED.has(t.action)) busy = Math.max(busy, ease(t.weight))
       const { rig } = this
+      const v = Math.abs(this.speed)
+      this.heft += (rig.hips[1] - this.heft) * Math.min(1, dt * 7)
+      GAIT.pace = clamp(v / 3.2, 0, 1) + clamp((v - 4.3) / 1.7, 0, 1)
+      GAIT.bob = clamp(rig.hips[1] - this.heft, -0.05, 0.05) * 0.5
+      GAIT.low = ease(this.crouching)
       if ((right.kind === 'long' || right.kind === 'shoulder') && this.aiming > 0.02) {
         // Stand side on, with the left shoulder towards the target.
         qaxis(Q2, 0, 1, 0, -0.42 * this.aiming)
@@ -1421,7 +1419,7 @@ export class Person {
         rig.turn(BONE.Spine1, Q2, 1, NB)
         this.faceTarget(this.aiming)
       }
-      carry(rig, right, this.aimLine, this.aiming * (1 - busy), this.kick[0], 1 - busy)
+      carry(rig, right, this.aimLine, this.aiming * (1 - busy), this.kick[0], 1 - busy, GAIT)
     }
     const fist = right?.kind === 'stick' || right?.kind === 'blade'
     if (right) this.curl('R', fist ? 1.3 : right.kind === 'throw' ? 0.75 : 1.15, !fist)
@@ -1430,6 +1428,9 @@ export class Person {
     else if (right?.kind === 'long' || right?.kind === 'shoulder') this.curl('L', 0.85)
     else if (right?.kind === 'pistol' && this.aiming > 0.5) this.curl('L', 1.1)
   }
+
+  /** Height of the hips, smoothed, so a carried gun lags behind each bounce of a run. */
+  private heft = 0.9
 
   /** Bends the fingers of a hand. trigger keeps the first finger almost straight along the guard. */
   private curl(s: 'L' | 'R', amount: number, trigger = false) {
@@ -2225,6 +2226,9 @@ export class Person {
 }
 
 const SIDES = ['L', 'R'] as const
+/** Actions that leave a weapon in both hands. */
+const ARMED = new Set<Action>(['aim', 'shoot', 'talk', 'land', 'jump', 'fall', 'hit', 'roll'])
+const GAIT: Gait = { pace: 0, bob: 0, low: 0 }
 const LIMBS = ['handL', 'handR', 'footL', 'footR'] as const
 export type Limb = (typeof LIMBS)[number]
 /** Speeds in m/s where a driver changes gear. */
