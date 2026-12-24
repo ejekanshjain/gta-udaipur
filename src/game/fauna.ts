@@ -6,9 +6,9 @@ import { COVER, ROAD } from '../world/data'
 import { pick } from '../world/rand'
 import { Dogs } from './dogs'
 import type { Game } from './game'
+import { Keepers } from './keepers'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
-import { Keepers } from './keepers'
 
 /** Places where pigeons always gather. */
 const FLOCKS: [number, number, number][] = [
@@ -58,7 +58,7 @@ export class Fauna {
 
   constructor(private readonly g: Game) {
     this.dogs = new Dogs(g)
-    this.keepers = new Street(g)
+    this.keepers = new Keepers(g)
     g.view.scene.add(this.fan.mesh)
     g.view.noMirror.push(this.fan.mesh)
     g.animals.soaring.onSound = (id, p) => g.sound.animals.play(id, p)
