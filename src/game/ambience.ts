@@ -162,7 +162,7 @@ export class Ambience {
     g.sound.loop('men', 'street', m > 2 ? Math.min(1, m / 12) : 0, men)
     g.sound.loop('children', 'street', c > 2 ? Math.min(1, c / 8) : 0, this.kids)
     g.sound.loop('room', 'home', g.economy.homes.indoors ? 0.7 : 0, p)
-    g.sound.loop('under', 'lake', g.player.depth > 0.45 ? 1 : 0, p)
+    g.sound.loop('under', 'lake', g.player.state === 'swim' && g.player.depth > 0.45 ? 1 : 0, p)
     g.sound.loop('women', 'street', w > 2 ? Math.min(1, w / 12) : 0, women)
     const awake = g.view.sky.hour > 7 && g.view.sky.hour < 22
     let far = 24

@@ -306,7 +306,22 @@ export class Sound {
     this.bank = bank
     this.music = new Music(bank)
     this.fresh = new FreshClips(bank)
-    this.fresh.warm(['step', 'stepRoad', 'stepRun', 'punch', 'bodyFall', 'doorOpen', 'doorClose'])
+    this.fresh.warm([
+      'step',
+      'stepRoad',
+      'stepRun',
+      'punch',
+      'punchBody',
+      'kick',
+      'bodyFall',
+      'carHit'
+    ])
+    // The rest waits until the city has loaded.
+    setTimeout(
+      () =>
+        this.expect('doorOpen', 'doorClose', 'crash', 'crashSmall', 'glass', 'splash', 'thunder'),
+      20_000
+    )
     const [siren, skid, wind] = [clips.loops.siren, clips.loops.skid, clips.loops.wind]
     this.held = {
       siren: new Held(bank, 'effects', siren, { fade: 0.08, near: 14 }),

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Limb, Person } from '../people'
 import { RICKSHAWS, SCOOTERS, type Vehicle } from '../vehicles'
 import type { Game } from './game'
-import { doorSound } from './noises'
+import { doorSound, startSound } from './noises'
 import { Npc } from './npc'
 import type { Player } from './player'
 
@@ -99,6 +99,7 @@ export class Boarding {
       this.sit(0.3)
       if (this.hinged || this.kind === 'steps') {
         v.openDoor(this.via, true)
+        g.sound.expect(startSound(v), doorSound(v, false) ?? 'doorClose')
         g.sound.play(doorSound(v, true) ?? 'doorOpen', { at: v.position })
       }
       return
