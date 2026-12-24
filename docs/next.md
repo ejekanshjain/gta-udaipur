@@ -33,12 +33,12 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - No open photo of Delhi Gate, Surajpole, or Bapu Bazaar exists yet. The gates follow written heritage records, and 172 shop houses there are invented. Compare them when a photo turns up. Lok Kala Mandal and Nehru Park still need a second look.
 - Ride the train to Pratap Nagar and walk the Lal Ghat footpaths, to confirm in the game that the houses on the line and on the paths are gone.
 - One lane east of the clock tower, near 484, -675, is too narrow for a car at its bend.
-- Ten more loved local spots are still to build: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, Ambrai ghat park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
+- Ten loved local spots stand at their mapped places, but no open photo of them was found. Compare them with real ones: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the zoo gate, the rose garden, Ambrai park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
 - Street fronts: about 660 houses are written one per line in `src/world/houses.ts`. About 270 photographed fronts found no wall on the map, most along Mochiwada.
 - Fetching new Mapillary photos needs an access token, which this project does not have.
-- Chetak Circle, Court Circle, Sukhadia Circle, Fateh Sagar road, and the street at Saheliyon ki Bari got better tarmac and trees only. Rebuild their house fronts and roadsides next, from photos.
+- Chetak Circle, Court Circle, and the new city have shop rows, garages, tea stalls, and yards on their open plots. No open street photo shows these roads, so the fronts are invented.
 - Fateh Sagar needs about 490 draw calls, and its budget is 400. Jagdish Chowk takes 14.3 ms on the graphics card, and its budget is 14. Both were over before the new streets landed.
-- Hotels by the lake: 20 fronts follow one photo of Hanuman Ghat. Compare the Lal Ghat side and Ambrai with photos taken from a boat.
+- Lake Pichola: only one hotel copies its real front. Old trees between the lakeside houses are fewer than in photos, and a boat close to the west bank cannot see Sajjangarh over the roofs.
 
 ## Voices
 

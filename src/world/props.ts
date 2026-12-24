@@ -641,6 +641,24 @@ export function pennants(m: MeshBuilder, a: V3, b: V3, r: () => number) {
 }
 
 /** A four-sided bulb that glows after dark. */
+/** A cane umbrella on a pole, as priests and barbers use on the ghats. */
+export function parasol(m: MeshBuilder, x: number, y: number, z: number, r: number, c: Rgb) {
+  m.bar([x, y, z], [x, y + 2.3, z], 0.028, TIMBER, L.WOOD)
+  const p: [number, number][] = [
+    [r, 0],
+    [r * 0.62, 0.3],
+    [0.001, 0.52]
+  ]
+  m.lathe(x, y + 1.95, z, p, 9, L.STRIPE, c)
+  m.lathe(x, y + 1.95, z, [...p].reverse(), 9, L.STRIPE, shade(c, 0.6))
+}
+
+/** A clay lamp with a lit wick. */
+export function diya(m: MeshBuilder, x: number, y: number, z: number) {
+  m.box(x, y, z, 0.055, 0.035, 0.055, 1, 0, L.PAINT, [168, 84, 50], 1)
+  bulb(m, x, y + 0.07, z, 0.035, 0.5, 0.44)
+}
+
 function bulb(m: MeshBuilder, x: number, y: number, z: number, r: number, u: number, v: number) {
   const i = m.n
   m.vert(x, y + r, z, 0, 1, 0, u, v, L.BANDS, WHITE)

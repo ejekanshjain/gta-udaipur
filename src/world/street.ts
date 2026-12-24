@@ -17,6 +17,7 @@ import {
   cart,
   cellUv,
   charpai,
+  diya,
   glow,
   haystack,
   hoarding,
@@ -24,6 +25,7 @@ import {
   lotus,
   mast,
   panel,
+  parasol,
   pennants,
   pumps,
   type Spot,
@@ -214,7 +216,10 @@ export class Street {
         this.poles(t, e, o)
         this.cables(t, e, o)
       } else if (cls <= ROAD.tertiary) this.avenue(t, e, o)
-      else if (cls === ROAD.street) this.bumps(t, e, o)
+      else if (cls === ROAD.street) {
+        this.bumps(t, e, o)
+        if (this.busy(e)) this.plots(t, e, o)
+      }
     }
     for (const s of this.fuel()) if (t.within(s.x, s.z)) pumps(t.m, s, t.lamps, t.solid)
     this.shore(t, ox, oz)
@@ -224,13 +229,19 @@ export class Street {
       if (t.within(x, z)) t.solid.box(x, this.ground.at(x, z), z, 3, 14, 3, 1, 0)
   }
 
+  /** True for a street with a name of its own, where shops open on empty plots as they do on the main roads. */
+  private busy(e: number) {
+    return this.w.edgeClass[e] === ROAD.street && !!this.w.h.names[this.w.edgeName[e]]
+  }
+
   /** The shapes on roadside plots that you can make out from a few hundred metres. */
   plotsFrom(m: MeshBuilder, ox: number, oz: number) {
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
     const within = (x: number, z: number) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256
     const { w } = this
     for (const e of w.edgesIn(ox, oz, ox + 255, oz + 255)) {
-      if (w.edgeClass[e] > ROAD.tertiary || w.deck[e] || w.edgeLen[e] < 12) continue
+      if ((w.edgeClass[e] > ROAD.tertiary && !this.busy(e)) || w.deck[e] || w.edgeLen[e] < 12)
+        continue
       w.along(e, w.edgeLen[e] / 2, o)
       if (!inOldCity(o.x, o.z)) this.plots({ m, within }, e, o)
     }
@@ -1081,7 +1092,30 @@ export class Street {
             [q1[0], top, q1[1]]
           )
           if (!solid) continue
-          if (r() < 0.3) {
+          const life = random(Math.round(mx) * 211 + Math.round(mz))
+          const [ux, uz] = out([mx, mz], 3.4)
+          if (life() < 0.2) {
+            const c = pick(
+              [
+                [224, 120, 40],
+                [208, 64, 50],
+                [240, 226, 196]
+              ] as Rgb[],
+              life()
+            )
+            parasol(t.m, ux, level + 1.12, uz, 1.25, c)
+            t.m.box(ux, level + 0.9, uz, 0.9, 0.42, 0.6, -n[1], n[0], L.WOOD, [172, 132, 92], 1)
+            solid.box(ux, level + 0.9, uz, 0.9, 0.42, 0.6, -n[1], n[0])
+          } else if (life() < 0.1)
+            shrine(t.m, { x: ux, y: level + 1.15, z: uz, dx: n[1], dz: -n[0] }, solid)
+          if (!wall && life() < 0.5)
+            for (let i = 0; i < 7; i++) {
+              const f = 0.08 + i * 0.13
+              const at0: Point = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]
+              const [x0, z0] = out(at0, 1.5 + life() * 0.2)
+              diya(t.m, x0, level + 0.44, z0)
+            }
+          if (!wall && r() < 0.3) {
             // Washing spread on the warm stone to dry.
             for (let k = 0; k < 4; k++) {
               const f = 0.12 + k * 0.22

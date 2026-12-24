@@ -134,9 +134,13 @@ Houses come in three ages: a fifth newly painted, a third neglected with bare br
 
 **In the game:** Every building has its real outline and height. Walls that face the lake have arched windows, jharokhas, and long balconies, and half the roofs carry a cafe. The ghats lie about 1 m above the water.
 
+Lakefront limewash stays near white. Bays stand out from every front over the water, each with its own height, and some carry a domed kiosk. Three in four large roofs have a smaller storey set back on them, with a kiosk or a dome, pots, and strings of bulbs. The same shapes show from across the lake. Steps with green slime at the water take turns with stone walls about 30 m long. Cane umbrellas, wayside shrines, washing, tied boats, and clay lamps stand on the steps.
+
+Hills keep their real heights, checked against the elevation tiles: Sajjangarh rises 3 degrees over the west bank. `tools/build_map.py` cuts gullies into open slopes, because the elevation tiles are too coarse to hold them. Thorn scrub shows as dark clumps on slopes past the reach of the drawn trees.
+
 The tall cream hotel at Hanuman Ghat copies a photo: an arcade with a white parapet on each floor, a red board, and domes. Nineteen more hotels and guest houses on both banks follow the same manner, with arcades, jharokhas, terraces, and invented names.
 
-**Still wrong:** Only that one hotel copies its real front from the water.
+**Still wrong:** Only that one hotel copies its real front from the water. From a boat close to the west bank, houses hide Sajjangarh. Photos that show it were taken from roofs. Real banks have more old trees between the houses.
 
 **Viewpoints:** `lalghat`, `lalghat_near`, `hanumanghat`, `ambrai`
 
@@ -145,6 +149,11 @@ The tall cream hotel at Hanuman Ghat copies a photo: an arcade with a white para
 - [Hotels in Udaipur - panoramio](https://commons.wikimedia.org/?curid=56231356) (Hanuman Ghat across the lake, CC BY-SA 3.0)
 - [Entrance Gate of the Gangaur Ghat](https://commons.wikimedia.org/wiki/File:Entrance_Gate_of_the_Gangaur_Ghat.jpg) (Sharvarism, CC BY-SA 4.0)
 - [City of lakes](https://commons.wikimedia.org/wiki/File:City_of_lakes.jpeg) (Meenal2107, CC BY-SA 3.0)
+- [Commons 32183715](https://commons.wikimedia.org/?curid=32183715), the west bank with Sajjangarh behind it
+- [Commons 51500028](https://commons.wikimedia.org/?curid=51500028), Hanuman Ghat from the footbridge side
+- [Commons 8719434](https://commons.wikimedia.org/?curid=8719434), bays and steps at Lal Ghat
+- [Commons 94131291](https://commons.wikimedia.org/?curid=94131291), a domed kiosk in the lake and stained stone walls
+- [Commons 76312270](https://commons.wikimedia.org/?curid=76312270), the gullied brown hills behind the Lake Palace
 - [Moonrise over the women's ghat, by Lake Pichola, Udaipur](https://commons.wikimedia.org/wiki/File:Moonrise_over_the_women%27s_ghat,_by_Lake_Pichola,_Udaipur.jpg) (tommy, CC BY-SA 2.0)
 - [Udaipur-panorama 2005-05-15](https://commons.wikimedia.org/wiki/File:Udaipur-panorama_2005-05-15.jpg) (Nomo michael hoefner http://www.zwo5.de, CC BY-SA 2.5)
 
@@ -537,6 +546,10 @@ The tall cream hotel at Hanuman Ghat copies a photo: an arcade with a white para
 
 - None found on Wikimedia Commons yet.
 
+### Roadside Plots
+
+Open plots along main roads and named streets outside the old city hold rows of low concrete shops, garages, tea stalls, plant sellers, and builders' yards, or a painted wall. The code is in `src/world/roadside.ts`. The shop rows follow [Commons 129135076](https://commons.wikimedia.org/?curid=129135076). No open photos of Hiran Magri main road, 100 Feet Road, or Savina exist, so their shops and boards are invented.
+
 ## Madri Industrial Area
 
 **Recognise it by:** Rows of bright metal and concrete sheds, and marble yards.
@@ -595,3 +608,7 @@ The tall cream hotel at Hanuman Ghat copies a photo: an arcade with a white para
 **Photos:**
 
 - None compared yet.
+
+### Ten Loved Spots
+
+Modelled in `src/world/landmarks/loved.ts` at their mapped positions. No open photos were found, so they follow descriptions: Rajiv Gandhi Garden, Pratap Gaurav Kendra with its 17 m seated statue, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, the park at Ambrai ghat, the vintage car museum, the gurudwara in Hiran Magri, RK Circle, and Fatehpura market. Compare each one when a photo turns up.
