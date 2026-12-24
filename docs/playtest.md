@@ -725,3 +725,17 @@ Played with `tools/play/session.mjs` at normal speed through real keys, from the
 | Stand on the start marker of Rani Road Sprint | In the open | Half of it was inside a brick house. It moved 8 m | film | fixed |
 | Drive the end of the Rani Road causeway | A dry road | The lake covers it up to the car's windows | film | open |
 | Walk up the steps of Ambrai Ghat out of the lake | You climb them | Something unseen stops you at the second step. Space climbs it. The forgery now lands beside the steps | game | open |
+
+## The Newer City Filled In
+
+Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road. Missions and races ran faster than real time.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Drive Hiran Magri main road, University Road, and Pratap Nagar | Free way between the new shops | 501 m, 346 m, and 533 m, up to 111 km/h. The stops were for traffic | test player | fine |
+| Drive Saheli Marg and City Station Road | The same | 441 m and 460 m, up to 84 km/h | test player | fine |
+| Drive Residency Road, BSNL Road, and Shakti Nagar Road | The same | 371 m, 307 m, and 394 m. BSNL Road had five hard stops with three police stars on | test player | fine |
+| Look past the bonnet beside the new shops | A clear view | Large street trees hung over the car. Trees in front of shops are young now | game | fixed |
+| Play The White Durbar, Not One Auto, and Raju Hates Tuesdays | Passed | All three passed, with no falls | test player | fine |
+| Check every city tile for anything solid on a road | Nothing | Nothing from the new buildings. Old market carts reach 0.8 m over the rim of some lanes | count | fine |
+| Drive the city at 90 km/h before and after | No new long frames | Long frames went from 5 to 0, and the slowest 1% from 38 to 48 fps | bench | fine |
