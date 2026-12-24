@@ -197,7 +197,10 @@ special.udaan = (_s, _dt) => {
         Math.cos(Math.atan2(goal.x - v.position.x, goal.z - v.position.z) - v.heading)
       )
     : 0
-  const lean = up < 40 || land ? 0 : THREE.MathUtils.clamp(want * 1.2, -0.6, 0.6)
+  // Too close to turn onto: fly on, and come round from further out.
+  const near = goal && Math.hypot(goal.x - v.position.x, goal.z - v.position.z) < 1300
+  const turn = near && Math.abs(want) > 0.9 ? 0 : want
+  const lean = up < 40 || land ? 0 : THREE.MathUtils.clamp(turn * 1.2, -0.6, 0.6)
   const roll = up < 12 ? 0 : -(lean + bank)
   key('KeyD', roll > 0.06)
   key('KeyA', roll < -0.06)

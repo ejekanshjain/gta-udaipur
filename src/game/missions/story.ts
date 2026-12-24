@@ -1435,7 +1435,8 @@ export const STORY: MissionDef[] = [
         const speaker = i % 2 ? 'Veer' : 'Meera'
         await m.part(
           async () => {
-            await m.goTo(x, z, { radius: 260, text: `Fly over ${name}`, label: name })
+            // Wider than the plane’s turning circle leaves off, so nobody ends up flying rings round a lake.
+            await m.goTo(x, z, { radius: 430, text: `Fly over ${name}`, label: name })
             g.sound.play('pickup')
             void m.meanwhile(m.say(speaker, line))
           },
