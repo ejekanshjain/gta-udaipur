@@ -286,6 +286,7 @@ export class Missions {
   async start(def: MissionDef, from?: Checkpoint) {
     const { g } = this
     if (this.busy || this.active) return
+    g.activities.halt()
     this.busy = true
     if (STORY.includes(def)) this.last = def
     if (def.hero !== g.player.hero) {

@@ -422,7 +422,7 @@ export function ropeway(g: (x: number, z: number) => number) {
     }
     return out
   }
-  return { at, cable, pylons, len, dx, dz, h }
+  return { at, cable, pylons, len, dx, dz, h, loop: 2 * (RIDE + REST), half: RIDE + REST }
 }
 
 /** One ropeway cabin at the origin, facing +z, with its hanger rising to the rope 3.4 m above its floor centre. */

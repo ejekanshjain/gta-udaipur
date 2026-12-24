@@ -3,7 +3,7 @@ import type { Activity, Medal, Unit } from './types'
 
 export const MEDALS: readonly Medal[] = ['gold', 'silver', 'bronze']
 const SHARE = [1, 0.6, 0.35]
-const LOW = new Set<Unit>(['time', 'place'])
+const LOW = new Set<Unit>(['time', 'place', 'miss'])
 
 /** Whether a beats b. */
 export const better = (unit: Unit, a: number, b: number) => (LOW.has(unit) ? a < b : a > b)
@@ -14,6 +14,14 @@ export function medalFor(a: Pick<Activity, 'unit' | 'medals'>, score: number): M
   return i < 0 ? null : MEDALS[i]
 }
 
+const NAMES = {
+  runs: ['run', 'runs'],
+  kites: ['kite', 'kites'],
+  chips: ['chip', 'chips'],
+  bouts: ['bout', 'bouts'],
+  waves: ['wave', 'waves']
+} as const
+
 const ORDINAL = ['', '1st', '2nd', '3rd']
 
 /** A score in the words the cards use. */
@@ -23,6 +31,9 @@ export function show(unit: Unit, v: number): string {
     return `${Math.floor(t / 6000)}:${String(Math.floor(t / 100) % 60).padStart(2, '0')}.${String(t % 100).padStart(2, '0')}`
   }
   if (unit === 'place') return ORDINAL[v] ?? `${v}th`
+  if (unit === 'miss') return `${v.toFixed(1)} m off`
+  if (unit === 'weight') return `${v.toFixed(1)} kg`
+  if (unit in NAMES) return `${Math.round(v)} ${NAMES[unit as keyof typeof NAMES][v === 1 ? 0 : 1]}`
   if (unit === 'metres') return `${v < 100 ? v.toFixed(1) : Math.round(v)} m`
   if (unit === 'speed') return `${Math.round(v)} km/h`
   if (unit === 'rupees') return `₹${Math.round(v)}`

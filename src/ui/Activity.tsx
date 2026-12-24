@@ -1,5 +1,5 @@
 /** Start and result cards for activities, and the overlay that shows while one runs. */
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { live, type Medal } from '../game/activities/types'
 import { store, useGame } from '../game/store'
 import { useFrame } from './frame'
@@ -8,6 +8,8 @@ import { Cap, Keyed } from './Keys'
 import { useMenu } from './nav'
 import { BigButton } from './Pause'
 import { money } from './text'
+
+const Cards = lazy(() => import('./CardTable'))
 
 const METAL: Record<Medal, { name: string; face: string; edge: string; ink: string }> = {
   gold: { name: 'Gold', face: '#ffc52e', edge: '#c9820a', ink: '#7a4300' },
@@ -163,7 +165,7 @@ function ResultCard() {
           className="short:size-[7rem] mt-4 size-[11rem] animate-[stamp_.4s_.25s_both]"
         />
         <p className="font-sign text-haldi mt-3 text-[2.8rem] leading-none">
-          {r.medal ? METAL[r.medal].name : r.failed ? 'Called Off' : 'No Medal'}
+          {r.medal ? METAL[r.medal].name : r.failed && !r.score ? 'Called Off' : 'No Medal'}
         </p>
         {r.failed && <p className="mt-3 max-w-[38rem] text-[1.4rem]">{r.failed}</p>}
         <dl className="bg-raat short:mt-3 mt-5 flex flex-wrap justify-center gap-x-[2.8rem] gap-y-2 px-[2rem] py-3">
@@ -281,6 +283,12 @@ export function PlayOverlay() {
   const play = useGame(s => s.play)
   const hidden = useGame(s => s.cinema)
   if (!play || hidden) return null
+  if (play.cards)
+    return (
+      <Suspense>
+        <Cards table={play.cards} />
+      </Suspense>
+    )
   return (
     <div className="pointer-events-none absolute inset-0">
       <div className="absolute top-[1.4rem] left-1/2 flex -translate-x-1/2 items-stretch gap-[0.35rem]">
@@ -298,7 +306,9 @@ export function PlayOverlay() {
         {play.rows?.map(([label, value]) => (
           <div key={label} className="bg-raat px-4 py-1.5 text-center">
             <div className="text-dhool text-[1rem] leading-tight">{label}</div>
-            <div className="figures tight text-[1.45rem] leading-tight font-extrabold">{value}</div>
+            <div className="figures tight text-[1.45rem] leading-tight font-extrabold">
+              <Keyed text={value} />
+            </div>
           </div>
         ))}
       </div>

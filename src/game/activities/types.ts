@@ -4,7 +4,20 @@ export type Medal = 'gold' | 'silver' | 'bronze'
 /** Drives the icon on the maps and the colour of the marker. */
 export type Kind = 'race' | 'stunt' | 'job' | 'game' | 'ride' | 'fight'
 /** How a score is counted: races and trials want a low one, everything else a high one. */
-export type Unit = 'time' | 'place' | 'points' | 'metres' | 'speed' | 'rupees'
+export type Unit =
+  | 'time'
+  | 'place'
+  | 'miss'
+  | 'runs'
+  | 'kites'
+  | 'weight'
+  | 'chips'
+  | 'bouts'
+  | 'waves'
+  | 'points'
+  | 'metres'
+  | 'speed'
+  | 'rupees'
 
 /** Something to do that starts at a marker, ends with a card, and keeps your best score. */
 export interface Activity {
@@ -27,12 +40,17 @@ export interface Activity {
   reward: number
   /** Whether you may bet money on yourself. */
   bets?: boolean
+  /** Runs by itself when you pass through, with no marker or start card. */
+  auto?: boolean
   /** Rides that only take you somewhere pay nothing and keep no score. */
   plain?: boolean
   /** Control hints on the start card: action, key. */
   keys: readonly (readonly [action: string, key: string])[]
-  /** Loads the code and runs it. Resolves with the score. */
-  run: (m: Script, a: Activity) => Promise<Outcome>
+  /**
+   * Loads the code and runs it. Resolves with the score.
+   * Work that goes on until you slip up calls keep after each success, so the score counts however it ends.
+   */
+  run: (m: Script, a: Activity, keep: (o: Outcome) => void) => Promise<Outcome>
 }
 
 export interface Outcome {
@@ -99,9 +117,38 @@ export interface PlayHud {
   rows?: [label: string, value: string][]
   /** A bar that reads `live.meter`. band is the good stretch, from 0 to 1. */
   meter?: { label: string; band?: readonly [number, number] }
-  /** A vertical power or timing bar works the same way. */
+  /** The card table of teen patti, which draws its own layout. */
+  cards?: CardTable
   keys?: readonly (readonly [action: string, key: string])[]
 }
 
 /** Values that change every frame. The overlay reads them without a React update. */
 export const live = { clock: 0, meter: 0, mark: 0 }
+
+export interface CardPlayer {
+  name: string
+  chips: number
+  seen: boolean
+  packed: boolean
+  turn: boolean
+  said: string
+  /** Face up, or null while hidden. */
+  cards: number[] | null
+}
+
+export interface CardMove {
+  id: string
+  label: string
+  cost: number
+}
+
+/** The mat during teen patti. */
+export interface CardTable {
+  pot: number
+  deal: string
+  players: CardPlayer[]
+  /** Name of the hand you hold, once you have looked. */
+  hand: string
+  moves: CardMove[]
+  pick: number
+}

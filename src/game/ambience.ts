@@ -92,7 +92,11 @@ export class Ambience {
       Math.max(
         g.weather.rain * 0.35,
         g.weather.air.dust * 0.9,
-        g.player.vehicle ? Math.min(1, Math.abs(g.player.vehicle.speed) / 45) : 0
+        g.player.glide
+          ? Math.min(1, 0.3 + g.player.glide.length() / 26)
+          : g.player.vehicle
+            ? Math.min(1, Math.abs(g.player.vehicle.speed) / 45)
+            : 0
       )
     )
   }

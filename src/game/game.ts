@@ -110,7 +110,7 @@ export class Game {
   private readonly hints: Hints
   private readonly contacts: Contacts
   readonly debris: Debris
-  private readonly cables: Ropeway
+  readonly cables: Ropeway
   settings: Settings
   /** Seconds of play, which stop while paused. */
   time = 0
@@ -131,6 +131,8 @@ export class Game {
   private last = 0
   private slow = 1
   private slowTo = 1
+  /** Speed of the world while an activity slows it down, such as a stunt jump. */
+  tempo = 1
   private noticeId = 0
   private engine: { v: Vehicle; e: ReturnType<Sound['engine']> } | null = null
   private station = 0
@@ -1040,7 +1042,7 @@ export class Game {
     if (wheel !== store.state.wheelOpen) store.set({ wheelOpen: wheel })
     const hero = input.held('hero') && !this.missions.active
     if (hero !== store.state.heroOpen) store.set({ heroOpen: hero })
-    this.slowTo = this.overAt ? 0.32 : wheel || hero ? 0.25 : this.cheats.tempo
+    this.slowTo = this.overAt ? 0.32 : wheel || hero ? 0.25 : this.cheats.tempo * this.tempo
     if (this.player.state === 'foot' && input.hit('horn')) this.riding.whistle()
     const v = this.player.vehicle
     if (v && this.player.inVehicle) {

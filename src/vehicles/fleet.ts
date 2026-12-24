@@ -238,10 +238,11 @@ export class Fleet {
           .setCollisionGroups(GROUP.world),
         body
       )
-      this.train.push({ slot, at, turn, radius: long / 2 })
+      this.train.push({ slot, at, turn: turn.clone(), radius: long / 2 })
     }
   }
-  private readonly train: {
+  /** The parked train, engine first. A ride may move it, and must put it back. */
+  readonly train: {
     slot: number
     at: THREE.Vector3
     turn: THREE.Quaternion

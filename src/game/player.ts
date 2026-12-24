@@ -47,6 +47,17 @@ export class Player {
   face: number | null = null
   private readonly want = { x: 0, z: 0, speed: 0 }
   private vy = 0
+  /** Set while a cabin or a train carries the hero: where they sit, and how far the camera stands off. */
+  carried: {
+    x: number
+    y: number
+    z: number
+    heading: number
+    distance: number
+    height: number
+  } | null = null
+  /** Set while a parachute carries the hero: the velocity it gives. */
+  glide: THREE.Vector3 | null = null
   private grounded = true
   private airFrom = 0
   private readonly last = new THREE.Vector3()
@@ -201,8 +212,8 @@ export class Player {
     t.heading = null
     t.up = null
     t.climb = 0
-    t.distance = 3.5
-    t.height = this.state === 'down' || this.state === 'dead' ? 0.7 : 1.5
+    t.distance = this.carried?.distance ?? (this.glide ? 10 : 3.5)
+    t.height = this.carried?.height ?? (this.state === 'down' || this.state === 'dead' ? 0.7 : 1.5)
     t.speed = 0
     return t
   }
@@ -360,6 +371,15 @@ export class Player {
 
   /** Moves the capsule. Runs before every fixed physics step. */
   step(h: number) {
+    if (this.carried) {
+      this.last.copy(this.pos)
+      this.pos.set(this.carried.x, this.carried.y, this.carried.z)
+      this.heading = this.carried.heading
+      this.speed = this.vy = 0
+      this.airFrom = this.pos.y
+      this.syncBody()
+      return
+    }
     if (this.state === 'climb') {
       this.pull(h)
       return
@@ -408,6 +428,13 @@ export class Player {
       }
       this.vy -= 13.5 * h * this.g.cheats.gravity
       if (this.vy < -45) this.vy = -45
+      if (this.glide) {
+        this.vel.x = this.glide.x
+        this.vel.z = this.glide.z
+        this.vy = this.glide.y
+        // The canopy takes the fall, however high it began.
+        this.airFrom = this.pos.y
+      }
     }
     const was = this.grounded
     this.mover.computeColliderMovement(
@@ -718,7 +745,9 @@ export class Player {
     const v = this.vehicle
     if (!v) return
     const seat = this.seat
-    const fast = Math.abs(v.speed) > 7
+    const sky =
+      v.spec.class === 'air' && v.position.y - this.g.surface(v.position.x, v.position.z) > 25
+    const fast = Math.abs(v.speed) > 7 && !sky
     const door = v.spec.seats[this.seat].door
     let best: THREE.Vector3 | null = null
     for (const [sx, sz] of [

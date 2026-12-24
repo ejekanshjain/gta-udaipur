@@ -1,8 +1,14 @@
 import type { Game } from '../game'
 import { type Blip, store } from '../store'
+import { Chute } from './chute'
 import { LIST } from './list'
+import { Paintings } from './paintings'
 import { MEDALS, Progress, show } from './progress'
+import { Strangers } from './strangers'
+import { Stunts } from './stunts'
+import { Tricks } from './tricks'
 import { type Activity, type Kind, live, type Outcome, type Tally } from './types'
+import { Zones } from './zones'
 
 const COLORS: Record<Kind, string> = {
   race: '#7ef0c8',
@@ -30,10 +36,16 @@ export interface Feature {
 /** Everything to do outside the story: where it starts, what is running, and what you have won. */
 export class Activities {
   readonly progress = new Progress()
-  readonly features: Feature[] = []
+  readonly features: Feature[]
+  readonly chute: Chute
+  private readonly strangers: Strangers
+  /** What E does for the story under way, such as "grab the goat". */
+  act = ''
   /** Blips of the running activity. */
   readonly marks: Blip[] = []
   private readonly lights = new Map<Activity, () => void>()
+  /** True while the tow rope can be tied on, for the prompt. */
+  hook = false
   private near: Activity | null = null
   private lookAt = 0
   private card: Activity | null = null
@@ -41,6 +53,15 @@ export class Activities {
   private bannerId = 0
 
   constructor(private readonly g: Game) {
+    this.chute = new Chute(g)
+    this.strangers = new Strangers(g, this)
+    this.features = [
+      this.strangers,
+      new Paintings(g, this),
+      new Stunts(g, this),
+      new Tricks(g, this),
+      new Zones(g, this)
+    ]
     g.saves.add('activities', {
       write: () => this.progress.write(),
       read: d => this.progress.read(d)
@@ -54,6 +75,7 @@ export class Activities {
 
   update(dt: number) {
     const { g } = this
+    this.chute.update(dt)
     if (g.missions.active) {
       if (this.lights.size) this.dark()
       this.near = null
@@ -61,7 +83,7 @@ export class Activities {
     }
     for (const f of this.features) f.update(dt)
     if (g.time > this.lookAt) this.look()
-    if (g.input.hit('use') && !g.player.frozen) {
+    if (g.input.hit('use') && !g.player.frozen && !this.strangers.busy) {
       if (this.near) this.open(this.near)
       else this.features.find(q => q.prompt?.())?.use?.()
     }
@@ -74,6 +96,7 @@ export class Activities {
     const p = g.player
     this.near = null
     for (const a of LIST) {
+      if (a.auto) continue
       const d = Math.hypot(a.x - p.pos.x, a.z - p.pos.z)
       const lit = this.lights.get(a)
       if (d < NEAR && !lit) {
@@ -87,13 +110,24 @@ export class Activities {
     }
   }
 
-  private dark() {
+  /** Ends whatever street story is under way, because something bigger begins. */
+  halt() {
+    this.strangers.halt()
+  }
+
+  /** Puts out every marker. Those close by light up again within a moment. */
+  dark() {
     for (const off of this.lights.values()) off()
     this.lights.clear()
   }
 
   prompt() {
+    const c = this.chute.prompt()
+    if (c) return c
+    if (this.act) return `Press {E} to ${this.act}`
+    if (this.hook) return 'Press {E} to tie the rope'
     if (this.g.missions.active) return ''
+    if (this.strangers.busy) return ''
     const a = this.near
     if (a) return this.g.police.stars ? 'Lose the police first' : `Press {E} for ${a.title}`
     for (const f of this.features) {
@@ -187,7 +221,9 @@ export class Activities {
       z: a.z,
       after: [],
       run: async m => {
-        out = await a.run(m, a)
+        out = await a.run(m, a, o => {
+          out = o
+        })
       },
       onEnd: failed => this.finish(a, out, failed)
     })
@@ -200,7 +236,7 @@ export class Activities {
     // Death, arrest, and leaving have their own cards or none.
     if (store.state.screen !== 'play' || failed === '') return
     if (a.plain && out) return
-    const won = out && failed === null ? this.progress.finish(a, out.score) : null
+    const won = out ? this.progress.finish(a, out.score) : null
     let pay = won?.pay ?? 0
     const lines = [...(out?.lines ?? [])]
     if (this.bet) {
@@ -220,7 +256,7 @@ export class Activities {
         title: a.title,
         medal: won?.medal ?? null,
         failed: failed ?? '',
-        score: out && failed === null ? show(a.unit, out.score) : '',
+        score: out ? show(a.unit, out.score) : '',
         record: !!won?.record && (best?.plays ?? 0) > 1,
         best: best ? show(a.unit, best.score) : '',
         pay: pay + (out?.earned ?? 0),

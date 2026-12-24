@@ -86,7 +86,7 @@ export const RACES: RaceSpec[] = [
     title: 'Full Circle',
     hindi: 'पूरा चक्कर',
     brief: 'The whole way round Fateh Sagar in the fastest cars in the city. 10 km, flat out.',
-    x: -339,
+    x: -335,
     z: -2329,
     reward: 2600,
     stops: [
@@ -267,7 +267,7 @@ export const RACES: RaceSpec[] = [
     hindi: 'ट्रैक्टर तमाशा',
     brief: 'Bargaon settles its land disputes the honest way: tractors, trolleys on, one lap.',
     x: 360,
-    z: -4998,
+    z: -4996,
     reward: 900,
     stops: [
       [330, -5010],

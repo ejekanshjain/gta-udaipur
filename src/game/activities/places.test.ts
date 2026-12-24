@@ -21,7 +21,7 @@ beforeAll(async () => {
 test('every marker stands in the open on dry land', () => {
   const o = new Occupancy(w)
   const bad = LIST.filter(
-    a => a.y === undefined && (o.blocked(a.x, a.z) || w.shoreAt(a.x, a.z) < 1)
+    a => !a.auto && a.y === undefined && (o.blocked(a.x, a.z) || w.shoreAt(a.x, a.z) < 1)
   ).map(a => a.id)
   expect(bad).toEqual([])
   expect(new Set(LIST.map(a => a.id)).size).toBe(LIST.length)
