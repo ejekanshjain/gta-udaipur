@@ -21,7 +21,8 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Jagdish Chowk is thin on people for a real morning. Doubling the crowd cost 19 fps in the bazaar, so people need to get cheaper to draw first.
 - Nobody has filmed a jump over a wide gap between two roofs.
-- The two-minute look at the crowd covered 35 s. Sarees, dupattas, hands, and eyes up close were not judged.
+- The two-minute look at the crowd covered 35 s, and hands were not judged up close.
+- The women in `saree_1` and `ghagra_1` show a ragged seam round the neck in close shots, where the face skin meets the body.
 
 ## Still to Build
 

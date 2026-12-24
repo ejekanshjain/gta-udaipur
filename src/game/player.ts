@@ -1413,7 +1413,10 @@ export class Player {
     // Out on the side of whoever pulls, not across the vehicle from them.
     V.copy(from).addScaledVector(pull, 0.6)
     if (this.fits(v, V)) this.place(V.x, V.z, this.heading)
-    if (this.health > 0) this.knock(pull.clone().multiplyScalar(90), pull.multiplyScalar(1.4))
+    if (this.health > 0)
+      this.knock(pull.clone().multiplyScalar(90), pull.multiplyScalar(1.8), {
+        spill: v.body.handle
+      })
   }
 
   private leave() {

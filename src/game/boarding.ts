@@ -226,7 +226,8 @@ export class Boarding {
       const d = Math.hypot(dx, dz)
       const last = this.way.length === 1
       // The last steps slow down and turn to face along the vehicle.
-      const lake = g.world.shoreAt(p.pos.x, p.pos.z) < 0 ? g.world.waterLevel(p.pos.x, p.pos.z) : -1e9
+      const lake =
+        g.world.shoreAt(p.pos.x, p.pos.z) < 0 ? g.world.waterLevel(p.pos.x, p.pos.z) : -1e9
       const ground = g.surface(p.pos.x, p.pos.z, p.pos.y)
       this.wet = ground < lake - 1.15
       const run = this.wet ? 2 : this.victim ? 4.6 : WALK

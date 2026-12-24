@@ -994,7 +994,9 @@ export class Ragdoll {
   get resting() {
     if (this.frozen || this.still < 0) return true
     const v = this.bodies[PELVIS].linvel()
-    return this.landed > 0.25 && Math.hypot(v.x, v.y, v.z) < 0.9
+    const fast = Math.hypot(v.x, v.y, v.z)
+    // A body caught against a wheel never lies quite still, so it counts as down after a moment.
+    return (this.landed > 0.25 && fast < 0.9) || (this.time > 1.8 && fast < 2.5)
   }
 
   /** Whether the body lies on its back rather than on its front. */
