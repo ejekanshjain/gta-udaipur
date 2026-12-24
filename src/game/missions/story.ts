@@ -597,7 +597,7 @@ export const STORY: MissionDef[] = [
     run: async m => {
       const { g } = m
       const launch = () => {
-        const v = m.vehicle('speedBoat', -73.5, 99, -0.45)
+        const v = m.vehicle('speedBoat', -67.9, 107.3, -2.64)
         m.failIf(() => v.wrecked, 'Your boat sank.')
         return v
       }
@@ -741,7 +741,7 @@ export const STORY: MissionDef[] = [
           near += 2.5
         }
         // He waits a little for traffic, so one bad junction does not lose him.
-        d.cap = k > 170 ? 3 : k > 130 ? 8 : k > 100 ? 13 : k > 70 ? 18 : 24
+        d.cap = k > 150 ? 1.5 : k > 120 ? 6 : k > 95 ? 11 : k > 70 ? 17 : 24
         m.counter('Suspicion', Math.round((near / 6) * 10), 10)
         m.objective(
           near > 1.5
@@ -758,7 +758,7 @@ export const STORY: MissionDef[] = [
         if (on) tail(dt)
       })
       m.failIf(() => near >= 6, 'Rocky spotted you.')
-      m.failIf(() => far > 20, 'You lost Rocky.')
+      m.failIf(() => far > 30, 'You lost Rocky.')
       await m.part(
         async () => {
           await m.wait(8)
@@ -839,6 +839,7 @@ export const STORY: MissionDef[] = [
       const { g } = m
       // The road is closed to traffic for the race, and the police look the other way.
       g.traffic.enabled = false
+      g.traffic.clear()
       g.police.enabled = false
       const start = g.nav.nodeNear(-2493, -1596)
       const sx = g.world.nodes[start * 2]
@@ -889,7 +890,6 @@ export const STORY: MissionDef[] = [
         m.seat(r, v, 0)
         return v
       })
-      const half = Math.floor(list.length / 2)
       let gone = 0
       const count = async () => {
         g.player.frozen = true
@@ -937,29 +937,29 @@ export const STORY: MissionDef[] = [
         () => rivals.some(v => dist(v.position, goal) < 14),
         'Another rider reached the top first.'
       )
-      const ride = (from: number, to: number) =>
-        gates(m, list, from, to, () => raceText(place()), 11, bike)
-      await m.part(
-        async () => {
-          await count()
-          racing = true
-          await ride(0, half)
-        },
-        async () => {
-          const [x, z] = list[half - 1]
-          gone = (road.length * half) / n
-          const on = { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 }
-          rivals.forEach((v, i) => {
-            const at = road.at(gone + [12, 24, -10][i], on)
-            v.place(at.x, g.surface(at.x, at.z) + 0.4, at.z, Math.atan2(at.dx, at.dz))
-          })
-          road.at(gone, on)
-          await m.resume(x, z, bike, Math.atan2(on.dx, on.dz))
-          g.sound.tension(2)
-          racing = true
-        }
-      )
-      await ride(half, list.length)
+      // Every gate is a checkpoint. A retry puts the pack back around you.
+      for (let k = 0; k < list.length; k++)
+        await m.part(
+          async () => {
+            if (!k) await count()
+            racing = true
+            await gates(m, list, k, k + 1, () => raceText(place()), 11, bike)
+          },
+          async last => {
+            if (!last) return
+            const [x, z] = list[k]
+            gone = (road.length * (k + 1)) / n
+            const on = { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 }
+            rivals.forEach((v, i) => {
+              const at = road.at(gone + [12, 24, -10][i], on)
+              v.place(at.x, g.surface(at.x, at.z) + 0.4, at.z, Math.atan2(at.dx, at.dz))
+            })
+            road.at(gone, on)
+            await m.resume(x, z, bike, Math.atan2(on.dx, on.dz))
+            g.sound.tension(2)
+            racing = true
+          }
+        )
       g.sound.tension(0)
       for (const v of rivals) m.halt(v)
       g.sound.play('cheer', { at: bike.position })

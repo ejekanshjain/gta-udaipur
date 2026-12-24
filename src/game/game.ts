@@ -343,7 +343,8 @@ export class Game {
     const { player: p, world: w } = this
     p.health = s.health
     p.armour = s.armour
-    const wet = w.shoreAt(s.x, s.z) < 0
+    // Bridges and causeways cross water too.
+    const wet = w.shoreAt(s.x, s.z) < 0 && this.deckY(s.x, s.z) === null
     if (s.ride && (SPECS[s.ride].class === 'boat' ? wet : !wet)) {
       // Traffic may already stand on the spot.
       for (const v of [...this.fleet.all])

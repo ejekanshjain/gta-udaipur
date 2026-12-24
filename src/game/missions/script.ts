@@ -143,6 +143,7 @@ export class Script {
     await g.travel(x, z, heading)
     if (this.ended) throw this.ended
     if (ride) {
+      this.makeRoom(x, z)
       const wet = g.world.shoreAt(x, z) < 0
       ride.place(x, wet ? g.world.waterLevel(x, z) : g.surface(x, z) + 0.4, z, heading)
       g.player.sit(ride)
@@ -586,6 +587,7 @@ export class Script {
         heading = Math.atan2(r.dx, r.dz)
       }
     }
+    this.makeRoom(x, z)
     const wet = g.world.shoreAt(x, z) < 0
     const v = g.fleet.spawn(
       kind,
@@ -597,6 +599,17 @@ export class Script {
     )
     this.vehicles.push(v)
     return v
+  }
+
+  /** Takes away traffic and parked vehicles that stand where the mission needs one. */
+  private makeRoom(x: number, z: number) {
+    const { g } = this
+    for (const v of [...g.fleet.all]) {
+      if (v === g.player.vehicle || v.kind === 'airliner' || this.vehicles.includes(v)) continue
+      if (Math.hypot(v.position.x - x, v.position.z - z) > 6) continue
+      g.traffic.release(v, false)
+      g.fleet.remove(v)
+    }
   }
 
   /** The kerb nearest a point, with a heading that faces the street. Skips walls and water. */
