@@ -40,7 +40,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 ## Voices
 
 - `assets-src/voices/lines.json` holds the script and `casting.json` the ElevenLabs voice for each type.
-- `public/audio/voices/index.json` lists the lines that have a recording. The rest show as subtitles.
+- All 1,745 lines have a recording in `public/audio/voices/`. A new line shows as a subtitle until you record it.
 - `tools/voices/generate.mjs` records missing lines in the web app. `tools/bake_voices.py` packs them.
 - Before a public release, check in the ElevenLabs terms that library voices and the v4 model may ship in an open-source game.
 
