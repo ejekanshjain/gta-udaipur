@@ -11,6 +11,7 @@ import { fields, num } from '../save'
 import type { CounterRow } from '../store'
 import type { Desk } from './counter'
 import { type Built, buildFront, HOUSE_DEEP } from './front'
+import { elapsed } from './hours'
 import type { Economy } from './index'
 import { BUSINESSES, type Business } from './places'
 
@@ -297,7 +298,7 @@ export class Trade {
 
   pass() {
     const h = this.g.view.sky.hour
-    const gone = this.hour < 0 ? 0 : (h - this.hour + 24) % 24
+    const gone = this.hour < 0 ? 0 : elapsed(this.hour, h)
     this.hour = h
     if (this.g.missions.active) return
     for (const b of BUSINESSES) {

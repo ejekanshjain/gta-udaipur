@@ -12,6 +12,7 @@ import {
   tuned,
   VALUE
 } from './build'
+import { elapsed } from './hours'
 import type { Economy } from './index'
 
 /** Where a vehicle of yours waits: parked at a spot, or in the tow yard. */
@@ -200,7 +201,7 @@ export class Rides {
 
   pass() {
     const h = this.g.view.sky.hour
-    if (this.hour >= 0) this.passed += (h - this.hour + 24) % 24
+    if (this.hour >= 0) this.passed += elapsed(this.hour, h)
     this.hour = h
   }
 

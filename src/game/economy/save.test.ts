@@ -3,6 +3,7 @@ import type { Game } from '../game'
 import { Trade } from './business'
 import { Heroes } from './heroes'
 import { Homes } from './homes'
+import { elapsed, midnight } from './hours'
 import type { Economy } from './index'
 import { Rides } from './rides'
 import { Skills } from './skills'
@@ -88,5 +89,16 @@ describe('what you own survives a save', () => {
       charge: 1,
       left: { meera: { x: 1, z: 2, heading: 0, at: 9 } }
     })
+  })
+})
+
+describe('the clock', () => {
+  test('midnight counts once, and turning the clock back a little is not a new day', () => {
+    expect(elapsed(23.5, 0.5)).toBe(1)
+    expect(midnight(23.5, 0.5)).toBe(true)
+    expect(midnight(9, 7.5)).toBe(false)
+    expect(elapsed(9, 7.5)).toBe(0)
+    expect(midnight(1.2, 23.9)).toBe(false)
+    expect(elapsed(22, 7)).toBe(9)
   })
 })

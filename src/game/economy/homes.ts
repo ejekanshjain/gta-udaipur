@@ -5,6 +5,7 @@ import { store } from '../store'
 import { GARMENTS, garment, type Slot } from './catalog'
 import type { Desk } from './counter'
 import { type Built, buildFront, HOUSE_DEEP } from './front'
+import { elapsed } from './hours'
 import type { Economy } from './index'
 import { HOMES, type Home } from './places'
 import { buildRoom, ROOM, SPOTS } from './room'
@@ -421,7 +422,7 @@ export class Homes {
   /** Keeps count of how long you have been awake. */
   pass() {
     const h = this.g.view.sky.hour
-    if (this.hour >= 0) this.awake += (h - this.hour + 24) % 24
+    if (this.hour >= 0) this.awake += elapsed(this.hour, h)
     this.hour = h
   }
 

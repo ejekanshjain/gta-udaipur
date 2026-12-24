@@ -11,6 +11,7 @@ import { pretty } from './garage'
 import { Heroes } from './heroes'
 import { Homes } from './homes'
 import { toot } from './horns'
+import { midnight } from './hours'
 import { Meals } from './meals'
 import { BUSINESSES, HOMES, SHOPS } from './places'
 import { Rides } from './rides'
@@ -358,7 +359,7 @@ export class Economy {
   /** Counts days by watching the clock pass midnight, whether you wait, sleep, or drive. */
   private calendar() {
     const h = this.g.view.sky.hour
-    if (this.hour >= 0 && h < this.hour - 1) {
+    if (this.hour >= 0 && midnight(this.hour, h)) {
       this.day++
       this.soldToday = 0
       this.feed.newDay(this.day)
@@ -381,10 +382,19 @@ export class Economy {
     this.counter.update(dt)
   }
 
-  *blips(): Iterable<Blip> {
-    yield* this.shops.blips()
-    yield* this.homes.blips()
-    yield* this.trade.blips()
-    yield* this.street.blips()
+  private marks: Blip[] = []
+  private marksAt = -1
+  /** Every place of yours and everything for sale. Listed again once a second, because the map asks far more often. */
+  blips() {
+    if (this.g.time > this.marksAt || !this.marks.length) {
+      this.marksAt = this.g.time + 1
+      this.marks = [
+        ...this.shops.blips(),
+        ...this.homes.blips(),
+        ...this.trade.blips(),
+        ...this.street.blips()
+      ]
+    }
+    return this.marks
   }
 }
