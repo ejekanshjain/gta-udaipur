@@ -326,9 +326,12 @@ export class View {
     this.pace.begin()
     // New sky reflections, the lake mirror, and the cached shadows take turns, so no frame pays for two of them.
     if (this.sky.refreshReflections()) this.frame++
-    else if (this.frame++ % 2 === 0)
+    else if (this.frame++ % 2 === 0) {
+      // The mirror looks from below the water, so houses hide at least as much from it.
+      this.streamer.occlusion.cover(true)
       this.water.reflect(this.renderer, this.scene, cam, this.noMirror, this.streamer)
-    else {
+      this.streamer.occlusion.cover(false)
+    } else {
       this.shadows.stamp = this.streamer.stamp
       this.shadows.update(this.focus, shared.uSunDir.value, dt * 2)
     }

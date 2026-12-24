@@ -36,13 +36,13 @@ const SCENARIOS = {
 
 /** The most a frame may hold on medium: thousands of triangles, draw calls, and graphics card ms. */
 const BUDGETS = {
-  chowk: [1100, 400, 14],
-  bazaar: [1100, 400, 14],
-  fateh: [1100, 400, 14],
-  delhi: [1100, 400, 14],
-  suraj: [1100, 400, 14],
-  rainNight: [1100, 400, 14],
-  drive: [1100, 400, 14]
+  chowk: [950, 250, 14],
+  bazaar: [500, 250, 12.5],
+  fateh: [1050, 400, 13.5],
+  delhi: [500, 300, 13.5],
+  suraj: [550, 250, 13.5],
+  rainNight: [700, 250, 14],
+  drive: [850, 400, 14]
 }
 
 const args = process.argv.slice(2)

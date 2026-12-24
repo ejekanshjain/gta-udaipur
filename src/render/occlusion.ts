@@ -4,7 +4,7 @@ import { LAYER } from './shadows'
 /** Closer things are always drawn. Little hides them, and their test box would fill the screen. */
 const CLOSE = 60
 /** Tiles take turns to be tested, once in this many frames. */
-const TURNS = 3
+const TURNS = 4
 const TEST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 const CUBE = new THREE.BoxGeometry()
 
@@ -139,7 +139,7 @@ export class Occlusion {
     }
   }
 
-  /** Hides what is covered from the player's camera only, or shows it again. Call right around the drawing of the scene. */
+  /** Hides what is covered from the player's camera and the lake mirror, or shows it again. Shadow maps still draw it. */
   cover(on: boolean) {
     for (const t of this.things) {
       if (!t.hidden) continue
