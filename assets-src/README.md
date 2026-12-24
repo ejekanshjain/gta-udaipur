@@ -32,10 +32,9 @@ The `.overpassql` files hold the queries that produced the OpenStreetMap extract
 
 ### Voices
 
-`voices/` holds the spoken lines. Two sources, neither of them an open licence, so check both before you reuse the recordings elsewhere:
+`voices/` holds the spoken lines. Most are generated with [ElevenLabs](https://elevenlabs.io/) under its terms, and `voices/casting.json` names each voice.
 
-- Most voices are generated with [ElevenLabs](https://elevenlabs.io/) under its terms. `voices/casting.json` names each voice.
-- 108 street lines (the voices whose note names it in `voices/lines.json`) come from [Grand Theft Auto-rickshaw: Udaipur](https://gta-udaipur.vercel.app/), used with its author's permission.
+The voices that speak single lines only, such as the townsman and the hawker, come from a project that is about to be released under the MIT licence. Put its licence notice beside this file when it is out, as MIT requires.
 
 ## People
 
