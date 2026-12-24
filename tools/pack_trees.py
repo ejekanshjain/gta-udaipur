@@ -93,6 +93,39 @@ def tuft(palette, spread, count):
     return im.resize((C, C), Image.LANCZOS)
 
 
+def ashoka():
+    """Hanging foliage of the false ashoka: long, narrow, glossy leaves with wavy edges that point down and overlap like tiles."""
+    S = C * 3
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for i in range(330):
+        k = i / 330
+        # Leaves further down the list lie on top and catch more light.
+        x0, y0 = S * (0.5 + random.uniform(-0.40, 0.40)), S * (-0.02 + random.uniform(0, 0.80))
+        ln = S * random.uniform(0.15, 0.23)
+        a = random.gauss(0, 0.20) + (x0 / S - 0.5) * 0.5
+        w = S * random.uniform(0.0105, 0.0155)
+        phase = random.uniform(0, 7)
+        v = (0.34 + 0.75 * k) * random.uniform(0.85, 1.15)
+        young = random.random() < 0.10
+        c = np.array((118, 142, 58) if young else (62, 92, 40)) * v
+        left, right, rib = [], [], []
+        for j in range(13):
+            t = j / 12
+            half = w * (math.sin(min(1, t * 1.12 + 0.05) * math.pi) ** 0.7) + 0.6
+            wave = math.sin(t * 15 + phase) * w * 0.28
+            x = x0 + math.sin(a + 0.25 * math.sin(phase) * t) * ln * t
+            y = y0 + math.cos(a) * ln * t
+            left.append((x - half + wave, y))
+            right.append((x + half + wave, y))
+            rib.append((x + wave * 0.4, y))
+        d.polygon(left + right[::-1], fill=tuple(int(min(255, q)) for q in c) + (255,))
+        # One half of each leaf turns from the light, and the rib shines.
+        d.polygon(rib + right[::-1], fill=tuple(int(min(255, q * 0.76)) for q in c) + (255,))
+        d.line(rib, fill=tuple(int(min(255, q * 1.5)) for q in c) + (255,), width=3)
+    return im.resize((C, C), Image.LANCZOS)
+
+
 trees = json.load(open(SRC / 'trees.json'))
 LOOK = {'tree_small_02': (1.35, (1.12, 1.0, 0.82)), 'jacaranda_tree': (1.35, (0.92, 1.06, 0.72)), 'island_tree_01': (1.35, (1.0, 1.06, 0.95)),
         'island_tree_02': (1.4, (1.1, 1.0, 1.05)), 'searsia_lucida': (1.1, (1.0, 1.0, 0.9))}
@@ -111,6 +144,10 @@ def put(name, im):
 for k, t in enumerate(trees):
     g, tint = LOOK[t['name']]
     for i in range(2):
+        # The acacia manages with one leaf card, so the ashoka gets the place of its second.
+        if t['name'] == 'island_tree_02' and i == 1:
+            put('ashoka', ashoka())
+            continue
         s = grade(Image.open(SRC / f"{t['name']}_s{i}.png").convert('RGBA'), g, tint)
         put(f"{t['name']}{i}", s)
         if t['name'] == 'searsia_lucida' and i == 0:

@@ -1,5 +1,5 @@
 import { BUILDING, type Building, type Point, USE, ZONE } from './data'
-import { agedWall, copiedFront, roofThings } from './facade'
+import { agedWall, copiedFront, roofThings, worn } from './facade'
 import { at3, type BuildContext, type Front, lerp, on, type Shape, spotOn } from './front'
 import { parseSide } from './fronts'
 import { L } from './layers'
@@ -492,7 +492,7 @@ function frontage(
       u1,
       0,
       1,
-      layer,
+      worn(layer, b.seed),
       shop ? wall : figure ? s.wall : s.low,
       175
     )
@@ -504,7 +504,20 @@ function frontage(
     if (old) {
       const alt = s.r() < 0.5 && bays > 1 && !deep ? second : main
       for (let k = 1; k < upTo; k++)
-        agedWall(m, a, d, y + k * fh, y + (k + 1) * fh, bays, main, wall, b.seed + len, k, 236, alt)
+        agedWall(
+          m,
+          a,
+          d,
+          y + k * fh,
+          y + (k + 1) * fh,
+          bays,
+          worn(main, b.seed),
+          wall,
+          b.seed + len,
+          k,
+          236,
+          worn(alt, b.seed)
+        )
     } else if (s.r() < 0.5 && bays > 1 && !deep) {
       for (let k = 0; k < bays; k++) {
         const u = lerp(a, d, k / bays)

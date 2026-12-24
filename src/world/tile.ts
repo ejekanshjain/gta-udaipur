@@ -27,7 +27,7 @@ import {
 import { Occupancy } from './occupancy'
 import { BAND, bandV, cart, cellUv, mast, panel } from './props'
 import { hash, noise, pick, random } from './rand'
-import { atSquare, SQUARES } from './squares'
+import { atSquare, PLAZAS, SQUARES } from './squares'
 import { Street, utilities } from './street'
 
 export const TREE = {
@@ -234,7 +234,6 @@ export class Tiler {
     const solid = new Solid((x, z) => this.roadGap(x, z))
     const grid = this.ground.tile(tx, tz)
     const g = (x: number, z: number) => this.ground.at(x, z)
-    this.roads(m, ox, oz, 256, grid, SIDE, 1, solid)
     const lamps: number[] = []
     const site = {
       m,
@@ -263,6 +262,9 @@ export class Tiler {
       const s = trees[i + 4]
       solid.box(trees[i + 1], trees[i + 2] - 0.5, trees[i + 3], 0.22 * s, 4, 0.22 * s, 1, 0)
     }
+    // The ground comes after the houses that hide it.
+    m.seed = 0
+    this.roads(m, ox, oz, 256, grid, SIDE, 1, solid)
     const s = solid.pos.length / 3
     for (let j = 0; j < SIDE; j++)
       for (let i = 0; i < SIDE; i++)
@@ -705,6 +707,7 @@ export class Tiler {
         const h10 = grid[k + 1]
         const h01 = grid[k + side]
         const h11 = grid[k + side + 1]
+        const mottled = layer >= L.ROAD_OLD_B || layer === L.ROAD_OLD
         for (let half = 0; half < 2; half++) {
           const r = half ? clip(q, -1, 1, cz - cx) : clip(q, 1, -1, cx - cz)
           if (r.length < 3) continue
@@ -723,7 +726,7 @@ export class Tiler {
               p[2],
               p[3],
               layer,
-              c
+              mottled ? shade(c, 0.8 + noise(p[0] / 13, p[1] / 13, 8) * 0.32) : c
             )
           let area = 0
           for (let t = 0; t < r.length; t++) {
@@ -752,7 +755,13 @@ export class Tiler {
   ) {
     const { w } = this
     const lift = detail > 0 ? 0.01 : detail === 0 ? 0.35 : 2.2
-    for (const e of w.edgesIn(ox, oz, ox + size - 1, oz + size - 1)) {
+    // The ground is a stack of thin layers. The top ones come first, so the graphics card skips what they hide.
+    if (detail > 0) this.square(m, ox, oz, grid)
+    if (detail >= 0) this.junctions(m, ox, oz, size, grid, side, detail, lift)
+    const under: (() => void)[] = []
+    const edges = [...w.edgesIn(ox, oz, ox + size - 1, oz + size - 1)]
+    edges.sort((a, b) => w.edgeClass[a] - w.edgeClass[b])
+    for (const e of edges) {
       const cls = w.edgeClass[e]
       if (w.deck[e] && this.ground.quay(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1]))
         continue
@@ -815,6 +824,7 @@ export class Tiler {
           if (mx >= ox && mx < ox + size && mz >= oz && mz < oz + size)
             this.deck(m, solid, e, s, l, ax, az, bx, bz, A, B, hw, layer, col, vlen, detail)
         } else {
+          const s0 = s
           const strip = (
             from: number,
             to: number,
@@ -828,10 +838,10 @@ export class Tiler {
             this.drape(
               m,
               [
-                [ax + A[0] * from, az + A[1] * from, u0, s / vl],
-                [bx + B[0] * from, bz + B[1] * from, u0, (s + l) / vl],
-                [bx + B[0] * to, bz + B[1] * to, u1, (s + l) / vl],
-                [ax + A[0] * to, az + A[1] * to, u1, s / vl]
+                [ax + A[0] * from, az + A[1] * from, u0, s0 / vl],
+                [bx + B[0] * from, bz + B[1] * from, u0, (s0 + l) / vl],
+                [bx + B[0] * to, bz + B[1] * to, u1, (s0 + l) / vl],
+                [ax + A[0] * to, az + A[1] * to, u1, s0 / vl]
               ],
               ox,
               oz,
@@ -843,37 +853,71 @@ export class Tiler {
               c
             )
           // Offsets run from the left kerb to the right, facing node B.
-          strip(
-            -hw,
-            hw,
-            lift + (detail > 0 ? (8 - cls) * 0.0012 : (8 - cls) * 0.02),
-            layer,
-            col,
-            0,
-            1,
-            vlen
-          )
-          if (urban && l > 1.5) {
+          const top = lift + (detail > 0 ? (8 - cls) * 0.0012 : (8 - cls) * 0.02)
+          if (layer === L.ROAD_OLD && detail > 0)
+            // Each stretch as long as the lane is wide takes one of four kinds of worn tarmac, some of them turned round.
+            for (let k = Math.floor(s / vlen); k * vlen < s + l; k++) {
+              const r = hash(e, k, 17)
+              const from = Math.max(0, (k * vlen - s) / l)
+              const to = Math.min(1, ((k + 1) * vlen - s) / l)
+              if (to - from < 1e-4) continue
+              const at = (t: number, side: number, u: number) => {
+                const v = (s + t * l) / vlen - k
+                return [
+                  ax + (bx - ax) * t + (A[0] + (B[0] - A[0]) * t) * hw * side,
+                  az + (bz - az) * t + (A[1] + (B[1] - A[1]) * t) * hw * side,
+                  u,
+                  r < 0.5 ? v : 1 - v
+                ]
+              }
+              const poly = [at(from, -1, 0), at(to, -1, 0), at(to, 1, 1), at(from, 1, 1)]
+              this.drape(m, poly, ox, oz, size, grid, side, top, LANES[Math.floor(r * 8) % 4], col)
+            }
+          else strip(-hw, hw, top, layer, col, 0, 1, vlen)
+          const walled = detail > 0 && layer === L.ROAD_OLD && inOldCity(ax, az)
+          if (walled) {
+            // An open drain, a broken kerb, and stained cement run along both walls.
+            const y = 0.004 + (e % 5) * 0.001
+            under.push(() => {
+              strip(hw - 0.12, hw + 1.58, y, L.GUTTER, OLD_TARMAC, 0, 1, 3.4)
+              strip(-hw - 1.58, -hw + 0.12, y, L.GUTTER, OLD_TARMAC, 1, 0, 3.4)
+            })
+          } else if (urban && l > 1.5) {
             const cv = w.coverAt((ax + bx) / 2, (az + bz) / 2)
             if (cv === COVER.urban || cv === COVER.suburb || cv === COVER.paved) {
-              const [lay, c]: [number, Rgb] =
-                layer === L.ROAD_OLD ? [L.CONCRETE, [124, 120, 114]] : [L.PAVER, [214, 200, 178]]
-              if (!one) strip(hw, hw + 1.7, 0.006, lay, c, 0, 1, 1.7)
-              strip(-hw - 1.7, -hw, 0.006, lay, c, 0, 1, 1.7)
+              under.push(() => {
+                if (!one) strip(hw, hw + 1.7, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
+                strip(-hw - 1.7, -hw, 0.006, L.PAVER, [214, 200, 178], 0, 1, 1.7)
+              })
             } else {
-              strip(hw, hw + 1.6, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
-              strip(-hw - 1.6, -hw, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
+              under.push(() => {
+                strip(hw, hw + 1.6, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
+                strip(-hw - 1.6, -hw, 0.005, L.DIRT, [225, 212, 190], 0, 0.6, 3)
+              })
             }
           }
-          if (detail > 0 && (cls === ROAD.street || cls === ROAD.service) && l > 3)
+          if (detail > 0 && !walled && (cls === ROAD.street || cls === ROAD.service) && l > 3)
             this.fray(m, ax, az, bx, bz, l, hw, ox, oz, grid)
           if (cls === ROAD.rail && detail > 0) this.rails(m, ax, az, bx, bz, l)
         }
         s += l
       }
     }
-    if (detail < 0) return
-    // Plain discs cover the overlap where roads meet.
+    for (const lay of under) lay()
+  }
+
+  /** Plain discs that cover the overlap where roads meet. */
+  private junctions(
+    m: MeshBuilder,
+    ox: number,
+    oz: number,
+    size: number,
+    grid: Float32Array,
+    side: number,
+    detail: number,
+    lift: number
+  ) {
+    const { w } = this
     const seen = new Set<number>()
     for (const e of w.edgesIn(ox, oz, ox + size - 1, oz + size - 1))
       for (const n of [w.edgeA[e], w.edgeB[e]]) {
@@ -900,15 +944,12 @@ export class Tiler {
           z > oz + size + r
         )
           continue
+        const old = best >= ROAD.street || inOldCity(x, z)
         const disc: number[][] = []
         for (let i = 0; i < 10; i++) {
           const a = (-i / 10) * Math.PI * 2
-          disc.push([
-            x + Math.cos(a) * r * 1.04,
-            z + Math.sin(a) * r * 1.04,
-            (Math.cos(a) * r) / 5,
-            (Math.sin(a) * r) / 5
-          ])
+          const [px, pz] = [x + Math.cos(a) * r * 1.04, z + Math.sin(a) * r * 1.04]
+          disc.push([px, pz, old ? px / 9 : (px - x) / 5, old ? pz / 9 : (pz - z) / 5])
         }
         this.drape(
           m,
@@ -919,10 +960,81 @@ export class Tiler {
           grid,
           side,
           lift + (detail > 0 ? 0.013 : 0.2),
-          best >= ROAD.street || inOldCity(x, z) ? L.ROAD_OLD : L.ASPHALT,
-          best >= ROAD.street || inOldCity(x, z) ? OLD_TARMAC : WHITE
+          old ? L.SQUARE : L.ASPHALT,
+          old ? OLD_TARMAC : WHITE
         )
       }
+  }
+
+  /** Lays the tarmac of an open square over the lanes that meet in it, then the repairs and iron covers in the road. */
+  private square(m: MeshBuilder, ox: number, oz: number, grid: Float32Array) {
+    const { w } = this
+    const o = { x: 0, z: 0, dx: 0, dz: 0 }
+    for (const e of w.edgesIn(ox, oz, ox + 255, oz + 255)) {
+      const cls = w.edgeClass[e]
+      if (cls > ROAD.service || w.deck[e]) continue
+      const hw = w.edgeWidth[e] / 2
+      const len = w.edgeLen[e]
+      for (let s = 3 + hash(e, 1, 23) * 8; s < len - 2; s += 7 + hash(e, s | 0, 24) * 11) {
+        w.along(e, s, o)
+        if (o.x < ox || o.x >= ox + 256 || o.z < oz || o.z >= oz + 256) continue
+        const cover = w.coverAt(o.x, o.z)
+        if (cover !== COVER.urban && cover !== COVER.suburb && cover !== COVER.paved) continue
+        // Newer streets are repaired less.
+        if (!inOldCity(o.x, o.z) && hash(e, s | 0, 22) < 0.55) continue
+        const r = hash(e, s | 0, 25)
+        const d = (hash(e, s | 0, 26) - 0.5) * 2 * (hw - 0.7)
+        const at = (a: number, c: number, u: number, v: number) => [
+          o.x + o.dx * a - o.dz * (c + d),
+          o.z + o.dz * a + o.dx * (c + d),
+          u,
+          v
+        ]
+        if (r < 0.55) {
+          // One of the four pictures in COVERS.
+          const k = Math.floor((r / 0.55) * 4)
+          const h = k === 1 ? 0.3 : 0.42
+          const [u, v] = [(k % 2) * 0.5 + 0.02, k < 2 ? 0.52 : 0.02]
+          const poly = [
+            at(-h, -h, u, v),
+            at(h, -h, u, v + 0.46),
+            at(h, h, u + 0.46, v + 0.46),
+            at(-h, h, u + 0.46, v)
+          ]
+          this.drape(m, poly, ox, oz, 256, grid, SIDE, 0.032, L.COVERS, OLD_TARMAC)
+        } else {
+          const [a, b] = r < 0.7 ? [0.35, Math.min(hw * 0.9, 2.2)] : [0.2 + r, 0.1 + r * 0.7]
+          const j = (n: number) => 0.8 + hash(e, s | 0, 30 + n) * 0.4
+          const p = (x: number, c: number) => at(x, c, x / 3, c / 3)
+          const poly = [
+            p(-a * j(0), -b * j(1)),
+            p(a * 0.2, -b * j(2)),
+            p(a * j(3), -b * j(4)),
+            p(a * j(5), b * j(6)),
+            p(-a * j(7), b * j(8))
+          ]
+          const fresh = hash(e, s | 0, 27) < 0.6
+          this.drape(
+            m,
+            poly,
+            ox,
+            oz,
+            256,
+            grid,
+            SIDE,
+            0.029,
+            fresh ? L.ASPHALT : L.CONCRETE,
+            fresh ? [214, 212, 210] : [140, 136, 129]
+          )
+        }
+      }
+    }
+    for (const q of PLAZAS) {
+      if (q.every(p => p[0] < ox) || q.every(p => p[0] > ox + 256)) continue
+      if (q.every(p => p[1] < oz) || q.every(p => p[1] > oz + 256)) continue
+      const poly = q.map(p => [p[0], p[1], p[0] / 9, p[1] / 9])
+      this.drape(m, poly, ox, oz, 256, grid, SIDE, 0.026, L.SQUARE, OLD_TARMAC)
+    }
   }
 
   /** Tongues of grit that break the straight edge of the tarmac. */
@@ -1842,6 +1954,8 @@ export class Tiler {
 const NONE = new Float32Array(0)
 /** Tint of lanes and old streets: grey, worn tarmac under a film of dust. */
 const OLD_TARMAC: Rgb = [198, 194, 188]
+/** Kinds of worn tarmac that follow each other along an old lane. */
+const LANES = [L.ROAD_OLD, L.ROAD_OLD_B, L.ROAD_OLD_C, L.ROAD_OLD_D] as const
 const k0 = 41
 /**
  * Parking spots that street photos show, as x, z, heading, and size: 0 two-wheeler, 1 car, 2 auto.

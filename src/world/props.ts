@@ -1,7 +1,7 @@
 import type { Point } from './data'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
-import { pick } from './rand'
+import { hash, pick } from './rand'
 import type { Solid } from './tile'
 
 /** Where a prop stands: its middle at ground level and the unit direction along the wall or road behind it. */
@@ -475,7 +475,28 @@ export function bills(m: MeshBuilder, a: Point, b: Point, y: number, r: () => nu
       a[1] + ((b[1] - a[1]) * k) / len + nz * o
     ]
     const y0 = y + (r() - 0.5) * 0.14
-    panel(m, p(t), p(t + 0.6), y0, y0 + 0.84, uv, L.POSTER)
+    const torn = r()
+    if (torn < 0.55) {
+      panel(m, p(t), p(t + 0.6), y0, y0 + 0.84, uv, L.POSTER)
+      continue
+    }
+    // Rain and passing hands tear bills from a corner or halfway down.
+    const [u0, v0, u1, v1] = uv
+    const cut = (k: number) => (hash(i, first, k) < 0.5 ? 0.12 + r() * 0.3 : r() * 0.85)
+    const corner = (s: number, h: number): readonly [V3, readonly [number, number]] => {
+      const [x, z] = p(t + 0.6 * s)
+      return [
+        [x, y0 + 0.84 * h, z],
+        [u1 + (u0 - u1) * s, v0 + (v1 - v0) * h]
+      ]
+    }
+    const q = [corner(1, cut(1)), corner(0, cut(2)), corner(r() * 0.3, 1), corner(1 - r() * 0.3, 1)]
+    m.quad(
+      [q[0][0], q[1][0], q[2][0], q[3][0]],
+      [q[0][1], q[1][1], q[2][1], q[3][1]],
+      L.POSTER,
+      [232, 222, 200]
+    )
   }
 }
 

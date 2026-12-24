@@ -48,6 +48,658 @@ export const LOOKS: Record<string, Look> = {
     3: ': o.cloth / shut2+rail#26282a!/ shut2',
     4: ': s o.craft^c / shut2+rail#26282a / shut2'
   }),
+  // Hotels and rooftop restaurants on the water, from a photo of Hanuman Ghat taken across the lake.
+  // The tall cream hotel: an arcade with a white parapet on every floor, a red board, and domes on the roof.
+  '-333,-463': house('#e8dfc4', '#f4eedd', 6, 'dome kiosk rail plants', {
+    3: ': a a / arcade3+jali / arcade3+jali / arcade3+jali / triple3+jali / arcade3',
+    4: ': a a a a / arcade5+jali / arcade5+jali / arcade5+jali / triple5+jali / arcade5!',
+    5: ': a a a a a a a / arcade8+jali / arcade8+jali / arcade8+jali / triple8+jali / arcade8!'
+  }),
+  // A low white cafe with an open terrace over the lake.
+  '-340,-450': house('#eeece6', '#d9d6cc', 2, 'shed plants rail', {
+    4: ': n a a n / arches4+rail#2f5a7a!'
+  }),
+  '-335,-380': house('#efede7', '#dcd8cc', 3, 'kiosk rail plants', {
+    2: ': a a / triple2+jali / triple2+jali!'
+  }),
+  '-321,-340': house('#f0eee9', '#e2dccb', 5, 'kiosk dome rail', {
+    1: ': a a / triple2+jali / arcade2+jali / triple2+jali / arcade2',
+    2: ': a a / triple2+jali / arcade2+jali / triple2+jali / arcade2!',
+    4: ': n n / triple2+jali / triple2+jali / triple2+jali / triple2'
+  }),
+  '-321,-307': house('#ead8a6', '#f1e8cd', 5, 'shed plants rail tank', {
+    3: ': a a / arcade3+jali / triple3+jali / arcade3+jali / triple3',
+    4: ': a a a a / arcade5+jali / triple5+jali / arcade5+jali / triple5!'
+  }),
+  '-313,-289': house('#ecebe5', '#7e9fb4', 4, 'shed plants rail', {
+    1: ': a n / blue2+jali / blue2+jali / blue2',
+    9: ': a a / blue2+jali / blue2+jali! / blue2'
+  }),
+  '-340,-271': house('#eadfc6', '#f0e9d8', 3, 'kiosk rail plants', {
+    4: ': a a a a / arcade4+jali / triple4+jali!'
+  }),
+  '-310,-341': house('#e7e4dc', '#c9b688', 3, 'shed plants rail', {
+    2: ': a n a / arches3+jali / triple3+jali!'
+  }),
+  '-320,-322': house('#e4c9a6', '#efe3cd', 3, 'rail plants', {
+    2: ': a a / pair2+jali / triple2+jali'
+  }),
+  // The white house of chhatris beside the steps of Hanuman Ghat.
+  '-297,-525': house('#f1efe9', '#e4dfd2', 3, 'dome kiosk rail', {
+    0: ': a a / arcade2+jali / triple2+jali',
+    3: ': a a a / arcade3+jali / triple3+jali'
+  }),
+  '-303,-541': house('#ecd9a2', '#efe6cc', 4, 'shed plants rail', {
+    3: ': n n / triple2+jali / triple2+jali / arcade2!'
+  }),
+  // Guest houses of the north shore, between the footbridge and Chandpole.
+  '-240,-756': house('#e9e1cd', '#cbb98c', 3, 'shed plants rail', {
+    3: ': a a / triple3+jali / triple3+jali!'
+  }),
+  '-222,-719': house('#eee9dd', '#9fb4b8', 4, 'shed plants rail tank', {
+    0: ': a a a / triple3+jali / arches3+jali / triple3',
+    1: ': a a a a / arcade5+jali / triple5+jali / arcade5!',
+    3: ': a n n a / triple5+jali / triple5+jali / arcade5'
+  }),
+  '-218,-733': house('#e3c79c', '#efe2c6', 3, 'kiosk rail plants', {
+    3: ': a a / arcade2+jali / triple2+jali!'
+  }),
+  '-177,-551': house('#e9e5da', '#c2a878', 4, 'shed plants rail', {
+    0: ': n a / triple2+jali / triple2+jali / arcade2!'
+  }),
+  '-174,-571': house('#eed9ae', '#f2ead4', 4, 'kiosk rail plants', {
+    0: ': a a a a / arcade4+jali / triple4+jali / arcade4+jali!'
+  }),
+  '-169,-593': house('#ecebe6', '#8ea9b6', 4, 'shed plants rail', {
+    1: ': n a a / blue3+jali / blue3+jali / blue3!'
+  }),
+  '-149,-439': house('#e6d3a8', '#f0e7cf', 5, 'shed plants rail tank', {
+    5: ': a a / triple2+jali / triple2+jali / triple2+jali / arcade2!'
+  }),
+  '-135,-473': house('#efece4', '#d3c49c', 5, 'kiosk dome rail', {
+    3: ': n n / arches3+jali / triple3+jali / arches3+jali / triple3',
+    5: ': a a / arcade2+jali / triple2+jali / arcade2+jali / triple2!'
+  }),
+  '-119,-302': house('#ecdcb8', '#f3ebd6', 4, 'kiosk rail plants flags', {
+    0: ': a a a a a / arcade6+jali / triple6+jali / arcade6+jali!'
+  }),
+  // Bapu Bazaar, Nehru Bazaar, and the squares at Hathi Pol, Delhi Gate, and Surajpole. No open photo shows these
+  // houses, so they follow descriptions of the bazaar and one street still: narrow shop houses with big boards.
+  '1129,-926': house('#dccdb4', '#c5b28c', 4, 'tanks shed', {
+    1: ': g.goods o.jewel / plain2 / grille2 / grille2',
+    3: '1 #d8c79a: o.bags^c o.kirana^p o.shoes^c / glass4! / green4+rail#6a4a3a / green4^; 1 #e8d9c6: g.jewel s^c o.cloth / slide4 / slide4 / slide4^',
+    18: ': g.cloth s^t / balc3 / balc3 / balc3'
+  }),
+  '1268,-926': house('#e8d9c6', '#8e6a4c', 3, 'hoard tanks', {
+    0: ': s^t o.goods^p / plain2 / green2',
+    2: '1 #e8d9c6: o.bangles^c s^c o.cloth / grille3+rail#3a3c40! / plain3^; 1 #eceae4: o.shoes^c o.bags o.shoes^t / grille3! / grille3^'
+  }),
+  '1130,-890': house('#e9e3d2', '#d6cfbf', 3, 'stair tank', {
+    0: ': o.bags^p s^c / slide2 / slide2',
+    2: ': o.sweets^t o.shoes^t / plain2+solid! / plain2^'
+  }),
+  '1130,-846': house('#cfd6d8', '#b9a88a', 2, 'tanks shed', {
+    0: '1 #d9dfd2: o.kirana^c o.goods / glass3!; 1 #d8c79a: s o.cloth / glass3!'
+  }),
+  '1279,-759': house('#dccdb4', '#b9a88a', 4, 'tank', {
+    1: '1 #dccdb4: s^t s o.bags^t / grille4! / grille4 / grille4; 1 #d8c79a: o.bags o.goods^t s^c / plain4! / plain4 / plain4^',
+    3: ': s^t / plain2 / grille2 / grille2^',
+    7: ': o.bags^p o.goods^t o.cloth g.goods / grille5+rail#6a4a3a! / grille5+rail#6a4a3a / plain5'
+  }),
+  '1261,-825': house('#e5d5ae', '#b9a88a', 4, 'tank', {
+    3: '1 #d8c79a: o.cloth^c o.goods^c / grille3 / grille3 / grille3; 1 #d9dfd2: o.shoes^c s^p / slide3 / slide3 / slide3^'
+  }),
+  '1214,-891': house('#d9dfd2', '#d6cfbf', 4, 'stair tank', {
+    2: ': d*0.6 o.bangles o.cloth^c / plain3! / slide3 / slide3'
+  }),
+  '1266,-860': house('#e3dcd6', '#93a19c', 3, 'tanks shed', {
+    3: '1 #e3dcd6: o.kirana^c o.cloth^c / grille3! / grille3^; 1 #d8c79a: o.kirana o.cloth^t / plain3+rail#3a3c40 / slide3^',
+    4: ': o.kirana^t s^c / green2+rail#3a3c40 / green2'
+  }),
+  '1214,-952': house('#d8c79a', '#c5b28c', 4, 'stair tank', {
+    0: ': o.shoes^p s^p / grille2+rail#3a3c40 / grille2+rail#3a3c40 / grille2',
+    1: ': o.goods o.shoes^c o.cloth^t s / slide5 / slide5 / slide5',
+    4: '1 #e3dcd6: o.sweets^p o.jewel^t / grille3 / grille3 / grille3; 1 #eceae4: o.cloth^t o.goods^t / grille3! / grille3 / grille3^'
+  }),
+  '1234,-927': house('#e5d5ae', '#b9a88a', 4, 'mast tank', {
+    0: ': o.sweets o.goods^p / balc2+rail#6a4a3a / balc2+rail#6a4a3a / balc2^',
+    2: ': o.cloth o.sweets^t d*0.6 g.goods / balc5 / balc5 / plain5',
+    4: ': o.kirana^p o.cloth / grille2+rail#3a3c40 / grille2+rail#3a3c40 / grille2'
+  }),
+  '1270,-781': house('#d9dfd2', '#b9a88a', 4, 'hoard tanks', {
+    2: ': s^t s^p g.cloth / green4+rail#6a4a3a / green4+rail#6a4a3a / green4^',
+    4: ': d*0.6 g.goods o.jewel / balc4 / balc4 / balc4^'
+  }),
+  '1273,-888': house('#e3dcd6', '#f0ece2', 3, 'tank', {
+    1: ': o.sweets^c s^t o.sweets / slide3 / slide3',
+    3: ': s^t o.kirana^c o.cloth^t o.cloth / grille4 / grille4'
+  }),
+  '1105,-932': house('#e5d5ae', '#b9a88a', 2, 'hoard tanks', {
+    2: ': g.jewel o.cloth^t o.cloth^t / plain3'
+  }),
+  '1242,-778': house('#e3dcd6', '#8e6a4c', 4, 'tank hoard', {
+    2: ': o.jewel^p o.bags^c d*0.6 / slide3+rail#3a3c40 / slide3+rail#3a3c40 / slide3'
+  }),
+  '1212,-918': house('#d8c79a', '#b9a88a', 4, 'tank hoard', {
+    2: ': s^p o.cloth^c / plain2 / plain2 / plain2'
+  }),
+  '1126,-943': house('#d9dfd2', '#f0ece2', 3, 'hoard tanks', {
+    5: ': s^t o.sweets / slide3 / plain3^'
+  }),
+  '1240,-972': house('#e8d9c6', '#93a19c', 3, 'mast tank', {
+    0: '1 #cfd6d8: d*0.6 o.cloth^t / glass3! / slide3; 1 #e5d5ae: o.bangles o.bags^p / balc3+solid / balc3^'
+  }),
+  '1213,-927': house('#d9dfd2', '#d6cfbf', 2, 'mast tank', {
+    1: ': s o.bangles o.kirana^c / glass3!',
+    4: ': o.cloth^t o.bags^c / grille3^'
+  }),
+  '1285,-823': house('#eceae4', '#f0ece2', 4, 'tank', {
+    0: ': g.goods o.cloth^t / balc2! / plain2 / balc2',
+    2: ': o.jewel s^c / slide3 / slide3 / slide3',
+    6: ': o.kirana^c o.cloth / slide2+rail#3a3c40 / slide2+rail#3a3c40 / slide2'
+  }),
+  '1126,-956': house('#d8c79a', '#b9a88a', 4, 'hoard tanks', {
+    5: ': g.goods o.jewel^t / plain3 / plain3 / plain3'
+  }),
+  '1242,-786': house('#e5d5ae', '#c5b28c', 4, 'tanks shed', {
+    2: ': g.jewel o.cloth^c g.cloth o.jewel^c / plain4+rail#6a4a3a / plain4+rail#6a4a3a / plain4'
+  }),
+  '1128,-838': house('#d9dfd2', '#f0ece2', 2, 'tank', {
+    1: '1 #e9cfae: o.bangles o.cloth^c g.jewel / green3; 1 #e3dcd6: o.kirana^c o.sweets^t o.bangles^t / grille3'
+  }),
+  '1268,-922': house('#e5d5ae', '#c5b28c', 3, 'stair tank', {
+    0: ': s^t / balc1 / balc1',
+    4: ': o.shoes^p o.shoes^t o.jewel^c g.goods / slide4 / slide4'
+  }),
+  '1259,-787': house('#eceae4', '#93a19c', 3, 'mast tank', {
+    3: ': o.cloth g.goods / balc2+rail#3a3c40 / balc2^',
+    4: ': o.jewel^t o.cloth / glass2! / plain2'
+  }),
+  '1247,-809': house('#eceae4', '#d6cfbf', 3, 'stair tank', {
+    2: ': s^t o.sweets / green2 / green2^'
+  }),
+  '1247,-816': house('#cfd6d8', '#b9a88a', 3, 'tank hoard', {
+    2: ': o.cloth^t s^t / plain2+solid / plain2'
+  }),
+  '1263,-842': house('#d9dfd2', '#8e6a4c', 3, 'mast tank', {
+    3: ': o.cloth d*0.6 s / grille3 / grille3'
+  }),
+  '1245,-872': house('#d9dfd2', '#8e6a4c', 4, 'stair tank', {
+    2: ': o.sweets^t g.cloth g.goods / grille3 / plain3 / grille3'
+  }),
+  '1282,-798': house('#e5d5ae', '#8e6a4c', 2, 'tanks shed', {
+    2: ': o.bags^t d*0.6 / slide2^'
+  }),
+  '1123,-859': house('#e8d9c6', '#d6cfbf', 3, 'hoard tanks', {
+    0: ': o.kirana^c s^t o.kirana^p / glass3! / plain3'
+  }),
+  '1242,-910': house('#d9dfd2', '#8e6a4c', 4, 'tank hoard', {
+    0: ': o.kirana^t s^c o.cloth / green3+rail#6a4a3a / green3+rail#6a4a3a / green3',
+    2: ': s^t / plain2+rail#6a4a3a / green2+rail#6a4a3a / green2'
+  }),
+  '1107,-926': house('#e9cfae', '#b9a88a', 3, 'tank', {
+    2: ': g.jewel s^t / glass2! / slide2'
+  }),
+  '1243,-972': house('#d8c79a', '#b9a88a', 4, 'tank', {
+    3: ': o.jewel^t s o.cloth / plain3+solid / slide3+solid / plain3^'
+  }),
+  '1263,-851': house('#dccdb4', '#93a19c', 3, 'tank hoard', {
+    3: ': s^t o.cloth^p / slide3+rail#6a4a3a! / plain3^'
+  }),
+  '1242,-770': house('#e8d9c6', '#8e6a4c', 4, 'tanks shed', {
+    2: ': o.kirana s^c s^p / green3 / green3 / green3^'
+  }),
+  '1283,-804': house('#cfd6d8', '#f0ece2', 3, 'tanks shed', {
+    1: ': g.jewel s^c / grille2+solid / grille2^'
+  }),
+  '1283,-809': house('#e3dcd6', '#d6cfbf', 3, 'tanks shed', {
+    1: ': o.shoes^t s^t g.goods / grille3 / grille3^',
+    3: ': s^t o.goods o.jewel / slide3! / slide3'
+  }),
+  '1239,-941': house('#d8c79a', '#c5b28c', 4, 'tanks shed', {
+    0: ': o.bangles^c g.cloth / balc2 / balc2 / balc2^',
+    2: ': o.cloth^c / glass2! / grille2 / grille2',
+    4: ': o.cloth^t o.bangles^t / plain2 / slide2 / slide2^'
+  }),
+  '1228,-944': house('#cfd6d8', '#8e6a4c', 4, 'hoard tanks', {
+    1: ': o.bangles^c o.bags^t / glass2! / slide2 / slide2^'
+  }),
+  '1247,-805': house('#cfd6d8', '#b9a88a', 2, 'stair tank', {
+    2: ': o.jewel / glass2!'
+  }),
+  '1119,-965': house('#dccdb4', '#f0ece2', 4, 'tank', {
+    2: ': o.shoes^t o.goods / grille2 / grille2 / grille2'
+  }),
+  '1123,-869': house('#dccdb4', '#d6cfbf', 3, 'stair tank', {
+    0: ': g.jewel o.cloth^t / plain3! / plain3'
+  }),
+  '1257,-770': house('#e8d9c6', '#8e6a4c', 3, 'hoard tanks', {
+    3: ': o.kirana^c d*0.6 / glass3! / green3'
+  }),
+  '1260,-882': house('#d9dfd2', '#b9a88a', 2, 'tank hoard', {
+    3: ': g.jewel o.kirana^p d*0.6 / plain4^'
+  }),
+  '1117,-905': house('#dccdb4', '#c5b28c', 2, 'mast tank', {
+    3: ': s^c o.sweets / grille2!'
+  }),
+  '1253,-899': house('#e9cfae', '#f0ece2', 3, 'hoard tanks', {
+    1: ': d*0.6 / grille2 / grille2',
+    3: ': o.bags^c / balc2 / balc2'
+  }),
+  '1245,-912': house('#e9e3d2', '#f0ece2', 4, 'stair tank', {
+    0: ': o.shoes s / green2 / green2 / plain2^',
+    2: ': o.bags^c / plain2+rail#6a4a3a / plain2+rail#6a4a3a / plain2^'
+  }),
+  '1238,-935': house('#eceae4', '#b9a88a', 4, 'mast tank', {
+    0: ': s^c o.sweets^t / slide2 / slide2 / slide2^',
+    2: ': o.cloth^c d*0.6 / green2 / green2 / green2^'
+  }),
+  '1137,-912': house('#d9dfd2', '#f0ece2', 4, 'tank hoard', {
+    1: ': g.cloth / plain2+rail#3a3c40 / plain2+rail#3a3c40 / plain2^'
+  }),
+  '1226,-976': house('#dccdb4', '#b9a88a', 3, 'tank hoard', {
+    0: ': s s^t / glass2! / plain2^'
+  }),
+  '1248,-902': house('#e5d5ae', '#b9a88a', 4, 'mast tank', {
+    0: ': s^t / glass2! / green2+rail#3a3c40 / green2',
+    4: ': g.goods o.goods / slide2 / slide2 / slide2'
+  }),
+  '1129,-963': house('#dccdb4', '#93a19c', 2, 'mast tank', {
+    2: ': o.cloth^t o.sweets / slide2'
+  }),
+  '1110,-920': house('#dccdb4', '#f0ece2', 2, 'tank hoard', {
+    2: ': g.cloth g.jewel / plain2'
+  }),
+  '1116,-898': house('#eceae4', '#b9a88a', 2, 'tank', {
+    3: ': g.jewel / grille1!'
+  }),
+  '1203,-937': house('#e9e3d2', '#93a19c', 4, 'stair tank', {
+    2: ': o.sweets^p d*0.6 / plain2 / grille2 / grille2^'
+  }),
+  '1271,-814': house('#e3dcd6', '#8e6a4c', 4, 'stair tank', {
+    0: ': o.jewel^t g.goods / slide2+solid / slide2+solid / slide2^'
+  }),
+  '1267,-894': house('#dccdb4', '#93a19c', 2, 'tank', {
+    0: ': s^t / glass2!'
+  }),
+  '1253,-901': house('#d8c79a', '#93a19c', 2, 'mast tank', {
+    0: ': o.cloth / plain2!'
+  }),
+  '1261,-893': house('#e9cfae', '#93a19c', 2, 'tank', {
+    3: ': g.goods / glass2!'
+  }),
+  '1232,-581': house('#cfd6d8', '#8e6a4c', 2, 'tanks shed', {
+    5: '1 #d9dfd2: s^p o.shoes^t g.cloth / slide3!; 1 #e3dcd6: s^c o.cloth^t o.cloth^t / slide3!',
+    7: ': o.cloth^c o.bangles^c o.kirana^t / grille3^'
+  }),
+  '1231,-709': house('#d9dfd2', '#d6cfbf', 2, 'shed rail', {
+    8: ': s^t / glass2!',
+    12: '1 #e5d5ae: g.cloth o.goods / slide3; 1 #d8c79a: o.bags^c s^c / plain3!^'
+  }),
+  '1250,-589': house('#dccdb4', '#b9a88a', 4, 'tank hoard', {
+    0: '1 #e8d9c6: o.shoes^t o.sweets^t s^c / grille3+rail#6a4a3a / grille3+rail#6a4a3a / grille3^; 1 #e3dcd6: s s^c s^c / balc3 / balc3 / balc3^',
+    2: ': o.bangles^c s o.goods^t / plain3+rail#3a3c40 / green3+rail#3a3c40 / green3',
+    4: '1 #d8c79a: o.bangles^c g.goods o.shoes / plain3+rail#3a3c40 / plain3+rail#3a3c40 / plain3^; 1 #dccdb4: o.jewel^t o.cloth^p s^c / slide3 / slide3 / slide3; 1 #cfd6d8: o.jewel^t g.cloth o.jewel^t / slide3+rail#3a3c40 / slide3+rail#3a3c40 / slide3^'
+  }),
+  '1272,-681': house('#e9cfae', '#8e6a4c', 4, 'tank', {
+    1: '1 #e5d5ae: o.kirana^c o.cloth o.kirana / green3! / green3 / plain3; 1 #eceae4: o.goods^t g.goods s^p / slide3 / slide3 / slide3; 1 #cfd6d8: s^c o.cloth s^c / plain3! / plain3 / plain3; 1 #eceae4: g.jewel o.cloth^p g.jewel / slide3+solid / slide3+solid / slide3',
+    5: ': s^p g.goods / plain3! / plain3 / plain3^',
+    7: ': g.cloth o.cloth^t o.cloth / balc3+rail#3a3c40 / balc3+rail#3a3c40 / balc3^'
+  }),
+  '1246,-678': house('#e3dcd6', '#8e6a4c', 2, 'hoard tanks', {
+    9: '1 #d9dfd2: d*0.6 s^c / glass3!; 1 #e8d9c6: s o.sweets / glass3!'
+  }),
+  '1230,-618': house('#d8c79a', '#b9a88a', 2, 'stair tank', {
+    4: '1 #cfd6d8: s^t o.shoes^t o.goods / green4; 1 #e8d9c6: d*0.6 o.jewel o.kirana^t / slide4^'
+  }),
+  '1275,-717': house('#e3dcd6', '#93a19c', 4, 'tanks shed', {
+    1: '1 #eceae4: o.cloth s^t s / green3+rail#6a4a3a / green3+rail#6a4a3a / plain3; 1 #eceae4: s s^t d*0.6 / plain3+rail#6a4a3a / balc3+rail#6a4a3a / balc3',
+    3: '1 #e9cfae: o.sweets g.cloth o.cloth^p / slide3+solid / slide3+solid / slide3^; 1 #eceae4: o.cloth^p s^c o.cloth / glass3! / balc3 / balc3'
+  }),
+  '1276,-733': house('#dccdb4', '#c5b28c', 4, 'stair tank', {
+    1: '1 #d8c79a: d*0.6 o.kirana^c o.shoes^c / grille3 / grille3 / grille3; 1 #e5d5ae: o.shoes^p o.jewel^c o.shoes^t / grille3 / grille3 / grille3',
+    3: ': s^t g.jewel o.bangles^p / balc3+solid / balc3+solid / balc3',
+    7: ': o.cloth^t s^c / grille2+solid / plain2+solid / grille2'
+  }),
+  '1256,-756': house('#d9dfd2', '#8e6a4c', 3, 'shed rail', {
+    3: ': s^p d*0.6 o.goods o.bangles^c / green5+rail#3a3c40! / green5'
+  }),
+  '1285,-528': house('#cfd6d8', '#93a19c', 4, 'mast tank', {
+    1: ': o.cloth^p o.kirana^t s o.jewel^c / slide4 / plain4 / slide4'
+  }),
+  '1270,-513': house('#dccdb4', '#f0ece2', 4, 'tank hoard', {
+    0: ': o.goods d*0.6 o.sweets s^c / slide4 / slide4 / slide4'
+  }),
+  '1269,-655': house('#d9dfd2', '#8e6a4c', 3, 'tanks shed', {
+    1: ': o.shoes^c g.jewel o.cloth^c / plain3+solid / grille3',
+    3: ': o.bags^p / grille2 / grille2',
+    5: ': d*0.6 s^p g.jewel s^t / glass5! / green5'
+  }),
+  '1242,-738': house('#e9e3d2', '#8e6a4c', 2, 'tank', {
+    4: ': g.jewel g.goods d*0.6 g.goods / plain5^',
+    6: ': d*0.6 s^c / grille2!^'
+  }),
+  '1266,-630': house('#e3dcd6', '#f0ece2', 4, 'tank', {
+    1: ': d*0.6 d*0.6 g.jewel / grille3 / grille3 / grille3^',
+    3: ': o.jewel^p / plain1+solid / plain1+solid / plain1^',
+    5: ': s^c g.cloth o.cloth^t s^c / glass5! / slide5+rail#3a3c40 / slide5'
+  }),
+  '1273,-689': house('#e9e3d2', '#b9a88a', 2, 'stair tank', {
+    1: '1 #e9cfae: g.cloth o.goods o.shoes / green3; 1 #e9e3d2: o.kirana o.goods o.kirana^t / green3!^',
+    3: '1 #d8c79a: s o.bangles^t g.goods / grille3^; 1 #e3dcd6: o.cloth s o.cloth^t / plain3'
+  }),
+  '1256,-538': house('#e9e3d2', '#c5b28c', 4, 'tank', {
+    3: ': o.shoes^c o.cloth^t o.jewel^t / glass4! / slide4+solid / plain4^',
+    4: ': s^t g.jewel o.cloth^c g.cloth / glass4! / green4 / green4'
+  }),
+  '1244,-648': house('#e3dcd6', '#c5b28c', 2, 'stair tank', {
+    3: ': o.kirana o.cloth g.jewel o.cloth^c / slide4!'
+  }),
+  '1257,-672': house('#e3dcd6', '#8e6a4c', 4, 'tanks shed', {
+    0: ': d*0.6 o.bangles^c s / plain3 / plain3 / plain3',
+    2: ': o.cloth^c g.cloth d*0.6 / plain3+rail#6a4a3a / green3+rail#6a4a3a / plain3^'
+  }),
+  '1264,-612': house('#e9cfae', '#d6cfbf', 4, 'tanks shed', {
+    1: '1 #cfd6d8: o.cloth^c o.cloth^t / slide3! / slide3 / slide3; 1 #e9e3d2: o.cloth o.cloth^c / slide3 / slide3 / slide3^',
+    3: '1 #e9e3d2: o.jewel^t g.jewel / grille3 / grille3 / plain3; 1 #cfd6d8: o.jewel o.cloth^c / grille3+solid / grille3+solid / plain3^'
+  }),
+  '1244,-661': house('#d9dfd2', '#93a19c', 2, 'tank', {
+    3: '1 #e9cfae: o.sweets o.cloth^c / grille3!^; 1 #e9cfae: o.cloth^p s^t / plain3'
+  }),
+  '1243,-526': house('#cfd6d8', '#b9a88a', 4, 'mast tank', {
+    2: ': d*0.6 s o.sweets^t / glass3! / grille3 / plain3'
+  }),
+  '1244,-638': house('#cfd6d8', '#c5b28c', 2, 'tank hoard', {
+    3: ': s o.cloth^p o.sweets^c / grille3^'
+  }),
+  '1220,-552': house('#e8d9c6', '#d6cfbf', 3, 'tank', {
+    2: ': d*0.6 o.jewel^c / plain2+solid / slide2'
+  }),
+  '1274,-708': house('#e9e3d2', '#f0ece2', 2, 'mast tank', {
+    1: ': o.jewel^t o.cloth g.goods / slide4',
+    3: ': o.bangles^p g.cloth s^t / plain4'
+  }),
+  '1269,-530': house('#e5d5ae', '#8e6a4c', 4, 'tanks shed', {
+    3: ': g.goods o.sweets / plain2! / slide2 / slide2'
+  }),
+  '1243,-746': house('#e3dcd6', '#d6cfbf', 3, 'tank hoard', {
+    2: ': g.cloth g.goods o.cloth^t / balc4! / balc4'
+  }),
+  '1229,-705': house('#e8d9c6', '#8e6a4c', 2, 'hoard tanks', {
+    2: ': d*0.6 g.cloth / green2^'
+  }),
+  '1251,-605': house('#e9cfae', '#d6cfbf', 4, 'tanks shed', {
+    0: ': o.shoes o.cloth^t s^t o.cloth^t / slide5+solid / slide5+solid / slide5'
+  }),
+  '1254,-519': house('#e8d9c6', '#8e6a4c', 3, 'tanks shed', {
+    3: ': g.cloth / glass2! / slide2'
+  }),
+  '1278,-750': house('#cfd6d8', '#b9a88a', 3, 'tanks shed', {
+    1: ': g.cloth o.cloth^t d*0.6 / glass3! / plain3^',
+    3: ': o.cloth^p d*0.6 o.cloth^c / slide3 / slide3'
+  }),
+  '1265,-625': house('#e5d5ae', '#93a19c', 4, 'hoard tanks', {
+    1: ': d*0.6 / green2 / green2 / plain2',
+    3: ': o.goods^c / grille2+rail#6a4a3a! / grille2+rail#6a4a3a / grille2'
+  }),
+  '1245,-725': house('#d8c79a', '#f0ece2', 2, 'mast tank', {
+    2: ': g.jewel o.cloth o.cloth / balc4!^'
+  }),
+  '1264,-752': house('#dccdb4', '#d6cfbf', 4, 'tank', {
+    0: ': s^c o.shoes^p g.goods / glass3! / slide3 / slide3^'
+  }),
+  '1243,-693': house('#dccdb4', '#8e6a4c', 2, 'hoard tanks', {
+    2: '1 #e3dcd6: g.goods o.cloth^c / plain3^; 1 #e9cfae: d*0.6 s^t / plain3'
+  }),
+  '1260,-651': house('#cfd6d8', '#f0ece2', 3, 'hoard tanks', {
+    1: ': g.cloth o.goods / plain2 / slide2',
+    3: ': s^t o.bags / slide2+rail#6a4a3a / slide2^'
+  }),
+  '1269,-650': house('#e3dcd6', '#c5b28c', 2, 'hoard tanks', {
+    1: ': o.sweets s^p / slide2!^',
+    3: ': o.cloth^p o.bangles^c / grille2!^'
+  }),
+  '1254,-645': house('#eceae4', '#93a19c', 4, 'stair tank', {
+    0: ': d*0.6 o.cloth^p / balc3+rail#6a4a3a! / balc3+rail#6a4a3a / balc3'
+  }),
+  '1255,-651': house('#e9cfae', '#c5b28c', 3, 'tank', {
+    0: ': d*0.6 s / glass2! / balc2'
+  }),
+  '1253,-515': house('#eceae4', '#d6cfbf', 3, 'tank hoard', {
+    3: ': o.jewel^c / glass1! / plain1'
+  }),
+  '1241,-722': house('#e8d9c6', '#8e6a4c', 2, 'stair tank', {
+    2: ': s^c s / green2!'
+  }),
+  '1216,-301': house('#e8d9c6', '#f0ece2', 3, 'mast tank', {
+    3: ': o.cloth^t s^t / plain2 / plain2^',
+    7: ': o.cloth^t o.bangles^t / grille2+solid / grille2^'
+  }),
+  '1273,-439': house('#cfd6d8', '#93a19c', 4, 'stair tank', {
+    0: '1 #e9cfae: g.cloth g.cloth o.cloth^c / glass3! / slide3 / slide3; 1 #e5d5ae: o.shoes^c s o.bangles^t / balc3+rail#3a3c40 / balc3+rail#3a3c40 / plain3; 1 #dccdb4: o.shoes^t g.jewel s / glass3! / grille3 / grille3; 1 #e9cfae: o.cloth^c o.bangles^t g.jewel / grille3+rail#6a4a3a / grille3+rail#6a4a3a / grille3^'
+  }),
+  '1233,-456': house('#dccdb4', '#b9a88a', 3, 'tanks shed', {
+    2: '1 #dccdb4: s^c g.goods / plain3 / green3^; 1 #e8d9c6: s^t o.shoes^t / green3! / green3'
+  }),
+  '1245,-352': house('#dccdb4', '#8e6a4c', 4, 'tanks shed', {
+    2: '1 #e8d9c6: o.shoes^p o.shoes^p o.bangles^c / balc3 / balc3 / plain3; 1 #cfd6d8: g.jewel o.sweets^p o.bags^c / plain3+rail#3a3c40 / plain3+rail#3a3c40 / plain3^',
+    3: '1 #e3dcd6: s o.cloth^c / balc3 / balc3 / balc3; 1 #e3dcd6: s^c o.goods / green3+solid / green3+solid / green3'
+  }),
+  '1156,-305': house('#eceae4', '#c5b28c', 2, 'tanks shed', {
+    3: ': o.cloth^c o.cloth^t o.bags^t / slide3'
+  }),
+  '1272,-472': house('#cfd6d8', '#8e6a4c', 4, 'shed rail', {
+    0: '1 #eceae4: o.cloth^c s^t s / plain3+solid / grille3+solid / grille3^; 1 #e3dcd6: s^t o.sweets^t o.cloth^t / glass3! / green3 / green3'
+  }),
+  '1165,-311': house('#e9e3d2', '#c5b28c', 2, 'stair tank', {
+    3: ': o.cloth^t s^t / slide2^'
+  }),
+  '1270,-497': house('#dccdb4', '#b9a88a', 3, 'tank hoard', {
+    0: '1 #cfd6d8: o.jewel^p o.jewel^p s^p / grille3+solid / grille3; 1 #e3dcd6: g.cloth s^c o.cloth^c / glass3! / grille3'
+  }),
+  '1235,-441': house('#dccdb4', '#93a19c', 4, 'mast tank', {
+    2: ': o.jewel^t o.kirana^p s^p / plain3! / plain3 / plain3'
+  }),
+  '1149,-322': house('#e9e3d2', '#b9a88a', 3, 'tank', {
+    1: ': o.sweets^t s^c o.jewel s^c / grille4+rail#6a4a3a / grille4^'
+  }),
+  '1239,-379': house('#e5d5ae', '#f0ece2', 2, 'tanks shed', {
+    2: ': o.cloth^p o.jewel^t o.kirana^t o.jewel^c / glass4!'
+  }),
+  '1216,-371': house('#cfd6d8', '#c5b28c', 2, 'mast tank', {
+    2: ': o.sweets^t o.cloth o.cloth^t / slide4'
+  }),
+  '1181,-308': house('#d8c79a', '#f0ece2', 4, 'mast tank', {
+    3: ': s^p / glass2! / slide2 / slide2'
+  }),
+  '1244,-355': house('#eceae4', '#8e6a4c', 4, 'hoard tanks', {
+    0: ': s^t d*0.6 / slide3 / slide3 / slide3'
+  }),
+  '1242,-320': house('#cfd6d8', '#8e6a4c', 2, 'shed rail', {
+    1: ': g.goods s^c g.goods o.jewel^t / glass4!'
+  }),
+  '1144,-352': house('#d8c79a', '#93a19c', 3, 'tank hoard', {
+    5: '1 #e3dcd6: s^t o.cloth^c / balc3+solid! / plain3; 1 #cfd6d8: g.goods o.cloth / plain3+rail#6a4a3a / plain3'
+  }),
+  '1209,-320': house('#d8c79a', '#b9a88a', 3, 'tank', {
+    2: ': s^p g.jewel s^t / glass3! / slide3^'
+  }),
+  '1199,-326': house('#e8d9c6', '#f0ece2', 4, 'tank hoard', {
+    2: ': g.goods s^t o.kirana^c / plain4+rail#3a3c40 / slide4+rail#3a3c40 / slide4'
+  }),
+  '1148,-320': house('#e9cfae', '#b9a88a', 3, 'shed rail', {
+    2: ': d*0.6 o.jewel o.kirana^t o.sweets^t / slide4 / slide4'
+  }),
+  '1244,-415': house('#e8d9c6', '#c5b28c', 3, 'tanks shed', {
+    2: ': o.sweets^p o.kirana g.goods / plain4+rail#6a4a3a / balc4'
+  }),
+  '1105,-357': house('#e5d5ae', '#d6cfbf', 2, 'stair tank', {
+    5: ': o.cloth^c / plain2!'
+  }),
+  '1184,-353': house('#d8c79a', '#8e6a4c', 2, 'hoard tanks', {
+    3: ': s^t s^p s^p / slide3'
+  }),
+  '1193,-353': house('#dccdb4', '#8e6a4c', 2, 'tank', {
+    3: '1 #e9e3d2: s^c o.shoes^c / slide3; 1 #e5d5ae: o.cloth^t o.cloth / green3'
+  }),
+  '1254,-507': house('#d8c79a', '#d6cfbf', 3, 'mast tank', {
+    4: ': o.cloth s^t / plain3! / slide3'
+  }),
+  '1125,-341': house('#d8c79a', '#d6cfbf', 3, 'mast tank', {
+    0: ': o.jewel^c o.sweets^c o.sweets^p / slide4+solid / slide4',
+    6: ': o.kirana^c g.goods / slide2 / slide2'
+  }),
+  '1249,-392': house('#e8d9c6', '#8e6a4c', 2, 'tank', {
+    2: ': s^p o.cloth^c s o.sweets^t / slide5!^'
+  }),
+  '1246,-470': house('#d8c79a', '#93a19c', 2, 'shed rail', {
+    2: ': s o.cloth^p o.jewel^c g.jewel / balc5'
+  }),
+  '1176,-354': house('#cfd6d8', '#f0ece2', 3, 'shed rail', {
+    3: ': o.goods o.kirana^p / slide3+rail#6a4a3a / slide3^'
+  }),
+  '1245,-482': house('#e3dcd6', '#d6cfbf', 2, 'tank', {
+    2: ': g.goods o.jewel^p g.goods s^c / glass4!'
+  }),
+  '1246,-435': house('#cfd6d8', '#c5b28c', 2, 'mast tank', {
+    2: ': o.cloth^t o.cloth^c o.cloth / green3'
+  }),
+  '1213,-352': house('#e9cfae', '#d6cfbf', 2, 'mast tank', {
+    5: ': g.goods / green2!^'
+  }),
+  '1244,-498': house('#d8c79a', '#d6cfbf', 2, 'tank hoard', {
+    2: ': s o.shoes^p o.jewel^c / plain3'
+  }),
+  '1163,-366': house('#e5d5ae', '#93a19c', 3, 'tanks shed', {
+    2: ': g.cloth o.bags^c / plain2+solid / plain2^'
+  }),
+  '1244,-408': house('#d8c79a', '#b9a88a', 2, 'tank hoard', {
+    2: ': o.goods^p o.bags^p / glass2!'
+  }),
+  '1230,-354': house('#e5d5ae', '#93a19c', 3, 'hoard tanks', {
+    3: ': o.goods^c / glass1! / grille1',
+    5: ': o.cloth^t / grille1+solid! / grille1'
+  }),
+  '1243,-385': house('#d8c79a', '#93a19c', 2, 'stair tank', {
+    2: ': g.jewel o.bangles / balc2^'
+  }),
+  '1131,-351': house('#d9dfd2', '#d6cfbf', 2, 'tank', {
+    3: ': g.jewel o.goods / grille3!^'
+  }),
+  '1123,-350': house('#e9cfae', '#c5b28c', 3, 'tank hoard', {
+    3: ': g.jewel o.cloth^c g.goods / glass3! / slide3^'
+  }),
+  '1135,-334': house('#cfd6d8', '#f0ece2', 3, 'stair tank', {
+    1: ': o.shoes / plain2+rail#6a4a3a / plain2',
+    3: ': o.shoes s^t / slide2 / slide2'
+  }),
+  '1116,-350': house('#d8c79a', '#b9a88a', 2, 'tank hoard', {
+    3: ': s^t g.jewel / grille2^'
+  }),
+  '1176,-333': house('#e5d5ae', '#c5b28c', 3, 'hoard tanks', {
+    1: ': o.goods^t / plain2+solid / green2'
+  }),
+  '1138,-353': house('#e9e3d2', '#d6cfbf', 3, 'hoard tanks', {
+    3: ': o.cloth^t o.jewel / green2+rail#6a4a3a! / green2^'
+  }),
+  '1110,-350': house('#e9e3d2', '#b9a88a', 2, 'tank hoard', {
+    3: ': s o.bangles / slide2!'
+  }),
+  '1221,-339': house('#e8d9c6', '#c5b28c', 2, 'mast tank', {
+    1: ': o.goods^c / green1^'
+  }),
+  '1308,-878': house('#d9dfd2', '#b9a88a', 4, 'tank', {
+    0: '1 #e9cfae: s o.bangles^p o.cloth^c / glass3! / plain3 / grille3^; 1 #d9dfd2: o.sweets o.bangles o.shoes / plain3+rail#3a3c40 / plain3+rail#3a3c40 / plain3^; 1 #d9dfd2: o.kirana^c o.bags^t s^c / glass3! / slide3 / slide3^; 1 #cfd6d8: o.cloth^c o.cloth^t s^c / balc3+rail#6a4a3a! / balc3+rail#6a4a3a / balc3^'
+  }),
+  '1273,-830': house('#d8c79a', '#d6cfbf', 4, 'shed rail', {
+    0: '1 #e8d9c6: o.cloth^c s^p o.bags^t / glass3! / plain3+solid / plain3; 1 #e9cfae: s^t s^t g.cloth / plain3 / plain3 / plain3; 1 #d8c79a: o.bangles^c o.cloth^t s^t / slide3 / plain3 / slide3',
+    2: ': s^c / plain1 / plain1 / plain1^',
+    4: '1 #d8c79a: s g.goods o.bags^t / balc4! / balc4 / balc4^; 1 #e5d5ae: g.cloth o.jewel^c o.cloth / grille4 / grille4 / grille4; 1 #e5d5ae: o.jewel s^t s / slide4! / slide4 / slide4'
+  }),
+  '1305,-842': house('#dccdb4', '#93a19c', 4, 'tanks shed', {
+    0: '1 #dccdb4: o.bags^t g.goods / balc3+rail#6a4a3a / balc3+rail#6a4a3a / balc3^; 1 #cfd6d8: o.jewel^t g.cloth / balc3 / balc3 / balc3'
+  }),
+  '1300,-801': house('#cfd6d8', '#d6cfbf', 4, 'tank hoard', {
+    0: ': o.sweets^c o.jewel g.goods o.jewel^c / plain5+rail#3a3c40 / plain5+rail#3a3c40 / plain5^'
+  }),
+  '1310,-783': house('#e8d9c6', '#d6cfbf', 4, 'tank hoard', {
+    1: ': g.jewel g.jewel s^c o.jewel^p / grille5+rail#6a4a3a / grille5+rail#6a4a3a / grille5'
+  }),
+  '1280,-858': house('#eceae4', '#93a19c', 4, 'tanks shed', {
+    0: ': o.cloth o.cloth / grille3+rail#6a4a3a / grille3+rail#6a4a3a / grille3',
+    2: ': o.cloth^t s^t / green3 / green3 / green3',
+    4: '1 #e9cfae: d*0.6 o.cloth / glass3! / grille3 / grille3; 1 #e5d5ae: o.cloth^c o.goods / glass3! / grille3 / grille3'
+  }),
+  '1282,-882': house('#cfd6d8', '#d6cfbf', 2, 'shed rail', {
+    2: ': o.sweets^c g.goods s^t / glass3!'
+  }),
+  '1283,-891': house('#e9e3d2', '#b9a88a', 2, 'tanks shed', {
+    2: ': d*0.6 / slide2'
+  }),
+  '1288,-680': house('#dccdb4', '#c5b28c', 4, 'shed rail', {
+    0: '1 #e5d5ae: o.bags o.bangles^t / balc3+solid / balc3+solid / balc3; 1 #e5d5ae: o.cloth g.goods / slide3! / slide3 / slide3; 1 #e9cfae: d*0.6 o.cloth^c / grille3 / grille3 / grille3^'
+  }),
+  '1307,-747': house('#e9e3d2', '#c5b28c', 4, 'tanks shed', {
+    1: '1 #e5d5ae: s^t g.cloth o.sweets^t / plain4+rail#3a3c40! / plain4+rail#3a3c40 / plain4; 1 #d9dfd2: g.goods g.goods g.goods / grille4 / grille4 / grille4^; 1 #e3dcd6: o.cloth^t o.kirana^c o.cloth / glass4! / balc4+rail#6a4a3a / balc4'
+  }),
+  '1278,-587': house('#d8c79a', '#c5b28c', 4, 'tank', {
+    0: '1 #eceae4: o.shoes o.jewel^t g.cloth / green3 / green3 / green3; 1 #d9dfd2: g.cloth o.goods^t g.cloth / green3+solid! / green3+solid / green3; 1 #dccdb4: o.goods^p o.bags^p s^c / green3+rail#6a4a3a / green3+rail#6a4a3a / green3^'
+  }),
+  '1294,-612': house('#e5d5ae', '#93a19c', 4, 'tanks shed', {
+    1: '1 #eceae4: g.jewel s^c s^c / balc3 / balc3 / balc3; 1 #e5d5ae: s s^c d*0.6 / slide3 / slide3 / slide3'
+  }),
+  '1297,-636': house('#d9dfd2', '#93a19c', 4, 'stair tank', {
+    1: ': s^t o.cloth^t g.jewel / plain4 / plain4 / plain4^'
+  }),
+  '1286,-664': house('#e8d9c6', '#b9a88a', 4, 'hoard tanks', {
+    0: '1 #e3dcd6: g.goods o.shoes s^p / grille3+rail#6a4a3a! / plain3+rail#6a4a3a / plain3; 1 #d8c79a: o.sweets^t o.shoes^p o.jewel / plain3 / grille3 / grille3'
+  }),
+  '1289,-569': house('#d9dfd2', '#8e6a4c', 3, 'stair tank', {
+    1: ': o.cloth^p o.bangles^c g.goods / balc4! / balc4'
+  }),
+  '1288,-560': house('#e9e3d2', '#d6cfbf', 4, 'tank', {
+    1: ': s s^t s / grille3 / plain3 / grille3'
+  }),
+  '1299,-654': house('#cfd6d8', '#93a19c', 4, 'shed rail', {
+    1: ': o.sweets^p g.cloth o.jewel / grille3+rail#3a3c40 / grille3+rail#3a3c40 / grille3'
+  }),
+  '1286,-543': house('#e3dcd6', '#8e6a4c', 3, 'tank hoard', {
+    1: ': o.shoes^p o.cloth s^c / slide3! / plain3^'
+  }),
+  '1287,-552': house('#dccdb4', '#d6cfbf', 4, 'shed rail', {
+    1: ': g.goods o.jewel o.shoes^t / plain3+solid / balc3+solid / balc3^'
+  }),
+  '1290,-585': house('#d8c79a', '#f0ece2', 3, 'tank hoard', {
+    2: ': o.goods d*0.6 / plain2 / plain2'
+  }),
+  '1276,-395': house('#e9e3d2', '#93a19c', 4, 'tank hoard', {
+    0: '1 #d9dfd2: s^t o.bangles^t s^c / glass4! / slide4+solid / slide4; 1 #e9cfae: o.bags^p g.cloth o.cloth^c / green4+rail#3a3c40 / green4+rail#3a3c40 / plain4'
+  }),
+  '1287,-419': house('#e3dcd6', '#c5b28c', 4, 'tank', {
+    1: ': g.jewel o.cloth o.bags^p / plain3! / grille3 / grille3'
+  }),
+  '458,-1203': house('#e5d5ae', '#8e6a4c', 3, 'mast tank', {
+    3: '1 #eceae4: o.cloth^p g.goods d*0.6 / slide4! / slide4; 1 #d8c79a: d*0.6 o.cloth^c d*0.6 / plain4 / plain4',
+    4: ': o.cloth^p o.cloth / balc2! / balc2^'
+  }),
+  '471,-1172': house('#cfd6d8', '#c5b28c', 3, 'hoard tanks', {
+    1: ': s^c g.goods o.cloth^p o.sweets / glass4! / plain4'
+  }),
+  '396,-1082': house('#dccdb4', '#f0ece2', 3, 'hoard tanks', {
+    1: ': s o.jewel d*0.6 / grille3 / plain3'
+  }),
+  '393,-1175': house('#d8c79a', '#8e6a4c', 4, 'tank', {
+    7: ': o.cloth^t g.cloth / plain2 / plain2 / plain2^'
+  }),
+  '399,-1090': house('#e9cfae', '#c5b28c', 3, 'stair tank', {
+    1: ': d*0.6 o.jewel / green2+rail#6a4a3a / green2'
+  }),
+  '401,-1095': house('#dccdb4', '#c5b28c', 3, 'mast tank', {
+    1: ': o.jewel^t o.kirana^c / plain2! / plain2'
+  }),
+  '411,-1175': house('#e9e3d2', '#8e6a4c', 2, 'tank', {
+    3: ': s^t / glass2!'
+  }),
   // Amba Pol Road
   '-512,-1187': house('#ececea', '#d0d0cd', 4, 'tanks', {
     1: ': w n w w n w / slide8+solid / slide8 / slide8+solid'

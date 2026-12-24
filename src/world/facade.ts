@@ -65,6 +65,30 @@ const BOARDS: Record<string, readonly number[]> = {
 /** Shopfronts that show cloth, which also hangs from a rail outside. */
 const DRAPED = new Set<number>([L.SH_CLOTH, L.SH_PATCH, L.SH_CRAFT, L.SH_CURIO, L.SH_PUPPETS])
 
+/** Walls whose texture also comes newly painted and long neglected. */
+const FRESH: Record<number, number> = {
+  [L.HV_BLANK]: L.HV_BLANK_N,
+  [L.HV_WIN]: L.HV_WIN_N,
+  [L.HV_WIN_SHUT]: L.HV_WIN_SHUT_N,
+  [L.HV_SHUT_TEAL]: L.HV_SHUT_TEAL_N
+}
+const NEGLECTED: Record<number, number> = {
+  [L.HV_BLANK]: L.HV_BLANK_X,
+  [L.HV_WIN]: L.HV_WIN_X,
+  [L.HV_WIN_SHUT]: L.HV_WIN_SHUT_X,
+  [L.HV_SHUT_TEAL]: L.HV_SHUT_TEAL_X,
+  [L.HV_SHUT_BROWN]: L.HV_SHUT_BROWN_X,
+  [L.HV_ARCADE]: L.HV_ARCADE_X,
+  [L.MD_WIN]: L.MD_WIN_X,
+  [L.MD_BLANK]: L.MD_BLANK_X
+}
+
+/** The texture of a wall at the age of its house. The house number decides: a fifth are newly painted, and a third neglected. */
+export function worn(layer: number, house: number) {
+  const r = hash(house, 83)
+  return (r < 0.2 ? FRESH[layer] : r > 0.67 ? NEGLECTED[layer] : undefined) ?? layer
+}
+
 /**
  * A wall of n tiles by one floor whose shade varies along it: streaked dark under the ledge above
  * and dusty at the foot, as rain and traffic leave a lime wall. alt draws every second tile.
@@ -156,6 +180,59 @@ function awning(
   m.wall(e[0], e[2], d[0], d[2], y - 0.66, y - 0.46, 0, u, 0, 0.2, layer, c)
 }
 
+/** A tarpaulin tied to nails above a shop and to two poles in front. It sags between the ropes and hangs unevenly at the lip. */
+function tarpaulin(
+  m: MeshBuilder,
+  f: Front,
+  mid: number,
+  half: number,
+  y: number,
+  out: number,
+  c: Rgb,
+  r: () => number
+) {
+  const seg = Math.max(2, Math.min(5, Math.round(half * 1.3)))
+  const line = Array.from({ length: seg + 1 }, (_, i) => {
+    const t = i / seg
+    const sag = Math.sin(t * Math.PI) * 0.16 + r() * 0.1
+    const e = mid + half * (1 - 2 * t)
+    return {
+      up: at3(on(f, e, 0.1), y - r() * 0.05),
+      lip: at3(on(f, e, out - r() * 0.12), y - 0.36 - sag),
+      hem: 0.08 + r() * 0.26,
+      u: t * half
+    }
+  })
+  for (let i = 0; i < seg; i++) {
+    const [a, b] = [line[i], line[i + 1]]
+    const uv = [
+      [a.u, 0],
+      [b.u, 0],
+      [b.u, 0.8],
+      [a.u, 0.8]
+    ] as const
+    m.quad([a.lip, b.lip, b.up, a.up], uv, L.TARP, c)
+    m.quad([b.lip, a.lip, a.up, b.up], [uv[1], uv[0], uv[3], uv[2]], L.TARP, shade(c, 0.55))
+    m.quad(
+      [
+        [a.lip[0], a.lip[1] - a.hem, a.lip[2]],
+        [b.lip[0], b.lip[1] - b.hem, b.lip[2]],
+        b.lip,
+        a.lip
+      ],
+      [
+        [a.u, 0],
+        [b.u, 0],
+        [b.u, 0.12],
+        [a.u, 0.12]
+      ],
+      L.TARP,
+      shade(c, 0.9)
+    )
+  }
+  for (const p of [line[0], line[seg]]) m.bar(p.up, p.lip, 0.012, CABLE)
+}
+
 /** The stone ledge that shops stand on, with a step where it rises clear of the lane. */
 function ledge(c: BuildContext, s: Shape, f: Front, room: number) {
   const deep = Math.max(0.24, Math.min(0.64, room + 0.1))
@@ -177,7 +254,8 @@ function groundBay(
   w: number,
   wall: Rgb,
   room: number,
-  deep: number
+  deep: number,
+  house: number
 ) {
   const { m } = c
   const { y, fh, r } = s
@@ -195,6 +273,7 @@ function groundBay(
   else if (b.kind === 'n') layer = L.HV_WIN_SHUT
   else if (b.kind === 'e') layer = L.HV_ELEPHANT
   else if (b.kind === 'h') layer = L.HV_HORSE
+  layer = worn(layer, house)
   const u = on(f, t, 0)
   const v = on(f, t + w, 0)
   const flip = DRAPED.has(layer) && r() < 0.5
@@ -239,7 +318,7 @@ function groundBay(
   else if (b.shade === 'c')
     awning(m, f, mid, half, y + 2.62, Math.min(1.2 + r() * 0.6, reach), pick(CLOTH, r()), L.STRIPE)
   else if (b.shade === 'p')
-    awning(m, f, mid, half, y + 2.7, Math.min(1.5 + r() * 0.6, reach), pick(TARP, r()), L.PAINT)
+    tarpaulin(m, f, mid, half, y + 2.72, Math.min(1.5 + r() * 0.6, reach), pick(TARP, r()), r)
   if (r() < 0.22) {
     // A printed blade sign sticks out over the lane.
     const p = on(f, mid + half * 0.8, 0.18)
@@ -285,14 +364,15 @@ function upperRow(
   wall: Rgb,
   trim: Rgb,
   room: number,
-  seed: number
+  seed: number,
+  house: number
 ) {
   const { m } = c
   const { r } = s
   const y0 = s.y + k * s.fh
   const y1 = y0 + s.fh
   const n = row.n || Math.max(1, Math.round(f.len / 2.9))
-  agedWall(m, f.a, f.d, y0, y1, n, row.layer, row.c ?? wall, seed, k)
+  agedWall(m, f.a, f.d, y0, y1, n, worn(row.layer, house), row.c ?? wall, seed, k)
   const mid = f.len / 2
   const out = row.balcony ? Math.min(0.95, Math.max(0.5, room + 0.45)) : 0.1
   if (row.balcony) {
@@ -318,7 +398,7 @@ function upperRow(
       out + 0.45,
       r() < 0.5 ? [150, 156, 158] : trim,
       0,
-      r() < 0.5 ? L.TIN : L.WHITE
+      r() < 0.5 ? pick([L.TIN, L.TIN_RUST], r()) : L.WHITE
     )
   if (row.board) {
     const half = Math.min(mid - 0.3, 1.5 + r() * 1.2)
@@ -368,7 +448,7 @@ function housePart(c: BuildContext, s: Shape, f: Front, p: Part, room: number, s
   let t = 0
   for (const b of p.bays) {
     const w = (f.len * b.w) / span
-    groundBay(c, s, f, b, t, w, wall, room, deep)
+    groundBay(c, s, f, b, t, w, wall, room, deep, seed)
     t += w
   }
   if (shops && r() < 0.7) glow(c.lamps, ...at3(on(f, f.len / 2, 1.4), y + 2.6))
@@ -384,7 +464,7 @@ function housePart(c: BuildContext, s: Shape, f: Front, p: Part, room: number, s
       m.box(x, y + k * fh, z, f.len / 2 - 0.02, fh, depth / 2, f.dx, f.dz, L.OLD_SIDE, wall, 1 / 3)
       g = { ...f, a: on(f, 0, 0.015), d: on(f, f.len, 0.015) }
     }
-    upperRow(c, s, g, row, k, wall, trim, room, seed + k * 13)
+    upperRow(c, s, g, row, k, wall, trim, room, seed + k * 13, seed)
   }
   if (top > s.floors) {
     const [x, z] = on(f, f.len / 2, 0.04)
@@ -504,9 +584,10 @@ export function roofThings(c: BuildContext, s: Shape, mid: Point, dx: number, dz
         [0, 0.7]
       ] as const
       // Half of the tin sheets have rusted brown.
-      const tin: Rgb = r() < 0.5 ? [150, 156, 158] : [146, 108, 84]
-      m.quad(corners, uv, L.TIN, tin)
-      m.quad([corners[1], corners[0], corners[3], corners[2]], uv, L.TIN, shade(tin, 0.72))
+      const layer = r() < 0.5 ? L.TIN : L.TIN_RUST
+      const tin: Rgb = layer === L.TIN ? [150, 156, 158] : [226, 220, 214]
+      m.quad(corners, uv, layer, tin)
+      m.quad([corners[1], corners[0], corners[3], corners[2]], uv, layer, shade(tin, 0.72))
     } else if (word === 'dome') {
       const [x, z] = spot(0, -w * 0.9)
       const rad = Math.min(2.2, w * 0.7)

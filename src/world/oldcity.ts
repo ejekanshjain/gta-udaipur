@@ -299,8 +299,12 @@ export function tinShade(
   out: number,
   r: () => number
 ) {
-  const c = pick([hex('#b9c0c2'), hex('#a08a78'), hex('#7fa6b8'), hex('#8f979a')], r())
-  chhajja(m, f, mid, half, y, out, c, 0, L.TIN)
+  // Two in five have rusted through, and a few were painted once.
+  const rusty = r() < 0.42
+  const c = rusty
+    ? pick(['#e6e0da', '#c9bfb4', '#b7c6c8'].map(hex), r())
+    : pick(['#b9c0c2', '#7fa6b8', '#8f979a'].map(hex), r())
+  chhajja(m, f, mid, half, y, out, c, 0, rusty ? L.TIN_RUST : L.TIN)
   for (const e of [-1, 1]) {
     const t = mid + e * (half - 0.08)
     m.bar(at3(on(f, t, 0), y - 0.75), at3(on(f, t, out * 0.9), y - out * 0.36), 0.018, [92, 94, 96])

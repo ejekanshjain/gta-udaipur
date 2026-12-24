@@ -7,12 +7,14 @@ import { random } from '../rand'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
 import { cloister, outward, Plan } from './lake'
-import { arch } from './palace'
+import { arch, fountain } from './palace'
 
 const { buff, cream, pale, white } = TONE
 const stone = hex('#d6d0c2')
 const slate = hex('#bdb9b0')
 const paving = hex('#e6d9c0')
+/** Tint of the worn tarmac in front of the gates. */
+const TARMAC = hex('#c6c2bc')
 const maroon: Win = { w: 1.15, h: 1.9, sill: 0.8, gap: 3.3, fill: 'shutter', hood: true }
 
 /** Gangaur Ghat and Bagore ki Haveli: the lakefront wall of gate, bastion, haveli, and turrets above stepped stone. */
@@ -907,7 +909,8 @@ function drum(
   h: number,
   tone: Rgb,
   dome: boolean,
-  layer: number = L.WHITE
+  layer: number = L.WHITE,
+  ribs = false
 ) {
   const n = 12
   k.m.lathe(
@@ -938,6 +941,29 @@ function drum(
     L.WHITE,
     cream
   )
+  if (ribs && k.fine) {
+    // Flat ribs circle the bastion, with a small window between them on every side.
+    for (let q = 2.6; q < h - 2.4; q += 1.7)
+      k.m.lathe(
+        x,
+        y + q,
+        z,
+        [
+          [r, 0],
+          [r + 0.14, 0.05],
+          [r + 0.14, 0.26],
+          [r, 0.32]
+        ],
+        18,
+        layer,
+        shade(tone, 0.94)
+      )
+    const o = ring(x, z, r + 0.02, 12)
+    for (let i = 0; i < 12; i += 2) {
+      const f = new Line(...o[i], ...o[i + 1])
+      k.pane(f, f.len / 2 - 0.26, f.len / 2 + 0.26, y + 4.75, y + 5.6, 0.03, 'dark')
+    }
+  }
   k.m.cap(ring(x, z, r, 18), y + h, L.CONCRETE, TONE.grey)
   k.s.prism(ring(x, z, r * 1.06, n), y - 2.5, y + h)
   const p = ring(x, z, r + 0.05, n)
@@ -964,6 +990,10 @@ function pol(
     both?: boolean
     dome?: boolean
     layer?: number
+    /** Bastions with flat ribs and small windows. */
+    ribs?: boolean
+    /** Colour of the painted frame round the arch. */
+    painted?: Rgb
   }
 ) {
   const w = o.w ?? 5.4
@@ -993,8 +1023,36 @@ function pol(
       )
   }
   for (const s of [0, f.len]) {
-    drum(k, ...f.flat(s, -r * 0.3), y, r, tall - 1.5, tone, o.dome ?? true, o.layer)
-    if (o.both) drum(k, ...f.flat(s, -deep + r * 0.3), y, r, tall - 1.5, tone, false, o.layer)
+    drum(k, ...f.flat(s, -r * 0.3), y, r, tall - 1.5, tone, o.dome ?? true, o.layer, o.ribs)
+    if (o.both)
+      drum(k, ...f.flat(s, -deep + r * 0.3), y, r, tall - 1.5, tone, false, o.layer, o.ribs)
+  }
+  // Rows of shallow alcoves decorate the wall above the arch.
+  if (k.fine)
+    for (const face of [f, new Line(...f.flat(f.len, -deep), ...f.flat(0, -deep))])
+      for (let s = r + 0.5; s < f.len - r - 0.8; s += 1.15) {
+        const lift = y + tall - 3.1
+        if (lift < y + h + 1.2) break
+        k.bar(face, s - 0.4, s + 0.4, lift - 0.12, lift, 0, 0.16, L.WHITE, cream)
+        k.pane(face, s - 0.27, s + 0.27, lift, lift + 0.95, 0.06, 'dark')
+        k.bar(face, s - 0.36, s + 0.36, lift + 0.95, lift + 1.06, 0, 0.14, L.WHITE, cream)
+      }
+  if (o.painted) {
+    for (const e of [-1, 1]) {
+      const s = mid + e * (w / 2 + 0.34)
+      k.bar(f, s - 0.2, s + 0.2, y, y + h + 0.5, 0, 0.09, L.PAINT, o.painted)
+    }
+    k.bar(
+      f,
+      mid - w / 2 - 0.54,
+      mid + w / 2 + 0.54,
+      y + h + 0.5,
+      y + h + 0.95,
+      0,
+      0.11,
+      L.PAINT,
+      o.painted
+    )
   }
   k.chhatri(...at3(f, mid, -deep / 2, y + tall), 2.4, 2.8, cream, {
     roof: 'bangla',
@@ -1075,11 +1133,12 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
         r: 3.4,
         tall: 11.5,
         both: true,
-        tone: hex('#e6c98d'),
+        layer: L.PLASTER_WORN,
+        tone: hex('#cdb995'),
         sides: true
       })
       // The real gate is a square tower: a tall block with battlements stands over the passage.
-      const sand = hex('#e6c98d')
+      const sand = hex('#d2bf9b')
       k.mass(
         rect(406, -1149, 424, -1139.5),
         y + 11.4,
@@ -1102,7 +1161,9 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
           trunkUp: true
         })
       }
-      k.drape(turned(415, -1144, 24, 11, 0), L.PAVER, paving)
+      // A small tank with a fountain stands before the gate.
+      fountain(k, 415, -1157.4, 2.1, stone)
+      k.drape(turned(415, -1144, 24, 11, 0), L.SQUARE, TARMAC, 0.03, 1 / 9)
       break
     }
     case 'Delhi Gate': {
@@ -1110,17 +1171,43 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
       pol(k, new Line(1156, -1000, 1180.6, -1000), y, 11, {
         r: 3.8,
         sides: true,
-        tone: hex('#dfb791')
+        layer: L.PLASTER_WORN,
+        painted: hex('#9c3a2c'),
+        tone: hex('#c9ab8f')
       })
-      k.drape(rect(1149, -1008, 1187, -984), L.PAVER, paving)
+      k.drape(rect(1149, -1008, 1187, -984), L.SQUARE, TARMAC, 0.03, 1 / 9)
       break
     }
     case 'Suraj Pol': {
       const y = ground.at(1273, -341)
-      pol(k, new Line(1278, -352, 1278, -330), y, 10, { r: 3.6, tone: hex('#e4c288') })
+      pol(k, new Line(1278, -352, 1278, -330), y, 10, {
+        r: 3.6,
+        tall: 12.6,
+        ribs: true,
+        layer: L.PLASTER_WORN,
+        tone: hex('#c8b38b')
+      })
       rampart(k, t, [1273, -356], [1273, -392], y, hex('#d9b983'))
       rampart(k, t, [1273, -326], [1273, -290], y, hex('#d9b983'))
-      k.drape(rect(1264, -358, 1292, -324), L.PAVER, paving)
+      k.drape(rect(1264, -358, 1292, -324), L.SQUARE, TARMAC, 0.03, 1 / 9)
+      // A half-round garden with one tall tree faces the gate.
+      const half = ring(1283, -341, 11, 24, -Math.PI / 2).slice(0, 13)
+      k.drape(half, L.LUSH, hex('#b9c08a'), 0.12, 1 / 2.4)
+      for (let i = 0; i < half.length - 1; i++) {
+        const f = new Line(...half[i], ...half[i + 1])
+        const at = ground.at(...f.flat(f.len / 2))
+        k.bar(f, 0, f.len, at - 0.3, at + 0.42, -0.14, 0.14, L.PLASTER_WORN, stone)
+        k.block(f, 0, f.len, at - 0.3, at + 0.42, -0.14, 0.14)
+      }
+      k.tree(TREE.fig, 1288, -333.4, 0.95)
+      for (const [px, pz] of [
+        [1285, -349],
+        [1291, -343],
+        [1286.5, -345],
+        [1287, -338.5],
+        [1291.5, -339.5]
+      ] as const)
+        k.tree(px > 1290 ? TREE.flower : TREE.bush, px, pz, 0.8)
       break
     }
     case 'Udaipol': {

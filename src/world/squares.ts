@@ -1,3 +1,5 @@
+import type { Point } from './data'
+
 /** One busy square: what stands round it, on free ground outside every road. */
 export interface Square {
   name: string
@@ -166,6 +168,27 @@ export const SQUARES: readonly Square[] = [
     ],
     drivers: [[1307.5, -312.1]]
   }
+]
+
+/** Squares with one sheet of tarmac from wall to wall, as convex outlines of x, z. Outlines may overlap. */
+export const PLAZAS: readonly (readonly Point[])[] = [
+  // Jagdish Chowk, and its mouth towards Gangaur Ghat.
+  [
+    [44, -377],
+    [67, -377],
+    [74, -374],
+    [74.5, -358],
+    [67, -353],
+    [59, -349.5],
+    [52, -357]
+  ],
+  [
+    [52, -357],
+    [60, -349.5],
+    [61, -341],
+    [50, -339],
+    [42, -344]
+  ]
 ]
 
 /** Whether something at a square already stands within a few steps of a point. */

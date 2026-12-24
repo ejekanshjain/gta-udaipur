@@ -643,17 +643,23 @@ def sh_open(seed, key, box, gain=1.0, step=True):
 
 
 # ------------------------------------------------------------------ roads
+def asphalt():
+    """Plain tarmac, with the photo's one long crack filled most of the way because it repeats."""
+    l = flat('asphalt_02', mean=0.40, sat=0.5)
+    l.c = np.maximum(l.c, blur(l.c, 26) * 0.84)
+    return l
+
+
 def road(kind):
-    l = flat('asphalt_02' if kind != 'old' else 'asphalt_04', mean=0.40 if kind != 'old' else 0.55, sat=0.5)
+    l = flat('asphalt_02', mean=0.40, sat=0.5)
     # The photo's one long crack repeats every few metres, so it is filled most of the way.
     even = blur(l.c, 26)
-    l.c = np.maximum(l.c, even * 0.74)
+    l.c = np.maximum(l.c, even * 0.84)
     y, x = np.mgrid[0:S, 0:S] / S
     wear = 0.9 + 0.2 * np.cos((x - 0.25) * 4 * math.pi) * 0.4
     dust = np.clip(1 - np.minimum(x, 1 - x) * 12, 0, 1) * (0.4 + 0.6 * fbm(41, 4))
     l.c *= wear[..., None]
-    grit, k = ('#a8916c', 0.75) if kind != 'old' else ('#8d867b', 0.5)
-    l.c = l.c * (1 - k * dust[..., None]) + rgb(grit) * k * dust[..., None]
+    l.c = l.c * (1 - 0.75 * dust[..., None]) + rgb('#a8916c') * 0.75 * dust[..., None]
     worn = np.clip(fbm(55, 10) * 2.4 - 0.55, 0.15, 1)
     white, yellow = '#d9d7cd', '#d3a53a'
     if kind == 'two':
@@ -664,15 +670,255 @@ def road(kind):
         l.put(l.rect(0.492, 0.0, 0.508, 0.35) * worn, white)
         l.put(l.rect(0.05, 0, 0.062, 1) * worn, white)
         l.put(l.rect(0.938, 0, 0.952, 1) * worn, yellow)
-    if kind == 'old':
-        # Broad dark patches look like shadows with nothing to cast them, so even them out and keep a hint of old repairs.
-        wide = blur(l.c, 40)
-        l.c *= (wide.mean((0, 1)) / np.maximum(wide, 0.05)) ** 0.8
-        patch = (fbm(91, 5) > 0.58).astype(np.float32)
-        l.c = l.c * (1 - 0.05 * blur(patch, 3)[..., None])
     if kind == 'zebra':
         for i in range(8):
             l.put(l.rect(0.06 + i * 0.113, 0.08, 0.06 + i * 0.113 + 0.06, 0.92) * worn, white)
+    return l
+
+
+# ------------------------------------------------------------------ old-city ground
+def patch_of(l, pts, grey, seed, seam=0.75, photo='asphalt_02'):
+    """A tarmac repair with a ragged outline: its own grey, a line of black tar round it, and a small step up."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i, (x, y) in enumerate(pts):
+        nx, ny = pts[(i + 1) % len(pts)]
+        for t in np.arange(0, 1, 0.125):
+            j = r.normal(0, 0.0055, 2)
+            out.append((x + (nx - x) * t + j[0], y + (ny - y) * t + j[1]))
+    m = shape(l, out)
+    a = tex(photo, scale=2, shift=(seed * 97 % S, seed * 61 % S)).mean(-1, keepdims=True)
+    even = blur(np.repeat(a, 3, 2), 14)[..., :1]
+    a = np.maximum(a, even * 0.8) / even * rgb(grey) * (0.88 + 0.22 * fbm(seed, 4)[..., None])
+    # Dust and wheels bring an old repair back towards the grey round it.
+    a = a * 0.76 + l.c * 0.24 * (0.7 + 0.6 * fbm(seed + 9, 7)[..., None])
+    line = blur(m, 4)
+    lip = np.clip(line * (1 - line) * 5 - 0.5, 0, 1) * np.clip(fbm(seed + 3, 9) * 3.6 - 1.4, 0, 1) * seam
+    l.put(blur(m, 1.2), a, dh=0.012)
+    l.c *= 1 - 0.42 * lip[..., None]
+    return m
+
+
+def cracks(l, seed, n, start=None, reach=0.3):
+    """Branching cracks with dust in them."""
+    r = np.random.default_rng(seed)
+
+    def draw(d):
+        for _ in range(n):
+            x, y = start or r.uniform(0.12, 0.88, 2)
+            a = r.uniform(0, 7)
+            for _ in range(int(reach * 90)):
+                a += r.normal(0, 0.45)
+                q = (x + math.cos(a) * 0.011, y + math.sin(a) * 0.011)
+                w = r.uniform(1.5, 5)
+                for ox in (-1, 0, 1):
+                    for oy in (-1, 0, 1):
+                        d.line([(x + ox) * S * 2, (y + oy) * S * 2, (q[0] + ox) * S * 2, (q[1] + oy) * S * 2], fill=255, width=int(w))
+                x, y = q
+                if r.random() < 0.06:
+                    a += r.choice([-1.2, 1.2])
+    m = l.mask(draw) * np.clip(fbm(seed + 7, 8) * 3 - 0.8, 0.1, 1)
+    l.c *= 1 - 0.42 * m[..., None]
+    l.c *= 1 - 0.12 * np.clip(blur(m, 7) * 4, 0, 1)[..., None]
+    l.h -= 0.02 * m
+
+
+def crazed(l, cx, cy, rad, seed):
+    """Tarmac broken into small plates, as where water stands."""
+    r = np.random.default_rng(seed)
+    p = np.stack([r.uniform(cx - rad, cx + rad, 150), r.uniform(cy - rad, cy + rad, 150)], 1)
+    y, x = np.mgrid[0:S, 0:S] / S
+    x, y = x + (fbm(seed + 1, 14) - 0.5) * 0.03, y + (fbm(seed + 2, 14) - 0.5) * 0.03
+    d = np.sort(np.stack([(x - a) ** 2 + (y - b) ** 2 for a, b in p]), 0)[:2] ** 0.5
+    edge = np.clip(1 - (d[1] - d[0]) * 260, 0, 1) * np.clip(fbm(seed + 3, 9) * 3 - 0.7, 0, 1)
+    k = np.clip((1 - np.hypot(x - cx, y - cy) / rad + (fbm(seed, 6) - 0.5) * 0.9) * 4, 0, 1)
+    l.c *= 1 - (0.32 * edge * k)[..., None]
+    l.c *= 1 - (0.07 * k)[..., None]
+    l.h -= 0.012 * (edge * k).astype(np.float32)
+
+
+def spot(l, x0, y0, rx, ry, k, color='#141210', seed=1, rough=None, ragged=0.5):
+    """A soft-edged stain: oil, betel juice, spilt water, or dust."""
+    y, x = np.mgrid[0:S, 0:S] / S
+    dx, dy = (x - x0 + 0.5) % 1 - 0.5, (y - y0 + 0.5) % 1 - 0.5
+    m = np.clip((1 - np.hypot(dx / rx, dy / ry) + (fbm(seed, 16) - 0.5) * ragged * 3) * 1.3, 0, 1) * k * (0.6 + 0.5 * fbm(seed + 1, 20)) if ragged else np.clip((1 - np.hypot(dx / rx, dy / ry)) * 3, 0, 1) * k
+    l.put(m.astype(np.float32), color, r=rough)
+
+
+def pothole(l, x0, y0, rad, seed):
+    y, x = np.mgrid[0:S, 0:S] / S
+    k = 1 - np.hypot(x - x0, (y - y0) * 1.15) / rad + (fbm(seed, 7) - 0.5) * 1.1
+    m = np.clip(k * 9, 0, 1).astype(np.float32)
+    g = tex('gravel_floor_02', scale=2)
+    l.put(m, g / g.mean() * rgb('#7d7365') * 0.86, h=-0.035)
+    l.c *= 1 - (0.45 * np.clip(blur(m, 5) - m, 0, 1) + 0.30 * m * np.clip(1 - k * 2.4, 0, 1))[..., None]
+
+
+def litter(l, seed, n, x0=0.0, x1=1.0, size=1.0, along=1.0):
+    """Dry neem and ashoka leaves, paper cups, wrappers, and marigold petals."""
+    r = np.random.default_rng(seed)
+    tints = ['#8a6a35', '#a58545', '#6f5528', '#94813f', '#5f6a35', '#c9c4b6', '#d9d4c8', '#b0473a', '#d98b1e', '#3f6f9a']
+    odds = np.array([5, 5, 5, 3, 2, 1.4, 1, 0.5, 0.8, 0.3])
+    groups = {}
+    for _ in range(n):
+        x, y, a = r.uniform(x0, x1), r.uniform(0.02, 0.98), r.uniform(0, 7)
+        t = r.choice(len(tints), p=odds / odds.sum())
+        w, h = r.uniform(0.006, 0.013) * size, r.uniform(0.003, 0.005) * size
+        c, s = math.cos(a), math.sin(a)
+        groups.setdefault(int(t), []).append([(x + (u * w * c - v * h * s), y + (u * w * s + v * h * c) * along) for u, v in ((-1, 0), (0, -1), (1, 0), (0, 1))])
+    for t, polys in groups.items():
+        m = l.mask(lambda d: [d.polygon([(px * S * 2, py * S * 2) for px, py in p], fill=255) for p in polys])
+        l.c *= 1 - 0.4 * np.clip(np.roll(m, 3, 0) - m, 0, 1)[..., None]
+        l.put(m, tints[t], dh=0.004)
+
+
+def tarmac(shift, grey='#7f7c77'):
+    """Bare worn tarmac without its photo's own long crack, so it can repeat."""
+    a = tex('asphalt_04', shift=shift).mean(-1, keepdims=True)
+    even = np.repeat(a, 3, 2)
+    a = np.maximum(a, blur(even, 26)[..., :1] * 0.74)
+    a = a / blur(np.repeat(a, 3, 2), 40)[..., :1]
+    # Years of dust, tyres, and spilt water leave it cloudy.
+    f, g = fbm(290, 3)[..., None], fbm(294, 9)[..., None]
+    a = a * (0.84 + 0.26 * f + 0.08 * g)
+    return a * (rgb(grey) * (1 - 0.35 * g) + rgb('#8a7f6d') * 0.35 * g)
+
+
+def lane(k):
+    """An old-city lane, as wide as it is long. All four kinds meet the same strip at both ends, so they follow each other in any order."""
+    y, x = np.mgrid[0:S, 0:S] / S
+    end = np.clip(1 - np.minimum(y, 1 - y) / 0.07, 0, 1)
+    end = (end * end * (3 - 2 * end))[..., None]
+    l = Layer(tarmac((k * 311 % S, k * 173 % S)) * (0.90 + 0.2 * fbm(200 + k, 3)[..., None]), r=np.full((S, S), 0.86, np.float32), n=load('asphalt_04', 'n'))
+    if k == 0:
+        patch_of(l, [(0.10, 0.20), (0.44, 0.17), (0.47, 0.43), (0.12, 0.46)], '#676665', 1)
+        patch_of(l, [(0.60, 0.62), (0.80, 0.60), (0.81, 0.84), (0.58, 0.86)], '#86837c', 2)
+        cracks(l, 5, 3)
+        spot(l, 0.70, 0.30, 0.05, 0.07, 0.6, seed=4, rough=0.5)
+        spot(l, 0.62, 0.36, 0.02, 0.02, 0.6, seed=5, rough=0.5)
+    if k == 1:
+        # A trench for a water pipe crosses the lane and was filled with cement.
+        patch_of(l, [(-0.02, 0.30), (0.52, 0.36), (1.02, 0.33), (1.02, 0.44), (0.50, 0.47), (-0.02, 0.41)], '#8c887f', 11, photo='asphalt_02')
+        crazed(l, 0.30, 0.70, 0.20, 12)
+        pothole(l, 0.35, 0.73, 0.045, 13)
+        spot(l, 0.72, 0.75, 0.09, 0.05, 0.42, seed=14, rough=0.55)
+        litter(l, 15, 25, size=0.6)
+    if k == 2:
+        patch_of(l, [(0.52, 0.12), (0.90, 0.14), (0.88, 0.60), (0.70, 0.62), (0.69, 0.42), (0.50, 0.40)], '#6b6a69', 21)
+        patch_of(l, [(0.14, 0.66), (0.34, 0.64), (0.33, 0.80), (0.15, 0.82)], '#626161', 22)
+        cracks(l, 23, 2, reach=0.5)
+        for i in range(5):
+            spot(l, 0.2 + i * 0.03, 0.2 + (i * 37 % 11) * 0.02, 0.012, 0.016, 0.55, seed=24 + i, rough=0.5)
+    if k == 3:
+        # What is left of a painted crossing.
+        worn = np.clip(fbm(31, 12) * 3.4 - 1.75, 0, 0.75)
+        for i in range(6):
+            l.put(l.rect(0.12 + i * 0.135, 0.24, 0.18 + i * 0.135, 0.52) * worn, '#c9c6ba')
+        crazed(l, 0.70, 0.74, 0.16, 32)
+        cracks(l, 33, 3)
+        patch_of(l, [(0.18, 0.70), (0.42, 0.68), (0.44, 0.88), (0.20, 0.86)], '#84817a', 34)
+    # Wheels polish two bands, and dust gathers along both walls.
+    l.c *= (1 - 0.05 * np.cos((x - 0.25) * 4 * math.pi))[..., None]
+    base = tarmac((0, 0)) * (1 - 0.05 * np.cos((x - 0.25) * 4 * math.pi))[..., None]
+    l.c = l.c * (1 - end) + base * end
+    l.h *= 1 - end[..., 0]
+    side = np.minimum(x, 1 - x)
+    dust = np.clip(1 - side * (10 + 9 * fbm(41, 4)), 0, 1) * (0.35 + 0.65 * fbm(42, 6))
+    l.c = l.c * (1 - 0.55 * dust[..., None]) + rgb('#857a69') * 0.55 * dust[..., None]
+    litter(l, 50 + k, 14, 0.0, 0.10, 0.6)
+    litter(l, 60 + k, 14, 0.90, 1.0, 0.6)
+    return l
+
+
+def square():
+    """Tarmac of a square, 9 m across, with many repairs of different ages. Repeats in every direction."""
+    l = Layer(tarmac((120, 480)) * (0.90 + 0.2 * fbm(220, 2)[..., None]), r=np.full((S, S), 0.86, np.float32), n=load('asphalt_04', 'n'))
+    patch_of(l, [(0.06, 0.08), (0.30, 0.05), (0.33, 0.24), (0.20, 0.25), (0.19, 0.31), (0.05, 0.30)], '#626161', 221)
+    patch_of(l, [(0.42, 0.10), (0.94, 0.16), (0.94, 0.215), (0.42, 0.155)], '#8d8980', 222)
+    patch_of(l, [(0.58, 0.40), (0.76, 0.38), (0.80, 0.62), (0.60, 0.66)], '#6f6d6b', 223)
+    patch_of(l, [(0.70, 0.56), (0.92, 0.54), (0.93, 0.72), (0.72, 0.74)], '#626160', 224)
+    patch_of(l, [(0.10, 0.62), (0.24, 0.60), (0.26, 0.72), (0.11, 0.74)], '#85817a', 225)
+    crazed(l, 0.40, 0.48, 0.13, 226)
+    pothole(l, 0.42, 0.50, 0.022, 227)
+    cracks(l, 228, 6, reach=0.4)
+    for x, y, r, k in ((0.50, 0.28, 0.035, 0.6), (0.30, 0.45, 0.02, 0.5), (0.47, 0.80, 0.045, 0.55), (0.52, 0.84, 0.02, 0.6), (0.85, 0.88, 0.03, 0.45), (0.15, 0.88, 0.025, 0.55)):
+        spot(l, x, y, r, r * 1.2, k, seed=int(x * 900), rough=0.5)
+    worn = np.clip(fbm(231, 14) * 3.4 - 1.8, 0, 0.7)
+    l.put(l.rect(0.30, 0.90, 0.98, 0.912) * worn, '#cfccc0')
+    litter(l, 232, 60, size=0.35)
+    return l
+
+
+def gutter():
+    """The edge of an old lane, 1.7 m wide and 3.4 m long. u runs from the tarmac to the wall: drifted dust, an open drain with a few slabs over it, a broken kerb, then stained cement."""
+    y, x = np.mgrid[0:S, 0:S] / S
+    l = Layer(tex('concrete_wall_008', scale=2).mean(-1, keepdims=True) * 1.15 * rgb('#c0b9ab') * (0.88 + 0.3 * fbm(240, 4)[..., None]), n=load('concrete_wall_008', 'n'))
+    # Flags of rough stone in the cement, some of them sunk.
+    joints = rects(l, *[(0.42, v - 0.0022, 1.0, v + 0.0022) for v in (0.31, 0.63)], (0.715, 0.31, 0.72, 0.63))
+    joints = joints * np.clip(fbm(239, 6) * 3 - 0.9, 0, 1)
+    l.c *= 1 - 0.4 * joints[..., None]
+    l.h -= 0.015 * joints
+    for i, (a, b) in enumerate(((0.31, 0.63), (0.63, 1.0))):
+        l.c *= 1 - (0.10 - 0.04 * i) * rects(l, (0.43 + i * 0.24, a, 0.715 + i * 0.28, b))[..., None]
+    cracks(l, 241, 6, reach=0.45)
+    # Betel juice and grime where the wall begins.
+    for i in range(7):
+        spot(l, 0.93 - (i % 3) * 0.05, (i * 0.147 + 0.05) % 1, 0.035, 0.007, 0.45, '#5a2a1c', 242 + i, ragged=0.9)
+    grime = np.clip((x - 0.80) * 5 + (fbm(250, 6) - 0.5), 0, 1) * 0.5
+    l.c *= 1 - 0.55 * grime[..., None]
+    # The drain and its slabs.
+    w = 0.012 * (fbm(251, 6) - 0.5)
+    ditch = np.clip((0.052 - np.abs(x + w - 0.285)) * 90, 0, 1)
+    l.put(ditch, tex('sand_01').mean(-1, keepdims=True) * rgb('#6b5f4d'), h=-0.05, r=0.95)
+    l.c *= 1 - 0.38 * (ditch * np.clip((0.285 - x) * 12 + 0.45, 0, 1))[..., None]
+    litter(l, 252, 60, 0.21, 0.36, 1.5, 0.5)
+    slab_c = tex('concrete_wall_008', scale=2, shift=(200, 90)).mean(-1, keepdims=True) * 1.2 * rgb('#b8b1a3')
+    for a, b, s in ((0.0, 0.135, 0.0), (0.142, 0.27, 0.01), (0.278, 0.40, -0.006), (0.60, 0.72, -0.008), (0.728, 0.86, 0.006), (0.866, 1.0, 0.0)):
+        m = shape(l, [(0.185 + s, a), (0.385 + s, a + s * 0.4), (0.383 + s, b), (0.188 + s, b + s * 0.4)])
+        l.put(m, slab_c * (0.86 + 0.25 * fbm(int(260 + a * 100), 5)[..., None]), h=0.02, r=0.95)
+        l.c *= 1 - 0.45 * np.clip(blur(m, 6) - m, 0, 1)[..., None]
+    # Kerb stones: one missing, one tilted.
+    for a, b, s in ((0.0, 0.165, 0), (0.17, 0.335, 0.004), (0.34, 0.505, -0.006), (0.675, 0.835, 0.003), (0.84, 1.0, 0)):
+        stone(l, shape(l, [(0.392 + s, a + 0.003), (0.445 + s, a + 0.003), (0.445 - s, b - 0.003), (0.392 - s, b - 0.003)]), '#989286', h=0.05)
+    # Tarmac crumbles into dust and leaves before the drain.
+    edge = np.clip((0.17 + 0.07 * (fbm(270, 5) - 0.5) - x) * 40, 0, 1)
+    d = tex('dry_ground_rocks', scale=2).mean(-1, keepdims=True)
+    l.put(edge, d / d.mean() * rgb('#7d7467'), h=0.01)
+    tar = np.clip((0.07 + 0.09 * (fbm(271, 5) - 0.5) - x) * 45, 0, 1)
+    l.put(tar, tarmac((0, 0)) * 0.93, h=0.014)
+    litter(l, 272, 130, 0.03, 0.22, 1.5, 0.5)
+    litter(l, 273, 40, 0.45, 1.0, 1.4, 0.5)
+    # A film of dust ties the pieces together.
+    film = np.clip(fbm(274, 4) * 2 - 0.6, 0, 1) * 0.4 * (l.h > -0.1)
+    l.put(film.astype(np.float32), l.c * 0.5 + rgb('#857b6b') * 0.5)
+    return l
+
+
+def covers():
+    """Four things set in the road: a round iron manhole, a drain grating, a cement cover, and a valve box."""
+    l = Layer(tex('concrete_wall_008', scale=2).mean(-1, keepdims=True) * 1.15 * rgb('#98938a') * (0.85 + 0.25 * fbm(280, 6)[..., None]), n=load('concrete_wall_008', 'n'))
+    y, x = np.mgrid[0:S, 0:S] / S
+    iron = tex('corrugated_iron_02', scale=4).mean(-1, keepdims=True)
+    iron = iron / iron.mean() * rgb('#4d443c')
+    d = np.hypot(x - 0.25, y - 0.25)
+    l.put(np.clip((0.205 - d) * 300, 0, 1), '#1e1b18', h=-0.02)
+    m = np.clip((0.195 - d) * 300, 0, 1)
+    l.put(m, iron, h=0.0, r=0.6)
+    stud = m * ((np.abs(np.sin(x * 170)) > 0.55) & (np.abs(np.sin(y * 170)) > 0.55)) * (d < 0.165)
+    ring = np.clip(1 - np.abs(d - 0.178) * 220, 0, 1)
+    k = np.clip(blur(stud.astype(np.float32), 1.5) + ring, 0, 1)
+    l.c *= 1 + 0.55 * k[..., None]
+    l.h += 0.008 * k.astype(np.float32)
+    l.put(rects(l, (0.56, 0.07, 0.94, 0.43)), '#15130f', h=-0.12)
+    metal(l, rects(l, (0.55, 0.06, 0.95, 0.085), (0.55, 0.415, 0.95, 0.44), (0.55, 0.06, 0.57, 0.44), (0.93, 0.06, 0.95, 0.44), *[(0.585 + i * 0.0385, 0.07, 0.605 + i * 0.0385, 0.43) for i in range(9)], (0.56, 0.235, 0.94, 0.262)), '#5b4a3c', h=0.0, e=0.0)
+    litter(l, 281, 12, 0.56, 0.94, 0.9)
+    l.put(rects(l, (0.045, 0.545, 0.455, 0.955)), '#2b2824', h=-0.03)
+    l.put(rects(l, (0.06, 0.56, 0.44, 0.94)), tex('concrete_wall_008', scale=2, shift=(70, 300)).mean(-1, keepdims=True) * 1.2 * rgb('#b0aa9d') * (0.8 + 0.35 * fbm(283, 5)[..., None]), h=0.015)
+    metal(l, rects(l, (0.13, 0.70, 0.145, 0.80), (0.355, 0.70, 0.37, 0.80)), '#5a4334', h=0.05, e=0.0)
+    patch_of(l, [(0.52, 0.52), (0.98, 0.52), (0.98, 0.98), (0.52, 0.98)], '#565555', 284, seam=0)
+    l.put(rects(l, (0.64, 0.64, 0.86, 0.86)), '#a39c8e', h=0.01)
+    metal(l, rects(l, (0.675, 0.675, 0.825, 0.825)), '#5f4b3a', h=0.02, e=0.0)
+    l.put(rects(l, (0.74, 0.685, 0.76, 0.815)), '#2b241d', h=0.0)
     return l
 
 
@@ -768,7 +1014,17 @@ def signs(k):
         d.text((S / 2 - (bb[0] + bb[2]) / 2, y + H * 0.8 - (bb[1] + bb[3]) / 2), b, font=f, fill=fg)
     a = np.asarray(im).astype(np.float32) / 255
     g = fbm(700 + k, 5)[..., None]
-    l = Layer(a * (0.8 + 0.25 * g), r=np.full((S, S), 0.5, np.float32))
+    # Boards age one by one: new, sun-faded, or chipped down to rusty tin.
+    old = np.repeat([(0.1, 0.55, 1.0)[(k * 8 + i * 5) % 3] for i in range(8)], H).astype(np.float32)[:, None]
+    grey = a.mean(-1, keepdims=True)
+    a = a + ((grey * 0.6 + a * 0.4) * 0.8 + 0.14 - a) * (0.55 * old)[..., None]
+    y = (np.arange(S) % H / H)[:, None]
+    rim = np.clip(1 - np.minimum(np.minimum(y, 1 - y) * H, np.minimum(np.arange(S), S - 1 - np.arange(S))[None, :]) / 26, 0, 1)
+    chip = np.clip((fbm(710 + k, 14) + rim * 0.24 - 0.83 + 0.1 * old) * 26, 0, 1) * (old > 0.3)
+    a = a * (1 - chip[..., None]) + (rgb('#6e3f26') * (0.7 + 0.6 * noise((90, 90), 720 + k))[..., None]) * chip[..., None]
+    drip = np.clip((noise((70, 3), 730 + k) - 0.62) * 3, 0, 1) * np.clip(1.2 - y, 0, 1) * old
+    a = a * (1 - 0.42 * drip[..., None] * np.array([0.7, 0.95, 1.1], np.float32))
+    l = Layer((a * (0.8 + 0.25 * g)).clip(0, 1), r=np.full((S, S), 0.5, np.float32))
     l.e[:] = 0.55
     return l
 
@@ -1517,8 +1773,8 @@ def hv_timber(seed, paint='#4a3020'):
 ELEPHANT = ((0.009, 0.442), (0.066, 0.288), (0.18, 0.154), (0.26, 0.123), (0.26, 0.012), (0.449, 0.012), (0.46, 0.131), (0.591, 0.162), (0.62, 0.05), (0.746, 0.05), (0.746, 0.2), (0.914, 0.365), (1.003, 0.615), (1.003, 1.031), (-0.003, 1.031), (-0.003, 0.423))
 
 LAYERS = [
-    ('ROAD_TWO', lambda: road('two')), ('ROAD_ONE', lambda: road('one')), ('ROAD_OLD', lambda: road('old')), ('ZEBRA', lambda: road('zebra')),
-    ('ASPHALT', lambda: flat('asphalt_02', mean=0.40, sat=0.5)), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
+    ('ROAD_TWO', lambda: road('two')), ('ROAD_ONE', lambda: road('one')), ('ROAD_OLD', lambda: lane(0)), ('ZEBRA', lambda: road('zebra')),
+    ('ASPHALT', asphalt), ('PAVER', lambda: flat('stone_pavers', tint='#a89a86')), ('COBBLE', lambda: flat('cobblestone_floor_08', tint='#a39a8b')),
     ('DIRT', lambda: flat('dry_ground_rocks', tint='#a99a84')), ('GRASS', lambda: flat('withered_grass', tint='#aaa070')), ('LUSH', lambda: flat('leafy_grass', tint='#7c8a52')),
     ('ROCK', lambda: flat('rock_face_03', tint='#a08d74')), ('FARM', lambda: flat('farm_soil', tint='#97784f')), ('CONCRETE', lambda: flat('concrete_wall_008', tint='#b5b0a4')),
     ('GRAVEL', lambda: flat('gravel_floor_02', tint='#9f968a')), ('SAND', lambda: flat('sand_01', tint='#c4ad80')),
@@ -1551,7 +1807,46 @@ LAYERS = [
     ('SIGN_7', lambda: signs(7)), ('SIGN_8', lambda: signs(8)),
     # Windows that street photos of the old city show again and again.
     ('HV_ARCH3', lambda: hv_triple(70, '#2aa6d8', '#f4ecd6', (1, 1, 1))), ('HV_SHUT_BROWN', lambda: hv_shutters(71, '#6a4630', 0.8, '#efe9da')),
-    ('HV_SHUT_MAROON', lambda: hv_shutters(72, '#7a2e2a', 0.8, '#f0ead8')), ('HV_TIMBER', lambda: hv_timber(73))]
+    ('HV_SHUT_MAROON', lambda: hv_shutters(72, '#7a2e2a', 0.8, '#f0ead8')), ('HV_TIMBER', lambda: hv_timber(73)),
+    # The ground of the old city.
+    ('ROAD_OLD_B', lambda: lane(1)), ('ROAD_OLD_C', lambda: lane(2)), ('ROAD_OLD_D', lambda: lane(3)), ('SQUARE', square), ('GUTTER', gutter), ('COVERS', covers)]
+
+
+def tin_rust():
+    """Corrugated sheets after many monsoons: rust that spreads from nails and laps, one newer sheet, and a few holes."""
+    l = flat('corrugated_iron_02', tint='#a4a49e')
+    y, x = np.mgrid[0:S, 0:S] / S
+    f = fbm(301, 3) * 0.6 + noise((40, 5), 302) * 0.25 + fbm(303, 18) * 0.15
+    lap = np.clip(1 - np.abs(y - 0.5) * 16, 0, 1) + np.clip(1 - np.minimum(y, 1 - y) * 14, 0, 1)
+    k = np.clip((f + lap * 0.12 - 0.44) * 7, 0, 1)
+    lum = l.c.mean(-1, keepdims=True) / l.c.mean()
+    rust = lum * (rgb('#8a4a28') * (1 - f[..., None]) + rgb('#4e2b1c') * f[..., None]) * 1.25
+    l.c = l.c * (1 - k[..., None]) + rust * k[..., None]
+    fresh = ((x > 0.62) & (y < 0.5)).astype(np.float32) * 0.7
+    l.c = l.c * (1 - fresh[..., None]) + lum * rgb('#a9b0b2') * fresh[..., None]
+    l.c *= 1 - 0.5 * np.clip(1 - np.abs(y - 0.5) * 150, 0, 1)[..., None] - 0.4 * np.clip(1 - np.abs(x - 0.62) * 170, 0, 1)[..., None]
+    for i in range(9):
+        spot(l, (i * 0.37 + 0.1) % 1, (i * 0.23 + 0.06) % 1, 0.012, 0.009, 0.95, '#15110e', 310 + i)
+    l.r = 0.6 + 0.35 * k
+    return l
+
+
+def tarp():
+    """A tarpaulin in white, to be tinted: folds from the packet, deep wrinkles, a patch, eyelets, and dust in every hollow."""
+    y, x = np.mgrid[0:S, 0:S] / S
+    a, b = fbm(321, 3), noise((5, 22), 322)
+    h = np.abs(a - 0.5) * 1.4 + np.abs(b - 0.5) * 0.5
+    crease = sum(np.clip(1 - np.abs(((q * n + 0.5) % 1) - 0.5) * 60 / 1.0, 0, 1) for q, n in ((x, 4), (y, 4)))
+    g = np.roll(h, 9, 0) - h + (np.roll(h, 9, 1) - h) * 0.5
+    c = np.clip(0.80 + g * 2.6 - crease * 0.16, 0.25, 1)[..., None] * rgb('#f2f0ea')
+    c = c * (1 + 0.04 * np.sin(x * 900) * np.sin(y * 900))[..., None]
+    l = Layer(c, h=h.astype(np.float32) * 0.03, r=np.full((S, S), 0.6, np.float32))
+    dust = np.clip((fbm(323, 4) - 0.42) * 3, 0, 1) * 0.55
+    l.put(dust.astype(np.float32), '#9a8a70')
+    l.c *= 1 - 0.30 * rects(l, (0.55, 0.30, 0.80, 0.56))[..., None]
+    for i in range(8):
+        spot(l, i / 8 + 0.06, 0.03, 0.007, 0.007, 1, '#2a2622', 330 + i, ragged=0)
+    return l
 
 
 def aged(l, seed, k=1.0):
@@ -1576,16 +1871,24 @@ def aged(l, seed, k=1.0):
     lum = c.mean(-1, keepdims=True)
     l.c = (c * (1 - foot[..., None]) + rgb('#8f7a5c') * lum * foot[..., None]).clip(0, 1)
     if k >= 1:
-        gone = np.clip((fbm(seed + 61, 3) * 0.72 + fbm(seed + 62, 16) * 0.28 - 0.665) * 34, 0, 1) * (wall > 0.8)
+        gone = np.clip((fbm(seed + 61, 3) * 0.72 + fbm(seed + 62, 16) * 0.28 - 0.665 + 0.17 * (k - 1)) * 34, 0, 1) * (wall > 0.8)
         fallen(l, gone, tex('red_brick', scale=2) * 0.55 + rgb('#d8c0a0') * 0.5)
     return l
+
+
+# Walls that also come newly painted (_N) and after decades without paint (_X), so houses in a row differ in age.
+AGES = (('HV_BLANK', 'NX'), ('HV_WIN', 'NX'), ('HV_WIN_SHUT', 'NX'), ('HV_SHUT_TEAL', 'NX'), ('HV_SHUT_BROWN', 'X'), ('HV_ARCADE', 'X'), ('MD_WIN', 'X'), ('MD_BLANK', 'X'))
+LAYERS += [('TIN_RUST', tin_rust), ('TARP', tarp)]
+LAYERS += [(f'{n}_{a}', dict(LAYERS)[n]) for n, ages in AGES for a in ages]
 
 
 def bake(i):
     """Renders one layer to its colour, surface, glow, and depth cells."""
     name = LAYERS[i][0]
     l = LAYERS[i][1]()
-    if name.startswith('HV_'):
+    if name.endswith(('_N', '_X')):
+        l = aged(l, i, 1.4 if name.endswith('_X') else 0.3)
+    elif name.startswith('HV_'):
         l = aged(l, i)
     elif name in ('MD_WIN', 'MD_WIN_B', 'MD_SLIDE', 'MD_BALC', 'MD_BLANK', 'MD_SIDE'):
         l = aged(l, i, 0.5)

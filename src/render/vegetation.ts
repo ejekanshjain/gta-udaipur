@@ -180,7 +180,7 @@ function buildTree(kind: number, f: TreeFile) {
       break
     case TREE.acacia:
       t.wood(m.island_tree_02, 1.55, bark, 3, true)
-      crown(t, m.island_tree_02, 1.55, [cells.island_tree_020, cells.island_tree_021], '#f2f0d8', r)
+      crown(t, m.island_tree_02, 1.55, [cells.island_tree_020], '#f2f0d8', r)
       break
     case TREE.fig:
       t.wood(m.island_tree_01, 1.75, bark, 2, true)
@@ -225,27 +225,31 @@ function buildTree(kind: number, f: TreeFile) {
       break
     }
     case TREE.ashoka: {
-      // False ashoka: a dense spindle of hanging leaves from knee height up to a pointed tip.
-      const h = 9.6
-      const tint = new THREE.Color('#a9c98e')
-      t.tube(v3(0, -0.2, 0), v3(0, h - 0.8, 0), 0.17, 0.04, cells.palm, 6)
-      for (let i = 0; i < 44; i++) {
-        const k = i / 43
-        const a = i * 2.39996
-        // Widest a third of the way up, then a long taper.
-        const w = k < 0.3 ? 0.62 + k * 1.4 : 1.04 * (1 - (k - 0.3) / 0.7) ** 0.85 + 0.16
+      // False ashoka: a narrow spindle of hanging leaves from knee height up to a pointed tip.
+      const h = 10.4
+      const tint = new THREE.Color('#ffffff')
+      t.tube(v3(0, -0.2, 0), v3(0, h - 0.8, 0), 0.13, 0.03, cells.palm, 6)
+      const rows = 13
+      for (let i = 0; i < rows * 4; i++) {
+        const row = Math.floor(i / 4)
+        const k = row / (rows - 1)
+        const a = ((i % 4) / 4) * Math.PI * 2 + row * 0.83 + r() * 0.4
+        // Nearly straight for two thirds of its height, then a long taper, with whorls that stand out unevenly.
+        const w =
+          (k < 0.12 ? 0.62 + k * 2 : 0.86 * (1 - ((k - 0.12) / 0.88) ** 2.2) + 0.13) *
+          (0.9 + r() * 0.2)
         const d = v3(Math.cos(a), 0, Math.sin(a))
-        // Each card stands on the outside of the column and leans out at its foot, as the leaves hang.
+        // Each card hangs on the outside of the column and leans out at its foot, over the row below.
         t.card(
-          v3(d.x * w * 0.42, 1.25 + k * (h - 1.9), d.z * w * 0.42),
-          v3(d.x, 0.32, d.z).normalize(),
+          v3(d.x * w * 0.5, 1.15 + k * (h - 1.75), d.z * w * 0.5),
+          v3(d.x, 0.2, d.z).normalize(),
           up,
-          w * 1.05,
-          0.95,
-          i % 3 ? cells.tree_small_021 : cells.island_tree_010,
+          w * 0.98,
+          0.82 - k * 0.12,
+          cells.ashoka,
           tint,
-          v3(d.x, 0.4, d.z).normalize(),
-          0.66 + k * 0.3 + r() * 0.1
+          v3(d.x, 0.35, d.z).normalize(),
+          0.8 + k * 0.25 + r() * 0.14
         )
       }
       break
