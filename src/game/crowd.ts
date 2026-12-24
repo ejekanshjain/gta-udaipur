@@ -22,6 +22,18 @@ const F = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
 
+/**
+ * Seconds until someone jumps out of the way of a vehicle, or Infinity when they freeze. speed is in metres a second,
+ * left the seconds until it hits, and r a random number from 0 to 1. 0 always gets clear, as in ordinary traffic.
+ */
+export function leapDelay(speed: number, left: number, r: number) {
+  // A slow vehicle gives everyone time. At speed few people see it coming.
+  const quick = speed < 7 ? 0.6 : speed < 13 ? 0.28 : 0.15
+  if (r <= quick) return Math.min(0.12, left * 0.2)
+  // Some jump, but too late to get fully clear.
+  return r < quick + 0.3 ? Math.max(0.1, left - 0.22) : Number.POSITIVE_INFINITY
+}
+
 /** Pedestrians: walking, chatting, selling, watching, and running for cover. */
 export class Crowd {
   readonly all: Npc[] = []
@@ -339,9 +351,12 @@ export class Crowd {
     if (d > 6) k.s -= (toB ? 1 : -1) * k.pace * dt
   }
 
-  /** Jumps clear of vehicles, and gets knocked down by the ones it can't dodge. */
-  private road(n: Npc) {
-    const { fleet, player } = this.g
+  /** What someone decided when a vehicle came at them: when they jump, and to which side. */
+  private readonly wits = new WeakMap<Npc, { until: number; jump: number; way: number }>()
+
+  /** Freezes or jumps clear of vehicles, and gets knocked down. Returns true while it moves the person. */
+  private road(n: Npc, dt: number) {
+    const { fleet, player, time } = this.g
     for (const v of fleet.all) {
       const sp = Math.abs(v.speed)
       if (sp < 2.2) continue
@@ -352,7 +367,7 @@ export class Crowd {
       const c = Math.cos(v.heading) * Math.sign(v.speed)
       const f = dx * s + dz * c
       const side = -dx * c + dz * s
-      const hx = v.spec.size.x / 2 + 0.22
+      const hx = v.spec.size.x / 2 + (v === player.vehicle ? 0.32 : 0.22)
       const hz = v.spec.size.z / 2 + 0.2
       if (Math.abs(side) < hx && Math.abs(f) < hz) {
         const mine = v === player.vehicle
@@ -385,23 +400,29 @@ export class Crowd {
             )
           }
         }
-        return
+        return true
       }
-      // Some people look up later than others, so not everyone gets clear.
-      if (
-        f > 0 &&
-        f < 1.5 + sp * (0.22 + (n.person.seed % 1) * 0.5) &&
-        Math.abs(side) < hx + 0.5 &&
-        n.mood === 'calm' &&
-        sp > 4
-      ) {
-        // Hop to the near side.
-        const k = side > 0 ? 1 : -1
-        n.heading = Math.atan2(-c * k, s * k)
-        n.speed = 4.2
-        if (Math.random() < 0.02) this.g.sound.play('gasp', { at: n.pos, gain: 0.5 })
+      if (f <= 0 || f > 2 + sp * 1.1 || Math.abs(side) > hx + 0.6) continue
+      if (n.mood !== 'calm' || sp < 4) continue
+      // People make up their mind once, so you can read them and hit those who freeze.
+      let w = this.wits.get(n)
+      if (!w || time > w.until) {
+        const jump = leapDelay(sp, f / sp, v === player.vehicle ? Math.random() : 0)
+        w = { until: time + 3, jump: time + jump, way: side > 0 ? 1 : -1 }
+        this.wits.set(n, w)
+        if (Math.random() < 0.3) this.g.sound.play('gasp', { at: n.pos, gain: 0.5 })
       }
+      n.person.lookAt(P.copy(v.position).setY(v.position.y + 1))
+      if (time < w.jump) {
+        n.halt(dt)
+        n.face(v.position.x, v.position.z, dt)
+      } else {
+        const h = Math.atan2(-c * w.way, s * w.way)
+        n.moveTo(n.pos.x + Math.sin(h) * 3, n.pos.z + Math.cos(h) * 3, 3.6, dt)
+      }
+      return true
     }
+    return false
   }
 
   update(dt: number) {
@@ -431,8 +452,7 @@ export class Crowd {
         continue
       }
       if (n.downFor === 0 && n.alive) {
-        this.road(n)
-        if (n.reel(dt)) {
+        if (this.road(n, dt) || n.reel(dt)) {
           n.update(dt)
           continue
         }
