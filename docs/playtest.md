@@ -157,7 +157,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Drive with real keys at 70 to 90 km/h past Court Circle, Fatehpura, Savina, and Sukhadia Circle | Clear road, full plots beside it | Clear. The jeep crashed only where it left the road, because the test does not steer | game | fine |
 | Cast a car-sized box along 21,978 spots on new-city streets | Nothing solid in the road | Nothing | physics | fine |
 | Walk with real keys through the Tibetan market and the rose garden | Free to walk, stalls face you | The stalls faced away. They now face the aisle | game | fixed |
-| Walk up the steps of a ghat with real keys | Smooth climb from the water | The test started beside a house wall and climbed only its ledge. Nobody walked the open steps | game | open |
+| Walk out of the lake up the steps at Lal Ghat with real keys | Smooth climb from the water | Climbed from the water to the lane without a stop | game | fine |
+| Look at the painted house beside the Lal Ghat steps, near -127, -293 | Its door opens onto a step or a lane | The door opens straight into knee-deep water | game | open |
 | Stand below the gate of the Sajjangarh zoo | You read its name | The name faced uphill. It now faces the path from the town | game | fixed |
 
 ## Animals
