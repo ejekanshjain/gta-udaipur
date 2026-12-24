@@ -426,7 +426,11 @@ export class Game {
   surface(x: number, z: number, from?: number) {
     const g = this.ground.at(x, z)
     const deck = this.deckY(x, z)
-    if (deck !== null) return Math.max(deck, g)
+    if (deck !== null) {
+      // Someone on the street under a flyover stays there instead of popping up onto it.
+      const at = from ?? this.player?.pos.y ?? deck
+      return deck - g > 3 && at < deck - 2 ? g : Math.max(deck, g)
+    }
     if (!onLandmark(x, z)) return g
     const { ray } = this
     ray.origin.x = x

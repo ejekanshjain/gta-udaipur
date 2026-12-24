@@ -624,6 +624,8 @@ export class Traffic {
       const q = v.position
       if (Math.abs(q.x - px) > reach + 6 || Math.abs(q.z - pz) > reach + 6) continue
       if (Math.abs(q.y - P.y) > 4) continue
+      // Whoever is behind has to look out for themselves.
+      if ((q.x - c.x) * Math.sin(c.heading) + (q.z - c.z) * Math.cos(c.heading) < 0) continue
       const turn = v.heading - c.heading
       const [along, over] = [Math.cos(turn), Math.abs(Math.sin(turn))]
       const { size } = v.spec
@@ -703,10 +705,13 @@ export class Traffic {
       if (raw < 0.3) here = Math.min(here, their > 0.5 ? their * 0.7 : 0)
       else here = Math.min(here, Math.max(1.3, Math.sqrt(Math.max(0, their) ** 2 + 6.4 * raw)))
     }
-    for (const raw of lines) {
-      const k = raw + (raw ? 0 : c.habit)
+    // The last choice is to stay on the present line, which needs no gap in the mirrors.
+    for (let n = 0; n <= lines.length; n++) {
+      const stay = n === lines.length
+      const raw = stay ? c.shiftTo : lines[n]
+      const k = raw + (raw || stay ? 0 : c.habit)
       const place = Math.max(Math.abs(c.off[0] + k) - c.half[0], Math.abs(c.off[1] + k) - c.half[1])
-      if (raw && place > 0.3 - wide / 2) continue
+      if (raw && !stay && place > 0.3 - wide / 2) continue
       // Over the middle of a two-way road, or against it, you meet people head-on.
       const across = c.off[0] < 0 && c.off[0] + k + wide / 2 > 0.25
       let v = 99
@@ -723,7 +728,7 @@ export class Traffic {
         if (their < -0.8) {
           // Both use up the gap. Nobody pulls out when it will close within three seconds.
           const closing = c.speed + 1.5 - their
-          if (across && raw && gap < closing * 3) shut = true
+          if (across && raw && !stay && gap < closing * 3) shut = true
           v = Math.min(v, Math.sqrt((6.4 * gap * (c.speed + 1)) / closing))
         } else v = Math.min(v, Math.sqrt(Math.max(0, their) ** 2 + 6.4 * gap))
       }

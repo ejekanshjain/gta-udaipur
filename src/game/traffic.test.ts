@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test'
+import { afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Vehicle, VehicleKind } from '../vehicles'
@@ -19,6 +19,19 @@ beforeAll(async () => {
   )
   w = new World(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)
 })
+
+// Traffic rolls dice for everything, so a fixed seed keeps each run the same.
+let dice: ReturnType<typeof spyOn<Math, 'random'>>
+beforeEach(() => {
+  let a = 27
+  dice = spyOn(Math, 'random').mockImplementation(() => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  })
+})
+afterEach(() => dice.mockRestore())
 
 /** A vehicle that goes exactly where its driver says. */
 function stub(kind: VehicleKind, seed: number) {
@@ -118,7 +131,7 @@ describe('traffic', () => {
       still.set(c, t)
       worst = Math.max(worst, t)
     })
-    expect(worst).toBeLessThan(60)
+    expect(worst).toBeLessThan(40)
     const mean = traffic.cars.reduce((sum, c) => sum + c.speed, 0) / traffic.cars.length
     expect(mean).toBeGreaterThan(3)
   })
