@@ -3,7 +3,7 @@ import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World
 import type { Ground } from './ground'
 import { onLandmark } from './landmarks/clear'
 import { L } from './layers'
-import { type MeshBuilder, type Rgb, WHITE } from './mesh'
+import { type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import type { Occupancy } from './occupancy'
 import {
   at,
@@ -39,6 +39,7 @@ import {
   wire
 } from './props'
 import { hash, noise, pick, random } from './rand'
+import { nursery, shopRow, tapri, yard } from './roadside'
 import type { Solid } from './tile'
 
 /** Places that direction boards point to, in the order of the BOARD sheet. The last three lie beyond the map. */
@@ -62,7 +63,13 @@ const ARROWS: readonly [number, number, number, number][] = [0, 1, 2].map(i => [
   ((i + 1) * 0.5) / 4 - 0.004,
   2 / 8 - 0.006
 ])
-const STONE: Rgb = [206, 192, 168]
+/** Ghat stone from under the water to the dry top: green slime, moss, stained, and pale. */
+const WET_STONE: readonly Rgb[] = [
+  [84, 92, 62],
+  [122, 122, 92],
+  [176, 168, 148],
+  [222, 212, 192]
+]
 const STEEL: Rgb = [128, 132, 136]
 const CABLE: Rgb = [30, 30, 32]
 
@@ -177,10 +184,14 @@ export interface Dressing {
   within: (x: number, z: number) => boolean
 }
 
+const cell = (x: number, z: number) => Math.round(z) * 65536 + Math.round(x)
+
 /** Everything people put up between the buildings: bunting, cables, kerbs, road signs, ghats, boats, and field walls. */
 export class Street {
   /** Filling stations, moved off the road to the nearest clear plot. */
   private stations: Spot[] | null = null
+  /** Cells of 1 m that roadside plots have filled so far. */
+  private readonly filled = new Set<number>()
 
   constructor(
     private readonly w: World,
@@ -213,8 +224,21 @@ export class Street {
       if (t.within(x, z)) t.solid.box(x, this.ground.at(x, z), z, 3, 14, 3, 1, 0)
   }
 
-  /** True where a filling station stands, so trees and stalls keep off. */
+  /** The shapes on roadside plots that you can make out from a few hundred metres. */
+  plotsFrom(m: MeshBuilder, ox: number, oz: number) {
+    const o = { x: 0, z: 0, dx: 0, dz: 0 }
+    const within = (x: number, z: number) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256
+    const { w } = this
+    for (const e of w.edgesIn(ox, oz, ox + 255, oz + 255)) {
+      if (w.edgeClass[e] > ROAD.tertiary || w.deck[e] || w.edgeLen[e] < 12) continue
+      w.along(e, w.edgeLen[e] / 2, o)
+      if (!inOldCity(o.x, o.z)) this.plots({ m, within }, e, o)
+    }
+  }
+
+  /** True where a filling station or a roadside plot stands, so trees and stalls keep off. */
   taken(x: number, z: number) {
+    if (this.filled.has(cell(x, z))) return true
     for (const s of this.fuel()) if ((s.x - x) ** 2 + (s.z - z) ** 2 < 170) return true
     return false
   }
@@ -699,7 +723,11 @@ export class Street {
   }
 
   /** Boundary walls around the empty plots beside a road, painted with adverts and pasted with bills. */
-  private plots(t: Dressing, e: number, o: { x: number; z: number; dx: number; dz: number }) {
+  private plots(
+    t: Pick<Dressing, 'm' | 'within'> & { solid?: Solid; lamps?: number[] },
+    e: number,
+    o: { x: number; z: number; dx: number; dz: number }
+  ) {
     const { w, ground } = this
     const { m, solid } = t
     const hw = w.edgeWidth[e] / 2
@@ -709,7 +737,8 @@ export class Street {
       for (let s = 6; s + step < w.edgeLen[e] - 4; s += step) {
         // Runs of about 40 m share an owner, a colour, and a gap or a wall.
         const run = hash(e, Math.floor(s / 39), side + 7)
-        if (run > 0.62) continue
+        const use = hash(e, Math.floor(s / 39), side + 29)
+        if (run > (use < 0.4 ? 0.62 : 0.85)) continue
         w.along(e, s, o)
         if (!t.within(o.x, o.z)) continue
         const cover = w.coverAt(o.x, o.z)
@@ -737,6 +766,26 @@ export class Street {
         const l = Math.hypot(b[0] - a[0], b[1] - a[1])
         const dx = (b[0] - a[0]) / l
         const dz = (b[1] - a[1]) / l
+        if (use >= 0.4) {
+          // Shops, a tea stall, saplings, or a builders' yard fill the plot instead of a wall.
+          const place: Spot = {
+            x: (a[0] + b[0]) / 2,
+            y: Math.max(ground.at(...a), ground.at(...b)),
+            z: (a[1] + b[1]) / 2,
+            dx: dx * side,
+            dz: dz * side
+          }
+          const r = random(e * 401 + Math.round(s) * 7 + side)
+          const nth = Math.round((s - 6) / step) % 6
+          if (use < 0.7) shopRow(t, place, l / 2, r)
+          else if (use < 0.8 ? nth % 3 === 1 : false) tapri(t, place, l / 2, r)
+          else if (use >= 0.8 && use < 0.9) nursery(t, place, l / 2, r)
+          else if (use >= 0.9) yard(t, place, l / 2, r)
+          else continue
+          for (let u = -4; u <= 4; u += 1)
+            for (let v = -6; v <= 2; v += 1) this.filled.add(cell(...at(place, u, v)))
+          continue
+        }
         const brick = run < 0.14
         const c = brick ? ([225, 205, 190] as const) : pick(FENCE, (run * 13) % 1)
         const [mx, mz] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
@@ -754,6 +803,7 @@ export class Street {
           1 / 3
         )
         m.box(a[0], y - 0.6, a[1], 0.17, h + 0.75, 0.17, dx, dz, L.CONCRETE, [206, 200, 190], 1 / 3)
+        if (!solid) continue
         solid.box(mx, y - 0.6, mz, l / 2, h + 0.6, 0.14, dx, dz)
         // The road side of the wall runs from b to a on the left of travel, and from a to b on the right.
         const face = (u: number): Point => [
@@ -908,9 +958,10 @@ export class Street {
     solid.box(s.x, s.y, s.z, 0.26, 0.8, 0.14, s.dx, s.dz)
   }
 
-  /** Stepped ghats where the town meets a lake, with moored boats, washing, and lotus beds. */
-  private shore(t: Dressing, ox: number, oz: number) {
+  /** Stepped ghats and river walls where the town meets a lake. Tiles with collision also get boats, washing, and lotus beds. */
+  shore(t: Pick<Dressing, 'm' | 'within'> & { solid?: Solid }, ox: number, oz: number) {
     const { w, ground } = this
+    const { solid } = t
     let wet = false
     for (let i = 0; i <= 8 && !wet; i++)
       for (let j = 0; j <= 8; j++) if (w.shoreAt(ox + i * 32, oz + j * 32) < 6) wet = true
@@ -962,28 +1013,14 @@ export class Street {
           // Order the cut so that the outward side of a to b faces the lake.
           let [p, q] = cut
           if ((q[1] - p[1]) * n[0] - (q[0] - p[0]) * n[1] > 0) [p, q] = [q, p]
-          for (let k = 0; k < 6; k++) {
-            const lo = -2 + k * 1.05
-            const y = level - 0.55 + k * 0.33
-            const p0 = out(p, lo)
-            const q0 = out(q, lo)
-            const p1 = out(p, lo + 1.05)
-            const q1 = out(q, lo + 1.05)
-            t.m.wall(
-              p0[0],
-              p0[1],
-              q0[0],
-              q0[1],
-              y - 0.6,
-              y,
-              0,
-              step / 3,
-              0,
-              0.2,
-              L.ASHLAR,
-              STONE,
-              190
-            )
+          // Runs of steps take turns with sheer stone walls, about 30 m each.
+          const wall = hash(Math.round(mx / 30), Math.round(mz / 30), 5) < 0.38
+          if (wall) {
+            const [p0, q0, p1, q1] = [out(p, -0.6), out(q, -0.6), out(p, 4.6), out(q, 4.6)]
+            const y = level + 1.2
+            const u = step / 3
+            t.m.wall(...p0, ...q0, level + 0.35, y, 0, u, 0, 0.3, L.STAINED, WET_STONE[2])
+            t.m.wall(...p0, ...q0, level - 1.2, level + 0.35, 0, u, 0, 0.5, L.RUBBLE, WET_STONE[0])
             t.m.quad(
               [
                 [q0[0], y, q0[1]],
@@ -993,22 +1030,57 @@ export class Street {
               ],
               [
                 [0, 0],
+                [u, 0],
+                [u, 1.7],
+                [0, 1.7]
+              ],
+              L.PAVER,
+              WET_STONE[3]
+            )
+            const l = Math.hypot(q0[0] - p0[0], q0[1] - p0[1]) || 1
+            const [dx, dz] = [(q0[0] - p0[0]) / l, (q0[1] - p0[1]) / l]
+            t.m.box(p0[0], level - 1, p0[1], 0.3, 2.5, 0.42, dx, dz, L.ASHLAR, WET_STONE[2])
+            const [cx, cz] = [(p0[0] + q0[0]) / 2, (p0[1] + q0[1]) / 2]
+            t.m.box(cx, y - 0.02, cz, l / 2, 0.16, 0.2, dx, dz, L.WHITE, WET_STONE[3], 1)
+          }
+          // From far away a flight is one slope.
+          const flights = wall ? 0 : solid ? 6 : 1
+          for (let k = 0; k < flights; k++) {
+            const deep = solid ? 1.05 : 6.3
+            const lo = -2 + k * deep
+            const y = level - 0.55 + k * 0.33
+            const rise = solid ? 0 : 1.65
+            const [p0, q0, p1, q1] = [out(p, lo), out(q, lo), out(p, lo + deep), out(q, lo + deep)]
+            // Moss darkens the steps that the lake covers for part of the year.
+            const c = solid ? WET_STONE[Math.min(3, Math.floor(k / 1.4))] : WET_STONE[2]
+            if (solid)
+              t.m.wall(...p0, ...q0, y - 0.6, y, 0, step / 3, 0, 0.2, L.ASHLAR, shade(c, 0.86), 190)
+            t.m.quad(
+              [
+                [q0[0], y, q0[1]],
+                [p0[0], y, p0[1]],
+                [p1[0], y + rise, p1[1]],
+                [q1[0], y + rise, q1[1]]
+              ],
+              [
+                [0, 0],
                 [step / 3, 0],
                 [step / 3, 0.35],
                 [0, 0.35]
               ],
               L.PAVER,
-              k < 2 ? [150, 150, 128] : [226, 214, 192]
+              c
             )
           }
           const top = level + 1.12
           const [p0, q0, p1, q1] = [out(p, -2.2), out(q, -2.2), out(p, 4.3), out(q, 4.3)]
-          t.solid.quad(
+          solid?.quad(
             [q0[0], level - 0.6, q0[1]],
             [p0[0], level - 0.6, p0[1]],
             [p1[0], top, p1[1]],
             [q1[0], top, q1[1]]
           )
+          if (!solid) continue
           if (r() < 0.3) {
             // Washing spread on the warm stone to dry.
             for (let k = 0; k < 4; k++) {
@@ -1052,7 +1124,7 @@ export class Street {
               const turn = (r() - 0.5) * 0.5
               const dx = -n[1] * Math.cos(turn) - n[0] * Math.sin(turn)
               const dz = n[0] * Math.cos(turn) - n[1] * Math.sin(turn)
-              boat(t.m, { x: bx, y: level, z: bz, dx, dz }, long, r, t.solid)
+              boat(t.m, { x: bx, y: level, z: bz, dx, dz }, long, r, solid)
               const post = out([mx, mz], -2.3)
               t.m.tube(post[0], level - 2, post[1], 0.07, 0.07, 2.9, 6, L.PAINT, [214, 92, 48])
               wire(
@@ -1066,10 +1138,10 @@ export class Street {
               )
             }
           }
-        } else if (r() < 0.16) {
+        } else if (solid && r() < 0.16) {
           const [lx, lz] = out([mx, mz], -4.5)
           if (w.shoreAt(lx, lz) < -2) lotus(t.m, lx, level + 0.03, lz, 3.4, 26, r)
-        } else if (r() < 0.35) {
+        } else if (solid && r() < 0.35) {
           const [bx, bz] = out([mx, mz], r() * 3 - 1)
           boulder(t.m, bx, ground.at(bx, bz), bz, 0.4 + r() * 0.7, r)
         }

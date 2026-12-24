@@ -540,7 +540,9 @@ export const SIGN_LAYERS = [
   L.SIGN_5,
   L.SIGN_6,
   L.SIGN_7,
-  L.SIGN_8
+  L.SIGN_8,
+  L.SIGN_9,
+  L.SIGN_10
 ]
 
 /** The part of its layer that shows board n. */

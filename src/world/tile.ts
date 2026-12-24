@@ -7,11 +7,13 @@ import {
   facadeLayer,
   hasHoarding,
   hasMast,
+  longest,
   roughSide,
   wallColor
 } from './buildings'
 import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World } from './data'
 import { Ground, SIDE, STEP, sample } from './ground'
+import { byLake, lakeBays, lakeRoof } from './lakeside'
 import { onLandmark, underAwning } from './landmarks/clear'
 import { L } from './layers'
 import {
@@ -302,6 +304,8 @@ export class Tiler {
     this.roads(m, ox, oz, 256, grid, side, 0, null)
     const g = (x: number, z: number) => sample(grid, side, (x - ox) / step, (z - oz) / step)
     for (const b of this.built.list(tx, tz)) this.simple(m, b, g, true)
+    this.street.shore({ m, within: () => true }, ox, oz)
+    this.street.plotsFrom(m, ox, oz)
     utilities(this.w, m, g, (x, z) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256, 0)
     return {
       tx,
@@ -325,9 +329,15 @@ export class Tiler {
     const step = 64
     const side = 1024 / step + 1
     const grid = new Float32Array(side * side)
+    let low = 1e9
+    let high = -1e9
     for (let j = 0; j < side; j++)
-      for (let i = 0; i < side; i++)
-        grid[j * side + i] = this.ground.base(ox + i * step, oz + j * step)
+      for (let i = 0; i < side; i++) {
+        const y = this.ground.base(ox + i * step, oz + j * step)
+        grid[j * side + i] = y
+        low = Math.min(low, y)
+        high = Math.max(high, y)
+      }
     this.roads(m, ox, oz, 1024, grid, side, horizon ? -2 : -1, null)
     const g = (x: number, z: number) => sample(grid, side, (x - ox) / step, (z - oz) / step)
     for (let i = 0; i < 4; i++)
@@ -346,7 +356,10 @@ export class Tiler {
       tx: bx,
       tz: bz,
       city: m.build(),
-      terrain: this.terrain(ox, oz, 1024, step, (x, z) => this.ground.base(x, z)).build(),
+      // Hills need a finer mesh, or their gullies and ridges flatten out.
+      terrain: this.terrain(ox, oz, 1024, high - low > 70 ? 32 : step, (x, z) =>
+        this.ground.base(x, z)
+      ).build(),
       river: null,
       trees: NONE,
       lamps: NONE,
@@ -450,6 +463,24 @@ export class Tiler {
         layer,
         c
       )
+      if (!clutter || !byLake(b)) continue
+      const [nx, nz] = [(d[1] - a[1]) / l, -(d[0] - a[0]) / l]
+      const [mx, mz] = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2]
+      if (![8, 14, 22].some(k => this.w.shoreAt(mx + nx * k, mz + nz * k) < 0)) continue
+      if (this.built.at(mx + nx * 3, mz + nz * 3, b)) continue
+      const f = { a, d, len: l, nx, nz, dx: -nz, dz: nx, bays: n }
+      const copy = b.look?.sides?.[i]
+      lakeBays(
+        m,
+        f,
+        y,
+        fh,
+        floors,
+        c,
+        b.seed + (copy ? i : Math.round(a[0])),
+        copy ? 1.05 : 0.8,
+        false
+      )
     }
     const shed = b.type === BUILDING.industrial
     m.cap(
@@ -469,6 +500,12 @@ export class Tiler {
     const l = Math.hypot(e[0] - p[k][0], e[1] - p[k][1]) || 1
     const dx = (e[0] - p[k][0]) / l
     const dz = (e[1] - p[k][1]) / l
+    if (byLake(b)) {
+      const f = b.front < p.length ? b.front : longest(p)
+      const [a, d] = [p[f], p[(f + 1) % p.length]]
+      const w = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1
+      if (lakeRoof(m, b, top, c, fh, (d[0] - a[0]) / w, (d[1] - a[1]) / w, false)) return
+    }
     if (hasMast(b)) mast(m, cx, top, cz, 9 + b.floors, 0)
     else if (b.floors > 1 && hash(b.seed, 46) < 0.45) {
       const [x, z] = at(k, 0.36)
@@ -1926,7 +1963,10 @@ export class Tiler {
         }
         // Lakeside promenades are lined with palms and neem.
         const d = w.shoreAt(x, z)
-        if (d > 3 && d < 14 && r() > 0.72) put(r() > 0.5 ? TREE.palm : TREE.neem, x, z, s)
+        if (d > 3 && d < 16 && inOldCity(x, z)) {
+          // Old trees shade the ghats between the houses.
+          if (r() > 0.45) put(r() > 0.6 ? TREE.neem : TREE.fig, x, z, s * 1.15)
+        } else if (d > 3 && d < 14 && r() > 0.72) put(r() > 0.5 ? TREE.palm : TREE.neem, x, z, s)
       }
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
     for (const e of w.edgesIn(ox, oz, ox + 255, oz + 255)) {

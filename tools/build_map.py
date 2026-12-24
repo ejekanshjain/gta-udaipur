@@ -958,6 +958,49 @@ def put(name, data):
     blob.extend(data)
 
 
+# ---------------------------------------------------------------- hills
+def carve(h0, keep):
+    """Cuts gullies into steep open hillsides, which the elevation model is too coarse to hold. keep is 0 where the land must stay."""
+    rows, cols = h0.shape
+    slope = np.hypot(*np.gradient(blur(h0, 1.2), HSTEP))
+    k = np.clip((slope - 0.09) / 0.16, 0, 1)
+    k = np.clip(blur(k * k * (3 - 2 * k), 1) * 1.3, 0, 1) * keep
+    rng = np.random.default_rng(7)
+    rough = sum(blur(rng.standard_normal(h0.shape), s) * s * a for s, a in ((0.7, 9), (1.6, 16)))
+    h = h0 + rough * k
+    near = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+    for _ in range(7):
+        # Water takes the steepest way down. Where much of it meets, it cuts deeper.
+        best, to = np.zeros(h.shape), np.arange(h.size).reshape(h.shape)
+        ids = to.copy()
+        for dy, dx in near:
+            drop = (h - np.roll(h, (-dy, -dx), (0, 1))) / math.hypot(dy, dx)
+            better = drop > best
+            best = np.where(better, drop, best)
+            to = np.where(better, np.roll(ids, (-dy, -dx), (0, 1)), to)
+        flow, down = [1.0] * h.size, to.ravel().tolist()
+        for i in np.argsort(-h, axis=None).tolist():
+            if down[i] != i:
+                flow[down[i]] += flow[i]
+        flow = np.array(flow).reshape(h.shape)
+        cut = np.minimum(1.1 * np.sqrt(np.minimum(flow, 160)) * best / HSTEP, 5) * 1.6
+        h = h - cut * k
+        h = h * 0.9 + blur(h, 0.6) * 0.1
+    d = h - h0
+    # Spurs stand as far above the old slope as gullies lie below it.
+    d = d - blur(d, 5)
+    return h0 + np.clip(d * 1.5, -20, 16) * k
+
+
+# Roads, paths, houses, and lookouts keep the ground they were placed on.
+still = Raster(HSTEP)
+for e in edges:
+    still.line(e['p'], 1, HSTEP * 3)
+spots = [p[0] for items in out_b.values() for *_, p in items]
+for (x, z), r in [(s, 1.6) for s in spots] + [((612, 1458), 3), ((-6685, -5303), 3), ((570, 1172), 3)]:
+    u, v = (x - X0) / HSTEP, (z - Z0) / HSTEP
+    still.d.ellipse((u - r, v - r, u + r, v + r), fill=1)
+base = carve(base, np.clip(blur(1.0 - (still.arr() > 0), 1) * 1.6 - 0.6, 0, 1))
 hmin = float(base.min()) - 2
 put('height', np.round((base - hmin) * 50).clip(0, 65535).astype('<u2').tobytes())
 put('shore', np.round(np.clip(sdf, -126, 126)).astype(np.int8).tobytes())

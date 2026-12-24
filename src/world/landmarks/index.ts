@@ -4,6 +4,18 @@ import { lokKala, saraswati, udaivilas } from './civic'
 import { karniMata, monsoonPalace, neemachMata, ropewayLine } from './hills'
 import { Kit } from './kit'
 import { arsiVilas, doodhTalai, jagMandir, lakePalace, mohanMandir } from './lake'
+import {
+  ambraiPark,
+  fatehpuraMarket,
+  gauravKendra,
+  gurudwara,
+  rajivGandhiGarden,
+  rkCircle,
+  roseGarden,
+  tibetanMarket,
+  vintageCars,
+  zooGate
+} from './loved'
 import { cityPalace, lakeSide, palaceHotels } from './palace'
 import {
   bund,
@@ -205,6 +217,23 @@ const SITES: Site[] = [
   { name: 'Bahubali Hills', x: -6685, z: -5303, range: 1500, near: 150, build: bahubali },
   { name: 'Machla Magra Lookout', x: 612, z: 1458, range: 1500, near: 150, build: machlaPlatform },
   { name: 'Pratap Park', x: -2326, z: 683, range: 1800, near: 200, build: pratapPark },
+  {
+    name: 'Rajiv Gandhi Garden',
+    x: -2282,
+    z: -2342,
+    range: 900,
+    near: 130,
+    build: rajivGandhiGarden
+  },
+  { name: 'Pratap Gaurav Kendra', x: -1180, z: -5482, range: 5000, near: 200, build: gauravKendra },
+  { name: 'Tibetan Market', x: 322, z: 336, range: 500, near: 110, build: tibetanMarket },
+  { name: 'Sajjangarh Zoo Gate', x: -3683, z: -2063, range: 900, near: 130, build: zooGate },
+  { name: 'Gulab Bagh Rose Garden', x: 955, z: 480, range: 700, near: 130, build: roseGarden },
+  { name: 'Ambrai Ghat', x: -398, z: -172, range: 400, near: 120, build: ambraiPark },
+  { name: 'Vintage Car Museum', x: 1074, z: 82, range: 700, near: 120, build: vintageCars },
+  { name: 'Gurudwara', x: 2535, z: -309, range: 1800, near: 150, build: gurudwara },
+  { name: 'RK Circle', x: 1645, z: -3398, range: 900, near: 130, build: rkCircle },
+  { name: 'Fatehpura Market', x: 515, z: -3666, range: 500, near: 110, build: fatehpuraMarket },
   { name: 'Airport', x: 21000, z: -4700, range: 16000, near: 1500, build: airport },
   { name: 'Udaipur City Station', x: 1620, z: 948, range: 2500, near: 260, build: station }
 ]

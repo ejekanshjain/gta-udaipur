@@ -980,7 +980,16 @@ SIGNS = [
     ('Aravalli Antiques', 'लकड़ी की नक्काशी', '#2d1a10', '#e8b45a'), ('राजस्थानी साफ़ा', 'Turban & Sherwani', '#c2182b', '#fff0c2'),
     ('मसाला चौक', 'Tea • Saffron • Spices', '#f4e3b0', '#7a2a10'), ('Pichola Silver', 'चाँदी के झुमके', '#1c1f3a', '#e8e8f2'),
     ('फोटो स्टूडियो', 'Passport Photo 5 Min', '#0a4fa8', '#ffffff'), ('Lal Ghat Cafe', 'Coffee • Pancake • Wi-Fi', '#f3e8d2', '#5b2b12'),
-    ('गणेश पूजा भंडार', 'Puja Samagri', '#ff8a1c', '#7a0f0f'), ('Block Print House', 'हाथ की छपाई', '#1f4f5f', '#ffe3a8')]
+    ('गणेश पूजा भंडार', 'Puja Samagri', '#ff8a1c', '#7a0f0f'), ('Block Print House', 'हाथ की छपाई', '#1f4f5f', '#ffe3a8'),
+    # The newer city: SIGN_9 and SIGN_10.
+    ('लक्ष्य कोचिंग', 'RAS • Patwar • Police • SSC', '#d3131b', '#ffe63d'), ('Aravalli Tiles', 'Sanitary • Granite • Kota Stone', '#ffffff', '#0b3f8c'),
+    ('Navjeevan Diagnostics', 'खून की जाँच', '#e9f6f4', '#0a7d72'), ('Dream Fitness Gym', 'Unisex • AC', '#111111', '#ff5a1f'),
+    ('राज फर्नीचर', 'Sofa • Bed • Almirah', '#5c2a12', '#ffdf9a'), ('Mewar Motors', 'Sale & Service', '#10254f', '#f4f6fa'),
+    ('Girwa Public Library', 'AC Reading Room • 24x7', '#f5d90a', '#141414'), ('श्याम ट्रेडर्स', 'सीमेंट सरिया', '#f0801c', '#ffffff'),
+    ('Smile Dental Care', 'Dr Clinic • 1st Floor', '#ffffff', '#1586c9'), ('Property Point', 'प्लॉट मकान दुकान', '#0f6b3c', '#ffffff'),
+    ('Little Stars Play School', 'नर्सरी एडमिशन ओपन', '#ff9ec4', '#3a1d8a'), ('बालाजी टायर', 'Puncture • Nitrogen • Alignment', '#1c1c1e', '#ffd21f'),
+    ('Lake City Electronics', 'TV • Fridge • Cooler', '#b80f2e', '#ffffff'), ('Pizza Adda', 'Burger • Shake • Pasta', '#f7f3e8', '#d0261c'),
+    ('सांवरिया स्वीट्स', 'Paneer • Mithai • Namkeen', '#7c1024', '#ffd97a'), ('Solar Udaipur', 'सोलर पैनल सब्सिडी', '#0d5fa6', '#ffe14d')]
 
 
 def fit(text, path, w, h):
@@ -1146,7 +1155,7 @@ def md_side(seed):
     return weather(l, 0.45)
 
 
-def sh_glass(seed):
+def sh_glass(seed, pal=('#c9402e', '#e3a335', '#2f6f9c', '#d8d0c0', '#44855a', '#8c3f74', '#23303e', '#e07f8f')):
     """A modern showroom: glass front, bright ceiling, stocked shelves, and a glass door."""
     R = np.random.default_rng(seed)
     l = plaster(seed, 0.2)
@@ -1155,7 +1164,6 @@ def sh_glass(seed):
     l.put(m, rgb('#d9d2c4') * (0.75 + 0.35 * np.clip(1 - y, 0, 1))[..., None], h=-0.38, r=0.6, e=0.9)
     l.put(rects(l, (0.03, 0.10, 0.97, 0.20)), '#f3efe4', h=-0.3, e=1.0)
     l.put(rects(l, *[(0.10 + i * 0.2, 0.135, 0.20 + i * 0.2, 0.155) for i in range(5)]), '#ffffff', e=1.0)
-    pal = ['#c9402e', '#e3a335', '#2f6f9c', '#d8d0c0', '#44855a', '#8c3f74', '#23303e', '#e07f8f']
     for row in range(4):
         y1 = 0.42 + row * 0.13
         for i in range(26):
@@ -1171,6 +1179,48 @@ def sh_glass(seed):
     metal(l, rects(l, (0.02, 0.085, 0.98, 0.105), (0.02, 0.97, 0.98, 0.995), (0.02, 0.09, 0.036, 0.99), (0.964, 0.09, 0.98, 0.99), (0.57, 0.1, 0.582, 0.98), (0.875, 0.1, 0.887, 0.98), (0.57, 0.27, 0.887, 0.282)), '#c9ccce', h=0.02, e=0.0)
     metal(l, rects(l, (0.60, 0.55, 0.608, 0.74)), '#e8e8e8', h=0.06, e=0.0)
     return weather(l, 0.2)
+
+
+def sh_garage(seed):
+    """A workshop with its shutter up: stacked tyres, tools on a board, oil cans, and a stained floor."""
+    R = np.random.default_rng(seed)
+    l = plaster(seed, 0.8)
+    m = rects(l, (0.05, 0.12, 0.95, 0.99))
+    y, x = np.mgrid[0:S, 0:S] / S
+    l.put(m, tone(tex('concrete_wall_008', scale=2), '#6d655a') * (0.42 + 0.35 * np.clip(1 - np.abs(y - 0.45) * 2, 0, 1))[..., None], h=-0.42, r=0.8, e=0.35)
+    metal(l, rects(l, (0.04, 0.10, 0.96, 0.17)), '#5d7687', h=0.03, e=0.0)
+    l.put(rects(l, (0.50, 0.26, 0.90, 0.54)), '#8c6d45', h=-0.36, e=0.4)
+    for _ in range(26):
+        a, b = R.uniform(0.52, 0.87), R.uniform(0.28, 0.48)
+        l.put(rects(l, (a, b, a + R.uniform(0.006, 0.02), b + R.uniform(0.02, 0.07))), rgb(['#c8ccd0', '#b8412c', '#23303e', '#d6a72e'][R.integers(4)]), h=-0.33, e=0.4)
+    for px in (0.08, 0.255):
+        for k in range(7):
+            b = 0.985 - k * 0.085
+            l.put(rects(l, (px, b - 0.08, px + 0.165, b)), '#1d1d1f', h=-0.18, r=0.8, e=0.25)
+            l.put(rects(l, (px + 0.008, b - 0.056, px + 0.157, b - 0.024)), rgb('#34353a') * R.uniform(0.8, 1.3), h=-0.15, e=0.25)
+    l.put(rects(l, (0.48, 0.74, 0.92, 0.765)), '#7a5a3c', h=-0.14, e=0.3)
+    l.put(rects(l, (0.50, 0.765, 0.53, 0.985), (0.87, 0.765, 0.90, 0.985)), '#4a3626', h=-0.18, e=0.2)
+    for i in range(7):
+        a = 0.50 + i * 0.057
+        t = R.uniform(0.05, 0.12)
+        l.put(rects(l, (a, 0.74 - t, a + 0.045, 0.74)), rgb(['#d8281e', '#e8b423', '#2c6fb0', '#e8e6de', '#2e8a4c'][R.integers(5)]), h=-0.12, e=0.4)
+    l.put(rects(l, (0.56, 0.82, 0.70, 0.985), (0.72, 0.84, 0.84, 0.985)), '#b4261c', h=-0.2, e=0.25)
+    return weather(l, 0.7)
+
+
+def md_stone(seed):
+    """The front of a newer house: slabs of pale stone, a wide steel window, and a dark granite band."""
+    l = plaster(seed, 0.12)
+    l.put(rects(l, (0, 0, 1, 1)), tone(tex('concrete_wall_008', scale=1), '#d9c9ac'), h=0.0, r=0.5)
+    for i in range(8):
+        off = 0.25 if i % 2 else 0.0
+        l.put(rects(l, (0, i / 8, 1, i / 8 + 0.005), *[((off + j * 0.5) % 1, i / 8, (off + j * 0.5) % 1 + 0.006, (i + 1) / 8) for j in range(2)]), '#94866e', h=-0.012)
+    l.put(rects(l, (0, 0.0, 1, 0.045)), '#3b3433', h=0.05, r=0.25)
+    opening(l, 0.12, 0.27, 0.88, 0.72, seed)
+    metal(l, rects(l, (0.12, 0.27, 0.88, 0.285), (0.12, 0.705, 0.88, 0.72), *[(x, 0.27, x + 0.014, 0.72) for x in (0.12, 0.366, 0.612, 0.866)]), '#3c4147', h=-0.05, e=0.0)
+    l.put(rects(l, (0.08, 0.72, 0.92, 0.745)), '#2d292a', h=0.08, r=0.25)
+    chhajja(l, 0.06, 0.94, 0.20)
+    return weather(l, 0.25)
 
 
 # ------------------------------------------------------------------ sheets of small prints. Each cell is cut out by its uv range
@@ -1880,6 +1930,8 @@ def aged(l, seed, k=1.0):
 AGES = (('HV_BLANK', 'NX'), ('HV_WIN', 'NX'), ('HV_WIN_SHUT', 'NX'), ('HV_SHUT_TEAL', 'NX'), ('HV_SHUT_BROWN', 'X'), ('HV_ARCADE', 'X'), ('MD_WIN', 'X'), ('MD_BLANK', 'X'))
 LAYERS += [('TIN_RUST', tin_rust), ('TARP', tarp)]
 LAYERS += [(f'{n}_{a}', dict(LAYERS)[n]) for n, ages in AGES for a in ages]
+LAYERS += [('SIGN_9', lambda: signs(9)), ('SIGN_10', lambda: signs(10)), ('SH_GARAGE', lambda: sh_garage(131)), ('MD_STONE', lambda: md_stone(132)),
+           ('SH_GLASS_B', lambda: sh_glass(133, ('#e9e6df', '#cfd6da', '#b9a78c', '#8fa7b3', '#f4f2ec', '#5d6b73', '#d8cbb4', '#a8b9a0')))]
 
 
 def bake(i):

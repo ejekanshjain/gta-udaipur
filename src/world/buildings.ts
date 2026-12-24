@@ -2,6 +2,7 @@ import { BUILDING, type Building, type Point, USE, ZONE } from './data'
 import { agedWall, copiedFront, roofThings, worn } from './facade'
 import { at3, type BuildContext, type Front, lerp, on, type Shape, spotOn } from './front'
 import { parseSide } from './fronts'
+import { byLake, lakeBays, lakeRoof } from './lakeside'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import {
@@ -144,9 +145,12 @@ const NEW_SHOPS = [
   L.SH_GLASS,
   L.SH_SHUT_A,
   L.SH_SHOWROOM,
-  L.SH_GLASS,
+  L.SH_GLASS_B,
   L.SH_SHUT_B,
+  L.SH_GARAGE,
   L.SH_SHOES,
+  L.SH_GLASS_B,
+  L.SH_SHUT_A,
   L.SH_BAGS
 ]
 /** Shopfronts without lettering, which can be turned round for variety. */
@@ -176,9 +180,13 @@ const TRADE: Record<number, readonly number[]> = {
   [L.SH_CLOTH]: [4, 14, 1, 24, 58, 65, 71],
   [L.SH_PUPPETS]: [21, 1],
   [L.SH_GLASS]: [13, 35, 7, 38, 15, 31, 20, 33, 27, 9],
-  [L.MD_DOOR]: [47, 34, 26, 37]
+  [L.SH_GLASS_B]: [73, 74, 76, 77, 80, 82, 84, 85, 87],
+  [L.SH_GARAGE]: [83, 77, 41, 11, 10],
+  [L.MD_DOOR]: [47, 34, 26, 37, 72, 75, 78, 80]
 }
 const ANY = [2, 8, 10, 11, 13, 15, 16, 19, 23, 25, 26, 30, 33, 37, 40, 41, 43, 44, 46, 59, 68]
+/** Boards of the newer city, where classes, clinics, and dealers rent the upper floors. */
+const MODERN = [72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 34, 47, 13, 15, 33]
 /** Boards that guesthouses and cafes of the old city hang on their upper floors. */
 const UPSTAIRS = [57, 69, 62, 59, 56, 32, 51, 55, 2, 25]
 const BY_USE: Record<number, readonly number[]> = {
@@ -219,7 +227,17 @@ export function buildingHeight(b: Building) {
 
 /** Colour of the walls, shared by near and distant versions. */
 export function wallColor(b: Building): Rgb {
-  if (b.look?.wall) return b.look.wall
+  const paint = b.look?.wall
+  // Limewash by the lake is never far from white, so strong colours fade there.
+  if (paint && byLake(b)) {
+    const k = Math.max(0, Math.min(0.6, (Math.max(...paint) - Math.min(...paint) - 24) / 70))
+    return [
+      paint[0] + (246 - paint[0]) * k,
+      paint[1] + (240 - paint[1]) * k,
+      paint[2] + (226 - paint[2]) * k
+    ]
+  }
+  if (paint) return paint
   const r = hash(b.seed, 3)
   if (b.zone === ZONE.lakefront) return pick(LAKE, r)
   if (b.type <= BUILDING.haveli) return pick(OLD, r)
@@ -307,9 +325,17 @@ export function facadeLayer(b: Building) {
     case BUILDING.haveli:
       return r < 0.35 ? L.HV_WIN : r < 0.6 ? L.HV_PAIR : r < 0.8 ? L.HV_WIN_SHUT : L.HV_ARCADE
     case BUILDING.house:
-      return r < 0.35 ? L.MD_WIN : r < 0.6 ? L.MD_WIN_B : r < 0.85 ? L.MD_SLIDE : L.MD_BALC
+      return r < 0.35
+        ? L.MD_WIN
+        : r < 0.6
+          ? L.MD_WIN_B
+          : r < 0.8
+            ? L.MD_SLIDE
+            : r < 0.92
+              ? L.MD_STONE
+              : L.MD_BALC
     case BUILDING.shop:
-      return r < 0.4 ? L.MD_SLIDE : r < 0.7 ? L.OF_STRIP : L.MD_WIN
+      return r < 0.2 ? L.MD_STONE : r < 0.4 ? L.MD_SLIDE : r < 0.7 ? L.OF_STRIP : L.MD_WIN
     case BUILDING.apartment:
       return b.use === USE.hotel ? L.MD_BALC : r < 0.7 ? L.AP_WIN : L.MD_SLIDE
     case BUILDING.office:
@@ -346,7 +372,7 @@ export function addBuilding(c: BuildContext, b: Building) {
   roof(c, s)
 }
 
-function longest(p: readonly Point[]) {
+export function longest(p: readonly Point[]) {
   let best = 0
   let at = 0
   for (let i = 0; i < p.length; i++) {
@@ -401,6 +427,8 @@ function walls(c: BuildContext, s: Shape) {
     if (copy) {
       const f: Front = { a, d, len, nx, nz, dx: (d[0] - a[0]) / len, dz: (d[1] - a[1]) / len, bays }
       copiedFront(c, s, f, parseSide(copy), roomFor(c, f))
+      if (byLake(b) && facesLake(c, b, mx, mz, nx, nz))
+        lakeBays(m, f, y, s.fh, s.floors, s.wall, b.seed + i, 1.05, true)
       continue
     }
     if (!isFront) {
@@ -560,7 +588,8 @@ function frontage(
   }
   if (old && floors > 1) upstairs(c, s, f, style, main, first)
   if (!deep) ledges(c, s, f, old ? wall : s.r() < 0.5 ? trim : shade(wall, 0.92))
-  if (old && !deep) jharokhas(c, s, f)
+  if (lake && byLake(b)) lakeBays(m, f, y, fh, floors, wall, b.seed + Math.round(a[0]), 0.8, true)
+  else if (old && !deep) jharokhas(c, s, f)
   else if (b.type === BUILDING.house || b.type === BUILDING.apartment) {
     balconies(c, s, f, trim)
     if (first && b.type === BUILDING.house && floors > 1 && len > 4.5) frame(c, s, f)
@@ -1236,12 +1265,27 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
     }
   }
   if (hash(s.b.seed, 33) < 0.7) glow(c.lamps, ...at3(on(f, f.len / 2, 1.4), s.y + 2.6))
+  if (s.b.type >= BUILDING.shop && s.floors > 1)
+    // Classes, clinics, and dealers upstairs hang their boards between the windows.
+    for (let i = 0; i < Math.min(3, s.floors - 1); i++) {
+      if (hash(s.b.seed, 150 + i) > 0.6) continue
+      const half = Math.min(f.len * 0.42, 2.1 + hash(s.b.seed, 154 + i) * 1.4)
+      const t = half + 0.15 + hash(s.b.seed, 158 + i) * (f.len - half * 2 - 0.3)
+      const y = s.y + (i + 1) * s.fh - 0.22
+      const n = pick(MODERN, hash(s.b.seed, 162 + i))
+      const [x, z] = on(f, t, 0.1)
+      m.box(x, y, z, half, half * 0.26, 0.08, f.dx, f.dz, L.PAINT, [66, 66, 70], 1, true, true)
+      board(m, on(f, t - half, 0.2), on(f, t + half, 0.2), y + 0.02, half * 0.25, n)
+    }
   let k = 0
   while (k < f.bays) {
     const span = Math.min(f.bays - k, s.r() < 0.35 ? 2 : 1)
     const mid = (k + span / 2) * w
     const half = (span * w) / 2 - 0.12
-    const sign = pick((k === 0 && BY_USE[s.b.use]) || TRADE[bay[k]] || ANY, s.r())
+    const sign = pick(
+      (k === 0 && BY_USE[s.b.use]) || TRADE[bay[k]] || (s.b.type > BUILDING.haveli ? MODERN : ANY),
+      s.r()
+    )
     const h = Math.min(0.95, half * 0.32)
     const y = s.y + 2.72
     const l = on(f, mid - half, 0.16)
@@ -1488,7 +1532,7 @@ function roof(c: BuildContext, s: Shape) {
     old &&
     area > 50 &&
     b.floors > 1 &&
-    r() < (b.type === BUILDING.haveli || b.zone === ZONE.lakefront ? 0.5 : 0.2)
+    (byLake(b) ? hash(b.seed, 120) < 0.3 : r() < (b.type === BUILDING.haveli ? 0.5 : 0.2))
   // Pierced stone rails crown the better houses. The strip comes from the arcade's balustrade.
   const jali = old && r() < 0.42
   const h = jali ? 0.85 : 0.5 + r() * 0.65
@@ -1560,7 +1604,9 @@ function roof(c: BuildContext, s: Shape) {
   const l = Math.hypot(d[0] - a[0], d[1] - a[1])
   const dx = (d[0] - a[0]) / l
   const dz = (d[1] - a[1]) / l
+  const raised = byLake(b) && !cafe && lakeRoof(m, b, top, s.wall, s.fh, dx, dz, true)
   if (b.look?.roof !== undefined) return roofThings(c, s, [cx, cz], dx, dz)
+  if (raised) return
   // Spots stay between the middle of the roof and its corners, which keeps them inside convex outlines.
   const spot = (k: number, t: number) => lerp([cx, cz], p[k % p.length], t)
   const k0 = Math.floor(r() * p.length)

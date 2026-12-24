@@ -198,7 +198,12 @@ export function terrainMaterial(
       uniform sampler2DArray uAlbedo; uniform sampler2DArray uSurface;
       varying vec4 vTint; varying vec4 vMeta;
       ${PERTURB}
-      vec3 mat(vec2 p, float layer) { return texture(uAlbedo, vec3(p, layer)).rgb; }`,
+      vec3 mat(vec2 p, float layer) { return texture(uAlbedo, vec3(p, layer)).rgb; }
+      float dot2(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float blobs(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(dot2(i), dot2(i + vec2(1, 0)), f.x), mix(dot2(i + vec2(0, 1)), dot2(i + 1.0), f.x), f.y);
+      }`,
     map: /* glsl */ `
       vec2 gp = vWorld.xz;
       vec4 w = vMeta / max(0.001, dot(vMeta, vec4(1.0)));
@@ -211,7 +216,15 @@ export function terrainMaterial(
       // A second, larger sample breaks up visible tiling.
       float macro = dot(mat(gp.yx / 61.0 + 0.37, ${L.GRASS}.0), vec3(0.333));
       c *= mix(1.0, 0.55 + macro * 1.4, 0.6);
-      diffuseColor.rgb = c * pow(vTint.rgb, vec3(2.2)) * 1.2;`,
+      diffuseColor.rgb = c * pow(vTint.rgb, vec3(2.2)) * 1.2;
+      // Past the reach of the drawn trees, hillsides keep their thorn scrub as dark clumps, thicker in the gullies.
+      float away = length(vViewPosition);
+      if (away > 160.0 && w.w < 0.3) {
+        float tilt = smoothstep(0.998, 0.95, inverseTransformDirection(normalize(vNormal), viewMatrix).y);
+        float clump = blobs(gp / 9.0) * 0.5 + blobs(gp / 23.0) * 0.32 + blobs(gp / 140.0) * 0.3;
+        float cover = smoothstep(0.62 - tilt * 0.12 - w.y * 0.1, 0.78 - tilt * 0.12, clump) * (0.25 + tilt * 0.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - tilt * 0.22), vec3(0.034, 0.042, 0.018), cover * smoothstep(160.0, 420.0, away));
+      }`,
     emissive: /* glsl */ `
       float gloss = 0.0;
       ${WET}
