@@ -7,6 +7,7 @@ import { ROAD } from '../world/data'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { rumble } from './gamepad'
+import { Mood } from './moods'
 import { MOUNTS, type Mount, RIDABLE, type Ridable, ridable } from './mounts'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
@@ -63,20 +64,28 @@ export class Riding {
   private flight = 0
   private front = 0
   private rear = 0
-  private wantAt = 0
+  /** How far the reins are pulled: -1 left, 1 right. It builds while a key is down and lets go at once. */
+  private hand = 0
   private want = 0
+  /** Turning speed that a wall ahead asks for, and seconds spent pushing without getting anywhere. */
+  private guide = 0
+  private pinned = 0
+  private easing = 0
+  private easeTo = 1
   private leap = false
   private swayV = 0
   private kickAt = 0
   private kick = 0
   private buckFor = 0
-  private tired = 0
+  private tired = false
+  private braking = false
   private hoofAt = 0
   private patFor = 0
   private readonly reach = new THREE.Vector3()
   private lastShout = -99
 
   constructor(private readonly g: Game) {
+    this.mood = new Mood(g, this)
     g.saves.add('mount', {
       write: () => this.mine,
       read: d => {
@@ -101,6 +110,7 @@ export class Riding {
       air: null,
       swim: false,
       kneel: false,
+      graze: false,
       buck: 0,
       floor: (x, z) => this.floor(x, z)
     }
@@ -184,14 +194,17 @@ export class Riding {
     this.beast = a
     this.pos.copy(a.position)
     this.last.copy(this.pos)
-    this.heading = this.lastHeading = this.wantAt = a.heading
-    this.speed = this.turning = this.vy = this.air = this.want = 0
+    this.heading = this.lastHeading = a.heading
+    this.speed = this.turning = this.vy = this.air = this.want = this.hand = 0
+    this.guide = this.pinned = this.easing = 0
+    this.mood.settle()
     this.wind = 1
-    this.sway = this.swayV = this.buckFor = this.tired = this.patFor = 0
+    this.sway = this.swayV = this.buckFor = this.patFor = 0
+    this.tired = false
     this.leap = false
     this.front = this.rear = a.position.y
     this.sync(1)
-    this.rein.kneel = this.rein.swim = false
+    this.rein.kneel = this.rein.swim = this.rein.graze = false
     this.rein.buck = 0
     this.rein.air = null
     a.steerBy(this.rein)
@@ -209,6 +222,21 @@ export class Riding {
     a.steerBy(this.rein)
     const owner = g.fauna.owner(a)
     if (owner) this.steal(a, owner)
+  }
+
+  /** Jumps a step to the side, away from a noise. */
+  shy(from: THREE.Vector3) {
+    const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)]
+    const left = (from.x - this.pos.x) * c - (from.z - this.pos.z) * s > 0
+    this.guide = left ? -2.4 : 2.4
+    this.startled = 0.35
+    this.g.camera.jolt(0.12)
+  }
+  private startled = 0
+
+  /** People stop to admire it. */
+  show() {
+    this.applaud(12, 'photo')
   }
 
   /** Someone was minding this animal. */
@@ -250,66 +278,94 @@ export class Riding {
   /** Runs once a frame before physics. */
   control(dt: number) {
     const { g } = this
-    const { input, camera, player } = g
+    const { input, player } = g
     const a = this.beast
     if (!a) return
     player.aiming =
       this.phase === 'ride' && !player.frozen && g.combat.oneHanded && input.held('aim')
     if (this.phase !== 'ride') return
     const { spec } = this
-    let mx = player.frozen ? 0 : input.moveX
+    const mx = player.frozen ? 0 : input.moveX
     const my = player.frozen ? 0 : input.moveY
-    const push = Math.min(1, Math.hypot(mx, my))
     const wild = this.buckFor > 0
     if (wild) this.wrestle(dt, mx)
+    if (this.beast !== a) return
     if (input.hit('enter') && !player.frozen && !wild) {
       this.getOff()
       return
     }
-    if (wild) mx = 0
-    const spur = input.held('sprint') && push > 0.4 && this.wind > 0.02 && !wild
+    // The keys pull the reins as a wheel turns a car, whatever the camera looks at. Back slows it, then steps it back.
+    const to = wild ? 0 : clamp(mx, -1, 1)
+    const eases = to * this.hand < 0 || Math.abs(to) < Math.abs(this.hand)
+    this.hand += clamp(to - this.hand, -dt * (eases ? 11 : 5.5), dt * (eases ? 11 : 5.5))
+    const go = my > 0.1
+    const back = my < -0.3
+    const spur = input.held('sprint') && my > 0.4 && this.wind > 0.02 && !wild
     const wet = this.rein.swim
+    const pace = wet
+      ? spur
+        ? 2.6
+        : 1.7
+      : spur
+        ? spec.gallop * (0.6 + 0.4 * Math.min(1, this.wind * 3))
+        : input.held('crouch') || my < 0.6
+          ? spec.walk
+          : spec.trot
     this.want = wild
       ? 1.4
-      : push < 0.1
-        ? 0
-        : wet
-          ? spur
-            ? 2.6
-            : 1.7
-          : spur
-            ? spec.gallop * (0.6 + 0.4 * Math.min(1, this.wind * 3))
-            : input.held('crouch') || push < 0.6
-              ? spec.walk
-              : spec.trot
-    if (push > 0.1 && !wild) this.wantAt = camera.yaw - Math.atan2(mx, my)
-    else if (wild) this.wantAt = this.heading + Math.sin(g.time * 1.9) * 1.2
-    else this.wantAt = this.heading
+      : back
+        ? this.speed > 0.4
+          ? 0
+          : -0.55 * spec.walk
+        : go
+          ? pace * this.mood.pace
+          : Math.abs(mx) > 0.2
+            ? spec.walk * 0.45
+            : 0
+    this.braking = back
+    if (this.mood.holds) this.want = 0
+    this.rein.graze = this.mood.grazes && this.speed < 0.3
     const fresh = 1 + this.bond(this.kind) * 0.6
-    this.wind = clamp(this.wind + (spur ? -dt / (spec.wind * fresh) : dt / 11), 0, 1)
-    // An animal pushed past its breath stops obeying.
-    this.tired = input.held('sprint') && push > 0.4 && this.wind <= 0.02 ? this.tired + dt : 0
-    if (this.tired > 2.2) {
-      this.tired = 0
-      this.wind = 0.25
-      this.provoke(0.6)
-    }
+    this.wind = clamp(this.wind + (spur ? -dt / (spec.wind * fresh) : dt / 8), 0, 1)
+    if (this.wind <= 0.02 && !this.tired) {
+      this.tired = true
+      g.notify('Out of Breath', `${this.first} needs to trot for a moment.`, 'info')
+    } else if (this.wind > 0.5) this.tired = false
     if (input.hit('jump') && !wild && spec.leap && !this.air && !wet) this.leap = true
-    if (input.hit('use') && this.speed < 0.6 && !this.patFor && !player.aiming) {
-      this.patFor = 1.5
-      this.trust(0.04)
-      this.wind = Math.min(1, this.wind + 0.15)
-    }
+    if (input.hit('use') && this.speed < 0.6 && !player.aiming) this.coax()
+    this.mood.update(dt, go)
   }
+
+  /** The first word of its name, for short messages. */
+  get first() {
+    return this.spec.name.split(' ')[0]
+  }
+
+  /** Strokes the neck and clicks the tongue. It ends whatever the animal was busy with, and it likes you more. */
+  coax() {
+    if (this.phase !== 'ride' || this.patFor || this.buckFor > 0) return
+    const { g } = this
+    this.patFor = 1.5
+    this.trust(0.04)
+    this.wind = Math.min(1, this.wind + 0.15)
+    for (const wait of [0, 0.16])
+      g.later(wait, () => g.sound.play('uiMove', { at: this.pos, rate: 0.7 }))
+    this.mood.coaxed()
+  }
+
+  /** What the animal under the hero is like today. */
+  readonly mood: Mood
 
   /** Makes the animal buck unless it trusts you. hard is from 0 to 1. */
   provoke(hard: number) {
     if (this.phase !== 'ride' || this.buckFor > 0 || this.rein.swim) return
     if (this.beast === this.tame && hard < 0.8) return
     // A practised rider sits so well that the animal calms down sooner.
-    const anger = hard * (1 - this.bond(this.kind) * 0.85) * this.g.economy.seat
+    // Each fall teaches you its rhythm, so the next try is easier.
+    const falls = this.falls.get(this.kind) ?? 0
+    const anger = hard * (1 - this.bond(this.kind) * 0.85) * this.g.economy.seat * 0.75 ** falls
     if (anger < 0.14) return
-    this.buckFor = 2.2 + anger * 4.5
+    this.buckFor = 2.1 + anger * 3.4
     this.anger = anger
     this.sway = (Math.random() < 0.5 ? -1 : 1) * 0.12
     this.swayV = 0
@@ -317,6 +373,8 @@ export class Riding {
     this.beast?.cry('angry')
   }
   private anger = 0
+  /** Times each kind threw the hero since it last calmed down. */
+  private readonly falls = new Map<Ridable, number>()
 
   /** The animal under the hero was hit. It panics, or goes down and takes the hero with it. */
   hurt(killed: boolean) {
@@ -343,13 +401,13 @@ export class Riding {
     this.buckFor -= dt
     this.kickAt -= dt
     if (this.kickAt <= 0) {
-      this.kickAt = 0.55 + Math.random() * 0.5
-      this.kick = (Math.random() < 0.5 ? -1 : 1) * (0.7 + this.anger * 1.5)
+      this.kickAt = 0.62 + Math.random() * 0.5
+      this.kick = (Math.random() < 0.5 ? -1 : 1) * (0.8 + this.anger * 1.65)
       rumble(0.5 + this.anger * 0.5, 0.6, 160)
       g.camera.jolt(0.1 + this.anger * 0.12)
     }
-    this.swayV += (this.sway * 2.6 + this.kick * 1.15 + mx * 4.6) * dt
-    this.swayV *= Math.exp(-1.5 * dt)
+    this.swayV += (this.sway * 2.1 + this.kick * 1.1 + mx * 4.4) * dt
+    this.swayV *= Math.exp(-1.7 * dt)
     this.kick *= Math.exp(-3 * dt)
     this.sway += this.swayV * dt
     if (Math.abs(this.sway) >= 1) {
@@ -359,6 +417,7 @@ export class Riding {
     if (this.buckFor > 0) return
     this.buckFor = 0
     this.trust(0.16)
+    this.falls.delete(this.kind)
     g.notify('It Settles Down', `${this.spec.name} trusts you a little more.`, 'good')
   }
 
@@ -371,11 +430,18 @@ export class Riding {
     const [rx, rz] = [-Math.cos(h) * Math.sign(side), Math.sin(h) * Math.sign(side)]
     V.set(rx * 2.6 + Math.sin(h) * speed * 0.7, 3.2, rz * 2.6 + Math.cos(h) * speed * 0.7)
     F.set(rx * 90, 70, rz * 90)
+    this.falls.set(this.kind, (this.falls.get(this.kind) ?? 0) + 1)
+    this.trust(0.06)
     this.cast(V, F)
+    g.notify('Thrown Off', `Lean against each kick. ${this.first} is easier the next time.`, 'info')
     g.stats.thrown = (g.stats.thrown ?? 0) + 1
     g.player.hurt(6, null)
     g.camera.jolt(0.5)
+    // It trots off a little way and waits, so you can try again.
     a.behave('flee', V.copy(g.player.pos).clone())
+    g.later(1.6, () => {
+      if (!a.rein && !a.dead) a.behave('still')
+    })
     this.applaud(14, 'laugh')
   }
 
@@ -461,15 +527,29 @@ export class Riding {
         ? g.world.waterLevel(this.pos.x, this.pos.z)
         : -1e9
     const fast = this.speed / spec.gallop
-    const off = wrap(this.wantAt - this.heading)
-    const pivot = Math.abs(off) > 1.3
-    // It slows for a sharp turn and turns on the spot from a stand.
-    const want = this.want * (pivot ? 0.3 : 1 - Math.min(0.45, Math.abs(off) * 0.4))
-    const rate = want > this.speed ? spec.gain : this.want < 0.1 ? 3.6 + this.speed * 0.5 : 4.5
+    this.unpin(h)
+    const ease = this.easing > 0
+    const want = ease ? -0.8 : this.want * (1 - Math.min(0.3, Math.abs(this.hand) * 0.3 * fast))
+    const rate =
+      Math.abs(want) > Math.abs(this.speed) && want * this.speed >= 0
+        ? // The first step comes at once, and the long strides follow.
+          spec.gain * (this.speed < spec.walk ? 2.2 : 1)
+        : this.braking || ease
+          ? 9
+          : 3.2 + this.speed * 0.5
     if (!this.air) this.speed = step(this.speed, want, rate * h)
-    const quick = THREE.MathUtils.lerp(spec.turn[0], spec.turn[1], Math.min(1, fast))
-    const swing = clamp(off * 3.2, -1, 1) * quick * (this.want < 0.1 ? 0 : 1)
-    this.turning += (swing - this.turning) * Math.min(1, h * 7)
+    const quick = THREE.MathUtils.lerp(spec.turn[0], spec.turn[1], Math.min(1, Math.max(0, fast)))
+    let swing =
+      this.buckFor > 0
+        ? Math.sin(g.time * 1.9) * 0.9
+        : -Math.sign(this.hand) * Math.abs(this.hand) ** 1.3 * quick
+    // Pulling into a wall gives way to going along it.
+    if (this.guide && (swing * this.guide <= 0 || Math.abs(swing) < Math.abs(this.guide)))
+      swing = this.guide
+    if (ease) swing = this.easeTo * 1.5
+    this.turning += (swing - this.turning) * Math.min(1, h * 13)
+    this.startled -= h
+    if (this.startled <= 0) this.guide = 0
     const next = this.heading + this.turning * h
     const s = Math.sin(next)
     const c = Math.cos(next)
@@ -492,8 +572,10 @@ export class Riding {
     // No animal steps off a roof, though one that swims jumps into a lake.
     const cliff = down > DROP && wet < 1.2 && !this.air && !this.leap
     if (this.speed > 0.05 && (deep || cliff || (lead - this.pos.y > STEP && !this.rein.swim))) {
+      // Round a step or a ledge there is often a way on one side.
+      if (!deep && !cliff) this.guide = this.wayRound(ahead)
       dx = dz = 0
-      if (this.speed > 4 && !deep) this.balk()
+      if (this.speed > 4 && !deep && !this.guide) this.balk()
       this.speed = Math.min(this.speed, 0.3)
       if (deep) this.refuse()
     }
@@ -507,9 +589,11 @@ export class Riding {
       const m = this.mover.computedMovement()
       const asked = Math.hypot(dx, dz)
       const got = Math.hypot(m.x, m.z)
-      if (asked > 1e-4 && got < asked * 0.55) {
-        if (this.speed > 4.5) this.balk()
-        this.speed = Math.max(0, Math.min(this.speed, got / h + 0.4))
+      if (asked > 1e-4 && got < asked * 0.92 && this.speed > 0) {
+        // It brushes along a wall and turns with it. Only a wall it runs straight into stops it.
+        if (got > asked * 0.2)
+          this.guide = Math.sign(m.x * c - m.z * s) * (0.7 + 1.5 * (1 - got / asked))
+        this.speed = Math.max(0.8, Math.min(this.speed, got / h + 1.2))
       }
       this.pos.x += m.x
       this.pos.z += m.z
@@ -581,10 +665,58 @@ export class Riding {
     const push = Math.min(0.12, (reach - hit.timeOfImpact) * into * 0.5)
     this.pos.x += x * push
     this.pos.z += z * push
-    if (end > 0 && into > 0.7) {
-      if (this.speed > 4.5) this.balk()
-      this.speed = Math.min(this.speed, 0.6)
+    if (end < 0 || this.speed <= 0) return
+    if (into > 0.94 && this.speed > 4.5) this.balk()
+    this.speed = Math.min(this.speed, THREE.MathUtils.lerp(this.spec.gallop, 0.7, into))
+    const [tx, tz] = [ray.dir.x + x * into, ray.dir.z + z * into]
+    const turn = into < 0.96 ? Math.sign(tx * ray.dir.z - tz * ray.dir.x) : -Math.sign(this.hand)
+    if (turn) this.guide = turn * (0.8 + 1.6 * into)
+  }
+
+  /** Looks for a floor it can step onto a little to the left and right. Returns the turning speed towards it, or 0. */
+  private wayRound(ahead: number) {
+    for (const a of [0.45, 0.9])
+      for (const side of this.hand > 0 ? [-1, 1] : [1, -1]) {
+        const h = this.heading + a * side
+        const y = this.floor(this.pos.x + Math.sin(h) * ahead, this.pos.z + Math.cos(h) * ahead)
+        if (Math.abs(y - this.pos.y) < STEP) return side * 1.8
+      }
+    return 0
+  }
+
+  /** Someone who pushes on for over a second without moving is stuck. It steps back and turns to the open side. */
+  private unpin(h: number) {
+    if (this.easing > 0) {
+      this.easing -= h
+      return
     }
+    const moved = Math.hypot(this.pos.x - this.from.x, this.pos.z - this.from.z)
+    if (moved > 0.35 || this.want < 0.5 || this.air || this.rein.swim) {
+      this.from.copy(this.pos)
+      this.pinned = 0
+      return
+    }
+    this.pinned += h
+    if (this.pinned < 1.3) return
+    this.pinned = 0
+    this.easing = 0.9
+    this.easeTo = this.hand ? -Math.sign(this.hand) : this.roomier()
+  }
+  private readonly from = new THREE.Vector3()
+
+  /** Which side has more open space: 1 for left and -1 for right. */
+  private roomier() {
+    const { ray, physics } = this.g
+    const reach = (side: number) => {
+      ray.origin.x = this.pos.x
+      ray.origin.y = this.pos.y + 0.9
+      ray.origin.z = this.pos.z
+      ray.dir.x = Math.cos(this.heading) * side
+      ray.dir.y = 0
+      ray.dir.z = -Math.sin(this.heading) * side
+      return physics.world.castRay(ray, 8, true, undefined, GROUP.rayWorld)?.timeOfImpact ?? 8
+    }
+    return reach(1) >= reach(-1) ? 1 : -1
   }
 
   /** Stops dead at a wall. The hero hangs on, or goes over its head at a gallop. */
@@ -593,7 +725,7 @@ export class Riding {
     const hard = this.speed / this.spec.gallop
     g.camera.jolt(0.25 + hard * 0.3)
     g.sound.play('bodyFall', { at: this.pos, gain: 0.5 })
-    if (this.speed > 8.5 && this.phase === 'ride') this.pending = this.speed
+    if (this.speed > 9.4 && this.phase === 'ride') this.pending = this.speed
   }
   /** Speed at which the hero leaves over the animal's head, once the physics step is over. */
   private pending = 0
@@ -650,7 +782,6 @@ export class Riding {
     if (this.phase === 'kneel' && (a.kneeling >= 0.98 || !this.spec.kneels)) this.climb()
     if (this.phase === 'rise' && a.kneeling <= 0.02) {
       this.phase = 'ride'
-      this.wantAt = this.heading
       const { temper } = this.spec
       if (Math.random() < temper * 1.3) this.g.later(0.9, () => this.provoke(temper))
     }
@@ -676,7 +807,7 @@ export class Riding {
     const { g } = this
     const { player } = g
     const p = player.person
-    if (this.t > 5 || g.time - player.hurtAt < 0.2) {
+    if (this.t > 6 || g.time - player.hurtAt < 0.2) {
       this.let()
       player.place(player.pos.x, player.pos.z, player.heading)
       return
@@ -717,7 +848,13 @@ export class Riding {
     p.root.rotation.set(0, player.heading, 0)
     p.locomote(d > 0.3 ? APPROACH : 0.6)
     p.lookAt(W.copy(a.position).setY(a.position.y + a.height * 0.8))
-    if (d < 0.1 && Math.abs(wrap(a.heading - (this.side * Math.PI) / 2 - player.heading)) < 0.25) {
+    // In a tight lane the last step may be blocked, so close is close enough.
+    const near = d < 0.1 || (this.t > 2.8 && d < 0.9)
+    if (
+      near &&
+      Math.abs(wrap(a.heading - (this.side * Math.PI) / 2 - player.heading)) <
+        (near && d > 0.1 ? 1.6 : 0.25)
+    ) {
       this.phase = 'kneel'
       this.t = 0
       p.locomote(0)
@@ -806,13 +943,31 @@ export class Riding {
       const { player } = g
       const h = this.heading - (this.side * Math.PI) / 2
       this.spot(this.side, V)
-      const at = V.clone()
+      const at = this.open(V.clone())
       // The hands leave the animal's back as the feet take the weight.
       this.let()
       player.place(at.x, at.z, h, at.y)
       this.g.sound.play('step', { at })
       if (this.friend) this.friend.behave(this.g.fauna.owner(this.friend) ? 'still' : 'idle')
     }
+  }
+
+  /** The closest place to stand when both flanks are against a wall: before the head or behind the tail. */
+  private open(at: THREE.Vector3) {
+    const { g } = this
+    const free = (x: number, z: number) => {
+      const y = this.stand(x, z, this.pos.y)
+      return !g.solidAt(x, z, y) && Math.abs(y - this.pos.y) < 1.2 ? at.set(x, y, z) : null
+    }
+    if (!g.solidAt(at.x, at.z, at.y)) return at
+    const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)]
+    const size = (this.beast as Animal).size
+    for (const z of [-this.spec.ends[1] * size - 0.5, this.spec.ends[0] * size + 0.5])
+      for (const x of [0, 0.5, -0.5]) {
+        const spot = free(this.pos.x + s * z + c * x, this.pos.z + c * z - s * x)
+        if (spot) return spot
+      }
+    return at
   }
 
   /** Points the right arm along a direction in the world. */
@@ -1089,6 +1244,8 @@ export class Riding {
     t.distance = this.pose ? far : 3.8
     t.height = this.pose ? up : 1.4
     t.speed = this.phase === 'ride' ? this.speed : 0
+    t.pedal = this.phase === 'ride' && this.want !== 0
+    t.lean = this.phase === 'ride' ? clamp(-this.turning * this.speed * 0.006, -0.08, 0.08) : 0
     return t
   }
 
@@ -1134,6 +1291,7 @@ export class Riding {
   prompt() {
     if (this.buckFor > 0) return 'Lean with {A D} to stay on'
     if (this.phase !== 'ride') return ''
+    if (this.mood.holds) return 'Press {H} to click your tongue'
     if (this.speed < 0.6 && this.bond(this.kind) < 0.5 && !this.patFor) return 'Press {E} to pat'
     return ''
   }

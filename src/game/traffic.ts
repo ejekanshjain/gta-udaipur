@@ -896,6 +896,7 @@ export class Traffic {
             ? 'hornTruck'
             : 'horn'
     const rate = 0.92 + hash(c.v.seed, 4) * 0.18
+    this.g.riding.mood.hears(c.v.position)
     for (const wait of pick(HOOTS, Math.random()))
       this.g.later(wait, () => this.g.sound.play(id, { at: c.v.position, gain: 0.5, rate }))
   }

@@ -1271,6 +1271,7 @@ export class Game {
         ? 0.25
         : this.cheats.tempo * this.tempo * this.economy.heroes.tempo
     if (this.player.state === 'foot' && input.hit('horn')) this.riding.whistle()
+    if (this.player.state === 'riding' && input.hit('horn')) this.riding.coax()
     const v = this.player.vehicle
     if (v && this.player.inVehicle) {
       if (input.hit('horn')) {

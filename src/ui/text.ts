@@ -174,14 +174,15 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
   {
     group: 'Riding an Animal',
     rows: [
-      ['Ride', 'W A S D', 'LS'],
+      ['Ride and steer', 'W A D', 'LS'],
+      ['Slow down, or step back', 'S', 'LS'],
       ['Gallop', 'Shift', 'A'],
       ['Walk slowly', 'Ctrl', ''],
       ['Jump on a horse or camel', 'Space', 'X'],
       ['Keep your balance', 'A D', 'LS'],
-      ['Pat it', 'E', 'D-Right'],
+      ['Pat it and click your tongue', 'H', 'L3'],
       ['Get off', 'F', 'Y'],
-      ['Call the last one you rode', 'H', 'L3']
+      ['On foot: call the last one you rode', 'H', 'L3']
     ]
   },
   {

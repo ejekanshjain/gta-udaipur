@@ -36,6 +36,8 @@ export interface Rein {
   swim: boolean
   /** Goes down on its knees for the rider. */
   kneel: boolean
+  /** Puts its head down to eat. */
+  graze?: boolean
   /** How hard it bucks, from 0 to 1. */
   buck: number
   /** Height of the floor under a foot. */
@@ -896,7 +898,7 @@ export class Animal {
 
   /** Follows the reins. */
   private follow(r: Rein, dt: number) {
-    this.act = r.kneel && this.spec.lie ? 'lie' : 'stand'
+    this.act = r.kneel && this.spec.lie ? 'lie' : r.graze ? 'graze' : 'stand'
     this.want = r.speed
     this.speed = r.speed
     this.turning = near(this.turning, r.turning, 8, dt)
