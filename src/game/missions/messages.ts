@@ -100,11 +100,32 @@ export const NOTES: Record<string, Note[]> = {
       after: 80
     }
   ],
-  baraat: [
+  oonth: [
     {
       from: 'kaka',
-      text: 'Bunty danced. Nobody was hurt. His wife is leading. All is well.',
+      text: 'Raju ate the groom’s garland, the menu, and one shoe. He was the best guest.',
       after: 70
+    }
+  ],
+  tanker: [
+    {
+      from: 'kaka',
+      text: 'Three neighbourhoods had a bath today. The buses smell much better.',
+      after: 60
+    }
+  ],
+  strike: [
+    {
+      from: 'pappu',
+      text: 'Boss, the baby’s first word will be a horn. I painted her name on an auto. Free.',
+      after: 60
+    }
+  ],
+  gangaur: [
+    {
+      from: 'kaka',
+      text: 'Forty years I watched those lamps from the ghat. Tonight I cried. It was the smoke.',
+      after: 60
     }
   ],
   letters: [

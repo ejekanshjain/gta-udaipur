@@ -1,25 +1,16 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../../vehicles'
-import { Route, spot } from '../driver'
-import { prop } from '../life/props'
-import type { Npc } from '../npc'
-import { store } from '../store'
+import { spot } from '../driver'
 import { Watch } from './guards'
 import { Mounted, remount, saddle } from './mounted'
 import type { MissionDef, Script } from './script'
+import { course } from './wedding'
 
 const A = spot()
 /** Where Pappu loads his lorry, on the highway to Dabok. */
 const HAUL = { x: 15222, z: -4480 }
 /** Height of the load on the lorry, in metres above its wheels. */
 const BED = 2.35
-
-/** The course through a list of places, by road. */
-function course(m: Script, stops: readonly (readonly [number, number])[]) {
-  const r = new Route()
-  r.course(m.g.world, m.g.nav, stops)
-  return r
-}
 
 /** Fails once someone gets too far ahead, with a warning first. */
 function chasing(m: Script, who: Mounted, name: string, most: number) {
@@ -34,280 +25,8 @@ function chasing(m: Script, who: Mounted, name: string, most: number) {
   return m.failIf(() => far > 14, `${name} got away.`)
 }
 
-/** Metres the wedding party walks before it meets trouble. */
-const WALK = 34
-
-const BAND = [
-  ['student_m', 0, -0.8, null],
-  ['saree_1', 0.5, 0.8, null],
-  ['ghagra_1', 1.8, -0.9, null],
-  ['bandsman', 3.2, -0.7, 'dhol'],
-  ['bandsman', 3.2, 0.7, 'dhol'],
-  ['bandsman', 4.6, -0.8, 'trumpet'],
-  ['bandsman', 4.6, 0.8, 'trumpet'],
-  ['tshirt', 2.4, -2.1, 'lights'],
-  ['tshirt', 2.4, 2.1, 'lights'],
-  ['saree_2', 6.4, -0.8, null],
-  ['nehru', 6.6, 0.8, null]
-] as const
-
-/** The wedding party. While on is true it walks along the route in front of the groom and dances. s is its place. */
-function procession(m: Script, route: Route, s: number) {
-  const { g } = m
-  const people = BAND.map(([look, back, side, what]) => {
-    route.at(s - back, A)
-    const n = m.actor(look, A.x + A.dz * side, A.z - A.dx * side, Math.atan2(A.dx, A.dz))
-    if (what) n.person.bone(what === 'dhol' ? 'spine' : 'head').add(prop(what))
-    n.person.play(what === 'dhol' || what === 'trumpet' ? 'clap' : 'dance', {
-      loop: true,
-      upper: true
-    })
-    return n
-  })
-  const band = g.sound.band('baraat')
-  m.after(() => band?.stop())
-  const p = { on: false, s, people }
-  m.always(dt => {
-    if (p.on) p.s += 1.05 * dt
-    people.forEach((n, i) => {
-      if (!n.alive || n.downFor > 0) return
-      const [, back, side] = BAND[i]
-      route.at(Math.max(0, p.s - back), A)
-      const [x, z] = [A.x + A.dz * side, A.z - A.dx * side]
-      const d = Math.hypot(x - n.pos.x, z - n.pos.z)
-      if (d > 0.3) n.moveTo(x, z, d > 3 ? 3 : 1.25, dt)
-      else n.halt(dt)
-    })
-    route.at(Math.max(0, p.s - 4), A)
-    band?.update({ x: A.x, y: g.surface(A.x, A.z) + 1.5, z: A.z })
-  })
-  return p
-}
-
-/** After the robbery: a wedding, a forgery, and a race that a camel decides. */
+/** Held back: a forgery, a race that a camel decides, and a lorry with a gun on top. */
 export const ENCORE: MissionDef[] = [
-  {
-    id: 'baraat',
-    title: 'The Runaway Groom',
-    giver: 'Kaka Bhanwar',
-    brief:
-      'The wedding of Kaka’s nephew is back on. The nephew is not. He left on the wedding horse. Bring both back.',
-    hero: 'veer',
-    reward: 2200,
-    x: 62,
-    z: -357,
-    hour: 18.7,
-    after: ['deeds'],
-    goals: [
-      { text: 'Finish within 7 minutes', met: m => m.clock < 420 },
-      { text: 'Lose less than 25% health', met: m => m.harm.you < 25 },
-      { text: 'Keep guns out of the wedding', met: m => m.slips === 0 }
-    ],
-    run: async m => {
-      const { g } = m
-      g.police.enabled = false
-      m.always(() => {
-        if (!['fists', 'lathi'].includes(store.state.weapon) && g.input.held('fire')) m.slips++
-      })
-      const out = course(m, [
-        [69, -359],
-        [407, -1166],
-        [646, -1531]
-      ])
-      const groom = new Mounted(m, 'horse', 'groom', out, 34, 0.6)
-      m.failIf(() => groom.a.dead, 'The wedding horse was hurt. So was the wedding.')
-      const caught = 1010
-      let away = true
-      m.always(() => {
-        // He is already on his way while Kaka explains.
-        if (away) groom.want = groom.s < 105 ? 3.6 : 0
-      })
-      // The wedding party waits past Hathi Pol, on the way to Chetak Circle. It gathers before you can see it.
-      const way = course(m, [
-        [407, -1166],
-        [646, -1531]
-      ])
-      const goons: Npc[] = []
-      const wedding = { party: null as ReturnType<typeof procession> | null }
-      void m.meanwhile(
-        m
-          .until(() => groom.s > 620)
-          .then(() => {
-            out.at(caught, A)
-            const party = procession(m, way, way.find(A.x, A.z, 0, way.length).s + 24)
-            m.failIf(() => party.people.some(n => !n.alive), 'A wedding guest was hurt.')
-            // Those who came to spoil it stand further up the road.
-            way.at(party.s + WALK + 13, A)
-            for (const [look, side, arm] of [
-              ['enforcer', 0, 'lathi'],
-              ['shirt_2', 1.7, 'fists'],
-              ['tshirt', -1.7, 'lathi'],
-              ['shirt_1', 2.9, 'fists']
-            ] as const)
-              goons.push(
-                m.enemy(
-                  look,
-                  A.x + A.dz * side,
-                  A.z - A.dx * side,
-                  Math.atan2(-A.dx, -A.dz),
-                  arm,
-                  85
-                )
-              )
-            wedding.party = party
-          })
-      )
-      await m.part(
-        async () => {
-          const kaka = m.actor('retainer', 63.6, -355.4, -2.4)
-          await m.say(
-            'Kaka Bhanwar',
-            'My nephew’s wedding is on again. She forgave him. Then somebody mentioned the first dance.',
-            kaka,
-            'worried'
-          )
-          await m.say('Veer', 'And?')
-          await m.say(
-            'Kaka Bhanwar',
-            'And he took the horse. In full costume. He even has the umbrella. Take the spare one, quickly!',
-            kaka
-          )
-          await saddle(m, 'horse', 'Get on the spare horse with {F|Y}')
-        },
-        async last => {
-          if (!last) return
-          out.at(caught - 14, A)
-          await remount(m, 'horse', A.x, A.z, Math.atan2(A.dx, A.dz))
-        }
-      )
-      await m.part(
-        async () => {
-          away = false
-          const lost = m.track(groom, 'friend', 'Bunty')
-          g.sound.tension(1)
-          m.objective('Stay with Bunty until his horse tires. Hold {Shift|A} to gallop.')
-          const rule = chasing(m, groom, 'Bunty', 130)
-          let said = 0
-          const LINES: [number, string, string][] = [
-            [150, 'Bunty', 'Tell her I am sick! Tell her the horse is sick!'],
-            [360, 'Veer', 'It is one dance, Bunty! Two minutes!'],
-            [560, 'Bunty', 'There is choreography! There are twelve cousins!'],
-            [780, 'Veer', 'You are riding a white horse in a turban. Everyone can see you!']
-          ]
-          let near = 0
-          m.always(dt => {
-            if (groom.s >= caught) return
-            const d = groom.position.distanceTo(g.player.pos)
-            // He looks round and spurs the horse when you come close, and tires near Hathi Pol.
-            groom.want = d < 9 ? 10.4 : d < 30 ? 9.2 : d < 60 ? 7.4 : 4.6
-            if (groom.s > 720) groom.want = Math.min(groom.want, 6.4)
-            near = groom.s > 760 && d < 5 ? near + dt : 0
-            if (said < LINES.length && groom.s > LINES[said][0]) {
-              const [, who, text] = LINES[said++]
-              void m.meanwhile(m.say(who, text, null, who === 'Bunty' ? 'worried' : 'neutral'))
-            }
-          })
-          await m.until(() => near > 1.6 || groom.s >= caught)
-          groom.want = 0
-          rule()
-          lost()
-          g.sound.tension(0)
-          await m.goTo(groom.position.x, groom.position.z, {
-            radius: 7,
-            text: 'Talk to Bunty',
-            label: 'Bunty',
-            kind: 'friend'
-          })
-          await m.say('Veer', 'Do you love her?')
-          await m.say(
-            'Bunty',
-            'Yes! But my left foot is on the other side of my right foot.',
-            null,
-            'worried'
-          )
-          await m.say('Veer', 'Nobody looks at the groom’s feet. Everybody looks at the food.')
-          await m.say('Bunty', 'That is true. That is so true. Is there paneer?', null, 'happy')
-        },
-        () => {
-          away = false
-          groom.jump(caught)
-        }
-      )
-      groom.take(way)
-      await m.until(() => !!wedding.party)
-      const { party } = wedding
-      if (!party) return m.fail('The wedding party went home.')
-      const mark = m.track(groom, 'friend', 'Bunty')
-      await m.part(
-        async () => {
-          party.on = true
-          m.objective('Ride beside Bunty and see him to the hall')
-          m.always(() => {
-            groom.want = party.on && groom.s < party.s - 9 ? 1.6 : 0
-          })
-          const from = party.s
-          await m.until(() => party.s > from + WALK)
-          party.on = false
-          await m.say(
-            'Rocky’s Cousin',
-            'This hall is booked! By my cousin! He is in jail, but he paid the deposit!',
-            null,
-            'angry'
-          )
-          await m.say('Veer', 'Then he can send his regrets.')
-          if (!g.combat.ammo.lathi.owned) g.combat.give('lathi', 0)
-          g.combat.select('lathi')
-          g.sound.tension(2)
-          await m.defeat(goons, 'Clear the road for the wedding. No guns.')
-          g.sound.tension(0)
-          await m.say('Kaka Bhanwar', 'Every wedding needs a small fight. Now we are lucky.')
-        },
-        async last => {
-          party.s += WALK
-          groom.jump(party.s - 9)
-          for (const n of goons) g.crowd.drop(n)
-          if (!last) return
-          way.at(party.s + 6, A)
-          await m.resume(A.x, A.z, undefined, Math.atan2(A.dx, A.dz))
-        }
-      )
-      party.on = true
-      const past = party.s
-      await m.until(() => party.s > past + 20)
-      party.on = false
-      mark()
-      way.at(party.s - 1, A)
-      const [hx, hz] = [A.x + A.dz * 2.4, A.z - A.dx * 2.4]
-      const kaka = m.actor('retainer', hx, hz, Math.atan2(-A.dz, A.dx))
-      await m.goTo(hx, hz, {
-        radius: 6,
-        text: 'Join Kaka in front of the band',
-        label: 'Kaka',
-        kind: 'friend'
-      })
-      if (g.player.state === 'riding') {
-        m.objective('Get off the horse with {F|Y}')
-        await m.until(() => g.player.state === 'foot')
-      }
-      m.objective('Press {E} to dance')
-      await m.until(() => g.player.state === 'foot' && g.input.hit('use'))
-      m.objective('')
-      g.player.frozen = true
-      g.player.person.play('dance', { loop: true })
-      kaka.person.play('dance', { loop: true })
-      g.sound.play('cheer', { at: kaka.pos })
-      await m.wait(7)
-      g.player.person.stop('dance')
-      kaka.person.stop('dance')
-      g.player.frozen = false
-      await m.say(
-        'Kaka Bhanwar',
-        'You dance like your father. He was also asked to stop.',
-        kaka,
-        'happy'
-      )
-    }
-  },
   {
     id: 'letters',
     title: 'Very Small Letters',
@@ -682,7 +401,7 @@ export const ENCORE: MissionDef[] = [
     x: HAUL.x,
     z: HAUL.z,
     hour: 17,
-    after: ['baraat', 'letters'],
+    after: ['letters'],
     goals: [
       { text: 'Keep the lorry above 60%', met: m => !(m.slips & 1) },
       { text: 'Lose less than 40% health', met: m => m.harm.you < 40 },

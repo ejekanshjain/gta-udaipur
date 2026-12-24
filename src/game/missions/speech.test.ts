@@ -9,7 +9,7 @@ const speech = new Speech({ voices: story.voices, lines })
 
 test('every line that a mission speaks has words for the voices', async () => {
   const missing: string[] = []
-  for (const file of ['story.ts', 'heist.ts']) {
+  for (const file of ['story.ts', 'heist.ts', 'city.ts']) {
     const code = await Bun.file(`${import.meta.dir}/${file}`).text()
     // The words of a line sit in quotes after say( and end a sentence.
     for (const [call] of code.matchAll(/\bsay\((?:[^()]|\([^()]*\))*\)/g))
@@ -25,7 +25,8 @@ test('ids are new, voices exist, and pieces are short', () => {
     expect(ids.has(l.id)).toBe(false)
     ids.add(l.id)
     expect(l.voice in story.voices || l.voice in city.voices).toBe(true)
-    expect(l.text.length).toBeLessThan(62)
+    // A line of up to 100 letters still fits two subtitle rows.
+    expect(l.text.length).toBeLessThan(100)
   }
 })
 

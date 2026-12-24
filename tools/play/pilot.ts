@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { Driver } from '../../src/game/driver'
 import type { Game } from '../../src/game/game'
+import { CITY } from '../../src/game/missions/city'
 import { ENCORE } from '../../src/game/missions/encore'
 import type { Checkpoint } from '../../src/game/missions/script'
 import { STORY } from '../../src/game/missions/story'
@@ -29,7 +30,7 @@ declare global {
 
 const g = window.game
 // Missions that are not part of the story until they have been played through.
-if (!STORY.some(m => m.id === ENCORE[0].id)) STORY.push(...ENCORE)
+for (const m of [...CITY, ...ENCORE]) if (!STORY.includes(m)) STORY.push(m)
 const T = window.T
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = THREE.MathUtils.clamp
@@ -43,6 +44,8 @@ export const skill = {
   pace: 1.7,
   /** Sideways grip it trusts on two wheels, in m/s². */
   grip: 4.2,
+  /** How hard it brakes for a stop, in m/s². */
+  brake: 4.5,
   /** Radians of aim error. */
   shake: 0.012,
   /** Seconds before it reacts to a new enemy. */
@@ -207,7 +210,7 @@ export function drive(
   if (d.left > 0 && Math.abs(p.route.find(v.position.x, v.position.z, p.s - 6, p.s + 20).side) > 9)
     p.goal.set(1e9, 0)
   if (o.stop !== undefined && far < 60)
-    d.cap = Math.min(d.cap, Math.sqrt(2 * 4.5 * Math.max(0, far - o.stop)))
+    d.cap = Math.min(d.cap, Math.sqrt(2 * skill.brake * Math.max(0, far - o.stop)))
   d.update(dt, x, z, o.speed ?? 0)
   steer(input.steer)
   pedal(input.throttle)
@@ -665,6 +668,13 @@ function mission(s: ScriptView, dt: number) {
     else walk(goal.x, goal.z, dt, { run: r > 12, near: 0.6 })
     return
   }
+  // Someone waits for you, with nothing but a mark on the map.
+  const pal = tracked('friend')[0]
+  if (pal) {
+    if (p.inVehicle) drive(pal.x, pal.z, dt, { stop: 6 })
+    else walk(pal.x, pal.z, dt, { near: 2 })
+    return
+  }
   for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft', 'Space'])
     key(c, false)
 }
@@ -845,6 +855,7 @@ export async function begin(
   g.combat.give('pistol', 60)
   g.player.health = 100
   hooks.length = 0
+  Object.assign(skill, { pace: 1.7, brake: 4.5, nerve: 0.8 })
   if (hack) await new Script('P', 'g', 'store', hack)(api, g, store)
   Object.assign(report, { falls: 0, arrests: 0, still: 0, snap: false })
   t0 = lastTime = g.time

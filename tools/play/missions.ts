@@ -1,5 +1,6 @@
 /** What a person does in missions that need more than driving there or fighting them. */
 import * as THREE from 'three'
+import { live } from '../../src/game/activities/types'
 import type { Npc } from '../../src/game/npc'
 import {
   dash,
@@ -13,6 +14,7 @@ import {
   look,
   mouse,
   ride,
+  skill,
   special,
   store,
   tap,
@@ -232,7 +234,7 @@ function mount(dt: number) {
     tap('KeyF', 1.5)
     return true
   }
-  if (!objective(/^Get on/) || p.state !== 'foot') return false
+  if (!objective(/^Get on /) || p.state !== 'foot') return false
   const b = tracked('objective')[0]
   if (!b) return true
   if (Math.hypot(b.x - p.pos.x, b.z - p.pos.z) > 2.2) walk(b.x, b.z, dt, { near: 1.2 })
@@ -240,22 +242,6 @@ function mount(dt: number) {
     letGo()
     tap('KeyF', 1.5)
   }
-  return true
-}
-
-special.baraat = (_s, dt) => {
-  if (mount(dt)) return true
-  if (objective(/dance/)) {
-    letGo()
-    tap('KeyE')
-    return true
-  }
-  const near = foes(42)
-  if (near.length && g.player.state === 'foot') return fight(near, dt, { melee: true })
-  const b = tracked('friend')[0]
-  if (!b || !objective(/Bunty/) || objective(/Talk/)) return false
-  if (g.player.state === 'riding') ride(b.x, b.z, dt, { gallop: objective(/Stay/), near: 4 })
-  else walk(b.x, b.z, dt, { near: 4, run: true })
   return true
 }
 
@@ -303,5 +289,60 @@ special.lorry = (s, dt) => {
   )
   look(yaw, pitch, dt)
   mouse(0, !cooling && Math.abs(Math.sin((yaw - g.camera.yaw) / 2)) < 0.05)
+  return true
+}
+
+// Gently, or the water is on the road.
+special.tanker = () => {
+  Object.assign(skill, { pace: 1.05, brake: 1.6 })
+  return false
+}
+
+special.strike = () => {
+  Object.assign(skill, { pace: 1.35, brake: 2.5 })
+  if (!objective(/ask them for the road/)) return false
+  letGo()
+  tap('KeyH', 1)
+  return true
+}
+
+special.oonth = (_s, dt) => {
+  if (mount(dt)) return true
+  if (objective(/dance/)) {
+    letGo()
+    tap('KeyE')
+    return true
+  }
+  const near = foes(42)
+  if (near.length && g.player.state === 'foot') return fight(near, dt, { melee: true })
+  if (objective(/Walk in front/)) {
+    const b = tracked('friend')[0]
+    if (b) walk(b.x, b.z, dt, { near: 5 })
+    return true
+  }
+  const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
+  if (g.player.state !== 'riding' || !goal) return false
+  // Stop for a pat when he is about to lose his temper, and go on once he is calm.
+  if (live.meter < 0.3) patting = true
+  else if (live.meter > 0.7) patting = false
+  if (patting) {
+    letGo()
+    tap('KeyE', 1.6)
+  } else ride(goal.x, goal.z, dt, { gallop: live.meter > 0.5, near: 2 })
+  return true
+}
+let patting = false
+
+// Put the boat between the procession and the nearest dark boat.
+special.gangaur = (s, dt) => {
+  if (!objective(/Stay with|Bring the procession/) || !g.player.inVehicle) return false
+  const nauka = s.vehicles.find(v => v.kind === 'tourBoat')
+  if (!nauka) return false
+  const at = nauka.position
+  const dark = tracked('enemy').sort(
+    (a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z)
+  )[0]
+  if (dark) drive(dark.x, dark.z, dt, { ram: true, speed: 8 })
+  else drive(at.x - 26, at.z - 8, dt, { stop: 2 })
   return true
 }
