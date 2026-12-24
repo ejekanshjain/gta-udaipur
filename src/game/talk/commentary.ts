@@ -62,6 +62,7 @@ export class Commentary {
   private state = ''
   private screen = ''
   private rain = false
+  private chute = false
   private mount = false
   private drowned = false
   /** The vehicle a cow last held up. */
@@ -156,9 +157,11 @@ export class Commentary {
     if (state !== this.state) {
       if (state === 'swim') this.say('swim')
       else if (state === 'down' && this.state === 'foot') this.say('fall')
-      else if ((state as string) === 'parachute') this.say('parachute')
       this.state = state
     }
+    const { open } = g.activities.chute
+    if (open && !this.chute) this.say('parachute')
+    this.chute = open
     const quiet = state === 'foot' && player.speed < 0.1 && !g.talk.talking
     this.still = quiet ? this.still + step : 0
     if (this.still > 45) {
@@ -186,5 +189,6 @@ export class Commentary {
     if (screen === 'wasted' || screen === 'busted') this.say(screen)
     else if (screen === 'passed') this.say('win')
     else if (screen === 'failed') this.say('lose')
+    else if (screen === 'result') this.say(store.state.result?.medal ? 'win' : 'lose')
   }
 }
