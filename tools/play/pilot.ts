@@ -369,6 +369,8 @@ export function walk(
 
 // ---- Riding ----
 
+/** What the rider aims for, for the log. */
+const aim = { text: '' }
 const trail = { route: new Route(), x: 1e9, z: 0, s: 0 }
 /** Rides an animal by road towards a point. gallop lets it use its breath. */
 export function ride(
@@ -402,14 +404,19 @@ export function ride(
   }
   const a = Math.atan2(tx - p.x, tz - p.z)
   look(a, -0.15, dt, 4)
-  // A camel at full gallop turns like a bus, so slow down until it faces the way.
+  if (trace.every)
+    aim.text = `ride to ${tx.toFixed(0)},${tz.toFixed(0)} at ${trail.s.toFixed(0)} of ${trail.route.length.toFixed(0)}, want ${a.toFixed(2)}, view ${g.camera.yaw.toFixed(2)}, beast ${(g.riding.beast?.heading ?? 0).toFixed(2)}, speed ${g.player.speed.toFixed(1)}`
+  // A and D pull the reins, and a full gallop turns wide, so slow down until it faces the way.
   const beast = g.riding.beast
-  const off = beast ? Math.abs(wrap(a - beast.heading)) : 0
-  key('KeyW', go && (off < 1.4 || g.player.speed < 2))
-  for (const c of ['KeyA', 'KeyS', 'KeyD']) key(c, false)
+  const off = beast ? wrap(a - beast.heading) : 0
+  unhand()
+  key('KeyA', go && off > 0.1)
+  key('KeyD', go && off < -0.1)
+  key('KeyS', false)
+  key('KeyW', go && Math.abs(off) < 1.2)
   key(
     'ShiftLeft',
-    go && !!o.gallop && off < 0.35 && g.riding.wind > (down.has('ShiftLeft') ? 0.08 : 0.4)
+    go && !!o.gallop && Math.abs(off) < 0.3 && g.riding.wind > (down.has('ShiftLeft') ? 0.08 : 0.4)
   )
   return d
 }
@@ -783,7 +790,7 @@ function before() {
   }
   if (trace.every && g.time > trace.at) {
     trace.at = g.time + trace.every
-    say(`TRACE ${around()}`)
+    say(`TRACE ${g.player.state === 'riding' ? aim.text : around()}`)
   }
   for (const h of hooks) h(dt)
   if (auto.on && a) mission(a.script, dt)
