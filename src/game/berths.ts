@@ -6,7 +6,6 @@ export const BERTHS: [kind: VehicleKind, x: number, z: number, heading: number][
   ['tourBoat', -172.4, -423.7, -3.13],
   ['tourBoat', -323.1, -454.8, 0],
   ['tourBoat', 130, 880, 1.18],
-  ['speedBoat', -375.2, -130.3, 1.6],
   ['speedBoat', -67.9, 107.3, -2.64],
   ['speedBoat', -540, -2327, -2.27],
   ['tourBoat', -1087.7, -1718.3, 1.49],

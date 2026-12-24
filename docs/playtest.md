@@ -138,7 +138,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Wheelie and stoppie on the Thump | Front or rear wheel lifts, rider stays on | 18 degrees up and 26 degrees down | game | fine |
 | Walk to a moored speedboat at the City Palace and drive off | Boards from the bank and reaches speed | Aboard after 5.5 s, 71 km/h | game | fine |
 | Hot-wire a parked car, and bail out at 45 km/h | A wait before the engine starts, and a tumble you get up from | Engine after 1.9 s, and back on foot with 76 health | fast | fine |
-| Look at the moorings in the world as drawn | Nothing solid at the waterline | Hanuman Ghat stood on stone steps and Ambrai in grass. Moved to spots measured clear, not yet pictured | game | fixed |
+| Look at the moorings in the world as drawn | Nothing solid at the waterline | Hanuman Ghat stood on stone steps, and Ambrai in grass. Hanuman Ghat moved to a spot measured clear but not pictured, and Ambrai has no boat now | game | fixed |
 | Drive a saloon up the Sevashram flyover | Stays on the deck and keeps its speed | 7 m up, within 3 cm of the deck, 50 km/h throughout | game | fine |
 | Hit a handcart | It topples and spills fruit, and the vendor reacts | Toppled, and the vendor cowered | game | fine |
 | Crash a plane or helicopter | Catches fire after a real crash, survives a firm landing | A helicopter hit the ground at 120 km/h and flew on | rig | fixed |
