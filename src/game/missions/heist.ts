@@ -295,8 +295,12 @@ export const HEIST: MissionDef[] = [
               : 'Rocky’s cousin owes me a truck. He doesn’t know it yet. His men know even less.',
             kaka
           )
+          // A motorcycle waits outside, for anyone who came on foot.
           const v = m.vehicle('commuter', 652, -1538, 0)
-          m.objective(`Go and find the ${van.spec.name}. Any vehicle will do.`)
+          const stop = m.track(v, 'objective', v.spec.name)
+          void m.meanwhile(
+            m.until(() => g.player.inVehicle || g.player.state === 'riding').then(stop)
+          )
           await m.goTo(spot.x, spot.z, {
             radius: 45,
             text: `Go and find the ${van.spec.name}. Any vehicle will do.`,
