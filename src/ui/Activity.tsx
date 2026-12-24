@@ -233,17 +233,21 @@ export function ActivityCards() {
   return screen === 'activity' ? <StartCard /> : screen === 'result' ? <ResultCard /> : null
 }
 
-/** Key caps for one action, such as "A D". On a controller, keys that share a stick show it once. */
+/**
+ * Key caps for one action, such as "A D". "Space|RB" names the controller button where the usual one is wrong. On a
+ * controller, keys that share a stick show it once.
+ */
 function Caps({ keys }: { keys: string }) {
   const pad = usePad()
   const list = keys.includes('Mouse') ? [keys] : keys.split(' ')
   const seen = new Set<string>()
   return list
-    .filter(k => {
-      const name = pad ? (PAD_KEYS[k] ?? k) : k
+    .map(k => k.split('|'))
+    .filter(([k, button]) => {
+      const name = pad ? (button ?? PAD_KEYS[k] ?? k) : k
       return !seen.has(name) && seen.add(name)
     })
-    .map(k => <Cap key={k} k={k} />)
+    .map(([k, button]) => <Cap key={k} k={k} pad={button} />)
 }
 
 const TONE = { info: '#fff3dc', good: '#ffb91f', bad: '#ff6a55' }

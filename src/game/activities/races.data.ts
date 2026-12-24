@@ -299,7 +299,7 @@ export const RACE_LIST: Activity[] = RACES.map(r => ({
       : [
           ['Accelerate', 'W'],
           ['Brake', 'S'],
-          ['Handbrake', 'Space'],
+          ['Handbrake', 'Space|RB'],
           ['Back to the last gate', 'R']
         ],
   run: async m => (await load()).race(m, r)

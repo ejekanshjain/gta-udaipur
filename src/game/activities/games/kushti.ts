@@ -18,8 +18,8 @@ const FOES: [name: string, look: string, power: number, wits: number][] = [
 const MOVES = [
   { say: 'He pulls left', x: 1, y: 0, key: 'Right {D}' },
   { say: 'He pulls right', x: -1, y: 0, key: 'Left {A}' },
-  { say: 'He dives for your legs', x: 0, y: -1, key: 'Down {S}' },
-  { say: 'He leans back', x: 0, y: 1, key: 'Up {W}' }
+  { say: 'He dives for your legs', x: 0, y: -1, key: 'Down {S|LS}' },
+  { say: 'He leans back', x: 0, y: 1, key: 'Up {W|LS}' }
 ]
 const V = new THREE.Vector3()
 

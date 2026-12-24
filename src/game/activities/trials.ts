@@ -211,8 +211,8 @@ export async function drop(m: Script, d: DropSpec): Promise<Outcome> {
         ],
         keys: g.activities.chute.open
           ? [
-              ['Dive', 'W'],
-              ['Flare', 'S']
+              ['Dive', 'W|LS'],
+              ['Flare', 'S|LS']
             ]
           : undefined
       }

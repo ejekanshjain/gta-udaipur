@@ -153,7 +153,7 @@ export const TRIAL_LIST: Activity[] = TRIALS.map(t => ({
   keys:
     t.ride === 'heli'
       ? [
-          ['Lean forward', 'W'],
+          ['Lean forward', 'W|LS'],
           ['Turn', 'A D'],
           ['Climb', 'Shift'],
           ['Descend', 'Ctrl']
@@ -241,8 +241,8 @@ export const DROP_LIST: Activity[] = DROPS.map(d => ({
   keys: [
     ['Open the parachute', 'Space'],
     ['Steer', 'A D'],
-    ['Dive', 'W'],
-    ['Slow down to land', 'S']
+    ['Dive', 'W|LS'],
+    ['Slow down to land', 'S|LS']
   ],
   run: async m => (await load()).drop(m, d)
 }))
