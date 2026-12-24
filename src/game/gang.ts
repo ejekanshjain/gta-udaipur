@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Game } from './game'
 import type { Npc } from './npc'
 import type { WeaponId } from './store'
+import { spec } from './weapons/data'
 
 interface Fighter {
   weapon: WeaponId
@@ -18,6 +19,10 @@ interface Fighter {
   /** Shoots while true, and keeps his head down while false. */
   out: boolean
   turnAt: number
+  /** Hands up and out of the fight. */
+  gaveUp: boolean
+  /** Has already decided whether to give up when alone and hurt. */
+  asked: boolean
 }
 
 const P = new THREE.Vector3()
@@ -45,13 +50,16 @@ export class Gang {
       cover: null,
       coverAt: 0,
       out: true,
-      turnAt: 0
+      turnAt: 0,
+      gaveUp: false,
+      asked: false
     }
     this.all.set(n, f)
     n.onHurt = () => {
       f.reelAt = this.g.time + 0.55
       f.drift = -f.drift
       f.cover = null
+      if (n.alive) this.consider(n, f)
       // Hurting one alerts everyone near.
       for (const [m] of this.all) if (m.pos.distanceTo(n.pos) < 30) this.wake(m)
     }
@@ -73,6 +81,31 @@ export class Gang {
       f.weapon = 'fists'
       f.cover = null
     }
+  }
+
+  /** The last one standing may throw the weapon down instead of dying for it. */
+  private consider(n: Npc, f: Fighter) {
+    if (f.asked || f.gaveUp || n.health > 32) return
+    for (const [m, o] of this.all)
+      if (m !== n && m.alive && !o.gaveUp && m.pos.distanceTo(n.pos) < 45) return
+    f.asked = true
+    if (Math.random() < 0.45) return
+    f.gaveUp = true
+    this.g.combat.disarm(n)
+    n.person.stop()
+    n.person.guard = n.person.crouch = false
+    n.person.lookAt(null)
+    n.mood = 'scripted'
+    this.g.later(0.5, () => {
+      if (!n.alive || n.downFor > 0) return
+      n.person.play('handsUp', { loop: true })
+      this.g.sound.play('shout', { at: n.pos, gain: 0.5 })
+    })
+  }
+
+  /** Whether someone has surrendered. Missions count them as beaten. */
+  surrendered(n: Npc) {
+    return !!this.all.get(n)?.gaveUp
   }
 
   isAwake(n: Npc) {
@@ -101,6 +134,7 @@ export class Gang {
     for (const [n, f] of this.all) {
       if (!this.ready(n, f)) continue
       if (player.state === 'dead' || time < f.reelAt) {
+        n.person.crouch = false
         n.person.stop('aim')
         n.halt(dt)
       } else if (n.armed) shooting = this.shoot(n, f, shooting, dt)
@@ -109,7 +143,7 @@ export class Gang {
   }
 
   private ready(n: Npc, f: Fighter) {
-    return f.awake && n.alive && n.downFor === 0 && !this.g.seats.has(n)
+    return f.awake && !f.gaveUp && n.alive && n.downFor === 0 && !this.g.seats.has(n)
   }
 
   /** The nearest two swing. The others circle just out of reach and wait for an opening. */
@@ -127,7 +161,7 @@ export class Gang {
       // One blow at a time, with a breath between, so you can read and answer each of them.
       if (time < this.blowAt) return
       this.blowAt = time + 0.8 + Math.random() * 0.8
-      if (f.weapon === 'lathi') crowd.swing(n, 9, 'swing')
+      if (f.weapon !== 'fists') crowd.swing(n, Math.min(22, spec(f.weapon).damage * 0.27), 'swing')
       else crowd.swing(n, 6, Math.random() < 0.25 ? 'kick' : undefined)
       return
     }
@@ -188,6 +222,14 @@ export class Gang {
     const { player, time } = g
     const d = n.pos.distanceTo(player.pos)
     const clear = d < 48 && g.clearView(n.pos, player.pos)
+    // An empty gun sends him back behind the wall.
+    const loading = g.combat.loading(n)
+    if (loading && f.out) {
+      f.out = false
+      shooting--
+      f.turnAt = time + 1.6
+    }
+    n.person.crouch = !f.out && (!!f.cover || loading) && n.speed < 2.6
     if (time > f.turnAt) {
       if (f.out) {
         f.out = false
@@ -221,6 +263,11 @@ export class Gang {
       this.sidle(n, x, z, 2.4, dt)
       if (!f.out) {
         n.person.stop('aim')
+        // Now and then he sticks the gun round the corner without looking.
+        if (!loading && d < 26 && time > f.fireAt && left < 0.6) {
+          f.fireAt = time + 2.5 + Math.random() * 4
+          if (Math.random() < 0.35) g.combat.npcShoot(n, 0)
+        }
         return shooting
       }
     } else if (!clear || d > 30) {
@@ -250,9 +297,9 @@ export class Gang {
     if (f.out && clear && time > f.fireAt) {
       f.fireAt =
         time +
-        (f.weapon === 'smg' ? 0.16 : 0.75) +
+        (spec(f.weapon).auto ? 0.1 : Math.max(0.6, spec(f.weapon).gap)) +
         Math.random() * (Math.random() < 0.2 ? 1.8 : 0.5)
-      g.combat.npcShoot(n, 0.42, f.weapon)
+      g.combat.npcShoot(n, 0.42)
     }
     return shooting
   }

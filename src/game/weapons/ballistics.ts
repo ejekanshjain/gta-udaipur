@@ -332,7 +332,7 @@ export class Ballistics {
 }
 
 /** Height of the top of someone's head now. */
-const tall = (p: Person) => p.height * (p.crouch ? 0.7 : 1)
+const tall = (p: Person) => p.height * (p.crouch || p.playing('roll') ? 0.68 : 1)
 
 /** How far a line passes from someone's upright axis. */
 function offLine(o: THREE.Vector3, d: THREE.Vector3, feet: THREE.Vector3) {

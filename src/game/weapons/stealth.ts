@@ -37,8 +37,9 @@ export class Stealth {
     if (player.state !== 'foot') this.sneaking = false
     else if (input.hit('crouch') && !player.frozen) this.sneaking = !this.sneaking
     else if (this.sneaking && player.speed > 4.4) this.sneaking = false
-    const { cover } = this.g.combat
-    this.low = this.sneaking || cover.crouched
+    const { cover, melee } = this.g.combat
+    this.low =
+      ((this.sneaking && !melee.choking) || cover.crouched) && !player.person.playing('roll')
     let see = 1 - night * 0.45
     if (this.sneaking) see *= 0.55
     if (cover.blind) see *= 0.5

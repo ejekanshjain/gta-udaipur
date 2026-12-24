@@ -45,6 +45,10 @@ export class Player {
   aiming = false
   /** Heading the body holds whatever the legs do, as with your back to a wall. */
   face: number | null = null
+  /** Seconds left of a roll, and its direction. */
+  private rolling = 0
+  private rollX = 0
+  private rollZ = 0
   private readonly want = { x: 0, z: 0, speed: 0 }
   private vy = 0
   /** Set while a cabin or a train carries the hero: where they sit, and how far the camera stands off. */
@@ -278,6 +282,24 @@ export class Player {
       this.wantZ = w.z
       this.wantSpeed = w.speed
       if (cover.active) return
+    }
+    if (this.rolling > 0) {
+      this.rolling -= dt
+      this.wantX = this.rollX
+      this.wantZ = this.rollZ
+      this.wantSpeed = 5.4
+      this.aiming = false
+      return
+    }
+    if (input.hit('jump') && this.aiming && push > 0.3 && this.grounded && this.stunned <= 0) {
+      // Aiming and jumping dives into a roll.
+      this.rolling = 0.62
+      this.rollX = this.wantX
+      this.rollZ = this.wantZ
+      this.person.stop('aim')
+      this.person.play('roll')
+      this.g.sound.play('jump', { at: this.pos })
+      return
     }
     if (input.hit('jump') && !this.frozen && this.stunned <= 0 && !this.climb())
       this.jumpAt = this.g.time

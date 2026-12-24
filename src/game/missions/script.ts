@@ -715,7 +715,7 @@ export class Script {
       await this.until(() => {
         let left = 0
         list.forEach((n, i) => {
-          if (n.alive && !n.gone) left++
+          if (n.alive && !n.gone && !this.g.gang.surrendered(n)) left++
           else if (live[i]) {
             live[i] = false
             stops[i]()

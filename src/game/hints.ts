@@ -53,7 +53,32 @@ const HINTS: Hint[] = [
   {
     id: 'aim',
     text: 'Hold {Right Mouse} to aim, then press {Left Mouse} to fire',
-    when: g => g.player.state === 'foot' && !['fists', 'lathi'].includes(store.state.weapon)
+    when: g => g.player.state === 'foot' && g.combat.dangerous
+  },
+  {
+    id: 'cover',
+    text: 'Press {Q|RB} next to a wall to take cover. Aim to lean out, or fire without aiming',
+    when: g => g.player.state === 'foot' && g.combat.dangerous && !!store.state.wanted
+  },
+  {
+    id: 'block',
+    text: 'Hold {Right Mouse|LT} to block. Press {Left Mouse|RT} as a blow comes to counter it',
+    when: g => g.player.state === 'foot' && !g.combat.dangerous && g.combat.melee.threatened
+  },
+  {
+    id: 'grab',
+    text: 'Press {R|B} beside someone to grab them, then hit or throw them',
+    when: g => g.player.state === 'foot' && !g.combat.dangerous && g.combat.melee.squared
+  },
+  {
+    id: 'wheel',
+    text: 'Hold {Tab|LB} for the weapon wheel, or scroll to change weapon',
+    when: g => g.player.state === 'foot' && store.state.weapons.length > 2
+  },
+  {
+    id: 'sneak',
+    text: 'Press {Ctrl|L3} to sneak. Attack someone from behind for a silent takedown',
+    when: g => g.combat.stealth.sneaking
   },
   {
     id: 'map',

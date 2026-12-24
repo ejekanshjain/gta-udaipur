@@ -41,6 +41,16 @@ export class Melee {
     return this.g.time < this.busyUntil || !!this.grip
   }
 
+  /** A blow is on its way now. */
+  get threatened() {
+    return !!this.coming && this.coming.at > this.g.time - 1
+  }
+
+  /** True while you have an arm round someone's neck. */
+  get choking() {
+    return !!this.grip?.choke
+  }
+
   /** Fists up after a blow, and while you block. */
   get squared() {
     const { player, time } = this.g
@@ -319,7 +329,7 @@ export class Melee {
     }
     // They stand where your hands are, facing you, or facing away in a choke.
     const h = player.heading
-    const far = grip.choke ? 0.36 : 0.62
+    const far = grip.choke ? 0.36 : 0.52
     P.set(player.pos.x + Math.sin(h) * far, n.pos.y, player.pos.z + Math.cos(h) * far)
     const k = Math.min(1, dt * 14)
     n.pos.x += (P.x - n.pos.x) * k

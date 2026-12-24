@@ -167,10 +167,7 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Jump or climb', 'Space', 'X'],
       ['Get in or out', 'F', 'Y'],
       ['Talk or use', 'E', 'D-Right'],
-      ['Walk slowly', 'Ctrl', ''],
-      ['Aim', 'Right Mouse', 'LT'],
-      ['Attack', 'Left Mouse', 'RT'],
-      ['Reload', 'R', 'B'],
+      ['Sneak', 'Ctrl', 'L3'],
       ['Weapon wheel', 'Tab', 'LB']
     ]
   },
@@ -185,6 +182,17 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Pat it', 'E', 'D-Right'],
       ['Get off', 'F', 'Y'],
       ['Call the last one you rode', 'H', 'L3']
+    ]
+  },
+  {
+    group: 'Fighting',
+    rows: [
+      ['Attack', 'Left Mouse', 'RT'],
+      ['Aim or block', 'Right Mouse', 'LT'],
+      ['Reload or grab', 'R', 'B'],
+      ['Take cover', 'Q', 'RB'],
+      ['Roll while aiming', 'Space', 'X'],
+      ['Next weapon', 'Scroll', '']
     ]
   },
   {
