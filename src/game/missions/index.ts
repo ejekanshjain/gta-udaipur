@@ -6,6 +6,7 @@ import { fields } from '../save'
 import { type Blip, type Message, store } from '../store'
 import { Contacts } from './contacts'
 import { fares } from './fares'
+import { NOTES } from './messages'
 import { DEFAULT_PLAN, type Plan, safePlan } from './plan'
 import { type Checkpoint, type MissionDef, MissionEnd, Script } from './script'
 import { Site } from './site'
@@ -384,6 +385,13 @@ export class Missions {
       }
     })
     g.save()
+    if (!again)
+      for (const n of NOTES[def.id] ?? [])
+        if (n.munna === undefined || n.munna === this.choices.get('munna'))
+          g.later(n.after, () => {
+            // Nobody writes to themselves.
+            if (n.from !== g.player.hero) this.text(n.from, n.text)
+          })
     for (const next of STORY)
       if (next.after.includes(def.id) && this.open(next))
         this.text(next.giver === 'Meera' ? 'meera' : 'kaka', `${next.title}: ${next.brief}`)
