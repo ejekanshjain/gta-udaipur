@@ -411,3 +411,4 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Auto past the clock tower at a busy hour, 20 s | Slow, but moving | A stopped minibus jammed the lane: 42 m, and 19 s at a crawl. Traffic ahead of a waiting player now clears, sooner when you hoot: 108 m and 9 s | game | fixed |
 | Four and five stars by car, after limiting gunfire | Moving keeps you alive | 34 health lost in 60 s and 969 m while moving. Boxed in by a roadblock and up to 15 officers, you die after 23 to 27 s | fast | fine |
 | Ride a camel and a buffalo at two stars for 70 s | A chase with a chance | The buffalo rider lost no health. The camel threw its rider, and the officers beat them down to 22 health | fast | fine |
+| Highway past Debari at 100 km/h for 30 s | Smooth and fast | Held 100 km/h with no traffic trouble. The view shook 53 times and thudded 17 times on an ordinary road. Only real kerbs and holes count now | game | fixed |

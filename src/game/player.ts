@@ -1080,13 +1080,13 @@ export class Player {
     const { sim } = v
     const hit = sim.thump
     sim.thump = 0
-    if (hit > 1.4 && Math.abs(v.speed) > 2) {
-      const k = Math.min(1, (hit - 1.2) / 6)
+    // Every road is a little uneven, and speed makes more of it. Only real kerbs and holes count.
+    const least = 1.4 + Math.abs(v.speed) * 0.12
+    if (hit > least && Math.abs(v.speed) > 2 && this.g.time > this.thudAt) {
+      const k = Math.min(1, (hit - least + 0.3) / 6)
       camera.jolt(k * 0.32)
-      if (this.g.time > this.thudAt) {
-        this.thudAt = this.g.time + 0.12
-        sound.play('land', { at: v.position, gain: 0.25 + k * 0.6, rate: 0.9 + (1 - k) * 0.4 })
-      }
+      this.thudAt = this.g.time + 0.4
+      sound.play('land', { at: v.position, gain: 0.25 + k * 0.6, rate: 0.9 + (1 - k) * 0.4 })
     }
     // Wild driving frightens whoever rides along.
     if (Math.abs(v.roll) > 0.085 && Math.abs(v.speed) > 13) this.g.traffic.reckless.aboard(v, 0.35)
