@@ -196,7 +196,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
       stuckHint = 0
       g.notify('Lost?', 'Press {R} to go back to the last gate.')
     }
-    if (g.input.hit('reload') && p.state !== 'dead')
+    if (g.input.hit('reload') && p.state !== 'dead' && p.state !== 'down')
       back(g, me, course, lights.next ? gates[lights.next - 1].s : line)
     away = p.vehicle === me || p.state === 'boarding' ? 0 : away + dt
     if (away > 15) m.lose(`You left the ${me.spec.name} behind.`)
