@@ -66,8 +66,12 @@ export class Player {
     heading: null,
     distance: 3.6,
     height: 1.5,
-    speed: 0
+    speed: 0,
+    climb: 0,
+    eye: new THREE.Vector3(),
+    up: null
   }
+  private readonly cabinUp = new THREE.Vector3()
 
   constructor(
     private readonly g: Game,
@@ -150,8 +154,19 @@ export class Player {
   /** Where the camera should orbit. */
   get focus(): CameraTarget {
     const t = this.target
+    if (this.g.camera.first) {
+      this.person.bone('head').getWorldPosition(t.eye)
+      const a = this.vehicle ? this.vehicle.heading : this.heading
+      t.eye.x += Math.sin(a) * 0.13
+      t.eye.z += Math.cos(a) * 0.13
+      t.eye.y += 0.07
+    }
     if (this.vehicle && this.state === 'driving') {
       const v = this.vehicle
+      t.up = this.cabinUp.set(0, 1, 0).applyQuaternion(v.quaternion)
+      t.climb = Math.asin(
+        THREE.MathUtils.clamp(V.set(0, 0, 1).applyQuaternion(v.quaternion).y, -1, 1)
+      )
       t.x = v.position.x
       t.y = v.position.y + 0.3
       t.z = v.position.z
@@ -171,6 +186,8 @@ export class Player {
     t.y = p.y
     t.z = p.z
     t.heading = null
+    t.up = null
+    t.climb = 0
     t.distance = 3.5
     t.height = this.state === 'down' || this.state === 'dead' ? 0.7 : 1.5
     t.speed = 0
@@ -183,6 +200,11 @@ export class Player {
     if (this.state === 'dead') return
     if (this.state === 'driving') {
       this.drive(dt)
+      // Once the cabin is full, the hero swims out.
+      if (this.vehicle?.drowned && (this.vehicle.wet >= 1 || this.vehicle.flooded > 4.5)) {
+        this.exit(true)
+        return
+      }
       if (input.hit('enter') && !this.frozen) this.exit()
       return
     }
@@ -430,7 +452,7 @@ export class Player {
         this.heading = p.root.rotation.y
       }
     } else if (this.state !== 'dead') {
-      const aim = this.aiming
+      const aim = this.aiming || this.g.camera.first
       if (aim) {
         const d = Math.atan2(
           Math.sin(this.g.camera.yaw - this.heading),
@@ -566,7 +588,7 @@ export class Player {
     this.person.seatTime = 0.22
     this.g.settle(this.person, v, seat)
     v.openDoor(seat, false)
-    v.engineOn = true
+    v.engineOn = !v.dead
     if (seat === 0) v.mode = 'driven'
     this.g.sound.play('doorClose', { at: v.position })
     this.g.sound.play('starter', { at: v.position })

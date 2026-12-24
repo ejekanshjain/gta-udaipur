@@ -102,7 +102,8 @@ export class Wheels implements Drive {
       const round = axle.reduce((sum, o) => sum + o.r, 0) / axle.length
       const at = axle.reduce((sum, o) => sum + o.z, 0) / axle.length
       for (const o of axle) {
-        o.x = Math.sign(o.x) * wide
+        // A two-wheeler's tyres run in one line, or it would pull to one side.
+        o.x = axle.length > 1 ? Math.sign(o.x) * wide : 0
         o.r = round
         o.z = at
       }
@@ -315,6 +316,11 @@ export class Wheels implements Drive {
         b.centre(-v.x * r, -v.y * r, -v.z * r)
       }
     }
+    // Once the handbrake is off, a slide stops growing, so you can always drive out of it.
+    if (!input.handbrake && this.grounded > 2 && Math.abs(drift) > 0.2) {
+      const yaw = b.about(u)
+      if (yaw * drift < 0) b.spin(0, -yaw * Math.min(1, (Math.abs(drift) - 0.2) * 14 * h), 0)
+    }
     this.balance(h, input, parked)
     this.engine(h, speed, Math.abs(drive), parked)
     this.settle(h, idle)
@@ -508,14 +514,19 @@ export class Bike extends Wheels {
       const rate = b.about(f)
       b.spin(0, 0, -((target - this.lean) * 95 + rate * 20) * h)
     }
-    // Hold a pop wheelie near 17 degrees while boosting from low speed.
+    // With boost held, full throttle lifts the front wheel near 20 degrees, and hard braking lifts the rear.
     const nose = Math.asin(clamp(f.y, 1))
-    if (boost > 0 && drive > 0.6 && rearOn && speed > 1.5 && speed < 17)
-      b.spin(-((0.3 - nose) * 70 + b.about(l) * 5) * h, 0, 0)
+    if (boost > 0 && drive > 0.6 && rearOn && speed > 1.5 && speed < 25)
+      b.spin(-((0.36 - nose) * 70 + b.about(l) * 5) * h, 0, 0)
+    else if (boost > 0 && brake > 0.6 && !parked && frontOn && speed > 4)
+      b.spin(-((-0.42 - nose) * 60 + b.about(l) * 6) * h, 0, 0)
     else if (!frontOn && rearOn) b.spin(3.2 * h, 0, 0)
     if (!wheelOn) {
       const k = Math.min(1, 1.6 * h)
-      b.spin(-b.about(l) * k + (parked ? 0 : input.throttle * 0.8 * h), -b.about(u) * k, 0)
+      // The rider brings the wheels in line with the flight, so jumps end on the tyres.
+      const path = clamp(Math.atan2(v.y, Math.max(2, Math.abs(speed))) * 0.6, 0.5)
+      const tip = parked ? 0 : input.throttle * 0.8 + (nose - path) * 5
+      b.spin(-b.about(l) * k + tip * h, -b.about(u) * k, 0)
     } else b.spin(-b.about(l) * Math.min(1, 1.2 * h), 0, 0)
     this.engine(h, speed, Math.abs(drive), parked)
     this.settle(h, idle)

@@ -12,6 +12,8 @@ export interface Env {
   water: (x: number, z: number) => number
   /** 1 on roads and paving, 0 on loose ground. Everything counts as road when this is missing. */
   firm?: (x: number, z: number) => number
+  /** False while the street here has no collision yet. Vehicles then rest on the bare ground height. */
+  solid?: (x: number, z: number) => boolean
 }
 
 /** One rigid body read into plain numbers once a step, so the driving code never allocates. */

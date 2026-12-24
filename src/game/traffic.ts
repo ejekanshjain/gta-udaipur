@@ -37,6 +37,8 @@ interface Car {
   turn: number
   /** Drives off in a panic until this time. */
   scared: number
+  /** Keeps left for someone who hoots behind, until this time. */
+  yields: number
 }
 
 const M = new THREE.Matrix4()
@@ -100,6 +102,10 @@ const HIGHWAY: VehicleKind[] = [
 ]
 
 const TWO = new Set<VehicleKind>(['bullet', 'commuter', 'scooter', 'oldScooter'])
+
+/** Sideways places to try when the way is blocked, in metres to the right of the lane. */
+const FILTER = [1.2, -0.9, 2.2, 0]
+const PASS = [2.1, 0]
 
 /** Everyday traffic and parked vehicles around the player. */
 export class Traffic {
@@ -322,7 +328,8 @@ export class Traffic {
         z: 0,
         heading: 0,
         turn: 0,
-        scared: 0
+        scared: 0,
+        yields: 0
       }
       this.lay(c, hit.edge, start)
       if (c.path.length < 9) {
@@ -462,7 +469,7 @@ export class Traffic {
       const f = dx * FWD.x + dz * FWD.z
       if (f < 0 || f > reach) return
       this.sample(c, c.s + f, S)
-      const side = Math.hypot(x - S.x - -FWD.z * -c.shiftTo, z - S.z - FWD.x * c.shiftTo)
+      const side = Math.hypot(x - S.x + FWD.z * c.shiftTo, z - S.z - FWD.x * c.shiftTo)
       const oncoming = facing !== null && Math.cos(facing - me.heading) < -0.3
       if (side > half + r + (oncoming ? -0.15 : 0.25)) return
       // Oncoming vehicles keep to their own side, so they only block when they stand in the way.
@@ -504,14 +511,64 @@ export class Traffic {
       if (c.blocked > 1.4 && Math.random() < 0.06) this.honk(c)
       // Two vehicles that meet in a narrow lane both squeeze to the left.
       if (c.blocked > 0.6 && stuckBy === 'oncoming') c.shiftTo = -0.7
-      else if (c.blocked > 2.2 && stuckBy === 'still') {
-        const to = c.shiftTo ? 0 : 2.1
-        if (this.gapAt(c, to)) c.shiftTo = to
+      else if (TWO.has(me.kind) ? c.blocked > 0.5 : c.blocked > 2.2 && stuckBy === 'still') {
+        // Two-wheelers filter through any gap. Everyone else waits, then pulls out to the right.
+        const ways = TWO.has(me.kind) ? FILTER : PASS
+        const to = ways.find(k => k !== c.shiftTo && this.gapAt(c, k))
+        if (to !== undefined) c.shiftTo = to
       }
+      // Nothing moves, so go back the way you came.
+      if (c.blocked > 9 && stuckBy !== 'moving' && this.turnBack(c)) return
     } else {
       c.blocked = Math.max(0, c.blocked - 0.3)
-      if (c.shiftTo && Math.random() < 0.03 && this.gapAt(c, 0)) c.shiftTo = 0
+      if (time < c.yields) {
+        if (this.gapAt(c, -0.9)) c.shiftTo = -0.9
+      } else if (c.shiftTo && Math.random() < 0.03 && this.gapAt(c, 0)) c.shiftTo = 0
       if (Math.random() < 0.0035) this.honk(c)
+    }
+  }
+
+  /** Turns round in the street, when it is wide enough and not one-way. */
+  private turnBack(c: Car) {
+    const { world: w } = this.g
+    if (c.v.spec.class === 'heavy' || w.edgeFlags[c.edge] & 1 || w.edgeWidth[c.edge] < 5)
+      return false
+    if (!canEnter(w, c.edge, c.node) || !this.gapAt(c, 2.4)) return false
+    const old = c.path
+    c.path = []
+    this.lay(c, c.edge, c.node)
+    let best = 1e9
+    let at = 0
+    const long = this.pathLength(c)
+    for (let s = 0; s < long; s += 1) {
+      this.sample(c, s, S)
+      const d = Math.hypot(S.x - c.x, S.z - c.z)
+      if (d < best) {
+        best = d
+        at = s
+      }
+    }
+    if (best > 9 || at > long - 4) {
+      c.path = old
+      return false
+    }
+    c.s = at
+    c.node = other(w, c.edge, c.node)
+    c.blocked = c.shift = c.shiftTo = 0
+    return true
+  }
+
+  /** Someone hoots: vehicles just ahead of them keep left and hurry up. */
+  hooted(by: Vehicle) {
+    const [s, k] = [Math.sin(by.heading), Math.cos(by.heading)]
+    for (const c of this.cars) {
+      const dx = c.v.position.x - by.position.x
+      const dz = c.v.position.z - by.position.z
+      const f = dx * s + dz * k
+      if (f < 0 || f > 32 || Math.abs(dx * k - dz * s) > 4.5) continue
+      if (Math.cos(c.heading - by.heading) < 0.4) continue
+      c.yields = this.g.time + 4 + Math.random() * 2
+      if (Math.random() < 0.25) this.honk(c)
     }
   }
 
@@ -553,7 +610,7 @@ export class Traffic {
       if (c.v.mode !== 'rail') continue
       if (time > c.thinkAt) this.think(c)
       const safe = Math.max(0, c.room - 1.6)
-      const hurry = time < c.scared ? 1.7 : 1
+      const hurry = time < c.scared ? 1.7 : time < c.yields ? 1.25 : 1
       const want = Math.min(c.cruise * hurry, Math.sqrt(2 * 3.2 * safe), this.bend(c) * hurry)
       const rate = want < c.speed ? 7 : 1.9 * hurry
       c.speed += THREE.MathUtils.clamp(want - c.speed, -rate * h, rate * h)
@@ -592,7 +649,7 @@ export class Traffic {
         const since = time - c.hitAt
         if (c.riders.length && since > 0.05) {
           if (c.v.fallen) this.spill(c)
-          else if (c.v.health < 0.3 || c.v.wrecked) this.abandon(c, true)
+          else if (c.v.health < 0.3 || c.v.dead) this.abandon(c, true)
           else if (since > 1.5 && Math.abs(c.v.speed) < 0.5) {
             const near = d < 14 && this.g.police.stars === 0
             if (near && hash(i, Math.floor(c.hitAt)) < 0.3) this.abandon(c, false, true)
@@ -601,6 +658,7 @@ export class Traffic {
           }
         }
         if (!c.riders.length) {
+          c.v.mode = 'rest'
           this.loose.add(c.v)
           this.cars.splice(i, 1)
           continue

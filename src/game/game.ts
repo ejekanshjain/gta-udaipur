@@ -195,6 +195,8 @@ export class Game {
       if (v === this.player.vehicle) this.player.exit(true)
       this.combat.explode(at, v.spec.class === 'bike' ? 3.5 : 7)
     }
+    fleet.onSplash = (v, speed) =>
+      this.sound.play('splash', { at: v.position, gain: Math.min(1.4, 0.4 + speed * 0.08) })
     if (save) this.restore(save)
   }
 
@@ -220,6 +222,10 @@ export class Game {
         if ((r && r.d < w.edgeWidth[r.edge] / 2 + 0.4) || onLandmark(x, z)) return road.grip
         const c = w.coverAt(x, z)
         return c === COVER.urban || c === COVER.paved ? 0.8 * road.grip : 0
+      },
+      solid: (x, z) => {
+        const [tx, tz] = w.tileOf(x, z)
+        return physics.hasStatic(`${tx}:${tz}`)
       }
     })
     // The evening express waits at platform 1, nose to the north.
@@ -458,7 +464,7 @@ export class Game {
   vehicleNear(at: THREE.Vector3, range: number) {
     let best: { v: Vehicle; d: number } | null = null
     for (const v of this.fleet.all) {
-      if (v.wrecked || v.kind === 'airliner' || Math.abs(v.speed) > 8) continue
+      if (v.dead || v.kind === 'airliner' || Math.abs(v.speed) > 8) continue
       const d = v.position.distanceTo(at) - Math.max(v.spec.size.x, v.spec.size.z * 0.6) / 2
       // The vehicle a mission asks for wins over traffic that happens to pass.
       if (d < range - 1.6 && this.markers.wants(v.position)) return { v, d }
@@ -517,6 +523,8 @@ export class Game {
     this.engine = null
     v.onCrash = null
     v.engineOn = false
+    // Nobody holds the wheel now. Aircraft in the air and moving vehicles roll to a stop by themselves.
+    v.mode = 'rest'
     this.traffic.loose.add(v)
     this.sound.radio(null)
     this.sound.skid(0)
@@ -927,7 +935,8 @@ export class Game {
     if (this.player.state === 'foot' && input.hit('horn')) this.riding.whistle()
     const v = this.player.vehicle
     if (v && this.player.inVehicle) {
-      if (input.hit('horn'))
+      if (input.hit('horn')) {
+        this.traffic.hooted(v)
         this.sound.play(
           v.spec.class === 'bike' || v.kind === 'auto'
             ? 'hornBike'
@@ -938,6 +947,7 @@ export class Game {
                 : 'horn',
           { at: v.position }
         )
+      }
       if (input.hit('radio') && v.spec.class !== 'air') {
         this.station = (this.station + 1) % (this.sound.stations.length + 1)
         this.sound.radio(this.sound.stations[this.station]?.id ?? null)

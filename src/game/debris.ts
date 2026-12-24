@@ -181,6 +181,7 @@ const KINDS: Kind[] = [
 ]
 /** Each stop along a street holds one of these groups, as indexes into KINDS. */
 const GROUPS = [[0, 1, 0], [2, 2, 3], [4], [5, 5, 5], [6, 6], [7, 7], [3, 6], [4, 4], [0, 6]]
+const BARRICADE = 8
 const MAX = 56
 const SPACING = 17
 const SHOW = 85
@@ -319,6 +320,11 @@ export class Debris {
     this.bodies.set(body.handle, t)
   }
 
+  /** Stands a police barricade across a road. */
+  barricade(x: number, z: number, heading: number) {
+    if (this.things.length < MAX) this.add(BARRICADE, x, this.g.surface(x, z), z, heading)
+  }
+
   /** Pushes whatever this body is. Returns false when it is not a loose thing. */
   shove(body: RAPIER.RigidBody | null, dir: THREE.Vector3, at: THREE.Vector3, speed: number) {
     const t = body && this.bodies.get(body.handle)
@@ -374,7 +380,7 @@ export class Debris {
       const t = this.things[i]
       const p = t.body.translation()
       const far = Math.hypot(p.x - player.pos.x, p.z - player.pos.z)
-      if (far > SHOW + 15 || p.y < player.pos.y - 60) {
+      if (far > (t.kind === BARRICADE ? 240 : SHOW + 15) || p.y < player.pos.y - 60) {
         this.remove(i)
         continue
       }

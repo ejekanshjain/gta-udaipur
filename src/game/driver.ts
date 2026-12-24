@@ -347,7 +347,7 @@ export class Driver {
   update(dt: number, x: number, z: number, speed = 0) {
     const { g, v } = this
     const i = v.input
-    if (v.wrecked) {
+    if (v.dead) {
       i.throttle = 0
       // A wreck beyond the loaded streets has no ground to lie on.
       if (!this.firm) v.body.sleep()

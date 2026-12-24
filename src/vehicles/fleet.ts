@@ -335,6 +335,9 @@ export class Fleet {
     }
   }
 
+  /** Called when a vehicle falls into water, with its speed. */
+  onSplash: ((v: Vehicle, speed: number) => void) | null = null
+
   /** Blows a vehicle up, throws it, and hurts what stands close. */
   explode(v: Vehicle) {
     if (v.wrecked) return
@@ -394,6 +397,7 @@ export class Fleet {
     const { sim, slot } = v
     const rail = v.mode === 'rail'
     const steer = rail ? v.railSteer : sim.steer
+    if (rail && sim instanceof Copter) sim.rotor += dt * 34
     const wheels = sim instanceof Wheels ? sim.wheels : null
     const { head, rake } = rig
     const [ay, az] = [Math.cos(rake), -Math.sin(rake)]
@@ -552,6 +556,8 @@ export class Fleet {
     }
     if (v.wrecked) return
     const speed = v.speed
+    if (v.wet > 0.12) this.churn(v, dt)
+    else v.splashed = false
     const close = far < 2500
     if (v.engineOn && close && v.spec.class !== 'boat' && v.spec.class !== 'air') {
       const diesel =
@@ -673,6 +679,37 @@ export class Fleet {
       t.z = w.at.z
       t.dark = way > 9 ? 0 : dark
     })
+  }
+
+  /** Spray from a vehicle that drives or falls into water, and bubbles where it sinks. */
+  private churn(v: Vehicle, dt: number) {
+    const { x: sx, y: sy, z: sz } = v.frame.v
+    const fast = Math.hypot(sx, sy, sz)
+    const { size } = v.spec
+    const top = v.position.y + v.wet * size.y
+    let n = Math.floor(dt * (v.wet < 1 ? fast * 9 : 5) + Math.random())
+    if (!v.splashed) {
+      v.splashed = true
+      if (fast > 2) {
+        n += Math.min(40, Math.round(fast * 4))
+        this.onSplash?.(v, fast)
+      }
+    }
+    for (; n > 0; n--) {
+      const a = Math.random() * 6.28
+      const r = (0.3 + Math.random() * 0.3) * Math.min(size.z, 4)
+      this.effects.puff(
+        'spray',
+        v.position.x + Math.cos(a) * r * 0.6,
+        top,
+        v.position.z + Math.sin(a) * r,
+        0.2 + fast * 0.02,
+        Math.cos(a) * (0.5 + fast * 0.2) + sx * 0.3,
+        0.6 + fast * 0.22,
+        Math.sin(a) * (0.5 + fast * 0.2) + sz * 0.3,
+        0.7
+      )
+    }
   }
 
   /** Bow spray and churned water behind a boat. */

@@ -19,6 +19,12 @@ export interface CameraTarget {
   distance: number
   height: number
   speed: number
+  /** How steeply the vehicle climbs, in radians. */
+  climb: number
+  /** Where the hero's eyes are, for the first-person view. */
+  eye: THREE.Vector3
+  /** Which way is up inside the vehicle. Null on foot. */
+  up: THREE.Vector3 | null
 }
 
 /** Third-person camera: orbit, over-the-shoulder aim, chase, and wall avoidance. */
@@ -29,6 +35,13 @@ export class GameCamera {
   /** 0 to 1 blend into the aiming position. */
   aim = 0
   private zoom = 1
+  /** Looks through the hero's eyes. */
+  first = false
+  /** Speed that trails the real one, so the view hangs back when you pull away and closes in when you brake. */
+  private trail = 0
+  private climb = 0
+  private facing: number | null = null
+  private bump = 0
   private readonly at = new THREE.Vector3()
   private back = 0
   private idle = 0
@@ -70,15 +83,21 @@ export class GameCamera {
     this.shake = Math.min(1.4, this.shake + v)
   }
 
-  /** Steps between the close, normal, and far views. */
+  /** Steps between the close, normal, far, and first-person views. */
   cycle() {
-    this.zoom = this.zoom < 0.85 ? 1 : this.zoom < 1.3 ? 1.6 : 0.65
+    if (this.first) this.zoom = 0.65
+    else if (this.zoom >= 1.3) {
+      this.first = true
+      return
+    } else this.zoom = this.zoom < 0.85 ? 1 : 1.6
+    this.first = false
   }
 
   snap(t: CameraTarget) {
     this.at.set(t.x, t.y, t.z)
     if (t.heading !== null) this.yaw = t.heading
     this.pitch = -0.1
+    this.trail = t.speed
   }
 
   get forward() {
@@ -107,7 +126,10 @@ export class GameCamera {
     const dy = input.lookY * k * (s.invertY ? -1 : 1)
     this.yaw -= dx
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy, -1.25, 0.85)
-    if (input.wheel) this.zoom = THREE.MathUtils.clamp(this.zoom + input.wheel * 0.12, 0.6, 2.2)
+    if (input.wheel) {
+      this.zoom = THREE.MathUtils.clamp(this.zoom + input.wheel * 0.12, 0.6, 2.2)
+      this.first = false
+    }
     this.idle = Math.abs(dx) + Math.abs(dy) > 0.0004 ? 0 : this.idle + dt
     this.aim += ((aiming ? 1 : 0) - this.aim) * Math.min(1, dt * 11)
     // Behind a moving vehicle, swing back in line once you stop steering the view.
@@ -115,14 +137,21 @@ export class GameCamera {
       const want = t.speed < -2.5 ? t.heading + Math.PI : t.heading
       const d = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw))
       this.yaw += d * Math.min(1, dt * (1.4 + Math.min(3, Math.abs(t.speed) * 0.09)))
-      this.pitch += (-0.13 - this.pitch) * Math.min(1, dt * 1.2)
+      this.pitch += (-0.13 + this.climb * 0.75 - this.pitch) * Math.min(1, dt * 1.2)
     }
+    this.climb += (t.climb - this.climb) * Math.min(1, dt * 3)
+    this.trail += (t.speed - this.trail) * Math.min(1, dt * 2.2)
     this.back = input.held('lookBack') ? 1 : 0
     const follow = 1 - Math.exp(-dt * 16)
     this.at.x += (t.x - this.at.x) * (t.speed > 4 ? 1 : follow)
     this.at.z += (t.z - this.at.z) * (t.speed > 4 ? 1 : follow)
     this.at.y += (t.y - this.at.y) * (1 - Math.exp(-dt * 10))
 
+    if (this.first) {
+      this.inside(dt, t)
+      return
+    }
+    this.facing = null
     const yaw = this.yaw + this.back * Math.PI
     const cp = Math.cos(this.pitch)
     const fx = Math.sin(yaw) * cp
@@ -132,7 +161,8 @@ export class GameCamera {
     const far =
       t.distance * this.zoom * (1 - this.aim) +
       1.75 * this.aim +
-      Math.min(1.6, Math.abs(t.speed) * 0.035)
+      Math.min(1.6, Math.abs(t.speed) * 0.035) +
+      THREE.MathUtils.clamp(Math.sign(t.speed) * (t.speed - this.trail) * 0.16, -0.7, 1.1)
     const side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + 0.62 * this.aim
     const up = t.height + 0.12 * this.aim
     const ox = this.at.x + RIGHT.x * side
@@ -172,12 +202,42 @@ export class GameCamera {
       EYE.y += Math.sin(q * 2.3 + 1) * this.shake * 0.12
       EYE.z += Math.sin(q * 1.9 + 2) * this.shake * 0.12
     }
+    // The road hums through the camera from about 90 km/h.
+    const hum = THREE.MathUtils.clamp((Math.abs(t.speed) - 25) / 45, 0, 1) * 0.022
+    if (hum > 0 && t.heading !== null) {
+      this.bump += dt * 60
+      EYE.y += Math.sin(this.bump * 0.83) * Math.sin(this.bump * 0.31) * hum
+    }
     c.position.copy(EYE)
     c.lookAt(EYE.x + fx * 10, EYE.y + fy * 10, EYE.z + fz * 10)
-    const fov = 62 - this.aim * 18 + Math.min(16, Math.abs(t.speed) * 0.32)
-    if (Math.abs(fov - c.fov) > 0.05) {
-      c.fov += (fov - c.fov) * Math.min(1, dt * 6)
-      c.updateProjectionMatrix()
-    }
+    this.widen(dt, 62 - this.aim * 18 + Math.min(20, Math.abs(t.speed) * 0.42))
+  }
+
+  private widen(dt: number, fov: number) {
+    const c = this.camera
+    if (Math.abs(fov - c.fov) < 0.05) return
+    c.fov += (fov - c.fov) * Math.min(1, dt * 6)
+    c.updateProjectionMatrix()
+  }
+
+  /** The view through the hero's eyes. In a vehicle it turns, tilts, and leans with the cabin. */
+  private inside(dt: number, t: CameraTarget) {
+    if (t.heading !== null) {
+      const d = this.facing === null ? 0 : t.heading - this.facing
+      this.yaw += Math.atan2(Math.sin(d), Math.cos(d))
+      this.facing = t.heading
+    } else this.facing = null
+    const yaw = this.yaw + this.back * Math.PI
+    const pitch = this.pitch + (t.up ? 0.06 + t.climb * 0.25 : 0)
+    const cp = Math.cos(pitch)
+    V.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp)
+    this.shake *= Math.exp(-dt * 7)
+    const c = this.camera
+    c.position.copy(t.eye)
+    c.position.y += Math.sin(performance.now() * 0.11) * this.shake * 0.05
+    if (t.up) c.up.copy(t.up)
+    c.lookAt(EYE.copy(c.position).add(V))
+    c.up.set(0, 1, 0)
+    this.widen(dt, 74 - this.aim * 22 + Math.min(10, Math.abs(t.speed) * 0.2))
   }
 }

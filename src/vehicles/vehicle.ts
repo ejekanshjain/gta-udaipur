@@ -9,6 +9,9 @@ import type { Input, Mode, VehicleKind, VehicleSpec } from './types'
 import { Hull } from './water'
 import { Bike, Wheels } from './wheels'
 
+/** Off-roaders, which clear steps that stop a low car. */
+const TALL = new Set<VehicleKind>(['thar', 'fortuner', 'bolero', 'police'])
+
 /** Half sizes and centres of the boxes that stand in for each shape. */
 type Shape = [half: [number, number, number], at: [number, number, number]]
 
@@ -114,11 +117,11 @@ function shapes(kind: VehicleKind, spec: VehicleSpec, m: Model): Shape[] {
   if (spec.class === 'heavy')
     return [
       [
-        [w * 0.46, h * 0.41, l * 0.485],
-        [0, h * 0.53, mid]
+        [w * 0.46, h * 0.39, l * 0.48],
+        [0, h * 0.56, mid]
       ]
     ]
-  const low = kind === 'sports' ? 0.16 : 0.27
+  const low = kind === 'sports' ? 0.16 : TALL.has(kind) ? 0.4 : 0.29
   const tall = kind === 'auto' || kind === 'ambulance' ? 0.46 : 0.3
   return [
     [
@@ -163,6 +166,13 @@ export class Vehicle {
   health = 1
   burning = false
   wrecked = false
+  /** Water killed the engine for good. */
+  drowned = false
+  /** Seconds spent deep in water. */
+  flooded = 0
+  /** Share of the height under water, for vehicles that aren't boats. */
+  wet = 0
+  splashed = false
   /** Share of every hit that is shrugged off, and the health that hits can't take. Missions set them. */
   soak = 0
   least = 0
@@ -325,6 +335,11 @@ export class Vehicle {
     return this.state
   }
 
+  /** Beyond driving: burnt out or drowned. */
+  get dead() {
+    return this.wrecked || this.drowned
+  }
+
   set mode(m: Mode) {
     this.dazed = false
     // A bike that fell while it was ridden is still in this mode, so stand it up before anything else.
@@ -342,7 +357,7 @@ export class Vehicle {
     } else if (was === 'rail') this.release()
     this.body.enableCcd(m === 'driven')
     if (m === 'driven') {
-      this.engineOn = !this.wrecked
+      this.engineOn = !this.dead
       this.body.wakeUp()
     }
     this.fresh = true
@@ -467,7 +482,7 @@ export class Vehicle {
     f.read()
     this.before.set(f.p.x, f.p.y, f.p.z)
     this.turnBefore.set(f.q.x, f.q.y, f.q.z, f.q.w)
-    const parked = this.state === 'rest' || this.dazed || this.wrecked
+    const parked = this.state === 'rest' || this.dazed || this.dead
     if (body.isSleeping()) {
       const { input: i } = this
       if (
@@ -483,6 +498,10 @@ export class Vehicle {
     }
     this.crash()
     f.push.x = f.push.y = f.push.z = 0
+    if (this.spec.class !== 'boat') {
+      this.hold()
+      this.sink(h)
+    }
     const boost = this.input.boost && !parked ? 1 : 0
     if (sim instanceof Copter)
       sim.step(h, this.input, parked, boost, this.touching(), f.p.y - this.env.ground(f.p.x, f.p.z))
@@ -518,6 +537,51 @@ export class Vehicle {
     this.fresh = true
   }
 
+  /** Keeps a vehicle from falling out of the world where the street isn't solid, or when it slipped underneath. */
+  private hold() {
+    const { p, v } = this.frame
+    const floor = this.env.ground(p.x, p.z)
+    const loose = this.env.solid?.(p.x, p.z) === false
+    if (p.y > floor - (loose ? 0 : 2.5)) return
+    p.y = floor + (loose ? 0 : 0.2)
+    v.y = Math.max(0, v.y)
+    this.body.setTranslation(p, true)
+    this.body.setLinvel(v, true)
+    this.fresh = true
+  }
+
+  /** Water slows a vehicle, floats it for a few seconds, then fills it and kills the engine. */
+  private sink(h: number) {
+    const { frame: f, spec } = this
+    const top = this.env.water(f.p.x, f.p.z)
+    const bike = spec.class === 'bike'
+    this.wet = THREE.MathUtils.clamp((top - f.p.y) / spec.size.y, 0, 1)
+    if (this.wet < 0.12) return
+    if (this.wet > (bike ? 0.6 : 0.42)) {
+      this.flooded += h
+      if (this.flooded > (bike ? 0.3 : 1.2) && !this.drowned) {
+        this.drowned = true
+        this.engineOn = this.lights = this.siren = this.burning = false
+      }
+    }
+    // The cabin holds air at first. Equal lift and weight means it floats level.
+    const air = bike ? 0.3 : Math.max(0.45, 1.5 - this.flooded * 0.16)
+    const m = f.mass * h
+    const { wet } = this
+    f.centre(
+      -f.v.x * 1.3 * wet * m,
+      (Math.min(1, wet * 1.35) * air * 9.81 - f.v.y * 2.2 * wet) * m,
+      -f.v.z * 1.3 * wet * m
+    )
+    // The engine's weight pulls the nose under.
+    const nose = bike ? 0 : wet * 0.35 * Math.min(1, this.flooded * 0.3) * Math.max(0, f.f.y + 0.35)
+    f.spin(
+      (nose - f.about(f.l) * 1.6 * wet) * h,
+      -f.about(f.u) * wet * h,
+      -f.about(f.f) * 1.6 * wet * h
+    )
+  }
+
   /** Puts things without wheels to sleep once they lie still. */
   private rest(h: number, parked: boolean) {
     const { v, w } = this.frame
@@ -542,7 +606,9 @@ export class Vehicle {
     if (this.fresh) return
     const { v } = this.frame
     const [dx, dy, dz] = [v.x - this.last.x, v.y - this.last.y, v.z - this.last.z]
-    const hit = Math.hypot(dx, dy, dz)
+    // Coming down hard on the wheels is part of a jump. Only the rest counts as a blow.
+    const drop = dy > 0 && this.frame.u.y > 0.6 ? Math.max(0, dy - 7) : dy
+    const hit = Math.hypot(dx, drop, dz)
     if (hit < 1.4) return
     let other: number | null = null
     for (const h of this.handles)
@@ -552,9 +618,9 @@ export class Vehicle {
     // The blow came from the side the vehicle was thrown away from.
     const { l, u, f } = this.frame
     V.set(
-      -(dx * l.x + dy * l.y + dz * l.z),
-      -(dx * u.x + dy * u.y + dz * u.z),
-      -(dx * f.x + dy * f.y + dz * f.z)
+      -(dx * l.x + drop * l.y + dz * l.z),
+      -(dx * u.x + drop * u.y + dz * u.z),
+      -(dx * f.x + drop * f.y + dz * f.z)
     ).divideScalar(hit)
     const { size } = this.spec
     const k = Math.min(
@@ -565,9 +631,9 @@ export class Vehicle {
     V.multiplyScalar(k)
     V.y += size.y * 0.42
     V.z += (this.model.box[5] + this.model.box[2]) / 2
-    if (hit > 2.6 && Math.abs(dy) < hit * 0.93) {
+    if (hit > 2.6 && Math.abs(drop) < hit * 0.93) {
       this.dent(V, Math.min(0.32, 0.03 + (hit - 2.6) * 0.017))
-      const tough = this.spec.class === 'heavy' ? 60 : this.spec.class === 'bike' ? 34 : 38
+      const tough = this.spec.class === 'heavy' ? 80 : this.spec.class === 'bike' ? 40 : 56
       const harm = ((hit - 2.6) / tough) ** 1.15
       // A bump dents parked vehicles and two-wheelers, but only fire or bullets blow them up.
       const spare = this.state === 'rest' || this.dazed || this.spec.class === 'bike'

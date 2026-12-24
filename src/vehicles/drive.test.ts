@@ -5,6 +5,7 @@ import { Frame } from './body'
 import type { Part } from './models'
 import { SPECS, TUNING } from './specs'
 import type { Input, VehicleKind } from './types'
+import { Vehicle } from './vehicle'
 import { Bike, Wheels } from './wheels'
 
 const H = 1 / 60
@@ -131,6 +132,77 @@ describe('driving', () => {
     expect((sim as Bike).lean).toBeGreaterThan(0.3)
     run(1.5, { throttle: 0.3 })
     expect(Math.abs((sim as Bike).lean)).toBeLessThan(0.05)
+  })
+})
+
+/** A whole vehicle over an endless plane, with an optional lake on top. */
+function whole(kind: VehicleKind, y: number, o: { water?: number; solid?: boolean } = {}) {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = H
+  if (o.solid !== false)
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(4000, 1, 4000)
+        .setTranslation(0, -1, 0)
+        .setCollisionGroups(GROUP.world)
+    )
+  const { x, y: h, z } = SPECS[kind].size
+  const v = new Vehicle(
+    world,
+    {
+      ground: () => 0,
+      water: () => o.water ?? Number.NEGATIVE_INFINITY,
+      solid: () => o.solid !== false
+    },
+    kind,
+    {
+      box: [-x / 2, 0, -z / 2, x / 2, h, z / 2],
+      parts: SPECS[kind].class === 'bike' ? BIKE : CAR,
+      lods: [],
+      lamps: []
+    },
+    0,
+    1,
+    0,
+    0,
+    y,
+    0,
+    0,
+    'rest'
+  )
+  v.mode = 'driven'
+  const run = (seconds: number, throttle = 0) => {
+    for (let i = 0; i < seconds / H; i++) {
+      v.input.throttle = throttle
+      v.step(H)
+      world.step()
+      v.smooth(1)
+    }
+  }
+  return { v, run }
+}
+
+describe('mishaps', () => {
+  test('a car floats for a moment, then drowns and sinks', () => {
+    const { v, run } = whole('hatch', 5.5, { water: 6 })
+    run(3, 1)
+    expect(v.drowned).toBe(true)
+    expect(v.engineOn).toBe(false)
+    expect(v.position.y).toBeGreaterThan(3.5)
+    run(9, 1)
+    expect(v.position.y).toBeLessThan(0.6)
+  })
+
+  test('a vehicle never falls through a street that has no collision yet', () => {
+    const { v, run } = whole('sedan', 0.2, { solid: false })
+    run(5, 1)
+    expect(v.position.y).toBeGreaterThan(-0.1)
+  })
+
+  test('a jump landing on two wheels keeps the rider on', () => {
+    const { v, run } = whole('scooter', 2)
+    run(2)
+    expect(v.fallen).toBe(false)
+    expect(v.health).toBeGreaterThan(0.9)
   })
 })
 

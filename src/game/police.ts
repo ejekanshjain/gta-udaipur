@@ -4,6 +4,7 @@ import { COVER } from '../world/data'
 import { Driver, roomy } from './driver'
 import type { Game } from './game'
 import { Officer, type Orders } from './officer'
+import { other } from './roads'
 import { store } from './store'
 
 export type Crime =
@@ -44,6 +45,7 @@ interface Unit {
 
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
+const SPOT = { x: 0, z: 0, dx: 0, dz: 1 }
 
 /** The wanted level and the officers who answer it. */
 export class Police {
@@ -61,7 +63,15 @@ export class Police {
   private cuffs = 0
   /** Seconds left to give up before officers use the lathi. */
   patience = 0
-  private heli: { v: Vehicle; angle: number; fireAt: number; burst: number } | null = null
+  private heli: {
+    v: Vehicle
+    angle: number
+    fireAt: number
+    burst: number
+    at: THREE.Vector3
+    heading: number
+    speed: number
+  } | null = null
   private heliAt = 0
   /** Where you were last seen. */
   readonly lastSeen = new THREE.Vector3()
@@ -209,28 +219,77 @@ export class Police {
     }
   }
 
-  /** Parks two jeeps across the road ahead of a fleeing vehicle. */
-  private roadblock() {
-    const { world: w, player } = this.g
-    const v = player.vehicle
-    if (!v) return
-    const [sx, sz] = [Math.sin(v.heading), Math.cos(v.heading)]
-    for (const far of [130, 160, 110]) {
-      const hit = w.nearestRoad(
-        v.position.x + sx * far,
-        v.position.z + sz * far,
-        35,
-        e => roomy(w, e) && !w.deck[e]
+  /** The place on the player's own road a given distance ahead, taking the straightest way at each junction. */
+  private ahead(v: Vehicle, metres: number) {
+    const { world: w } = this.g
+    const at = w.nearestRoad(v.position.x, v.position.z, 14, e => roomy(w, e))
+    if (!at) return null
+    let edge = at.edge
+    const fwd = Math.sin(v.heading) * at.dx + Math.cos(v.heading) * at.dz >= 0
+    let node = fwd ? w.edgeB[edge] : w.edgeA[edge]
+    let left = metres - (fwd ? w.edgeLen[edge] - at.s : at.s)
+    for (let hops = 0; left > 0 && hops < 40; hops++) {
+      const from = other(w, edge, node)
+      const way = Math.atan2(
+        w.nodes[node * 2] - w.nodes[from * 2],
+        w.nodes[node * 2 + 1] - w.nodes[from * 2 + 1]
       )
-      if (!hit || Math.hypot(hit.x - v.position.x, hit.z - v.position.z) < 85) continue
-      const half = w.edgeWidth[hit.edge] / 4
-      const across = Math.atan2(hit.dx, hit.dz) + Math.PI / 2
-      for (const s of [-1, 1]) {
-        const [x, z] = [hit.x + hit.dz * half * s, hit.z - hit.dx * half * s]
-        if (this.free(x, z)) this.deploy(this.jeep(x, z, across + (s > 0 ? 0.25 : -0.25), 'block'))
+      let next = -1
+      let best = 0.2
+      for (const e of w.edgesAt(node)) {
+        if (e === edge || !roomy(w, e)) continue
+        const m = other(w, e, node)
+        const a = Math.atan2(
+          w.nodes[m * 2] - w.nodes[node * 2],
+          w.nodes[m * 2 + 1] - w.nodes[node * 2 + 1]
+        )
+        if (Math.cos(a - way) > best) {
+          best = Math.cos(a - way)
+          next = e
+        }
       }
-      return
+      if (next < 0) return null
+      edge = next
+      node = other(w, edge, node)
+      left -= w.edgeLen[edge]
     }
+    if (w.deck[edge]) return null
+    // What is left over counts back from the far node.
+    const s = w.edgeB[edge] === node ? w.edgeLen[edge] + left : -left
+    w.along(edge, s, SPOT)
+    return { ...SPOT, half: w.edgeWidth[edge] / 2 }
+  }
+
+  /** Parks jeeps and barricades across the road ahead of a fleeing vehicle, out of sight when there is a bend. */
+  private roadblock() {
+    const v = this.g.player.vehicle
+    if (!v) return false
+    for (const far of [120, 150, 180, 210]) {
+      const at = this.ahead(v, far)
+      if (!at || Math.hypot(at.x - v.position.x, at.z - v.position.z) < 75) continue
+      const { x, z, dx, dz, half } = at
+      if (
+        (far < 200 && this.g.clearView(v.position, P.set(x, this.g.ground.at(x, z), z))) ||
+        !this.free(x, z)
+      )
+        continue
+      const across = Math.atan2(dx, dz) + Math.PI / 2
+      // On a wide road the second jeep stands a little behind the first, so they overlap from the front.
+      const wide = half > 3.6
+      const off = wide ? half * 0.5 : 0
+      for (const s of wide ? [-1, 1] : [0]) {
+        const [jx, jz] = [x + dz * off * s + dx * s * 1.3, z - dx * off * s + dz * s * 1.3]
+        this.deploy(this.jeep(jx, jz, across + s * 0.2, 'block'))
+      }
+      for (const s of [-1, 1])
+        this.g.debris.barricade(
+          x + dz * (half - 0.6) * s - dx * 4,
+          z - dx * (half - 0.6) * s - dz * 4,
+          across
+        )
+      return true
+    }
+    return false
   }
 
   /** Puts a unit's officers on the street. */
@@ -313,7 +372,7 @@ export class Police {
     })
     this.arrest(feet, lethal, dt)
     this.fly(orders, dt)
-    const lead = this.units.find(u => u.driver.v.siren && u.crew && !u.driver.v.wrecked)
+    const lead = this.units.find(u => u.driver.v.siren && u.crew && !u.driver.v.dead)
     this.g.sound.siren(!!lead, lead ? lead.driver.v.position : null)
     if (seen && time > this.shoutAt && feet.length && feet[0].far < 16 && !this.g.missions.active) {
       this.shoutAt = time + 9 + Math.random() * 5
@@ -331,7 +390,7 @@ export class Police {
     const { player, time } = this.g
     this.units = this.units.filter(u => {
       const d = u.driver.v.position.distanceTo(player.pos)
-      const spent = u.driver.v.wrecked || (u.state === 'block' && d > 120)
+      const spent = u.driver.v.dead || (u.state === 'block' && d > 230)
       if (d > 320 || (spent && d > 70)) {
         this.scrap(u)
         return false
@@ -346,7 +405,7 @@ export class Police {
       }
     }
     const active = this.units.filter(
-      u => u.state !== 'block' && !u.driver.v.wrecked && (u.crew > 0 || u.out.some(o => o.n.alive))
+      u => u.state !== 'block' && !u.driver.v.dead && (u.crew > 0 || u.out.some(o => o.n.alive))
     ).length
     if (active < JEEPS[this.stars] && time > this.callAt) {
       this.callAt = time + 6.5 - this.stars * 0.8
@@ -361,8 +420,7 @@ export class Police {
       v.speed > 9 &&
       time > this.blockAt
     ) {
-      this.blockAt = time + 24
-      this.roadblock()
+      this.blockAt = time + (this.roadblock() ? 26 : 2)
     }
   }
 
@@ -374,7 +432,7 @@ export class Police {
         u.out[i].n.keep = false
         u.out.splice(i, 1)
       }
-    if (v.wrecked || v === player.vehicle) {
+    if (v.dead || v === player.vehicle) {
       this.loose.push(...u.out.splice(0))
       return
     }
@@ -386,8 +444,22 @@ export class Police {
     const d = v.position.distanceTo(o.goal)
     if (u.state === 'block') {
       if (v.mode !== 'rest') v.mode = 'rest'
-      // Once the player is past, the roadblock joins the chase.
-      if (time - u.since > 4 && d > 45 && run > 5) u.state = 'board'
+      // The crew holds the line until you come close.
+      if (d > 38)
+        for (const k of u.out)
+          if (k.up) {
+            busy.add(k)
+            k.n.halt(dt)
+            k.n.face(player.pos.x, player.pos.z, dt)
+          }
+      // Once the player is past, or has turned off, the roadblock joins the chase.
+      const past =
+        (v.position.x - player.pos.x) * Math.sin(player.heading) +
+        (v.position.z - player.pos.z) * Math.cos(player.heading)
+      if ((past < 0 && d > 25 && run > 5) || (time - u.since > 30 && d > 60)) {
+        u.state = 'board'
+        u.since = time
+      }
     }
     if (u.state === 'out') {
       if (v.mode !== 'rest' && Math.abs(v.speed) < 0.4) v.mode = 'rest'
@@ -470,33 +542,45 @@ export class Police {
       const a = Math.random() * 6.28
       const [x, z] = [player.pos.x + Math.sin(a) * 260, player.pos.z + Math.cos(a) * 260]
       const v = fleet.spawn('heli', x, ground.at(x, z) + 70, z, a + Math.PI, { mode: 'rail' })
-      this.heli = { v, angle: a, fireAt: time + 5, burst: 0 }
+      this.heli = {
+        v,
+        angle: a,
+        fireAt: time + 5,
+        burst: 0,
+        at: v.position.clone(),
+        heading: a + Math.PI,
+        speed: 20
+      }
     }
     const h = this.heli
     if (!h) return
-    if (h.v.wrecked) {
+    if (h.v.burning || h.v.dead) {
+      // Shot down: it drops out of its circle and falls.
+      h.v.knock()
+      this.g.traffic.loose.add(h.v)
       this.heli = null
       this.heliAt = time + 45
+      this.crime('hitCop', h.v.position)
       return
     }
     h.angle += dt * 0.32
     const goal = o.goal
     const tx = goal.x + Math.sin(h.angle) * 34
     const tz = goal.z + Math.cos(h.angle) * 34
-    const at = h.v.position
+    const { at } = h
     const d = Math.hypot(tx - at.x, tz - at.z)
-    const speed = Math.min(26, d * 0.9 + 6)
-    const k = d > 0.1 ? Math.min(1, (speed * dt) / d) : 0
+    // Fast enough to catch any car, and it slows down gently above you.
+    h.speed += THREE.MathUtils.clamp(Math.min(62, d * 0.9 + 6) - h.speed, -30 * dt, 14 * dt)
+    const k = d > 0.1 ? Math.min(1, (h.speed * dt) / d) : 0
     const y = Math.max(ground.at(at.x, at.z), goal.y) + 30
-    const heading =
+    const want =
       d > 25 ? Math.atan2(tx - at.x, tz - at.z) : Math.atan2(goal.x - at.x, goal.z - at.z)
-    h.v.moveTo(
-      at.x + (tx - at.x) * k,
-      at.y + (y - at.y) * Math.min(1, dt * 0.8),
-      at.z + (tz - at.z) * k,
-      heading,
-      speed * 0.3
-    )
+    const turn = Math.atan2(Math.sin(want - h.heading), Math.cos(want - h.heading))
+    h.heading += THREE.MathUtils.clamp(turn, -1.6 * dt, 1.6 * dt)
+    at.x += (tx - at.x) * k
+    at.y += (y - at.y) * Math.min(1, dt * 0.8)
+    at.z += (tz - at.z) * k
+    h.v.moveTo(at.x, at.y, at.z, h.heading, h.speed * 0.3)
     if (o.seen && d < 40 && time > h.fireAt) {
       if (h.burst <= 0) h.burst = 6
       h.burst--
@@ -599,7 +683,7 @@ export class Police {
           u.state = 'leave'
           u.since = time
         }
-      } else if (!v.wrecked && u.crew) {
+      } else if (!v.dead && u.crew) {
         if (v.mode === 'rest') v.mode = 'driven'
         u.driver.ram = false
         u.driver.gap = 0
@@ -643,7 +727,7 @@ export class Police {
 
   /** Vehicle positions for the map. */
   *blips() {
-    for (const u of this.units) if (this.stars && !u.driver.v.wrecked) yield u.driver.v.position
+    for (const u of this.units) if (this.stars && !u.driver.v.dead) yield u.driver.v.position
     if (this.stars) for (const o of this.feet()) if (o.n.alive) yield o.n.pos
     if (this.heli) yield this.heli.v.position
   }
