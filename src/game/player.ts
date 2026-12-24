@@ -559,7 +559,7 @@ export class Player {
         ? 5
         : 11
     const k = this.grounded ? 1 - Math.exp(-h * rate) : 1 - Math.exp(-h * 1.6)
-    if (!this.curve(h, now, k)) {
+    if (!this.pivot(h, now) && !this.curve(h, now, k)) {
       this.vel.x += (this.wantX * this.wantSpeed - this.vel.x) * k
       this.vel.z += (this.wantZ * this.wantSpeed - this.vel.z) * k
     }
@@ -634,6 +634,42 @@ export class Player {
       y: this.pos.y + HALF + RADIUS,
       z: this.pos.z
     })
+  }
+
+  /** Seconds left of a turn right round at a run, and how many of them the body spends turning. */
+  private pivoting = 0
+  private pivotTurn = 0
+
+  /**
+   * Turns a runner right round: the feet plant and brake, the body swings about, and the run starts again. Returns
+   * true while it lasts.
+   */
+  private pivot(h: number, now: number) {
+    const on = this.grounded && this.state === 'foot' && !this.aiming && this.rolling <= 0
+    if (!on || this.wantSpeed < 2.2) {
+      this.pivoting = 0
+      return false
+    }
+    if (this.pivoting <= 0) {
+      if (now < 3) return false
+      const off = Math.atan2(this.wantX, this.wantZ) - Math.atan2(this.vel.x, this.vel.z)
+      if (Math.cos(off) > -0.67) return false
+      const fast = THREE.MathUtils.clamp((now - JOG) / (SPRINT - JOG), 0, 1)
+      this.pivotTurn = 0.24
+      this.pivoting = this.pivotTurn + 0.14 + 0.08 * fast
+    }
+    this.pivoting -= h
+    if (this.pivoting > this.pivotTurn) {
+      const k = Math.exp(-h * 13)
+      this.vel.x *= k
+      this.vel.z *= k
+    } else {
+      const k = 1 - Math.exp(-h * 9)
+      const go = this.wantSpeed * 0.55
+      this.vel.x += (this.wantX * go - this.vel.x) * k
+      this.vel.z += (this.wantZ * go - this.vel.z) * k
+    }
+    return true
   }
 
   /**
@@ -724,11 +760,17 @@ export class Player {
         // A runner faces the way they travel, so the feet never slide sideways through a turn.
         const running =
           this.grounded && this.wantSpeed > 2.2 && Math.hypot(this.vel.x, this.vel.z) > 2.2
+        const turning = this.pivoting > 0
         const want =
           this.face ??
-          (running ? Math.atan2(this.vel.x, this.vel.z) : Math.atan2(this.wantX, this.wantZ))
+          (running && !turning
+            ? Math.atan2(this.vel.x, this.vel.z)
+            : Math.atan2(this.wantX, this.wantZ))
         const d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
-        this.heading += d * Math.min(1, dt * (this.grounded ? 11 : 3))
+        // In a turn right round the body holds its line while the feet brake, then swings about at a steady rate.
+        if (!turning) this.heading += d * Math.min(1, dt * (this.grounded ? 11 : 3))
+        else if (this.pivoting < this.pivotTurn)
+          this.heading += THREE.MathUtils.clamp(d, -dt * 14, dt * 14)
       }
       p.root.position.lerpVectors(this.last, this.pos, alpha)
       p.root.rotation.set(0, this.heading, 0)

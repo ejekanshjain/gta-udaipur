@@ -379,7 +379,7 @@ function hands(
     D[1] += kick * 1.6
     frame()
     twist(work ? work.pitch : 0, work ? work.roll : 0)
-    const shoulder = [pos[r] + S[0] * 0.09, pos[r + 1] + 0.035, pos[r + 2] + S[2] * 0.09]
+    const shoulder = [pos[r] + S[0] * 0.09, pos[r + 1] + 0.075, pos[r + 2] + S[2] * 0.09]
     LOW[4] -= gait.bob
     for (let k = 0; k < 3; k++)
       AT[k] = (pos[c + k] + LOW[3 + k]) * (1 - a) + (shoulder[k] + D[k] * (0.35 - kick)) * a

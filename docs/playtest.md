@@ -47,7 +47,13 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Run with a stick or a sword | The arm swings, tip low and ahead | The arm was locked to the hip | game | fixed |
 | Sprint with a pistol | Muzzle stays down | It pointed up on every backswing | game | fixed |
 | Turn 90 degrees at a jog and at a sprint | A curve over a few steps with a lean | Snapped round in one frame with a lunge | game | fixed |
-| Turn right round at a run | Brake, pivot, run back | Brakes, then spins on the spot in about 0.15 s | game | open |
+| Turn right round at a jog and at a sprint | Brake, pivot, run back | Spun on the spot in about 0.15 s. Now brakes, turns over 0.25 s, and runs back in 0.5 s | game | fixed |
+| Aim a rifle, shotgun, or submachine gun | Cheek down on the stock, eye behind the sights | The head stayed upright above the gun | game | fixed |
+| Swap rifle, pistol, and stick while jogging and standing | The new weapon comes off the back or hip while the legs keep going | The draw takes 0.3 s and the legs keep running. The old weapon jumps to its holster in one frame | game | open |
+| Crouch and aim a rifle, then walk | Kneels, stock at the shoulder, shuffles | The pose is right, but the camera shows only the head at the bottom left corner | game | open |
+| Aim, push forwards, and jump with a rifle | Dives into a roll and comes up kneeling with the gun | As expected | game | fine |
+| Run off a 3.2 m drop with a rifle | Rolls out of the landing and keeps the gun | As expected. The fall itself is a stiff standing pose | game | open |
+| Take cover behind a car with a rifle, slide along it, aim, and let go | Crouches with the back to the car, rises to aim over the roof, drops again | As expected | game | fine |
 | Aim and walk forwards, back, left, and right with rifle, shotgun, launcher, and pistol | Legs walk while the upper body holds its aim | As expected. Aim comes up and drops within 0.15 s | game | fine |
 
 ## Traffic

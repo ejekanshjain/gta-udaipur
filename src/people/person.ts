@@ -1420,6 +1420,14 @@ export class Person {
         this.faceTarget(this.aiming)
       }
       carry(rig, right, this.aimLine, this.aiming * (1 - busy), this.kick[0], 1 - busy, GAIT)
+      if (right.kind === 'long' && this.aiming > 0.02) {
+        // The cheek comes down onto the stock: the neck cranes forward and the head tips towards the gun.
+        const w = this.aiming * (1 - busy)
+        qaxis(Q2, 1, 0, 0, 0.2 * w)
+        rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
+        qaxis(Q2, 0, 0, 1, 0.2 * w)
+        rig.turn(BONE.Head, Q2, 1, BONE.REyeBlinkTop + 1)
+      }
     }
     const fist = right?.kind === 'stick' || right?.kind === 'blade'
     if (right) this.curl('R', fist ? 1.3 : right.kind === 'throw' ? 0.75 : 1.15, !fist)
