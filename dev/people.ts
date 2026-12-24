@@ -66,6 +66,13 @@ function orbit(target: THREE.Vector3, distance: number, spin = false) {
   addEventListener('wheel', e => {
     d *= e.deltaY > 0 ? 1.1 : 0.9
   })
+  // Lets a filming script move the camera: a point to look at, then the distance.
+  Object.assign(window, {
+    look(x: number, y: number, z: number, far = d) {
+      target.set(x, y, z)
+      d = far
+    }
+  })
   tick.push(dt => {
     if (spin) a += dt * 0.4
     camera.position.set(
@@ -150,7 +157,7 @@ if (view === 'gallery') {
       const p = add(
         ids[row % ids.length],
         (i - (cols - 1) / 2) * Number(q.get('gap') ?? 1.1),
-        -row * 2.2,
+        -row * Number(q.get('rows') ?? 2.2),
         0.3
       )
       p.root.rotation.y = THREE.MathUtils.degToRad(Number(q.get('turn') ?? 60))

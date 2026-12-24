@@ -8,7 +8,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Walk, jog, sprint, stamina, crouch, jump, roll | basic | animation |
+| Walk, jog, sprint, stamina, crouch, jump, roll | done | animation |
 | Climb, vault, mantle, ladders, roof to roof jumps | basic | animation |
 | Swim, dive, underwater breath, climb out | basic | animation |
 | Fall damage, ragdoll, get up, limp when hurt | basic | animation |

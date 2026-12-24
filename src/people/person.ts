@@ -1,12 +1,13 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import { ACTIONS, type Action, clipFor } from './actions'
+import { ACTIONS, type Action, type Anchor, clipFor, type Held } from './actions'
 import { carry, grasp, gripOf, type Hold, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
 import { Footwork } from './footwork'
 import { Cuts, Gear, type GearSet } from './gear'
 import type { Look, LookId } from './look'
 import type { Mounted } from './mounted'
+import { makeProp, type Prop } from './props'
 import { type Blow, Ragdoll } from './ragdoll'
 import { qaxis, qbetween, qmul, qrot, type Rest, Rig } from './rig'
 import { mix, Rise } from './rise'
@@ -43,7 +44,9 @@ interface Track {
   onDone?: () => void
 }
 
-type BoneName = 'head' | 'handR' | 'handL' | 'spine' | 'hips'
+type BoneName = Anchor
+/** Props hide beyond this many metres. */
+const PROP_FAR = 70
 const ANCHORS: Record<BoneName, number> = {
   head: BONE.Head,
   handR: BONE.R_Hand,
@@ -482,6 +485,15 @@ export class Person {
 
   /** Seconds of speech left for the mouth, or null to let the action decide. 0 keeps a listener's mouth shut. */
   speech: number | null = null
+  /** Props on the body. Those with an action leave when it ends. */
+  private readonly shown: { action: Action | null; on: Anchor; mesh: THREE.Mesh }[] = []
+  /**
+   * Loudness of a recorded voice from 0 to 1. Set it every frame while the line plays and the lips follow it. Null
+   * leaves the mouth to actions that speak.
+   */
+  voice: number | null = null
+  private heard = 0
+
   /** Keeps low, with bent knees. */
   crouch = false
   /** How badly a leg hurts, from 0 to 1. The walk favours it. */
@@ -545,6 +557,41 @@ export class Person {
       speaks: info.speaks ?? false,
       onDone: o.onDone
     })
+    this.shed(a)
+    for (const h of info.props ?? []) this.show(a, h)
+  }
+
+  /** Hangs a prop on a bone until carry(null) takes it off again. Actions bring their own props. */
+  carry(prop: Prop | null, on: Anchor = 'handL') {
+    for (let i = this.shown.length - 1; i >= 0; i--) {
+      const s = this.shown[i]
+      if (s.action || s.on !== on) continue
+      s.mesh.removeFromParent()
+      this.shown.splice(i, 1)
+    }
+    if (prop) this.show(null, [prop, on])
+  }
+
+  private show(action: Action | null, [prop, on, at, turn]: Held) {
+    const mesh = makeProp(prop)
+    if (at) mesh.position.set(...at)
+    if (turn) mesh.rotation.set(...turn)
+    // Props are modelled for a right hand.
+    if (on === 'handL') mesh.scale.x = -1
+    mesh.visible = this.distance < PROP_FAR
+    this.bone(on).add(mesh)
+    this.shown.push({ action, on, mesh })
+  }
+
+  /** Drops the props of actions that ended, or of one action that starts again. */
+  private shed(again?: Action) {
+    for (let i = this.shown.length - 1; i >= 0; i--) {
+      const s = this.shown[i]
+      if (!s.action) continue
+      if (s.action !== again && this.tracks.some(t => t.action === s.action)) continue
+      s.mesh.removeFromParent()
+      this.shown.splice(i, 1)
+    }
   }
 
   stop(a?: Action, fade = 0.2) {
@@ -702,6 +749,7 @@ export class Person {
     this.host.ragdolls.push(this.doll)
     if (this.host.ragdolls.length > 6) this.host.ragdolls.shift()?.freeze()
     this.tracks.length = 0
+    this.shed()
     this.mount = null
     this.rise.length = this.reeling.length = 0
     this.guarding = 0
@@ -787,6 +835,7 @@ export class Person {
     this.hair.visible = (close || (!!this.cut && distance < 16)) && !!this.asset.hair
     if (this.mesh.geometry !== g) this.mesh.geometry = g
     this.mesh.castShadow = shadow
+    for (const s of this.shown) s.mesh.visible = distance < PROP_FAR
     if (this.extras) this.extras.castShadow = shadow
   }
 
@@ -828,6 +877,7 @@ export class Person {
       t.weight = clamp(t.weight + dt * (t.leaving ? -t.fade : t.fade), 0, 1)
       if (t.leaving && t.weight === 0) {
         this.tracks.splice(i--, 1)
+        if (this.shown.length) this.shed()
         continue
       }
       this.host.clips.sample(
@@ -1497,7 +1547,8 @@ export class Person {
   /** Moves the mouth, brows, and eyes: speech, mood, blinks, and glances. */
   private face(dt: number, speaks: number) {
     const { rig, mien, nod, eyes } = this
-    if (speaks > 0.1) this.speak(dt)
+    if (this.voice !== null) speaks = this.lipsync(dt, this.voice)
+    else if (speaks > 0.1) this.speak(dt)
     else {
       this.viseme = VISEMES[SHUT]
       this.stress *= Math.exp(-dt * 6)
@@ -1552,6 +1603,24 @@ export class Person {
     const k = 1 - Math.exp(-dt * 30)
     eyes[0] += (yaw - eyes[0]) * k
     eyes[1] += (pitch - eyes[1]) * k
+  }
+
+  /** Shapes the mouth to a voice. Loudness opens it, each new syllable changes the shape, and a loud start nods the head. */
+  private lipsync(dt: number, loud: number) {
+    const rise = loud - this.heard
+    this.heard = loud
+    this.syllable -= dt
+    this.stress *= Math.exp(-dt * 3.5)
+    if (loud < 0.06) this.viseme = VISEMES[SHUT]
+    else if (this.syllable <= 0 || rise > 0.2) {
+      this.viseme = VISEMES[Math.floor(Math.random() * 4)]
+      this.syllable = 0.09 + Math.random() * 0.08
+      if (rise > 0.3) {
+        this.nod[1] += 0.5 + loud * 0.5
+        this.stress = 0.4 + loud * 0.5
+      }
+    }
+    return clamp(loud * 1.7, 0, 1)
   }
 
   /** Picks the next mouth shape. Syllables come in phrases, with pauses, nods, and raised brows on stressed words. */

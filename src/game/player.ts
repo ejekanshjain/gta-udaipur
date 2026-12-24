@@ -77,8 +77,26 @@ export class Player {
   private wantZ = 0
   private wantSpeed = 0
   private jumpAt = -9
-  /** A wall being climbed: the ledge, the way over it, and progress in seconds. */
-  private readonly ledge = { x: 0, y: 0, z: 0, fromX: 0, fromY: 0, fromZ: 0, t: 0, time: 0 }
+  /** A wall being climbed: the ledge, the way over it, and progress in seconds. over is the top of a wall to vault. */
+  private readonly ledge = {
+    x: 0,
+    y: 0,
+    z: 0,
+    fromX: 0,
+    fromY: 0,
+    fromZ: 0,
+    t: 0,
+    time: 0,
+    over: 0
+  }
+  private grabAt = 0
+  /** Metres below the surface that a swimmer wants to be. */
+  private depth = 0
+  /** How far the feet hang under the surface: less for a crawl, which lies flat, than for treading water. */
+  private float = 1.2
+  /** Air left in the lungs, from 0 to 1. It runs down under water. */
+  breath = 1
+  private gaspAt = 0
   private readonly target: CameraTarget = {
     x: 0,
     y: 0,
@@ -255,7 +273,11 @@ export class Player {
     this.wantX = s * my - c * mx
     this.wantZ = c * my + s * mx
     const sprint = input.held('sprint') && push > 0.5 && this.stamina > 0.02 && !this.aiming
-    this.stamina = THREE.MathUtils.clamp(this.stamina + (sprint ? -dt / this.g.economy.wind : dt / 7), 0, 1)
+    this.stamina = THREE.MathUtils.clamp(
+      this.stamina + (sprint ? -dt / this.g.economy.wind : dt / 7),
+      0,
+      1
+    )
     this.wantSpeed =
       push *
       (this.aiming || this.g.combat.stealth.sneaking
@@ -271,6 +293,7 @@ export class Player {
     else if (this.stunned > 0 || this.g.combat.busy) this.wantSpeed *= 0.12
     if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7) * this.g.cheats.swim
     else if (sprint) this.wantSpeed *= this.g.cheats.run
+    this.breathe(dt, input.held('crouch') && !this.frozen)
     const { cover } = this.g.combat
     if (cover.active) {
       const w = this.want
@@ -306,8 +329,34 @@ export class Player {
     if (input.hit('enter') && !this.frozen) this.tryBoard()
   }
 
-  /** Grabs a wall or parapet in front that is up to 2.4 m high. Returns false when there is nothing to climb. */
-  private climb() {
+  /** Starts a roll the way the hero moves. */
+  private roll() {
+    this.rolling = 0.8
+    this.rollX = this.wantX
+    this.rollZ = this.wantZ
+    this.heading = Math.atan2(this.wantX, this.wantZ)
+    this.stamina = Math.max(0, this.stamina - 0.1)
+    this.person.play('roll', { rate: 1.75 })
+    this.g.sound.play('land', { at: this.pos, gain: 0.5 })
+  }
+
+  /** Spends air under water and gets it back at the surface. dive holds the swimmer down. */
+  private breathe(dt: number, dive: boolean) {
+    const swim = this.state === 'swim'
+    this.depth = THREE.MathUtils.clamp(this.depth + (swim && dive ? 1.7 : -2.6) * dt, 0, 5)
+    this.float += ((this.wantSpeed > 0.3 ? 0.93 : 1.2) - this.float) * Math.min(1, dt * 3)
+    const under = swim && this.depth > 0.45
+    this.breath = THREE.MathUtils.clamp(this.breath + (under ? -dt / 28 : dt / 3.5), 0, 1)
+    if (this.breath > 0 || this.g.time - this.gaspAt < 1) return
+    this.gaspAt = this.g.time
+    this.hurt(9, null)
+  }
+
+  /**
+   * Grabs a wall or parapet in front that is up to 2.4 m high, or vaults one that is low and thin. least and most
+   * bound the height of the top above the feet. Returns false when there is nothing to climb.
+   */
+  private climb(least = 0.6, most = 2.5) {
     if (this.state !== 'foot' && this.state !== 'swim') return false
     const { ray, physics } = this.g
     const a = this.wantSpeed > 0.1 ? Math.atan2(this.wantX, this.wantZ) : this.heading
@@ -330,13 +379,19 @@ export class Player {
       wall = cast(sx, 0, sz, 1.15)
     }
     if (wall === null) return false
+    // In the air the hands only catch an edge that is above the waist.
+    if (least > 0.6) {
+      ray.origin.y = y + least - 0.15
+      if (cast(sx, 0, sz, wall + 0.2) === null) return false
+    }
     // Feel upward for the height where the wall ends. Thin parapets have no top surface to find from above.
     let top = 0
-    for (let up = 0.6; up <= 2.5 && !top; up += 0.1) {
+    for (let up = least; up <= most && !top; up += 0.1) {
       ray.origin.y = y + up
       if (cast(sx, 0, sz, wall + 0.2) === null) top = y + up
     }
     if (!top) return false
+    if (top - y <= 1.25 && this.state === 'foot' && this.vault(a, wall, top)) return true
     const reach = wall + 0.34
     // There must be room to stand up there.
     for (const up of [0.3, 1, 1.6]) {
@@ -356,7 +411,8 @@ export class Player {
       fromY: y,
       fromZ: z,
       t: 0,
-      time: 0.3 + (top - y) * 0.26
+      time: 0.3 + (top - y) * 0.26,
+      over: 0
     })
     this.state = 'climb'
     this.heading = a
@@ -366,7 +422,56 @@ export class Player {
     return true
   }
 
-  /** Pulls the hero up the wall first, then over the edge. */
+  /**
+   * Goes over a wall that is thin and no higher than the chest, with a hand on its top. wall is the distance to it
+   * and top its height. Returns false when the far side is a platform, a long drop, or blocked.
+   */
+  private vault(a: number, wall: number, top: number) {
+    const { ray, physics } = this.g
+    const [sx, sz] = [Math.sin(a), Math.cos(a)]
+    const { x, y, z } = this.pos
+    const far = wall + 0.95
+    const cast = (dx: number, dy: number, dz: number, reach: number) => {
+      ray.dir.x = dx
+      ray.dir.y = dy
+      ray.dir.z = dz
+      return (
+        physics.world.castRay(ray, reach, true, undefined, GROUP.rayWorld)?.timeOfImpact ?? null
+      )
+    }
+    ray.origin.x = x
+    ray.origin.z = z
+    for (const up of [0.25, 1]) {
+      ray.origin.y = top + up
+      if (cast(sx, 0, sz, far + 0.3) !== null) return false
+    }
+    ray.origin.x = x + sx * far
+    ray.origin.z = z + sz * far
+    ray.origin.y = top + 0.25
+    const drop = cast(0, -1, 0, top + 0.25 - y + 1.6)
+    if (drop === null) return false
+    const ground = top + 0.25 - drop
+    if (ground > top - 0.45) return false
+    Object.assign(this.ledge, {
+      x: x + sx * far,
+      y: ground,
+      z: z + sz * far,
+      fromX: x,
+      fromY: y,
+      fromZ: z,
+      t: 0,
+      time: 0.52 + (far - 1) * 0.2,
+      over: top
+    })
+    this.state = 'climb'
+    this.heading = a
+    this.aiming = false
+    this.person.play('vault', { rate: 0.7 / this.ledge.time })
+    this.g.sound.play('jump', { at: this.pos })
+    return true
+  }
+
+  /** Pulls the hero up the wall first, then over the edge. A vault swings across in one arc. */
   private pull(h: number) {
     const l = this.ledge
     l.t += h
@@ -374,18 +479,29 @@ export class Player {
     const up = Math.min(1, k / 0.72)
     const over = Math.max(0, (k - 0.45) / 0.55)
     this.last.copy(this.pos)
-    this.pos.set(
-      l.fromX + (l.x - l.fromX) * over * over,
-      l.fromY + (l.y + 0.03 - l.fromY) * (1 - (1 - up) ** 2),
-      l.fromZ + (l.z - l.fromZ) * over * over
-    )
+    if (l.over) {
+      const e = k * k * (3 - 2 * k)
+      // The hips clear the top by the height that the legs swing to.
+      const lift = Math.max(0.05, l.over - 0.5 - Math.max(l.fromY, l.y))
+      this.pos.set(
+        l.fromX + (l.x - l.fromX) * k,
+        l.fromY + (l.y - l.fromY) * e + lift * Math.sin(Math.min(1, k * 1.1) * Math.PI),
+        l.fromZ + (l.z - l.fromZ) * k
+      )
+    } else
+      this.pos.set(
+        l.fromX + (l.x - l.fromX) * over * over,
+        l.fromY + (l.y + 0.03 - l.fromY) * (1 - (1 - up) ** 2),
+        l.fromZ + (l.z - l.fromZ) * over * over
+      )
     this.speed = 0
     this.syncBody()
     if (k < 1) return
     this.state = 'foot'
     this.person.stop('climb')
     this.vy = 0
-    this.vel.set(Math.sin(this.heading) * 1.6, 0, Math.cos(this.heading) * 1.6)
+    const go = l.over ? 2.8 : 1.6
+    this.vel.set(Math.sin(this.heading) * go, 0, Math.cos(this.heading) * go)
     this.grounded = true
     this.airFrom = this.pos.y
     this.g.sound.play('step', { at: this.pos })
@@ -435,10 +551,10 @@ export class Player {
       this.state = 'swim'
       this.g.sound.play('splash', { at: this.pos })
       this.vy *= 0.2
-    } else if (!deep && this.state === 'swim' && (this.grounded || this.pos.y > water - 0.9))
+    } else if (!deep && this.state === 'swim' && (this.grounded || this.pos.y > water - 0.7))
       this.state = 'foot'
     if (this.state === 'swim') {
-      this.vy += ((water - 1.32 - this.pos.y) * 5 - this.vy) * Math.min(1, h * 4)
+      this.vy += ((water - this.float - this.depth - this.pos.y) * 5 - this.vy) * Math.min(1, h * 4)
       this.airFrom = this.pos.y
     } else {
       if (this.grounded && this.g.time - this.jumpAt < 0.14) {
@@ -456,6 +572,16 @@ export class Player {
         this.vy = this.glide.y
         // The canopy takes the fall, however high it began.
         this.airFrom = this.pos.y
+      } else if (
+        // A jump that falls short of a roof or a wall still catches its edge.
+        !this.grounded &&
+        this.vy < 1.5 &&
+        this.vy > -9 &&
+        this.wantSpeed > 0.1 &&
+        this.g.time - this.grabAt > 0.1
+      ) {
+        this.grabAt = this.g.time
+        if (this.climb(0.9, 2)) return
       }
     }
     const was = this.grounded
@@ -494,12 +620,20 @@ export class Player {
 
   private land() {
     const drop = this.airFrom - this.pos.y
-    if (drop > 0.7) {
+    // A runner rolls out of a long drop, which takes half the harm out of it.
+    const rolls =
+      drop > 2.4 && drop <= 7 && this.wantSpeed > 2 && Math.hypot(this.vel.x, this.vel.z) > 2
+    if (rolls) {
+      const v = Math.hypot(this.vel.x, this.vel.z)
+      this.wantX = this.vel.x / v
+      this.wantZ = this.vel.z / v
+      this.roll()
+    } else if (drop > 0.7) {
       this.person.play('land')
       this.g.sound.play('land', { at: this.pos })
     }
     if (drop > 4.5 && !this.g.cheats.soft) {
-      this.hurt((drop - 4) * 11, null)
+      this.hurt((drop - 4) * (rolls ? 5.5 : 11), null)
       if (drop > 7 && this.health > 0) this.knock(V.set(0, -60, 0))
     }
   }
@@ -548,12 +682,22 @@ export class Player {
       p.root.position.lerpVectors(this.last, this.pos, alpha)
       p.root.rotation.set(0, this.heading, 0)
       if (this.state === 'swim') {
-        if (!p.playing('swim')) p.play('swim', { loop: true })
+        // Still swimmers tread water.
+        const stroke = this.wantSpeed > 0.3 || this.depth > 0.3 ? 'swim' : 'tread'
+        if (!p.playing(stroke)) p.play(stroke, { loop: true })
         p.locomote(0)
       } else {
         if (p.playing('swim')) p.stop('swim')
-        if (!this.grounded && this.airFrom - this.pos.y > 1.6 && !p.playing('fall'))
-          p.play('fall', { loop: true })
+        if (p.playing('tread')) p.stop('tread')
+        if (p.playing('dive')) p.stop('dive')
+        if (!this.grounded && this.airFrom - this.pos.y > 1.6 && !p.playing('fall')) {
+          // Over deep water the hero goes in head first.
+          const wet =
+            this.g.world.shoreAt(this.pos.x, this.pos.z) < -1.5 &&
+            Math.hypot(this.vel.x, this.vel.z) > 1
+          if (!wet) p.play('fall', { loop: true })
+          else if (!p.playing('dive')) p.play('dive')
+        }
         if (this.grounded && p.playing('fall')) p.stop('fall')
         // While aiming, the legs step sideways and backwards under a chest that keeps its aim.
         const [sn, cs] = [Math.sin(this.heading), Math.cos(this.heading)]

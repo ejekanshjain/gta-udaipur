@@ -23,6 +23,22 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Bus and truck driver's door | The hero opens a door and climbs in | He gets to the seat, but slides through the closed panel | game | open, boarding |
 | First-person view in a car | Hands on the wheel, clear road ahead | As expected | game | fine |
 
+## Animation
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Start, stop, and turn at a jog and a sprint | Leans into it and takes steps to pull up | Stopped dead and turned like a tank | game | fixed |
+| Get in and out of a hatchback, a Bullet, a scooter, and an auto | Opens the door by the handle, steps in, swings a leg over | Slid through closed doors and rose through the roof | game | fixed |
+| Steer left and right, then reverse | Hands turn the wheel, head looks back | Hands stayed still | game | fixed |
+| Jump at a chest-high thin wall from a standstill | Goes over with a hand on top | Climbed up and stood on it | game | fixed |
+| Jump at the same wall from 2 m away at a jog | Vaults it | Jumps, then climbs onto the top in mid-air | game | open |
+| Aim and press jump while moving sideways | Rolls that way | No roll existed | game | fixed |
+| Run off a 3 m drop | Rolls out of the landing | Landed stiff | game | fixed |
+| Sprint and jump at a 2.6 m wall | Catches the edge and pulls up | Catches and climbs | game | fine |
+| Sweep, pour chai, fry, weigh, hammer, sew, selfie, squat, sit, pray, carry a pot, a basket, a tray, walk with a stick | Each has its prop in the hand | Props sat at wrong angles and the pot covered the face | page | fixed |
+| Swim, tread water, and dive with the crouch key | Head and shoulders above water, under only on demand | Whole body under water | game | open |
+| Knock someone down | Bodies lie in different poses | Everyone lay flat as a plank | page | open |
+
 ## Traffic
 
 | Played | Should happen | Happened | How | Result |

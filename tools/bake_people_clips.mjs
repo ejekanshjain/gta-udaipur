@@ -592,6 +592,24 @@ function scene(seconds, edit, fps = 20) {
         palm(s, fingers, face) {
           g.aimHand(s, fingers, face)
         },
+        // Turns a closed hand: thumb is where its thumb side points, and towards is roughly where the knuckles go.
+        fist(s, thumb, towards) {
+          const y = unit(thumb)
+          const d = towards[0] * y[0] + towards[1] * y[1] + towards[2] * y[2]
+          const z = unit(towards.map((v, i) => v - y[i] * d))
+          g.aimHand(s, z, s === 'R' ? cross(y, z) : cross(z, y))
+        },
+        // Points a tool that lies across the palm, as in src/people/props.ts: axis is its far end, and up is its top.
+        tool(s, axis, up) {
+          const a = unit(axis)
+          const d = up[0] * a[0] + up[1] * a[1] + up[2] * a[2]
+          const u = unit(up.map((v, i) => v - a[i] * d))
+          this.fist(
+            s,
+            a.map((v, i) => v + u[i]),
+            a.map((v, i) => v - u[i])
+          )
+        },
         grip(s, amount = 1) {
           const h = BONE[`${s}_Hand`]
           for (let f = 0; f < 5; f++)
@@ -607,6 +625,15 @@ function scene(seconds, edit, fps = 20) {
     )
   })
 }
+const unit = v => {
+  const l = Math.hypot(...v)
+  return v.map(c => c / l)
+}
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0]
+]
 const wave = (t, n = 1, at = 0) => Math.sin((t * n + at) * Math.PI * 2)
 /** Feet where a standing person keeps them. */
 const feet = (p, wide = 0.11) => {
@@ -623,6 +650,7 @@ put(
     p.body(0.16, 0.85, s * 0.28, 0, 0.02)
     feet(p, 0.15)
     p.arm('R', -0.12 + s * 0.3, 0.42, 0.5 + wave(t, 1, 0.25) * 0.06)
+    p.tool('R', [s * 0.4, -0.62, 0.78], [0, 0.78, 0.62])
     p.arm('L', 0.14, 0.72, -0.14, 0.6, -0.2, -1)
     p.grip('R')
     p.head(-0.25)
@@ -635,10 +663,11 @@ put(
     const up = ease(Math.min(1, t * 3, (1 - t) * 3))
     p.body(0, 0.1, 0.06)
     feet(p)
-    p.arm('R', -0.2, 1.12 + up * 0.42, 0.34)
-    p.palm('R', [0.75, -0.25 - up * 0.3, 0.3], [0, -1, 0])
-    p.arm('L', 0.13, 1.0 - up * 0.08, 0.34)
-    p.palm('L', [-0.2, 0, 1], [1, 0, 0])
+    const tip = 0.15 + up * 0.8
+    p.arm('R', -0.2, 1.12 + up * 0.42, 0.3)
+    p.tool('R', [0.5, -Math.sin(tip), 0.87 * Math.cos(tip)], [0, Math.cos(tip), Math.sin(tip)])
+    p.arm('L', 0.0, 1.0 - up * 0.06, 0.47)
+    p.fist('L', [0, 1, 0], [-0.4, 0, 1])
     p.grip('R')
     p.grip('L', 0.8)
     p.head(0.12)
@@ -651,6 +680,7 @@ put(
     p.body(0.02, 0.24, wave(t) * 0.05)
     feet(p, 0.13)
     p.arm('R', -0.16 + wave(t) * 0.11, 1.02, 0.46 + wave(t, 1, 0.25) * 0.09)
+    p.tool('R', [0.1 - wave(t) * 0.1, -0.55, 0.83], [0, 0.83, 0.55])
     p.arm('L', 0.2, 0.98, 0.14)
     p.grip('R')
     p.head(0.1)
@@ -664,7 +694,7 @@ put(
     p.body(0, 0.08, 0.05)
     feet(p)
     p.arm('R', -0.17, 1.5 + wave(t) * 0.015, 0.36)
-    p.palm('R', [0.2, 0.1, 1], [1, 0, 0])
+    p.fist('R', [0, 1, 0], [0.2, 0, 1])
     p.arm('L', 0.26 - add * 0.2, 0.96 + add * 0.1, 0.3 + add * 0.1)
     p.grip('R')
     p.head(0.02, -0.12)
@@ -678,8 +708,10 @@ put(
     p.body(0.58, 0.5, 0)
     p.leg('L', 0.17, 0.1, 0.08, 0.4, 0.3, 1)
     p.leg('R', -0.17, 0.1, 0.08, -0.4, 0.3, 1)
+    const swing = -0.5 + blow * 1.4
     p.arm('R', -0.14, 0.42 + blow * 0.34, 0.44 - blow * 0.1)
-    p.arm('L', 0.1, 0.32, 0.46)
+    p.tool('R', [0.25, Math.sin(swing), Math.cos(swing)], [0, Math.cos(swing), -Math.sin(swing)])
+    p.arm('L', 0.1, 0.32, 0.6)
     p.grip('R')
     p.head(-0.05)
   })
@@ -693,6 +725,7 @@ put(
     feet(p)
     p.arm('R', -0.08 - pull * 0.2, 1.02 + pull * 0.16, 0.3 - pull * 0.05)
     p.arm('L', 0.07, 1.0, 0.3)
+    p.fist('L', [0.2, 1, 0], [-0.5, 0, 0.8])
     p.grip('R', 0.7)
     p.grip('L', 0.6)
     p.head(0.3)
@@ -797,7 +830,7 @@ put(
     p.body(0, 0, 0)
     feet(p)
     p.arm('R', -0.26, 0.9, 0.2 + wave(t) * 0.05)
-    p.palm('R', [0, -0.25, 1], [1, 0, 0])
+    p.fist('R', [0, 1, 0.12], [0, 0, 1])
     p.grip('R')
     p.arm('L', 0.2, 0.88, -0.06, 0.6, -0.2, -1)
   })

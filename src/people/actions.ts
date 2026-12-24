@@ -1,4 +1,5 @@
 import type { Sex } from './clips'
+import type { Prop } from './props'
 
 export type Move = 'walk' | 'run' | 'sprint'
 export type Action =
@@ -38,6 +39,45 @@ export type Action =
   | 'eat'
   | 'shrug'
   | 'take'
+  | 'sweep'
+  | 'pour'
+  | 'fry'
+  | 'weigh'
+  | 'hammer'
+  | 'sew'
+  | 'selfie'
+  | 'squat'
+  | 'sitGround'
+  | 'lounge'
+  | 'pray'
+  | 'carryPot'
+  | 'carryBasket'
+  | 'carryTray'
+  | 'cane'
+  | 'chai'
+  | 'paper'
+  | 'knock'
+  | 'push'
+  | 'fix'
+  | 'cuffed'
+  | 'cuff'
+  | 'bitten'
+  | 'shakeOff'
+  | 'vault'
+  | 'ladder'
+  | 'dive'
+  | 'tread'
+
+/** A bone that things can hang on. */
+export type Anchor = 'head' | 'handR' | 'handL' | 'spine' | 'hips'
+
+/** A prop an action brings with it: where it hangs, then an offset in metres and a turn in radians. */
+export type Held = [
+  prop: Prop,
+  on: Anchor,
+  at?: [number, number, number],
+  turn?: [number, number, number]
+]
 
 interface ActionInfo {
   /** Clip choices. A name that starts with _ takes the person's sex as a prefix. */
@@ -53,6 +93,8 @@ interface ActionInfo {
   holds?: boolean
   /** Seconds from the start until a blow meets its target. */
   contact?: number
+  /** Things in the hands or on the head while it plays. */
+  props?: Held[]
 }
 
 export const ACTIONS: Record<Action, ActionInfo> = {
@@ -72,8 +114,8 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   talk: { clips: ['_talk', '_talk2', '_listen'], loop: true, fade: 0.4, speaks: true },
   argue: { clips: ['argue'], loop: true, fade: 0.35, speaks: true },
   laugh: { clips: ['laugh'], loop: true, fade: 0.35, speaks: true },
-  phone: { clips: ['_phone'], loop: true, fade: 0.4, speaks: true },
-  text: { clips: ['_text'], loop: true, fade: 0.4 },
+  phone: { clips: ['_phone'], loop: true, fade: 0.4, speaks: true, props: [['phone', 'handR']] },
+  text: { clips: ['_text'], loop: true, fade: 0.4, props: [['phone', 'handR']] },
   wave: { clips: ['wave'], fade: 0.25 },
   clap: { clips: ['_clap'], loop: true, fade: 0.3 },
   cheer: { clips: ['cheer'], loop: true, fade: 0.3 },
@@ -87,10 +129,70 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   swim: { clips: ['swim'], loop: true, fade: 0.3 },
   namaste: { clips: ['_namaste'], fade: 0.25 },
   work: { clips: ['work'], loop: true, fade: 0.35 },
-  photo: { clips: ['photo'], fade: 0.3 },
+  photo: { clips: ['photo'], fade: 0.3, props: [['phone', 'handR']] },
   eat: { clips: ['chai'], loop: true, rate: 1.3, fade: 0.3 },
   shrug: { clips: ['shrug'], fade: 0.25 },
   take: { clips: ['pickup'], fade: 0.2 },
+
+  // Street life. Each one brings its own props, and the crowd plays them by name.
+  // Work, standing: sweep (broom), pour (chai pan and glass), fry (ladle), weigh (hand balance), push (a cart).
+  // Work, low: hammer (squatting), fix (kneeling). Work, seated: play sew with upper set on someone who sits.
+  // Rest: squat, sitGround (cross-legged, root on the seat), lounge (legs out, root on the seat), pray, chai, paper.
+  // On the move, with upper set: carryPot, carryBasket, carryTray, cane (also set Person.stoop).
+  // Others: selfie, knock, cuff and cuffed for an arrest, bitten and shakeOff for a dog on the right leg.
+  sweep: { clips: ['sweep'], loop: true, fade: 0.4, props: [['broom', 'handR']] },
+  pour: {
+    clips: ['pour'],
+    loop: true,
+    fade: 0.4,
+    props: [
+      ['pan', 'handR'],
+      ['glass', 'handL']
+    ]
+  },
+  fry: { clips: ['fry'], loop: true, fade: 0.4, props: [['ladle', 'handR']] },
+  weigh: { clips: ['weigh'], loop: true, fade: 0.4, props: [['scale', 'handR']] },
+  hammer: { clips: ['hammer'], loop: true, fade: 0.35, props: [['hammer', 'handR']] },
+  sew: { clips: ['sew'], loop: true, fade: 0.4, props: [['cloth', 'handL']] },
+  selfie: { clips: ['selfie'], loop: true, fade: 0.4, props: [['phone', 'handR']] },
+  squat: { clips: ['squat'], loop: true, fade: 0.45 },
+  sitGround: { clips: ['sitGround'], loop: true, fade: 0.45 },
+  lounge: { clips: ['lounge'], loop: true, fade: 0.45 },
+  pray: { clips: ['pray'], loop: true, fade: 0.4 },
+  carryPot: {
+    clips: ['carryHead'],
+    loop: true,
+    fade: 0.4,
+    props: [['pot', 'head', [0, 0.19, 0.01]]]
+  },
+  carryBasket: {
+    clips: ['carryHead'],
+    loop: true,
+    fade: 0.4,
+    props: [['basket', 'head', [0, 0.2, 0.01]]]
+  },
+  carryTray: {
+    clips: ['carryTray'],
+    loop: true,
+    fade: 0.4,
+    props: [['tray', 'spine', [0, -0.2, 0.36]]]
+  },
+  cane: { clips: ['cane'], loop: true, fade: 0.4, props: [['stick', 'handR']] },
+  chai: { clips: ['chai'], loop: true, fade: 0.4, props: [['glass', 'handR']] },
+  paper: { clips: ['paper'], loop: true, fade: 0.4, props: [['paper', 'handR']] },
+  knock: { clips: ['knock'], fade: 0.25 },
+  push: { clips: ['push'], loop: true, fade: 0.3 },
+  fix: { clips: ['fix'], loop: true, fade: 0.4, props: [['hammer', 'handR']] },
+  cuffed: { clips: ['cuffed'], loop: true, fade: 0.3, props: [['cuffs', 'handR']] },
+  cuff: { clips: ['cuff'], fade: 0.2 },
+  bitten: { clips: ['bitten'], loop: true, fade: 0.15, violent: true },
+  shakeOff: { clips: ['shakeOff'], fade: 0.12, violent: true },
+
+  // Moves of the hero.
+  vault: { clips: ['vault'], fade: 0.1 },
+  ladder: { clips: ['ladder'], loop: true, fade: 0.2 },
+  dive: { clips: ['dive'], fade: 0.12, holds: true },
+  tread: { clips: ['tread'], loop: true, fade: 0.4 },
   die: { clips: ['die'], fade: 0.12, violent: true, holds: true }
 }
 

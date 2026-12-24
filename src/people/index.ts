@@ -6,7 +6,9 @@ import { type Host, type Limb, type Mood, Person } from './person'
 import type { Ragdoll } from './ragdoll'
 import { Rest } from './rig'
 
+export type { Anchor } from './actions'
 export type { GearSet } from './gear'
+export { makeProp, type Prop } from './props'
 export type { Zone } from './stagger'
 export type { Action, Limb, LookId, Mood, Move }
 export { ACTIONS, Person }

@@ -700,6 +700,8 @@ export class Police {
     }
     if (this.cuffs > 2.8 && player.state !== 'dead') {
       this.cuffs = 0
+      // The officer beside you snaps the cuffs on.
+      feet.find(o => o.far < reach)?.n.person.play('cuff')
       this.g.busted()
     }
   }

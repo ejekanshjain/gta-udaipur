@@ -690,7 +690,7 @@ export class Game {
     this.stats.arrests++
     this.sound.play('busted')
     this.player.frozen = true
-    this.player.person.play('handsUp', { loop: true })
+    this.player.person.play(this.player.vehicle ? 'handsUp' : 'cuffed', { loop: true })
     this.over('busted')
   }
 
@@ -1336,7 +1336,7 @@ export class Game {
     store.set({
       health: player.health / 100,
       armour: player.armour / 100,
-      stamina: player.stamina,
+      stamina: player.breath < 1 ? player.breath : player.stamina,
       me: { x: player.pos.x, z: player.pos.z, heading: Math.PI - player.heading },
       view: Math.PI - this.camera.yaw,
       aiming: player.aiming,
