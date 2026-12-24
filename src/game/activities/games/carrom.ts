@@ -193,8 +193,8 @@ export const play: Activity['run'] = async (m, a) => {
   foe.person.lookAt(mid)
   p.person.lookAt(mid)
   const shot = film(g, 38)
-  shot.eye.set(mid.x - sx * 0.62, mid.y + 0.98, mid.z - sz * 0.62)
-  shot.look.set(mid.x + sx * 0.03, mid.y, mid.z + sz * 0.03)
+  shot.eye.set(mid.x - sx * 0.66, mid.y + 1.12, mid.z - sz * 0.66)
+  shot.look.set(mid.x - sx * 0.02, mid.y, mid.z - sz * 0.02)
   // Your own head would fill the picture.
   p.person.root.visible = false
 

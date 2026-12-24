@@ -514,7 +514,7 @@ const lorry: Run = async (m, keep) => {
     frail = 0.5 + n * 0.12
     loaded = true
     const way = m.road(x, z)
-    m.timer(60 + way / (7.5 + n * 0.4))
+    m.timer(85 + way / (7.5 + n * 0.4))
     await m.goTo(x, z, {
       radius: 14,
       stop: true,
