@@ -1273,7 +1273,11 @@ export const LOOKS = [
       dhoti: { print: 'khadi', colors: ['#e6dfd0'], cm: [70, 60] }
     },
     variants: [{}, { c: '#d32f7a' }, { c: '#e0701c' }, { c: '#7a3fa0' }],
-    wear: [['dhoti'], ['turban', { wraps: 10, bulk: 0.044, roll: 0.02, tail: 0.34 }]]
+    wear: [
+      ['dhoti'],
+      ['earrings', { drop: 0.006 }],
+      ['turban', { wraps: 10, bulk: 0.044, roll: 0.02, tail: 0.34 }]
+    ]
   }),
   man({
     id: 'turban_2',
@@ -1419,7 +1423,11 @@ export const LOOKS = [
       dhoti: { print: 'khadi', colors: ['#ddd4c0'], cm: [70, 60] }
     },
     variants: [{}, { c: '#c9441f' }, { c: '#d9a01c' }, { c: '#b3202f' }],
-    wear: [['dhoti'], ['turban', { wraps: 10, bulk: 0.05, roll: 0.021, twist: 1.5, tail: 0.4 }]]
+    wear: [
+      ['dhoti'],
+      ['earrings', { drop: 0.006 }],
+      ['turban', { wraps: 10, bulk: 0.05, roll: 0.021, twist: 1.5, tail: 0.4 }]
+    ]
   }),
   man({
     id: 'seth',
@@ -1449,6 +1457,7 @@ export const LOOKS = [
     variants: [{}, { c: '#c2204a' }, { c: '#d9a01c' }, { c: '#2f7a55' }],
     wear: [
       ['dhoti'],
+      ['earrings', { drop: 0.006 }],
       ['mala', { drop: 0.22, bead: 0.0045, n: 60, gold: true }],
       ['turban', { wraps: 7, bulk: 0.03, roll: 0.017, height: 0.085, cross: 0.028 }]
     ]
@@ -1512,6 +1521,8 @@ export const LOOKS = [
     skin: SKIN.wheat,
     gait: 'm_cool',
     shapeBody: girth(-0.01),
+    bangles: ['#b4b6b8', '#b4b6b8', '#b4b6b8'],
+    wear: [['bangles', { count: 1, arms: ['R'] }]],
     variants: [{}, { a: '#7a2a22' }, { a: '#2f5a46' }, { a: '#3a3a40' }, { a: '#a0541c' }]
   }),
 
@@ -1638,6 +1649,7 @@ export const LOOKS = [
       ['trim'],
       ['earrings', { drop: 0.026 }],
       ['nosepin', { ring: true }],
+      ['tikka'],
       ['skirt', { waist: 0.095, flare: 4.2, hem: 0.04, folds: 16 }],
       ['odhni'],
       ['bangles', { count: 5 }]
@@ -1680,6 +1692,7 @@ export const LOOKS = [
       ['trim'],
       ['earrings', { drop: 0.026 }],
       ['nosepin', { ring: true }],
+      ['tikka'],
       ['skirt', { waist: 0.095, flare: 3.8, hem: 0.05, folds: 15 }],
       ['odhni', { wide: 1.6 }],
       ['bangles', { count: 8, at: 0.45 }]
@@ -1936,6 +1949,7 @@ export const LOOKS = [
       ['trim'],
       ['earrings', { drop: 0.02 }],
       ['nosepin', { ring: true }],
+      ['tikka'],
       ['skirt', { waist: 0.095, flare: 3.4, hem: 0.06, folds: 14 }],
       ['odhni', { wide: 1.6 }],
       ['bangles', { count: 10, at: 0.4 }]
