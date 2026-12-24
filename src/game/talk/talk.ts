@@ -864,7 +864,7 @@ export class Talk {
               : hour > 12 && hour < 16 && g.weather.state === 'clear'
                 ? 'heat'
                 : ((Math.random() < 0.6 ? this.passing.topic() : null) ?? 'sell')
-    this.anyone(say === 'sell' || say === 'wedding' ? 12 : 8, say)
+    this.anyone(say === 'sell' ? 12 : 14, say)
   }
 
   /** The nearest free person with words for a situation says them. */

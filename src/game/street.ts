@@ -238,7 +238,8 @@ export class Street {
       c.tip = 0
       sound.play('crash', { at: c.at, gain: 0.7 })
       debris.spill(c.at)
-      if (c.voice === 'vegetableSeller') this.g.talk.tell(c.voice, 'bumped', c.at, true, 1.4)
+      if (c.voice === 'vegetableSeller')
+        this.g.talk.tell(c.voice, 'bumped', c.at, v === player.vehicle, 1.4)
       n.mood = 'calm'
       n.keep = false
       if (v === player.vehicle) {

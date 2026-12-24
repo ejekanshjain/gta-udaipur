@@ -104,6 +104,12 @@ export class Passing {
     for (const t of g.streamer.nearTiles())
       for (let i = 0; i < t.stalls.length; i += 4) add(t.stalls[i], t.stalls[i + 2], 'sell')
     if (list.length) for (const s of g.economy.shops.near(48)) add(s.x, s.z, 'shopfront')
+    else if (g.crowd.areaKind(p.x, p.z) === 'old') {
+      // The bazaars are lined with shops, so someone calls from a door down the street.
+      const a = Math.random() * 6.28
+      const r = g.world.nearestRoad(p.x + Math.sin(a) * 26, p.z + Math.cos(a) * 26, 14, () => true)
+      if (r) add(r.x, r.z, 'shopfront')
+    }
     // A full street has more to sell, so it is louder than a lane with one cart.
     this.cryAt = g.time + (list.length ? 9 + Math.random() * 9 + 12 / list.length : 3)
     const pick = list[Math.floor(Math.random() * list.length)]

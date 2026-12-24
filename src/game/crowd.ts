@@ -178,6 +178,7 @@ export class Crowd {
   populate() {
     this.hidden = true
     const want = this.target * this.density()
+    this.ranks()
     for (let i = 0; i < 80 && this.all.length < want; i++) this.spawn()
     this.hidden = false
   }
