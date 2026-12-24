@@ -216,12 +216,12 @@ export function drive(
 }
 
 /** Drives straight at a point over open ground, such as a runway. */
-export function dash(x: number, z: number) {
+export function dash(x: number, z: number, cap = 99) {
   const v = g.player.vehicle
   if (!v) return
   const a = wrap(Math.atan2(x - v.position.x, z - v.position.z) - v.heading)
   steer(clamp(-a * 2.2, -1, 1))
-  pedal(Math.abs(a) > 0.7 && v.speed > 9 ? -0.6 : 1)
+  pedal(Math.abs(a) > 0.7 && v.speed > 9 ? -0.6 : clamp((cap - v.speed) * 0.4, -1, 1))
   press(5, 0)
 }
 
@@ -657,6 +657,9 @@ function mission(s: ScriptView, dt: number) {
         !/Drive|drive|Park/.test(st.objective)
       )
         return hopOut()
+      // Yards have no roads to follow.
+      if ((road?.d ?? 0) > 9 && r < 45 && p.vehicle?.spec.class !== 'boat')
+        return dash(goal.x, goal.z, r < 3 ? 0 : Math.min(7, 1 + r * 0.45))
       drive(goal.x, goal.z, dt, goal.kind === 'race' ? {} : { stop: 3 })
     } else if (p.state === 'riding') ride(goal.x, goal.z, dt, { near: 1.5 })
     else walk(goal.x, goal.z, dt, { run: r > 12, near: 0.6 })
