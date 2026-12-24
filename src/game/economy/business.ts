@@ -10,7 +10,7 @@ import { areaAt } from '../roads'
 import { fields, num } from '../save'
 import type { CounterRow } from '../store'
 import type { Desk } from './counter'
-import { type Built, buildFront, HOUSE_DEEP } from './front'
+import { type Built, before, buildFront, HOUSE_DEEP } from './front'
 import { elapsed } from './hours'
 import type { Economy } from './index'
 import { BUSINESSES, type Business } from './places'
@@ -89,11 +89,8 @@ export class Trade {
   private here() {
     const p = this.g.player
     if (p.inVehicle || p.state !== 'foot') return null
-    for (const f of this.fronts.values()) {
-      const v = -f.b.depth + HOUSE_DEEP + 0.7
-      const d = Math.hypot(f.b.x + f.b.dz * v - p.pos.x, f.b.z - f.b.dx * v - p.pos.z)
-      if (d < 1.9 && Math.abs(p.pos.y - f.y) < 2) return f
-    }
+    for (const f of this.fronts.values())
+      if (before(f.b, p.pos) && Math.abs(p.pos.y - f.y) < 2) return f
     return null
   }
 
@@ -191,7 +188,10 @@ export class Trade {
           {
             id: 'fetch',
             name: 'Fetch Stock Yourself',
-            note: `Drive a load of ${b.goods} across town. Free, and it fills the store room.`,
+            note:
+              k.stock === FULL
+                ? 'The store room is full. Come back after a midnight or two.'
+                : `Drive a load of ${b.goods} across town. Free, and it fills the store room.`,
             price: 0,
             level: [k.stock, FULL],
             state: k.stock === FULL ? 'locked' : undefined
@@ -365,25 +365,33 @@ export class Trade {
     )
   }
 
-  /** Drive a loaded vehicle from a wholesaler to your place. */
+  /** Take the shop's own vehicle to a wholesaler, load it, and bring it home. */
   private fetch(b: Business, k: Books) {
     const { g, e } = this
     void g.missions.start(
       this.job(b, 'Stock Run', async m => {
-        // The wholesaler sits 700 to 1,300 m away, in whatever direction has a street.
+        // The wholesaler sits 350 to 700 m away, in whatever direction has a street.
         const a = Math.random() * Math.PI * 2
-        const r = 700 + Math.random() * 600
+        const r = 350 + Math.random() * 350
         const at = m.kerb(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r)
-        const v = m.vehicle(b.carrier, at.x, at.z, at.heading)
+        const here = m.kerb(b.x + b.dz * 6, b.z - b.dx * 6)
+        const v = m.vehicle(b.carrier, here.x, here.z, here.heading)
+        m.tough(v, 0.6)
+        m.failIf(() => v.wrecked, `The ${b.goods} went up in smoke.`)
+        await m.board(v, `Get in the ${v.spec.name}`)
         await m.goTo(at.x, at.z, {
           radius: 9,
-          text: `Go to the wholesaler in ${areaAt(at.x, at.z)}`,
+          stop: true,
+          vehicle: v,
+          text: `Drive to the wholesaler in ${areaAt(at.x, at.z)}`,
           label: 'Wholesaler',
           kind: 'business'
         })
-        await m.board(v, `Get in the ${v.spec.name}`)
-        m.tough(v, 0.6)
-        m.failIf(() => v.wrecked, `The ${b.goods} went up in smoke.`)
+        m.objective(`Wait while they load the ${b.goods}`)
+        for (let i = 0; i < 3; i++) {
+          await m.wait(0.8)
+          g.sound.play('partFalls', { at: v.position, gain: 0.35 })
+        }
         const start = v.health
         m.timer(50 + m.road(b.x, b.z) / 9)
         await m.goTo(b.x + b.dz * 1.5, b.z - b.dx * 1.5, {

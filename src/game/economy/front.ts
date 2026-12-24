@@ -34,6 +34,13 @@ export interface Built {
   dispose: () => void
 }
 
+/** Whether someone stands in the yard of a front, or on the pavement right before it. */
+export function before(h: Site & { half: number; depth: number }, p: { x: number; z: number }) {
+  const u = (p.x - h.x) * h.dx + (p.z - h.z) * h.dz
+  const v = (p.x - h.x) * h.dz - (p.z - h.z) * h.dx
+  return Math.abs(u) < h.half && v > -h.depth && v < 1.2
+}
+
 /** A house or shop front with a door, windows, a paved yard on level ground, gate posts, and a painted sign. */
 export function buildFront(
   h: FrontSpec,
@@ -65,9 +72,11 @@ export function buildFront(
   const tall = h.floors * 3.2
   const back = -h.depth + HOUSE_DEEP / 2
   box(0, -h.depth / 2, -2.4, [h.half, 2.4, h.depth / 2], L.PAVER, [188, 178, 164], 1 / 2)
+  // Where the street lies much lower, the ramp reaches out further, so a car can climb it.
+  const run = Math.min(3.2, Math.max(1.6, (y - level(0, 1.6)) / 0.3))
   const foot = (u: number): [number, number, number] => {
-    const p = at(s, u, 1.6)
-    return [p[0], level(u, 1.6) - 0.04, p[1]]
+    const p = at(s, u, run)
+    return [p[0], level(u, run) - 0.04, p[1]]
   }
   const lip = (u: number): [number, number, number] => {
     const p = at(s, u, 0)

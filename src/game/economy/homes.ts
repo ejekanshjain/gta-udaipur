@@ -4,7 +4,7 @@ import { fields, num, texts } from '../save'
 import { store } from '../store'
 import { GARMENTS, garment, type Slot } from './catalog'
 import type { Desk } from './counter'
-import { type Built, buildFront, HOUSE_DEEP } from './front'
+import { type Built, before, buildFront, HOUSE_DEEP } from './front'
 import { elapsed } from './hours'
 import type { Economy } from './index'
 import { HOMES, type Home } from './places'
@@ -70,10 +70,8 @@ export class Homes {
   private here() {
     const p = this.g.player
     if (p.inVehicle || p.state !== 'foot' || this.inside) return null
-    for (const f of this.fronts.values()) {
-      const d = this.door(f.home)
-      if (Math.hypot(d.x - p.pos.x, d.z - p.pos.z) < 1.7 && Math.abs(p.pos.y - f.y) < 2) return f
-    }
+    for (const f of this.fronts.values())
+      if (before(f.home, p.pos) && Math.abs(p.pos.y - f.y) < 2) return f
     return null
   }
 
@@ -413,7 +411,11 @@ export class Homes {
     this.at = g.time + 0.5
     const { pos } = g.player
     // Travel, arrest, and death take you out without using the door.
-    if (this.inside && Math.hypot(this.inside.x - pos.x, this.inside.z - pos.z) > ROOM.wide)
+    // The corners lie further from the middle than the walls.
+    if (
+      this.inside &&
+      Math.hypot(this.inside.x - pos.x, this.inside.z - pos.z) > ROOM.wide + ROOM.deep
+    )
       this.drop()
     for (const f of this.fronts.values())
       if (Math.hypot(f.home.x - pos.x, f.home.z - pos.z) > FAR) this.lower(f)
