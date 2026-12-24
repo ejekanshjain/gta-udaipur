@@ -1,5 +1,4 @@
-import * as THREE from 'three'
-import { BONE, FACE_AT } from './skeleton'
+import { BONE, FACE_AT, PARENT } from './skeleton'
 
 /** Vertex positions are 16-bit integers with this many steps per metre. */
 export const STEPS = 14000
@@ -27,8 +26,19 @@ export interface SoftCards {
 
 const rgb = (c: string) => [1, 3, 5].map(i => Number.parseInt(c.slice(i, i + 2), 16))
 
-/** Turns card paths into ribbons. The tint attribute is a colour, plus 255 for strands or 0 for source cards. */
-export function growStrands(s: StrandData | null, soft: SoftCards) {
+/** Vertex arrays of loose hair. */
+export interface Ribbons {
+  pos: Int16Array
+  nrm: Int8Array
+  uv: Uint16Array
+  tint: Uint8Array
+  si: Uint8Array
+  sw: Uint8Array
+  index: Uint16Array
+}
+
+/** Turns card paths into ribbons. The tint is a colour, plus 255 for strands or 0 for source cards. */
+export function growStrands(s: StrandData | null, soft: SoftCards): Ribbons {
   const cards = s ? s.card.length / 8 : 0
   const points = s ? s.at.length / 3 : 0
   const loose = new Map<number, number>()
@@ -107,18 +117,13 @@ export function growStrands(s: StrandData | null, soft: SoftCards) {
       }
     }
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 4))
-  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true))
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true))
-  g.setAttribute('tint', new THREE.BufferAttribute(tint, 4, true))
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4))
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true))
-  g.setIndex(new THREE.BufferAttribute(index, 1))
-  return g
+  return { pos, nrm, uv, tint, si, sw, index }
 }
 
-interface Arrays {
+const HANDS = new Set([BONE.L_Hand, BONE.R_Hand])
+const isHand = (b: number) => HANDS.has(b) || HANDS.has(PARENT[b]) || HANDS.has(PARENT[PARENT[b]])
+
+export interface Arrays {
   pos: Int16Array
   nrm: Int8Array
   uv: Uint16Array
@@ -130,12 +135,7 @@ interface Arrays {
  * Splits long edges above a height and on the hands, and rounds the new points, so heads, turbans, and fingers lose
  * their corners in close-ups. Neighbours agree on every edge, so no cracks open.
  */
-export function refine(
-  a: Arrays,
-  index: Uint16Array,
-  above: number,
-  hand: (bone: number) => boolean
-) {
+export function refine(a: Arrays, index: Uint16Array, above: number) {
   const n = a.pos.length / 4
   const low = above * STEPS
   const long = (0.008 * STEPS) ** 2
@@ -160,7 +160,7 @@ export function refine(
     const d = [0, 1, 2].map(k => a.pos[q + k] - a.pos[p + k])
     if (
       d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < (face(p) && face(q) ? fine : long) ||
-      !((a.pos[p + 1] > low && a.pos[q + 1] > low) || (hand(a.si[p]) && hand(a.si[q])))
+      !((a.pos[p + 1] > low && a.pos[q + 1] > low) || (isHand(a.si[p]) && isHand(a.si[q])))
     ) {
       split.set(key, -1)
       return -1

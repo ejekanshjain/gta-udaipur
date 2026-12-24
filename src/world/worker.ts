@@ -1,6 +1,6 @@
 import { World } from './data'
 import { buildLandmarks } from './landmarks'
-import type { MeshData } from './mesh'
+import { type MeshData, packMesh } from './mesh'
 import { type TileData, Tiler } from './tile'
 
 export type Job =
@@ -16,7 +16,8 @@ const buffers = (m: MeshData) => [
   m.uv.buffer,
   m.tint.buffer,
   m.meta.buffer,
-  m.index.buffer
+  m.index.buffer,
+  ...(m.short ? [m.short.buffer] : [])
 ]
 
 self.onmessage = (e: MessageEvent<ToWorker>) => {
@@ -28,12 +29,15 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   const job = e.data
   if (job.kind === 'landmarks') {
     const list = buildLandmarks(tiler)
+    for (const l of list) for (const m of [l.mesh, l.lod]) if (m) packMesh(m)
     const moved = list.flatMap(l => [...buffers(l.mesh), l.solid.pos.buffer, l.solid.index.buffer])
     self.postMessage({ id: job.id, data: list }, { transfer: moved as ArrayBuffer[] })
     return
   }
   const t: TileData =
     job.kind === 'horizon' ? tiler.far(job.tx, job.tz, true) : tiler[job.kind](job.tx, job.tz)
+  packMesh(t.city)
+  packMesh(t.terrain)
   const list = new Set<ArrayBufferLike>([...buffers(t.city), ...buffers(t.terrain)])
   for (const a of [
     t.trees,

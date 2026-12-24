@@ -277,10 +277,18 @@ function buildTree(kind: number, f: TreeFile) {
   return t.geometry()
 }
 
+/** Smaller copies of a cut-out lose their thin parts, which makes far leaves sparkle. This wins the coverage back. */
+const cover = (uv: string, w: number, h: number) => /* glsl */ `
+vec2 texels = vec2(${w}.0, ${h}.0) * max(fwidth(${uv}), vec2(1e-6));
+float keep = 1.0 + 0.12 * max(0.0, log2(max(texels.x, texels.y)));`
+
 const LEAF_MAP = /* glsl */ `
+${cover('vUvLeaf', 2048, 2048)}
 vec4 leaf = texture2D(uLeaf, vUvLeaf);
+leaf.a *= keep;
 if (vLeaf.w > 0.5 && leaf.a < 0.38) discard;
-diffuseColor.rgb = leaf.rgb * vLeaf.rgb;`
+// Dust and dry air leave Udaipur's leaves olive, not lime.
+diffuseColor.rgb = mix(vec3(dot(leaf.rgb, vec3(0.3, 0.59, 0.11))), leaf.rgb, 0.8) * vLeaf.rgb * mix(vec3(1.0), vec3(1.0, 0.9, 0.86), vLeaf.w);`
 
 /** Instanced trees: scanned leaf clusters close by, and lit billboards further out. */
 export class Vegetation {
@@ -335,7 +343,7 @@ export class Vegetation {
       normal: 'if (vLeaf.w > 0.5) normal = normalize(vNormal);',
       emissive: /* glsl */ `
         float through = pow(max(dot(normalize(vWorld - cameraPosition), uSunDir), 0.0), 3.0);
-        totalEmissiveRadiance += vLeaf.w * diffuseColor.rgb * uSunColor * vec3(0.9, 1.0, 0.35) * through * 0.16 * sunShade;`
+        totalEmissiveRadiance += vLeaf.w * diffuseColor.rgb * uSunColor * vec3(0.95, 1.0, 0.4) * through * 0.1 * sunShade;`
     })
     // Shadow passes overwrite a depth material's map, so the leaf cut-out uses its own uniform.
     const depth = new THREE.MeshDepthMaterial({
@@ -404,8 +412,9 @@ export class Vegetation {
       fragmentHead:
         'uniform sampler2D uSheet; varying vec2 vSheet; varying float vRnd; varying float vAcross;',
       map: /* glsl */ `
+        ${cover('vSheet', 256 * KINDS, 320)}
         vec4 s = texture2D(uSheet, vSheet);
-        if (s.a < 0.36) discard;
+        if (s.a * keep < 0.38) discard;
         diffuseColor.rgb = s.rgb / max(s.a, 0.6) * (0.86 + vRnd * 0.28);`,
       // Bend the flat card's normal into a rounded crown, so sun and shade sides differ.
       normal:

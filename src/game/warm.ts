@@ -1,0 +1,53 @@
+import * as THREE from 'three'
+import { cartMaterial } from '../animals/cart'
+import { makeProp } from '../people'
+import { patch } from '../render/shared'
+import { hangSign } from './economy/stall'
+import type { Game } from './game'
+import { prop } from './life/props'
+import { weaponModel } from './weapons/models'
+import { drawThumbs } from './weapons/thumbs'
+
+/** Kept for good, because a shader goes away with the last material that uses it. */
+const kept: THREE.Object3D[] = []
+
+/** One mesh for each kind of material that shops, missions, and side activities make when they need it. */
+function spares() {
+  const box = new THREE.BoxGeometry()
+  const map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+  map.needsUpdate = true
+  const meal = new THREE.MeshStandardMaterial()
+  patch(meal, 'meal')
+  return [
+    ...[
+      cartMaterial(),
+      meal,
+      new THREE.MeshStandardMaterial(),
+      new THREE.MeshStandardMaterial({ map }),
+      new THREE.MeshStandardMaterial({ map, emissiveMap: map }),
+      new THREE.MeshBasicMaterial(),
+      new THREE.MeshBasicMaterial({ fog: false }),
+      new THREE.MeshBasicMaterial({ transparent: true, fog: false })
+    ].map(m => new THREE.Mesh(box, m)),
+    new THREE.Line(box, new THREE.LineBasicMaterial()),
+    makeProp('phone'),
+    weaponModel('pistol', [], 'plain'),
+    prop('lamp'),
+    hangSign('Udaipur', 'उदयपुर', '#7a1c16', 1).mesh
+  ]
+}
+
+/** Prepares everything that would otherwise freeze the picture when it first appears. Runs once, behind the loading screen. */
+export async function warmUp(g: Game) {
+  const { people, view } = g
+  // One look for each kind of person shader: plain, with a normal map, and with henna.
+  const looks = ['shirt_1', 'veer', 'meera']
+  await people.preload(looks)
+  const cast = looks.map(id => people.create(id, 0.5))
+  // Their pictures arrive in promises that settle after this one.
+  await new Promise(r => setTimeout(r))
+  drawThumbs(view.renderer)
+  kept.push(...spares())
+  await view.warm(kept)
+  for (const p of cast) p.dispose()
+}

@@ -53,8 +53,8 @@ import {
   standNear
 } from './teleport'
 import { Traffic } from './traffic'
+import { warmUp } from './warm'
 import { sell } from './weapons/shop'
-import { drawThumbs } from './weapons/thumbs'
 import { road, Weather } from './weather'
 
 export interface Goal {
@@ -83,8 +83,6 @@ const savedGame = (w: World) => {
   const s = loadSave()
   return s && !inMap(w, s.x, s.z) ? { ...s, ...START, y: null, ride: null } : s
 }
-
-let thumbed = false
 
 /** The running game. Owns every system and the order they update in. */
 export class Game {
@@ -283,6 +281,7 @@ export class Game {
     for (const e of ['pointerdown', 'keydown'])
       window.addEventListener(e, wake, { once: true, capture: true })
     g.sound.volume({ master: settings.master, music: settings.music, effects: settings.effects })
+    await warmUp(g)
     g.last = performance.now()
     requestAnimationFrame(g.frame)
     await g.ready((label, done) => step(label, 0.8 + done * 0.2))
@@ -297,7 +296,13 @@ export class Game {
     const t0 = performance.now()
     const { people } = this
     // Load the looks this area needs now, so nobody pops in later.
-    void people.preload([...new Set((['old', 'modern'] as const).flatMap(a => people.crowdFor(a)))])
+    let dressed = false
+    people
+      .preload([...new Set((['old', 'modern'] as const).flatMap(a => people.crowdFor(a)))])
+      .catch(e => console.error('Some people could not load, so the streets are emptier.', e))
+      .finally(() => {
+        dressed = true
+      })
     for (;;) {
       await new Promise(r => setTimeout(r, 60))
       const { x, z } = this.player.pos
@@ -307,18 +312,12 @@ export class Game {
       step?.('Opening the bazaars', Math.min(0.99, p))
       // Wait for the detailed street itself. The rough version sits higher and would cover the hero's feet.
       const drawn = this.streamer.detailed(x, z)
-      if ((p > 0.985 && solid && drawn) || performance.now() - t0 > 45000) break
+      if ((p > 0.985 && solid && drawn && dressed) || performance.now() - t0 > 45000) break
     }
     this.loading = false
     this.streamer.rush = false
     // Loading made every frame long, which says nothing about play.
     this.view.pace.reset()
-    // Build every shader now. Compiling one mid-game freezes the picture for an instant.
-    if (!thumbed) {
-      thumbed = true
-      drawThumbs(this.view.renderer)
-    }
-    this.view.renderer.compile(this.view.scene, this.view.camera)
     // New floors and walls answer ray casts only after a physics step.
     this.physics.refresh()
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
@@ -1210,9 +1209,30 @@ export class Game {
     this.hearing(dt)
     this.publish()
     this.grounding()
+    this.shading(real)
     view.render(screen === 'pause' || screen === 'map' ? 0 : real)
     input.end()
     this.measure(now)
+  }
+
+  private shadeSpot = 0
+  /** Feels out how much of the street ahead lies in shade, one ray a frame. The picture opens up for it as eyes do. */
+  private shading(dt: number) {
+    const { ray, view } = this
+    const sun = shared.uSunDir.value
+    const { forward } = this.camera
+    const i = this.shadeSpot
+    this.shadeSpot = (i + 1) % 12
+    const ahead = (i % 4) * 5
+    const side = (Math.floor(i / 4) - 1) * 3
+    ray.origin.x = this.player.pos.x + forward.x * ahead + forward.z * side
+    ray.origin.y = this.player.pos.y + 1.5
+    ray.origin.z = this.player.pos.z + forward.z * ahead - forward.x * side
+    ray.dir.x = sun.x
+    ray.dir.y = sun.y
+    ray.dir.z = sun.z
+    const hit = this.physics.world.castRay(ray, 150, true, undefined, GROUP.rayWorld)
+    view.sky.shade += ((hit ? 1 : 0) - view.sky.shade) * Math.min(1, dt * 1.2)
   }
 
   /** A slow glide along the City Palace behind the title, or around you when you saved far away. */
@@ -1274,8 +1294,10 @@ export class Game {
     }
   }
 
-  /** Adds collision for nearby tiles and landmarks, at most one a frame, and drops distant ones. */
+  /** Adds collision for nearby tiles and landmarks, a piece a frame, and drops distant ones. */
   private solids() {
+    // Behind a loading screen a whole tile goes in at once.
+    const add = this.loading ? 'addStatic' : 'growStatic'
     const { x, z } = this.player.pos
     let best = 1e9
     let pick: { key: string; run: () => void } | null = null
@@ -1289,7 +1311,7 @@ export class Game {
       const { solid } = t
       if (d < 150 && d < best) {
         best = d
-        pick = { key, run: () => this.physics.addStatic(key, solid) }
+        pick = { key, run: () => this.physics[add](key, solid) }
       }
     }
     for (const l of this.streamer.landmarks) {
@@ -1298,7 +1320,7 @@ export class Game {
       if (d > 900) this.physics.removeStatic(key)
       else if (d < 700 && !this.physics.hasStatic(key) && d < best) {
         best = d
-        pick = { key, run: () => this.physics.addStatic(key, l.solid) }
+        pick = { key, run: () => this.physics[add](key, l.solid) }
       }
     }
     this.pending = !!pick

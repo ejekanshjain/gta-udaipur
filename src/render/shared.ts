@@ -47,7 +47,11 @@ export const shared = {
   /** Near map: 1 / size, then metres to step off the surface. The same pair for the far map. */
   uShadowBias: { value: new THREE.Vector4(0.001, 0.1, 0.001, 1) },
   /** A soft light on the speakers in night conversations: x, y, z, and strength. */
-  uFilm: { value: new THREE.Vector4() }
+  uFilm: { value: new THREE.Vector4() },
+  /** Soft light from behind the camera on people close by, so you always read the hero. */
+  uFill: { value: new THREE.Color() },
+  /** Width of one drawn pixel at a distance of 1 metre. */
+  uPixel: { value: 0.0015 }
 }
 
 /** GLSL that reads the cached city shadows. 1 is lit, and 0 is shaded. */
@@ -131,8 +135,13 @@ export function patch(
     normal?: string
     emissive?: string
     lamps?: boolean
-    /** One shadow tap instead of four, for leaves and grass that overlap many times. */
+    /**
+     * For leaves and grass that overlap many times: one shadow tap instead of four, taken half a metre towards the
+     * sun so that a leaf does not shade itself in a grid.
+     */
     rough?: boolean
+    /** Takes the soft fill for people and what they carry. */
+    fill?: boolean
   } = {}
 ) {
   m.onBeforeCompile = (s: Shader) => {
@@ -159,7 +168,7 @@ export function patch(
         varying vec3 vWorld;
         uniform float uNight; uniform float uTime; uniform float uWet;
         uniform vec3 uSunDir; uniform vec3 uSunColor;
-        uniform sampler2D uLamps; uniform vec3 uLampRect; uniform float uLampBase; uniform vec4 uFilm;
+        uniform sampler2D uLamps; uniform vec3 uLampRect; uniform float uLampBase; uniform vec4 uFilm; uniform vec3 uFill;
         ${SKY_GLSL}
         ${HAZE_GLSL}
         ${SHADOW_GLSL}
@@ -172,9 +181,22 @@ export function patch(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         // How much sun reaches this point past buildings and trees. People and vehicles add theirs in the light loop.
-        float sunShade = cityShadow(vWorld, inverseTransformDirection(normalize(vNormal), viewMatrix), ${extra.rough ? '1.0' : '4.0'});
+        float sunShade = cityShadow(vWorld${extra.rough ? ' + uSunDir * 0.5' : ''}, inverseTransformDirection(normalize(vNormal), viewMatrix), ${extra.rough ? '1.0' : '4.0'});
         if (uCloud.z > 0.02) sunShade *= cloudLight(vWorld);
         ${extra.emissive ?? ''}
+        ${
+          extra.fill
+            ? `{
+          float key = 0.5 + 0.5 * dot(normal, vec3(-0.36, 0.52, 0.775));
+          float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          float close = smoothstep(26.0, 5.0, length(vViewPosition));
+          // White cotton would glow in the dark, so pale cloth takes less.
+          close *= 1.0 - 0.6 * smoothstep(0.25, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+          // The rim parts a dark coat from a dark street.
+          totalEmissiveRadiance += uFill * close * (diffuseColor.rgb * key * key + (diffuseColor.rgb + 0.04) * edge * edge * edge * 0.35);
+        }`
+            : ''
+        }
         ${
           extra.lamps === false
             ? ''

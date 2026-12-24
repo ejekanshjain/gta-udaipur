@@ -10,6 +10,7 @@ attribute vec4 meta;
 varying vec4 vTint;
 varying vec2 vTile;
 varying vec4 vMeta;
+uniform float uPixel;
 `
 
 const PERTURB = /* glsl */ `
@@ -97,6 +98,21 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
     vertexHead: VERT_HEAD,
     vertex: /* glsl */ `
       vTint = tint; vTile = uv; vMeta = meta;
+      if (meta.w > 0.5) {
+        // A wire thinner than a pixel breaks into dots that crawl. Keep it a pixel wide, and paler for being thinner.
+        float r = meta.w / 1000.0;
+        vec3 eye = cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz;
+        float least = 0.55 * uPixel * length(eye);
+        float wide = max(least, r);
+        // A wire is a flat ribbon, marked by its v, with its slope in u. It turns about its length to face you.
+        if (uv.y > 0.5) {
+          vec3 along = vec3(-normal.z, 0.0, normal.x) * sign(normal.y) + vec3(0.0, 0.7 * uv.x, 0.0);
+          transformed += normalize(cross(along, eye) + vec3(0.0, 1e-4, 0.0)) * sign(normal.y) * wide - normal * r * 1.4;
+        } else transformed += normal * (wide - r);
+        if (least > r) {
+          vTint.rgb = mix(vTint.rgb, vec3(0.72), 0.5 * (1.0 - r / least));
+        }
+      }
       if (meta.z > 0.5) {
         float w = meta.z / 255.0;
         transformed.y += sin(uTime * 5.0 + position.x * 2.0) * 0.12 * w;
@@ -133,10 +149,11 @@ export function cityMaterial(atlas: Atlas, detail: boolean) {
         vec3 nw = inverseTransformDirection(normalize(vNormal), viewMatrix);
         nw = normalize(nw + ripple);
         vec3 r = reflect(-toEye, nw);
-        float f = 0.12 + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 4.0);
+        // Water mirrors little of a grey sky except at a grazing angle.
+        float f = mix(0.12, 0.03, uWet) + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), mix(4.0, 6.0, uWet));
         // After dark the sky holds no detail worth the texture reads.
         vec3 sky = uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
-        totalEmissiveRadiance += sky * f * gloss * 0.75 + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
+        totalEmissiveRadiance += sky * f * gloss * mix(0.75, 0.5, uWet) + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
       }
       if (uNight > 0.01 && tex.a > 0.04) {
         bool sign = layer >= ${L.SIGN_0}.0 - 0.5;
@@ -169,7 +186,7 @@ export function terrainMaterial(atlas: Atlas, detail: boolean) {
       float far = clamp(length(vViewPosition) / 260.0, 0.0, 1.0);
       vec3 dirt = mat(gp / 3.1, ${L.DIRT}.0);
       vec3 c = dirt * w.x;
-      if (w.y > 0.02) c += mix(mat(gp / 2.6, ${L.GRASS}.0), mat(gp / 2.3, ${L.LUSH}.0), smoothstep(0.35, 0.9, w.y)) * w.y;
+      if (w.y > 0.02) c += mix(mat(gp / 2.6, ${L.GRASS}.0), mat(gp / 2.3, ${L.LUSH}.0) * vec3(1.0, 0.86, 0.9), smoothstep(0.35, 0.9, w.y)) * w.y;
       if (w.z > 0.02) c += mat(gp / 6.5, ${L.ROCK}.0) * w.z;
       if (w.w > 0.02) c += mat(gp / 2.6, ${L.PAVER}.0) * w.w;
       // A second, larger sample breaks up visible tiling.
@@ -183,8 +200,8 @@ export function terrainMaterial(atlas: Atlas, detail: boolean) {
         vec3 toEye = normalize(cameraPosition - vWorld);
         vec3 nw = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix) + ripple);
         vec3 r = reflect(-toEye, nw);
-        float f = 0.05 + 0.95 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 5.0);
-        totalEmissiveRadiance += (uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z))) * f * gloss * 0.8;
+        float f = 0.03 + 0.9 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 6.0);
+        totalEmissiveRadiance += (uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z))) * f * gloss * 0.5;
       }`,
     normal: detail
       ? /* glsl */ `if (far < 0.35) {
@@ -205,6 +222,12 @@ export function toGeometry(d: MeshData) {
   g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2))
   g.setAttribute('tint', new THREE.BufferAttribute(d.tint, 4, true))
   g.setAttribute('meta', new THREE.BufferAttribute(d.meta, 4, false))
+  if (d.sphere) {
+    const [x, y, z, r] = d.sphere
+    g.setIndex(new THREE.BufferAttribute(d.short ?? d.index, 1))
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r)
+    return g
+  }
   const n = d.pos.length / 3
   g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(d.index) : d.index, 1))
   g.computeBoundingSphere()

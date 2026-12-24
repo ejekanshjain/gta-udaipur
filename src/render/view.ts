@@ -14,6 +14,7 @@ import { Rain } from './rain'
 import { LAYER, Shadows } from './shadows'
 import { shared } from './shared'
 import { Sky } from './sky'
+import { sendTextures } from './textures'
 import { Vegetation } from './vegetation'
 import { Water } from './water'
 
@@ -119,6 +120,8 @@ export class View {
   indoors: Float32Array | null = null
   /** Streets load around this place instead of the camera, while the camera hangs far above. */
   loadAt: { x: number; z: number } | null = null
+  /** Set when the window changes size. The next frame then resizes and draws in one go, so a drag never flashes. */
+  resized = false
   private frame = 0
   preset: Preset
 
@@ -255,9 +258,45 @@ export class View {
       if (l.lamps?.length && Math.hypot(l.x - this.focus.x, l.z - this.focus.z) < 700) yield l.lamps
   }
 
+  /**
+   * Gets every shader, texture, and buffer ready behind the loading screen, because building one mid-game freezes the
+   * picture. extra holds one of each thing that only appears later.
+   */
+  async warm(extra: THREE.Object3D[]) {
+    const { scene, camera } = this
+    const group = new THREE.Group()
+    group.add(...extra)
+    scene.add(group)
+    this.sky.update(this.focus)
+    this.sky.refreshReflections()
+    await this.output.compile(scene, camera)
+    // Shadow shaders are only built by drawing, and a mesh counts as drawn even with no instances to show.
+    const old: [THREE.Object3D, boolean, boolean][] = []
+    const show = (o: THREE.Object3D) => {
+      if (o === this.streamer.group || o === this.trees.group) return
+      old.push([o, o.visible, o.frustumCulled])
+      o.visible = true
+      o.frustumCulled = false
+      for (const c of o.children) show(c)
+    }
+    show(scene)
+    sendTextures(this.renderer, true)
+    this.lamps.paint(this.renderer, this.focus, [])
+    this.output.render(scene, camera)
+    for (const [o, visible, culled] of old) {
+      o.visible = visible
+      o.frustumCulled = culled
+    }
+    scene.remove(group)
+  }
+
   /** Streams tiles and draws one frame. focus must already be set to the player's position. */
   render(dt: number) {
     const cam = this.camera
+    if (this.resized) {
+      this.resized = false
+      this.resize()
+    }
     shared.uTime.value += dt
     const { x, y, z } = cam.position
     const at = this.loadAt
@@ -279,7 +318,9 @@ export class View {
       this.lamps.paint(this.renderer, this.focus, this.lampSets())
     }
     cam.updateMatrixWorld()
+    sendTextures(this.renderer, this.streamer.rush)
     this.pace.begin()
+    this.sky.refreshReflections()
     // The lake mirror and the cached shadows take turns, so no frame pays for both.
     if (this.frame++ % 2 === 0)
       this.water.reflect(this.renderer, this.scene, cam, this.noMirror, this.streamer)
@@ -289,8 +330,9 @@ export class View {
     }
     this.output.exposure = this.sky.exposure
     this.output.warmth = this.sky.warmth
-    this.sky.refreshReflections()
     this.output.fraction = this.pace.fraction
+    const tall = this.renderer.domElement.height * this.output.scale * this.pace.fraction
+    shared.uPixel.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / tall
     this.output.render(this.scene, cam)
     this.pace.end(dt)
   }

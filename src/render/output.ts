@@ -155,8 +155,8 @@ export class Output {
         vec3 c = texture2D(t, vUv).rgb;
         // A broken pixel must not spread through the bloom.
         if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0);
-        // A low sun pulls the whole picture warm, as film balanced for noon does.
-        vec3 balance = mix(vec3(1.0), vec3(1.1, 1.0, 0.84), uWarm);
+        // High sun looks white, not yellow. A low sun pulls the whole picture warm, as film balanced for noon does.
+        vec3 balance = mix(vec3(0.97, 1.0, 1.07), vec3(1.13, 1.0, 0.8), uWarm);
         c = pow(aces(c * uExposure * balance), vec3(1.0 / 2.2));
         // Shaded creases also pick up a little warmth from the surfaces around them.
         if (uAo > 0.5) c *= pow(vec3(mix(1.0, texture2D(ao, vUv).r, 0.95)), vec3(0.62, 0.7, 0.76));
@@ -221,8 +221,8 @@ export class Output {
         c = clamp(c, min(m, min(min(n, s), min(w, e))), max(m, max(max(n, s), max(w, e))));
         // A warm lift in the highlights and a faint teal in the shadows.
         float l = lum(c);
-        c = mix(vec3(l), c, 0.94);
-        c += mix(vec3(-0.012, 0.004, 0.014), vec3(0.022, 0.008, -0.02), smoothstep(0.1, 0.8, l));
+        c = mix(vec3(l), c, 1.06);
+        c += mix(vec3(-0.006, 0.002, 0.01), vec3(0.012, 0.005, -0.01), smoothstep(0.1, 0.8, l));
         c = (c - 0.5) * 1.03 + 0.5;
         vec2 q = vUv / uUse - 0.5;
         c *= 1.0 - dot(q, q) * 0.38;
@@ -316,6 +316,17 @@ export class Output {
       (this.dw / shrink - 0.5) / (this.w / shrink),
       (this.dh / shrink - 0.5) / (this.h / shrink)
     )
+  }
+
+  /**
+   * Builds the shaders of everything in the scene on the browser's own threads, for the target the scene is drawn to.
+   * three.js makes another shader for each kind of target, so compiling for the window would build the wrong ones.
+   */
+  async compile(scene: THREE.Scene, camera: THREE.Camera) {
+    this.renderer.setRenderTarget(this.target)
+    const ready = this.renderer.compileAsync(scene, camera)
+    this.renderer.setRenderTarget(null)
+    await ready
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {

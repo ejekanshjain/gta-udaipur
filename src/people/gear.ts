@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { patch } from '../render/shared'
+import { loadTexture } from '../render/textures'
 import { unpack } from './clips'
-import { recolour } from './look'
+import { recolour, ribbons } from './look'
 import { growStrands, type StrandData } from './strands'
 
 /** What someone wears over their clothes. */
@@ -52,11 +53,13 @@ export class Gear {
   ) {}
 
   private static async fetch(id: string) {
-    const textures = new THREE.TextureLoader().setPath(ROOT)
     const [res, map, mask] = await Promise.all([
       fetch(`${ROOT}${id}.bin`),
-      textures.loadAsync(`${id}.webp`),
-      textures.loadAsync(`${id}.mask.webp`)
+      loadTexture(`${ROOT}${id}.webp`, t => {
+        t.colorSpace = THREE.SRGBColorSpace
+        t.anisotropy = 4
+      }),
+      loadTexture(`${ROOT}${id}.mask.webp`)
     ])
     if (!res.ok)
       throw new Error(`Loading ${id} failed with status ${res.status}, so turbans stay hidden.`)
@@ -64,9 +67,6 @@ export class Gear {
       pieces: Record<string, [number, number]>
       lid: [number, number, number, number]
     }>(await res.arrayBuffer())
-    for (const t of [map, mask]) t.flipY = false
-    map.colorSpace = THREE.SRGBColorSpace
-    map.anisotropy = 4
     const g = new THREE.BufferGeometry()
     const surface = new THREE.InterleavedBuffer(array('nrm') as Int8Array, 4)
     g.setAttribute('position', new THREE.BufferAttribute(array('pos'), 4))
@@ -78,6 +78,7 @@ export class Gear {
     const tint = { value: new THREE.Matrix3() }
     const m = new THREE.MeshStandardMaterial({ map, roughness: 0.85, side: THREE.DoubleSide })
     patch(m, 'gear', {
+      fill: true,
       uniforms: { tMask: { value: mask }, uCloth: tint },
       vertexHead: 'attribute float ao; varying float vAo;',
       vertex: 'vAo = ao;',
@@ -187,7 +188,7 @@ export class Cuts {
       bone: join(Uint8Array, 'bone'),
       tones: this.tones.map((t, i) => (i < 2 && DYE[dye]) || t)
     }
-    g = growStrands(strands, BARE)
+    g = ribbons(growStrands(strands, BARE))
     this.grown.set(key, g)
     return g
   }

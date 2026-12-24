@@ -136,7 +136,9 @@ export class Combat {
     this.melee = new Melee(g)
     this.drops = new Drops(g)
     this.holsters = new Holsters()
-    this.group.add(this.fx.group, this.blasts.group, this.drops.group, this.flash)
+    this.group.add(this.fx.group, this.blasts.group, this.drops.group)
+    // Outside the group, which the lake mirror hides. Another number of lights means another set of shaders.
+    g.view.scene.add(this.flash)
   }
 
   /** Lights the scene from a point. The stronger light wins, because there is only one. */

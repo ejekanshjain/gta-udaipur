@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { patch } from '../render/shared'
-import { type Sex, unpack } from './clips'
-import { BONE, PARENT } from './skeleton'
-import { growStrands, refine, STEPS } from './strands'
+import { loadTexture } from '../render/textures'
+import type { Sex } from './clips'
+import type { LookData } from './lookFile'
+import { BONE } from './skeleton'
+import { type Arrays, type Ribbons, STEPS } from './strands'
 
 export type LookId = string
 
@@ -84,18 +86,32 @@ export function recolour(out: THREE.Matrix3, from?: string, to?: string) {
 /** The hair clumps that all looks share. */
 let sheet: Promise<THREE.Texture> | null = null
 const loadSheet = () => {
-  sheet ??= new THREE.TextureLoader().loadAsync(`${ROOT}strands.webp`).then(t => {
-    t.flipY = false
+  sheet ??= loadTexture(`${ROOT}strands.webp`, t => {
     t.anisotropy = 4
-    return t
   })
   return sheet
 }
 
-const HANDS = new Set([BONE.L_Hand, BONE.R_Hand])
-const isHand = (b: number) => HANDS.has(b) || HANDS.has(PARENT[b]) || HANDS.has(PARENT[PARENT[b]])
+let worker: Worker | null = null
+let nextId = 0
+const jobs = new Map<number, { done: (d: LookData) => void; fail: (e: Error) => void }>()
 
-type Attributes = Parameters<typeof refine>[0]
+/** Has the worker fetch and prepare one model file. */
+function readInWorker(url: string) {
+  if (!worker) {
+    worker = new Worker(new URL('./look.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (e: MessageEvent<{ id: number; data?: LookData; error?: string }>) => {
+      const { id, data, error } = e.data
+      const job = jobs.get(id)
+      jobs.delete(id)
+      if (data) job?.done(data)
+      else job?.fail(new Error(`${error} This person stays hidden.`))
+    }
+  }
+  const id = nextId++
+  worker.postMessage({ id, url: new URL(url, location.href).href })
+  return new Promise<LookData>((done, fail) => jobs.set(id, { done, fail }))
+}
 
 /** Shared geometry and textures of one look. Persons with the same look and colours share a material too. */
 export class Look {
@@ -111,8 +127,8 @@ export class Look {
   /** Middle and radius of the left and right eyeball in the bind pose. */
   eyes: number[][] = []
   height = 1.7
-  private smooth: THREE.BufferGeometry | null = null
-  private source: { a: Attributes; index: Uint16Array; above: number } | null = null
+  /** The closest detail level, with rounded heads and hands. */
+  close!: THREE.BufferGeometry
   private map: THREE.Texture | null = null
   private mask: THREE.Texture | null = null
   private normal: THREE.Texture | null = null
@@ -131,82 +147,30 @@ export class Look {
   }
 
   private async fetch() {
-    const textures = new THREE.TextureLoader().setPath(ROOT)
-    const [res, map, mask, normal, strands] = await Promise.all([
-      fetch(`${ROOT}${this.id}.bin`),
-      textures.loadAsync(`${this.id}.webp`),
-      textures.loadAsync(`${this.id}.mask.webp`),
-      this.info.normal ? textures.loadAsync(`${this.id}.normal.webp`) : null,
+    const picture = (name: string, colour = false) =>
+      loadTexture(`${ROOT}${this.id}${name}.webp`, t => {
+        if (!colour) return
+        t.colorSpace = THREE.SRGBColorSpace
+        t.anisotropy = 4
+      })
+    const [data, map, mask, normal, strands] = await Promise.all([
+      readInWorker(`${ROOT}${this.id}.bin`),
+      picture('', true),
+      picture('.mask'),
+      this.info.normal ? picture('.normal') : null,
       loadSheet()
     ])
-    if (!res.ok)
-      throw new Error(
-        `Loading the ${this.id} model failed with status ${res.status}, so this person stays hidden.`
-      )
-    const { meta, array } = unpack<{
-      lods: number[]
-      /** Index counts of loose hair cards and of the solid shapes that stand in for soft hair from afar. */
-      soft: number
-      core: number
-      height: number
-      eyes: number[][]
-      tones?: [string, string][]
-    }>(await res.arrayBuffer())
-    this.height = meta.height
-    for (const t of [map, mask, normal]) if (t) t.flipY = false
-    map.colorSpace = THREE.SRGBColorSpace
-    map.anisotropy = 4
+    this.height = data.height
     this.map = map
     this.mask = mask
     this.normal = normal
-    this.eyes = meta.eyes
-    const a: Attributes = {
-      pos: array('pos') as Int16Array,
-      nrm: array('nrm') as Int8Array,
-      uv: array('uv') as Uint16Array,
-      si: array('si') as Uint8Array,
-      sw: array('sw') as Uint8Array
-    }
-    const index = array('index') as Uint16Array
-    const make = attributes(a)
-    let at = 0
-    meta.lods.forEach((n, i) => {
-      // The nearest level also draws the loose hair cards that follow it.
-      this.lods.unshift(make(index.subarray(at, at + n + (i === 2 ? meta.soft + meta.core : 0))))
-      at += n
-    })
-    this.source = {
-      a,
-      index: index.subarray(at - meta.lods[2], at),
-      above: meta.eyes[0][1] - 0.36
-    }
-    const soft = { ...a, index: index.subarray(at, at + meta.soft) }
-    if (meta.tones || meta.soft)
-      this.hair = growStrands(
-        meta.tones
-          ? {
-              card: array('hair_card') as Uint8Array,
-              at: array('hair_at') as Int16Array,
-              dir: array('hair_dir') as Int8Array,
-              bone: array('hair_bone') as Uint8Array,
-              tones: meta.tones
-            }
-          : null,
-        soft
-      )
+    this.eyes = data.eyes
+    const make = attributes(data.body)
+    this.lods.push(...data.lods.map(make))
+    this.close = attributes(data.smooth)(data.smooth.index)
+    if (data.hair) this.hair = ribbons(data.hair)
     this.hairMaterial = hairMaterial(map, strands, this.lid)
     this.ready = true
-  }
-
-  /** The closest detail level, with rounded heads and hands. It is built the first time someone comes near. */
-  get close() {
-    if (!this.smooth && this.source) {
-      const { a, index, above } = this.source
-      const r = refine(a, index, above, isHand)
-      this.smooth = attributes(r)(r.index)
-      this.source = null
-    }
-    return this.smooth ?? this.lods[0]
   }
 
   get variants() {
@@ -231,6 +195,7 @@ export class Look {
     const light = this.info.areas.length ? 0.86 + 0.09 * (key & 3) : 1
     const henna = this.id.startsWith('meera')
     patch(m, `person${this.normal ? 'N' : ''}${henna ? 'M' : ''}`, {
+      fill: true,
       uniforms: {
         uMehndi: this.mehndi,
         tMask: { value: this.mask },
@@ -269,6 +234,8 @@ export class Look {
         texel.rgb *= mix(0.42, 1.0, smoothstep(0.1, 0.95, vAo));
         // Sunlit cotton is about 60 percent reflective. Brighter paint would burn out in the bloom pass.
         texel.rgb *= mix(1.0, 0.66, smoothstep(0.3, 0.85, dot(texel.rgb, vec3(0.3, 0.59, 0.11))));
+        // Painted skin carries its own shading, which reads as near black in the shade. Lift the darkest skin the most.
+        texel.rgb *= mix(1.0, clamp(pow(dot(texel.rgb, vec3(0.3, 0.59, 0.11)) + 0.004, -0.22) * 0.82, 1.0, 1.9), min(1.0, skin));
         if (vEye.w > 0.5) texel.rgb = eyeball(normalize(vEye.xyz));
         diffuseColor *= texel;`,
       // Pores and creases come from the painted skin itself, so every face gets them without another texture.
@@ -299,15 +266,28 @@ export class Look {
   }
 
   dispose() {
-    for (const g of [...this.lods, this.smooth, this.hair]) g?.dispose()
+    for (const g of [...this.lods, this.close, this.hair]) g?.dispose()
     this.hairMaterial?.dispose()
     for (const m of this.materials.values()) m.dispose()
     for (const t of [this.map, this.mask, this.normal]) t?.dispose()
   }
 }
 
+/** Loose hair as a mesh shape. */
+export function ribbons(r: Ribbons) {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(r.pos, 4))
+  g.setAttribute('normal', new THREE.BufferAttribute(r.nrm, 4, true))
+  g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2, true))
+  g.setAttribute('tint', new THREE.BufferAttribute(r.tint, 4, true))
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(r.si, 4))
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(r.sw, 4, true))
+  g.setIndex(new THREE.BufferAttribute(r.index, 1))
+  return g
+}
+
 /** Builds geometries that share one set of vertices. */
-function attributes(a: Attributes) {
+function attributes(a: Arrays) {
   const surface = new THREE.InterleavedBuffer(a.nrm, 4)
   const set = {
     position: new THREE.BufferAttribute(a.pos, 4),
@@ -336,6 +316,7 @@ function hairMaterial(map: THREE.Texture, strands: THREE.Texture, lid: { value: 
     side: THREE.DoubleSide
   })
   patch(m, 'person-hair', {
+    fill: true,
     uniforms: { tStrands: { value: strands }, uLid: lid },
     vertexHead: 'attribute vec4 tint; varying vec4 vTint; varying float vUnder; uniform vec4 uLid;',
     vertex: `vTint = tint; vUnder = dot(position / ${STEPS}.0, uLid.xyz) + uLid.w;`,

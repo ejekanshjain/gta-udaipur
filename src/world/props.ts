@@ -487,15 +487,20 @@ export function wire(m: MeshBuilder, a: V3, b: V3, sag: number, c: Rgb = DARK, r
   dx = (dx / l) * r
   dz = (dz / l) * r
   let i = m.n
+  // The normals point away from the middle line, and the texture position marks a ribbon and its slope, so the shader can turn it to face you and keep it a pixel wide.
+  const [nx, ny, nz] = [(dx / r) * 0.7, 0.7, (dz / r) * 0.7]
+  const climb = (b[1] - a[1]) / l
+  m.thin = r * 1000
   for (let k = 0; k <= seg; k++) {
     const t = k / seg
     const x = a[0] + (b[0] - a[0]) * t
     const y = a[1] + (b[1] - a[1]) * t - 4 * t * (1 - t) * sag
     const z = a[2] + (b[2] - a[2]) * t
     // A flat ribbon at 45 degrees catches the eye from the street and from windows.
-    m.vert(x + dx, y + r, z + dz, 0, 1, 0, 0, 0, L.PAINT, c)
-    m.vert(x - dx, y - r, z - dz, 0, 1, 0, 0, 0, L.PAINT, c)
+    m.vert(x + dx, y + r, z + dz, nx, ny, nz, climb, 1, L.PAINT, c)
+    m.vert(x - dx, y - r, z - dz, -nx, -ny, -nz, climb, 1, L.PAINT, c)
   }
+  m.thin = 0
   for (let k = 0; k < seg; k++, i += 2) {
     m.tri(i, i + 1, i + 2)
     m.tri(i + 1, i + 3, i + 2)

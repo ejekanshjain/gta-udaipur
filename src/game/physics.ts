@@ -19,11 +19,16 @@ export const GROUP = {
   rayShot: bits(0xffff, 0x0013)
 }
 
+/** Indices of a static shape that go in at once. Building the search tree for them takes about 2 ms. */
+const PIECE = 6000
+
 /** Owns the Rapier world and the static colliders of nearby tiles and landmarks. */
 export class Physics {
   readonly world: RAPIER.World
   readonly events = new RAPIER.EventQueue(true)
   private readonly statics = new Map<string, RAPIER.RigidBody>()
+  /** Shapes that are still going in, and how many of their indices are done. */
+  private readonly growing = new Map<string, { body: RAPIER.RigidBody; at: number }>()
   private left = 0
   /** Fixed step in seconds. */
   static readonly STEP = 1 / 60
@@ -38,24 +43,47 @@ export class Physics {
     return new Physics()
   }
 
-  addStatic(key: string, c: Collision) {
+  /** Adds the next piece of a large shape, and keeps the frame short. The shape counts as solid once it is whole. */
+  growStatic(key: string, c: Collision) {
     if (this.statics.has(key) || !c.index.length) return
-    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
+    let g = this.growing.get(key)
+    if (!g) {
+      g = { body: this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()), at: 0 }
+      this.growing.set(key, g)
+    }
+    const part = c.index.subarray(g.at, g.at + PIECE)
+    let low = part[0]
+    let high = low
+    for (const v of part) {
+      if (v < low) low = v
+      if (v > high) high = v
+    }
     this.world.createCollider(
-      RAPIER.ColliderDesc.trimesh(c.pos, c.index)
+      RAPIER.ColliderDesc.trimesh(
+        c.pos.subarray(low * 3, high * 3 + 3),
+        part.map(v => v - low)
+      )
         .setFriction(0.9)
         .setRestitution(0.05)
         .setCollisionGroups(GROUP.world),
-      body
+      g.body
     )
-    this.statics.set(key, body)
+    g.at += PIECE
+    if (g.at < c.index.length) return
+    this.growing.delete(key)
+    this.statics.set(key, g.body)
+  }
+
+  addStatic(key: string, c: Collision) {
+    while (!this.statics.has(key) && c.index.length) this.growStatic(key, c)
   }
 
   removeStatic(key: string) {
-    const b = this.statics.get(key)
+    const b = this.statics.get(key) ?? this.growing.get(key)?.body
     if (!b) return
     this.world.removeRigidBody(b)
     this.statics.delete(key)
+    this.growing.delete(key)
   }
 
   hasStatic(key: string) {
@@ -71,7 +99,7 @@ export class Physics {
 
   /** Runs as many fixed steps as the frame needs. before runs ahead of each step. Returns the leftover fraction for smoothing. */
   step(dt: number, before: (h: number) => void) {
-    this.left = Math.min(this.left + dt, Physics.STEP * 4)
+    this.left = Math.min(this.left + dt, Physics.STEP * 3)
     while (this.left >= Physics.STEP) {
       before(Physics.STEP)
       this.world.step(this.events)

@@ -245,6 +245,7 @@ type Shader = THREE.WebGLProgramParametersWithUniforms
 export function weaponMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 })
   patch(m, 'weapons', {
+    fill: true,
     vertexHead: 'attribute vec3 surf; varying vec3 vSurf; varying vec3 vAt;',
     vertex: 'vSurf = surf; vAt = position;',
     fragmentHead: /* glsl */ `

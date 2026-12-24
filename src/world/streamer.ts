@@ -3,6 +3,7 @@ import { type terrainMaterial, toGeometry } from '../render/materials'
 import { solid } from '../render/shadows'
 import type { World } from './data'
 import type { LandmarkData } from './landmarks'
+import type { MeshData } from './mesh'
 import type { TileData } from './tile'
 import type { Job } from './worker'
 
@@ -55,6 +56,23 @@ export interface StreamOptions {
 
 const PRIMER = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 const NOWHERE = new THREE.Sphere()
+const SPENT: MeshData = {
+  pos: new Float32Array(),
+  nrm: new Int8Array(),
+  uv: new Float32Array(),
+  tint: new Uint8Array(),
+  meta: new Uint8Array(),
+  index: new Uint32Array()
+}
+/** Frees the page's copy of each buffer once the graphics card has it. */
+const lean = (g: THREE.BufferGeometry) => {
+  function free(this: THREE.BufferAttribute) {
+    this.array = this.array.subarray(0, 0).slice() as typeof this.array
+  }
+  for (const a of [...Object.values(g.attributes), g.index])
+    if (a) (a as THREE.BufferAttribute).onUpload(free)
+  return g
+}
 const SPECK = new THREE.BufferAttribute(new Float32Array(3), 3)
 
 /**
@@ -148,7 +166,7 @@ export class Streamer {
     return new Promise<void>(res => {
       this.send(0, { id: this.nextId++, kind: 'landmarks' }, ((list: LandmarkData[]) => {
         const place = (m: LandmarkData['mesh'], d: LandmarkData, cast: boolean) => {
-          const mesh = new THREE.Mesh(toGeometry(m), this.city)
+          const mesh = new THREE.Mesh(lean(toGeometry(m)), this.city)
           mesh.position.set(d.x, 0, d.z)
           // The full model shades the streets around it. The coarse one only shows from far away.
           solid(mesh, cast, true)
@@ -190,10 +208,13 @@ export class Streamer {
       g.add(mesh)
     }
     const parts: Part[] = []
-    if (t.city.index.length) {
-      const geo = toGeometry(t.city)
-      const p = t.city.patches
-      const core = t.city.core
+    const { city, terrain } = t
+    // The shapes only need to live on the graphics card. Keeping copies costs up to 30 MB a tile.
+    t.city = t.terrain = SPENT
+    if (city.index.length) {
+      const geo = lean(toGeometry(city))
+      const p = city.patches
+      const core = city.core
       if (!p) add(geo, this.city, true)
       else
         for (let i = 0; i < p.length; i += 6) {
@@ -222,7 +243,7 @@ export class Streamer {
           add(part, this.city, true)
         }
     }
-    add(toGeometry(t.terrain), this.land, false)
+    add(lean(toGeometry(terrain)), this.land, false)
     if (t.river) {
       const geo = new THREE.BufferGeometry()
       const p = t.river
@@ -270,19 +291,18 @@ export class Streamer {
       room -= b.array.byteLength
       let m = this.primers[used++]
       if (!m) {
+        // One shape for good. A new one for every buffer would leave its record behind on the graphics card.
         m = new THREE.Mesh(new THREE.BufferGeometry(), PRIMER)
+        m.geometry.setDrawRange(0, 0)
+        m.geometry.boundingSphere = NOWHERE
         m.frustumCulled = false
         m.matrixAutoUpdate = false
         this.primers.push(m)
         this.group.add(m)
       }
-      m.geometry = new THREE.BufferGeometry()
-      m.geometry.setDrawRange(0, 0)
-      m.geometry.boundingSphere = NOWHERE
-      if (b.array instanceof Uint32Array || b.array instanceof Uint16Array) {
-        m.geometry.setAttribute('position', SPECK)
-        m.geometry.setIndex(b)
-      } else m.geometry.setAttribute('position', b)
+      const index = b.array instanceof Uint32Array || b.array instanceof Uint16Array
+      m.geometry.setAttribute('position', index ? SPECK : b)
+      m.geometry.setIndex(index ? b : null)
       m.visible = true
     }
   }

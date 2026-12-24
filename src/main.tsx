@@ -10,7 +10,9 @@ createRoot(document.getElementById('root') as HTMLElement).render(<App />)
 const { Game } = await import('./game/game')
 const game = await Game.create(document.getElementById('view') as HTMLCanvasElement)
 setWorld(game.world)
-window.addEventListener('resize', () => game.view.resize())
+window.addEventListener('resize', () => {
+  game.view.resized = true
+})
 // Closing the tab keeps your money, hero, and position.
 window.addEventListener('pagehide', () => {
   if (!['loading', 'title'].includes(store.state.screen)) game.save()

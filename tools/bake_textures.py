@@ -644,7 +644,7 @@ def sh_open(seed, key, box, gain=1.0, step=True):
 
 # ------------------------------------------------------------------ roads
 def road(kind):
-    l = flat('asphalt_02' if kind != 'old' else 'asphalt_04', mean=0.40 if kind != 'old' else 0.47, sat=0.5)
+    l = flat('asphalt_02' if kind != 'old' else 'asphalt_04', mean=0.40 if kind != 'old' else 0.55, sat=0.5)
     # The photo's one long crack repeats every few metres, so it is filled most of the way.
     even = blur(l.c, 26)
     l.c = np.maximum(l.c, even * 0.74)
@@ -665,8 +665,11 @@ def road(kind):
         l.put(l.rect(0.05, 0, 0.062, 1) * worn, white)
         l.put(l.rect(0.938, 0, 0.952, 1) * worn, yellow)
     if kind == 'old':
+        # Broad dark patches look like shadows with nothing to cast them, so even them out and keep a hint of old repairs.
+        wide = blur(l.c, 40)
+        l.c *= (wide.mean((0, 1)) / np.maximum(wide, 0.05)) ** 0.8
         patch = (fbm(91, 5) > 0.58).astype(np.float32)
-        l.c = l.c * (1 - 0.14 * blur(patch, 6)[..., None])
+        l.c = l.c * (1 - 0.05 * blur(patch, 3)[..., None])
     if kind == 'zebra':
         for i in range(8):
             l.put(l.rect(0.06 + i * 0.113, 0.08, 0.06 + i * 0.113 + 0.06, 0.92) * worn, white)

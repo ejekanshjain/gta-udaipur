@@ -38,11 +38,23 @@ export function useFrame(f: Tick) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 export const reducedMotion = () => calm.matches
 
+/** Box size of each canvas. Asking the page for it every frame makes the browser lay everything out again. */
+const boxes = new WeakMap<Element, [w: number, h: number]>()
+const watch = new ResizeObserver(list => {
+  for (const e of list) boxes.set(e.target, [e.contentRect.width, e.contentRect.height])
+})
+
 /** Sizes a canvas to its box. Returns the pixel ratio. */
 export function fitCanvas(c: HTMLCanvasElement, max = 2) {
+  let box = boxes.get(c)
+  if (!box) {
+    box = [c.clientWidth, c.clientHeight]
+    boxes.set(c, box)
+    watch.observe(c)
+  }
   const ratio = Math.min(max, devicePixelRatio || 1)
-  const w = Math.round(c.clientWidth * ratio)
-  const h = Math.round(c.clientHeight * ratio)
+  const w = Math.round(box[0] * ratio)
+  const h = Math.round(box[1] * ratio)
   if (c.width !== w || c.height !== h) {
     c.width = w
     c.height = h

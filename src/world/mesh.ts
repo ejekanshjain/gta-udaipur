@@ -8,9 +8,13 @@ export interface MeshData {
   uv: Float32Array
   /** sRGB tint in rgb, ambient shade in a. */
   tint: Uint8Array
-  /** Texture layer, glow seed, wind sway, spare. Terrain stores four material weights here instead. */
+  /** Texture layer, glow seed, wind sway, and half the thickness of a wire or thin bar in mm. Terrain stores four material weights here instead. */
   meta: Uint8Array
   index: Uint32Array
+  /** The same index in 16 bits, when a worker has packed a small mesh. */
+  short?: Uint16Array
+  /** Centre x, y, z and radius, when a worker has already measured them. */
+  sphere?: [number, number, number, number]
   /** Blocks of the index that draw one patch each, as start, count, centre x, y, z, and radius. Lets the renderer skip what is out of view. */
   patches?: Float32Array
   /** Indices of each patch that hold its large triangles. The rest are details too small to see from afar. */
@@ -45,6 +49,8 @@ export class MeshBuilder {
   private ni = 0
   /** Glow seed written to new vertices, so each building lights different windows. */
   seed = 0
+  /** Half the thickness in mm of the wire or bar being built, or 0 for anything solid. */
+  thin = 0
 
   constructor(
     readonly ox: number,
@@ -95,6 +101,7 @@ export class MeshBuilder {
     this.meta[i * 4] = layer
     this.meta[i * 4 + 1] = this.seed
     this.meta[i * 4 + 2] = sway
+    this.meta[i * 4 + 3] = this.thin
     return i
   }
 
@@ -527,6 +534,7 @@ export class MeshBuilder {
       [sx - tx, -ty, sz - tz]
     ]
     const s = this.n
+    this.thin = r < 0.06 ? r * 1000 : 0
     for (const e of [a, b])
       for (const k of c4)
         this.vert(
@@ -541,6 +549,7 @@ export class MeshBuilder {
           layer,
           c
         )
+    this.thin = 0
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4
       this.tri(s + i, s + j, s + 4 + i)
@@ -672,4 +681,23 @@ export function intoPatches(d: MeshData, size: number, n: number): MeshData {
     out[to[k]++] = index[t * 3 + 2]
   }
   return { ...d, index: out, patches: new Float32Array(patches), core: new Uint32Array(core) }
+}
+
+/** Measures a mesh and shrinks its index in the worker, so the main thread only has to hand it to the graphics card. */
+export function packMesh(m: MeshData) {
+  const { pos } = m
+  const low = [Infinity, Infinity, Infinity]
+  const high = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < pos.length; i++) {
+    const k = i % 3
+    if (pos[i] < low[k]) low[k] = pos[i]
+    if (pos[i] > high[k]) high[k] = pos[i]
+  }
+  const [x, y, z] = low.map((v, k) => (pos.length ? (v + high[k]) / 2 : 0))
+  let r = 0
+  for (let i = 0; i < pos.length; i += 3)
+    r = Math.max(r, (pos[i] - x) ** 2 + (pos[i + 1] - y) ** 2 + (pos[i + 2] - z) ** 2)
+  m.sphere = [x, y, z, Math.sqrt(r)]
+  if (pos.length / 3 < 65536) m.short = new Uint16Array(m.index)
+  return m
 }

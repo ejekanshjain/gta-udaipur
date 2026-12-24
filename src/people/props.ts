@@ -305,7 +305,7 @@ export function makeProp(name: Prop) {
       metalness: 0.08,
       side: THREE.DoubleSide
     })
-    patch(material, 'prop')
+    patch(material, 'prop', { fill: true })
   }
   const m = new THREE.Mesh(g, material)
   m.name = name

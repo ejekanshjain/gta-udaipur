@@ -27,12 +27,14 @@ const phase = (
 
 /** The day in Udaipur, from deep night to noon. */
 const PHASES = [
-  phase(-16, 0, 0.03, '#9db4e8', 0.3, 0.00009, 1.45),
-  phase(-7, 0, 0.16, '#9db4e8', 0.14, 0.00011, 1.35),
-  phase(1.5, 1, 0.62, '#ff8a42', 2.6, 0.00013, 0.8),
-  phase(15, 2, 1.0, '#ffb878', 6.2, 0.00012, 0.54),
-  phase(42, 3, 1.05, '#fff0dc', 7.8, 0.00009, 0.44),
-  phase(90, 3, 1.1, '#fff5e8', 8.4, 0.00008, 0.42)
+  phase(-16, 0, 0.03, '#9db4e8', 0.34, 0.00009, 1.5),
+  phase(-7, 0, 0.16, '#9db4e8', 0.16, 0.00011, 1.5),
+  phase(1.5, 1, 0.62, '#ff8a42', 2.6, 0.00013, 0.86),
+  phase(8, 2, 0.9, '#ffb67c', 5, 0.00012, 0.9),
+  phase(16, 2, 1.0, '#ffd3a8', 6.6, 0.00011, 0.86),
+  phase(26, 3, 1.0, '#ffead4', 7.6, 0.0001, 0.76),
+  phase(42, 3, 1.05, '#fff4e6', 8.2, 0.00009, 0.62),
+  phase(90, 3, 1.1, '#fff7ee', 8.6, 0.00008, 0.57)
 ]
 
 const VERT = /* glsl */ `
@@ -58,6 +60,8 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 void main() {
   vec3 d = normalize(vDir);
   vec3 c = skyPhoto(d);
+  // The photos were taken through haze. Udaipur's winter sky is a deeper blue.
+  c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.45, 1.0, max(smoothstep(0.5, 1.0, uNight), uCloudy))));
   // Dust hangs low over the city, so the horizon melts into the haze that covers the hills.
   float s = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5));
   float t = max(s, 0.0);
@@ -144,6 +148,8 @@ export class Sky {
   /** Height of the nearest lake, where mist settles. */
   mistLevel = 0
   exposure = 0.5
+  /** How much of the street around the hero lies in shade, 0 to 1. The picture opens up for it, as an eye does. */
+  shade = 0
   /** How far the picture leans warm, 0 to 1. It peaks while the sun is low. */
   warmth = 0
 
@@ -258,9 +264,14 @@ export class Sky {
     shared.uCloud.value.y += speed * 0.6
     shared.uCloud.value.z = this.cloud
     shared.uMist.value.set(this.mistLevel + 5, this.mist * 0.022, 1 / 9)
-    this.exposure = mix(p.exposure, q.exposure) * (1 + wet * 0.12)
+    const lit = THREE.MathUtils.smoothstep(h, -2, 12)
+    this.exposure =
+      mix(p.exposure, q.exposure) * (1 - wet * 0.05) * (1 + this.shade * (1 - wet) * lit * 0.4)
+    // At night the fill keeps people readable. By day it is what pale walls and sand throw back into the shade.
+    const n = shared.uNight.value
+    shared.uFill.value.setRGB(0.1, 0.092, 0.082).lerp(TMP.setRGB(0.36, 0.34, 0.35), n)
     this.warmth =
-      THREE.MathUtils.smoothstep(h, -4, 3) * (1 - THREE.MathUtils.smoothstep(h, 14, 34)) * (1 - wet)
+      THREE.MathUtils.smoothstep(h, -4, 3) * (1 - THREE.MathUtils.smoothstep(h, 8, 30)) * (1 - wet)
     const A = SKIES[p.sky]
     const B = SKIES[q.sky]
     for (const [u, k] of [
@@ -305,7 +316,7 @@ export class Sky {
       .multiply(GROUND)
       .multiplyScalar((0.5 / Math.PI) * (1 - THREE.MathUtils.smoothstep(up, 0.25, 0.8)))
     const old = this.env
-    this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000)
+    this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000, { size: 128 })
     this.scene.environment = this.env.texture
     this.disc.value = 1
     this.wall.value.setScalar(0)
@@ -329,7 +340,7 @@ export class Sky {
 
 const TMP = new THREE.Color()
 /** Average colour of streets and pale walls. */
-const GROUND = new THREE.Color(0.62, 0.52, 0.4)
+const GROUND = new THREE.Color(0.6, 0.53, 0.44)
 const ORIGIN = new THREE.Matrix4()
 const INV = new THREE.Matrix4()
 const V = new THREE.Vector3()
