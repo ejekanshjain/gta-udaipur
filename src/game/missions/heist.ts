@@ -111,6 +111,7 @@ async function away(m: Script, car: Vehicle, stars: number) {
   m.objective('Lose the police. Get out of their sight and keep moving.')
   await m.until(() => g.police.stars === 0)
   g.police.enabled = false
+  g.traffic.share = 0.15
   g.sound.tension(0)
   const kaka = m.actor('retainer', -110.2, -404.6, -2.2)
   await m.goTo(-111, -412, {
@@ -272,7 +273,7 @@ export const HEIST: MissionDef[] = [
     hour: 11,
     after: ['recce'],
     goals: [
-      { text: 'Finish within 7 minutes', met: m => m.clock < 420 },
+      { text: 'Finish within 8 minutes', met: m => m.clock < 480 },
       { text: 'Deliver it with little damage', met: m => m.harm.ride < 0.25 },
       { text: 'Lose less than 40% health', met: m => m.harm.you < 40 }
     ],

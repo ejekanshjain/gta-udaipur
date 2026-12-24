@@ -1015,6 +1015,8 @@ export const STORY: MissionDef[] = [
       )
       g.sound.play('bell')
       for (const n of guards) g.gang.wake(n)
+      // One gate, one car: nobody drives in while you drive out.
+      g.traffic.enabled = false
       const ride = m.vehicle('thar', 31, -177, -2.3)
       m.tough(ride, 0.6, 0.25)
       m.objective('Run back through the arches to the jeep in the forecourt')
@@ -1037,10 +1039,19 @@ export const STORY: MissionDef[] = [
         text: 'Drive out through the palace gate',
         label: 'Palace gate'
       })
+      // The guards keep the palace, not the city.
+      for (const n of guards) {
+        g.gang.remove(n)
+        n.person.stop('aim')
+        n.setMood('calm')
+        n.keep = false
+      }
+      g.traffic.enabled = true
       g.police.enabled = true
       await shake(m, 1, 'Lose the police. Get out of their sight and keep moving.', ride)
       // The hard part is over, so the ride home is calm.
       g.police.enabled = false
+      g.traffic.share = 0.15
       g.player.health = Math.max(g.player.health, 80)
       const kaka = m.actor('retainer', -110.2, -404.6, -2.2)
       await m.goTo(-111, -412, {
