@@ -36,6 +36,8 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Ten more loved local spots are still to build: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, Ambrai ghat park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
 - Street fronts: about 660 houses are written one per line in `src/world/houses.ts`. About 270 photographed fronts found no wall on the map, most along Mochiwada.
 - Fetching new Mapillary photos needs an access token, which this project does not have.
+- Chetak Circle, Court Circle, Sukhadia Circle, Fateh Sagar road, and the street at Saheliyon ki Bari got better tarmac and trees only. Rebuild their house fronts and roadsides next, from photos.
+- Fateh Sagar needs about 490 draw calls, and its budget is 400. Jagdish Chowk takes 14.3 ms on the graphics card, and its budget is 14. Both were over before the new streets landed.
 - Hotels by the lake: 20 fronts follow one photo of Hanuman Ghat. Compare the Lal Ghat side and Ambrai with photos taken from a boat.
 
 ## Voices
