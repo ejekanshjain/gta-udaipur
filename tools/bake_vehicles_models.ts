@@ -108,8 +108,6 @@ export interface Model {
   reach?: number
   /** Pictures laid over the body. rect is [left, bottom, right, top] in metres, read from outside. */
   decals?: Decal[]
-  /** The source paints by palette, so each triangle takes one plain colour. paint lists [hue, tolerance] for the body. */
-  palette?: { paint: [number, number]; sat?: number }
 }
 
 export interface Decal {
@@ -368,6 +366,8 @@ const dzire = (build: (b: Build) => void): Model => ({
   crop: true,
   rules: [
     ...packed(),
+    // Keeps the skin clear of the door trim behind it once both are simplified.
+    { match: /\|paint/, inflate: 0.008 },
     { box: [-0.09, 0.09, 0.5, 0.66, 1.9, _], size: 0.17, drop: true },
     ...doors(
       0.7,
@@ -784,7 +784,7 @@ export const MODELS: Record<string, Model> = {
     thin: 110000,
     without: /License_Plate/,
     rules: [
-      { match: /Ablaze_Red/, look: { ...paint } },
+      { match: /Ablaze_Red/, look: { ...paint }, inflate: 0.012 },
       { match: /PARTS_GLASS/, look: LOOK.glass },
       { match: /HEADLIGHT_GLASS/, look: LOOK.cover },
       { match: /HEADLIGHT_(HALOGEN|LED|SHINEY|CHROME)/, look: LOOK.lens },
@@ -886,7 +886,15 @@ export const MODELS: Record<string, Model> = {
       { match: /_Rim/, look: LOOK.steel },
       { match: /Tyre_F|Wheel_Rim/, part: 'wheelF*' },
       { match: /Tyre_r|Wheel\.001/, part: 'wheelR*' },
-      { match: /\|Plastic\|/, cut: true, box: [_, _, 0.5, 0.67, -1.6, 1.4], drop: true },
+      {
+        match: /^(?!.*(\|Body\||Tyre|Wheel|Glass))/,
+        cut: true,
+        box: [_, _, 0.45, 0.67, -1.6, 1.4],
+        drop: true
+      },
+      // The body behind the front wheels was cut up for them. A plain panel takes its place.
+      { cut: true, not: /Tyre|Wheel/, box: [0.5, _, _, 0.545, 0.4, 1.12], drop: true },
+      { cut: true, not: /Tyre|Wheel/, box: [_, -0.5, _, 0.545, 0.4, 1.12], drop: true },
       // Brackets of the wide arches.
       { cut: true, not: /Tyre|Wheel/, box: [0.76, _, _, 0.8, _, _], drop: true },
       { cut: true, not: /Tyre|Wheel/, box: [_, -0.76, _, 0.8, _, _], drop: true },
@@ -920,7 +928,7 @@ export const MODELS: Record<string, Model> = {
     },
     build: b => {
       for (const s of [1, -1]) {
-        wheelArch(b, [s * 0.7, s * 0.655], 1.01, 0.27, 0.315, [0.4, 1.42], 0.58, 0.17)
+        wheelArch(b, [s * 0.7, s * 0.655], 1.01, 0.27, 0.315, [0.38, 1.42], 0.56, 0.14)
         wheelArch(b, [s * 0.675, s * 0.7], -0.85, 0.27, 0.315, [-1.65, -0.4], 0.64, 0.17)
         // Plain hub caps, which are pressed flat with the wheels.
         for (const z of [1.01, -0.85])

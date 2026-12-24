@@ -253,46 +253,6 @@ const inside = (b: Box, w: Pick['box']) =>
     (w[4] ?? -99) <= b[2] &&
     (w[5] ?? 99) >= b[5])
 
-/** Reads one palette colour per triangle, then forgets the texture. */
-async function flatten(m: Model, s: Soup, corner: number[], looks: Tagged[]) {
-  const im = s.images[s.materials.find(q => q.image >= 0)!.image]
-  const file = path.join(cache, `${m.source}_palette`)
-  await Bun.write(file, im.bytes)
-  const code =
-    "import sys;from PIL import Image;sys.stdout.buffer.write(Image.open(sys.argv[1]).convert('RGB').resize((256,256),0).tobytes())"
-  const px = Bun.spawnSync(['python3', '-I', '-c', code, file]).stdout
-  looks.forEach((l, t) => {
-    if (l.image < 0 || s.materials[l.image].image < 0) return
-    let u = 0
-    let v = 0
-    for (let k = 0; k < 3; k++) {
-      u += corner[t * 24 + k * 8 + 6] / 3
-      v += corner[t * 24 + k * 8 + 7] / 3
-    }
-    const at =
-      (Math.min(255, Math.floor((v - Math.floor(v)) * 256)) * 256 +
-        Math.min(255, Math.floor((u - Math.floor(u)) * 256))) *
-      3
-    const [r, g, b] = [px[at] / 255, px[at + 1] / 255, px[at + 2] / 255]
-    const hi = Math.max(r, g, b)
-    const c = hi - Math.min(r, g, b)
-    const hue =
-      c < 0.01
-        ? 0
-        : (hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4) / 6
-    l.image = -1
-    if (l.code === 'head' || l.glass) return
-    const p = m.palette!
-    if (c / hi > (p.sat ?? 0.3) && Math.abs(hue - p.paint[0]) < p.paint[1])
-      Object.assign(l, { ...LOOK.paint, part: l.part })
-    else {
-      l.color = [r ** 2.2, g ** 2.2, b ** 2.2]
-      l.rough = 0.55
-      l.metal = 0
-    }
-  })
-}
-
 /** Cuts a rectangle out of the body's own surface and lifts it off a little, so a sign follows the curve. */
 function project(d: Decal, corner: number[], looks: Tagged[]) {
   const [axis, sign, a] = {
@@ -487,7 +447,6 @@ async function bake(name: string, list = false, draft = ''): Promise<Baked> {
       looks.push(look)
     }
   }
-  if (m.palette && s) await flatten(m, s, corner, looks)
   if (m.build) {
     const b = new Build()
     m.build(b)

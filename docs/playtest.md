@@ -514,3 +514,17 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Punch a bystander three times, knock them down, wait | Blows land on the head, the body falls and gets up | Jab, cross, and kick land. They fall on their back, lie 3 s, sit up, and stand | film | fine |
 | An angry man punches the hero | The head snaps back and the guard comes up | As expected | film | fine |
 | Knock eight people over in eight directions | Different lying poses | Backs, fronts, and sides, with limbs spread or curled | film | fine |
+
+## New Indian Vehicles
+
+| What you do | What should happen | What happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Get into, drive off, turn, brake, and leave the scooter, electric scooter, auto, e-rickshaw, Alto-size hatchback, van, and tall hatchback with F and WASD | The door opens, you sit, it turns, you step out | As expected. 25 km/h in the e-rickshaw and 37 to 52 km/h in the rest after 2.6 s | film | fine |
+| The same with the old 800, Swift-size hatchback, saloon, small SUV, utility, 4x4, and big SUV | The same | As expected, 37 to 57 km/h after 2.6 s | film | fine |
+| Seat a tall driver and passengers in every car | Heads under the roof, feet inside | Heads stood 10 cm through nine roofs and shoes hung under three floors. Seats are lower now | pictures | fixed |
+| Look at each vehicle from both sides and behind | Even paint | Panels of the utility and lorry were lit from the wrong side and looked black | pictures | fixed |
+| Light the lamps at night on seven vehicles | Head and tail lamps glow in their places | As expected, on the scanned scooter too | pictures | fine |
+| Count vehicles near Delhi Gate, Chetak, the bazaar, the clock tower, and the highway | Mostly two-wheelers and autos, then small hatchbacks | 459 vehicles: 59 percent two-wheelers, 16 percent autos and e-rickshaws, 13 percent small hatchbacks and vans | count | fine |
+| Load a save from before the new vehicles | Your cars are still there | Every old kind keeps its name in the save, so nothing changes. Not played | code | open |
+| Get into, drive, and leave the premium SUV, open jeep, bus, city minibus, tanker, digger, and Bullet | You climb in by the right door and it drives like its size | As expected, 25 to 59 km/h after 2.6 s. The chase view goes inside the bus for a moment as you leave it | film | fine |
+| Frame rate at Fateh Sagar and on the city drive, before and after | 60 | 60 and 60 both times, slowest 1 percent 45 to 48 | bench | fine |

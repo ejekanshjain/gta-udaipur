@@ -1,5 +1,5 @@
 /** Vehicles and fittings that no free model covers well, built from code. */
-import { add, type Build, curve, LOOK, type Look, tinted, type V3 } from './bake_vehicles_parts'
+import { type Build, LOOK, type Look, tinted, type V3 } from './bake_vehicles_parts'
 
 const TAU = Math.PI * 2
 
