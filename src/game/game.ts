@@ -5,7 +5,7 @@ import { Sound } from '../audio'
 import { People, type Person } from '../people'
 import { shared } from '../render/shared'
 import { View } from '../render/view'
-import { Fleet, RICKSHAWS, type Vehicle } from '../vehicles'
+import { Fleet, type Vehicle } from '../vehicles'
 import { SPECS } from '../vehicles/specs'
 import { SPILL } from '../vehicles/vehicle'
 import { COVER, type World } from '../world/data'
@@ -27,6 +27,7 @@ import { Foes } from './foes'
 import { brandOf, padInUse, setVibration } from './gamepad'
 import { Gang } from './gang'
 import { Hints } from './hints'
+import { press } from './horns'
 import { Input } from './input'
 import { Ladders } from './ladders'
 import { Life } from './life'
@@ -1320,17 +1321,14 @@ export class Game {
       if (input.hit('horn')) {
         this.traffic.hooted(v)
         this.fauna.startle(v.position, 13, 0.7)
-        if (!this.economy.horn(v))
-          this.sound.play(
-            v.spec.class === 'bike' || RICKSHAWS.has(v.kind)
-              ? 'hornBike'
-              : v.kind === 'bus'
-                ? 'hornBus'
-                : v.spec.class === 'heavy'
-                  ? 'hornTruck'
-                  : 'horn',
-            { at: v.position }
-          )
+        this.leanAt = this.time + 0.24
+        if (this.economy.horn(v)) this.leanAt = 1e9
+        else press(this, v, false)
+      }
+      // Keep the key down to lean on the horn.
+      if (input.held('horn') && this.time > this.leanAt) {
+        this.leanAt = this.time + 0.95
+        press(this, v, true)
       }
       if (input.hit('radio') && v.spec.class !== 'air') {
         this.station = (this.station + 1) % (this.sound.stations.length + 1)
@@ -1432,6 +1430,8 @@ export class Game {
     this.shifted = shifts
   }
   private shifted = false
+  /** When the horn sounds again while you hold it. */
+  private leanAt = 0
 
   /** Sends changed values to the interface. */
   private publish() {

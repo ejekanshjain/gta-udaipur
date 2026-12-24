@@ -40,6 +40,13 @@ export type SoundId =
   | 'hornBike'
   | 'hornTruck'
   | 'hornBus'
+  | 'hornAuto'
+  | 'hornLong'
+  | 'hornBikeLong'
+  | 'hornTruckLong'
+  | 'hornBusLong'
+  | 'hornAutoLong'
+  | 'hornTruckTune'
   | 'bell'
   | 'templeBell'
   | 'conch'
@@ -113,6 +120,7 @@ const PASSING: [Clip | Fresh, keyof Ambience, number, number][] = [
   ['trainPass', 'station', 0.012, 0.6],
   ['fingerWhistle', 'crowd', 0.01, 0.4],
   ['pigeons', 'ghat', 0.05, 0.6],
+  ['oar', 'ghat', 0.06, 0.5],
   ['templeBell', 'ghat', 0.02, 0.35],
   ['trainHorn', 'station', 0.03, 0.5]
 ]
@@ -150,6 +158,7 @@ const LOOPS = {
   kite: { fade: 0.3, near: 30 },
   reel: { fade: 0.1, near: 4 },
   tin: { fade: 0.8, near: 4 },
+  roof: { fade: 1.2, near: 20 },
   fountain: { fade: 0.8, near: 7 },
   cart: { fade: 0.4, near: 2.5 },
   stove: { fade: 0.6, near: 2 },
@@ -403,15 +412,20 @@ export class Sound {
     this.fresh?.warm(ids)
   }
 
-  play(id: SoundId, o: { at?: THREE.Vector3; gain?: number; rate?: number } = {}): void {
-    this.shot(id, o.at, o.gain ?? 1, o.rate ?? 1)
+  /** own keeps one take for whoever makes the sound, such as the horn of one car. */
+  play(
+    id: SoundId,
+    o: { at?: THREE.Vector3; gain?: number; rate?: number; own?: number } = {}
+  ): void {
+    this.shot(id, o.at, o.gain ?? 1, o.rate ?? 1, o.own)
   }
 
   private shot(
     wanted: Clip | Fresh,
     at: { x: number; y: number; z: number } | undefined,
     level: number,
-    rate: number
+    rate: number,
+    take?: number
   ) {
     const { bank } = this
     if (!bank) return
@@ -443,7 +457,8 @@ export class Sound {
     const buffer = own ?? bank.buffer(cue ? 'cues' : id in guns ? 'guns' : 'effects')
     if (!buffer) return
     let k = 0
-    if (!own && !cue && variants.length > 1) {
+    if (take !== undefined) k = Math.floor(take * 997) % variants.length
+    else if (!own && !cue && variants.length > 1) {
       // Never the same recording twice running.
       k = Math.floor(Math.random() * (variants.length - 1))
       if (k >= (this.lastVariant.get(id) ?? variants.length)) k++
@@ -454,7 +469,7 @@ export class Sound {
 
     const source = new AudioBufferSourceNode(ctx, {
       buffer,
-      playbackRate: rate * (1 + (Math.random() * 2 - 1) * mix.vary)
+      playbackRate: rate * (take === undefined ? 1 + (Math.random() * 2 - 1) * mix.vary : 1)
     })
     const gain = new GainNode(ctx, {
       gain: level * mix.gain * (menu ? 1 : 0.9 + Math.random() * 0.2)

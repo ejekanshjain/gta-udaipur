@@ -144,6 +144,48 @@ const more = (name: string, level: number, tail = 0.15) =>
     .sort()
     .map(f => even(trim(read(path.join(CALLS, f))[0]), level, tail))
 
+const raw = (name: string) => [trim(read(path.join(CALLS, `${name}.mp3`))[0])]
+
+/** One horn, pressed for d seconds: its own start and end around a steady middle that repeats without a seam. */
+function press(x: Mono, d: number): Mono {
+  const p = peak(x) * 0.4
+  let a = 0
+  while (a < x.length && Math.abs(x[a]) < p) a++
+  // The first toot ends where 25 ms stay quiet.
+  let b = a
+  for (let i = a, quiet = 0; i < x.length && quiet < 0.025 * SR; i++) {
+    quiet = Math.abs(x[i]) < p * 0.7 ? quiet + 1 : 0
+    if (!quiet) b = i
+  }
+  const from = Math.round(a + (b - a) * 0.3)
+  const loop = seamless(x.slice(from, Math.round(a + (b - a) * 0.85)), ((b - a) * 0.4) / SR, 0.02)
+  // Even out the loop, or its swell would flutter each time round.
+  const w = Math.round(0.012 * SR)
+  const count = Math.max(1, Math.floor(loop.length / w))
+  const swell = Array.from({ length: count }, (_, k) => {
+    let e = 0
+    for (let i = k * w; i < (k + 1) * w; i++) e += loop[i] ** 2
+    return Math.sqrt(e / w)
+  })
+  const mean = swell.reduce((q, v) => q + v, 0) / count
+  for (let i = 0; i < loop.length; i++) {
+    const t = i / w - 0.5 + count
+    const [k, f] = [Math.floor(t), t % 1]
+    loop[i] *= mean / (swell[k % count] * (1 - f) + swell[(k + 1) % count] * f)
+  }
+  const out = mono(d)
+  const start = Math.max(0, a - 96)
+  const lead = from - start
+  for (let i = 0; i < out.length; i++)
+    out[i] = i < lead ? x[start + i] : loop[(i - lead) % loop.length]
+  return fade(out, 0.001, 0.035)
+}
+/** The same horns tapped and leaned on. Both lists have one order, so a vehicle keeps its own horn. */
+const horns = (name: string, level: number, list: () => Mono[]) => ({
+  [name]: () => list().map(x => even(press(x, 0.17), level)),
+  [`${name}Long`]: () => list().map(x => even(press(x, 0.95), level))
+})
+
 /** Every one-shot, by clip name, with its variants. */
 export const shots: Record<string, () => Mono[]> = {
   pistol: () =>
@@ -216,35 +258,39 @@ export const shots: Record<string, () => Mono[]> = {
     cuts('fxStarter').map(x =>
       even(filter(filter(x, 'high', 150), 'peak', 1500, 0.8, 8), -14, 0.5)
     ),
-  horn: () => [
-    ...cuts('fxHorn').map(x => even(x, -11)),
-    even(
-      twice(() => disc([415, 494], 0.16, { nasal: 1500 }), 0.24),
-      -11
-    ),
-    even(disc([392, 466], 0.55, { nasal: 1350 }), -11),
-    ...more('horn', -11)
-  ],
-  // The thin peep of a commuter bike, given in bursts.
-  hornBike: () => [
-    even(disc([480], 0.12, { nasal: 2300, grit: 4 }), -12),
-    even(
-      twice(() => disc([505], 0.09, { nasal: 2500, grit: 4 }), 0.15),
-      -12
-    ),
-    even(
-      layer(
-        twice(() => disc([455], 0.08, { nasal: 2200, grit: 4 }), 0.13),
-        disc([455], 0.3, { nasal: 2200, grit: 4 }),
-        1,
-        0.27
-      ),
-      -12
-    ),
-    ...more('hornBike', -12)
-  ],
+  ...horns('horn', -11, () => [
+    ...cuts('fxHorn'),
+    ...raw('horn_2'),
+    disc([415, 494], 0.4, { nasal: 1500 }),
+    disc([392, 466], 0.4, { nasal: 1350 }),
+    disc([349, 440], 0.4, { nasal: 1250 })
+  ]),
+  // The rasp of a rickshaw, lower and rougher than a bike.
+  ...horns('hornAuto', -12, () => [
+    ...raw('horn_1'),
+    disc([392], 0.4, { nasal: 1750, grit: 5 }),
+    disc([370, 377], 0.4, { nasal: 1600, grit: 5 })
+  ]),
+  // The thin peep of a commuter bike.
+  ...horns('hornBike', -12, () => [
+    ...raw('hornBike_1'),
+    disc([480], 0.4, { nasal: 2300, grit: 4 }),
+    disc([505], 0.4, { nasal: 2500, grit: 4 }),
+    disc([455], 0.4, { nasal: 2200, grit: 4 })
+  ]),
+  ...horns('hornBus', -10, () => [
+    ...cuts('fxBus'),
+    ...raw('hornBus_1'),
+    reeds([56, 59], 0.6),
+    reeds([59, 63], 0.6)
+  ]),
+  ...horns('hornTruck', -9, () => [
+    reeds([57, 61, 64], 0.6),
+    reeds([54, 61], 0.6),
+    reeds([61, 64], 0.6)
+  ]),
   // Painted trucks carry several air horns on one compressor and play them in turn.
-  hornTruck: () => [
+  hornTruckTune: () => [
     even(
       tune([
         [68, 0, 0.14],
@@ -278,20 +324,6 @@ export const shots: Record<string, () => Mono[]> = {
       ]),
       -9
     )
-  ],
-  hornBus: () => [
-    even(tune([[[56, 59], 0, 0.9]]), -9),
-    even(
-      tune([
-        [[59, 63], 0, 0.22],
-        [[56, 59], 0.27, 0.22],
-        [[59, 63], 0.54, 0.22],
-        [[56, 59], 0.81, 0.6]
-      ]),
-      -9
-    ),
-    even(cuts('fxBus')[0], -10),
-    ...more('hornBus', -10)
   ],
   trainHorn: () => more('trainHorn', -10, 0.8),
   bell: () => cuts('fxCycle').map(x => even(x, -14, 0.4)),

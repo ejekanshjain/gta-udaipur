@@ -1365,7 +1365,7 @@ export class Player {
       const k = Math.min(1, (hit - least + 0.3) / 6)
       camera.jolt(k * 0.32)
       this.thudAt = this.g.time + 0.4
-      sound.play('land', { at: v.position, gain: 0.25 + k * 0.6, rate: 0.9 + (1 - k) * 0.4 })
+      sound.play('suspension', { at: v.position, gain: 0.35 + k * 0.7 })
     }
     // Wild driving frightens whoever rides along.
     if (Math.abs(v.roll) > 0.085 && Math.abs(v.speed) > 13) this.g.traffic.reckless.aboard(v, 0.35)

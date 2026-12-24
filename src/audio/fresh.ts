@@ -100,7 +100,14 @@ export const FRESH = {
   trainPass: ['train_pass', 'hornTruck', 1, 0],
   dogPack: ['dog_pack', 'bark'],
   langurBark: ['langur_bark', 'bark', 1, 0],
-  gearShift: ['gear_shift', 'dryFire', 1, 0]
+  gearShift: ['gear_shift', 'dryFire', 1, 0],
+  oar: ['boat_oar', 'splash', 1, 0],
+  shutterUp: ['shutter_up', 'doorOpen'],
+  shutterDown: ['shutter_down', 'doorClose'],
+  brakeSqueal: ['brake_squeal', 'scrape', 1, 0],
+  bodyMetal: ['body_metal', 'crashSmall', 0.8, 0.5],
+  suspension: ['suspension', 'land', 0.9, 0.6],
+  horseBreath: ['horse_breath', 'whoosh', 1, 0]
 } as const satisfies Record<
   string,
   readonly [recording: string, clip: Clip, speed?: number, level?: number]
@@ -185,6 +192,7 @@ const LOOPS = {
   reel: 'kite_reel_loop',
   motor: 'gun_minigun_spin',
   tin: 'rain_tin_loop',
+  roof: 'rooftop_night_loop',
   fountain: 'fountain_loop',
   cart: 'cart_roll_loop',
   stove: 'gas_stove_loop',

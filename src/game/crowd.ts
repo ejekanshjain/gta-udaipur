@@ -506,7 +506,8 @@ export class Crowd {
           })
           this.g.sound.play('carHit', { at: n.pos, gain: Math.min(1.2, 0.5 + sp * 0.05) })
           if (sp > 4) {
-            this.g.sound.play('crashSmall', { at: n.pos, gain: 0.35 })
+            if (v.spec.class === 'car') this.g.sound.play('bodyMetal', { at: n.pos, gain: 0.7 })
+            else this.g.sound.play('crashSmall', { at: n.pos, gain: 0.35 })
             v.damage(Math.min(0.03, sp * 0.001))
             if (v.mode === 'driven') {
               const l = v.body.linvel()

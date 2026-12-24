@@ -8,6 +8,7 @@ import { PARK_STRIDE } from '../world/tile'
 import { Berths } from './berths'
 import { MOST } from './crowd'
 import type { Game } from './game'
+import { honk } from './horns'
 import { Npc } from './npc'
 import { type Fright, Reckless } from './reckless'
 import { canEnter, other, PACE } from './roads'
@@ -324,8 +325,6 @@ const LINES = {
 const SEEN: number[] = []
 const CROSSING = 1
 const LIVING = 2
-/** Pauses between hoots, in seconds. */
-const HOOTS = [[0], [0], [0, 0.17], [0, 0.32], [0, 0.13, 0.26]]
 
 /** Everyday traffic and parked vehicles around the player. */
 export class Traffic {
@@ -1048,38 +1047,20 @@ export class Traffic {
     if (time < this.hootAt || c.v.position.distanceToSquared(player.pos) > 10000) return
     // The street hoots all day, but in turns.
     this.hootAt = time + 1.6 + Math.random() * 2.4
-    const k = c.v.spec
-    const id =
-      k.class === 'bike' || RICKSHAWS.has(k.kind)
-        ? 'hornBike'
-        : k.kind === 'bus'
-          ? 'hornBus'
-          : k.class === 'heavy'
-            ? 'hornTruck'
-            : 'horn'
-    const rate = 0.92 + hash(c.v.seed, 4) * 0.18
     this.g.riding.mood.hears(c.v.position)
-    for (const wait of pick(HOOTS, Math.random()))
-      this.g.later(wait, () => this.g.sound.play(id, { at: c.v.position, gain: 0.5, rate }))
+    // Whoever waits long enough stops being polite.
+    const mood = c.blocked > 7 ? 'angry' : c.blocked > 3 || Math.random() < 0.12 ? 'long' : 'tap'
+    honk(this.g, c.v, mood, 0.5)
   }
   private hootAt = 0
 
   /** Leans on the horn. */
   private rageAt = 0
   private hoot(c: Car, how: number) {
-    const id =
-      TWO.has(c.v.kind) || RICKSHAWS.has(c.v.kind)
-        ? 'hornBike'
-        : c.v.spec.class === 'heavy'
-          ? 'hornTruck'
-          : 'horn'
     // One angry driver at a time is enough to make the point.
     if (this.g.time < this.rageAt) return
     this.rageAt = this.g.time + 2.2
-    for (let i = 0; i < 2 + how * 3; i++)
-      this.g.later(i * 0.24, () =>
-        this.g.sound.play(id, { at: c.v.position, gain: 0.75 + how * 0.25, rate: 0.94 })
-      )
+    honk(this.g, c.v, 'angry', 0.75 + how * 0.25)
   }
 
   /** Runs before each fixed physics step. */
@@ -1364,7 +1345,7 @@ export class Traffic {
       v.indicator = over ? 0 : beat ? 1 : -1
       if (v !== this.g.player.vehicle) v.lights = !over && beat && night > 0
       if (over) this.alarms.delete(v)
-      else if (beat) sound.play('horn', { at: v.position, gain: 0.7, rate: 1.18 })
+      else if (beat) sound.play('horn', { at: v.position, gain: 0.7, rate: 1.18, own: v.seed })
     }
   }
 

@@ -91,6 +91,6 @@ export function toot(g: Game, v: Vehicle, horn: number) {
   const { voice, notes } = HORNS[horn] ?? HORNS[0]
   if (!voice || !notes) return false
   for (const [at, step] of notes)
-    g.later(at, () => g.sound.play(voice, { at: v.position, rate: 2 ** (step / 12) }))
+    g.later(at, () => g.sound.play(voice, { at: v.position, rate: 2 ** (step / 12), own: 0.1 }))
   return true
 }

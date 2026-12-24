@@ -57,6 +57,8 @@ const FOUNTAINS = [
 /** Decides what the city sounds like where you stand, and gives nearby traffic its engines. */
 export class Ambience {
   private at = 0
+  /** Speeds of nearby traffic at the last look. */
+  private readonly pace = new WeakMap<object, number>()
   private readonly voices = new Map<object, ReturnType<Game['sound']['engine']>>()
 
   constructor(private readonly g: Game) {}
@@ -178,6 +180,24 @@ export class Ambience {
   private readonly pan = new THREE.Vector3()
   private readonly kids = new THREE.Vector3()
 
+  private breathAt = 0
+  private rollAt = 0
+  /** Shopkeepers of the old city roll up their shutters in the morning and pull them down at night. */
+  private shutters() {
+    const { g } = this
+    const { hour } = g.view.sky
+    const up = hour > 8.3 && hour < 10
+    if ((!up && !(hour > 20.5 && hour < 22.3)) || g.time < this.rollAt) return
+    this.rollAt = g.time + 9 + Math.random() * 16
+    const p = g.player.pos
+    if (g.crowd.areaKind(p.x, p.z) !== 'old') return
+    const a = Math.random() * 6.28
+    const r = g.world.nearestRoad(p.x + Math.sin(a) * 24, p.z + Math.cos(a) * 24, 14, () => true)
+    if (!r) return
+    const at = new THREE.Vector3(r.x, g.ground.at(r.x, r.z) + 1.5, r.z)
+    g.sound.play(up ? 'shutterUp' : 'shutterDown', { at })
+  }
+
   /** Whether the ground here is dirt, sand, or grass, for the sound of tyres. */
   soft = false
   private readonly thing = new THREE.Vector3()
@@ -216,6 +236,12 @@ export class Ambience {
           far = d
           thing.set(t.stalls[i], t.stalls[i + 1] + 2.2, t.stalls[i + 2])
         }
+    this.shutters()
+    if (g.riding.gallop && g.riding.beast?.kind === 'horse' && g.time > this.breathAt) {
+      this.breathAt = g.time + 2.1
+      sound.play('horseBreath', { at: p })
+    }
+    sound.loop('roof', 'night', g.night > 0.6 && p.y - g.ground.at(p.x, p.z) > 5 ? 0.6 : 0, p)
     sound.loop('tin', 'stall', far < 18 && g.weather.rain > 0.2 ? g.weather.rain * 0.9 : 0, thing)
   }
 
@@ -233,6 +259,16 @@ export class Ambience {
         e.stop()
         this.voices.delete(v)
       }
+    for (const { c } of near) {
+      // Old brakes sing as a bus pulls up, and the air sighs out of a lorry.
+      const was = this.pace.get(c.v) ?? 0
+      if (c.v.spec.class === 'heavy' && was > 1.5 && c.speed < 0.8)
+        g.sound.play(c.v.kind === 'bus' && Math.random() < 0.5 ? 'brakeSqueal' : 'airBrake', {
+          at: c.v.position,
+          gain: 0.6
+        })
+      this.pace.set(c.v, c.speed)
+    }
     for (const { c } of near)
       if (!this.voices.has(c.v)) this.voices.set(c.v, g.sound.engine(this.engineFor(c.v.kind)))
   }

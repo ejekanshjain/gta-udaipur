@@ -66,7 +66,7 @@ def span(a, w):
     first = int(np.argmax(rms > rms.max() * 0.2)) if single(w) and w['seconds'] <= 2 else int(loud[0])
     last = min(int(loud[-1]) + 12, first + int(w['seconds'] * 1.6 * RATE / HOP), len(rms))
     if single(w):
-        later = [e for e in events(rms) if e > first + 18]
+        later = [e for e in events(rms) if e > first + 18][w.get('events', 1) - 1:]
         if later:
             last = min(last, later[0] - 2)
     return max(0, first - 1), last
@@ -107,7 +107,7 @@ def fault(path, w):
     flat = int((top[:-2] & top[1:-1] & top[2:]).sum())
     parts = {
         'length': 0 if w['loop'] else max(0, abs(np.log2(seconds / w['seconds'])) - 0.5),
-        'second event': 1.5 * max(0, len(events(rms)) - 1) if single(w) else 0,
+        'second event': 1.5 * max(0, len(events(rms)) - w.get('events', 1)) if single(w) else 0,
         'clipping': min(2, flat / 20),
         'quiet': max(0, 0.15 - peak) * 10
     }
@@ -123,7 +123,15 @@ def tidy(a, w, level):
     if np.abs(a).max() < 1e-2:
         return None
     first, last = span(a, w)
-    return finish(a[first * HOP:last * HOP], level)
+    a = a[first * HOP:last * HOP]
+    if w.get('events', 1) == 2:
+        # A pump is racked in a quarter of a second, not in the leisurely way of a sound studio.
+        second = next((e for e in events(frames(a)) if e > 18), 0) * HOP
+        if second > 0.28 * RATE:
+            head = a[:int(0.2 * RATE)].copy()
+            head[-960:] *= np.linspace(1, 0, 960)
+            a = np.concatenate([head, a[second - int(0.03 * RATE):]])
+    return finish(a, level)
 
 
 def finish(a, level):

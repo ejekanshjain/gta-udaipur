@@ -524,11 +524,12 @@
   {
     "id": "reload_pump",
     "group": "guns",
-    "prompt": "Pump action of a shotgun is racked once, back and forward. Dry close recording, no music, no voices, no reverb.",
+    "prompt": "Pump action of a shotgun is racked once, back and forward. Dry close recording, no music, no voices, no reverb. Two clacks, back and then forward.",
     "seconds": 0.7,
     "loop": false,
     "takes": 3,
-    "priority": 2
+    "priority": 2,
+    "events": 2
   },
   {
     "id": "reload_bolt",
