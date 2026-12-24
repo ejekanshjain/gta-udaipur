@@ -91,6 +91,8 @@ export function agedWall(
   for (let j = 0; j < n; j++) {
     const p = lerp(a, d, j / n)
     const q = lerp(a, d, (j + 1) / n)
+    // Each stretch of wall was last painted in a different year.
+    const tone = shade(c, 0.8 + hash(seed + j * 3, 41, floor) * 0.2)
     for (let k = 0; k < 2; k++) {
       const [lo, hi] = k ? [ym, y1] : [y0, ym]
       const [v0, v1] = k ? [floor + 0.68, floor + 1] : [floor, floor + 0.68]
@@ -108,7 +110,7 @@ export function agedWall(
           [j, v1]
         ],
         j % 2 ? alt : layer,
-        c,
+        tone,
         [ao(j + 1, k), ao(j, k), ao(j, k + 1), ao(j + 1, k + 1)]
       )
     }

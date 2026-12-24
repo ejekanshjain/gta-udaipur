@@ -17,10 +17,10 @@ export const LOOKS: Record<string, Look> = {
   '59,-391': { wall: hex('#e6e3d8'), floors: 3, style: 'gallery', iron: hex('#d9dcd8') },
   '70,-386': { wall: hex('#e8e5da'), floors: 3, style: 'windows', windows: L.HV_WIN },
   // The tall pale yellow hotel: cream balconies, rows of teal arched windows, and a dome on the roof.
-  '74,-364': house('#e6c96e', '#f1e4b8', 5, 'dome kiosk shed tank rail', {
-    0: ': o.goods d o.craft^c / arcade3+jali / arches2~#ecd88e! / arches2+solid~#ecd88e / arches2~#ecd88e!^',
-    3: ': g.jewel s / arcade1+jali / arches1~#ecd88e',
-    6: ': s o.craft^c / arches2+solid~#ecd88e / arches2~#ecd88e / arches2+solid~#ecd88e / arches2~#ecd88e^'
+  '74,-364': house('#dcc98a', '#f1e4b8', 5, 'dome kiosk shed tank rail', {
+    0: ': o.goods d o.craft^c / arcade3+jali / arches2~#e6d9a6! / arches2+solid~#e6d9a6 / arches2~#e6d9a6!^',
+    3: ': g.jewel s / arcade1+jali / arches1~#e6d9a6',
+    6: ': s o.craft^c / arches2+solid~#e6d9a6 / arches2~#e6d9a6 / arches2+solid~#e6d9a6 / arches2~#e6d9a6^'
   }),
   // The pale blue haveli over the lane gate, and the worn ochre house behind it.
   '87,-361': house('#a9b8c6', '#d5dde3', 3, 'tank', { 5: ': a / arcade2+jali / arcade2+jali' }),

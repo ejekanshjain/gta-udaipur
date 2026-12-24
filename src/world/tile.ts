@@ -776,7 +776,7 @@ export class Tiler {
       const col: Rgb =
         cls === ROAD.foot
           ? inOldCity(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1])
-            ? [176, 168, 156]
+            ? [134, 128, 120]
             : [225, 214, 194]
           : cls === ROAD.track
             ? [235, 225, 205]
@@ -857,7 +857,7 @@ export class Tiler {
             const cv = w.coverAt((ax + bx) / 2, (az + bz) / 2)
             if (cv === COVER.urban || cv === COVER.suburb || cv === COVER.paved) {
               const [lay, c]: [number, Rgb] =
-                layer === L.ROAD_OLD ? [L.CONCRETE, [176, 170, 160]] : [L.PAVER, [214, 200, 178]]
+                layer === L.ROAD_OLD ? [L.CONCRETE, [124, 120, 114]] : [L.PAVER, [214, 200, 178]]
               if (!one) strip(hw, hw + 1.7, 0.006, lay, c, 0, 1, 1.7)
               strip(-hw - 1.7, -hw, 0.006, lay, c, 0, 1, 1.7)
             } else {
