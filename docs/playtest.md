@@ -591,7 +591,10 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Dive in Fateh Sagar, then go on land | The underwater sound ends | It went on inside a jeep. Now it is silent on land | sound log | fixed |
 | Drive a jeep on asphalt and dirt, slide, and get out | Tyres, gears, and gravel, then silence | As expected. Only the stove of a tea stall nearby went on | sound log | fine |
 | Count the sound that downloads | Little before play | 6 MB before play, 12 MB after 3 s of play, 21 MB after 30 s. All sound together is 68 MB | measured | fine |
-| Hear horns, the shotgun pump, and the kick starter | New recordings | These still use the older sounds | sound log | open |
+| Tap and hold the horn in a hatchback, rickshaw, bike, and lorry | Each has its own horn, and holding leans on it | As expected. All had the same pitch, now each differs | sound log | fixed |
+| Shoot past the camera 16 times on open ground | Each bullet cracks by | 16 of 16 | sound log | fine |
+| Ride the ropeway, fly a kite and let out string, and go home | Cabin hum, flutter and reel, then a room with a fan and no street | As expected, and the echo changes indoors | sound log | fine |
+| Frame rate check after all sound work | 60 fps inside every budget | 60 fps in all 8 scenes | bench | fine |
 | Fall 14 m | A scream on the way down, then the landing | As expected | sound log | fine |
 
 ## The First Hour as a New Player

@@ -64,8 +64,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 ## Voices
 
 - `assets-src/voices/lines.json` holds the script and `casting.json` the ElevenLabs voice for each type.
-- All 2,551 lines have a recording in `public/audio/voices/`, and 16 kinds of people have a second or third actor. A test fails when a line has none.
-- The shotgun pump and the kick starter still use older sounds, because no generated take was clean. Generate `reload_pump` and `kick_start` again.
+- All 2,620 lines have a recording in `public/audio/voices/`, and 16 kinds of people have a second or third actor. A test fails when a line has none.
 - 69 pieces of the missions Very Small Letters, The Camel Decides, and Horn OK Please wait for recordings. They have words in `story.json` and show in English until then. Then remove them from `waiting` in `src/game/talk/script.test.ts`.
 - `tools/voices/generate.mjs` records missing lines in the web app. `tools/bake_voices.py` packs them.
 - Before a public release, check in the ElevenLabs terms that library voices, the v4 model, and generated sound effects may ship in an open-source game.

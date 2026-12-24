@@ -62,7 +62,12 @@ const hornOf = (v: Vehicle): Horn =>
 export function press(g: Game, v: Vehicle, long: boolean, gain = 1) {
   const horn = hornOf(v)
   const id: SoundId = long ? `${horn}Long` : horn
-  g.sound.play(id, { at: v.position, gain, own: v.seed, rate: 0.94 + ((v.seed * 31) % 1) * 0.12 })
+  g.sound.play(id, {
+    at: v.position,
+    gain,
+    own: v.seed,
+    rate: 0.94 + ((v.seed * 0.618) % 1) * 0.12
+  })
 }
 
 /** Sounds the horn the way the driver feels. An angry lorry plays its tune. */
