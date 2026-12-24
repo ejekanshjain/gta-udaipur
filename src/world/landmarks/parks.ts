@@ -1,6 +1,7 @@
 import type { Point, World } from '../data'
 import { L } from '../layers'
 import { hex, type Rgb, shade } from '../mesh'
+import { at, panel, SIGN_LAYERS, type Spot, sheet, signUv } from '../props'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
 import { outward, Plan, pavilion, quay } from './lake'
@@ -10,6 +11,129 @@ const { white, cream, pale, marble, bronze } = TONE
 const lawn = hex('#cfe0a0')
 const water = hex('#4f9297')
 const paving = hex('#e9dfcc')
+
+/** Boards that suit a snack stall: sweets, tea, juice, kachori, ice cream, lassi, and coffee. */
+const SNACKS = [0, 5, 8, 18, 30, 44, 61, 69] as const
+const CABIN = ['#c8402f', '#2f7f9a', '#e0a02a', '#3f8f5a', '#d8642a', '#7a4a9a'].map(hex)
+
+/** A snack cabin: tin walls, a lit counter full of packets, a striped shade, a board, and plastic stools. */
+function stall(k: Kit, s: Spot, n: number) {
+  const { m } = k
+  const tone = CABIN[n % CABIN.length]
+  const [w, d, h] = [1.35, 0.85, 2.35]
+  const put = (u: number, v: number, y: number): [number, number, number] => {
+    const [x, z] = at(s, u, v)
+    return [x, s.y + y, z]
+  }
+  m.box(s.x, s.y - 0.4, s.z, w, h + 0.4, d, s.dx, s.dz, L.TIN, tone, 1 / 2)
+  k.s.box(s.x, s.y - 0.4, s.z, w, h + 0.4, d, s.dx, s.dz)
+  const face = (
+    u0: number,
+    u1: number,
+    y0: number,
+    y1: number,
+    v: number
+  ): [Point, Point, number, number] => [at(s, u0, d + v), at(s, u1, d + v), s.y + y0, s.y + y1]
+  panel(
+    m,
+    ...face(-w + 0.12, w - 0.12, 0.95, 2, 0.02),
+    [0.06, 0.15, 0.94, 0.72],
+    n % 2 ? L.SH_KIRANA : L.SH_SPICE
+  )
+  const [cx, cz] = at(s, 0, d + 0.2)
+  m.box(cx, s.y - 0.3, cz, w, 1.22, 0.2, s.dx, s.dz, L.PAINT, shade(tone, 1.25))
+  const board = SNACKS[n % SNACKS.length]
+  panel(
+    m,
+    ...face(-w, w, h - 0.05, h + 0.6, 0.06),
+    signUv(board),
+    SIGN_LAYERS[Math.floor(board / 8)]
+  )
+  const lip = [
+    put(-w - 0.1, d + 1.3, 1.95),
+    put(w + 0.1, d + 1.3, 1.95),
+    put(w + 0.1, d, 2.3),
+    put(-w - 0.1, d, 2.3)
+  ] as const
+  sheet(m, lip, [0, 0, 1.4, 0.7], L.STRIPE, tone)
+  k.lamps.push(...put(0, d + 0.5, 1.9))
+  if (!k.fine) return
+  for (const u of [-w, w])
+    m.bar(put(u, d + 1.25, -0.2), put(u, d + 1.25, 1.97), 0.025, [120, 122, 124])
+  for (const [u, v] of [
+    [-1, 2.4],
+    [-0.2, 2.9],
+    [0.8, 2.5]
+  ]) {
+    const [x, , z] = put(u, v, 0)
+    m.tube(
+      x,
+      k.g(x, z),
+      z,
+      0.19,
+      0.15,
+      0.44,
+      6,
+      L.PAINT,
+      CABIN[(n + Math.round(v * 10)) % CABIN.length]
+    )
+  }
+}
+
+/** A swan pedal boat with a canopy, or a plain one in bright plastic. */
+function pedalo(k: Kit, x: number, y: number, z: number, h: number, n: number) {
+  const [fx, fz] = [Math.sin(h), Math.cos(h)]
+  const swan = n % 3 === 0
+  const tone = swan ? white : CABIN[n % CABIN.length]
+  const spot = (a: number, b: number, c: number): [number, number, number] => [
+    x + fx * a + fz * b,
+    y + c,
+    z + fz * a - fx * b
+  ]
+  for (const e of [-0.55, 0.55])
+    k.limb(
+      [
+        [...spot(-1.2, e, 0.1), 0.05],
+        [...spot(-0.9, e, 0.12), 0.26],
+        [...spot(0.8, e, 0.12), 0.26],
+        [...spot(1.3, e, 0.2), 0.05]
+      ],
+      tone,
+      6
+    )
+  k.m.box(x, y + 0.2, z, 0.75, 0.12, 1, fz, -fx, L.PAINT, tone)
+  const [bx, , bz] = spot(-0.35, 0, 0)
+  k.m.box(bx, y + 0.3, bz, 0.7, 0.55, 0.12, fz, -fx, L.PAINT, shade(tone, 0.8))
+  if (swan)
+    k.limb(
+      [
+        [...spot(1, 0, 0.2), 0.2],
+        [...spot(1.35, 0, 0.8), 0.12],
+        [...spot(1.2, 0, 1.35), 0.1],
+        [...spot(1.4, 0, 1.62), 0.13],
+        [...spot(1.75, 0, 1.5), 0.03]
+      ],
+      white,
+      6
+    )
+  for (const a of [-0.8, 0.7])
+    for (const e of [-0.65, 0.65]) k.m.bar(spot(a, e, 0.3), spot(a, e, 1.65), 0.02, [210, 212, 214])
+  k.m.box(
+    x,
+    y + 1.65,
+    z,
+    0.8,
+    0.06,
+    1.05,
+    fz,
+    -fx,
+    L.PAINT,
+    swan ? hex('#d8404f') : hex('#f2f0e8'),
+    1,
+    true,
+    true
+  )
+}
 
 /** A flat ring of stone between two radii, with walls on both sides. */
 function collar(
@@ -94,7 +218,7 @@ export function sukhadia(k: Kit, w: World) {
   const n = k.fine ? 48 : 20
   collar(k, x, z, 29.2, 36.6, level - 5, walk, n, L.PAVER, paving)
   const rim = ring(x, z, 36.6, n)
-  k.ghat(rim, walk - 0.01, Math.min(walk - 0.6, k.low(rim)), L.PAVER, paving)
+  k.ghat(rim, walk - 0.01, Math.min(walk - 0.6, k.low(rim)), L.PAVER, paving, 0.4, true)
   // The pond wall and the railing around it.
   const inner = ring(x, z, 29.6, n)
   for (let i = 0; i < n; i++)
@@ -175,6 +299,27 @@ export function sukhadia(k: Kit, w: World) {
     L.MARBLE,
     marble
   )
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    k.jet(x + Math.cos(a) * 11.5, y - 0.9, z + Math.sin(a) * 11.5, 3.6, 0.9, 5)
+  }
+  for (const [h, r] of [
+    [4.4, 6],
+    [7.4, 4],
+    [9.7, 2.6]
+  ])
+    k.jet(x, y + h, z, 1.1, r, k.fine ? 16 : 8)
+  // Pedal boats drift round the fountain, and snack stalls line the lawns.
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.7 + (i % 3) * 0.13
+    const r = 17 + ((i * 37) % 9)
+    pedalo(k, x + Math.cos(a) * r, level + 0.05, z + Math.sin(a) * r, a + 1.4 + (i % 2), i)
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.floor(i / 2) * Math.PI) / 2 + (i % 2 ? 0.34 : -0.34)
+    const [sx, sz] = [x + Math.cos(a) * 45.5, z + Math.sin(a) * 45.5]
+    stall(k, { x: sx, y: k.g(sx, sz), z: sz, dx: Math.sin(a), dz: -Math.cos(a) }, i * 7 + 3)
+  }
   const grain = hex('#e4d7ae')
   for (let j = 0; j < 7; j++)
     for (let i = 0; i < 6; i++) {
@@ -265,6 +410,23 @@ export function saheliyon(k: Kit) {
   k.m.box(145, y + 5.4, -2947.5, 2, 1.6, 2, 1, 0, L.WHITE, white)
   k.chhatri(145, y + 7, -2947.5, 1.5, 1.8, hex('#d6695a'), { solid: false })
   const drop = Math.max(0.2, y - k.g(194, -2948))
+  // Jets rise all round the canopy and along the rim, and bougainvillea spills over the court walls.
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2
+    k.jet(171.5 + Math.cos(a) * 5.2, y + 0.3, -2948 + Math.sin(a) * 5.2, 1.5, 0.5, 3)
+  }
+  for (let i = 0; i < 6; i++)
+    for (const [jx, jz] of [
+      [162.2 + i * 3.7, -2958],
+      [162.2 + i * 3.7, -2938],
+      [162, -2957 + i * 3.6],
+      [181, -2957 + i * 3.6]
+    ])
+      k.jet(jx, y + 0.3, jz, 1.1, 0, 0)
+  for (let i = 0; i < 9; i++) {
+    k.tree(TREE.flower, 154 + i * 4.3, -2965.6, 1.5 + (i % 3) * 0.3, y + 0.9)
+    k.tree(TREE.flower, 154 + i * 4.3, -2929.2, 1.5 + ((i + 1) % 3) * 0.3, y + 0.9)
+  }
   k.stairs(new Line(191, -2951, 191, -2945), 0.4, 5.6, drop * 2, y - drop, 0, y, marble)
   for (const z of [-2950.6, -2945.4]) k.chhatri(189.7, y + 4.5, z, 1, 1.7, white, { solid: false })
   // Lotus pool: four marble elephants spout water toward the tiered fountain.
@@ -347,6 +509,22 @@ export function saheliyon(k: Kit) {
           hex('#e891b0')
         )
     }
+  k.jet(lx, ly + 4.2, lz, 1.2, 2.2, 12)
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2
+    k.jet(lx + Math.cos(a) * 9.2, ly + 0.35, lz + Math.sin(a) * 9.2, 1.4, 0.4, 3)
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2
+    k.jet(
+      149.2 + Math.cos(a) * 7.4,
+      k.g(149.2, -2892.5) + 0.3,
+      -2892.5 + Math.sin(a) * 7.4,
+      2.2,
+      0,
+      0
+    )
+  }
   // The round pool on the south side, ringed by jets.
   const sx = 149.2
   const sz = -2892.5
@@ -522,7 +700,7 @@ const pt = (f: Line, s: number, o: number, y: number): [number, number, number] 
 }
 
 /** A bronze warrior with a lance on a striding horse, facing heading h. k1 is the scale over life size. */
-function rider(k: Kit, x: number, y: number, z: number, h: number, s: number) {
+function rider(k: Kit, x: number, y: number, z: number, h: number, s: number, manned = true) {
   const fx = Math.sin(h)
   const fz = Math.cos(h)
   const at = (a: number, b: number, c: number, r: number): [number, number, number, number] => [
@@ -623,6 +801,7 @@ function rider(k: Kit, x: number, y: number, z: number, h: number, s: number) {
     dark,
     0.86
   )
+  if (!manned) return
   // Rider: coat, chest, head, helmet, and moustached profile.
   limb(
     [
@@ -693,6 +872,144 @@ function rider(k: Kit, x: number, y: number, z: number, h: number, s: number) {
     10,
     L.PAINT
   )
+}
+
+/** Shilpgram: round mud huts with painted walls and cone roofs, a tiered open theatre, and craft stalls. */
+export function shilpgram(k: Kit) {
+  const mud = ['#b5703f', '#c98a52', '#a86238', '#d8b183'].map(hex)
+  const lime = hex('#f3ead8')
+  const hutAt = (x: number, z: number, r: number, i: number, door: number) => {
+    const y = k.g(x, z)
+    const n = k.fine ? 18 : 9
+    k.slab(ring(x, z, r + 0.7, n), y - 1, y + 0.3, L.PLASTER_WORN, mud[3])
+    k.m.lathe(
+      x,
+      y + 0.3,
+      z,
+      [
+        [r, 0],
+        [r, 2.3]
+      ],
+      n,
+      L.PLASTER_WORN,
+      mud[i % 3]
+    )
+    k.s.prism(ring(x, z, r, 10), y, y + 2.8)
+    // White painted bands and lozenges run round the wall.
+    for (const [h, t] of [
+      [0.42, 0.1],
+      [1.95, 0.08],
+      [2.25, 0.12]
+    ])
+      k.m.lathe(
+        x,
+        y + h,
+        z,
+        [
+          [r + 0.02, 0],
+          [r + 0.02, t]
+        ],
+        n,
+        L.PLASTER,
+        lime
+      )
+    if (k.fine)
+      for (let q = 0; q < 14; q++) {
+        const a = (q / 14) * Math.PI * 2
+        const f = new Line(
+          x + Math.cos(a + 0.11) * r,
+          z + Math.sin(a + 0.11) * r,
+          x + Math.cos(a - 0.11) * r,
+          z + Math.sin(a - 0.11) * r
+        )
+        k.panel(
+          f,
+          f.len * 0.2,
+          f.len * 0.8,
+          y + 0.8,
+          y + 1.7,
+          0.06,
+          q % 2 ? L.CLOTHS : L.LATTICE,
+          lime
+        )
+      }
+    const [dx, dz] = [Math.cos(door), Math.sin(door)]
+    k.m.box(x + dx * r, y + 0.3, z + dz * r, 0.62, 1.85, 0.12, -dz, dx, L.WOOD, hex('#6b4326'))
+    k.m.lathe(
+      x,
+      y + 2.35,
+      z,
+      [
+        [r + 0.75, 0],
+        [r * 0.55, r * 0.62],
+        [0.05, r * 1.15]
+      ],
+      n,
+      L.DIRT,
+      hex('#d9bd7c'),
+      0.05
+    )
+    k.m.tube(x, y + 2.3 + r * 1.12, z, 0.16, 0.05, 0.5, 6, L.PAINT, lime)
+  }
+  const [cx, cz] = [-2034, -4064]
+  const spots: [number, number, number][] = [
+    [-26, -14, 3.2],
+    [-17, -22, 2.7],
+    [-34, -4, 2.8],
+    [-24, 4, 3.4],
+    [22, -20, 3],
+    [31, -11, 3.4],
+    [28, 3, 2.8],
+    [16, -29, 2.6]
+  ]
+  spots.forEach(([u, v, r], i) => {
+    hutAt(cx + u, cz + v, r, i, Math.atan2(-v, -u))
+  })
+  // The theatre: a round mud stage inside three rings of steps.
+  const y = Math.max(k.g(cx, cz), k.g(cx + 10, cz), k.g(cx - 10, cz)) + 0.1
+  k.slab(ring(cx, cz, 5.5, 20), y - 1.5, y + 0.45, L.PLASTER_WORN, mud[1])
+  k.m.cap(ring(cx, cz, 3.4, 20), y + 0.47, L.PLASTER, lime)
+  k.m.cap(ring(cx, cz, 3.1, 20), y + 0.49, L.PLASTER_WORN, mud[0])
+  const n = k.fine ? 22 : 10
+  for (let t = 0; t < 3; t++) {
+    const [r0, r1] = [10 + t * 1.3, 11.3 + t * 1.3]
+    // The seats leave the side of the entrance open.
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [
+        0.75 + ((i / n) * (Math.PI * 2 - 2.4) + Math.PI / 2),
+        0.75 + (((i + 1) / n) * (Math.PI * 2 - 2.4) + Math.PI / 2)
+      ]
+      const p = (g: number, r: number): Point => [cx + Math.cos(g) * r, cz + Math.sin(g) * r]
+      k.slab(
+        [p(a, r0), p(a, r1), p(b, r1), p(b, r0)],
+        y - 1.5,
+        y + 0.45 + t * 0.42,
+        L.PLASTER_WORN,
+        mud[(t + 1) % 3]
+      )
+    }
+  }
+  // The gate stands on two mud piers with a painted lintel.
+  const f = new Line(cx + 4.5, cz + 30, cx - 4.5, cz + 30)
+  const gy = k.g(cx, cz + 30)
+  for (const s of [0, 8]) {
+    k.bar(f, s, s + 1, gy - 0.5, gy + 4.2, -0.8, 0.2, L.PLASTER_WORN, mud[0])
+    k.block(f, s, s + 1, gy, gy + 4.2, -0.8, 0.2)
+  }
+  k.bar(f, -0.6, 9.6, gy + 4.2, gy + 5.2, -0.9, 0.3, L.PLASTER_WORN, mud[2])
+  k.bar(f, -0.4, 9.4, gy + 4.55, gy + 4.85, 0.3, 0.33, L.LATTICE, lime)
+  for (let i = 0; i < 6; i++) {
+    const [x, z] = [cx + (i % 2 ? 7.5 : -7.5), cz + 14 + Math.floor(i / 2) * 5]
+    stall(k, { x, y: k.g(x, z), z, dx: 0, dz: i % 2 ? -1 : 1 }, i)
+  }
+  for (const [u, v, s] of [
+    [-38, -20, 1.2],
+    [38, -24, 1.3],
+    [0, -34, 1.3],
+    [-40, 14, 1.1],
+    [40, 16, 1.1]
+  ])
+    k.tree(TREE.neem, cx + u, cz + v, s)
 }
 
 /** Nehru Park: a palm garden in Fateh Sagar with white domed kiosks at the water's edge. */
@@ -889,15 +1206,144 @@ function silver(k: Kit, x: number, y: number, z: number, r: number, tone: Rgb) {
   }
 }
 
+/** Chetak Circle: the horse of Haldighati in dark bronze on a tall plinth, in a ring of lawn and jets. */
+export function chetakCircle(k: Kit) {
+  const [x, z] = [676, -1617]
+  const r = 12.4
+  const y = k.g(x, z) + 0.05
+  const kerb = ring(x, z, r, k.fine ? 32 : 16)
+  k.slab(kerb, y - 1, y + 0.35, L.LUSH, lawn, L.MARBLE, white)
+  for (let i = 0; i < kerb.length; i++) {
+    const f = new Line(...kerb[(i + 1) % kerb.length], ...kerb[i]).flip()
+    k.bar(f, 0, f.len, y + 0.3, y + 0.5, -0.35, 0, L.MARBLE, marble)
+  }
+  k.slab(ring(x, z, 6, 16), y, y + 0.75, L.POOL, hex('#4c9c96'), L.MARBLE, marble)
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2
+    k.jet(x + Math.cos(a) * 5, y + 0.75, z + Math.sin(a) * 5, 1.7, 0.7, 4)
+  }
+  const h = 1.1
+  const block = (hx: number, hz: number) => turned(x, z, hz, hx, Math.PI / 2 - h)
+  k.slab(block(2.3, 1.5), y, y + 1.5, L.MARBLE, marble)
+  k.slab(block(1.9, 1.15), y, y + 4.2, L.MARBLE, white)
+  k.slab(block(2.1, 1.35), y + 4, y + 4.4, L.MARBLE, marble)
+  rider(k, x, y + 4.4, z, h, 1.7, false)
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2
+    k.tree(TREE.flower, x + Math.cos(a) * 9.6, z + Math.sin(a) * 9.6, 0.7, y + 0.3)
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2
+    k.lamp(x + Math.cos(a) * 11, z + Math.sin(a) * 11, 4, y + 0.3)
+  }
+}
+
+/** The dam promenade of Fateh Sagar: paving, a teal railing over the lake, blue sluice gates with a stepped spillway, and snack stalls. */
+function pal(k: Kit, w: World) {
+  const f = new Line(-546, -3408, -408.3, -2893)
+  const level = w.waterLevel(-560, -3200)
+  const y = level + 1.5
+  const teal = hex('#2f7f86')
+  const stone = hex('#ddd0b3')
+  const mid = 262
+  k.drape(
+    [f.flat(2, -4.6), f.flat(f.len - 2, -4.6), f.flat(f.len - 2, 7), f.flat(2, 7)],
+    L.PAVER,
+    paving,
+    0.05,
+    1 / 4
+  )
+  // The lake lies at negative offsets.
+  const lake = -5
+  k.bar(f, 0, f.len, level - 4, y + 0.3, lake - 0.5, lake + 0.3, L.ASHLAR, stone)
+  k.block(f, 0, f.len, level - 4, y + 1.2, lake - 0.35, lake + 0.05)
+  const step = k.fine ? 3 : 12
+  for (let s = 0; s + step <= f.len; s += step) {
+    if (s > mid - 10 && s < mid + 8) continue
+    k.bar(f, s - 0.16, s + 0.16, y + 0.3, y + 1.35, lake - 0.3, lake, L.WHITE, white)
+    if (k.fine) {
+      for (const h of [0.5, 1.2])
+        k.m.bar(f.at(s, y + h, lake - 0.15), f.at(s + step, y + h, lake - 0.15), 0.035, teal)
+      // Crossed bars with a ring where they meet.
+      k.m.bar(f.at(s, y + 0.5, lake - 0.15), f.at(s + step, y + 1.2, lake - 0.15), 0.022, teal)
+      k.m.bar(f.at(s, y + 1.2, lake - 0.15), f.at(s + step, y + 0.5, lake - 0.15), 0.022, teal)
+    } else k.bar(f, s, s + step, y + 1.1, y + 1.2, lake - 0.2, lake - 0.1, L.PAINT, teal)
+  }
+  for (let s = 14; s < f.len; s += 24) {
+    const [x, , z] = f.at(s, 0, -4)
+    ornate(k, x, y - 0.1, z, f.dx, f.dz, teal)
+  }
+  for (const s of [60, 150, 370, 460]) {
+    const [px, pz] = f.flat(s, lake - 2.6)
+    k.slab(ring(px, pz, 2.9, 8), level - 5, y + 0.3, L.PAVER, paving, L.ASHLAR, stone)
+    k.chhatri(px, y + 0.3, pz, 1.9, 2.8, white, { sides: 8, dome: white })
+  }
+  // Sluice: five blue gates between piers, their winding gear on a gantry above.
+  const blue = hex('#2f6fae')
+  const [a, b] = [mid - 9, mid + 7]
+  k.bar(f, a, b, level - 5, y + 0.5, lake - 4, lake, L.ASHLAR, stone)
+  k.block(f, a, b, level - 5, y + 0.5, lake - 4, lake)
+  for (let i = 0; i <= 5; i++) {
+    const s = a + 0.4 + ((b - a - 0.8) * i) / 5
+    k.bar(f, s - 0.35, s + 0.35, level - 5, y + 3.6, lake - 5, lake - 3.6, L.ASHLAR, stone)
+    if (i === 5) break
+    const e = s + (b - a - 0.8) / 5
+    k.bar(f, s + 0.35, e - 0.35, level - 1.5, y + 1.6, lake - 4.6, lake - 4.4, L.TIN, blue)
+    k.m.bar(
+      f.at((s + e) / 2 - 0.5, y + 1.6, lake - 4.5),
+      f.at((s + e) / 2 - 0.5, y + 4.4, lake - 4.5),
+      0.05,
+      blue
+    )
+    k.m.bar(
+      f.at((s + e) / 2 + 0.5, y + 1.6, lake - 4.5),
+      f.at((s + e) / 2 + 0.5, y + 4.4, lake - 4.5),
+      0.05,
+      blue
+    )
+    k.bar(
+      f,
+      (s + e) / 2 - 0.45,
+      (s + e) / 2 + 0.45,
+      y + 3.9,
+      y + 4.7,
+      lake - 4.8,
+      lake - 4,
+      L.PAINT,
+      blue
+    )
+  }
+  k.bar(f, a, b, y + 3.6, y + 3.9, lake - 5, lake - 3.6, L.CONCRETE, hex('#d8d2c4'))
+  // The spillway falls away from the lake in broad white steps with water over them.
+  for (let i = 0; i < 5; i++) {
+    const o = 8 + i * 1.6
+    const h = y - 0.1 + 1.5 - i * 0.32
+    k.bar(f, a + 1, b - 1, y - 2, h, o, o + 1.6, L.PLASTER_WORN, white)
+    k.bar(f, a + 2, b - 2, y - 2, h + 0.03, o + 0.04, o + 1.66, L.POOL, hex('#cfe6ea'))
+  }
+  k.block(f, a + 1, b - 1, y - 2, y + 1.2, 8, 15)
+  for (const s of [a + 0.6, b - 0.6])
+    k.bar(f, s - 0.4, s + 0.4, y - 2, y + 2, 7.6, 16.5, L.ASHLAR, stone)
+  for (let i = 0; i < 14; i++) {
+    const s = i < 9 ? 14 + i * 5.2 : 330 + (i - 9) * 5.4
+    const [x, z] = f.flat(s, 9.4)
+    // Stalls turn their counters to the promenade and the water.
+    stall(k, { x, y: k.g(x, z), z, dx: -f.dx, dz: -f.dz }, i)
+  }
+  for (let s = 26; s < f.len; s += 38)
+    if (Math.abs(s - mid) > 24) k.tree(TREE.neem, ...f.flat(s, 14), 1.1)
+}
+
 /** Ornate lamps, viewing platforms, and domed kiosks along the Fateh Sagar embankment. */
 export function bund(k: Kit, t: Tiler) {
   const { w, ground } = t
   const o = { x: 0, z: 0, dx: 0, dz: 0 }
   const teal = hex('#2f6f73')
+  pal(k, w)
   let n = 0
   for (const e of w.edgesIn(-660, -3420, -220, -1900)) {
     const name = w.h.names[w.edgeName[e]]
-    if ((name !== 'Fateh Sagar Paal' && name !== 'Fateh Sagar Road') || w.edgeLen[e] < 60) continue
+    if (name !== 'Fateh Sagar Road' || w.edgeLen[e] < 60) continue
     for (let s = 12; s < w.edgeLen[e] - 6; s += 22) {
       w.along(e, s, o)
       const side =
@@ -919,6 +1365,24 @@ export function bund(k: Kit, t: Tiler) {
         continue
       }
       k.m.box(x, y - 1.4, z, 0.3, 2.4, 0.3, o.dx, o.dz, L.ASHLAR, hex('#ddd0b3'))
+      // A low stone parapet with a teal rail runs between the lamps.
+      if (w.shoreAt(x, z) < 22)
+        for (let q = 0; q < 22; q += 5.5) {
+          w.along(e, Math.min(w.edgeLen[e] - 1, s + q), o)
+          const a: Point = [o.x - o.dz * d * side, o.z + o.dx * d * side]
+          w.along(e, Math.min(w.edgeLen[e] - 1, s + q + 5.3), o)
+          const b: Point = [o.x - o.dz * d * side, o.z + o.dx * d * side]
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1])
+          if (l < 2) continue
+          const g = Math.min(k.g(...a), k.g(...b))
+          const [cx, cz] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+          const [ux, uz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+          k.m.box(cx, g - 0.5, cz, l / 2, 1, 0.2, ux, uz, L.ASHLAR, hex('#ddd0b3'))
+          k.s.box(cx, g - 0.5, cz, l / 2, 1.3, 0.2, ux, uz)
+          for (const h of [0.75, 1]) k.m.bar([a[0], g + h, a[1]], [b[0], g + h, b[1]], 0.03, teal)
+          for (const p of [a, b]) k.m.bar([p[0], g + 0.4, p[1]], [p[0], g + 1.02, p[1]], 0.03, teal)
+        }
+      w.along(e, s, o)
       ornate(k, x, y + 1, z, o.dx, o.dz, teal)
     }
   }

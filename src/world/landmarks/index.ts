@@ -7,10 +7,12 @@ import { arsiVilas, doodhTalai, jagMandir, lakePalace, mohanMandir } from './lak
 import { cityPalace, lakeSide, palaceHotels } from './palace'
 import {
   bund,
+  chetakCircle,
   mall,
   motiMagri,
   nehruPark,
   saheliyon,
+  shilpgram,
   solarObservatory,
   stadium,
   sukhadia
@@ -180,6 +182,8 @@ const SITES: Site[] = [
     near: 280,
     build: (k, t) => mall(k, t.w)
   },
+  { name: 'Chetak Circle', x: 676, z: -1617, range: 1500, near: 170, build: chetakCircle },
+  { name: 'Shilpgram', x: -2034, z: -4064, range: 1200, near: 180, build: shilpgram },
   { name: 'Bhupal Stadium', x: 575, z: -1801, range: 2500, near: 280, build: stadium },
   { name: 'Lok Kala Mandal', x: 846, z: -1984, range: 2200, near: 200, build: lokKala },
   { name: 'Saraswati Library', x: 1027, z: 599, range: 1800, near: 180, build: saraswati },

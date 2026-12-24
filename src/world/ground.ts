@@ -1,4 +1,4 @@
-import { COVER, type Point, ROAD, type World } from './data'
+import { COVER, PONDS, type Point, ROAD, type World } from './data'
 import { inside } from './occupancy'
 
 /** Spacing of the detailed ground mesh, in metres. */
@@ -184,6 +184,10 @@ export class Ground {
     for (let i = 0; i <= n; i++) {
       w.along(e, (len * i) / n, AT)
       h[i] = this.base(AT.x, AT.z) + this.lift(AT.x, AT.z)
+      // Lakeside roads run on an embankment well clear of the water.
+      const l = w.shoreAt(AT.x, AT.z) < 20 ? w.waterLevel(AT.x, AT.z) : -1e9
+      if (l > -1e6 && w.edgeClass[e] < ROAD.foot && this.quay(AT.x, AT.z) === null)
+        h[i] = Math.max(h[i], l + 1.9)
     }
     for (let pass = 0; pass < 10; pass++)
       for (let i = 1; i < n; i++) h[i] = (h[i - 1] + h[i] * 2 + h[i + 1]) / 4
@@ -255,6 +259,8 @@ export class Ground {
       const l = w.waterLevel(x, z)
       if (l > -1e6) out = Math.min(out, l + up - 0.2 + away(x, z, pts) * 0.17)
     }
+    for (const [px, pz, r] of PONDS)
+      if (Math.hypot(x - px, z - pz) < r + 4) out = Math.min(out, w.waterLevel(px, pz) - 1.3)
     // The first grid points under a deck form its abutment, level with the road that arrives there.
     if (deckD < 1e9 && roadD < 11) return deckD <= roadD ? deckY - 0.06 : out
     return cap < out && w.shoreAt(x, z) < 6 ? cap : out

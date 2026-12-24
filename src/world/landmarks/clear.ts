@@ -21,6 +21,8 @@ const DISCS: readonly (readonly [number, number, number])[] = [
   [-166, -681, 15],
   [-187, -532, 9],
   [205, -599, 8],
+  [676, -1617, 13],
+  [-2034, -4064, 46],
   [846, -1984, 30],
   [1027, 599, 27],
   [-1099, -91, 34],
@@ -48,6 +50,11 @@ const BOXES: readonly (readonly [number, number, number, number])[] = [
   [-338, -508, -318, -476],
   [-180, -500, -170, -468],
   [-415, -195, -362, -141],
+  // The dam promenade of Fateh Sagar, in slanting steps.
+  ...Array.from(
+    { length: 9 },
+    (_, i) => [-428 - i * 15.3, -2953 - i * 57.2, -396 - i * 15.3, -2892 - i * 57.2] as const
+  ),
   // The pavilion on Doodh Talai.
   [196, 854, 210, 886],
   // Sajjangarh and Saheliyon ki Bari's courts.

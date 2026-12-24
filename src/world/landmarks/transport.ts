@@ -857,6 +857,28 @@ export function station(k: Kit) {
   for (const v of [-10, 10]) k.chhatri(...at3(p, -20, v, roof), 1.6, 2.6, trim, { dome: pale })
   for (const v of [-46, 46])
     k.chhatri(...at3(p, -14, v, floor + 8.6), 2.2, 2.8, trim, { sides: 8, dome: pale })
+  // A sandstone gateway with three kiosks opens the yard, as at the real station.
+  const red = hex('#c98a63')
+  const way = p.line(-46, 11, -46, -11)
+  const yg = k.g(...p.at(-46, 0))
+  for (const q of [0, 6.2, 14.8, 21]) {
+    k.bar(way, q, q + 1.1, yg - 0.6, yg + 5.2, -1, 0.1, L.ASHLAR, red)
+    k.block(way, q, q + 1.1, yg - 0.6, yg + 5.2, -1, 0.1)
+    k.bar(way, q - 0.15, q + 1.25, yg + 4.6, yg + 5.2, -1.15, 0.25, L.ASHLAR, red)
+  }
+  k.bar(way, -0.6, 22.7, yg + 5.2, yg + 6.1, -1.2, 0.3, L.ASHLAR, red)
+  k.block(way, -0.6, 22.7, yg + 5.2, yg + 6.1, -1.2, 0.3)
+  k.crown(way, -0.6, 22.7, yg + 6.1, 'merlon', trim, L.WHITE, 0.2)
+  for (const [q, half] of [
+    [3.6, 0.95],
+    [18.5, 0.95]
+  ])
+    k.chhatri(...way.at(q, yg + 6.1, -0.45), half, 1.9, trim, { dome: trim })
+  k.chhatri(...way.at(11.05, yg + 6.1, -0.45), 1.7, 2.3, trim, {
+    roof: 'bangla',
+    hz: 0.9,
+    turn: Math.atan2(way.dz, way.dx)
+  })
   // Platforms follow the gentle fall of the track.
   platform(k, p, -8.4, 9.4, -128, 128, [-3.5, 5.5])
   platform(k, p, 18, 27, -110, 96, [22.5])

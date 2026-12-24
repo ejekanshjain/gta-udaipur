@@ -1947,11 +1947,20 @@ export class Kit {
   }
 
   /** Broad steps that run all the way round a convex platform and down into the water or onto lower ground. */
-  ghat(p: readonly Point[], y: number, foot: number, layer: number, tone: Rgb, tread = 0.4) {
+  ghat(
+    p: readonly Point[],
+    y: number,
+    foot: number,
+    layer: number,
+    tone: Rgb,
+    tread = 0.4,
+    /** Leaves the middle open, for steps round a pond. */
+    open = false
+  ) {
     const n = Math.max(1, Math.round((y - foot) / (this.fine ? 0.2 : 0.7)))
     const h = (y - foot) / n
     const run = (tread * (y - foot)) / 0.2 / n
-    this.m.cap(p, y, L.PAVER, tone, 1 / 4)
+    if (!open) this.m.cap(p, y, L.PAVER, tone, 1 / 4)
     let inner = [...p]
     for (let i = 0; i < n; i++) {
       const top = y - h * i
@@ -1985,7 +1994,7 @@ export class Kit {
       inner = outer
     }
     this.m.prism(inner, foot - 3, foot, layer, tone)
-    this.s.prism(p, foot - 1, y)
+    if (!open) this.s.prism(p, foot - 1, y)
     for (let e = 0; e < p.length; e++) {
       const q = (e + 1) % p.length
       this.s.quad(

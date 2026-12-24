@@ -233,6 +233,63 @@ export class World {
       if (this.edgeB[i] !== this.edgeA[i]) this.nodeEdges[this.edgeB[i]].push(i)
       this.indexEdge(i)
     }
+    this.embank()
+  }
+
+  /**
+   * Roads mapped a few metres out in a lake run along its shore, on an embankment, not on a bridge.
+   * Their strip becomes land. Roads that cross from one shore to another keep their decks.
+   */
+  private embank() {
+    const o = { x: 0, z: 0, dx: 0, dz: 0 }
+    const strips: number[] = []
+    for (let e = 0; e < this.edgeClass.length; e++) {
+      if (!this.deck[e] || this.edgeClass[e] > ROAD.foot) continue
+      let wet = 0
+      let hugs = 0
+      let river = false
+      const mine: number[] = []
+      for (let s = 0; s <= this.edgeLen[e]; s += 5) {
+        this.along(e, s, o)
+        if (this.coverAt(o.x, o.z) === COVER.river) river = true
+        const d = this.shoreAt(o.x, o.z)
+        mine.push(o.x, o.z)
+        if (d >= 0.5) continue
+        wet++
+        const side = (k: number) => this.shoreAt(o.x - o.dz * k, o.z + o.dx * k)
+        if (d > -15 && Math.max(side(20), side(-20), side(10), side(-10)) > 3) hugs++
+      }
+      if (river || hugs < wet * 0.8) continue
+      this.deck[e] = 0
+      strips.push(...mine)
+    }
+    const step = this.h.fstep
+    for (const [x, z, r] of PONDS) {
+      const cx = Math.round((x - this.h.x0) / step)
+      const cz = Math.round((z - this.h.z0) / step)
+      const lake = this.lakeId[cz * this.fw + cx]
+      for (let j = cz - 4; j <= cz + 4; j++)
+        for (let q = cx - 4; q <= cx + 4; q++) {
+          const d = Math.hypot(this.h.x0 + q * step - x, this.h.z0 + j * step - z)
+          if (d >= r + 22) continue
+          this.shore[j * this.fw + q] = d - r
+          this.lakeId[j * this.fw + q] = lake
+        }
+    }
+    for (let i = 0; i < strips.length; i += 2) {
+      const cx = Math.round((strips[i] - this.h.x0) / step)
+      const cz = Math.round((strips[i + 1] - this.h.z0) / step)
+      const r = Math.ceil(14 / step)
+      for (let j = Math.max(0, cz - r); j <= Math.min(this.fh - 1, cz + r); j++)
+        for (let q = Math.max(0, cx - r); q <= Math.min(this.fw - 1, cx + r); q++) {
+          const d = Math.hypot(
+            this.h.x0 + q * step - strips[i],
+            this.h.z0 + j * step - strips[i + 1]
+          )
+          const k = j * this.fw + q
+          if (13 - d > this.shore[k]) this.shore[k] = 13 - d
+        }
+    }
   }
 
   /** Measures an edge, flags water crossings, and adds its segments to the spatial hash. */
@@ -486,11 +543,20 @@ export class World {
         b.pts.push([ox + v.getInt16(o, true) / 10, oz + v.getInt16(o + 2, true) / 10])
       if (b.type === BUILDING.oldHouse && b.setback < 7 && inBazaar(...b.pts[0]))
         b.type = BUILDING.oldShop
+      // The city has long since grown over the villages inside this box.
+      const [x, z] = b.pts[0]
+      if (b.type === BUILDING.village && x > -700 && x < 4000 && z > -4500 && z < 2600) {
+        b.type = BUILDING.house
+        b.zone = ZONE.sector
+      }
       out.push(b)
     }
     return out
   }
 }
+
+/** Round ponds with built walls as x, z, and radius. The survey grid is too coarse for their edge. */
+export const PONDS: readonly (readonly [number, number, number])[] = [[811, -2737.6, 30]]
 
 /** The walled city, from the lake to its eastern gates. */
 const WALLS: readonly Point[] = [

@@ -90,7 +90,12 @@ const NEW = [
   '#cfdcc6',
   '#ffffff',
   '#e7d7c4',
-  '#c9d6df'
+  '#c9d6df',
+  '#f3b98a',
+  '#a9d3c9',
+  '#f2d06b',
+  '#e79c94',
+  '#b7c8ec'
 ].map(hex)
 /** The lakefront: old limewash and palace cream, almost nothing else. */
 const LAKE = [
@@ -528,7 +533,10 @@ function frontage(
   if (old && floors > 1) upstairs(c, s, f, style, main, first)
   if (!deep) ledges(c, s, f, old ? wall : s.r() < 0.5 ? trim : shade(wall, 0.92))
   if (old && !deep) jharokhas(c, s, f)
-  else if (b.type === BUILDING.house || b.type === BUILDING.apartment) balconies(c, s, f, trim)
+  else if (b.type === BUILDING.house || b.type === BUILDING.apartment) {
+    balconies(c, s, f, trim)
+    if (first && b.type === BUILDING.house && floors > 1 && len > 4.5) frame(c, s, f)
+  }
   if (first && b.type === BUILDING.house && b.setback > 2.2 && b.setback < 9) compound(c, s, f)
 }
 
@@ -1016,6 +1024,56 @@ function balconies(c: BuildContext, s: Shape, f: Front, trim: Rgb) {
       if (s.r() < 0.4)
         laundry(m, on(f, t - w * 0.8, out - 0.15), on(f, t + w * 0.8, out - 0.15), y + 1.75, s.r)
     }
+}
+
+/** Bold paints of the concrete frames on newer houses. */
+const FRAME = [
+  '#b23a2a',
+  '#d9772b',
+  '#5d2f3a',
+  '#2f6a8c',
+  '#3f7f57',
+  '#e0b23a',
+  '#4a4d52',
+  '#8a4f9c'
+].map(hex)
+
+/** The painted concrete frame, grooved tower, or tiled band that Udaipur's newer houses wear on the street side. */
+function frame(c: BuildContext, s: Shape, f: Front) {
+  const { m } = c
+  const kind = hash(s.b.seed, 71)
+  if (kind > 0.72) return
+  const col = pick(FRAME, hash(s.b.seed, 72))
+  const slab = (
+    t: number,
+    half: number,
+    y0: number,
+    y1: number,
+    out: number,
+    k: Rgb,
+    layer: number = L.PLASTER
+  ) => {
+    const [x, z] = on(f, t, out / 2)
+    m.box(x, y0, z, half, y1 - y0, out / 2, f.dx, f.dz, layer, k, 1 / 3, true, true)
+  }
+  const y = s.y + s.fh
+  if (kind < 0.34) {
+    // A deep frame round the upper floors.
+    const [a, b] = [f.len * 0.52, f.len * 0.97]
+    for (const t of [a, b]) slab(t, 0.12, y - 0.1, s.top + 0.35, 0.62, col)
+    slab((a + b) / 2, (b - a) / 2 + 0.12, s.top + 0.1, s.top + 0.35, 0.62, col)
+    slab((a + b) / 2, (b - a) / 2, y - 0.14, y + 0.02, 0.6, shade(col, 0.8))
+  } else if (kind < 0.55) {
+    // A stair tower with raised grooves that climbs past the roof.
+    const t = f.len * 0.12
+    slab(t, 0.75, s.y, s.top + 1.5, 0.3, shade(s.wall, 1.04))
+    for (const q of [-0.45, 0, 0.45]) slab(t + q, 0.07, s.y + 2.6, s.top + 1.6, 0.36, col)
+  } else {
+    // Stone tiles round the ground floor and a coloured band at each floor line.
+    slab(f.len / 2, f.len / 2, s.y, s.y + 0.95, 0.04, [214, 186, 160], L.ASHLAR)
+    for (let k = 1; k <= s.floors; k++)
+      slab(f.len / 2, f.len / 2 + 0.04, s.y + k * s.fh - 0.3, s.y + k * s.fh - 0.06, 0.09, col)
+  }
 }
 
 /** Clothes drying on a line. */
