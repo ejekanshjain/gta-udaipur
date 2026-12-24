@@ -627,6 +627,20 @@ export const STORY: MissionDef[] = [
           )
           const v = launch()
           await m.board(v, 'Take the speedboat')
+          // The lake is wide, and Veer cannot sit still.
+          void m.meanwhile(
+            (async () => {
+              await m.wait(14)
+              await m.say('Veer', 'Do you know how to swim?')
+              await m.say('Meera', 'I know how to drive.')
+              await m.wait(14)
+              await m.say('Veer', 'And if they catch you?')
+              await m.say(
+                'Meera',
+                'Then I restore paintings in prison. The light is good there, I hear.'
+              )
+            })()
+          )
           // Close enough to step onto the stairs. Beside them the walls are too high to climb.
           await m.goTo(-425, 930, {
             radius: 7,
@@ -648,8 +662,9 @@ export const STORY: MissionDef[] = [
         () => m.resume(-425, 930, boat, 2.6)
       )
       const boats = [
-        m.vehicle('speedBoat', -330, 1010, -2.4),
-        m.vehicle('speedBoat', -560, 830, 0.8)
+        // One comes at you from the open lake, and one from round the island.
+        m.vehicle('speedBoat', -290, 660, -2.7),
+        m.vehicle('speedBoat', -330, 1010, -2.4)
       ]
       const stops = boats.map(b => {
         m.seat(m.actor('tshirt', b.position.x, b.position.z, 0), b, 0)
@@ -664,6 +679,12 @@ export const STORY: MissionDef[] = [
         return m.track(b, 'enemy', 'Rocky’s boat')
       })
       g.sound.tension(3)
+      void m.meanwhile(
+        m
+          .wait(16)
+          .then(() => m.say('Veer', 'I can hear shooting. Is that for you?'))
+          .then(() => m.say('Meera', 'No, Veer. It is a wedding.'))
+      )
       await m.goTo(-80, 104, {
         radius: 15,
         vehicle: boat,

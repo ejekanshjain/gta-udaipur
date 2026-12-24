@@ -2551,6 +2551,66 @@
       "en": "Not one drop on the goddess. Three litres on me.",
       "talk": "story_gangaur_7",
       "turn": 1
+    },
+    {
+      "id": "pichola_veer_x1",
+      "voice": "veer",
+      "situation": "pichola",
+      "emotion": "worried",
+      "priority": 1,
+      "text": "तैरना आता है तुम्हें?",
+      "spoken": "[on the phone, worried] तैरना आता है तुम्हें?",
+      "en": "Do you know how to swim?"
+    },
+    {
+      "id": "pichola_meera_x2",
+      "voice": "meera",
+      "situation": "pichola",
+      "emotion": "dry",
+      "priority": 1,
+      "text": "चलाना आता है।",
+      "spoken": "[dryly] चलाना आता है।",
+      "en": "I know how to drive."
+    },
+    {
+      "id": "pichola_veer_x3",
+      "voice": "veer",
+      "situation": "pichola",
+      "emotion": "worried",
+      "priority": 1,
+      "text": "और पकड़ी गईं तो?",
+      "spoken": "[on the phone, worried] और पकड़ी गईं तो?",
+      "en": "And if they catch you?"
+    },
+    {
+      "id": "pichola_meera_x4",
+      "voice": "meera",
+      "situation": "pichola",
+      "emotion": "amused",
+      "priority": 1,
+      "text": "तो जेल में पेंटिंग ठीक करूँगी। सुना है, वहाँ रोशनी अच्छी है।",
+      "spoken": "[breezy] तो जेल में पेंटिंग ठीक करूँगी। सुना है, वहाँ रोशनी अच्छी है।",
+      "en": "Then I restore paintings in prison. The light is good there, I hear."
+    },
+    {
+      "id": "pichola_veer_x5",
+      "voice": "veer",
+      "situation": "pichola",
+      "emotion": "worried",
+      "priority": 1,
+      "text": "गोलियाँ चल रही हैं। तुम्हारे लिए हैं?",
+      "spoken": "[on the phone, alarmed] गोलियाँ चल रही हैं। तुम्हारे लिए हैं?",
+      "en": "I can hear shooting. Is that for you?"
+    },
+    {
+      "id": "pichola_meera_x6",
+      "voice": "meera",
+      "situation": "pichola",
+      "emotion": "dry",
+      "priority": 1,
+      "text": "नहीं वीर। शादी है।",
+      "spoken": "[shouting over an engine, sarcastic] नहीं वीर। शादी है।",
+      "en": "No, Veer. It is a wedding."
     }
   ]
 }
