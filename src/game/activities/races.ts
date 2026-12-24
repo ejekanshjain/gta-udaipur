@@ -188,6 +188,8 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
     }
     if (lights.pass(p.pos)) {
       g.sound.play('pickup', { gain: 0.8 })
+      // A breather, so two falls early on do not decide a long race.
+      if (p.health > 0) p.health = Math.min(100, p.health + 12)
       hud()
     }
     if (at > reached + 10) {
