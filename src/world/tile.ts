@@ -27,6 +27,7 @@ import {
 import { Occupancy } from './occupancy'
 import { BAND, bandV, cart, cellUv, mast, panel } from './props'
 import { hash, noise, pick, random } from './rand'
+import { atSquare, SQUARES } from './squares'
 import { Street, utilities } from './street'
 
 export const TREE = {
@@ -58,7 +59,8 @@ const LANTERN = [
   [0.001, 0.46]
 ] as const
 
-/** Values per kerbside space in TileData.parking: x, y, z, heading, size (0 two-wheeler, 1 car, 2 auto). */
+/** Values per kerbside space in TileData.parking: x, y, z, heading, size (0 two-wheeler, 1 car, 2 auto). Sizes 3 and 4
+ * are a two-wheeler and an auto at a square, which fill first. */
 export const PARK_STRIDE = 5
 
 export interface Collision {
@@ -1404,6 +1406,22 @@ export class Tiler {
   ) {
     const { w, ground } = this
     const within = (x: number, z: number) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256
+    for (const q of SQUARES) {
+      for (const [list, size] of [
+        [q.autos, 4],
+        [q.bikes, 3]
+      ] as const)
+        for (const [x, z, h] of list) if (within(x, z)) parking.push(x, ground.at(x, z), z, h, size)
+      for (const [x, z, away] of q.carts) {
+        if (!within(x, z)) continue
+        const [s, c] = [Math.sin(away), Math.cos(away)]
+        const y = ground.at(x, z)
+        cart(m, { x, y, z, dx: -c, dz: s }, random(Math.round(x * 7 + z)))
+        solid.box(x, y, z, 0.95, 1, 0.55, c, -s)
+        const [vx, vz] = [x + s * 1.05, z + c * 1.05]
+        stalls.push(vx, ground.at(vx, vz), vz, away + Math.PI)
+      }
+    }
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
     const steel: Rgb = [128, 132, 136]
     for (const [x, z, h, size] of STANDS)
@@ -1587,7 +1605,7 @@ export class Tiler {
         const d = small ? hw + (main ? 0.5 : -0.35) : hw + (main ? 0.4 : -0.6)
         if (!small && !main && w.edgeWidth[e] < 5) continue
         const [x, z] = px(d)
-        if (!within(x, z)) continue
+        if (!within(x, z) || atSquare(x, z)) continue
         const [qx, qz] = px(d + 0.8)
         if (this.built.at(x, z) || (!small && this.built.at(qx, qz))) continue
         const heading = Math.atan2(o.dx * -side, o.dz * -side)
@@ -1595,7 +1613,11 @@ export class Tiler {
         const row = small && inOldCity(x, z) ? 1 + Math.floor(spin * 4) : 1
         for (let k = 0; k < row; k++) {
           const [bx, bz] = [x + o.dx * k * 0.85, z + o.dz * k * 0.85]
-          if (k && (this.built.at(bx, bz) || !within(bx, bz) || onLandmark(bx, bz))) break
+          if (
+            k &&
+            (this.built.at(bx, bz) || !within(bx, bz) || onLandmark(bx, bz) || atSquare(bx, bz))
+          )
+            break
           parking.push(
             bx,
             ground.at(bx, bz),

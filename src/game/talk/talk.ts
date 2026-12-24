@@ -413,8 +413,11 @@ export class Talk {
 
   // Overheard chats
 
-  /** Picks a conversation for people who stand together, with looks that suit the area. Null leaves them silent. */
-  casting(area: Area): Casting | null {
+  /**
+   * Picks a conversation for people who stand together, with looks that suit the area. drivers asks for one with an auto
+   * driver in it. Null leaves them silent.
+   */
+  casting(area: Area, drivers = false): Casting | null {
     const { script, g } = this
     if (!script) return null
     const local = new Set(g.people.crowdFor(area))
@@ -423,9 +426,11 @@ export class Talk {
       const lines = script.talks[(from + i) % script.talks.length]
       if (this.chats.some(c => c.lines === lines)) continue
       const voices = [...new Set(lines.map(l => l.voice))]
+      if (drivers && !voices.some(v => v === 'auto1' || v === 'auto2')) continue
       const looks: LookId[] = []
       for (const v of voices) {
-        const fit = looksFor(v).filter(l => local.has(l))
+        const fit =
+          v === 'auto1' || v === 'auto2' ? ['driver'] : looksFor(v).filter(l => local.has(l))
         if (!fit.length) break
         looks.push(fit[Math.floor(Math.random() * fit.length)])
       }

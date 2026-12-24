@@ -8,8 +8,14 @@ const SPARKS = 900
 const COLOURS = ['#ff2f7d', '#ffb91f', '#22c55e', '#38bdf8', '#a855f7', '#ff6a2a']
 const C = new THREE.Color()
 const O = { x: 0, z: 0, dx: 0, dz: 0 }
+const KITES = 36
+const M = new THREE.Matrix4()
+const E = new THREE.Euler()
+const Q = new THREE.Quaternion()
+const V = new THREE.Vector3()
+const S = new THREE.Vector3(2.4, 2.4, 2.4)
 
-/** Festival decorations: rows of oil lamps and fireworks at Diwali, and clouds of colour at Holi. */
+/** Festival decorations: oil lamps and fireworks at Diwali, colour at Holi, and kites on Nirjala Ekadashi. */
 export class Festive {
   private readonly lamps: THREE.Points
   private readonly sparks: THREE.Points
@@ -23,6 +29,9 @@ export class Festive {
   private alive = 0
   private nextRocket = 0
   private readonly laid = new THREE.Vector2(1e9, 0)
+  private readonly kites: THREE.InstancedMesh
+  /** Where the kites hang around. It follows you in big steps, so they seem to belong to the roofs. */
+  private readonly sky = new THREE.Vector3(1e9, 0, 0)
 
   constructor(
     private readonly g: Game,
@@ -49,6 +58,16 @@ export class Festive {
       return p
     }
     this.lamps = dots(LAMPS, 0.16, true)
+    const paper = new THREE.PlaneGeometry(1, 1).rotateZ(Math.PI / 4)
+    this.kites = new THREE.InstancedMesh(
+      paper,
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      KITES
+    )
+    for (let i = 0; i < KITES; i++) this.kites.setColorAt(i, C.set(COLOURS[i % COLOURS.length]))
+    this.kites.frustumCulled = false
+    this.kites.visible = false
+    group.add(this.kites)
     this.sparks = dots(SPARKS, 0.75, false)
   }
 
@@ -133,6 +152,26 @@ export class Festive {
     )
   }
 
+  /** Paper kites that dart and hang over the roofs around you. */
+  private fly() {
+    const { g, sky, kites } = this
+    const { x, z } = g.player.pos
+    if (Math.hypot(x - sky.x, z - sky.z) > 160) sky.set(x, g.ground.at(x, z), z)
+    for (let i = 0; i < KITES; i++) {
+      const a = i * 2.4
+      const r = 28 + ((i * 37) % 110)
+      const t = g.time * (0.35 + (i % 5) * 0.06) + i * 1.7
+      V.set(
+        sky.x + Math.cos(a) * r + Math.sin(t) * 7,
+        sky.y + 26 + ((i * 13) % 32) + Math.sin(t * 1.7) * 4,
+        sky.z + Math.sin(a) * r + Math.cos(t * 0.8) * 7
+      )
+      Q.setFromEuler(E.set(-0.5, a + Math.sin(t) * 0.4, Math.sin(t * 2.1) * 0.7))
+      kites.setMatrixAt(i, M.compose(V, Q, S))
+    }
+    kites.instanceMatrix.needsUpdate = true
+  }
+
   /** One handful of colour thrown into the air. */
   powder(at: THREE.Vector3) {
     C.set(COLOURS[Math.floor(Math.random() * COLOURS.length)])
@@ -162,6 +201,8 @@ export class Festive {
         this.rocket()
       }
     }
+    this.kites.visible = festival === 'ekadashi' && g.night < 0.3
+    if (this.kites.visible) this.fly()
     this.alive -= dt
     sparks.visible = this.alive > 0
     if (!sparks.visible) return

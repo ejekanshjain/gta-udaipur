@@ -21,10 +21,10 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
   },
   {
     id: 'game-kite',
-    title: 'Makar Sankranti',
+    title: 'Nirjala Ekadashi Kites',
     hindi: 'पतंगबाज़ी',
     brief:
-      'Every roof has a kite and a grudge. Dart your line across theirs. The line that moves cuts the one that waits.',
+      'Udaipur flies its kites on Nirjala Ekadashi, in the June heat. Dart your line across theirs. The one that moves cuts.',
     x: -56,
     z: -489,
     unit: 'kites',

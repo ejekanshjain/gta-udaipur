@@ -1,5 +1,5 @@
 /** What the city does by hour, weather, and festival. Pure rules, so tests can run them without the game. */
-export type Festival = 'diwali' | 'holi' | 'gangaur' | null
+export type Festival = 'diwali' | 'holi' | 'gangaur' | 'ekadashi' | null
 
 /** Small and large things that happen on the street. */
 export type SceneKind =
@@ -34,6 +34,8 @@ const START = 283
 const DAYS: [Exclude<Festival, null>, number][] = [
   ['holi', 63],
   ['gangaur', 80],
+  // Nirjala Ekadashi, the kite day of Mewar: 25 June 2026.
+  ['ekadashi', 176],
   ['diwali', 312]
 ]
 

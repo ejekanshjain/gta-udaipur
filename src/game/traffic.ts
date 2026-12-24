@@ -211,7 +211,7 @@ export class Traffic {
   target = 34
   /** Share of that number which is out now. Story missions thin the streets, so their drives keep moving. */
   share = 1
-  parkedMax = 20
+  parkedMax = 32
   private spawnAt = 0
   private parkAt = 0
   enabled = true
@@ -1240,46 +1240,49 @@ export class Traffic {
       }
     }
     let made = 0
-    for (const t of streamer.nearTiles()) {
-      const a = t.parking
-      for (let i = 0; i < a.length; i += PARK_STRIDE) {
-        if (this.parked.size >= this.parkedMax || made > 3) return
-        const d = Math.hypot(a[i] - player.pos.x, a[i + 2] - player.pos.z)
-        if (d > 145) continue
-        const key = `${t.tx}:${t.tz}:${i}`
-        if (this.parked.has(key) || this.taken.has(key)) continue
-        P.set(a[i], a[i + 1] + 0.5, a[i + 2])
-        // Far off, a new one is a few pixels. Closer, it would pop up before your eyes.
-        const seen = this.inView(P)
-        if (!this.hidden && (seen ? d < 105 : d > 90)) continue
-        const r = hash(t.tx * 977 + i, t.tz, 5)
-        const size = a[i + 4]
-        const kind: VehicleKind =
-          size === 0
-            ? pick(['scooter', 'commuter', 'bullet', 'scooter', 'commuter', 'oldScooter'], r)
-            : size === 2
-              ? 'auto'
-              : pick(
-                  [
-                    'alto',
-                    'hatch',
-                    'sedan',
-                    'bolero',
-                    'hatch',
-                    'thar',
-                    'alto',
-                    'ambassador',
-                    'fortuner',
-                    'taxi'
-                  ],
-                  r
-                )
-        const v = fleet.spawn(kind, a[i], a[i + 1] + 0.012, a[i + 2], a[i + 3], { mode: 'rest' })
-        v.locked = true
-        this.parked.set(key, v)
-        made++
+    // The squares fill first, and only then the kerbs around them.
+    for (const square of [true, false])
+      for (const t of streamer.nearTiles()) {
+        const a = t.parking
+        for (let i = 0; i < a.length; i += PARK_STRIDE) {
+          if (a[i + 4] > 2 !== square) continue
+          if (this.parked.size >= this.parkedMax || made > 3) return
+          const d = Math.hypot(a[i] - player.pos.x, a[i + 2] - player.pos.z)
+          if (d > 145) continue
+          const key = `${t.tx}:${t.tz}:${i}`
+          if (this.parked.has(key) || this.taken.has(key)) continue
+          P.set(a[i], a[i + 1] + 0.5, a[i + 2])
+          // Far off, a new one is a few pixels. Closer, it would pop up before your eyes.
+          const seen = this.inView(P)
+          if (!this.hidden && (seen ? d < 105 : d > 90)) continue
+          const r = hash(t.tx * 977 + i, t.tz, 5)
+          const size = a[i + 4]
+          const kind: VehicleKind =
+            size === 0 || size === 3
+              ? pick(['scooter', 'commuter', 'bullet', 'scooter', 'commuter', 'oldScooter'], r)
+              : size === 2 || size === 4
+                ? 'auto'
+                : pick(
+                    [
+                      'alto',
+                      'hatch',
+                      'sedan',
+                      'bolero',
+                      'hatch',
+                      'thar',
+                      'alto',
+                      'ambassador',
+                      'fortuner',
+                      'taxi'
+                    ],
+                    r
+                  )
+          const v = fleet.spawn(kind, a[i], a[i + 1] + 0.012, a[i + 2], a[i + 3], { mode: 'rest' })
+          v.locked = true
+          this.parked.set(key, v)
+          made++
+        }
       }
-    }
   }
 
   /** Removes everything, for fast travel and restarts. */

@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from 'bun:test'
 import { World } from '../../world/data'
 import { Occupancy } from '../../world/occupancy'
+import { SQUARES } from '../../world/squares'
 import { spot } from '../driver'
 import { STOPS } from '../missions/fares'
 import { drivable, Navigator } from '../roads'
@@ -79,4 +80,23 @@ test('ramps point downhill over open ground, and the train has 4 km of track', (
   for (let i = 1; i < line.length; i++)
     long += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])
   expect(long).toBeGreaterThan(4000)
+})
+
+test('nothing at a square stands in the road or in a wall', () => {
+  const o = new Occupancy(w)
+  const bad: string[] = []
+  for (const q of SQUARES)
+    for (const [list, half] of [
+      [q.autos, 1.35],
+      [q.bikes, 0.9],
+      [q.carts, 0.5]
+    ] as const)
+      for (const [x, z, h] of list)
+        for (const k of [-half, 0, half]) {
+          const [px, pz] = [x + Math.sin(h) * k, z + Math.cos(h) * k]
+          const r = w.nearestRoad(px, pz, 14, e => w.edgeClass[e] <= 7)
+          if (o.blocked(px, pz) || (r && r.d < w.edgeWidth[r.edge] / 2))
+            bad.push(`${q.name} ${x},${z}`)
+        }
+  expect(bad).toEqual([])
 })

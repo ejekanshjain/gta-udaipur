@@ -3,9 +3,11 @@ import type { Area, LookId } from '../people'
 import { ACTIONS } from '../people/actions'
 import { COVER, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
+import { SQUARES } from '../world/squares'
 import type { Game } from './game'
 import { Npc } from './npc'
 import { other } from './roads'
+import type { Casting } from './talk/talk'
 
 /** Pavement walk along a street. */
 interface Walk {
@@ -187,20 +189,40 @@ export class Crowd {
     const cast =
       r < 0.62 && !n.person.isChild ? this.g.talk.casting(this.areaKind(n.pos.x, n.pos.z)) : null
     if (cast) {
-      // Everyone in the chat stands in a ring and faces the middle.
-      const k = cast.looks.length
-      const ring = k > 2 ? 0.75 : 0.53
-      const x = n.pos.x + Math.sin(n.heading) * ring
-      const z = n.pos.z + Math.cos(n.heading) * ring
-      const group = cast.looks.map((look, i) => {
-        const a = n.heading + Math.PI + (i / k) * Math.PI * 2
-        return this.spawnNpc(look, x + Math.sin(a) * ring, z + Math.cos(a) * ring, a + Math.PI)
-      })
+      this.ring(cast, n.pos.x, n.pos.z, n.heading)
       this.drop(n)
-      for (const m of group) m.person.play('talk', { loop: true })
-      this.g.talk.chat(group, cast)
     } else
       n.person.play(r < 0.8 ? 'text' : r < 0.9 ? 'phone' : 'photo', { loop: true, upper: true })
+  }
+
+  /** Stands everyone in a chat in a ring, facing the middle. */
+  private ring(cast: Casting, px: number, pz: number, heading: number) {
+    const k = cast.looks.length
+    const ring = k > 2 ? 0.75 : 0.53
+    const x = px + Math.sin(heading) * ring
+    const z = pz + Math.cos(heading) * ring
+    const group = cast.looks.map((look, i) => {
+      const a = heading + Math.PI + (i / k) * Math.PI * 2
+      return this.spawnNpc(look, x + Math.sin(a) * ring, z + Math.cos(a) * ring, a + Math.PI)
+    })
+    for (const m of group) m.person.play('talk', { loop: true })
+    this.g.talk.chat(group, cast)
+    return group
+  }
+
+  /** Auto drivers who wait by their vehicles at the squares and chat until a passenger comes. */
+  private ranks() {
+    const { player, view } = this.g
+    if (view.sky.hour < 6 || view.sky.hour > 22.5) return
+    for (const q of SQUARES)
+      for (const [x, z] of q.drivers) {
+        const k = `rank:${x}:${z}`
+        const d = Math.hypot(x - player.pos.x, z - player.pos.z)
+        if (this.posts.has(k) || d > 70 || (d < 12 && !this.hidden)) continue
+        const cast = this.g.talk.casting('old', true)
+        if (!cast) return
+        this.posts.set(k, this.ring(cast, x, z, 0)[0])
+      }
   }
 
   /** Vendors behind the market carts. */
@@ -212,6 +234,7 @@ export class Crowd {
         this.posts.delete(k)
       }
     if (this.g.view.sky.hour < 7 || this.g.view.sky.hour > 22) return
+    this.ranks()
     for (const t of streamer.nearTiles())
       for (let i = 0; i < t.stalls.length; i += 4) {
         if (this.posts.size > 9) return

@@ -957,6 +957,7 @@ export class Game {
   private fill() {
     const q = this.settings.quality
     this.traffic.target = q === 'low' ? 26 : q === 'medium' ? 42 : 56
+    this.traffic.parkedMax = q === 'low' ? 18 : 32
     this.crowd.target = q === 'low' ? 14 : q === 'medium' ? 24 : 34
   }
 

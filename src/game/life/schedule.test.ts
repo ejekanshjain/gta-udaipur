@@ -20,7 +20,7 @@ test('rain sends the dry scenes home, and visitors stay where visitors go', () =
 
 test('each festival comes once in a year of play and lasts one day of play', () => {
   const days = Array.from({ length: 36 }, (_, i) => festivalOn(i)).filter(Boolean)
-  expect(days.sort()).toEqual(['diwali', 'gangaur', 'holi'])
+  expect(days.sort()).toEqual(['diwali', 'ekadashi', 'gangaur', 'holi'])
   // The first one comes early enough for most players to see.
   expect(Array.from({ length: 5 }, (_, i) => festivalOn(i))).toContain('diwali')
   expect(dayOfYear(0)).toBe(283)
@@ -30,6 +30,7 @@ test('festival scenes need their festival, and the real date counts too', () => 
   expect(fits('holi', now({ hour: 10 }))).toBe(false)
   expect(fits('holi', now({ hour: 10, festival: 'holi' }))).toBe(true)
   expect(festivalOn(10, new Date(2026, 10, 8))).toBe('diwali')
+  expect(festivalOn(10, new Date(2026, 5, 25))).toBe('ekadashi')
   expect(festivalOn(10, new Date(2026, 6, 1))).toBeNull()
 })
 
