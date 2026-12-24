@@ -177,6 +177,7 @@ export class Street {
       Math.atan2(hit.dx * dir, hit.dz * dir)
     )
     n.mood = 'scripted'
+    n.keep = true
     const c: Cart = {
       n,
       edge: hit.edge,
@@ -188,6 +189,7 @@ export class Street {
     }
     this.lane(c, 0)
     n.pos.set(P.x, this.g.surface(P.x, P.z), P.z)
+    c.at.copy(n.pos)
     this.carts.push(c)
   }
 
@@ -214,6 +216,7 @@ export class Street {
     }
     if (!n.alive || n.gone || n.downFor > 0 || n.mood !== 'scripted') {
       // Left standing where the vendor dropped it.
+      n.keep = false
       return true
     }
     c.s += c.dir * 0.85 * dt
@@ -231,6 +234,7 @@ export class Street {
       sound.play('crash', { at: c.at, gain: 0.7 })
       debris.spill(c.at)
       n.mood = 'calm'
+      n.keep = false
       if (v === player.vehicle) {
         traffic.reckless.tell('bump', 0.8, n)
         n.setMood('hunt')
