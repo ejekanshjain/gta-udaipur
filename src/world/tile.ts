@@ -2068,14 +2068,16 @@ export class Tiler {
       // The drive round Fateh Sagar runs under old shade trees, all on the side away from the water.
       w.along(e, w.edgeLen[e] / 2, o)
       const drive =
-        o.x > -1500 && o.x < 200 && o.z > -4200 && o.z < -2300 && w.shoreAt(o.x, o.z) < 22
-      const inland = w.shoreAt(o.x - o.dz * 8, o.z + o.dx * 8) > w.shoreAt(o.x, o.z) ? 1 : -1
+        o.x > -1500 && o.x < 200 && o.z > -4200 && o.z < -1850 && w.shoreAt(o.x, o.z) < 22
       const step = drive ? 11 : cls <= ROAD.tertiary ? 13 : 26
       for (let s = 8 + q() * 9; s < w.edgeLen[e] - 6; s += step) {
         const roll = q()
-        const side = drive ? inland : q() < 0.5 ? 1 : -1
+        const coin = q() < 0.5 ? 1 : -1
         w.along(e, s, o)
-        const d = w.edgeWidth[e] / 2 + (cls <= ROAD.tertiary ? 2.6 : 1.7)
+        const inland =
+          w.shoreAt(o.x - o.dz * 9, o.z + o.dx * 9) > w.shoreAt(o.x + o.dz * 9, o.z - o.dx * 9)
+        const side = drive ? (inland ? 1 : -1) : coin
+        const d = w.edgeWidth[e] / 2 + (drive ? 3.4 : cls <= ROAD.tertiary ? 2.6 : 1.7)
         const x = o.x - o.dz * d * side
         const z = o.z + o.dx * d * side
         if (

@@ -437,15 +437,16 @@ export function jagMandir(k: Kit, w: World) {
   const p = new Plan(-478, 976, -0.12)
   gulMahal(k, p, y, stone)
   // The arcaded east front, with marble elephants standing in the water before it.
+  const lime = hex('#e4dac0')
   const front = eastFront(base)
   const f = new Line(...front)
   const n = Math.max(8, Math.round(f.len / 3.4))
-  k.arcade(f, 0, f.len, y, y + 3.9, n, -0.9, 0.45, white, { r: 0.2 })
-  k.bar(f, 0, f.len, y + 3.9, y + 4.15, -4, -0.75, L.WHITE, white)
+  k.arcade(f, 0, f.len, y, y + 3.9, n, -0.9, 0.45, lime, { r: 0.2 })
+  k.bar(f, 0, f.len, y + 3.9, y + 4.15, -4, -0.75, L.WHITE, lime)
   k.block(f, 0, f.len, y + 3.9, y + 4.15, -4, -0.75)
-  k.eave(f, 0, f.len, y + 4.1, 0.8, white, 1.7, -0.75)
-  k.crown(f, 0, f.len, y + 4.15, 'merlon', white, L.WHITE, -0.75)
-  k.arcade(f.flip(), 0, f.len, y, y + 3.9, n, 4, 0.4, white, { r: 0.2 })
+  k.eave(f, 0, f.len, y + 4.1, 0.8, lime, 1.7, -0.75)
+  k.crown(f, 0, f.len, y + 4.15, 'merlon', lime, L.WHITE, -0.75)
+  k.arcade(f.flip(), 0, f.len, y, y + 3.9, n, 4, 0.4, lime, { r: 0.2 })
   const step = f.len / 8
   const heading = Math.atan2(f.dz, -f.dx)
   for (let i = 0; i < 8; i++) {
@@ -458,19 +459,23 @@ export function jagMandir(k: Kit, w: World) {
     k.slab(block, level - 5, stand, L.MARBLE, ivory, L.STAINED, ivory)
     k.age = null
     k.m.prism(grow(block, 0.1), stand - 0.16, stand - 0.02, L.PAINT, hex('#4a4438'))
-    k.elephant(x, stand, z, heading, 2.7, ivory, { trunkUp: true, howdah: hex('#d9ceb4') })
+    k.elephant(x, stand, z, heading, 2.7, ivory, {
+      trunkUp: true,
+      howdah: hex('#c9bb9c'),
+      layer: L.STAINED
+    })
   }
   // Curtains hang in every arch, white with a red one between, gathered to the pillars.
   for (let i = 0; k.fine && i < n; i++) {
     const [a, b] = [(f.len * i) / n + 0.22, (f.len * (i + 1)) / n - 0.22]
-    const reach = (b - a) * 0.42
+    const reach = (b - a) * 0.47
     for (const [s0, d] of [
       [a, 1],
       [b, -1]
     ])
       for (const [far, o, tint] of [
         [reach, -1.02, '#e8e2d4'],
-        [reach * 0.72, -0.95, i % 2 ? '#a8242c' : '#dcd3c0']
+        [reach * 0.8, -0.95, i % 2 ? '#a8242c' : '#dcd3c0']
       ] as const) {
         // Wide at the rail, tied in at waist height, and loose below.
         const pleats: [number, number][] = [

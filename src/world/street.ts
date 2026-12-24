@@ -749,7 +749,7 @@ export class Street {
         // Runs of about 40 m share an owner, a colour, and a gap or a wall.
         const run = hash(e, Math.floor(s / 39), side + 7)
         const use = hash(e, Math.floor(s / 39), side + 29)
-        if (run > (use < 0.4 ? 0.62 : 0.85)) continue
+        if (run > (use < 0.4 ? 0.82 : 0.94)) continue
         w.along(e, s, o)
         if (!t.within(o.x, o.z)) continue
         const cover = w.coverAt(o.x, o.z)
@@ -777,7 +777,10 @@ export class Street {
         const l = Math.hypot(b[0] - a[0], b[1] - a[1])
         const dx = (b[0] - a[0]) / l
         const dz = (b[1] - a[1]) / l
-        if (use >= 0.4) {
+        // A tea stall takes every third stretch of its run. Walls close the rest.
+        const nth = Math.round((s - 6) / step) % 6
+        const stall = use >= 0.7 && use < 0.8
+        if (use >= 0.4 && (!stall || nth % 3 === 1)) {
           // Shops, a tea stall, saplings, or a builders' yard fill the plot instead of a wall.
           const place: Spot = {
             x: (a[0] + b[0]) / 2,
@@ -787,12 +790,10 @@ export class Street {
             dz: dz * side
           }
           const r = random(e * 401 + Math.round(s) * 7 + side)
-          const nth = Math.round((s - 6) / step) % 6
           if (use < 0.7) shopRow(t, place, l / 2, r, run)
-          else if (use < 0.8 ? nth % 3 === 1 : false) tapri(t, place, l / 2, r)
-          else if (use >= 0.8 && use < 0.9) nursery(t, place, l / 2, r)
-          else if (use >= 0.9) yard(t, place, l / 2, r)
-          else continue
+          else if (stall) tapri(t, place, l / 2, r)
+          else if (use < 0.9) nursery(t, place, l / 2, r)
+          else yard(t, place, l / 2, r)
           for (let u = -4; u <= 4; u += 1)
             for (let v = -6; v <= 2; v += 1) this.filled.add(cell(...at(place, u, v)))
           continue
