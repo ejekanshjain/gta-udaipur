@@ -2,13 +2,13 @@ import type { Vehicle, VehicleKind } from '../vehicles'
 import type { Game } from './game'
 
 /** Boats by the ghats, aircraft at the airport, and rare cars, each with a fixed place of its own. */
-const BERTHS: [kind: VehicleKind, x: number, z: number, heading: number][] = [
-  ['tourBoat', -170.6, -434.4, 3.14],
-  ['tourBoat', -324.6, -464.2, -0.15],
-  ['tourBoat', 117.1, 889.5, 0.99],
-  ['speedBoat', -382.2, -140.9, -0.8],
+export const BERTHS: [kind: VehicleKind, x: number, z: number, heading: number][] = [
+  ['tourBoat', -172.4, -423.7, -3.13],
+  ['tourBoat', -324.7, -456, -0.05],
+  ['tourBoat', 130, 880, 1.18],
+  ['speedBoat', -375.2, -140.3, -0.62],
   ['speedBoat', -67.9, 107.3, -2.64],
-  ['speedBoat', -526.6, -2342, -1.78],
+  ['speedBoat', -540, -2327, -2.27],
   ['tourBoat', -1087.7, -1718.3, 1.49],
   ['speedBoat', -6390.3, -4618, 0.92],
   ['speedBoat', 11895.9, 1208.2, 0.88],
@@ -16,8 +16,8 @@ const BERTHS: [kind: VehicleKind, x: number, z: number, heading: number][] = [
   ['heli', -1050, -394, -1.57],
   ['plane', 20746, -4735, 0],
   ['plane', 20762, -4735, 0],
-  ['sports', 1912, -4054.6, 1.48],
-  ['sports', -1024, -376.6, -1.57]
+  ['sports', 1912, -4056.6, 1.48],
+  ['sports', -1024, -374.4, -1.57]
 ]
 const NEAR = 240
 const FAR = 300

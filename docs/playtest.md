@@ -48,3 +48,6 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Stand still at one, two, and three stars | Arrested | Arrested after 26, 14, and 23 s, then free to move at the station | fast | fine |
 | Hide at two stars, then again in other clothes | Clothes shorten the search | Lost them after 23 s, and after 10 s in other clothes | fast | fine |
 | Three stars in a boat | Police boats come | Three boats came alongside in 30 s and made the arrest | fast | fine |
+| Berths after the shoreline changed | Boats in deep water beside a bank, cars off the road | Boats on the road at Fateh Sagar and on land at Dudh Talai and Ambrai, one inside a building at Hanuman Ghat, and rare cars in the lane | rig | fixed, with a test on the real map |
+| Traffic at the Sevashram and Pratap Nagar flyovers | Stays on the deck or on the street | 2,742 samples, none in between | rig | fine |
+| Rush hour at Delhi Gate, 16 random runs | Nobody waits for good | One in four trapped a vehicle for up to 108 s. The longest wait is now 24 s | rig | fixed |
