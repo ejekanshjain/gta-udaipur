@@ -151,7 +151,7 @@ special.madri = (s, dt) => {
 }
 let thrown = 0
 
-special.dabok = (s, dt) => {
+special.dabok = (s, _dt) => {
   const p = g.player
   const v = s.vehicles.find(q => q.kind === 'plane')
   if (!v || !p.inVehicle || !objective(/Ram/)) return false
