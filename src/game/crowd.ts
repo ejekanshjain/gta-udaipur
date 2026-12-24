@@ -335,6 +335,8 @@ export class Crowd {
       if (d > range || !n.alive || n.team !== 'civilian' || n.keep || n.downFor > 0) continue
       // Someone already in the fight doesn't scare.
       if (n.mood === 'hunt' && n.health > 22) continue
+      // Nor does someone who wants their car back, unless there are guns or a blast.
+      if (n.act && range < 30) continue
       near = Math.min(near, d)
       this.panic(n, at)
       seen++
