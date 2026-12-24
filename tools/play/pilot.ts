@@ -406,6 +406,8 @@ export function ride(
   look(a, -0.15, dt, 4)
   if (trace.every)
     aim.text = `ride to ${tx.toFixed(0)},${tz.toFixed(0)} at ${trail.s.toFixed(0)} of ${trail.route.length.toFixed(0)}, want ${a.toFixed(2)}, view ${g.camera.yaw.toFixed(2)}, beast ${(g.riding.beast?.heading ?? 0).toFixed(2)}, speed ${g.player.speed.toFixed(1)}`
+  // It stopped to think. A click of the tongue gets it going.
+  if (/click your tongue/.test(store.state.prompt)) tap('KeyH', 1)
   // A and D pull the reins, and a full gallop turns wide, so slow down until it faces the way.
   const beast = g.riding.beast
   const off = beast ? wrap(a - beast.heading) : 0
