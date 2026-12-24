@@ -3,8 +3,9 @@ import { LAYER } from './shadows'
 
 /** Closer things are always drawn. Little hides them, and their test box would fill the screen. */
 const CLOSE = 60
-/** Tiles take turns to be tested, once in this many frames. */
+/** Tiles take turns to be tested, once in this many frames on foot, and more often in a fast vehicle. */
 const TURNS = 4
+const FAST_TURNS = 2
 const TEST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 const CUBE = new THREE.BoxGeometry()
 
@@ -101,7 +102,8 @@ export class Occlusion {
     this.eye.copy(camera)
     this.frame++
     // A box grows with its distance and your speed, so a thing is back before it comes out from behind a corner.
-    const grow = 0.02 + Math.min(0.25, moved * 0.3)
+    const grow = 0.02 + Math.min(0.3, moved * 0.45)
+    const turns = moved > 0.15 ? FAST_TURNS : TURNS
     for (let i = 0; i < this.things.length; i++) {
       const t = this.things[i]
       const { box } = t
@@ -115,7 +117,7 @@ export class Occlusion {
         if (!t.stale) t.hidden = !gl.getQueryParameter(t.query as WebGLQuery, gl.QUERY_RESULT)
         t.stale = false
       }
-      if (t.asking || (!t.always && (this.frame + i) % TURNS)) continue
+      if (t.asking || (!t.always && (this.frame + i) % turns)) continue
       // A box outside the view was never drawn, so nothing is known about it.
       if (!t.drawn) t.hidden = false
       t.drawn = false
