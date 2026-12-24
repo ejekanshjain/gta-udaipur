@@ -175,6 +175,19 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
     ]
   },
   {
+    group: 'Riding an Animal',
+    rows: [
+      ['Ride', 'W A S D', 'LS'],
+      ['Gallop', 'Shift', 'A'],
+      ['Walk slowly', 'Ctrl', ''],
+      ['Jump on a horse or camel', 'Space', 'X'],
+      ['Keep your balance', 'A D', 'LS'],
+      ['Pat it', 'E', 'D-Right'],
+      ['Get off', 'F', 'Y'],
+      ['Call the last one you rode', 'H', 'L3']
+    ]
+  },
+  {
     group: 'Driving',
     rows: [
       ['Steer', 'A D', 'LS'],
@@ -228,6 +241,7 @@ export const PAD_KEYS: Record<string, string> = {
   V: 'R3',
   W: 'RT',
   'W A S D': 'LS',
+  'A D': 'LS',
   'W S': 'LS',
   Mouse: 'RS',
   'Right Mouse': 'LT',
