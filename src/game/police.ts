@@ -6,6 +6,7 @@ import { Driver, roomy } from './driver'
 import type { Game } from './game'
 import type { Npc } from './npc'
 import { Officer, type Orders } from './officer'
+import type { Harm } from './player'
 import { other } from './roads'
 import { store, type WeaponId } from './store'
 import { Witness } from './witness'
@@ -66,6 +67,50 @@ interface Unit {
   bodies: Person[]
 }
 
+/** What each star brings, told once a session as it lights up. */
+const NEWS = [
+  [
+    'The Police Want You',
+    'Officers come on foot and by jeep. Get out of their sight to lose them.'
+  ],
+  ['Two Stars', 'Jeeps ram you now. Armed people get shot at.'],
+  ['Three Stars', 'Officers shoot on sight. Keep moving, or fight from cover.'],
+  ['Four Stars', 'The special force joins in. Roadblocks wait ahead, so take the side streets.'],
+  ['Five Stars', 'A helicopter follows you. Hide under a roof or in a narrow lane.']
+]
+
+/** Explains a death in one sentence, with what to try next time. */
+export function whyDead(harm: Harm, stars: number) {
+  switch (harm) {
+    case 'police':
+      return stars >= 3
+        ? 'The police shot you. From three stars they fire on sight, so break away early.'
+        : 'The police shot you. Put the gun away at two stars, and they hold their fire.'
+    case 'lathi':
+      return 'Officers beat you with their lathis. Run before they surround you.'
+    case 'shot':
+      return 'A gunman shot you. Fight from cover, or wear armour.'
+    case 'blast':
+      return 'An explosion caught you. A burning vehicle blows up within seconds.'
+    case 'fire':
+      return 'You burned. Step out of the flames at once.'
+    case 'crash':
+      return 'You crashed too hard. Brake before you hit something solid.'
+    case 'jump':
+      return 'You jumped out at speed. Slow down first.'
+    case 'runOver':
+      return 'A vehicle ran you over.'
+    case 'drowned':
+      return 'You ran out of air under water.'
+    case 'dog':
+      return 'A dog got the better of you. Food calms them.'
+    case 'beaten':
+      return 'You lost a fist fight. Block, or walk away.'
+    default:
+      return 'You fell too far.'
+  }
+}
+
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
 const M = new THREE.Matrix4()
@@ -107,6 +152,11 @@ export class Police {
   floor = 0
 
   /** The clothes and vehicle in the description. */
+  /** The highest star whose meaning was explained. */
+  private news = 0
+  /** How the last arrest came about, for the end card. */
+  caught = ''
+
   private wantedLook = ''
   private wantedRide: Vehicle | null = null
   private readonly witness: Witness
@@ -189,6 +239,10 @@ export class Police {
     const n = Math.max(this.floor, STARS.filter(t => this.heat >= t).length)
     if (n > this.stars) {
       sound.play('wantedUp')
+      if (n > this.news && !this.g.missions.active) {
+        this.news = n
+        this.g.notify(NEWS[n - 1][0], NEWS[n - 1][1], 'bad')
+      }
       if (!this.stars) {
         this.callAt = time + 1.5
         this.patience = 5
@@ -244,6 +298,15 @@ export class Police {
   /** Whether an officer sees you, or did a moment ago. */
   get watching() {
     return this.unseen < 2.5
+  }
+
+  /** What to press while an arrest is under way. */
+  get prompt() {
+    if (this.grip) return 'An officer has your door. Hold {W} to drive off'
+    if (!this.arresting) return ''
+    return this.g.player.inVehicle
+      ? 'Keep still to give up, or drive off'
+      : 'Keep still to give up, or run to escape'
   }
 
   get arresting() {
@@ -713,7 +776,10 @@ export class Police {
     else if (held) this.patience -= dt * 0.25
     const down = player.state === 'down'
     if (held && (still || down) && !(lethal && combat.dangerous && !down)) this.cuffs += dt
-    else this.cuffs = Math.max(0, this.cuffs - dt * 2)
+    else {
+      this.cuffs = Math.max(0, this.cuffs - dt * 2)
+      if (!this.cuffs) this.hauled = false
+    }
     if (!v && !down) {
       const up = player.person.playing('handsUp')
       if (this.arresting && !up) player.person.play('handsUp', { loop: true, upper: true })
@@ -723,6 +789,14 @@ export class Police {
       this.cuffs = 0
       // The officer beside you snaps the cuffs on.
       feet.find(o => o.far < reach)?.n.person.play('cuff')
+      this.caught = this.hauled
+        ? 'You stopped, and an officer pulled you out.'
+        : down
+          ? 'You were on the ground when an officer reached you.'
+          : v?.spec.class === 'boat'
+            ? 'A police boat came alongside while you stood still.'
+            : 'You kept still next to an officer.'
+      this.hauled = false
       this.g.busted()
     }
   }
@@ -767,11 +841,13 @@ export class Police {
     if (this.grip > 0.75) {
       this.grip = 0
       player.hauled(o.n.pos)
+      this.hauled = true
       // From here on you lie at their feet, so the cuffs come quickly.
       this.cuffs = 1.4
     }
     return o
   }
+  private hauled = false
   /** Seconds an officer has had a hand on the door. */
   private grip = 0
 

@@ -71,6 +71,8 @@ export class Plane extends Wheels {
     let lift = clamp(0.32 + 5 * a, -0.9, 0.32 + 5 * STALL)
     this.stalled = this.grounded === 0 && a > STALL && air > 5
     if (a > STALL) lift = Math.max(0.45, lift - (a - STALL) * 5.5)
+    // Braking on the runway spoils the lift, so the wheels carry the weight and can bite.
+    if (taxi) lift *= 0.2
     const force = dynamic * WING * lift
     b.centre(u.x * force * h, u.y * force * h, u.z * force * h)
     const drag = dynamic * WING * (0.024 + 0.045 * lift * lift + (a > STALL ? 0.25 : 0))

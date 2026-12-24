@@ -363,7 +363,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
   policeBoat: tune({ pull: 3.1, mass: 0.75 }),
   plane: tune({
     pull: 4.4,
-    brake: 3.4,
+    brake: 6,
     lock: 0.5,
     spring: 2,
     damp: 0.5,

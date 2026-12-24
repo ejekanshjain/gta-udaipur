@@ -271,6 +271,8 @@ export interface GameState {
   prompt: string
   /** Short message in the corner. id changes for each new one. */
   notice: { id: number; title: string; text: string; tone: 'info' | 'good' | 'bad' } | null
+  /** Why you died or were arrested, for the end card. */
+  lost: string
   mission: {
     title: string
     result?: string
@@ -403,6 +405,7 @@ const initial: GameState = {
   choice: null,
   prompt: '',
   notice: null,
+  lost: '',
   mission: null,
   blips: [],
   waypoint: null,

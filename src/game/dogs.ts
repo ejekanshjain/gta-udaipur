@@ -234,7 +234,7 @@ export class Dogs {
     d.a.bite = 0.05
     g.sound.animals.play('growl', d.a.position)
     if (d.prey?.at === 'player') {
-      g.player.strike(5 + d.nerve * 4, V.copy(d.a.position))
+      g.player.strike(5 + d.nerve * 4, V.copy(d.a.position), 'dog')
       g.camera.jolt(0.25)
       if (Math.random() < 0.5) g.sound.play('gasp', { at: g.player.pos, gain: 0.6 })
     } else if (d.prey?.at === 'person') {

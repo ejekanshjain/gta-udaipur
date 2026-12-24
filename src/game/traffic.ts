@@ -1187,22 +1187,27 @@ export class Traffic {
   /** Fills kerbside spaces near the player with parked vehicles. */
   private park() {
     const { player, streamer, fleet } = this.g
-    for (const [k, v] of this.parked)
-      if (v.position.distanceTo(player.pos) > 130) {
+    for (const [k, v] of this.parked) {
+      const d = v.position.distanceTo(player.pos)
+      // What lies behind you makes room for what comes up ahead.
+      if (d > 165 || (d > 95 && !this.inView(v.position))) {
         fleet.remove(v)
         this.parked.delete(k)
       }
+    }
     let made = 0
     for (const t of streamer.nearTiles()) {
       const a = t.parking
       for (let i = 0; i < a.length; i += PARK_STRIDE) {
         if (this.parked.size >= this.parkedMax || made > 3) return
         const d = Math.hypot(a[i] - player.pos.x, a[i + 2] - player.pos.z)
-        if (d > 105) continue
+        if (d > 145) continue
         const key = `${t.tx}:${t.tz}:${i}`
         if (this.parked.has(key) || this.taken.has(key)) continue
         P.set(a[i], a[i + 1] + 0.5, a[i + 2])
-        if (!this.hidden && d < 40 && this.inView(P)) continue
+        // Far off, a new one is a few pixels. Closer, it would pop up before your eyes.
+        const seen = this.inView(P)
+        if (!this.hidden && (seen ? d < 105 : d > 90)) continue
         const r = hash(t.tx * 977 + i, t.tz, 5)
         const size = a[i + 4]
         const kind: VehicleKind =

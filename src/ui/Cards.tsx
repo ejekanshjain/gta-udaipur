@@ -99,6 +99,7 @@ function Banner({ look }: { look: (typeof LOOK)[End] }) {
 
 function EndCard({ end }: { end: End }) {
   const mission = useGame(s => s.mission)
+  const lost = useGame(s => s.lost)
   const look = LOOK[end]
   const send = (d: 'continue' | 'retry') => store.send({ do: d })
   const root = useMenu<HTMLDivElement>(a => {
@@ -160,13 +161,13 @@ function EndCard({ end }: { end: End }) {
           </div>
         )}
         {end === 'wasted' && (
-          <p className="inked text-[1.45rem]">
-            You wake up at the hospital. The bill finds you first.
+          <p className="inked max-w-[46rem] text-center text-[1.45rem] text-balance">
+            {lost} You wake up at the hospital with a bill.
           </p>
         )}
         {end === 'busted' && (
-          <p className="inked text-[1.45rem]">
-            The police keep your weapons and send you home with a lecture.
+          <p className="inked max-w-[46rem] text-center text-[1.45rem] text-balance">
+            {lost} Bail costs money, and serious crimes cost your weapons.
           </p>
         )}
         <div className="short:mt-3 mt-6 flex gap-4">

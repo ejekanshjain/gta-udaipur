@@ -569,10 +569,10 @@ export class Crowd {
         return
       const through = this.g.combat.melee.meet(n)
       if (through < 1) {
-        if (through) player.hurt(damage * through, n.pos)
+        if (through) player.hurt(damage * through, n.pos, n.team === 'police' ? 'lathi' : 'beaten')
         return
       }
-      player.strike(damage, n.pos)
+      player.strike(damage, n.pos, n.team === 'police' ? 'lathi' : 'beaten')
       sound.play(action === 'swing' ? 'lathi' : 'punch', { at: player.pos })
       this.g.camera.jolt(0.22)
     })

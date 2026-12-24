@@ -627,8 +627,16 @@ export class Fleet {
       W.copy(at).applyQuaternion(v.quaternion).add(v.position)
       if (i % 2 ? right : left) {
         // The amber lamp sits beside the main one.
-        L.set(i % 2 ? -0.14 : 0.14, 0, 0).applyQuaternion(v.quaternion)
-        lamps.flare(L.add(W), 0.3, 1, 0.42, 0.04, look * (0.35 + dark * 0.5))
+        const out = i < 2 ? 0.26 : 0.14
+        L.set(i % 2 ? -out : out, 0, 0).applyQuaternion(v.quaternion)
+        lamps.flare(
+          L.add(W),
+          i < 2 ? 0.55 : 0.34,
+          1,
+          0.36,
+          0.02,
+          Math.min(1, look * (0.5 + dark * 0.8))
+        )
       }
       if (i < 2)
         lamps.flare(

@@ -80,7 +80,7 @@ export class Contacts {
       F.set(Math.sin(way), 0.4, Math.cos(way)).multiplyScalar(Math.min(700, speed * 30))
       sound.play('crashSmall', { at: player.pos, gain: 0.35 + Math.min(0.5, speed / 30) })
       camera.jolt(Math.min(1, 0.25 + speed * 0.05))
-      player.hurt(Math.max(3, (speed - 3) * 4.2), v.position)
+      player.hurt(Math.max(3, (speed - 3) * 4.2), v.position, 'runOver')
       if (player.health > 0) player.knock(F, V)
       return
     }

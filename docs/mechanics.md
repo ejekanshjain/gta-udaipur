@@ -44,8 +44,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Keyboard steering: small taps, building holds, instant release, a tightest bend for each class | done | driving |
 | Handling with weight, wheelspin, burnouts, handbrake turns, gear changes, and grip that depends on the surface | done | driving |
 | Damage that weakens the engine, bends the steering, loosens doors and bonnets, and bares the rims | basic | driving |
-| Headlights, full beam, indicators, and hazards by key and controller | basic | driving |
-| Film camera while driving | basic | driving |
+| Headlights, full beam, indicators, and hazards by key and controller | done | driving |
+| Film camera while driving | done | driving |
 | Passengers who sway, duck, and cry out | basic | driving |
 | Fire, wrecks, horn, radio | basic | driving |
 | Carjacking, locked cars, hot-wiring, alarms | basic | driving |
@@ -69,8 +69,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Five stars, search, escape, arrest, roadblocks, helicopter | basic | driving |
-| Officers who open the door of a stopped car and pull you out | basic | driving |
+| Five stars, search, escape, arrest, roadblocks, helicopter, and an end card that says why you lost | done | driving |
+| Officers who open the door of a stopped car and pull you out | done | driving |
 | Police boats on the lakes | basic | driving |
 | Witnesses who phone the police, and stopping them | basic | driving |
 | Police know your clothes and vehicle: change them to escape | basic | driving |

@@ -34,10 +34,10 @@ import { type Ridable, ridable } from './mounts'
 import type { Npc } from './npc'
 import { GROUP, Physics } from './physics'
 import { Player } from './player'
-import { Police } from './police'
+import { Police, whyDead } from './police'
 import { Radio } from './radio'
 import { Riding } from './riding'
-import { areaAt, Navigator, streetAt } from './roads'
+import { areaAt, drivable, Navigator, streetAt } from './roads'
 import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store, taxiFare } from './store'
@@ -595,7 +595,11 @@ export class Game {
         this.talk.commentary.say('crash')
       }
       if (k > 0.45)
-        this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12) * this.economy.brace(v), null)
+        this.player.hurt(
+          k * (v.spec.class === 'bike' ? 26 : 12) * this.economy.brace(v),
+          null,
+          'crash'
+        )
       if (force > 6.5 && v.spec.class === 'bike' && this.player.vehicle === v) {
         const push = new THREE.Vector3(
           Math.sin(v.heading),
@@ -683,6 +687,7 @@ export class Game {
   }
 
   wasted() {
+    store.set({ lost: whyDead(this.player.harm, this.police.stars) })
     this.economy.feed.post('death')
     this.stats.deaths++
     this.sound.play('wasted')
@@ -690,6 +695,7 @@ export class Game {
   }
 
   busted() {
+    store.set({ lost: this.police.caught })
     this.economy.caught(this.police.stars)
     this.economy.feed.post('arrest')
     this.stats.arrests++
@@ -728,16 +734,24 @@ export class Game {
   /** After the Wasted or Busted card: hospital or police station, with a bill. */
   private async recoverFrom(kind: 'wasted' | 'busted') {
     const at = kind === 'wasted' ? HOSPITAL : STATION
-    const near = this.nav.nodeNear(at.x, at.z)
-    const x = this.world.nodes[near * 2] + 4
-    const z = this.world.nodes[near * 2 + 1] + 2
+    // You come out onto the edge of a street and look along it, so no wall stands in the way of the view.
+    const w = this.world
+    const road = w.nearestRoad(at.x, at.z, 400, e => drivable(w, e) && w.edgeWidth[e] > 5)
+    let [x, z, heading] = [at.x, at.z, at.heading]
+    if (road) {
+      const side = w.edgeWidth[road.edge] / 2 - 0.6
+      const clear = !this.occupancy.blocked(road.x - road.dz * side, road.z + road.dx * side)
+      x = road.x - road.dz * side * (clear ? 1 : -1)
+      z = road.z + road.dx * side * (clear ? 1 : -1)
+      heading = Math.atan2(road.dx, road.dz)
+    }
     this.calm()
     const { fee, strip } = this.economy.bill(kind)
     this.pay(-fee)
     if (strip) this.combat.strip()
-    this.player.revive(x, z, at.heading)
+    this.player.revive(x, z, heading)
     store.set({ screen: 'loading' })
-    await this.travel(x, z, at.heading)
+    await this.travel(x, z, heading)
     store.set({ screen: 'play' })
     this.input.active = true
     this.notify(
@@ -1451,7 +1465,8 @@ export class Game {
     else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()
     else if (player.state === 'riding') text = this.riding.prompt()
     if (player.state === 'foot' && !player.frozen) text = this.fauna.dogs.prompt(text)
-    if (this.police.arresting) text = 'Keep still to give up, or run to escape'
+    const law = this.police.prompt
+    if (law) text = law
     store.set({ prompt: text || this.hints.text() })
   }
 

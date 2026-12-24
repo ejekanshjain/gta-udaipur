@@ -21,6 +21,21 @@ const V = new THREE.Vector3()
 const M = new THREE.Matrix4()
 const S = new THREE.Vector3()
 
+/** What can hurt the hero. */
+export type Harm =
+  | 'police'
+  | 'shot'
+  | 'blast'
+  | 'fire'
+  | 'crash'
+  | 'jump'
+  | 'fall'
+  | 'runOver'
+  | 'drowned'
+  | 'dog'
+  | 'beaten'
+  | 'lathi'
+
 type State = 'foot' | 'boarding' | 'driving' | 'riding' | 'swim' | 'down' | 'dead' | 'climb'
 
 /** The hero you control: walking, climbing, swimming, driving, fighting, and getting hurt. */
@@ -365,7 +380,7 @@ export class Player {
     this.breath = THREE.MathUtils.clamp(this.breath + (under ? -dt / 28 : dt / 3.5), 0, 1)
     if (this.breath > 0 || this.g.time - this.gaspAt < 1) return
     this.gaspAt = this.g.time
-    this.hurt(9, null)
+    this.hurt(9, null, 'drowned')
   }
 
   /**
@@ -1125,7 +1140,7 @@ export class Player {
     }
     this.place(at.x, at.z, h, y)
     if (fast) {
-      this.hurt(Math.abs(v.speed) * 0.9, null)
+      this.hurt(Math.abs(v.speed) * 0.9, null, 'jump')
       if (this.health > 0) this.knock(vel.multiplyScalar(12), vel)
     }
   }
@@ -1174,10 +1189,27 @@ export class Player {
     this.g.sound.play('bodyFall', { at: this.pos })
   }
 
+  /** What hurt the hero last, for the card that explains a death. */
+  harm: Harm = 'fall'
+  /** Police bullets taken lately, in health points, and when the last one hit. */
+  private volley = 0
+  private volleyAt = 0
+
   /** from is where the harm came from, for the direction arc. */
-  hurt(amount: number, from: THREE.Vector3 | null) {
+  hurt(amount: number, from: THREE.Vector3 | null, by: Harm = 'fall') {
     if (this.state === 'dead' || this.g.safe || this.carried || this.g.cheats.invincible) return
+    if (by === 'police') {
+      // However many officers fire, full health lasts long enough to turn, duck, or drive off.
+      const { time, police } = this.g
+      const drain = (this.speed > 7 ? 3.4 : 5) + police.stars * 0.9
+      this.volley = Math.max(0, this.volley - (time - this.volleyAt) * drain)
+      this.volleyAt = time
+      amount = Math.min(amount, 20 - this.volley)
+      if (amount < 0.5) return
+      this.volley += amount
+    }
     this.hurtAt = this.g.time
+    this.harm = by
     const soak = Math.min(this.armour, amount * 0.75)
     this.armour -= soak
     this.health -= amount - soak
@@ -1189,9 +1221,9 @@ export class Player {
   }
 
   /** Takes a punch or a stick: reels back and drops whatever they were doing. */
-  strike(amount: number, from: THREE.Vector3) {
+  strike(amount: number, from: THREE.Vector3, by: Harm = 'beaten') {
     if (this.state !== 'foot' || this.g.safe) return
-    this.hurt(amount, from)
+    this.hurt(amount, from, by)
     if (this.health <= 0) return
     V.copy(this.pos).sub(from).setY(0).normalize()
     this.stunned = this.person.stagger(V, 0.35) * 0.6

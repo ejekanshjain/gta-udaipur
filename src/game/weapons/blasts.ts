@@ -196,7 +196,7 @@ export class Fires {
     const p = player.person.root.position
     fx.flame(p.x, p.y + 0.5, p.z, 0.7)
     fx.flame(p.x + Math.sin(time * 8) * 0.12, p.y + 0.95, p.z, 0.45)
-    if (burn) player.hurt(2.6, null)
+    if (burn) player.hurt(2.6, null, 'fire')
     if (time > this.seenAt) {
       this.seenAt = time + 12
       g.notify('You Are on Fire', 'Roll with {Space} while aiming, or jump in the lake.', 'bad')
@@ -353,7 +353,7 @@ export class Blasts {
         .setY(2)
         .normalize()
         .multiplyScalar(120 + 200 * k)
-      g.player.hurt(130 * k * power, at)
+      g.player.hurt(130 * k * power, at, 'blast')
       if (g.player.health > 0 && k > 0.2 && !g.player.inVehicle) g.player.knock(F)
     }
     for (const v of g.fleet.all) {

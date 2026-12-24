@@ -148,7 +148,7 @@ export class Ballistics {
           : g.player.pos
       const t = capsule(O, D, feet, tall(g.player.person), 0.26)
       if (t !== null && t < dist) {
-        g.player.hurt(power, by instanceof Object ? by.pos : O)
+        g.player.hurt(power, by instanceof Object ? by.pos : O, this.gunOf(by))
         E.copy(O).addScaledVector(D, t)
         return { keep: 0, dist: t }
       }
@@ -282,7 +282,7 @@ export class Ballistics {
     // A round through the tank starts a leak that catches fire.
     if (near && v.spec.class !== 'boat' && Math.random() < power / 420) v.burning = true
     if (v === g.player.vehicle && s.by !== 'player' && Math.random() < 0.6)
-      g.player.hurt(power * 0.3, s.by instanceof Object ? s.by.pos : O)
+      g.player.hurt(power * 0.3, s.by instanceof Object ? s.by.pos : O, this.gunOf(s.by))
     else if (v.spec.class === 'bike') this.occupant(v, power * 0.5, s)
     fx.impact('metal', E, N, 1, v)
     return 0
@@ -315,11 +315,19 @@ export class Ballistics {
       )
   }
 
+  /** Who fired at the player. Shots without a name come from police boats and helicopters while you are wanted. */
+  private gunOf(by: Shot['by']) {
+    return (by instanceof Object ? by.team === 'police' : this.g.police.stars > 0)
+      ? 'police'
+      : 'shot'
+  }
+
   /** Someone inside is in the line of fire. */
   private occupant(v: Vehicle, power: number, s: Shot) {
     const { g } = this
     if (v === g.player.vehicle) {
-      if (s.by !== 'player') g.player.hurt(power * 0.55, s.by instanceof Object ? s.by.pos : O)
+      if (s.by !== 'player')
+        g.player.hurt(power * 0.55, s.by instanceof Object ? s.by.pos : O, this.gunOf(s.by))
       return
     }
     for (const [n, seat] of g.seats)
