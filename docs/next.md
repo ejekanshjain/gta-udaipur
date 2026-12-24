@@ -61,6 +61,8 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Sky and water: the sun's glow before sunset is wider and whiter than in photos. The water at dusk is darker than in photos. On low, the lakes mirror no buildings or lamps, so they are nearly black at night.
 - Lake Pichola: the banks from Lal Ghat to Gangaur Ghat, Hanuman Ghat, and Ambrai are built house by house. Still open: only one hotel copies its real front, the east bank south of Lal Ghat keeps 5 to 10 m of ghat in front of its houses, houses on the slope behind the first row keep the older fronts, and old trees between the houses are fewer than in photos. A boat close to the west bank cannot see Sajjangarh over the roofs. Strings of bulbs on the roofs show from the terrace, not from across the water at night.
 - City Palace from the lake: Fateh Prakash is lower and plainer than in photos, the bare masonry on the big wall has rounder edges than the real patches, and the hotel range has no paired windows. Chetak, Court, and Sukhadia Circle, the Fateh Sagar road, and Saheliyon ki Bari street have not been compared again.
+- Door pictures on old houses: five exist. Camel, peacock, parrots, lotus, and wedding greetings need new painted textures in `tools/bake_textures.py`.
+- Lake Palace and Jag Mandir have not been brought to the standard of the City Palace's lake face. Use the same weathering (`src/world/landmarks/aging.ts`).
 - Open ground round Court Circle, Fatehpura, and Savina is still bare sand behind the roadside plots. Real plots have walls, sheds, and parked lorries.
 - Hiran Magri main road, 100 Feet Road, and University Road have not been driven since their plots were filled.
 

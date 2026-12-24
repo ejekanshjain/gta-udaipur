@@ -1422,3 +1422,131 @@ function dial(k: Kit, f: Line, s: number, y: number, r: number) {
       TONE.black
     )
 }
+
+/**
+ * The small square at the gate of Gangaur Ghat, where the story starts: an old banyan on a stone platform,
+ * a wall shrine, a tea stall, upturned boats, flower baskets, and the garden wall of the haveli.
+ */
+export function gangaurChowk(k: Kit) {
+  const r = random(4120)
+  const worn = hex('#b9ad98')
+  const old = hex('#9d9585')
+  // Paving of three ages breaks up the slope: worn slabs down the middle, cobbles at the houses.
+  k.drape(rect(-116, -416.5, -104, -399), L.PAVER, worn, 0.04)
+  k.drape(rect(-104, -412, -100.6, -398.2), L.COBBLE, old, 0.04)
+  k.drape(rect(-126, -402, -116, -398), L.COBBLE, old, 0.04)
+  k.drape(ring(-120.3, -405.6, 5, 10), L.COBBLE, shade(old, 0.92), 0.05)
+  // The banyan stands on a chabutra with two steps, where people sit through the afternoon.
+  const [tx, tz] = [-120.3, -405.6]
+  const base = k.low(ring(tx, tz, 3.4, 8)) - 0.6
+  const top = k.high(ring(tx, tz, 2.6, 8)) + 0.5
+  k.slab(ring(tx, tz, 3.1, 8, Math.PI / 8), base, top - 0.25, L.ASHLAR, stone, L.ASHLAR, slate)
+  k.slab(ring(tx, tz, 2.6, 8, Math.PI / 8), base, top, L.DIRT, hex('#b5a58a'), L.ASHLAR, stone)
+  k.tree(TREE.banyan, tx, tz, 1.15, top)
+  // A lamp-black stone smeared with vermilion leans on the trunk, under a saffron flag.
+  k.m.box(tx + 0.9, top, tz - 0.7, 0.22, 0.5, 0.16, 0.8, 0.6, L.PAINT, hex('#d8552a'), 1)
+  k.flag(tx + 1.2, top, tz - 0.9, 3.2, hex('#e8742a'))
+  // The wall shrine beside the shops: a white niche under a small dome.
+  const [sx, sz] = [-108.4, -399.2]
+  const sy = k.g(sx, sz)
+  k.slab(rect(sx - 0.8, sz - 0.7, sx + 0.8, sz + 0.7), sy - 0.8, sy + 0.55, L.WHITE, white, L.WHITE)
+  k.chhatri(sx, sy + 0.55, sz, 0.62, 1.15, white, { dome: hex('#e8742a'), tip: GOLD, solid: true })
+  k.m.box(sx, sy + 0.55, sz, 0.2, 0.42, 0.14, 1, 0, L.PAINT, hex('#c9401f'), 1)
+  k.flag(sx + 0.7, sy + 0.55, sz + 0.6, 2.6, hex('#c9401f'))
+  // Marigolds and roses for the ghat, sold from flat cane baskets on the ground.
+  for (const [x, z, tone] of [
+    [-107.1, -399.7, '#e8a01c'],
+    [-106.3, -400.1, '#d8552a'],
+    [-109.9, -400.2, '#f0c22a'],
+    [-117.6, -408.6, '#e8a01c'],
+    [-116.9, -407.9, '#c93a4a'],
+    [-117, -406.9, '#f0c22a']
+  ] as const) {
+    const y = k.g(x, z)
+    k.m.lathe(
+      x,
+      y,
+      z,
+      [
+        [0.3, 0],
+        [0.42, 0.16],
+        [0.4, 0.18]
+      ],
+      10,
+      L.WOOD,
+      hex('#b08a54')
+    )
+    k.m.lathe(
+      x,
+      y + 0.15,
+      z,
+      [
+        [0.38, 0],
+        [0.26, 0.12],
+        [0.02, 0.2]
+      ],
+      10,
+      L.PAINT,
+      hex(tone)
+    )
+  }
+  // Tea at the corner of the footpath, and a fruit cart on the lane side.
+  teaStall(k.m, { x: -102.4, y: k.g(-102.4, -407.6), z: -407.6, dx: 0, dz: 1 }, r, k.s)
+  cart(k.m, { x: -113.4, y: k.g(-113.4, -414.4), z: -414.4, dx: 1, dz: 0 }, r)
+  // The haveli's garden wall closes the gap to the shops. Two fishing boats lie upturned against it.
+  const wall = new Line(-125.6, -397.4, -116, -397.4)
+  const w0 = k.low([wall.flat(0), wall.flat(wall.len)]) - 0.6
+  const w1 = k.high([wall.flat(0), wall.flat(wall.len)]) + 1.9
+  k.bar(wall, 0, wall.len, w0, w1, -0.22, 0.22, L.STAINED, hex('#e6dcc6'))
+  k.bar(wall, -0.1, wall.len + 0.1, w1, w1 + 0.14, -0.3, 0.3, L.WHITE, cream)
+  k.block(wall, 0, wall.len, w0, w1 + 0.14, -0.22, 0.22)
+  for (const [x, z, g] of [
+    [-121.5, -392.5, 1.1],
+    [-120.3, -381, 1.25],
+    [-119.6, -368, 1],
+    [-120.8, -354, 1.15]
+  ])
+    k.tree(z === -381 ? TREE.banyan : TREE.neem, x, z, g)
+  for (const [z, lift, tone] of [
+    [-399.3, 0, '#7a5a3c'],
+    [-400.6, 0, '#3f6f8a'],
+    [-399.9, 0.55, '#8a3b2e']
+  ] as const) {
+    const y = k.g(-122, z) + 0.34 + lift
+    k.limb(
+      [
+        [-124.9, y - 0.05, z, 0.05],
+        [-124.2, y, z, 0.34],
+        [-122.4, y + 0.04, z, 0.52],
+        [-120.6, y, z, 0.4],
+        [-119.6, y - 0.05, z, 0.08]
+      ],
+      hex(tone),
+      8,
+      L.WOOD,
+      0.62
+    )
+  }
+  k.block(
+    new Line(-124.9, -399.2, -119.6, -399.2),
+    0,
+    5.3,
+    k.g(-122, -400) - 0.3,
+    k.g(-122, -400) + 1.2,
+    -0.6,
+    1.7
+  )
+  // A stone trough and a hand pump, where cows drink on the way down to the water.
+  const [px, pz] = [-102.2, -400]
+  const py = k.g(px, pz)
+  k.slab(
+    rect(px - 0.9, pz - 0.5, px + 0.9, pz + 0.5),
+    py - 0.6,
+    py + 0.5,
+    L.ASHLAR,
+    slate,
+    L.ASHLAR
+  )
+  k.m.tube(px + 1.3, py, pz, 0.05, 0.05, 1.1, 6, L.PAINT, TONE.iron)
+  k.m.box(px + 1.1, py + 1.05, pz, 0.32, 0.05, 0.04, 1, 0, L.PAINT, TONE.iron, 1)
+}

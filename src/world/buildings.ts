@@ -496,8 +496,7 @@ function frontage(
   // Ground floor, one quad per bay.
   const doorBay = Math.floor(s.r() * bays)
   const bay: number[] = []
-  const painted =
-    old && !shop && hash(b.seed, 67) < (b.type === BUILDING.haveli || b.use ? 0.7 : 0.3)
+  const picture = shop ? 0 : (c.picture?.(b) ?? 0)
   for (let k = 0; k < bays; k++) {
     const u = lerp(a, d, k / bays)
     const w = lerp(a, d, (k + 1) / bays)
@@ -522,9 +521,9 @@ function frontage(
     else
       layer =
         k === doorBay ? L.MD_DOOR : s.r() < 0.55 ? L.MD_WIN : s.r() < 0.4 ? L.SH_SHUT_A : L.MD_BLANK
-    // Painted elephants and riders face the door from both sides.
-    const figure = painted && Math.abs(k - doorBay) === 1
-    if (figure) layer = hash(b.seed, 68) < 0.62 ? L.HV_ELEPHANT : L.HV_HORSE
+    // Painted animals and court scenes face the door from both sides.
+    const figure = picture > 0 && Math.abs(k - doorBay) === 1
+    if (figure) layer = picture
     const flip = figure ? k > doorBay : MIRROR.has(layer) && s.r() < 0.5
     const [u0, u1] = flip ? [1, 0] : [0, 1]
     m.wall(

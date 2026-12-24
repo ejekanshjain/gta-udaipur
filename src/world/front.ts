@@ -17,6 +17,8 @@ export interface BuildContext {
   solid: Solid
   /** Collects light heads as x, y, z. */
   lamps: number[]
+  /** The texture layer a house paints beside its door, or 0. See doorPicture. */
+  picture?: (b: Building) => number
 }
 
 /** One building with its colours and storeys worked out. */

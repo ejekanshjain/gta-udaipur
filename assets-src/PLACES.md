@@ -128,7 +128,9 @@ Houses come in three ages: a fifth newly painted, a third neglected with bare br
 
 **In the game:** The paving lies 1.2 m above the lake with steps into the water. The gate has three tall cusped arches, iron balconies over a tiled band, and three open pavilions that rise past its battlements. The bastion is pale grey stone. The haveli has its dark carved gallery and the painted procession along its foot.
 
-**Still wrong:** The street side of the gate has plain windows where the real one has a colonnade. The tiles are plain bands of colour.
+The way to the gate is a small square, 26 by 18 m, where the story starts. An old banyan stands on a stone platform with a saffron flag. Round it are a wall shrine, a tea stall, a fruit cart, flower baskets, two upturned boats, parked scooters, and the haveli's garden wall with trees behind. Fifteen invented houses in `src/world/infill.ts` fill the slope east of the haveli, which the map left as 35 by 85 m of bare paving, with a footpath between them. Old houses paint one of five pictures beside their doors, and no picture repeats within 60 m.
+
+**Still wrong:** The street side of the gate has plain windows where the real one has a colonnade. The tiles are plain bands of colour. The fifteen houses on the slope are invented, because no open photo shows them. The door pictures are an elephant, a horse, and three court scenes. Camel, peacock, parrots, lotus, and wedding greetings still need painted textures.
 
 **Viewpoints:** `gangaur`, `gangaur_street`, `bagore`
 

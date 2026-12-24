@@ -29,6 +29,7 @@ import {
   WHITE
 } from './mesh'
 import { Occupancy } from './occupancy'
+import { doorPicture } from './paintings'
 import { BAND, bandV, cart, cellUv, mast, panel } from './props'
 import { hash, noise, pick, random } from './rand'
 import { atSquare, PLAZAS, SQUARES } from './squares'
@@ -299,6 +300,7 @@ export class Tiler {
       ground: g,
       covered: (x: number, z: number, s: Building) => this.built.at(x, z, s),
       gap: (x: number, z: number) => this.roadGap(x, z),
+      picture: (b: Building) => doorPicture(this.w, b),
       shore: (x: number, z: number) => this.w.shoreAt(x, z),
       solid,
       lamps

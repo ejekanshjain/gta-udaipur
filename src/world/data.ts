@@ -1,6 +1,7 @@
 /** Loads and indexes the packed world map built by tools/build_map.py. Runs on the main thread and in the mesh worker. */
 import type { Look } from './fronts'
 import { LOOKS } from './houses'
+import { INFILL } from './infill'
 import { LAKE_ROW } from './lakerow'
 
 /** Road classes, widest first. Traffic uses 0 to 5. */
@@ -530,17 +531,31 @@ export class World {
     return this.bindex[(tz * this.h.nx + tx) * 2 + 1]
   }
 
-  /** The houses of LAKE_ROW, listed under the tile that holds their first corner. */
+  /** The houses of LAKE_ROW and INFILL, listed under the tile that holds their first corner. */
   private lakeRow() {
     const by = new Map<number, Building[]>()
-    for (const [type, floors, seed, ...c] of LAKE_ROW) {
+    const add = (b: Omit<Building, 'pts' | 'setback'>, c: readonly number[]) => {
       const pts: Point[] = []
       for (let i = 0; i < c.length; i += 2) pts.push([c[i], c[i + 1]])
       const [tx, tz] = this.tileOf(...pts[0])
       const key = tz * this.h.nx + tx
-      const b = { type, height: floors * 3.3, floors, use: USE.none, zone: ZONE.lakefront }
-      by.set(key, [...(by.get(key) ?? []), { ...b, front: 255, setback: 0, seed, pts }])
+      by.set(key, [...(by.get(key) ?? []), { ...b, setback: 0, pts }])
     }
+    for (const [type, floors, seed, ...c] of LAKE_ROW)
+      add(
+        {
+          type,
+          height: floors * 3.3,
+          floors,
+          use: USE.none,
+          zone: ZONE.lakefront,
+          front: 255,
+          seed
+        },
+        c
+      )
+    for (const [type, floors, seed, front, ...c] of INFILL)
+      add({ type, height: floors * 3.3, floors, use: USE.none, zone: ZONE.old, front, seed }, c)
     return by
   }
 
