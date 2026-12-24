@@ -854,7 +854,8 @@ export class Traffic {
   private honk(c: Car) {
     const { time, player } = this.g
     if (time < this.hootAt || c.v.position.distanceToSquared(player.pos) > 10000) return
-    this.hootAt = time + 0.22
+    // The street hoots all day, but in turns.
+    this.hootAt = time + 0.9 + Math.random() * 1.4
     const k = c.v.spec
     const id =
       k.class === 'bike' || k.kind === 'auto'
@@ -871,6 +872,7 @@ export class Traffic {
   private hootAt = 0
 
   /** Leans on the horn. */
+  private rageAt = 0
   private hoot(c: Car, how: number) {
     const id =
       TWO.has(c.v.kind) || c.v.kind === 'auto'
@@ -878,7 +880,10 @@ export class Traffic {
         : c.v.spec.class === 'heavy'
           ? 'hornTruck'
           : 'horn'
-    for (let i = 0; i < 2 + how * 4; i++)
+    // One angry driver at a time is enough to make the point.
+    if (this.g.time < this.rageAt) return
+    this.rageAt = this.g.time + 2.2
+    for (let i = 0; i < 2 + how * 3; i++)
       this.g.later(i * 0.24, () =>
         this.g.sound.play(id, { at: c.v.position, gain: 0.75 + how * 0.25, rate: 0.94 })
       )

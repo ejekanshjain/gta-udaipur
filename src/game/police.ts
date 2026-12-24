@@ -86,8 +86,6 @@ export function whyDead(harm: Harm, stars: number) {
       return stars >= 3
         ? 'The police shot you. From three stars they fire on sight, so break away early.'
         : 'The police shot you. Put the gun away at two stars, and they hold their fire.'
-    case 'lathi':
-      return 'Officers beat you with their lathis. Run before they surround you.'
     case 'shot':
       return 'A gunman shot you. Fight from cover, or wear armour.'
     case 'blast':
@@ -129,6 +127,8 @@ export class Police {
   private unseen = 0
   private told = false
   private callAt = 0
+  /** Until this time, bystanders tell officers where you are. */
+  private tipped = 0
   private beatAt = 0
   private blockAt = 0
   private shoutAt = 0
@@ -244,6 +244,7 @@ export class Police {
         this.news = n
         this.g.notify(NEWS[n - 1][0], NEWS[n - 1][1], 'bad')
       }
+      this.tipped = Math.max(this.tipped, time + (this.stars ? 5 : 11))
       if (!this.stars) {
         this.callAt = time + 1.5
         this.patience = 5
@@ -305,7 +306,7 @@ export class Police {
   get prompt() {
     if (this.grip) return 'An officer has your door. Hold {W} to drive off'
     if (!this.arresting)
-      return this.g.time < this.grabAt - 2.3 ? 'An officer has hold of you. Keep running' : ''
+      return this.g.time < this.grabAt - 4.8 ? 'An officer has hold of you. Keep running' : ''
     return this.g.player.inVehicle
       ? 'Keep still to give up, or drive off'
       : 'Keep still to give up, or run to escape'
@@ -565,7 +566,8 @@ export class Police {
       this.goHome(dt)
       return
     }
-    const seen = this.sees()
+    // People point the way until the first officers get there, so nobody walks off before the chase began.
+    const seen = this.sees() || (time < this.tipped && !this.disguised)
     if (seen) {
       this.unseen = 0
       this.spotted()
@@ -878,7 +880,7 @@ export class Police {
   grab(o: Officer) {
     const { player, time, sound } = this.g
     if (time < this.grabAt || player.state !== 'foot' || player.stunned > 0) return
-    this.grabAt = time + 3.5
+    this.grabAt = time + 6
     this.patience = Math.min(this.patience, 0)
     o.n.person.play('take', { rate: 1.6, upper: true })
     player.vel.multiplyScalar(0.25)
@@ -886,9 +888,23 @@ export class Police {
     player.stamina = Math.max(0, player.stamina - 0.15)
     sound.play('bodyFall', { at: player.pos, gain: 0.4 })
     this.g.camera.jolt(0.18)
-    if (this.stars > 1) this.g.crowd.swing(o.n, 9, 'swing')
+    if (this.stars > 1) this.lathi(o)
   }
   private grabAt = 0
+
+  /** One blow at a time, however many officers stand round you. The last one puts you down for the cuffs. */
+  lathi(o: Officer) {
+    const { player, time, crowd } = this.g
+    if (time < this.blowAt || player.state !== 'foot') return
+    this.blowAt = time + 1.7
+    crowd.swing(o.n, 9, 'swing')
+    if (player.health > 25) return
+    this.g.later(0.25, () => {
+      if (player.state === 'foot' && this.stars)
+        player.knock(P.copy(player.pos).sub(o.n.pos).setY(0.2).normalize().multiplyScalar(120))
+    })
+  }
+  private blowAt = 0
 
   /** At five stars a helicopter circles overhead and fires in bursts. */
   private fly(o: Orders, dt: number) {
@@ -1088,6 +1104,7 @@ export class Police {
   reset() {
     this.witness.stop()
     this.told = false
+    this.tipped = 0
     this.heat = 0
     this.floor = 0
     this.unseen = 0

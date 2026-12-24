@@ -124,7 +124,7 @@ export class Officer {
     }
     if (front && !inside && d < 1.75 && run > 2.5) g.police.grab(this)
     if (front && !inside && d < 1.9 && !this.g.police.arresting && this.g.police.patience <= 0)
-      g.crowd.swing(n, 9, 'swing')
+      g.police.lathi(this)
   }
 
   /** High heat: fire in bursts from a distance, then run to a new angle. */

@@ -58,6 +58,8 @@ export class GameCamera {
   /** Speed that trails the real one, so the view hangs back when you pull away and closes in when you brake. */
   private trail = 0
   private climb = 0
+  /** Metres the view hangs back when the vehicle pulls away. */
+  private hang = 0
   private sway = 0
   private facing: number | null = null
   private bump = 0
@@ -391,12 +393,19 @@ export class GameCamera {
     const fz = Math.cos(yaw) * cp
     RIGHT.set(-Math.cos(yaw), 0, Math.sin(yaw))
     // The view swings a little to the outside of a bend, and hangs back when you pull away.
+    // A crash stops the vehicle at once, but the view closes in softly.
+    const hang = THREE.MathUtils.clamp(
+      Math.sign(t.speed) * (t.speed - this.trail) * 0.22,
+      -0.9,
+      1.6
+    )
+    this.hang += (hang - this.hang) * Math.min(1, dt * 5)
     this.sway += ((t.heading === null ? 0 : t.lean) - this.sway) * Math.min(1, dt * 4)
     const far =
       t.distance * this.zoom * (1 - this.aim) +
       this.now.back * this.aim +
       Math.min(1.6, Math.abs(t.speed) * 0.035) +
-      THREE.MathUtils.clamp(Math.sign(t.speed) * (t.speed - this.trail) * 0.22, -0.9, 1.6)
+      this.hang
     let side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + this.now.side * this.aim
     side += this.sway * 5
     if (t.heading === null && side) {

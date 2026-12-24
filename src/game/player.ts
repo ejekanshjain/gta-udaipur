@@ -1208,6 +1208,8 @@ export class Player {
       if (amount < 0.5) return
       this.volley += amount
     }
+    // The lathi beats you down for an arrest. It never kills.
+    if (by === 'lathi') amount = Math.min(amount, Math.max(0, this.health - 6))
     this.hurtAt = this.g.time
     this.harm = by
     const soak = Math.min(this.armour, amount * 0.75)

@@ -290,6 +290,11 @@ if (vLeaf.w > 0.5 && leaf.a < 0.38) discard;
 // Dust and dry air leave Udaipur's leaves olive, not lime.
 diffuseColor.rgb = mix(vec3(dot(leaf.rgb, vec3(0.3, 0.59, 0.11))), leaf.rgb, 0.8) * vLeaf.rgb * mix(vec3(1.0), vec3(1.0, 0.9, 0.86), vLeaf.w);`
 
+/** Leaves right in front of the camera thin out, so a branch never blocks the view. */
+const NEAR_FADE = /* glsl */ `
+float close = distance(vWorld, cameraPosition);
+if (vLeaf.w > 0.5 && close < 5.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(1.2, 5.0, close)) discard;`
+
 /** Instanced trees: scanned leaf clusters close by, and lit billboards further out. */
 export class Vegetation {
   readonly group = new THREE.Group()
@@ -338,7 +343,7 @@ export class Vegetation {
         #endif`,
       fragmentHead: 'uniform sampler2D uLeaf; varying vec2 vUvLeaf; varying vec4 vLeaf;',
       rough: true,
-      map: LEAF_MAP,
+      map: LEAF_MAP + NEAR_FADE,
       // Light passes through leaves, so both sides shade from the crown's outward normal.
       normal: 'if (vLeaf.w > 0.5) normal = normalize(vNormal);',
       emissive: /* glsl */ `
