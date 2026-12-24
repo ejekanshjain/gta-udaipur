@@ -771,6 +771,15 @@ export class Script {
     return d
   }
 
+  /** Ties a boat up whenever you step off it, so it waits where you left it. */
+  moor(v: Vehicle) {
+    this.always(() => {
+      if (this.g.player.vehicle === v || v.wrecked) return
+      const { y } = v.body.linvel()
+      v.body.setLinvel({ x: 0, y, z: 0 }, false)
+    })
+  }
+
   /** Takes a share of the damage off a vehicle, so bumps do not end a long drive. It never falls below least. */
   tough(v: Vehicle, soak = 0.5, least = 0) {
     v.soak = soak

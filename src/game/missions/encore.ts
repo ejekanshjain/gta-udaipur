@@ -331,6 +331,7 @@ export const ENCORE: MissionDef[] = [
       const launch = () => {
         const v = m.vehicle('speedBoat', -67.9, 107.3, -2.64)
         m.failIf(() => v.wrecked, 'Your boat sank.')
+        m.moor(v)
         return v
       }
       const dock = { x: -407, z: -178, heading: 0.1 }

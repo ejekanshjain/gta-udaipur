@@ -613,6 +613,7 @@ export const STORY: MissionDef[] = [
       const launch = () => {
         const v = m.vehicle('speedBoat', -67.9, 107.3, -2.64)
         m.failIf(() => v.wrecked, 'Your boat sank.')
+        m.moor(v)
         return v
       }
       let veer: Npc | null = null

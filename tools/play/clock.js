@@ -26,19 +26,24 @@
     for (const [, f] of q) f(now)
     T.steps++
   }
-  const tick = () => {
-    raf(tick)
+  /** Lets the story react between two steps, as it does between two real frames. */
+  const settle = async () => {
+    for (let i = 0; i < 16; i++) await null
+  }
+  const tick = async () => {
     const from = real()
     // Streets that still load would let a fast vehicle fall through, so time almost stops until they are solid.
     if (T.budget && T.live?.() && T.hold?.()) {
       T.draw = true
       T.skew += last + 0.5 - performance.now()
       once(last + 0.5)
+      raf(tick)
       return
     }
     if (!T.budget || !T.live?.()) {
       T.draw = true
       once(performance.now())
+      raf(tick)
       return
     }
     do {
@@ -46,7 +51,9 @@
       T.skew += last + T.step - performance.now()
       T.draw = real() - from > T.budget
       once(last + T.step)
+      await settle()
     } while (!T.draw && T.budget && T.live() && !T.hold?.())
+    raf(tick)
   }
   raf(tick)
 
