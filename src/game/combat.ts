@@ -227,6 +227,7 @@ export class Combat {
   }
 
   select(id: WeaponId) {
+    this.g.sound.expect(spec(id).sound, 'silenced', 'shellDrop', 'bulletStone')
     if (!this.ammo[id].owned || id === this.current) return
     this.melee.reset()
     this.current = id

@@ -558,4 +558,8 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Compare the pitch of men and women in 880 recordings | Men sound lower | Speech 178 against 242 Hz. Falls and screams of men were as high as those of women, so the game lowers them by 12 percent | measured | fixed |
 | Drive with the radio on, crash, and use the horn | Speech stays above the engine | Engine 9 to 18 dB under speech, except while speech pauses | sound log | fine |
 | Stand at the aarti, ghat, station, night bazaar, and in a storm | Each place has its own background | As expected, and nothing clips at the default volume | sound log | fine |
+| Start a mission at 5 Mbit/s with nothing loaded | Every line starts with its subtitle | The voices of the mission took 1.9 s and were there before the talk. 7 lines started within 32 ms | sound log | fixed |
+| Meet people at 5 Mbit/s right after a jump across the map | Nobody speaks late | Three gasps stayed silent while their voices loaded | sound log | fine |
+| Empty a submachine gun in a crowd | The crowd gasps once | It gasped at every shot, now once | sound log | fixed |
+| Run from the police, and gallop on a horse | The commentator chants | Once each time | sound log | fine |
 | Fall 14 m | A scream on the way down, then the landing | As expected | sound log | fine |

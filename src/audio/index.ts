@@ -371,6 +371,11 @@ export class Sound {
     this.bank?.space(kind)
   }
 
+  /** Gets sounds ready that are about to play, so the first one is already the right one. */
+  expect(...ids: SoundId[]) {
+    this.fresh?.warm(ids)
+  }
+
   play(id: SoundId, o: { at?: THREE.Vector3; gain?: number; rate?: number } = {}): void {
     this.shot(id, o.at, o.gain ?? 1, o.rate ?? 1)
   }
