@@ -55,7 +55,7 @@ export class Cheats {
   /** Codes you have entered at least once, so the menu can list them. */
   private found = new Set<string>()
   private reveal = false
-  /** Whether a cheat was used since the mission began, which costs its record. */
+  /** Whether a cheat helped with the mission or activity under way, which costs its record. */
   tainted = false
   private readonly buffer = new CodeBuffer()
   private readonly pressed: string[] = []
@@ -116,6 +116,11 @@ export class Cheats {
   /** No harm from landing. */
   get soft() {
     return this.falling || this.has('LANGOOR') || this.has('RANAJI')
+  }
+
+  /** Starts a clean record for a mission or activity. Cheats already on still count against it. */
+  begin() {
+    this.tainted = this.on.size > 0
   }
 
   /** Looks a code up by its letters or its phone number, and enters it. Returns false when there is none. */

@@ -18,7 +18,7 @@ export function Cheats() {
       <div className="mb-3 flex flex-wrap items-center gap-x-8 gap-y-2">
         <p className="max-w-[44rem] text-[1.25rem] leading-snug font-medium">
           Type a code during play, dial it in the Jugaad app, or press its buttons on a controller.
-          A mission you use one in gives no record.
+          A mission or activity you use one in gives no medal.
         </p>
         <button
           type="button"

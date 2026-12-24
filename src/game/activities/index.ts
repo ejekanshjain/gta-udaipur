@@ -245,9 +245,11 @@ export class Activities {
     // Death, arrest, and leaving have their own cards or none.
     if (store.state.screen !== 'play' || failed === '') return
     if (a.plain && out) return
-    const won = out ? this.progress.finish(a, out.score) : null
+    const cheated = g.cheats.tainted
+    const won = out && !cheated ? this.progress.finish(a, out.score) : null
     let pay = won?.pay ?? 0
     const lines = [...(out?.lines ?? [])]
+    if (out && cheated) lines.push(['Cheats used', 'No medal'])
     if (this.bet) {
       const win = won?.medal === 'gold' ? this.bet * 3 : 0
       lines.push(['Bet', win ? `Won ₹${win - this.bet}` : `Lost ₹${this.bet}`])

@@ -297,6 +297,8 @@ export class Missions {
     // A checkpoint keeps the light it had. The sky moves on while you play.
     if (def.hour !== undefined && !from) await clearSky(g, def.hour)
     if (!this.busy) return
+    // Going back to a checkpoint keeps what you did before it.
+    if (!from) g.cheats.begin()
     const script = new Script(g, from)
     this.mark = null
     this.active = { def, script }
@@ -348,7 +350,8 @@ export class Missions {
     const clock = script.clock
     this.close(script)
     const side = !STORY.includes(def)
-    const goals = (def.goals ?? []).map(q => ({ text: q.text, met: q.met(script) }))
+    const cheated = g.cheats.tainted
+    const goals = (def.goals ?? []).map(q => ({ text: q.text, met: !cheated && q.met(script) }))
     const best = this.best.get(def.id)
     this.best.set(
       def.id,
@@ -373,7 +376,8 @@ export class Missions {
         stats: [
           ['Time', `${m}:${String(Math.floor(clock % 60)).padStart(2, '0')}`],
           ['Driven', `${(((g.stats.drove ?? 0) - (before.drove ?? 0)) / 1000).toFixed(1)} km`],
-          ['Health left', `${Math.round(g.player.health)}%`]
+          ['Health left', `${Math.round(g.player.health)}%`],
+          ...(cheated ? [['Cheats used', 'No medal'] as [string, string]] : [])
         ],
         goals
       }
