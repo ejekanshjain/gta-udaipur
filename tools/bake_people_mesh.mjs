@@ -1597,9 +1597,16 @@ function compose(w, look) {
             const e = Math.hypot((q[0] - 0.5) / 0.2, (q[1] - 0.3) / 0.2)
             const f = (q[1] > 0.6 ? 1 : 1 - smooth(0.6, 1, e)) * (look.shape ?? 1)
             const eye = inner.find(([b]) => b === a.si[v * 4])
-            if (q[1] > 0.6 && a.pos[v * 3 + 1] > a.bind[BONE.Head * 7 + 1] - 0.05 && q[0] < 0.4)
+            if (q[1] > 0.6 && a.pos[v * 3 + 1] > a.bind[BONE.Head * 7 + 1] - 0.05 && q[0] < 0.4) {
               p = sum(p, eye ? eye[1] : lips, look.shape ?? 1)
-            else if (f > 0) p = sum(p, reshape(q, p[0]), f)
+              // A borrowed face can draw the corners of the mouth in further than the inside follows,
+              // so the gums poke through the cheek. Keep the inside narrower and deeper there.
+              if (!eye) {
+                const corner = smooth(0.01, 0.022, Math.abs(p[0]))
+                p[0] *= 1 - 0.2 * corner
+                p[2] -= 0.004 * corner
+              }
+            } else if (f > 0) p = sum(p, reshape(q, p[0]), f)
           }
           if (rect === 'face' && look.smile !== 0) {
             // The source faces frown a little. Lift the corners of the mouth.
@@ -1620,6 +1627,21 @@ function compose(w, look) {
                 p[1]
               )
             p[0] *= 1 + look.jaw * lo
+          }
+          if (joint && (rect === 'neck' || (isHead && rect !== 'opacity'))) {
+            // The body's neck and the borrowed one overlap for 3 cm. Tuck the open rim of each inside the other,
+            // or the rims poke through as a ragged line. Hair that hangs clear of the nape stays where it is.
+            const axis = [0, 2].map(k => w.rest.pos[BONE.Neck * 3 + k])
+            const hangs = isHead && q[1] >= 0.76 && p[2] <= -0.02
+            const tuck =
+              (rect === 'neck'
+                ? smooth(joint + 0.025, joint + 0.045, p[1])
+                : smooth(joint + 0.032, joint + 0.012, p[1])) *
+              (hangs ? smooth(0.085, 0.065, Math.hypot(p[0] - axis[0], p[2] - axis[1])) : 1)
+            p[0] += (axis[0] - p[0]) * 0.16 * tuck
+            p[2] += (axis[1] - p[2]) * 0.16 * tuck
+            // The borrowed rim dips lowest at the nape, below where the body's own neck skin starts.
+            if (isHead && !hangs) p[1] = Math.max(p[1], joint + 0.01)
           }
           if (rect === 'neck') q = [(q[0] - NECK[0]) / NECK[2], (q[1] - NECK[1]) / NECK[3]]
           if (rect === 'face') q = [(q[0] - FACE[0]) / FACE[2], (q[1] - FACE[1]) / FACE[3]]
