@@ -1116,13 +1116,13 @@ export const STORY: MissionDef[] = [
     brief: 'Rocky keeps his cement, his guns, and his secrets in a yard at Madri. Burn the trucks.',
     hero: 'veer',
     reward: 2500,
-    x: 5142,
-    z: -645,
-    hour: 16.3,
+    x: 5964.7,
+    z: -234.6,
+    hour: 17.2,
     after: ['sun'],
     goals: [
-      minutes(8),
-      unhurt(120),
+      minutes(6),
+      unhurt(60),
       { text: 'Burn all three trucks within 3 minutes', met: m => m.slips === 0 }
     ],
     run: async m => {
@@ -1130,7 +1130,7 @@ export const STORY: MissionDef[] = [
       // Nobody calls the police about this yard until it burns.
       g.police.enabled = false
       const lend = () => {
-        const v = m.vehicle('bolero', 5154, -624, 1.6)
+        const v = m.vehicle('bolero', 5973, -226.8, 1.19)
         m.tough(v, 0.6, 0.25)
         return v
       }
@@ -1143,7 +1143,7 @@ export const STORY: MissionDef[] = [
       }
       const jeep = await m.part(
         async () => {
-          const kaka = m.actor('retainer', 5144, -647, -0.8)
+          const kaka = m.actor('retainer', 5966.6, -236, -0.9)
           await m.say(
             'Kaka Bhanwar',
             'Three trucks. Every one is full of papers that turn homes into hotels. I brought you something loud, and eight sutli bombs left from Diwali.',
@@ -1162,7 +1162,7 @@ export const STORY: MissionDef[] = [
         async last => {
           const v = lend()
           if (!last) return v
-          const at = m.ahead({ x: 6432, z: 231 }, { x: 5154, z: -624 }, 120)
+          const at = m.ahead({ x: 6432, z: 231 }, { x: 5973, z: -226.8 }, 120)
           await m.resume(at.x, at.z, v, at.heading + Math.PI)
           arm()
           return v
@@ -1228,7 +1228,7 @@ export const STORY: MissionDef[] = [
         },
         async last => {
           if (!last) return
-          const at = m.ahead({ x: 6432, z: 231 }, { x: 5154, z: -624 }, 60)
+          const at = m.ahead({ x: 6432, z: 231 }, { x: 5973, z: -226.8 }, 60)
           await m.resume(at.x, at.z, jeep, at.heading)
           arm()
         }
