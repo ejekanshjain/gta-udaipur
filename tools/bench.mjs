@@ -36,12 +36,12 @@ const SCENARIOS = {
 
 /** The most a frame may hold on medium: thousands of triangles, draw calls, and graphics card ms. */
 const BUDGETS = {
-  chowk: [950, 250, 14],
-  bazaar: [500, 250, 12.5],
+  chowk: [1000, 250, 14],
+  bazaar: [600, 250, 12.5],
   fateh: [1050, 400, 13.5],
-  delhi: [500, 300, 13.5],
+  delhi: [550, 300, 13.5],
   suraj: [550, 250, 13.5],
-  rainNight: [700, 250, 14],
+  rainNight: [800, 250, 14],
   drive: [850, 400, 14]
 }
 

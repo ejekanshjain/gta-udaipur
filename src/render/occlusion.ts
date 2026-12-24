@@ -102,7 +102,7 @@ export class Occlusion {
     this.eye.copy(camera)
     this.frame++
     // A box grows with its distance and your speed, so a thing is back before it comes out from behind a corner.
-    const grow = 0.02 + Math.min(0.3, moved * 0.45)
+    const grow = 0.02 + Math.min(0.25, moved * 0.35)
     const turns = moved > 0.15 ? FAST_TURNS : TURNS
     for (let i = 0; i < this.things.length; i++) {
       const t = this.things[i]

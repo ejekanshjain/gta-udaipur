@@ -77,7 +77,7 @@ const lean = (g: THREE.BufferGeometry) => {
   return g
 }
 /** From street level, buildings past this many metres are specks in the haze. Only the hills behind them show. */
-const HAZE = 5000
+const HAZE = 4000
 const V = new THREE.Vector3()
 const SPECK = new THREE.BufferAttribute(new Float32Array(3), 3)
 
