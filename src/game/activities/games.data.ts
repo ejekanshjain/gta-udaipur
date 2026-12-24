@@ -28,7 +28,7 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     x: -56,
     z: -489,
     unit: 'kites',
-    medals: [8, 5, 2],
+    medals: [10, 7, 3],
     reward: 1000,
     keys: [
       ['Turn the nose', 'A D'],
@@ -42,10 +42,10 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     hindi: 'बड़ी झील',
     brief:
       'Four quiet minutes with a rod. Cast far, wait for the float to go under, and keep the line in the good stretch.',
-    x: -5872,
-    z: -4614,
+    x: -5877,
+    z: -4502,
     unit: 'weight',
-    medals: [16, 9, 4],
+    medals: [28, 17, 8],
     reward: 900,
     keys: [
       ['Cast, strike, and reel', 'Space'],
