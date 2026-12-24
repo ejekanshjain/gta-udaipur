@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Message, store, taxiFare, useGame } from '../game/store'
 import { Dialler } from './Cheats'
+import { ContactActions, Friendship } from './ContactActions'
 import { Icon, type IconName } from './icons'
 import { MapView } from './MapView'
 import { sound, useMenu } from './nav'
@@ -46,8 +47,24 @@ function Head({ title, back }: { title: string; back: () => void }) {
 
 const ROW = 'ribbon flex w-full items-center gap-3 py-2 pr-4 pl-3 text-left'
 
-function Contacts() {
+function Contacts({ open, onOpen }: { open: string; onOpen: (id: string) => void }) {
   const contacts = useGame(s => s.contacts)
+  const c = contacts.find(x => x.id === open)
+  if (c)
+    return (
+      <div className="flex flex-col gap-3 pb-3">
+        <div className="flex items-center gap-3 px-4">
+          <Portrait face={faceOf(c.id)} className="size-[5rem] shrink-0" />
+          <p className="text-dhool text-[1.1rem] leading-tight font-medium">{c.role}</p>
+        </div>
+        {c.friend !== null && (
+          <div className="px-4">
+            <Friendship love={c.friend} />
+          </div>
+        )}
+        <ContactActions contact={c} />
+      </div>
+    )
   if (!contacts.length)
     return (
       <p className="p-5 text-[1.15rem]">
@@ -61,7 +78,7 @@ function Contacts() {
       className={ROW}
       onClick={() => {
         sound('ok')
-        store.send({ do: 'call', id: c.id })
+        onOpen(c.id)
       }}
     >
       <Portrait face={faceOf(c.id)} className="size-[3.2rem] shrink-0" />
@@ -69,7 +86,6 @@ function Contacts() {
         <span className="block truncate text-[1.25rem]">{c.name}</span>
         <span className="text-dhool block text-[1rem] leading-tight font-medium">{c.role}</span>
       </span>
-      <Icon name="phone" className="size-[1.4rem] shrink-0 text-[#4be3b4]" />
     </button>
   ))
 }
@@ -341,7 +357,7 @@ export function Phone() {
     ? (contacts.find(c => c.id === thread)?.name ?? 'Messages')
     : (APPS.find(a => a.id === app)?.name ?? '')
   const pages: Record<App, ReactNode> = {
-    contacts: <Contacts />,
+    contacts: <Contacts open={thread} onOpen={setThread} />,
     messages: <Messages open={thread} onOpen={setThread} />,
     camera: <CameraApp back={back} />,
     maps: <MapView compact />,

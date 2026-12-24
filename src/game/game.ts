@@ -699,6 +699,9 @@ export class Game {
       case 'retry':
         void this.missions.retry(c.fresh)
         break
+      case 'answer':
+        this.missions.answer = c.pick
+        break
       case 'leaveMission':
         this.missions.quit()
         this.resume()
@@ -747,7 +750,7 @@ export class Game {
         this.economy.command(c)
         break
       case 'call':
-        this.missions.call(c.id)
+        this.missions.contacts.act(c.id, c.action)
         break
       case 'readMessages':
         store.set({

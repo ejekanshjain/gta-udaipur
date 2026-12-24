@@ -385,6 +385,40 @@ export class Script {
     }
   }
 
+  /** Asks a story question with two answers, and remembers the pick under key for later missions. An empty key forgets it. */
+  async choose(key: string, text: string, options: [string, string]) {
+    const { g } = this
+    const { missions, player } = g
+    missions.answer = null
+    // The last line's shot stays up while you think.
+    await this.wait(0.05)
+    const shot = g.camera.shot
+    await this.wait(0.2)
+    g.camera.shot = shot
+    player.frozen = true
+    store.set({ choice: { text, options }, cinema: true })
+    g.sound.play('uiSelect')
+    // A key still down from skipping the last line must not answer for you.
+    const from = this.clock + 0.4
+    try {
+      await this.until(() => {
+        if (this.clock > from && missions.answer === null) {
+          if (g.input.hit('use') || g.input.moveX < -0.6) missions.answer = 0
+          else if (g.input.hit('enter') || g.input.moveX > 0.6) missions.answer = 1
+        }
+        return missions.answer !== null
+      })
+    } finally {
+      store.set({ choice: null, cinema: false })
+      g.camera.shot = null
+      player.frozen = false
+    }
+    const pick = missions.answer ?? 0
+    g.sound.play('pickup')
+    if (key) missions.choices.set(key, pick)
+    return pick
+  }
+
   private get fighting() {
     return this.people.some(n => n.alive && this.g.gang.isAwake(n))
   }

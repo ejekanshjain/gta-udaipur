@@ -115,6 +115,7 @@ const NAMED: Record<string, Face> = {
   'Station Master Joshi': CAST[0],
   kaka: CAST[2],
   meera: FACES.meera,
+  veer: FACES.veer,
   pappu: CAST[1],
   doctor: CAST[3],
   Bhuaji: CAST[3],

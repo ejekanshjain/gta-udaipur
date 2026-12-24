@@ -91,6 +91,10 @@ export interface Contact {
   name: string
   /** What they do for you, such as "Fixes cars and flats". */
   role: string
+  /** How close you are, from 0 to 100, or null for someone who is only business. */
+  friend: number | null
+  /** What you can ask of them now. off means the note says why not. */
+  actions: { id: string; name: string; note: string; off: boolean }[]
 }
 
 export interface Message {
@@ -189,6 +193,8 @@ export interface GameState {
   joke: { id: number; text: string; en: string } | null
   /** The person in front of you and what you can do. at is the marked option. */
   talk: { who: string; options: { act: string; label: string }[]; at: number } | null
+  /** Two answers to a story question. */
+  choice: { text: string; options: [string, string] } | null
   /** A key hint such as "Press F to get in". {key} parts become key caps. */
   prompt: string
   /** Short message in the corner. id changes for each new one. */
@@ -305,6 +311,7 @@ const initial: GameState = {
   subtitle: null,
   talk: null,
   joke: null,
+  choice: null,
   prompt: '',
   notice: null,
   mission: null,
@@ -342,6 +349,8 @@ export type Command =
   /** Tries the last mission again, from its last checkpoint unless fresh is set. */
   | { do: 'retry'; fresh?: boolean }
   | { do: 'leaveMission' }
+  /** You clicked an answer to a story question. */
+  | { do: 'answer'; pick: 0 | 1 }
   | { do: 'continue' }
   | { do: 'waypoint'; x: number; z: number }
   | { do: 'clearWaypoint' }
@@ -355,8 +364,8 @@ export type Command =
   | { do: 'revealCheats'; on: boolean }
   | { do: 'settings'; settings: Settings }
   | { do: 'switchHero'; id: HeroId }
-  /** You rang a contact from the phone. */
-  | { do: 'call'; id: string }
+  /** You asked a contact for something. */
+  | { do: 'call'; id: string; action: string }
   /** You opened the messages from one contact. Mark them read. */
   | { do: 'readMessages'; from: string }
   /** You pressed the shutter in the phone camera. */

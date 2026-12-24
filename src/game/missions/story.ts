@@ -525,6 +525,40 @@ export const STORY: MissionDef[] = [
       await first
       await m.defeat(late, 'Stop the two who came to help')
       g.sound.tension(0)
+      const munna = m.actor('student_m', -115.5, -266, 0.6)
+      await m.goTo(munna.pos.x, munna.pos.z, {
+        radius: 3.2,
+        text: 'One of them is hiding. Talk to him',
+        label: 'Munna',
+        kind: 'enemy'
+      })
+      munna.person.play('handsUp', { loop: true })
+      await m.say(
+        'Munna',
+        'Not the stick, bhaiya! I only hold the papers. My first day!',
+        munna,
+        'worried'
+      )
+      await m.say('Veer', 'Rocky pays you to frighten widows?')
+      await m.say(
+        'Munna',
+        'Four hundred a day. My mother thinks I sell phone covers.',
+        munna,
+        'worried'
+      )
+      const pick = await m.choose('munna', 'What happens to Munna?', [
+        'Send him home',
+        'Hand him to the police'
+      ])
+      munna.person.stop('handsUp')
+      if (pick) {
+        await m.say('Veer', 'Tell it to the inspector. Slowly. He writes slowly.', null, 'angry')
+        await m.say('Munna', 'You will see me again. I remember faces!', munna, 'angry')
+      } else {
+        await m.say('Veer', 'Go home. Sell phone covers.', null, 'happy')
+        await m.say('Munna', 'I owe you one, bhaiya. A big one.', munna, 'happy')
+      }
+      munna.setMood('flee')
       g.police.enabled = true
       aunty.setMood('scripted')
       await m.goTo(aunty.pos.x, aunty.pos.z, {
@@ -1068,7 +1102,16 @@ export const STORY: MissionDef[] = [
       ] as const
       const trucks = spots.map(([x, z], i) => m.vehicle('truck', x, z, 1.3 + (i - 1) * 0.5))
       // Each truck has its own crew. They join in as you get close, so you never face all nine at once.
-      const crews = spots.map(([x, z], i) =>
+      const spared = g.missions.choices.get('munna') === 0
+      if (spared)
+        void m.meanwhile(
+          m.say('Munna', 'Bhaiya, it’s Munna! I sent the back crew for chai. You have ten minutes.')
+        )
+      const grudge = spared ? [] : [m.enemy('student_m', 6448, 244, 0, 'smg', 90)]
+      if (!spared)
+        void m.meanwhile(m.say('Munna', 'It’s him! I told you I remember faces!', null, 'angry'))
+      // Munna's thanks, or his grudge, decides how many men guard the yard.
+      const crews: Npc[][] = spots.slice(0, spared ? 2 : 3).map(([x, z], i) =>
         (
           [
             ['tshirt', -4, 5, i === 1 ? 'smg' : 'pistol'],
@@ -1077,6 +1120,7 @@ export const STORY: MissionDef[] = [
           ] as const
         ).map(([look, dx, dz, arm], k) => m.enemy(look, x + dx, z + dz, k * 2, arm, 70))
       )
+      crews.push(grudge)
       g.sound.tension(3)
       m.always(() => {
         for (const c of crews)

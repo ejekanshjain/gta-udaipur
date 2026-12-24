@@ -828,6 +828,34 @@ function FoeBars() {
   ))
 }
 
+/** Two answers to a story question, side by side. */
+function Choice() {
+  const c = useGame(s => s.choice)
+  if (!c) return null
+  return (
+    <div
+      role="dialog"
+      aria-label={c.text}
+      className="pointer-events-auto absolute inset-x-0 bottom-[14vh] flex animate-[rise_.25s] flex-col items-center gap-5"
+    >
+      <div className="inked font-sign text-haldi text-[2.4rem] leading-tight">{c.text}</div>
+      <div className="flex gap-6">
+        {c.options.map((o, i) => (
+          <button
+            key={o}
+            type="button"
+            onClick={() => store.send({ do: 'answer', pick: i as 0 | 1 })}
+            className="bg-raat hover:bg-rani border-haldi flex min-w-[18rem] items-center gap-3 border-l-[0.45rem] px-5 py-3 text-left text-[1.45rem]"
+          >
+            <Cap k={i ? 'F' : 'E'} />
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function Hud() {
   // During a conversation only the subtitles stay.
   if (useGame(s => s.cinema))
@@ -837,6 +865,7 @@ export function Hud() {
         <div className="absolute right-[2rem] bottom-[1.6rem] text-[1.15rem]">
           <Cap k="Space" /> Skip
         </div>
+        <Choice />
       </div>
     )
   return (

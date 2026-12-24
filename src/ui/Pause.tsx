@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { type MissionInfo, store, useGame } from '../game/store'
 import { Activities } from './Activities'
 import { Cheats } from './Cheats'
+import { ContactActions, Friendship } from './ContactActions'
 import { Icon } from './icons'
 import { Cap, PadCap } from './Keys'
 import { MapHints, MapView, setWaypoint } from './MapView'
@@ -212,10 +213,13 @@ function Contacts() {
           <div>
             <h3 className="font-sign text-[3rem] leading-none">{c.name}</h3>
             <p className="text-haldi mt-2 mb-5 text-[1.35rem]">{c.role}</p>
-            <BigButton onClick={() => store.send({ do: 'call', id: c.id })}>Call</BigButton>
+            {c.friend !== null && <Friendship love={c.friend} />}
           </div>
         </div>
-        <div className="mt-8 flex max-w-[40rem] flex-col gap-3">
+        <div className="mt-5 max-w-[30rem]">
+          <ContactActions contact={c} />
+        </div>
+        <div className="mt-6 flex max-w-[40rem] flex-col gap-3">
           {own.map(m => (
             <div key={m.id} className="bg-raat px-4 py-2.5">
               <p className="text-[1.25rem] leading-snug font-medium">{m.text}</p>

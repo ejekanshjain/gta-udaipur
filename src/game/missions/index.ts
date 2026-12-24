@@ -2,7 +2,8 @@ import type * as THREE from 'three'
 import { clearSky } from '../clock'
 import type { Game } from '../game'
 import { fields } from '../save'
-import { type Blip, type Contact, type Message, store } from '../store'
+import { type Blip, type Message, store } from '../store'
+import { Contacts } from './contacts'
 import { fares } from './fares'
 import { type Checkpoint, type MissionDef, MissionEnd, Script } from './script'
 import { STORY } from './story'
@@ -23,13 +24,6 @@ const SPOTS: [id: string, name: string, x: number, z: number][] = [
   ['station', 'Udaipur City Station', 1590, 985]
 ]
 
-const CONTACTS: Contact[] = [
-  { id: 'kaka', name: 'Kaka Bhanwar', role: 'Knows every ghat and every secret' },
-  { id: 'meera', name: 'Meera', role: 'Restores paintings, plans trouble' },
-  { id: 'pappu', name: 'Pappu Mechanic', role: 'Brings you an auto for ₹150' },
-  { id: 'doctor', name: 'Dr. Lalita', role: 'Patches you up for ₹200' }
-]
-
 const SHOPS: { id: string; name: string; kind: Blip['kind']; x: number; z: number }[] = [
   { id: 'arms', name: 'Bheru Hardware', kind: 'shop', x: 455, z: -1040 },
   { id: 'clinic', name: 'City Clinic', kind: 'hospital', x: 905, z: -1300 },
@@ -42,10 +36,15 @@ const reach = (a: THREE.Vector3, x: number, z: number) => Math.hypot(a.x - x, a.
 export class Missions {
   readonly done = new Set<string>()
   readonly photos = new Set<string>()
+  readonly contacts: Contacts
   active: { def: MissionDef; script: Script } | null = null
   private last: MissionDef | null = null
   /** Where the last failed attempt had got to. */
   private mark: Checkpoint | null = null
+  /** Story decisions, by key: 0 for the first answer and 1 for the second. */
+  readonly choices = new Map<string, number>()
+  /** The answer to the story question on screen. */
+  answer: 0 | 1 | null = null
   /** Goals met so far, by mission. */
   private readonly best = new Map<string, boolean[]>()
   private readonly lights = new Map<string, () => void>()
@@ -53,11 +52,19 @@ export class Missions {
   private busy = false
 
   constructor(private readonly g: Game) {
-    store.set({ contacts: CONTACTS })
+    this.contacts = new Contacts(g)
     g.saves.add('missions', {
-      write: () => ({ best: Object.fromEntries(this.best) }),
+      write: () => ({
+        best: Object.fromEntries(this.best),
+        choices: Object.fromEntries(this.choices),
+        friends: this.contacts.write()
+      }),
       read: data => {
         this.best.clear()
+        this.choices.clear()
+        this.contacts.read(fields(fields(data).friends))
+        for (const [k, v] of Object.entries(fields(fields(data).choices)))
+          if (v === 0 || v === 1) this.choices.set(k, v)
         const best = fields(fields(data).best)
         for (const m of STORY) {
           const b = best[m.id]
@@ -95,13 +102,14 @@ export class Missions {
     this.publish()
   }
 
-  private open(m: MissionDef) {
+  open(m: MissionDef) {
     return !this.done.has(m.id) && m.after.every(a => this.done.has(a))
   }
 
   /** Sends the mission list to the menus. */
   publish() {
     store.set({
+      contacts: this.contacts.list(),
       missions: STORY.map(m => ({
         id: m.id,
         title: m.title,
@@ -349,7 +357,7 @@ export class Missions {
     store.set({ messages: [...store.state.messages.slice(-24), m] })
     this.g.later(3, () => {
       this.g.sound.play('phoneRing', { gain: 0.5 })
-      this.g.notify(CONTACTS.find(c => c.id === from)?.name ?? 'Message', text, 'info')
+      this.g.notify(store.state.contacts.find(c => c.id === from)?.name ?? 'Message', text, 'info')
     })
   }
 
@@ -391,55 +399,6 @@ export class Missions {
     if (!m || this.active || !(this.done.has(id) || this.open(m))) return
     this.last = m
     await this.retry(true)
-  }
-
-  call(id: string) {
-    const { g } = this
-    const resume = () => store.send({ do: 'resume' })
-    if (id === 'doctor') {
-      resume()
-      if (g.money < 200) g.notify('Dr. Lalita', 'Come back with ₹200.', 'bad')
-      else {
-        g.pay(-200)
-        g.player.health = 100
-        g.notify('Dr. Lalita', 'You feel much better.', 'good')
-      }
-    } else if (id === 'pappu') {
-      resume()
-      const { x, z } = g.player.pos
-      const r = g.world.nearestRoad(x, z, 60, e => g.world.edgeClass[e] <= 5)
-      if (g.money < 150 || !r)
-        g.notify(
-          'Pappu Mechanic',
-          r ? 'It costs ₹150, bhai.' : 'No road there. Walk to a street first.',
-          'bad'
-        )
-      else {
-        g.pay(-150)
-        g.later(2.5, () => {
-          g.traffic.loose.add(
-            g.fleet.spawn('auto', r.x, g.surface(r.x, r.z) + 0.5, r.z, Math.atan2(r.dx, r.dz), {
-              mode: 'rest'
-            })
-          )
-          g.notify('Pappu Mechanic', 'Your auto is on the road beside you.', 'good')
-        })
-      }
-    } else {
-      resume()
-      const next =
-        STORY.find(
-          m => this.open(m) && (id === 'meera' ? m.giver === 'Meera' : m.giver !== 'Meera')
-        ) ?? STORY.find(m => this.open(m))
-      g.notify(
-        id === 'meera' ? 'Meera' : 'Kaka Bhanwar',
-        next
-          ? `Meet me for "${next.title}". I have marked it on your map.`
-          : 'Rest now. You have earned it.',
-        'info'
-      )
-      if (next) store.send({ do: 'waypoint', x: next.x, z: next.z })
-    }
   }
 
   /** Checks whether a picture was taken at a photo spot. */

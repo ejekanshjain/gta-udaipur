@@ -61,15 +61,86 @@ store.set({
   objective: 'Follow the milk van to {E} Hathi Pol without being seen'.replace('{E} ', ''),
   place: { area: 'Jagdish Chowk', street: 'City Palace Road' },
   contacts: [
-    { id: 'Kaka Bhanwar', name: 'Kaka Bhanwar', role: 'Runs the garage at Hathi Pol' },
-    { id: 'Meera', name: 'Meera', role: 'Pilots boats, holds grudges' },
+    {
+      id: 'Kaka Bhanwar',
+      name: 'Kaka Bhanwar',
+      role: 'Runs the garage at Hathi Pol',
+      friend: 40,
+      actions: [
+        {
+          id: 'work',
+          name: 'Ask for Work',
+          note: 'The Milk Run. Marks it on your map',
+          off: false
+        },
+        { id: 'hang', name: 'Spend Time Together', note: 'Go somewhere and talk', off: false },
+        { id: 'favour', name: 'Ask for Supplies', note: 'For close friends only', off: true }
+      ]
+    },
+    {
+      id: 'Meera',
+      name: 'Meera',
+      role: 'Pilots boats, holds grudges',
+      friend: 40,
+      actions: [
+        {
+          id: 'work',
+          name: 'Ask for Work',
+          note: 'The Milk Run. Marks it on your map',
+          off: false
+        },
+        { id: 'hang', name: 'Spend Time Together', note: 'Go somewhere and talk', off: false },
+        { id: 'favour', name: 'Ask for Supplies', note: 'For close friends only', off: true }
+      ]
+    },
     {
       id: 'Station Master Joshi',
       name: 'Station Master Joshi',
-      role: 'Knows every parcel in town'
+      role: 'Knows every parcel in town',
+      friend: 40,
+      actions: [
+        {
+          id: 'work',
+          name: 'Ask for Work',
+          note: 'The Milk Run. Marks it on your map',
+          off: false
+        },
+        { id: 'hang', name: 'Spend Time Together', note: 'Go somewhere and talk', off: false },
+        { id: 'favour', name: 'Ask for Supplies', note: 'For close friends only', off: true }
+      ]
     },
-    { id: 'Bhuaji', name: 'Bhuaji', role: 'Family news, delivered at volume' },
-    { id: 'Inspector Rathore', name: 'Inspector Rathore', role: 'Would like a word' }
+    {
+      id: 'Bhuaji',
+      name: 'Bhuaji',
+      role: 'Family news, delivered at volume',
+      friend: 40,
+      actions: [
+        {
+          id: 'work',
+          name: 'Ask for Work',
+          note: 'The Milk Run. Marks it on your map',
+          off: false
+        },
+        { id: 'hang', name: 'Spend Time Together', note: 'Go somewhere and talk', off: false },
+        { id: 'favour', name: 'Ask for Supplies', note: 'For close friends only', off: true }
+      ]
+    },
+    {
+      id: 'Inspector Rathore',
+      name: 'Inspector Rathore',
+      role: 'Would like a word',
+      friend: 40,
+      actions: [
+        {
+          id: 'work',
+          name: 'Ask for Work',
+          note: 'The Milk Run. Marks it on your map',
+          off: false
+        },
+        { id: 'hang', name: 'Spend Time Together', note: 'Go somewhere and talk', off: false },
+        { id: 'favour', name: 'Ask for Supplies', note: 'For close friends only', off: true }
+      ]
+    }
   ],
   messages: [
     { id: 1, from: 'Bhuaji', text: 'Beta, wear a helmet. Also get married.', at: 580, read: true },
