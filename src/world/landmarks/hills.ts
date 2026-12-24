@@ -430,6 +430,68 @@ function ramp(
 /** The white hilltop temple of Karni Mata with its viewing terrace. */
 export function karniMata(k: Kit) {
   temple(k, 582, 1148, -0.3, 13, 10, 11, hex('#f4efe2'), hex('#cf6a4c'))
+  // Sunset point: a railed terrace at the north end of the ridge, facing Lake Pichola.
+  lookout(k, 573, 1100, 7.5, 3.6)
+}
+
+/**
+ * A round railed terrace on a hillside with benches that face the angle view, two lamps, and a saffron flag.
+ * You walk on where the terrace meets the slope.
+ */
+export function lookout(k: Kit, x: number, z: number, r: number, view: number) {
+  const p = ring(x, z, r, 14)
+  const y = Math.max(...p.map(q => k.g(...q))) + 0.12
+  k.slab(p, k.low(p) - 1.5, y, L.PAVER, hex('#ded6c4'), L.RUBBLE, hex('#c9bca2'))
+  for (let i = 0; i < p.length; i++) {
+    const f = new Line(...p[i], ...p[(i + 1) % p.length])
+    if (k.g(...f.flat(f.len / 2, 1)) > y - 0.4) continue
+    k.crown(f, 0, f.len, y, 'rail', white)
+  }
+  for (const a of [view - 1, view, view + 1]) {
+    const [bx, bz] = [x + Math.cos(a) * r * 0.7, z + Math.sin(a) * r * 0.7]
+    k.m.box(
+      bx,
+      y + 0.4,
+      bz,
+      0.9,
+      0.07,
+      0.24,
+      -Math.sin(a),
+      Math.cos(a),
+      L.WOOD,
+      hex('#8a6a45'),
+      1,
+      true,
+      true
+    )
+    for (const e of [-0.7, 0.7])
+      k.m.box(
+        bx - Math.sin(a) * e,
+        y,
+        bz + Math.cos(a) * e,
+        0.05,
+        0.4,
+        0.2,
+        -Math.sin(a),
+        Math.cos(a),
+        L.PAINT,
+        TONE.iron,
+        1,
+        false
+      )
+    k.s.box(bx, y, bz, 0.9, 0.45, 0.24, -Math.sin(a), Math.cos(a))
+  }
+  for (const e of [-0.6, 0.6]) {
+    const a = view + Math.PI + e
+    k.lamp(x + Math.cos(a) * r * 0.86, z + Math.sin(a) * r * 0.86, 3.4, y)
+  }
+  k.flag(
+    x + Math.cos(view + 1.1) * r * 0.84,
+    y,
+    z + Math.sin(view + 1.1) * r * 0.84,
+    6,
+    hex('#e8862a')
+  )
 }
 
 /** Neemach Mata's temple on the hill north of Fateh Sagar. */
@@ -438,7 +500,7 @@ export function neemachMata(k: Kit) {
 }
 
 /** A walled terrace with a domed hall, a spired shrine, and steps on its lower side. */
-function temple(
+export function temple(
   k: Kit,
   x: number,
   z: number,
@@ -452,7 +514,8 @@ function temple(
   const p = turned(x, z, hx, hz, a)
   const y = k.high(p) + 0.15
   const foot = k.low(p) - 2
-  k.slab(p, foot, y, L.MARBLE, marble, L.RUBBLE, hex('#d6c9ae'))
+  // Hill temples whitewash their retaining walls.
+  k.slab(p, foot, y, L.MARBLE, marble, L.WHITE, hex('#ebe5d6'))
   const c = Math.cos(a)
   const s = Math.sin(a)
   const on = (u: number, v: number): Point => [x + u * c - v * s, z + u * s + v * c]

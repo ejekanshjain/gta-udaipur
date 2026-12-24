@@ -224,27 +224,32 @@ function buildTree(kind: number, f: TreeFile) {
       }
       break
     }
-    case TREE.ashoka:
-      t.tube(v3(0, -0.2, 0), v3(0, 8.6, 0), 0.15, 0.04, cells.palm, 6)
-      for (let i = 0; i < 40; i++) {
-        const k = i / 40
+    case TREE.ashoka: {
+      // False ashoka: a dense spindle of hanging leaves from knee height up to a pointed tip.
+      const h = 9.6
+      const tint = new THREE.Color('#a9c98e')
+      t.tube(v3(0, -0.2, 0), v3(0, h - 0.8, 0), 0.17, 0.04, cells.palm, 6)
+      for (let i = 0; i < 44; i++) {
+        const k = i / 43
         const a = i * 2.39996
-        const w = 0.95 * (1 - k * 0.72)
+        // Widest a third of the way up, then a long taper.
+        const w = k < 0.3 ? 0.62 + k * 1.4 : 1.04 * (1 - (k - 0.3) / 0.7) ** 0.85 + 0.16
         const d = v3(Math.cos(a), 0, Math.sin(a))
-        const c = v3(d.x * w * 0.5, 1.4 + k * 7.8, d.z * w * 0.5)
+        // Each card stands on the outside of the column and leans out at its foot, as the leaves hang.
         t.card(
-          c,
-          v3(Math.cos(a + 0.8), 0.25, Math.sin(a + 0.8)).normalize(),
+          v3(d.x * w * 0.42, 1.25 + k * (h - 1.9), d.z * w * 0.42),
+          v3(d.x, 0.32, d.z).normalize(),
           up,
-          w * 1.15,
-          1.0,
-          cells.tree_small_021,
-          new THREE.Color('#d8f0c0'),
-          v3(d.x, 0.45, d.z).normalize(),
-          0.75 + k * 0.3
+          w * 1.05,
+          0.95,
+          i % 3 ? cells.tree_small_021 : cells.island_tree_010,
+          tint,
+          v3(d.x, 0.4, d.z).normalize(),
+          0.66 + k * 0.3 + r() * 0.1
         )
       }
       break
+    }
     case TREE.bush:
       // The scanned bush has flat twigs that read as brown shards up close, so bushes keep only the stem.
       t.wood(m.searsia_lucida, 0.85, bark, 0, false)

@@ -608,7 +608,8 @@ export function motiMagri(k: Kit) {
   const x = -302
   const z = -2638
   const plan = ring(x, z, 15, 20)
-  const y = k.high(plan) + 0.15
+  // The statue's platform and the plaza beside it share one level.
+  const y = Math.max(k.high(plan), k.high(PLAZA)) + 0.15
   k.ghat(plan, y, k.low(grow(plan, 3)) - 0.2, L.PAVER, paving)
   for (let i = 0; i < 20; i++) {
     const f = new Line(...plan[i], ...plan[(i + 1) % 20])
@@ -683,7 +684,8 @@ export function motiMagri(k: Kit) {
     const a = ((i + 0.5) / 8) * Math.PI * 2
     k.lamp(x + Math.cos(a) * 13.4, z + Math.sin(a) * 13.4, 3.4, y)
   }
-  for (let i = 0; i < 10; i++) {
+  // Trees stay off the plaza, the path to the ruins, and the view from the approach.
+  for (const i of [1, 2, 3, 4, 6, 7, 8]) {
     const a = ((i + 1) / 11) * Math.PI * 2
     k.tree(
       i % 3 === 0 ? TREE.neem : i % 3 === 1 ? TREE.flower : TREE.ashoka,
@@ -692,6 +694,136 @@ export function motiMagri(k: Kit) {
       1.1
     )
   }
+  motiPlaza(k, y)
+  motiMahal(k)
+}
+
+const PLAZA = rect(-287.5, -2650, -253, -2630)
+
+/** The chequered marble plaza east of the statue, with a white pavilion at its far end. */
+function motiPlaza(k: Kit, y: number) {
+  const [x0, z0, x1, z1] = [PLAZA[0][0], PLAZA[0][1], PLAZA[2][0], PLAZA[2][1]]
+  k.ghat(PLAZA, y, k.low(grow(PLAZA, 2)) - 0.2, L.MARBLE, hex('#f1efea'))
+  k.m.cap(rect(x0 + 1.2, z0 + 1.2, x1 - 1.2, z1 - 1.2), y + 0.012, L.MARBLE, hex('#6f7480'))
+  k.m.cap(rect(x0 + 1.5, z0 + 1.5, x1 - 1.5, z1 - 1.5), y + 0.02, L.MARBLE, hex('#f6f5f1'))
+  if (k.fine)
+    for (let cx = x0 + 2.5; cx <= x1 - 2.4; cx += 2)
+      for (let cz = z0 + 2.5; cz <= z1 - 2.4; cz += 2)
+        k.m.cap(
+          [
+            [cx - 1, cz],
+            [cx, cz - 1],
+            [cx + 1, cz],
+            [cx, cz + 1]
+          ],
+          y + 0.03,
+          L.MARBLE,
+          hex('#737a88')
+        )
+  // The pavilion: slim posts under a two-tier roof.
+  const [px, pz] = [x1 - 5.5, (z0 + z1) / 2]
+  k.m.prism(ring(px, pz, 4.3, 8, Math.PI / 8), y, y + 0.3, L.MARBLE, white)
+  k.m.cap(ring(px, pz, 4.3, 8, Math.PI / 8), y + 0.3, L.MARBLE, white)
+  k.s.prism(ring(px, pz, 4.3, 8, Math.PI / 8), y - 0.2, y + 0.3)
+  for (const [qx, qz] of ring(px, pz, 3.7, 8, Math.PI / 8)) {
+    k.m.tube(qx, y + 0.3, qz, 0.11, 0.11, 3.1, 6, L.PAINT, white)
+    k.s.box(qx, y + 0.3, qz, 0.12, 3.1, 0.12, 1, 0)
+  }
+  k.m.lathe(
+    px,
+    y + 3.4,
+    pz,
+    [
+      [0.01, -0.02],
+      [5.1, 0],
+      [5.1, 0.16],
+      [2.5, 0.95],
+      [2.5, 1.2],
+      [2.9, 1.24],
+      [2.9, 1.36],
+      [0.2, 1.95],
+      [0.01, 2.2]
+    ],
+    8,
+    L.WHITE,
+    hex('#f7f5ee'),
+    0,
+    Math.PI / 8
+  )
+  for (let x = x0 + 4; x < x1 - 9; x += 8)
+    for (const z of [z0 + 0.7, z1 - 0.7]) k.lamp(x, z, 3.8, y)
+  for (const [x, z] of [
+    [x0 + 6, z0 - 3],
+    [x0 + 18, z0 - 3],
+    [x0 + 6, z1 + 3],
+    [x0 + 18, z1 + 3],
+    [x1 + 3, z0 + 3],
+    [x1 + 3, z1 - 3]
+  ])
+    k.tree(TREE.flower, x, z, 0.9)
+}
+
+/** The ruin of Moti Mahal west of the statue, with the lawn and chairs of the evening show. */
+function motiMahal(k: Kit) {
+  const stone = hex('#b0a590')
+  const lichen = hex('#8f8878')
+  // Broken walls as [x0, z0, x1, z1, height]. The tallest stand at the back.
+  const walls: [number, number, number, number, number][] = [
+    [-360, -2651, -359, -2643, 7.6],
+    [-360, -2643, -359, -2636, 5],
+    [-361, -2637, -357, -2630, 9],
+    [-360, -2630, -359, -2625, 4.2],
+    [-359, -2651, -351, -2650, 5.4],
+    [-351, -2651, -345, -2650, 3],
+    [-359, -2626, -350, -2625, 4],
+    [-346, -2650, -345, -2646, 6.2],
+    [-346, -2644.4, -345, -2642.6, 3.6],
+    [-346, -2639.4, -345, -2637, 3.9],
+    [-346, -2635, -345, -2627, 6.6],
+    [-359, -2638.5, -351, -2637.5, 5.8]
+  ]
+  for (const [i, [x0, z0, x1, z1, h]] of walls.entries()) {
+    const g = k.low(rect(x0, z0, x1, z1)) - 0.6
+    const top = k.g((x0 + x1) / 2, (z0 + z1) / 2) + h
+    k.slab(rect(x0, z0, x1, z1), g, top, L.RUBBLE, i % 2 ? stone : lichen, L.RUBBLE)
+    // A ragged crest where the upper courses have fallen.
+    const along = x1 - x0 > z1 - z0
+    const len = along ? x1 - x0 : z1 - z0
+    for (const [k0, k1, up] of [
+      [0.05 + (i % 3) * 0.08, 0.7 + (i % 2) * 0.2, 0.5],
+      [0.12 + (i % 3) * 0.1, 0.58 + (i % 2) * 0.2, 1],
+      [0.2 + (i % 4) * 0.1, 0.45 + (i % 3) * 0.1, 1.6],
+      [0.26 + (i % 4) * 0.1, 0.36 + (i % 3) * 0.1, 2.3]
+    ]) {
+      const [a, b] = [k0 * len, k1 * len]
+      const q = along ? rect(x0 + a, z0, x0 + b, z1) : rect(x0, z0 + a, x1, z0 + b)
+      k.m.prism(q, top, top + up, L.RUBBLE, i % 2 ? lichen : stone)
+      k.m.cap(q, top + up, L.RUBBLE, stone)
+    }
+  }
+  // The red stone path from the statue, between clipped hedges, and the lawn of the show.
+  const red = hex('#c98672')
+  k.drape(rect(-340, -2652, -318, -2625), L.LUSH, lawn, 0.04)
+  k.drape(rect(-345, -2642.4, -316, -2639.6), L.PAVER, red, 0.07)
+  k.drape(rect(-345, -2646, -341, -2636), L.PAVER, red, 0.07)
+  for (const z of [-2643.2, -2638.8])
+    for (let x = -338; x < -318; x += 6.5) k.hedge(x, z, 2.6, 0.35, 0.7)
+  if (k.fine)
+    for (let r = 0; r < 4; r++)
+      for (let c = 0; c < 11; c++) {
+        const [x, z] = [-336.5 + r * 1.3, -2636.2 + c * 0.75]
+        const y = k.g(x, z)
+        k.m.box(x, y + 0.42, z, 0.24, 0.05, 0.26, 1, 0, L.PAINT, hex('#2d2d30'), 1, true, true)
+        k.m.box(x + 0.22, y + 0.47, z, 0.03, 0.5, 0.26, 1, 0, L.PAINT, hex('#2d2d30'), 1)
+        k.m.box(x - 0.18, y, z, 0.02, 0.42, 0.24, 1, 0, L.PAINT, TONE.iron, 1, false)
+      }
+  k.s.box(-334.5, k.g(-334.5, -2632.5) - 0.2, -2632.5, 2.5, 0.75, 4.3, 1, 0)
+  k.tree(TREE.neem, -363, -2646, 1.2)
+  k.tree(TREE.neem, -352, -2621, 1.1)
+  k.tree(TREE.fig, -349, -2655, 1)
+  k.tree(TREE.bush, -353, -2644, 0.9)
+  k.tree(TREE.flower, -343, -2648.5, 0.8)
+  k.tree(TREE.flower, -343, -2633, 0.8)
 }
 
 const pt = (f: Line, s: number, o: number, y: number): [number, number, number] => {
@@ -709,8 +841,8 @@ function rider(k: Kit, x: number, y: number, z: number, h: number, s: number, ma
     z + (fz * a - fx * b) * s,
     r * s
   ]
-  const tone = hex('#6b563c')
-  const dark = hex('#53422e')
+  const tone = hex('#4a443a')
+  const dark = hex('#37322b')
   const limb = (p: [number, number, number, number][], seg = 8, c = tone, sq = 1) =>
     k.limb(p, c, seg, L.PAINT, sq)
   // Barrel, chest, and rump.

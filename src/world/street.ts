@@ -297,7 +297,7 @@ export class Street {
       const y = ground.at(o.x, o.z)
       const sides = [this.wall(o, -1, hw), this.wall(o, 1, hw)] as const
       const point = (k: 0 | 1, h: number, shift = 0): readonly [number, number, number] => {
-        const d = (sides[k]?.d ?? hw + 0.5) * (k ? 1 : -1)
+        const d = (sides[k]?.d ?? hw + 1.1) * (k ? 1 : -1)
         return [o.x - o.dz * d + o.dx * shift, y + h, o.z + o.dx * d + o.dz * shift]
       }
       for (const k of [0, 1] as const) {
@@ -359,7 +359,8 @@ export class Street {
         // Where a side is open, a bamboo pole stands in for the wall.
         if (!festive || roll < 0.45) continue
         const p = point(a ? 1 : 0, 0)
-        if (this.built.at(p[0], p[2]) || this.gap(p[0], p[2]) < 0.1 || onLandmark(p[0], p[2]))
+        // The pole keeps a car door's width off every road.
+        if (this.built.at(p[0], p[2]) || this.gap(p[0], p[2]) < 1 || onLandmark(p[0], p[2]))
           continue
         const g = ground.at(p[0], p[2])
         m.bar([p[0], g - 0.3, p[2]], [p[0], y + h + 0.25, p[2]], 0.045, [196, 166, 112], L.WOOD)
@@ -399,13 +400,14 @@ export class Street {
       w.along(e, s, o)
       if (!t.within(o.x, o.z) || onLandmark(o.x, o.z)) continue
       if (roll < 0.34) {
-        const d = hw + 0.45
+        // A transformer needs open ground a full step clear of every road, so tight lanes go without.
+        const d = hw + 1.3
         const x = o.x - o.dz * d * side
         const z = o.z + o.dx * d * side
         // Shops and homes keep their yards clear.
         if (onLandmark(x, z)) continue
         const p: Spot = { x, y: ground.at(x, z), z, dx: -o.dx * side, dz: -o.dz * side }
-        if ([-1, 0, 1].some(u => this.built.at(...at(p, u, 0)) || this.gap(...at(p, u, 0)) < 0.2))
+        if ([-1, 0, 1].some(u => this.built.at(...at(p, u, 0)) || this.gap(...at(p, u, 0)) < 1.1))
           continue
         transformer(t.m, p, t.solid)
       } else if (roll < 0.7) {
@@ -756,7 +758,7 @@ export class Street {
     const d = hw + 1.7
     const x = o.x - o.dz * d * side
     const z = o.z + o.dx * d * side
-    if (this.built.at(x, z) || this.gap(x, z) < 0.3) return
+    if (this.built.at(x, z) || this.gap(x, z) < 1.2) return
     const y = this.ground.at(x, z)
     m.tube(x, y - 0.3, z, 0.13, 0.1, 7.2, 7, L.PAINT, STEEL)
     solid.box(x, y, z, 0.16, 5, 0.16, 1, 0)

@@ -186,13 +186,13 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 ## Doodh Talai, Karni Mata, and the Ropeway
 
-**Recognise it by:** A small square lake with a walled garden, a steep scrub hill, green gondolas, and a white temple at the top.
+**Recognise it by:** A small square lake with a walled garden, a steep scrub hill, green gondolas, and a white temple at the top. People watch the sun set over Lake Pichola from the ridge.
 
-**In the game:** The white pavilion with three ribbed domes stands in the lake under the hill, with steps from the hill road. A tall jet plays in the middle. The hill, ropeway, stations, and temple are modelled.
+**In the game:** The white pavilion with three ribbed domes stands in the lake under the hill, with steps from the hill road. A tall jet plays in the middle. The hill, ropeway, and stations are modelled. The temple stands on a whitewashed terrace with a spire, a domed hall, and saffron flags, and no ordinary houses crowd it. A round railed terrace with benches at the north end of the ridge is the sunset point.
 
-**Still wrong:** The hill has fewer trees than the photos show. The musical fountain garden and the sunset point terrace are plain.
+**Still wrong:** The hill has fewer trees than the photos show. The musical fountain garden is plain. The temple lacks its painted lions and the carved marble of the new shrine.
 
-**Viewpoints:** `dudhtalai`, `dudhtalai_road`, `karnimata`
+**Viewpoints:** `dudhtalai`, `dudhtalai_road`, `karnimata`, `karnimata_sunset`
 
 **Photos:**
 
@@ -222,11 +222,11 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 ## Clock Tower
 
-**Recognise it by:** Two dark stone storeys with deep eaves and open arches, then a white tower with four clocks.
+**Recognise it by:** Two storeys of dark weathered stone with deep eaves, a carved balcony, and open arches. Above them stands a white tower with four clocks under three tiers of dark timber eaves.
 
-**In the game:** Matches the photos closely.
+**In the game:** The base is grey stone with a balcony round its upper storey. Two arches hold jewellers' counters under boards with invented names. The white tower has a dark balcony below the clocks and three stepped eaves above them.
 
-**Still wrong:** Shops at its foot are missing.
+**Still wrong:** The wires that hang from the real tower are missing. The shops round the square are generic bazaar fronts.
 
 **Viewpoints:** `clocktower`
 
@@ -240,9 +240,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** Hathi Pol is a square gate tower between battlemented walls. The others are pairs of round bastions with a pointed gate between them.
 
-**In the game:** All seven gates stand in place, and their roads run clear. Hathi Pol is a square tower with battlements over its passage. Short stretches of the old wall stand beside Hathi Pol and Suraj Pol, up to the first house or road.
+**In the game:** All seven gates stand in place, and their roads run clear. Hathi Pol is a square tower with battlements over its passage. Short stretches of the old wall stand beside Hathi Pol and Suraj Pol, up to the first house or road. Street trees keep off the squares in front of Delhi Gate and Suraj Pol, so both show from the road.
 
-**Still wrong:** Few photos exist, so the details are guesses.
+**Still wrong:** No open photo of Delhi Gate or Suraj Pol was found, so their details are guesses.
 
 **Viewpoints:** `hathipol`, `delhigate`, `surajpol`, `udaipol`, `kishanpol`
 
@@ -256,9 +256,9 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 **Recognise it by:** A wide shopping road with continuous three-storey shops and big printed boards.
 
-**In the game:** Real plots and heights with modern shopfronts.
+**In the game:** Real plots and heights with modern shopfronts. Two painted lines mark a parking strip down the middle of the road, with rows of six two-wheelers and gaps to cross. Traffic passes on both sides.
 
-**Still wrong:** No open photo was found. The central parking strip is missing.
+**Still wrong:** No open photo was found. The shop fronts stand 6 to 10 m from the centre line, so the road keeps its mapped width of 11 m.
 
 **Viewpoints:** `bapubazaar`
 
@@ -320,19 +320,22 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 ## Moti Magri
 
-**Recognise it by:** A bronze rider on a white marble plinth with black relief panels and a golden sun, on a wooded hill 42 m above the lake.
+**Recognise it by:** A dark bronze rider on a tall white marble plinth with black relief panels and a golden sun, on a wooded hill 42 m above the lake. A plaza of grey and white marble squares ends at a white pavilion. West of the statue stand the broken rubble walls of Moti Mahal.
 
-**In the game:** The hill has its true height again. The rider, plinth, sun, and steps are modelled.
+**In the game:** The rider, plinth, sun, pool, and steps are modelled, and no tree stands between the approach and the statue. The chequered plaza runs east from the platform to an eight-sided white pavilion between lamp posts. The ruin stands west of the statue behind a lawn, with a red stone path between hedges and 44 chairs for the evening show.
 
-**Still wrong:** The light-and-sound seating and the ruined Moti Mahal are missing.
+**Still wrong:** The positions of the plaza and the ruin on the hill are estimates, because no open plan was found. The ruin is made of plain blocks without arches or niches. The Hall of Heroes is an ordinary building.
 
-**Viewpoints:** `motimagri`
+**Viewpoints:** `motimagri`, `motimagri_plaza`, `motimahal`
 
 **Photos:**
 
 - [Statue of Maharana Pratap of Mewar, commemorating the Battle of Haldig](https://commons.wikimedia.org/wiki/File:Statue_of_Maharana_Pratap_of_Mewar,_commemorating_the_Battle_of_Haldighati,_City_Palace,_Udaipur.jpg) (Ankur P, CC BY-SA 2.0)
-- [Fateh Sagar Lake Udaipur Rajasthan](https://commons.wikimedia.org/wiki/File:Fateh_Sagar_Lake_Udaipur_Rajasthan.jpg) (PQRS22, CC BY-SA 4.0)
-- [Maharana Pratap smarak-Moti Magri Udaipur](https://commons.wikimedia.org/wiki/File:Maharana_Pratap_smarak-Moti_Magri_Udaipur.jpg) (Rapper&amp;singer, CC BY-SA 4.0)
+- [1998 Udaipur Denkmal](https://commons.wikimedia.org/?curid=29068852) (the plinth and its pool)
+- [White beautiful](https://commons.wikimedia.org/?curid=59800587) (the chequered plaza and pavilion)
+- [Moti magari campus](https://commons.wikimedia.org/?curid=62206663) (Mit Shah, CC BY-SA 4.0)
+- [Moti Mahal, Maharana Pratap smarak-Moti Magri](https://commons.wikimedia.org/?curid=82322924) (the ruin, lawn, and path)
+- [Moti Mahal, Moti Magri Udaipur](https://commons.wikimedia.org/?curid=82322920) (the chairs of the show)
 - [Moti magari entrance](https://commons.wikimedia.org/wiki/File:Moti_magari_entrance.jpg) (Mit Shah, CC BY-SA 4.0)
 
 ## Saheliyon ki Bari
@@ -470,19 +473,20 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 ## Udaivilas
 
-**Recognise it by:** A cluster of cream ribbed domes, long sandstone wings around courts, terraced gardens, and long pools beside the lake.
+**Recognise it by:** A cluster of cream ribbed domes, long sandstone wings around courts, a garden that steps down to the lake beside a tiled water channel, and a long dark pool with a domed pavilion standing in it.
 
-**In the game:** The dome cluster is modelled. The wings use their measured outlines in a palace style.
+**In the game:** The dome cluster is modelled, and the wings use their measured outlines in a palace style. Four lawns step down from the lobby to the lake, with a blue channel down the middle, steps beside it, cypress, marble columns with bowls, and railings. South of it lies the long pool with its pavilion, loungers, and white umbrellas, above a lawn with domed kiosks on the lake wall. No hut stands in the water.
 
-**Still wrong:** The terraced garden and private pools are missing.
+**Still wrong:** The garden and pool sit where the slope leaves room, not on a surveyed plan. The wings have no domes of their own, so the skyline from the lake shows fewer domes than the real one.
 
-**Viewpoints:** `udaivilas`
+**Viewpoints:** `udaivilas`, `udaivilas_cascade`, `udaivilas_pool`
 
 **Photos:**
 
 - [The Oberoi Udaivilas Hotel, and the Monsoon Palace on the hill above, ](https://commons.wikimedia.org/wiki/File:The_Oberoi_Udaivilas_Hotel,_and_the_Monsoon_Palace_on_the_hill_above,_Udaipur.jpg) (tommy, CC BY-SA 2.0)
 - [India - Udaipur - 044a - The sprawling Udaivilas Oberoi Resort (105934](https://commons.wikimedia.org/wiki/File:India_-_Udaipur_-_044a_-_The_sprawling_Udaivilas_Oberoi_Resort_(1059344683).jpg) (McKay Savage from London, UK, CC BY 2.0)
-- [India - Udaipur - 045 - The central courtyear of the Udaivilas Oberoi ](https://commons.wikimedia.org/wiki/File:India_-_Udaipur_-_045_-_The_central_courtyear_of_the_Udaivilas_Oberoi_Resort_(1060223032).jpg) (McKay Savage from London, UK, CC BY 2.0)
+- [India - Udaipur - 045 - The central courtyear of the Udaivilas Oberoi ](https://commons.wikimedia.org/wiki/File:India_-_Udaipur_-_045_-_The_central_courtyear_of_the_Udaivilas_Oberoi_Resort_(1060223032).jpg) (McKay Savage from London, UK, CC BY 2.0, the cascade garden)
+- [Rajasthan (6373261127)](https://commons.wikimedia.org/?curid=24282884) (CC BY 2.0, the long pool and its pavilion)
 - [Oberoi udaivilas](https://commons.wikimedia.org/wiki/File:Oberoi_udaivilas.jpg) (Amann 18 singh, CC BY-SA 4.0)
 
 ## Malls
@@ -559,3 +563,17 @@ The photos are references only. None of them are in the repo unless `README.md` 
 - [Air India Airbus A320-251N, VT-CIN](https://commons.wikimedia.org/wiki/File:Air_India_Airbus_A320-251N,_VT-CIN.jpg) (Rishavnandi08, CC BY-SA 4.0)
 - [Airport-Udaipur Terminal](https://commons.wikimedia.org/wiki/File:Airport-Udaipur_Terminal.JPG) (Northside, CC BY-SA 3.0)
 - [India-6926 - Flickr - archer10 (Dennis)](https://commons.wikimedia.org/wiki/File:India-6926_-_Flickr_-_archer10_(Dennis).jpg) (Dennis G. Jarvis, CC BY-SA 2.0)
+
+## Local Spots
+
+**Recognise it by:** Pratap Park has tall letters by Lake Pichola that spell the city's name after a red heart. Mahakaleshwar is a white Shiva temple near Fateh Sagar. Bohra Ganesh is a temple with vermilion domes on the road named after it. Bahubali Hills is a bare hilltop above Badi Lake. The Machla Magra platform looks over Pichola from the ridge south of Karni Mata.
+
+**In the game:** Each stands at its mapped position. Pratap Park is a paved terrace with blue letters, a red heart, benches, palms, and a rail at the water. Both temples have a walled terrace, a spired shrine, a pillared hall, and flags. Both lookouts are round railed terraces with benches, lamps, and a saffron flag.
+
+**Still wrong:** No photos were compared, so the temples share one design and differ only in size and colour. The park's letters use the game's dotted alphabet. No road reaches Bahubali Hills, so you climb the slope on foot.
+
+**Viewpoints:** `pratappark`, `mahakaleshwar`, `bohraganesh`, `bahubali`, `machla_lookout`
+
+**Photos:**
+
+- None compared yet.

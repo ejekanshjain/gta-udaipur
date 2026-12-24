@@ -1231,10 +1231,13 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
     )
     board(m, l, r, y, h, sign)
     const old = s.b.type === BUILDING.oldShop
-    if (old && s.r() < 0.34) tinShade(m, f, mid, half + 0.08, s.y + 2.7, 0.9 + s.r() * 0.7, s.r)
+    // A shade stops near the edge of the road, so it never hangs in a driver's view.
+    const reach = Math.max(0.4, room + 0.35)
+    if (old && s.r() < 0.34)
+      tinShade(m, f, mid, half + 0.08, s.y + 2.7, Math.min(0.9 + s.r() * 0.7, reach), s.r)
     else if (s.r() < 0.5) {
       const col = pick(CLOTH, s.r())
-      const o = 1.25 + s.r() * 0.5
+      const o = Math.min(1.25 + s.r() * 0.5, reach)
       const a = on(f, mid - half, 0.12)
       const b = on(f, mid + half, 0.12)
       const d = on(f, mid + half, o)

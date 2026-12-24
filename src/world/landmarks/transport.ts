@@ -37,7 +37,10 @@ const FONT: Record<string, readonly number[]> = {
 }
 
 /** Calls put for each horizontal run of dots, in letter units: x from the text's centre, y up from its base. */
-function letters(text: string, put: (x0: number, x1: number, y0: number, y1: number) => void) {
+export function letters(
+  text: string,
+  put: (x0: number, x1: number, y0: number, y1: number) => void
+) {
   const wide = text.length * 6 - 1
   for (let i = 0; i < text.length; i++) {
     const rows = FONT[text[i]]
@@ -303,7 +306,7 @@ function terminal(k: Kit, y: number) {
       p.rect(s > 0 ? 48 : -53, -33, s > 0 ? 53 : -48, 26),
       deck,
       [{ h: 7.4, win: { ...glass, w: 1.4, gap: 3 }, band: true }],
-      { tone: land, trim: cream, crown: 'plain', layer: L.ASHLAR }
+      { tone: hex('#e9e7df'), trim: white, crown: 'plain' }
     )
   // Diamond glazing bars on the street front.
   const front = p.line(-48, -29, 48, -29)
@@ -464,8 +467,12 @@ function terminal(k: Kit, y: number) {
     for (const o of [1.72, -1.72]) {
       const q = o > 0 ? f : f.flip()
       if (k.fine)
-        for (let s = 1; s < f.len - 2; s += 2.4)
-          k.panel(q, s, s + 1.9, y + 5.3, y + 6.5, 1.72, L.PAINT, hex('#41545e'))
+        // Green glass between the white braces of the bridge's truss.
+        for (let s = 1; s < f.len - 2; s += 2.4) {
+          k.panel(q, s, s + 2.1, y + 4.9, y + 6.8, 1.72, L.PAINT, hex('#4f7468'))
+          k.m.bar(q.at(s, y + 4.9, 1.76), q.at(s + 2.1, y + 6.8, 1.76), 0.05, white)
+          k.m.bar(q.at(s, y + 6.8, 1.76), q.at(s + 2.1, y + 4.9, 1.76), 0.05, white)
+        }
     }
     k.block(f, 0, f.len, y + 4.3, y + 7.2, -1.7, 1.7)
     const cab = f.part(f.len - 0.5, f.len + 3.2)

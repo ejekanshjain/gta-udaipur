@@ -524,6 +524,48 @@ export class World {
     return this.bindex[(tz * this.h.nx + tx) * 2 + 1]
   }
 
+  /**
+   * True when an outline stands within a train's width of a railway line,
+   * or when a road or footpath runs in one side of a house and out of another.
+   */
+  private blocksWay(p: readonly Point[]) {
+    const near = this.segmentsNear(...p[0])
+    const { pts } = this
+    let [x0, z0, x1, z1] = [1e9, 1e9, -1e9, -1e9]
+    for (const [x, z] of p) {
+      x0 = Math.min(x0, x)
+      z0 = Math.min(z0, z)
+      x1 = Math.max(x1, x)
+      z1 = Math.max(z1, z)
+    }
+    const small = Math.max(x1 - x0, z1 - z0) < HOUSE
+    let edge = -1
+    let cuts = 0
+    for (let i = 0; i < near.length; i += 2) {
+      const rail = this.edgeClass[near[i]] === ROAD.rail
+      if (!rail && !small) continue
+      const q = near[i + 1] * 2
+      const [ax, az, bx, bz] = [pts[q], pts[q + 1], pts[q + 2], pts[q + 3]]
+      // Most segments pass well clear of the outline's box.
+      if (
+        Math.max(ax, bx) < x0 - TRAIN ||
+        Math.min(ax, bx) > x1 + TRAIN ||
+        Math.max(az, bz) < z0 - TRAIN ||
+        Math.min(az, bz) > z1 + TRAIN
+      )
+        continue
+      if (near[i] !== edge) cuts = 0
+      edge = near[i]
+      for (let j = 0; j < p.length; j++) {
+        const a = p[j]
+        const b = p[(j + 1) % p.length]
+        const d = apart(a[0], a[1], b[0], b[1], ax, az, bx, bz)
+        if (rail ? d < TRAIN : d === 0 && ++cuts > 1) return true
+      }
+    }
+    return false
+  }
+
   buildings(tx: number, tz: number): Building[] {
     const n = this.buildingCount(tx, tz)
     if (!n) return []
@@ -549,6 +591,9 @@ export class World {
       o += 8
       for (let j = 0; j < k; j++, o += 4)
         b.pts.push([ox + v.getInt16(o, true) / 10, oz + v.getInt16(o + 2, true) / 10])
+      if (CLEARED.some(([cx, cz, r]) => (b.pts[0][0] - cx) ** 2 + (b.pts[0][1] - cz) ** 2 < r * r))
+        continue
+      if (this.blocksWay(b.pts)) continue
       if (b.type === BUILDING.oldHouse && b.setback < 7 && inBazaar(...b.pts[0]))
         b.type = BUILDING.oldShop
       // The city has long since grown over the villages inside this box.
@@ -562,6 +607,57 @@ export class World {
     return out
   }
 }
+
+/** Half the width of a train plus a hand's clearance, in metres. */
+const TRAIN = 2.4
+
+/** The widest a house can be, in metres. A larger hall keeps the passage that the map draws through it. */
+const HOUSE = 28
+
+/** Distance from point p to segment a-b. */
+function reach(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
+  const [dx, dz] = [bx - ax, bz - az]
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)))
+  return Math.hypot(px - ax - dx * t, pz - az - dz * t)
+}
+
+/** Distance between segments a-b and c-d, or 0 when they cross. */
+function apart(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  cx: number,
+  cz: number,
+  dx: number,
+  dz: number
+) {
+  const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) =>
+    (qx - px) * (rz - pz) - (qz - pz) * (rx - px)
+  if (
+    side(ax, az, bx, bz, cx, cz) * side(ax, az, bx, bz, dx, dz) < 0 &&
+    side(cx, cz, dx, dz, ax, az) * side(cx, cz, dx, dz, bx, bz) < 0
+  )
+    return 0
+  return Math.min(
+    reach(ax, az, cx, cz, dx, dz),
+    reach(bx, bz, cx, cz, dx, dz),
+    reach(cx, cz, ax, az, bx, bz),
+    reach(dx, dz, ax, az, bx, bz)
+  )
+}
+
+/** Circles as [x, z, radius] where mapped buildings make way for a hand-built place. */
+const CLEARED: readonly (readonly [number, number, number])[] = [
+  // The plaza on Moti Magri and the hilltop of Karni Mata.
+  [-268, -2638, 24],
+  [576, 1200, 42],
+  // The pool and lawn of Udaivilas, where the map put a hut at the water's edge.
+  [-1037, 36, 9],
+  [-1087, 33, 6],
+  // The mapped block of the Mahakaleshwar temple.
+  [-880, -1561, 27]
+]
 
 /** Round ponds with built walls as x, z, and radius. The survey grid is too coarse for their edge. */
 export const PONDS: readonly (readonly [number, number, number])[] = [[811, -2737.6, 30]]

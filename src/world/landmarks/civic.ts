@@ -4,7 +4,7 @@ import { hex, type Rgb } from '../mesh'
 import { TREE } from '../tile'
 import { type Kit, Line, rect, ring, type Storey, TONE, type Win } from './kit'
 import { cloister, Plan } from './lake'
-import { fountain } from './palace'
+import { fountain, parasol } from './palace'
 
 const { cream, pale, white, marble } = TONE
 
@@ -390,7 +390,6 @@ export function udaivilas(k: Kit) {
   for (const [dx, dz, s] of [
     [-24, 10, 1.2],
     [22, 16, 1.3],
-    [26, -10, 1.2],
     [-20, -22, 1.2]
   ])
     k.tree(TREE.neem, x + dx, z + dz, s)
@@ -400,4 +399,147 @@ export function udaivilas(k: Kit) {
     [24, 4]
   ])
     k.tree(TREE.ashoka, x + dx, z + dz, 0.9)
+  udaiCascade(k)
+  udaiPool(k)
+}
+
+const SAND = hex('#ecd9ad')
+const LAWN = hex('#cfe0a0')
+
+/** A marble column that carries a lotus bowl. */
+function bowlColumn(k: Kit, x: number, y: number, z: number) {
+  k.m.lathe(
+    x,
+    y,
+    z,
+    [
+      [0.5, 0],
+      [0.5, 0.3],
+      [0.3, 0.42],
+      [0.26, 2.7],
+      [0.44, 2.9],
+      [0.2, 3.02],
+      [0.62, 3.3],
+      [0.66, 3.42],
+      [0.01, 3.44]
+    ],
+    10,
+    L.MARBLE,
+    marble
+  )
+  k.s.box(x, y, z, 0.4, 3.3, 0.4, 1, 0)
+}
+
+/** The garden that steps down from the lobby to the lake, with a tiled water channel down its middle. */
+function udaiCascade(k: Kit) {
+  const [z0, z1, zc] = [-116, -84, -100]
+  const xs = [-1078, -1060, -1040, -1020, -1003]
+  const lake = 591.2
+  const tops = xs.slice(0, -1).map((x, i) => k.high(rect(x, z0, xs[i + 1], z1)) + 0.2)
+  for (let i = 1; i < tops.length; i++) tops[i] = Math.min(tops[i], tops[i - 1] - 1.3)
+  for (let i = 0; i < 4; i++) {
+    const [x0, x1, y] = [xs[i], xs[i + 1], tops[i]]
+    const next = i < 3 ? tops[i + 1] : lake
+    const p = rect(x0, z0, x1, z1)
+    k.slab(p, Math.min(k.low(p), lake) - 2, y, L.LUSH, LAWN, L.ASHLAR, SAND)
+    // Paved walks beside the channel, then the channel and its kerbs.
+    for (const e of [-1, 1])
+      k.m.cap(
+        rect(x0, zc + e * 2.6 - 1.2, x1, zc + e * 2.6 + 1.2),
+        y + 0.02,
+        L.PAVER,
+        hex('#e6d6b6')
+      )
+    k.m.cap(rect(x0 + 0.6, zc - 1.1, x1, zc + 1.1), y + 0.05, L.POOL, hex('#2f7fb0'))
+    for (const e of [-1, 1])
+      k.m.box((x0 + x1) / 2, y, zc + e * 1.25, (x1 - x0) / 2, 0.16, 0.15, 1, 0, L.MARBLE, marble)
+    const east = new Line(x1, z0, x1, z1)
+    k.band(east, 0, east.len, y - 0.3, y, 0.1, marble)
+    // Water slides down the wall to the next level.
+    k.panel(
+      east,
+      zc - 1.1 - z0,
+      zc + 1.1 - z0,
+      Math.max(next, lake - 0.2),
+      y + 0.05,
+      0.05,
+      L.POOL,
+      hex('#5fa6cf')
+    )
+    k.crown(east, 0, zc - 3.8 - z0, y, 'rail', SAND)
+    k.crown(east, zc + 3.8 - z0, east.len, y, 'rail', SAND)
+    if (i < 3)
+      for (const e of [-1, 1]) {
+        const c = zc + e * 2.6 - z0
+        k.stairs(east, c - 1.2, c + 1.2, (y - next) * 1.7, next, 0, y, hex('#e6d6b6'), L.PAVER)
+      }
+    else
+      for (const e of [-1, 1]) {
+        const c = zc + e * 2.6 - z0
+        k.crown(east, c - 1.2, c + 1.2, y, 'rail', SAND)
+      }
+    k.crown(new Line(x0, z0, x1, z0), 0, x1 - x0, y, 'rail', SAND)
+    k.crown(new Line(x1, z1, x0, z1), 0, x1 - x0, y, 'rail', SAND)
+    for (const e of [-1, 1]) {
+      k.tree(TREE.ashoka, (x0 + x1) / 2, zc + e * 5.2, 0.75, y)
+      bowlColumn(k, x1 - 1.3, y, zc + e * 5)
+      k.tree(TREE.flower, x0 + 3, zc + e * 12.5, 0.8, y)
+    }
+  }
+  // Steps from the lobby lawn onto the first level.
+  const west = new Line(xs[0], z1, xs[0], z0)
+  const drop = tops[0] - k.g(xs[0] - 3, zc)
+  if (drop > 0.3)
+    k.stairs(west, 12, 20, drop * 1.7, tops[0] - drop, 0, tops[0], hex('#e6d6b6'), L.PAVER)
+  for (const z of [z0 + 1.6, z1 - 1.6])
+    k.chhatri(xs[4] - 1.6, tops[3], z, 1.3, 2.4, SAND, { dome: cream, tip: TONE.brass })
+}
+
+/** The long dark pool with a pavilion standing in it, and the lawn below it at the lake. */
+function udaiPool(k: Kit) {
+  const lake = 591.2
+  const deck = rect(-1092, -5, -1062, 62)
+  const y = k.high(deck) + 0.2
+  k.slab(deck, k.low(deck) - 2, y, L.PAVER, hex('#e8dcc2'), L.ASHLAR, SAND)
+  const pool = rect(-1084, 2, -1072, 56)
+  k.m.cap(pool, y + 0.05, L.POOL, hex('#1d4f80'))
+  for (let i = 0; i < 4; i++) {
+    const f = new Line(...pool[i], ...pool[(i + 1) % 4])
+    k.bar(f, -0.3, f.len + 0.3, y, y + 0.14, 0, 0.3, L.MARBLE, marble)
+  }
+  k.chhatri(-1078, y + 0.05, 20, 2.1, 3.1, SAND, { dome: cream, tip: TONE.brass, plinth: 0.45 })
+  // Loungers under white umbrellas along the lake side of the pool.
+  for (let z = 6; z <= 54; z += 6) {
+    for (const e of [-0.9, 0.9]) {
+      k.m.box(-1067.5, y + 0.22, z + e, 0.95, 0.1, 0.33, 1, 0, L.WHITE, white, 1, true, true)
+      k.m.box(-1068.2, y + 0.3, z + e, 0.28, 0.32, 0.33, 0.9, 0, L.WHITE, white, 1)
+    }
+    k.s.box(-1067.5, y, z, 1, 0.4, 1.3, 1, 0)
+    if (z % 12 === 6) parasol(k, -1066, y, z, hex('#f4f1e8'), hex('#cfcabb'))
+  }
+  const east = new Line(-1062, -5, -1062, 62)
+  const lawn = rect(-1062, -5, -1043, 62)
+  const ly = k.high(lawn) + 0.2
+  k.slab(lawn, lake - 3, ly, L.LUSH, LAWN, L.ASHLAR, SAND)
+  k.crown(east, 0, 30.5, y, 'rail', SAND)
+  k.crown(east, 36.5, east.len, y, 'rail', SAND)
+  k.stairs(east, 30.5, 36.5, (y - ly) * 1.7, ly, 0, y, hex('#e6d6b6'), L.PAVER)
+  // Steps up from the hotel side.
+  const west = new Line(-1092, 62, -1092, -5)
+  const gy = k.g(-1096, 28)
+  k.stairs(west, 30, 38, (y - gy) * 1.7, gy, 0, y, hex('#e6d6b6'), L.PAVER)
+  k.crown(new Line(-1062, 62, -1092, 62), 0, 30, y, 'rail', SAND)
+  k.crown(new Line(-1092, -5, -1062, -5), 0, 30, y, 'rail', SAND)
+  const shore = new Line(-1043, -5, -1043, 62)
+  k.crown(shore, 0, shore.len, ly, 'rail', SAND)
+  k.crown(new Line(-1043, 62, -1062, 62), 0, 19, ly, 'rail', SAND)
+  k.crown(new Line(-1062, -5, -1043, -5), 0, 19, ly, 'rail', SAND)
+  for (const z of [-3.2, 28.5, 60.2])
+    k.chhatri(-1044.8, ly, z, 1.3, 2.4, SAND, { dome: cream, tip: TONE.brass })
+  for (const z of [8, 49]) k.tree(TREE.neem, -1053, z, 1, ly)
+  for (const z of [0, 20, 40, 60]) k.tree(TREE.flower, -1094.5, z, 0.9)
+  for (const z of [14, 43]) {
+    k.tree(TREE.palm, -1048, z, 1, ly)
+    k.lamp(-1058, z, 3.4, ly)
+  }
 }

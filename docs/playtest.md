@@ -111,6 +111,12 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Run from the road's end up the Sajjangarh ramp, through the gate arch, and across the terrace | Climbs, never stuck | Reached the terrace in 15 s, 6 m above the forecourt | game | fine |
 | Run onto the Sajjangarh lawn from the road, and across the cafe terrace | Walk in where the hillside meets the lawn | Never stuck. The hedge stops you at the drop | game | fine |
 | Drive a hatchback up the last hairpin and through the Sajjangarh gate pillars | Passes between the pillars | The end of the gate's wall stood in the bend and stopped the car | game | fixed |
+| Run from the Moti Magri statue plaza down the hill and into the ruined palace | Never stuck | Reached the ruin. The block of chairs stops you, as chairs should | game | fine |
+| Run down the Udaivilas water garden from the lobby lawn to the lake | Steps at each of four drops | Reached the lake end in 13 s | game | fine |
+| Run from the hotel side across the Udaivilas pool deck to the lake lawn | Steps on both sides of the deck | The deck stood 1.3 m above the hotel lawn with no steps. With steps the run takes 10 s | game | fixed |
+| Run from the Karni Mata ridge onto the sunset terrace | Walk on at ground level | A 2.3 m wall and the rail met the path. The terrace now meets the ridge on its east side, and the run takes 6 s | game | fixed |
+| Drive a hatchback down both lanes of Bapu Bazaar past the parking strip | Never touches a parked two-wheeler | Both lanes clear, 210 m in 10 s each way | game | fine |
+| Count mapped houses on the railway and on footpaths | None | 17 stood within a train's width of the rails. 13 had a footpath through them, two of them by Lal Ghat. All but one large hall now make way | map check | fixed, not walked |
 
 ## Animals
 

@@ -2,6 +2,7 @@ import { type Point, ROAD } from '../data'
 import { L } from '../layers'
 import { hex, type Rgb, shade } from '../mesh'
 import { Occupancy } from '../occupancy'
+import { panel, SIGN_LAYERS, signUv } from '../props'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
 import { cloister, outward, Plan } from './lake'
@@ -1097,38 +1098,64 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
   }
 }
 
-/** Ghanta Ghar: a dark stone base with balconies, a white belfry with four clock faces, and a bracketed roof. */
+/** Ghanta Ghar: a weathered stone base with jewellers in its arches, a white belfry with four clock faces, and tiered eaves. */
 export function clockTower(k: Kit, x: number, z: number, a: number) {
   const y = k.g(x, z)
   const p = new Plan(x, z, a)
-  const dark = hex('#a3937a')
+  const dark = hex('#6e7682')
+  const wood = hex('#4f463b')
   const box = (h: number) => p.rect(-h, -h, h, h)
-  k.slab(box(4.1), y - 1, y + 0.5, L.ASHLAR, stone)
+  k.slab(box(4.1), y - 1, y + 0.5, L.ASHLAR, hex('#858a90'))
   k.mass(
     box(3.4),
     y + 0.4,
     [
       {
         h: 4.6,
-        win: { w: 2.2, h: 3.4, sill: 0.2, gap: 4.2, fill: 'dark', depth: 0.7 },
+        win: { w: 2.6, h: 3.3, sill: 0.1, gap: 4.2, fill: 'dark', depth: 0.7 },
         band: true,
-        eave: 1.3,
+        eave: 1.7,
         layer: L.ASHLAR,
         tone: dark
       },
       {
         h: 4,
-        win: { w: 2, h: 2.6, sill: 0.9, gap: 4.2, fill: 'dark', depth: 0.6 },
+        win: { w: 2.2, h: 2.4, sill: 1, gap: 4.2, fill: 'dark', depth: 0.6 },
         band: true,
-        eave: 1.2,
+        eave: 1.5,
         layer: L.ASHLAR,
         tone: dark
       }
     ],
-    { crown: 'none', trim: hex('#b7a88c') }
+    { crown: 'none', trim: hex('#5f646b') }
   )
   const b = y + 9
-  for (const f of sides(box(3.4))) k.crown(f, 0, f.len, b, 'rail', hex('#d9ccb2'))
+  // The carved balcony of the upper stone storey.
+  for (const f of sides(box(3.85))) {
+    k.bar(f, 0, f.len, y + 5.2, y + 5.4, -0.5, 0, L.ASHLAR, dark)
+    k.crown(f, 0, f.len, y + 5.4, 'rail', hex('#6f6a60'))
+  }
+  for (const [i, f] of sides(box(3.4)).entries()) {
+    k.crown(f, 0, f.len, b, 'rail', hex('#77726a'))
+    if (i % 2) continue
+    // Jewellers trade from two of the arches.
+    const m = f.len / 2
+    k.pane(f, m - 1.3, m + 1.3, y + 0.5, y + 2.9, -0.45, 'shutter')
+    const [cx, cz] = f.flat(m, 0.25)
+    k.m.box(cx, y + 0.5, cz, 1.25, 0.95, 0.3, f.dx, f.dz, L.WOOD, hex('#7d5a3a'))
+    k.m.box(cx, y + 1.45, cz, 1.25, 0.22, 0.3, f.dx, f.dz, L.OF_GLASS, hex('#dfeaea'))
+    k.s.box(cx, y + 0.5, cz, 1.25, 1.2, 0.3, f.dx, f.dz)
+    const n = i ? 67 : 7
+    panel(
+      k.m,
+      f.flat(m - 1.5, 0.12),
+      f.flat(m + 1.5, 0.12),
+      y + 3.85,
+      y + 4.6,
+      signUv(n),
+      SIGN_LAYERS[n >> 3]
+    )
+  }
   k.mass(
     box(2.6),
     b,
@@ -1146,9 +1173,16 @@ export function clockTower(k: Kit, x: number, z: number, a: number) {
   const c = b + 5.2
   for (const f of sides(box(2.6))) {
     // Clock faces with raised rims and hands at ten past ten.
-    dial(k, f, f.len / 2, c + 2.3, 1.15)
-    for (let s = 0.4; s < f.len; s += 1.05) k.bracket(f, s, b + 9.9, 1.1, 1.1, 0.09, pale)
-    k.jharokha(f, f.len / 2, b + 0.3, 2.6, 0.01, 0.7, pale, { roof: 'flat', bays: 1 })
+    dial(k, f, f.len / 2, c + 2.1, 0.95)
+    // Three tiers of dark timber eaves step out under the roof.
+    for (const [i, d] of [0.8, 1.25, 1.7].entries()) {
+      const top = c + 3.5 + i * 0.62
+      k.eave(f, 0, f.len, top, d, wood, 0, 0, [d, d])
+      if (k.fine)
+        for (let s = 0.3; s < f.len; s += 0.8) k.bracket(f, s, top - 0.1, 0.5, d * 0.7, 0.07, wood)
+    }
+    k.jharokha(f, f.len / 2, b + 0.3, 2.6, 0.01, 0.7, wood, { roof: 'flat', bays: 1 })
+    k.bar(f, -0.6, f.len + 0.6, c - 0.25, c, 0, 0.6, L.WOOD, wood)
   }
   k.loft(
     box(2.7),

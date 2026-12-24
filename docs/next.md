@@ -16,7 +16,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 ## Known Faults
 
 - The hero slides through the closed side of buses and trucks when boarding.
-- The train passes through a building beside the line.
 - A street transformer stands in the yard of the Lal Ghat home.
 - Kicking someone on the ground uses a standing kick.
 - Opening the map costs a few frames of about 50 ms.
@@ -28,11 +27,10 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 ## City
 
-- Moti Magri: a tree hides the statue. Add the seating and the ruined palace.
-- Karni Mata: the hilltop shows a plain block, not the white temple.
-- Udaivilas: the lawn is flat, without terraces or pools, and a hut stands in the lake.
-- Compare Delhi Gate, Surajpole, Bapu Bazaar, Lok Kala Mandal, Nehru Park, the clock tower shops, and the airport with photos.
-- About a dozen footpaths still run into a wall. One road east of the clock tower is too narrow for a car.
+- No open photo of Delhi Gate, Surajpole, or Bapu Bazaar exists yet. Compare them when one turns up. Lok Kala Mandal and Nehru Park still need a second look.
+- Ride the train to Pratap Nagar and walk the Lal Ghat footpaths, to confirm in the game that the houses on the line and on the paths are gone.
+- One lane east of the clock tower, near 484, -675, is too narrow for a car at its bend.
+- Ten more loved local spots are still to build: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, Ambrai ghat park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
 - Copy the real fronts of the known hotels and restaurants by the lake.
 
 ## Voices

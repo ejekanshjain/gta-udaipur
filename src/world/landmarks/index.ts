@@ -17,6 +17,7 @@ import {
   stadium,
   sukhadia
 } from './parks'
+import { bahubali, bohraGanesh, machlaPlatform, mahakaleshwar, pratapPark } from './spots'
 import { aharWall, cityGates, clockTower, gangaur, ghats, jagdish } from './town'
 import { airport, station } from './transport'
 
@@ -189,6 +190,11 @@ const SITES: Site[] = [
   { name: 'Lok Kala Mandal', x: 846, z: -1984, range: 2200, near: 200, build: lokKala },
   { name: 'Saraswati Library', x: 1027, z: 599, range: 1800, near: 180, build: saraswati },
   { name: 'Udaivilas', x: -1099, z: -91, range: 5000, near: 260, build: udaivilas },
+  { name: 'Mahakaleshwar Temple', x: -880, z: -1561, range: 2500, near: 180, build: mahakaleshwar },
+  { name: 'Bohra Ganesh Temple', x: 4775, z: -1430, range: 1800, near: 160, build: bohraGanesh },
+  { name: 'Bahubali Hills', x: -6685, z: -5303, range: 1500, near: 150, build: bahubali },
+  { name: 'Machla Magra Lookout', x: 612, z: 1458, range: 1500, near: 150, build: machlaPlatform },
+  { name: 'Pratap Park', x: -2326, z: 683, range: 1800, near: 200, build: pratapPark },
   { name: 'Airport', x: 21000, z: -4700, range: 16000, near: 1500, build: airport },
   { name: 'Udaipur City Station', x: 1620, z: 948, range: 2500, near: 260, build: station }
 ]

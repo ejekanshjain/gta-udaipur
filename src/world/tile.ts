@@ -1400,9 +1400,22 @@ export class Tiler {
         const s = gap * (k + 0.5)
         if (s > len - 3) break
         w.along(e, s, o)
-        const x = o.x - o.dz * out * side
-        const z = o.z + o.dx * out * side
-        if (this.built.at(x, z) || this.roadGap(x, z) < 0.05 || onLandmark(x, z)) {
+        // Off the main roads a pole stands against the first wall, or well clear of anything that drives the lane.
+        let d = main ? out : hw + 1.3
+        let hug = main
+        for (let q = out; !main && q < hw + 3.6; q += 0.25)
+          if (this.built.at(o.x - o.dz * q * side, o.z + o.dx * q * side)) {
+            d = q - 0.3
+            hug = true
+            break
+          }
+        const x = o.x - o.dz * d * side
+        const z = o.z + o.dx * d * side
+        if (
+          this.built.at(x, z) ||
+          this.roadGap(x, z) < (main ? 0.05 : hug ? 0.3 : 1) ||
+          onLandmark(x, z)
+        ) {
           prev = null
           continue
         }
@@ -1484,6 +1497,42 @@ export class Tiler {
     for (const [x, z] of w.h.signals) if (within(x, z)) this.signal(m, x, z)
   }
 
+  /** Bapu Bazaar parks its two-wheelers in a marked strip down the middle of the road, clear of both lanes. */
+  private centreParking(
+    m: MeshBuilder,
+    e: number,
+    len: number,
+    within: (x: number, z: number) => boolean,
+    parking: number[]
+  ) {
+    const { w, ground } = this
+    const o = { x: 0, z: 0, dx: 0, dz: 0 }
+    // Two painted lines mark the strip. Rows of six leave gaps to cross through, and the junctions stay clear.
+    for (let s = 12; s < len - 12; s += 11) {
+      w.along(e, s, o)
+      if (!within(o.x, o.z) || o.z > -366 || o.z < -600) continue
+      const y = ground.at(o.x, o.z)
+      for (const side of [-1.1, 1.1])
+        m.box(
+          o.x - o.dz * side,
+          y,
+          o.z + o.dx * side,
+          5.5,
+          0.03,
+          0.06,
+          o.dx,
+          o.dz,
+          L.PAINT,
+          [232, 228, 214],
+          1
+        )
+      for (let k = 0; k < 6; k++) {
+        const [x, z] = [o.x + o.dx * (k - 2.5) * 0.8, o.z + o.dz * (k - 2.5) * 0.8]
+        parking.push(x, ground.at(x, z), z, Math.atan2(o.dx, o.dz) + 1.2, 0)
+      }
+    }
+  }
+
   private kerb(
     m: MeshBuilder,
     solid: Solid,
@@ -1499,6 +1548,7 @@ export class Tiler {
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
     const r = random(e * 31 + 7)
     const main = cls <= ROAD.tertiary
+    if (w.h.names[w.edgeName[e]] === 'Bapu Bazar') this.centreParking(m, e, len, within, parking)
     for (let s = 5 + r() * 6; s < len - 5; s += main ? 7 : 9) {
       const roll = r()
       const side = r() < 0.5 || w.edgeFlags[e] & 1 ? -1 : 1
