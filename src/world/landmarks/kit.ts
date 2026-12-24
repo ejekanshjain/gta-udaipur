@@ -2052,6 +2052,60 @@ export class Kit {
     this.s.box(x, y - 0.1, z, hx, h, hz, Math.cos(a), Math.sin(a))
   }
 
+  /**
+   * A running fountain: a plume of height h, and arcs streams that fall in a ring of radius r.
+   * The tips move with the wind, so the water never stands still.
+   */
+  jet(x: number, y: number, z: number, h: number, r = 0, arcs = 0) {
+    const { m } = this
+    const spray: Rgb = [222, 236, 244]
+    const ribbon = (p: V3[], w: number, dx: number, dz: number) => {
+      for (const side of [1, -1]) {
+        const i = m.n
+        p.forEach(([a, b, c], k) => {
+          const t = k / (p.length - 1)
+          const half = w * (0.35 + Math.sin(t * Math.PI) * 0.65)
+          for (const e of [-half, half])
+            m.vert(
+              a + dx * e,
+              b,
+              c + dz * e,
+              -dz * side,
+              0.4,
+              dx * side,
+              t,
+              e,
+              L.WHITE,
+              spray,
+              255,
+              t * 120
+            )
+        })
+        for (let k = 0; k + 1 < p.length; k++) {
+          const [a, b, c, d] = [i + k * 2, i + k * 2 + 1, i + k * 2 + 2, i + k * 2 + 3]
+          if (side > 0) {
+            m.tri(a, b, c)
+            m.tri(b, d, c)
+          } else {
+            m.tri(a, c, b)
+            m.tri(b, c, d)
+          }
+        }
+      }
+    }
+    const up = [0, 0.3, 0.6, 0.85, 1].map((t): V3 => [x, y + h * t, z])
+    for (const a of [0, 1.05, 2.1]) ribbon(up, 0.05 + h * 0.035, Math.cos(a), Math.sin(a))
+    const n = this.fine ? arcs : Math.ceil(arcs / 2)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      const [c, s] = [Math.cos(a), Math.sin(a)]
+      const path = [0, 0.2, 0.45, 0.7, 0.88, 1].map(
+        (t): V3 => [x + c * r * t, y + h * 0.8 * 4 * t * (1 - t), z + s * r * t]
+      )
+      ribbon(path, 0.035 + h * 0.008, -s, c)
+    }
+  }
+
   /** A pennant on a pole. */
   flag(x: number, y: number, z: number, h: number, tone: Rgb) {
     this.m.tube(x, y, z, 0.05, 0.03, h, 5, L.PAINT, TONE.pale)

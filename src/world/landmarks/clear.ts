@@ -48,6 +48,8 @@ const BOXES: readonly (readonly [number, number, number, number])[] = [
   [-338, -508, -318, -476],
   [-180, -500, -170, -468],
   [-415, -195, -362, -141],
+  // The pavilion on Doodh Talai.
+  [196, 854, 210, 886],
   // Sajjangarh and Saheliyon ki Bari's courts.
   [-4494, -1896, -4418, -1832],
   [136, -2974, 194, -2921],

@@ -156,19 +156,16 @@ export function lakePalace(k: Kit, w: World) {
     { h: 3.9, win: pair, band: true },
     { h: 3.8, win: pair, band: true, eave: 0.6 }
   ]
-  const three: Storey[] = [
-    ...two.slice(0, 2),
-    { h: 3.8, win: wide, band: true },
-    { h: 3.8, win: pair, band: true, eave: 0.7 }
-  ]
+  // Ranges that face the city have wider arches above. Nothing but kiosks rises past two storeys.
+  const grand: Storey[] = [...two.slice(0, 2), { h: 4.3, win: wide, band: true, eave: 0.7 }]
   const masses: [number, number, number, number, Storey[], number[]?][] = [
     [28, -8, 41, 71, two],
-    [24, -31, 41, -8, three, [2]],
+    [24, -31, 41, -8, grand, [2]],
     [-44, -41, 6, -29, two],
-    [14, -41, 24, -29, three, [1]],
+    [14, -41, 24, -29, grand, [1]],
     [-44, -29, -33, -1, two, [0]],
     [-33, -12, -14, -1, two, [3]],
-    [-4, -16, 6, 30, three],
+    [-4, -16, 6, 30, grand],
     [-26, -1, -14, 28, two, [0]],
     [-14, -12, -4, 30, two, [1, 3]],
     [-17, 30, 15, 41, two, [0]],
@@ -210,30 +207,26 @@ export function lakePalace(k: Kit, w: World) {
   const kiosk: Storey[] = [
     { h: 0.7 },
     { h: 3.9, win: wide, band: true },
-    { h: 3.8, win: wide, band: true, eave: 0.7 },
-    { h: 2.9, win: { ...wide, h: 1.8, w: 1.3 }, band: true, eave: 0.8 }
+    { h: 4.3, win: wide, band: true, eave: 0.7 }
   ]
-  for (const [u, v, r, n] of [
-    [41, -14.7, 4, 4],
-    [41, -20.5, 2.4, 4],
-    [41, -9, 2.4, 4],
-    [41, 32, 4.6, 4],
-    [12.5, -41, 0, 0],
-    [24, -41, 2.8, 4],
-    [14, -41.5, 2.2, 4],
-    [5, -41.5, 2.2, 4],
-    [-44, -41, 2.6, 3],
-    [-44, -1, 2.6, 3],
-    [41, 71, 2.6, 3],
-    [8, 71, 2.4, 3]
+  // Only the bays at the corners and the middle one carry a dome.
+  for (const [u, v, r, domed] of [
+    [41, -14.7, 3.6, 1],
+    [41, 32, 3.8, 0],
+    [24, -41, 2.6, 0],
+    [14, -41.5, 2.2, 0],
+    [5, -41.5, 2.2, 0],
+    [-44, -41, 2.4, 1],
+    [-44, -1, 2.4, 0],
+    [41, 71, 2.4, 1],
+    [8, 71, 2.2, 0]
   ]) {
-    if (!r) continue
     const [x, z] = p.at(u, v)
-    k.tower(x, z, r, y - 0.05, kiosk.slice(0, n), {
+    k.tower(x, z, r, y - 0.05, kiosk, {
       tone: white,
       trim: white,
       layer: L.WHITE,
-      dome: white,
+      dome: domed ? white : null,
       turn: p.a + Math.PI / 8
     })
   }
@@ -241,22 +234,14 @@ export function lakePalace(k: Kit, w: World) {
     k.jharokha(p.line(41, -8, 41, 71), s, y + 5, 4.4, 2.6, 1.4, white, { roof: 'bangla' })
   // Roof pavilions.
   for (const [u, v, half, h] of [
-    [1, -10, 2.4, y + 12.2],
-    [1, 24, 2.4, y + 12.2],
-    [34, -26, 2.2, y + 12.2],
-    [-38, -22, 2, y + 8.4],
-    [34, 64, 2, y + 8.4]
+    [1, 4, 2, y + 8.9],
+    [34, -26, 1.7, y + 8.9],
+    [34, 64, 1.6, y + 8.4]
   ]) {
     const [x, z] = p.at(u, v)
-    k.chhatri(x, h, z, half, 2.5, white, { turn: p.a, dome: white })
+    k.chhatri(x, h, z, half, 2.2, white, { turn: p.a, dome: white })
   }
-  for (const [u, v, a, b, h] of [
-    [-9, 10, 3, 6, y + 8.4],
-    [34, 20, 3, 5, y + 8.4],
-    [-24, -35, 6, 3, y + 8.4],
-    [2, 52, 3.5, 4, y + 8.4]
-  ])
-    k.mass(p.rect(u - a, v - b, u + a, v + b), h, [{ h: 3, win: pair, band: true }], o)
+  k.mass(p.rect(-12, 6, -6, 16), y + 8.4, [{ h: 2.7, win: pair, band: true }], o)
   for (const f of [
     p.line(41, -31, 41, 71),
     p.line(41, 71, 8, 71),
@@ -286,7 +271,10 @@ export function lakePalace(k: Kit, w: World) {
     [-34, 20, TREE.palm, 0.9],
     [-24, 38, TREE.palm, 1],
     [-14, 50, TREE.palm, 1],
-    [48, -26, TREE.palm, 0.9]
+    [48, -26, TREE.palm, 0.9],
+    [30, -45, TREE.banyan, 1],
+    [17, 18, TREE.neem, 1.1],
+    [-20, -24, TREE.neem, 0.9]
   ])
     if (s > 0.2) {
       const [x, z] = p.at(u, v)
@@ -327,6 +315,76 @@ function garden(k: Kit, p: Plan, u0: number, v0: number, u1: number, v1: number,
     const [x, z] = p.at(u, v)
     k.hedge(x, z, a, b, 0.75, p.a, y + 0.1)
   }
+}
+
+/** Doodh Talai: the white three-domed pavilion under the hill, its low lake wall with kiosks, and the tall jet. */
+export function doodhTalai(k: Kit, w: World) {
+  const level = w.waterLevel(150, 850)
+  const f = new Line(199, 884, 199, 856)
+  const deep = 9
+  const y = level + 3
+  const base = [f.flat(0, 0), f.flat(28, 0), f.flat(28, -deep), f.flat(0, -deep)]
+  // The foot leans out into the water and carries two mouldings.
+  k.slab(grow(base, 0.7), level - 5, level + 0.5, L.PLASTER_WORN, white)
+  k.slab(base, level, y, L.MARBLE, hex('#e4ddcf'), L.PLASTER_WORN, white)
+  for (const h of [0.6, 2.7])
+    k.bar(f, -0.2, 28.2, level + h, level + h + 0.25, 0, 0.2, L.WHITE, white)
+  const back = f.part(0, 28, -deep).flip()
+  // Steps come down to the hill road through a gap in the middle of the back rail.
+  const [gx, gz] = back.flat(14, 5)
+  k.stairs(back, 12.2, 15.8, 6, k.g(gx, gz) - 0.1, 0, y, white, L.PLASTER_WORN)
+  for (const [q, s0, s1, n] of [
+    [f, 0.3, 27.7, 9],
+    [back, 0.3, 12, 4],
+    [back, 16, 27.7, 4]
+  ] as const)
+    k.arcade(q, s0, s1, y, y + 3.4, n, -0.35, 0.35, white, { r: 0.16, rail: 0.9, crown: 0.5 })
+  const sides = [
+    new Line(...f.flat(28, 0), ...f.flat(28, -deep)),
+    new Line(...f.flat(0, -deep), ...f.flat(0, 0))
+  ]
+  for (const q of sides)
+    k.arcade(q, 0.3, deep - 0.3, y, y + 3.4, 3, -0.35, 0.35, white, {
+      r: 0.16,
+      rail: 0.9,
+      crown: 0.5
+    })
+  const roof = y + 3.4
+  k.slab(base, roof, roof + 0.3, L.MARBLE, white, L.WHITE)
+  for (const q of [f, back]) {
+    k.eave(q, 0, 28, roof + 0.2, 0.9, white, 1.4, 0, [0.9, 0.9])
+    k.crown(q, 0, 28, roof + 0.3, 'rail', white)
+  }
+  for (const q of sides) {
+    k.eave(q, 0, deep, roof + 0.2, 0.9, white, 1.4, 0, [0.9, 0.9])
+    k.crown(q, 0, deep, roof + 0.3, 'rail', white)
+  }
+  // The middle dome is oblong and stands on a drum, taller than its neighbours.
+  const [mx, mz] = f.flat(14, -deep / 2)
+  k.mass(
+    [f.flat(9.6, -1), f.flat(18.4, -1), f.flat(18.4, 1 - deep), f.flat(9.6, 1 - deep)],
+    roof,
+    [{ h: 1.5, band: true, eave: 0.5 }],
+    { tone: white, trim: white, crown: 'none' }
+  )
+  k.bangla(mx, roof + 1.5, mz, 4.4, 3.5, 3, Math.PI / 2, white, TONE.brass)
+  for (const s of [4.6, 23.4]) {
+    const [x, z] = f.flat(s, -deep / 2)
+    k.slab(ring(x, z, 3, 8), roof, roof + 1, L.WHITE, white)
+    k.dome(x, roof + 1, z, 2.7, white, 16, TONE.brass)
+  }
+  // A low white wall with kiosks stands along the western embankment.
+  const bank: Point[] = [
+    [207, 800],
+    [186, 777],
+    [168, 764]
+  ]
+  for (let i = 0; i + 1 < bank.length; i++) {
+    const q = new Line(...bank[i], ...bank[i + 1])
+    k.bar(q, 0, q.len, level - 1, level + 1.9, -0.2, 0.2, L.PLASTER_WORN, white)
+  }
+  k.jet(150, level - 0.1, 835, 13, 3.2, 10)
+  k.jet(120, level - 0.1, 860, 5, 2, 8)
 }
 
 /** The garden island: Gul Mahal's dome, two sandstone pavilions, arcades, and the elephants at the landing. */

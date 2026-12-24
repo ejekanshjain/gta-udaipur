@@ -3,7 +3,7 @@ import type { Collision, Tiler } from '../tile'
 import { lokKala, saraswati, udaivilas } from './civic'
 import { karniMata, monsoonPalace, neemachMata, ropewayLine } from './hills'
 import { Kit } from './kit'
-import { arsiVilas, jagMandir, lakePalace, mohanMandir } from './lake'
+import { arsiVilas, doodhTalai, jagMandir, lakePalace, mohanMandir } from './lake'
 import { cityPalace, lakeSide, palaceHotels } from './palace'
 import {
   bund,
@@ -95,6 +95,14 @@ const SITES: Site[] = [
     range: 6000,
     near: 320,
     build: (k, t) => jagMandir(k, t.w)
+  },
+  {
+    name: 'Doodh Talai',
+    x: 200,
+    z: 870,
+    range: 2200,
+    near: 220,
+    build: (k, t) => doodhTalai(k, t.w)
   },
   {
     name: 'Mohan Mandir',
