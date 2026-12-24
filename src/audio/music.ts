@@ -77,6 +77,9 @@ class Stream {
 export class Music {
   /** Everything the car radio plays goes through here. */
   readonly radioBus: GainNode
+  private readonly radioBus: GainNode
+  private readonly songBus: GainNode
+  private readonly voiceBus: GainNode
   private readonly tensionBus: GainNode
   private readonly radioStream: Stream
   private readonly title: Stream
@@ -90,7 +93,11 @@ export class Music {
     this.tensionBus = new GainNode(bank.ctx)
     this.radioBus.connect(bank.music)
     this.tensionBus.connect(bank.music)
-    this.radioStream = new Stream(bank, this.radioBus)
+    this.songBus = new GainNode(bank.ctx)
+    this.voiceBus = new GainNode(bank.ctx, { gain: 1.4 })
+    this.songBus.connect(this.radioBus)
+    this.voiceBus.connect(this.radioBus)
+    this.radioStream = new Stream(bank, this.songBus)
     this.title = new Stream(bank, bank.music)
   }
 
@@ -149,6 +156,16 @@ export class Music {
     this.stems = []
     this.quietAt = 0
     this.bank.drop('tension')
+  }
+
+  /** The input for a voice on the radio, which the pause menu and the music slider also turn down. */
+  get booth(): AudioNode {
+    return this.voiceBus
+  }
+
+  /** Turns the song down while someone speaks over it. */
+  duck(on: boolean) {
+    this.songBus.gain.setTargetAtTime(on ? 0.22 : 1, this.bank.ctx.currentTime, on ? 0.12 : 0.5)
   }
 
   titleTheme(on: boolean) {

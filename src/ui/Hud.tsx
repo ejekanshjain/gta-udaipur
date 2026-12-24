@@ -517,6 +517,7 @@ function TopLeft() {
 
 function Radio() {
   const station = useGame(s => s.vehicle?.station ?? '')
+  const line = useGame(s => (s.settings.subtitles ? s.radio : null))
   const busy = useGame(s => !!s.play)
   return (
     <div
@@ -529,6 +530,17 @@ function Radio() {
           <span className="font-sign">{station}</span>
         </div>
       </Brief>
+      {line && (
+        <div className="inked absolute top-[2.6rem] w-[36rem] max-w-[44vw] animate-[rise_.2s] text-center">
+          <div className="text-[1.2rem] leading-snug text-balance">
+            <span className="text-haldi mr-2 font-extrabold">{line.who}</span>
+            {line.text}
+          </div>
+          {line.en && (
+            <div className="text-dhool text-[1.1rem] leading-snug text-balance">{line.en}</div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

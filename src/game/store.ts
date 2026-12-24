@@ -196,6 +196,8 @@ export interface GameState {
   joke: { id: number; text: string; en: string } | null
   /** The person in front of you and what you can do. at is the marked option. */
   talk: { who: string; options: { act: string; label: string }[]; at: number } | null
+  /** What the radio says, in the host's words and in English. */
+  radio: { who: string; text: string; en: string } | null
   /** What the robbery board starts from, and whether Munna owes you a favour. */
   plan: { plan: Plan; munna: boolean } | null
   /** Two answers to a story question. */
@@ -316,6 +318,7 @@ const initial: GameState = {
   subtitle: null,
   talk: null,
   joke: null,
+  radio: null,
   plan: null,
   choice: null,
   prompt: '',

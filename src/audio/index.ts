@@ -208,7 +208,8 @@ export class Sound {
   }
   private kind: Space = 'open'
   private station: string | null = null
-  private tense: 0 | 1 | 2 | 3 = 0
+  /** Level of the mission music. */
+  tense: 0 | 1 | 2 | 3 = 0
   private theme = false
   private paused = false
 
@@ -436,6 +437,17 @@ export class Sound {
     }
     for (const k of BEDS) this.mood[k] = m[k]
     if (this.held) for (const k of BEDS) this.held.beds[k].set(m[k])
+  }
+
+  /** The station that plays, or null when the radio is off. */
+  get tuned() {
+    return this.station
+  }
+
+  /** Lets a radio voice speak over the song. Returns its length in seconds, or null when it has no recording. */
+  host(id: string | null, _voice = ''): number | null {
+    this.music?.duck(!!id)
+    return null
   }
 
   /** null switches the radio off. */

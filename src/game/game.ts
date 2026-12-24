@@ -34,6 +34,7 @@ import type { Npc } from './npc'
 import { GROUP, Physics } from './physics'
 import { Player } from './player'
 import { Police } from './police'
+import { Radio } from './radio'
 import { Riding } from './riding'
 import { areaAt, Navigator, streetAt } from './roads'
 import { Ropeway } from './ropeway'
@@ -92,6 +93,7 @@ export class Game {
   readonly combat: Combat
   readonly gang: Gang
   readonly foes: Foes
+  private readonly host: Radio
   readonly markers: Markers
   readonly missions: Missions
   readonly activities: Activities
@@ -168,6 +170,7 @@ export class Game {
     this.cheats = new Cheats(this)
     this.gang = new Gang(this)
     this.foes = new Foes(this)
+    this.host = new Radio(this)
     this.markers = new Markers(this)
     this.missions = new Missions(this)
     this.activities = new Activities(this)
@@ -974,6 +977,7 @@ export class Game {
       this.riding.carry()
       this.combat.update(dt)
       this.foes.update(dt)
+      this.host.update()
       this.markers.update(dt)
       this.weather.update(dt)
       this.economy.update(dt)
