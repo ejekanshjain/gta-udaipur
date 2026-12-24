@@ -490,7 +490,14 @@ export const STRANGERS: Stranger[] = [
 ]
 
 /** Things that happen on the street around you, without an appointment. */
-export const EVENTS: { id: string; title: string; look: string; tale: Tale }[] = [
+export const EVENTS: {
+  id: string
+  title: string
+  look: string
+  tale: Tale
+  /** Metres away at which you decided to walk on. A chase needs more than a talk. */
+  reach?: number
+}[] = [
   {
     id: 'ev-bag',
     title: 'Stop, thief!',
@@ -629,6 +636,7 @@ export const EVENTS: { id: string; title: string; look: string; tale: Tale }[] =
   },
   {
     id: 'ev-fight',
+    reach: 90,
     title: 'A fight over parking.',
     look: 'shirt_2',
     tale: async (m, who) => {
@@ -682,12 +690,14 @@ export const EVENTS: { id: string; title: string; look: string; tale: Tale }[] =
   },
   {
     id: 'ev-push',
+    reach: 90,
     title: 'An auto that will not start.',
     look: 'driver',
     tale: rickshaw
   },
   {
     id: 'ev-spill',
+    reach: 90,
     title: 'Coins all over the road.',
     look: 'sadhu',
     tale: async (m, who) => {

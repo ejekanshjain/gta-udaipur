@@ -92,9 +92,9 @@ export class Activities {
     }
     for (const f of this.features) f.update(dt)
     if (g.time > this.lookAt) this.look()
-    if (g.input.hit('use') && !g.player.frozen && !this.strangers.busy) {
+    if (g.input.hit('use') && !g.player.frozen && !this.act) {
       if (this.near) this.open(this.near)
-      else this.features.find(q => q.prompt?.())?.use?.()
+      else if (!this.strangers.busy) this.features.find(q => q.prompt?.())?.use?.()
     }
   }
 
@@ -139,9 +139,9 @@ export class Activities {
     if (this.act) return `Press {E} to ${this.act}`
     if (this.hook) return 'Press {E} to tie the rope'
     if (this.g.missions.active) return ''
-    if (this.strangers.busy) return ''
     const a = this.near
     if (a) return this.g.police.stars ? 'Lose the police first' : `Press {E} for ${a.title}`
+    if (this.strangers.busy) return ''
     for (const f of this.features) {
       const t = f.prompt?.()
       if (t) return t

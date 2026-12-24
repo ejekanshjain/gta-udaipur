@@ -287,6 +287,8 @@ export function getOff(g: Game) {
 const safe =
   (run: Run): Run =>
   async m => {
+    // The driver answers for the driving, not you.
+    m.g.police.enabled = false
     try {
       return await run(m)
     } finally {

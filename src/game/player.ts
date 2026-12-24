@@ -1099,7 +1099,7 @@ export class Player {
 
   /** from is where the harm came from, for the direction arc. */
   hurt(amount: number, from: THREE.Vector3 | null) {
-    if (this.state === 'dead' || this.g.safe || this.g.cheats.invincible) return
+    if (this.state === 'dead' || this.g.safe || this.carried || this.g.cheats.invincible) return
     this.hurtAt = this.g.time
     const soak = Math.min(this.armour, amount * 0.75)
     this.armour -= soak

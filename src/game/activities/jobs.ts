@@ -15,6 +15,15 @@ type Run = (m: Script, keep: Keep) => Promise<Outcome>
 
 const V = new THREE.Vector3()
 
+/** Metres by road between two places. */
+function byRoad(g: Game, x0: number, z0: number, x1: number, z1: number) {
+  const l = g.nav.line(x0, z0, x1, z1)
+  if (!l) return Number.POSITIVE_INFINITY
+  let d = 0
+  for (let i = 2; i < l.length; i += 2) d += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1])
+  return d
+}
+
 /** A street corner between two distances from a point, wide enough to stop at. */
 export function corner(g: Game, x: number, z: number, near: number, far: number, wide = 4.4) {
   const w = g.world
@@ -30,9 +39,8 @@ export function corner(g: Game, x: number, z: number, near: number, far: number,
     if (!at) continue
     const d = Math.hypot(at.x - x, at.z - z)
     if (d < near * 0.75 || d > far * 1.2) continue
-    // It must be a place you can drive to, not a road cut off by water or a wall.
-    const n = g.nav.nodeNear(at.x, at.z)
-    if (n >= 0 && g.nav.path(g.nav.nodeNear(x, z), n, false)) return at
+    // It must be a place you can drive to without a long way round water or walls.
+    if (byRoad(g, x, z, at.x, at.z) < d * 1.9 + 120) return at
   }
   return null
 }
@@ -128,10 +136,10 @@ const ambulance: Run = async (m, keep) => {
     let way = 0
     let last = base as { x: number; z: number }
     for (const { s } of [...sick, { s: base }]) {
-      way += Math.hypot(s.x - last.x, s.z - last.z)
+      way += byRoad(g, last.x, last.z, s.x, s.z)
       last = s
     }
-    m.timer(35 + way / (7.4 + level * 0.35) + count * 9)
+    m.timer(35 + way / (10 + level * 0.4) + count * 12)
     riding = 0
     for (const { n, s } of sick) {
       const left = sick.length - riding
@@ -341,10 +349,16 @@ const tiffin: Run = async (m, keep) => {
 
 const SIGHTS: [name: string, x: number, z: number, fact: string][] = [
   [
+    'Ambrai Ghat',
+    -300,
+    -170,
+    'Ambrai Ghat. Order chai, look back at the palace, and forget what you paid for the chai.'
+  ],
+  [
     'City Palace',
     -205,
     -20,
-    'On your left, the City Palace. Udai Singh began it in 1559, and 22 Maharanas kept adding rooms.'
+    'The City Palace. Udai Singh began it in 1559, and 22 Maharanas kept adding rooms.'
   ],
   [
     'Lake Palace',
@@ -353,28 +367,10 @@ const SIGHTS: [name: string, x: number, z: number, fact: string][] = [
     'Jag Niwas covers its whole island. Built in 1746 as a summer palace, so the marble seems to float.'
   ],
   [
-    'Jag Mandir',
-    -455,
-    850,
-    'Jag Mandir. A young prince named Khurram hid here in 1623. Later the world called him Shah Jahan.'
-  ],
-  [
-    'Dudh Talai',
-    -120,
-    900,
-    'Behind that bank is Dudh Talai, the milk pond. Above it, Karni Mata watches the whole lake.'
-  ],
-  [
-    'Ambrai Ghat',
+    'Hanuman Ghat',
     -300,
-    -170,
-    'Ambrai Ghat. Order chai, look back at the palace, and forget what you paid for the chai.'
-  ],
-  [
-    'Gangaur Ghat',
-    -200,
-    -390,
-    'Gangaur Ghat, with its three arches. In spring, women bring Gauri here in procession, singing.'
+    -430,
+    'Hanuman Ghat, the quiet side. People come here to look at the side you came from.'
   ]
 ]
 
@@ -405,7 +401,7 @@ const tour: Run = async m => {
       g.sound.play('gasp', { at: v.position })
     }
     health = v.health
-    joy -= dt * 0.0016
+    joy -= dt * 0.0006
     joy = Math.max(0, Math.min(1, joy))
     live.meter = joy
     if (joy <= 0.12) m.lose('The guests demand their money back.')
@@ -559,7 +555,7 @@ const rope: Run = async (m, keep) => {
     const owner = m.kerb(at.x, at.z)
     const who = m.actor(local(g, owner.x, owner.z), owner.x, owner.z, owner.heading)
     who.person.play('argue', { loop: true })
-    m.timer(60 + (m.road(at.x, at.z) + Math.hypot(at.x - home.x, at.z - home.z) * 1.4) / 8)
+    m.timer(60 + (m.road(at.x, at.z) + byRoad(g, at.x, at.z, home.x, home.z)) / 8)
     await tow(m, v, car, home, () => {
       who.person.stop('argue')
       who.keep = false

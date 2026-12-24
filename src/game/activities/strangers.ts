@@ -146,15 +146,21 @@ export class Strangers implements Feature {
       who.keep = true
       who.mood = 'scripted'
       g.notify('On the Street', `${e.title} Help, or walk on.`)
-      void this.run(who, e.tale, 150, () => {
-        const total = this.all.progress.add('helped')
-        this.all.banner('Good Deed', `${total} so far  +₹150`, 'good')
-      })
+      void this.run(
+        who,
+        e.tale,
+        150,
+        () => {
+          const total = this.all.progress.add('helped')
+          this.all.banner('Good Deed', `${total} so far  +₹150`, 'good')
+        },
+        e.reach
+      )
       return
     }
   }
 
-  private async run(who: Npc, tale: Tale, pays: number, won: () => void) {
+  private async run(who: Npc, tale: Tale, pays: number, won: () => void, reach = 420) {
     const { g } = this
     const m = new Script(g)
     const me = { m, who }
@@ -163,8 +169,8 @@ export class Strangers implements Feature {
     let away = 0
     m.always(dt => {
       const far = who.pos.distanceTo(g.player.pos)
-      away = far > 420 ? away + dt : 0
-      if (away > 6) m.lose('')
+      away = far > reach ? away + dt : 0
+      if (away > 3) m.lose('')
       if (g.player.state === 'dead') m.lose('')
       if (!who.alive) m.lose('That was not the help they wanted.')
     })
