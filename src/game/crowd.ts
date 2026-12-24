@@ -44,7 +44,7 @@ export class Crowd {
   private readonly walks = new Map<Npc, Walk>()
   private readonly posts = new Map<string, Npc>()
   private readonly fled = new Map<Npc, THREE.Vector3>()
-  target = 40
+  target = 26
   enabled = true
   /** True while the world is hidden, so people may appear close by and in view. */
   private hidden = false
@@ -728,7 +728,7 @@ export class Crowd {
     return (
       busy *
       this.g.life.bustle *
-      (inBazaar(x, z) ? 1.6 : 1) *
+      (inBazaar(x, z) ? 1.25 : 1) *
       (this.g.settings.quality === 'low' ? 0.65 : 1)
     )
   }
