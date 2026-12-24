@@ -118,6 +118,8 @@ export class Water {
   private readonly target = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType })
   private readonly camera = new THREE.PerspectiveCamera()
   private readonly lakes: { mesh: THREE.Mesh; level: number; box: THREE.Box3 }[] = []
+  /** Height of the lake surface nearest the camera, which is where mist settles. */
+  level = 0
   private readonly on = { value: 0 }
   /** Asks the graphics card whether any water pixel was drawn. */
   private query: WebGLQuery | null = null
@@ -175,6 +177,7 @@ export class Water {
         mesh.onAfterRender = r => this.asked(r, mesh)
         this.group.add(mesh)
         this.lakes.push({ mesh, level: l.level, box: new THREE.Box3().setFromObject(mesh) })
+        this.level ||= l.level
       }
   }
 
@@ -227,6 +230,7 @@ export class Water {
         this.nearest = l.mesh
       }
     }
+    if (best < 900) this.level = level
     this.on.value = this.mirror && best < 900 && cam.position.y > level ? 1 : 0
     if (!this.on.value || !this.visible(renderer)) return
     const c = this.camera

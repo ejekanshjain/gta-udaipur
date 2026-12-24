@@ -20,7 +20,8 @@ void main() {
   p += fall * (0.5 - top) * 0.5 + across * side * (0.0012 + d0 * 0.00035);
   float d = distance(p, uCam);
   vA = uFall * smoothstep(1.2, 3.5, d) * smoothstep(13.0, 6.0, d) * (0.35 + 0.65 * top) * step(fract(position.z * 57.0), uFall);
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  // A drop that would be invisible leaves the screen, so it costs no pixels.
+  gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`
 
 const FRAG = /* glsl */ `

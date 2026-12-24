@@ -5,6 +5,7 @@ import { Occupancy } from '../world/occupancy'
 import { Streamer } from '../world/streamer'
 import { type Atlas, loadAtlas } from './atlas'
 import { Clutter } from './clutter'
+import { Lamps } from './lamps'
 import { cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
 import { Pace } from './pace'
@@ -87,6 +88,9 @@ export const PRESETS: Record<Quality, Preset> = {
   }
 }
 
+/** Smallest drawing size as a share of the window. The pacer never goes below it. */
+const LEAST: Record<Quality, number> = { low: 0.5, medium: 0.65, high: 0.65 }
+
 /** Most pixels the city is drawn at before it is scaled up, so big monitors stay smooth. */
 const PIXELS: Record<Quality, number> = { low: 6e5, medium: 1.05e6, high: 1.9e6 }
 
@@ -105,8 +109,7 @@ export class View {
   private quality: Quality = 'medium'
   /** Lightning brightness, 0 to 1. */
   flash = 0
-  private readonly lampCanvas = document.createElement('canvas')
-  private readonly lampTexture: THREE.CanvasTexture
+  private readonly lamps = new Lamps()
   private readonly lampAt = new THREE.Vector2(1e9, 0)
   lampsDirty = true
   private frame = 0
@@ -135,12 +138,6 @@ export class View {
     this.noMirror.push(this.clutter.group)
     this.scene.add(this.rain.mesh, this.clutter.group, streamer.group, water.group, trees.group)
     this.noMirror.push(...trees.group.children.slice(0, -1))
-    this.lampCanvas.width = this.lampCanvas.height = 512
-    this.lampTexture = new THREE.CanvasTexture(this.lampCanvas)
-    this.lampTexture.flipY = false
-    this.lampTexture.generateMipmaps = false
-    this.lampTexture.minFilter = THREE.LinearFilter
-    shared.uLamps.value = this.lampTexture
     streamer.onTrees = () => {
       trees.dirty = true
       this.lampsDirty = true
@@ -227,43 +224,17 @@ export class View {
     this.renderer.setSize(w, h, false)
     const most = Math.sqrt(PIXELS[this.quality] / (w * h * dpr * dpr))
     this.output.scale = Math.min(this.preset.scale, most)
+    this.pace.least = Math.min(0.85, Math.max(0.62, LEAST[this.quality] / this.output.scale))
     this.output.resize(w * dpr, h * dpr, this.preset.samples)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
   }
 
-  /** Repaints the street-light map around the player. */
-  private paintLamps() {
-    const size = 420
-    const c = this.lampCanvas.getContext('2d')
-    if (!c) return
-    const x0 = this.focus.x - size / 2
-    const z0 = this.focus.z - size / 2
-    c.globalCompositeOperation = 'source-over'
-    c.fillStyle = '#000'
-    c.fillRect(0, 0, 512, 512)
-    c.globalCompositeOperation = 'lighter'
-    const k = 512 / size
-    const sets = [...this.streamer.nearTiles()].map(t => t.lamps)
+  /** Every list of lamps close enough to light the streets around the player. */
+  private *lampSets() {
+    for (const t of this.streamer.nearTiles()) yield t.lamps
     for (const l of this.streamer.landmarks)
-      if (l.lamps?.length && Math.hypot(l.x - this.focus.x, l.z - this.focus.z) < 700)
-        sets.push(l.lamps)
-    for (const lamps of sets)
-      for (let i = 0; i < lamps.length; i += 3) {
-        const x = (lamps[i] - x0) * k
-        const y = (lamps[i + 2] - z0) * k
-        const r = 15 * k
-        if (x < -r || y < -r || x > 512 + r || y > 512 + r) continue
-        const g = c.createRadialGradient(x, y, 0, x, y, r)
-        const cool = (Math.floor(lamps[i]) & 3) === 0
-        g.addColorStop(0, cool ? 'rgba(205,215,235,1)' : 'rgba(255,196,120,1)')
-        g.addColorStop(0.35, cool ? 'rgba(130,140,160,.75)' : 'rgba(190,130,70,.75)')
-        g.addColorStop(1, 'rgba(0,0,0,0)')
-        c.fillStyle = g
-        c.fillRect(x - r, y - r, r * 2, r * 2)
-      }
-    this.lampTexture.needsUpdate = true
-    shared.uLampRect.value.set(x0, z0, 1 / size)
+      if (l.lamps?.length && Math.hypot(l.x - this.focus.x, l.z - this.focus.z) < 700) yield l.lamps
   }
 
   /** Streams tiles and draws one frame. focus must already be set to the player's position. */
@@ -279,6 +250,8 @@ export class View {
     this.streamer.cullLandmarks(cam.position.x, cam.position.z)
     this.trees.update(cam.position, this.streamer.trees())
     this.clutter.update(cam.position.x, cam.position.z, cam.position.y)
+    this.sky.flash = this.flash
+    this.sky.mistLevel = this.water.level
     this.sky.update(this.focus)
     if (
       shared.uNight.value > 0.01 &&
@@ -287,7 +260,7 @@ export class View {
     ) {
       this.lampsDirty = false
       this.lampAt.set(this.focus.x, this.focus.z)
-      this.paintLamps()
+      this.lamps.paint(this.renderer, this.focus, this.lampSets())
     }
     cam.updateMatrixWorld()
     this.pace.begin()
@@ -298,7 +271,8 @@ export class View {
       this.shadows.stamp = this.streamer.stamp
       this.shadows.update(this.focus, shared.uSunDir.value, dt * 2)
     }
-    this.output.exposure = this.sky.exposure * (1 + this.flash * 1.6)
+    this.output.exposure = this.sky.exposure
+    this.output.warmth = this.sky.warmth
     this.sky.refreshReflections()
     this.output.fraction = this.pace.fraction
     this.output.render(this.scene, cam)

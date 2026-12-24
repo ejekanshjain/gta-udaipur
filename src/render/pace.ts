@@ -8,8 +8,10 @@ const BUDGET = 13.2
  * It times the card directly where the browser allows, and falls back to the gap between frames.
  */
 export class Pace {
-  /** Share of the full drawing size to use, 0.62 to 1. */
+  /** Share of the full drawing size to use, from least to 1. */
   fraction = 1
+  /** Smallest share allowed. Below it the picture turns visibly soft. */
+  least = 0.62
   /** Smoothed graphics card time per frame in ms, or 0 when the browser can't measure it. */
   gpuMs = 0
   /** Set to keep the size fixed, for benchmarks and photographs. */
@@ -79,7 +81,7 @@ export class Pace {
       else return false
       this.slow = this.smooth = 0
     }
-    this.fraction = Math.min(1, Math.max(0.62, this.fraction))
+    this.fraction = Math.min(1, Math.max(this.least, this.fraction))
     if (this.fraction === was) return false
     this.wait = 8
     return true

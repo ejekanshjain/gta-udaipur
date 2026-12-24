@@ -252,6 +252,9 @@ async function measure(s, seconds) {
   info.reset()
   const frames = []
   const hitches = []
+  // New shader programs, textures, and meshes that reached the graphics card since the last frame.
+  const loaded = () => [info.programs.length, info.memory.textures, info.memory.geometries]
+  const had = loaded()
   let before = { ...cpu }
   let calls = 0
   let tris = 0

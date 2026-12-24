@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { CLOUD_GLSL, cloudMap } from './clouds'
 
 /** Uniforms shared by every world material. Updated once a frame by the sky and the street-light map. */
 export const shared = {
@@ -28,6 +29,13 @@ export const shared = {
   uLamps: { value: null as THREE.Texture | null },
   /** x and z of the lamp map's corner, then 1 / its size. */
   uLampRect: { value: new THREE.Vector3(0, 0, 1) },
+  /** Height that the lamp map's heights are measured from. */
+  uLampBase: { value: 0 },
+  /** The drifting cloud deck: its map, then x and z drift and the share of sky it covers. */
+  uCloudMap: { value: cloudMap() as THREE.Texture },
+  uCloud: { value: new THREE.Vector3() },
+  /** Mist that pools low: the height of its top in metres, its density, and 1 / its depth. */
+  uMist: { value: new THREE.Vector3(0, 0, 0.1) },
   /** Cached sun shadows of the city: a sharp map around the player and a coarse one for the district. */
   uShadowNear: { value: null as THREE.Texture | null },
   uShadowFar: { value: null as THREE.Texture | null },
@@ -95,10 +103,16 @@ vec3 skyPhoto(vec3 d) {
 
 /** GLSL haze: blue light scatters first, and the air glows towards the sun. */
 export const HAZE_GLSL = /* glsl */ `
-uniform vec3 uHaze; uniform vec3 uHazeSun;
+uniform vec3 uHaze; uniform vec3 uHazeSun; uniform vec3 uMist;
 vec3 haze(vec3 c, vec3 toPoint, float dist, float density) {
   float s = max(dot(normalize(toPoint.xz + 1e-5), normalize(uSunDir.xz + 1e-5)), 0.0);
-  vec3 keep = exp(-dist * density * vec3(0.82, 1.0, 1.25));
+  float depth = dist * density;
+  if (uMist.y > 0.0) {
+    // Mist thins out with height, so add up its density along the ray from the eye to the point.
+    float a = max((cameraPosition.y - uMist.x) * uMist.z, -2.0), b = max(a + toPoint.y * uMist.z, -2.0);
+    depth += dist * uMist.y * (abs(b - a) > 0.02 ? (exp(-a) - exp(-b)) / (b - a) : exp(-a));
+  }
+  vec3 keep = exp(-depth * vec3(0.82, 1.0, 1.25));
   return c * keep + mix(uHaze, uHazeSun, s * s * s) * (1.0 - keep);
 }`
 
@@ -145,10 +159,11 @@ export function patch(
         varying vec3 vWorld;
         uniform float uNight; uniform float uTime; uniform float uWet;
         uniform vec3 uSunDir; uniform vec3 uSunColor;
-        uniform sampler2D uLamps; uniform vec3 uLampRect; uniform vec4 uFilm;
+        uniform sampler2D uLamps; uniform vec3 uLampRect; uniform float uLampBase; uniform vec4 uFilm;
         ${SKY_GLSL}
         ${HAZE_GLSL}
-        ${SHADOW_GLSL}`
+        ${SHADOW_GLSL}
+        ${CLOUD_GLSL}`
       )
       .replace('void main() {', `${extra.fragmentHead ?? ''}\nvoid main() {`)
       .replace('#include <map_fragment>', extra.map ?? '#include <map_fragment>')
@@ -158,6 +173,7 @@ export function patch(
         `#include <emissivemap_fragment>
         // How much sun reaches this point past buildings and trees. People and vehicles add theirs in the light loop.
         float sunShade = cityShadow(vWorld, inverseTransformDirection(normalize(vNormal), viewMatrix), ${extra.rough ? '1.0' : '4.0'});
+        if (uCloud.z > 0.02) sunShade *= cloudLight(vWorld);
         ${extra.emissive ?? ''}
         ${
           extra.lamps === false
@@ -165,8 +181,15 @@ export function patch(
             : `if (uNight > 0.01) {
           vec2 luv = (vWorld.xz - uLampRect.xy) * uLampRect.z;
           if (all(greaterThan(luv, vec2(0.0))) && all(lessThan(luv, vec2(1.0)))) {
-            vec3 pool = texture2D(uLamps, luv).rgb;
-            totalEmissiveRadiance += diffuseColor.rgb * pool * pool * 1.1 * uNight;
+            vec4 pool = texture2D(uLamps, luv);
+            float sum = pool.r + pool.g + pool.b;
+            if (sum > 0.004) {
+              // Lamps shine down: full strength below the bulb and little above it, so upper floors stay dark.
+              float rise = vWorld.y - uLampBase - pool.a / sum;
+              float reach = smoothstep(3.5, 0.2, rise) * smoothstep(-16.0, -8.0, rise) * 0.95 + 0.05;
+              vec3 lit = min(pool.rgb, vec3(1.25));
+              totalEmissiveRadiance += diffuseColor.rgb * lit * lit * (1.1 * uNight * reach);
+            }
           }
           if (uFilm.w > 0.01) {
             vec3 toFilm = uFilm.xyz - vWorld;

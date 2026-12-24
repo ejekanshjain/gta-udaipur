@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { CLOUD_GLSL } from './clouds'
 import { SKY_GLSL, shared } from './shared'
 import { SKIES } from './skies'
 
@@ -26,10 +27,10 @@ const phase = (
 
 /** The day in Udaipur, from deep night to noon. */
 const PHASES = [
-  phase(-16, 0, 0.02, '#9db4e8', 0.22, 0.00009, 2.6),
-  phase(-7, 0, 0.16, '#9db4e8', 0.12, 0.00011, 1.7),
-  phase(1.5, 1, 0.62, '#ff8d4a', 1.4, 0.00013, 0.82),
-  phase(15, 2, 1.0, '#ffc58c', 5.8, 0.00012, 0.54),
+  phase(-16, 0, 0.03, '#9db4e8', 0.3, 0.00009, 1.45),
+  phase(-7, 0, 0.16, '#9db4e8', 0.14, 0.00011, 1.35),
+  phase(1.5, 1, 0.62, '#ff8a42', 2.6, 0.00013, 0.8),
+  phase(15, 2, 1.0, '#ffb878', 6.2, 0.00012, 0.54),
   phase(42, 3, 1.05, '#fff0dc', 7.8, 0.00009, 0.44),
   phase(90, 3, 1.1, '#fff5e8', 8.4, 0.00008, 0.42)
 ]
@@ -49,16 +50,18 @@ void main() {
 const FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uSunDir, uSunColor, uHaze, uHazeSun;
-uniform float uNight, uDisc;
-uniform vec3 uBounce;
+uniform float uNight, uDisc, uMoon, uFlash;
+uniform vec3 uBounce, uWall;
 ${SKY_GLSL}
+${CLOUD_GLSL}
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main() {
   vec3 d = normalize(vDir);
   vec3 c = skyPhoto(d);
   // Dust hangs low over the city, so the horizon melts into the haze that covers the hills.
-  float s = max(dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5)), 0.0);
-  vec3 hz = mix(uHaze, uHazeSun, s * s * s);
+  float s = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5));
+  float t = max(s, 0.0);
+  vec3 hz = mix(uHaze, uHazeSun, t * t * t);
   c = mix(hz, c, smoothstep(-0.01, 0.16, d.y));
   if (uNight > 0.3 && d.y > 0.0) {
     vec3 q = d * 240.0;
@@ -68,11 +71,34 @@ void main() {
     c += vec3(0.75, 0.85, 1.0) * step(0.9965, st) * smoothstep(0.32, 0.0, r) * (uNight - 0.3) * 0.35 * smoothstep(0.02, 0.35, d.y) * (1.0 - uCloudy) * (0.3 + 0.7 * h21(id.yz));
   }
   float m = dot(d, uSunDir);
-  float disc = smoothstep(0.99988, 0.99996, m);
-  disc *= 1.0 - uCloudy;
-  c += uSunColor * (disc * mix(9.0, 5.0, uNight) + pow(max(m, 0.0), 900.0) * 0.12) * uDisc;
-  // Only light probes see below the horizon: sunlit dust and walls glow back into the shade.
+  float dark = smoothstep(0.35, 0.75, uNight);
+  float disc = smoothstep(0.99988, 0.99996, m) * (1.0 - dark);
+  vec3 glow = uSunColor * (disc * 9.0 + pow(max(m, 0.0), 900.0) * 0.12);
+  if (dark > 0.0 && m > 0.9994) {
+    // The moon is a ball lit from one side. uMoon runs from new at 0 through full at 0.5.
+    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), uSunDir)), up = cross(uSunDir, right);
+    vec2 q = vec2(dot(d, right), dot(d, up)) / 0.0345;
+    float r2 = dot(q, q);
+    if (r2 < 1.0) {
+      vec3 n = vec3(q, sqrt(1.0 - r2));
+      float a = uMoon * 6.2831853;
+      float lit = smoothstep(-0.04, 0.12, dot(n, vec3(sin(a), 0.0, -cos(a))));
+      float seas = 0.78 + 0.22 * h21(floor(q * 5.0 + 3.0));
+      glow += vec3(1.0, 0.96, 0.86) * (lit * seas * 0.55 + 0.012) * dark * smoothstep(1.0, 0.86, r2);
+    }
+  }
+  glow *= (1.0 - uCloudy) * uDisc;
+  if (d.y > 0.0 && uCloud.z > 0.02) {
+    // Clouds take the colour of the light: white at noon, peach at dusk, and slate under the moon.
+    float k = cloudSeen(cameraPosition, d) * smoothstep(0.01, 0.16, d.y);
+    vec3 lit = uSunColor * (0.1 + 0.16 * pow(max(m, 0.0), 6.0)) + mix(uHaze, hz, 0.5) * 1.15 + uFlash * vec3(0.5, 0.6, 0.8);
+    c = mix(c, lit * (1.0 - 0.45 * k * uCloud.z), k * 0.92);
+    glow *= 1.0 - k;
+  }
+  c += glow + uFlash * vec3(0.1, 0.12, 0.18);
+  // Only light probes see these: sunlit ground glows up into the shade, and sunlit walls glow back across the street.
   if (d.y < 0.0) c = mix(c, uBounce, smoothstep(0.0, -0.08, d.y));
+  else c += uWall * smoothstep(0.3, -0.5, s) * smoothstep(0.6, 0.05, d.y);
   gl_FragColor = vec4(c, 1.0);
 }`
 
@@ -93,6 +119,10 @@ export class Sky {
   readonly fog = new THREE.FogExp2('#cfd9dc', 0.0001)
   private readonly disc = { value: 1 }
   private readonly bounce = { value: new THREE.Color() }
+  private readonly wall = { value: new THREE.Color(0, 0, 0) }
+  private readonly moonPhase = { value: 0.5 }
+  private readonly flashGlow = { value: 0 }
+  private driftAt = 0
   private readonly pmrem: THREE.PMREMGenerator
   private readonly domeScene = new THREE.Scene()
   private env: THREE.WebGLRenderTarget | null = null
@@ -105,7 +135,17 @@ export class Sky {
   haze = 0
   mist = 0
   dust = 0
+  /** Wind strength, 0 to 1. It drives the clouds. */
+  wind = 0.2
+  /** Phase of the moon: 0 is new, and 0.5 is full. */
+  moon = 0.5
+  /** Lightning brightness, 0 to 1. */
+  flash = 0
+  /** Height of the nearest lake, where mist settles. */
+  mistLevel = 0
   exposure = 0.5
+  /** How far the picture leans warm, 0 to 1. It peaks while the sun is low. */
+  warmth = 0
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -113,7 +153,14 @@ export class Sky {
     private readonly photos: THREE.Texture[]
   ) {
     const material = new THREE.ShaderMaterial({
-      uniforms: { ...shared, uDisc: this.disc, uBounce: this.bounce },
+      uniforms: {
+        ...shared,
+        uDisc: this.disc,
+        uBounce: this.bounce,
+        uWall: this.wall,
+        uMoon: this.moonPhase,
+        uFlash: this.flashGlow
+      },
       vertexShader: VERT,
       fragmentShader: FRAG,
       side: THREE.BackSide,
@@ -186,12 +233,34 @@ export class Sky {
     // After dark a high moon takes over.
     else dir.set(-0.45, 0.72, 0.52)
     dir.normalize()
+    // A full moon gives four times the light of a thin crescent.
+    const moonlit = h > -3 ? 1 : 0.25 + 0.75 * (0.5 - 0.5 * Math.cos(this.moon * Math.PI * 2))
+    this.moonPhase.value = this.moon
+    this.flashGlow.value = this.flash
     // Fade through zero while the light swaps from sun to moon.
     const swap = THREE.MathUtils.clamp(Math.abs(h + 3) / 3, 0, 1)
     this.sun.color.lerpColors(p.sun, q.sun, t)
-    this.sun.intensity = mix(p.power, q.power) * swap * (1 - wet * 0.9) * (1 - this.dust * 0.75)
+    this.sun.intensity =
+      mix(p.power, q.power) * swap * moonlit * (1 - wet * 0.9) * (1 - this.dust * 0.75)
     shared.uSunColor.value.copy(this.sun.color).multiplyScalar(this.sun.intensity)
+    // Lightning is a cold white light from above the clouds, on top of whatever sun or moon there is.
+    if (this.flash > 0) {
+      this.sun.color.lerp(TMP.setRGB(0.8, 0.88, 1), 0.8)
+      this.sun.intensity += this.flash * 5
+    }
+    this.scene.environmentIntensity = 1.75 + this.flash * (2 + 14 * shared.uNight.value)
+    const now = shared.uTime.value
+    const dt = Math.min(0.1, Math.max(0, now - this.driftAt))
+    this.driftAt = now
+    // The map is 2.6 km wide, so this is 8 to 45 metres a second along the monsoon wind from the south-west.
+    const speed = (0.003 + this.wind * 0.014) * dt
+    shared.uCloud.value.x -= speed * 0.8
+    shared.uCloud.value.y += speed * 0.6
+    shared.uCloud.value.z = this.cloud
+    shared.uMist.value.set(this.mistLevel + 5, this.mist * 0.022, 1 / 9)
     this.exposure = mix(p.exposure, q.exposure) * (1 + wet * 0.12)
+    this.warmth =
+      THREE.MathUtils.smoothstep(h, -4, 3) * (1 - THREE.MathUtils.smoothstep(h, 14, 34)) * (1 - wet)
     const A = SKIES[p.sky]
     const B = SKIES[q.sky]
     for (const [u, k] of [
@@ -212,7 +281,7 @@ export class Sky {
     shared.uHazeSun.value.lerp(TMP, this.dust * 0.7)
     this.fog.color.copy(shared.uHaze.value)
     this.fog.density =
-      mix(p.fog, q.fog) * (1 + this.haze * 3 + wet * 4 + this.mist * 6 + this.dust * this.dust * 40)
+      mix(p.fog, q.fog) * (1 + this.haze * 3 + wet * 4 + this.mist * 2 + this.dust * this.dust * 40)
     this.placeShadow(center, dir)
   }
 
@@ -230,11 +299,16 @@ export class Sky {
       .multiplyScalar(0.5)
       .add(TMP.copy(sun).multiplyScalar(up / Math.PI))
       .multiply(GROUND)
+    // The lower the sun, the more of it lands on walls instead of the ground.
+    this.wall.value
+      .copy(sun)
+      .multiply(GROUND)
+      .multiplyScalar((0.5 / Math.PI) * (1 - THREE.MathUtils.smoothstep(up, 0.25, 0.8)))
     const old = this.env
     this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000)
     this.scene.environment = this.env.texture
-    this.scene.environmentIntensity = 1.75
     this.disc.value = 1
+    this.wall.value.setScalar(0)
     old?.dispose()
   }
 

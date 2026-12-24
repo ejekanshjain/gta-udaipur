@@ -179,6 +179,9 @@ export class Weather {
     sky.haze = air.haze
     sky.mist = air.mist
     sky.dust = air.dust
+    sky.wind = air.wind
+    // The first night has a bright moon just short of full. A month is 29.5 days.
+    sky.moon = ((this.day + 12) % 29.5) / 29.5
     g.view.rain.update(Math.max(0, (air.rain - 0.2) / 0.8), g.view.camera)
     road.grip = 1 - 0.3 * shared.uWet.value - 0.12 * air.dust
     this.shelter = Math.min(1, Math.max(air.rain * 1.4 - 0.2, air.dust * 1.2 - 0.3, 0))

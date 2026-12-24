@@ -67,12 +67,15 @@ vec2 relief(vec2 uv, vec2 gx, vec2 gy, float layer) {
   vec3 v = eye / dist;
   float vn = abs(dot(v, n));
   // Offset in tiles for each metre of depth.
-  vec2 slide = vec2(dot(v, T) / dot(T, T), dot(v, B) / dot(B, B)) / max(vn, 0.28) * smoothstep(30.0, 18.0, dist);
+  // Seen at a slant the steps would smear sideways, so the depth flattens out as the view grazes the wall.
+  vec2 slide = vec2(dot(v, T) / dot(T, T), dot(v, B) / dot(B, B)) / max(vn, 0.55) * smoothstep(30.0, 18.0, dist) * smoothstep(0.12, 0.6, vn);
   const float TOP = 0.2, SPAN = 0.8, STEPS = 8.0;
   float ray = TOP, prevRay = TOP;
   float h = 0.0;
+  // Each pixel starts its march at a different depth, which turns the steps into fine grain that edge smoothing hides.
+  float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   for (float i = 0.0; i < STEPS; i++) {
-    ray = TOP - SPAN * (i + 1.0) / STEPS;
+    ray = TOP - SPAN * (i + start) / (STEPS - 1.0);
     h = textureGrad(uSurface, vec3(uv + slide * ray, layer), gx, gy).a * SPAN - 0.6;
     if (h >= ray) break;
     prevRay = ray;

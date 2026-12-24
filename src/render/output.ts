@@ -14,6 +14,8 @@ export class Output {
   private target: THREE.WebGLRenderTarget
   /** The tone-mapped picture at drawing size, with brightness in alpha for edge smoothing. */
   private readonly flat = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  /** The same picture with its edges smoothed, ready to stretch to the window. */
+  private readonly soft = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   private readonly half: THREE.WebGLRenderTarget[] = []
   private readonly quad = new THREE.Mesh(TRI)
   private readonly scene = new THREE.Scene()
@@ -21,6 +23,7 @@ export class Output {
   private readonly down: THREE.ShaderMaterial
   private readonly blur: THREE.ShaderMaterial
   private readonly resolve: THREE.ShaderMaterial
+  private readonly smooth: THREE.ShaderMaterial
   private readonly final: THREE.ShaderMaterial
   private readonly ao: THREE.ShaderMaterial
   private readonly aoBlur: THREE.ShaderMaterial
@@ -67,14 +70,19 @@ export class Output {
         toneMapped: false
       })
     this.down = pass(
-      `varying vec2 vUv; uniform sampler2D t; uniform vec2 px, uEdge; uniform float cut;
+      `varying vec2 vUv; uniform sampler2D t; uniform vec2 px, uEdge; uniform float cut, gain;
       void main() {
         vec3 c = texture2D(t, min(vUv + px * vec2(-1.0, -1.0), uEdge)).rgb + texture2D(t, min(vUv + px * vec2(1.0, -1.0), uEdge)).rgb + texture2D(t, min(vUv + px * vec2(-1.0, 1.0), uEdge)).rgb + texture2D(t, min(vUv + px, uEdge)).rgb;
-        c = clamp(c * 0.25, vec3(0.0), vec3(12.0));
+        c = clamp(c * 0.25 * gain, vec3(0.0), vec3(12.0));
         float l = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * (cut > 0.0 ? smoothstep(cut, cut * 2.4, l) : 1.0), 1.0);
       }`,
-      { t: { value: null }, px: { value: new THREE.Vector2() }, cut: { value: 0 } }
+      {
+        t: { value: null },
+        px: { value: new THREE.Vector2() },
+        cut: { value: 0 },
+        gain: { value: 1 }
+      }
     )
     this.blur = pass(
       `varying vec2 vUv; uniform sampler2D t; uniform vec2 px, uEdge;
@@ -138,21 +146,23 @@ export class Output {
       }`,
       { t: { value: null }, px: { value: new THREE.Vector2() } }
     )
-    // Tone maps once per drawn pixel. The last pass then only smooths and grades an 8-bit picture.
+    // Tone maps once per drawn pixel. The later passes then work on an 8-bit picture.
     this.resolve = pass(
       `varying vec2 vUv;
-      uniform sampler2D t, b0, b1, b2, ao; uniform float uAo, uBloom, uExposure;
+      uniform sampler2D t, b0, b1, b2, ao; uniform float uAo, uBloom, uExposure, uWarm;
       vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       void main() {
         vec3 c = texture2D(t, vUv).rgb;
         // A broken pixel must not spread through the bloom.
         if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0);
-        c = pow(aces(c * uExposure), vec3(1.0 / 2.2));
+        // A low sun pulls the whole picture warm, as film balanced for noon does.
+        vec3 balance = mix(vec3(1.0), vec3(1.1, 1.0, 0.84), uWarm);
+        c = pow(aces(c * uExposure * balance), vec3(1.0 / 2.2));
         // Shaded creases also pick up a little warmth from the surfaces around them.
         if (uAo > 0.5) c *= pow(vec3(mix(1.0, texture2D(ao, vUv).r, 0.95)), vec3(0.62, 0.7, 0.76));
         if (uBloom > 0.5) {
           vec3 g = texture2D(b0, vUv).rgb * 0.45 + texture2D(b1, vUv).rgb * 0.35 + texture2D(b2, vUv).rgb * 0.3;
-          c = 1.0 - (1.0 - c) * (1.0 - clamp(aces(g * 0.55), 0.0, 1.0));
+          c = 1.0 - (1.0 - c) * (1.0 - clamp(aces(g * balance * 0.5), 0.0, 1.0));
         }
         gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
       }`,
@@ -164,20 +174,20 @@ export class Output {
         b1: { value: this.half[2].texture },
         b2: { value: this.half[4].texture },
         uBloom: { value: 1 },
-        uExposure: { value: 0.82 }
+        uExposure: { value: 0.82 },
+        uWarm: { value: 0 }
       }
     )
-    this.final = pass(
+    // Edge smoothing at drawing size, so stair steps are gone before the picture is stretched.
+    this.smooth = pass(
       `varying vec2 vUv;
-      uniform sampler2D t; uniform vec2 px, uEdge, uUse; uniform float uSharp, uGrey, uRed, uSeed;
-      float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+      uniform sampler2D t; uniform vec2 px, uEdge;
       vec4 at(vec2 p) { return texture2D(t, min(p, uEdge)); }
       void main() {
         vec4 mid = at(vUv);
         vec3 c = mid.rgb;
-        vec4 nw = at(vUv + vec2(-0.5, 0.5) * px), ne = at(vUv + vec2(0.5, 0.5) * px);
-        vec4 sw = at(vUv + vec2(-0.5, -0.5) * px), se = at(vUv + vec2(0.5, -0.5) * px);
-        float a = nw.a, b = ne.a, d = sw.a, e = se.a, m = mid.a;
+        float a = at(vUv + vec2(-0.5, 0.5) * px).a, b = at(vUv + vec2(0.5, 0.5) * px).a;
+        float d = at(vUv + vec2(-0.5, -0.5) * px).a, e = at(vUv + vec2(0.5, -0.5) * px).a, m = mid.a;
         float lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
         if (hi - lo > max(0.04, hi * 0.12)) {
           vec2 dir = vec2(-((a + b) - (d + e)), (a + d) - (b + e));
@@ -186,10 +196,29 @@ export class Output {
           vec4 A = 0.5 * (at(vUv + dir * -0.1667) + at(vUv + dir * 0.1667));
           vec4 B = A * 0.5 + 0.25 * (at(vUv - dir * 0.5) + at(vUv + dir * 0.5));
           c = (B.a < lo || B.a > hi) ? A.rgb : B.rgb;
-        } else {
-          // Away from edges, win back the crispness lost to drawing below the window's size.
-          c += (c - 0.25 * (nw.rgb + ne.rgb + sw.rgb + se.rgb)) * uSharp;
         }
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+      { t: { value: this.flat.texture }, px: { value: new THREE.Vector2() } }
+    )
+    // Stretches the picture to the window along smooth curves, sharpens within the local range, and grades it.
+    this.final = pass(
+      `varying vec2 vUv;
+      uniform sampler2D t; uniform vec2 size, uEdge, uUse; uniform float uSharp, uGrey, uRed, uSeed;
+      float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+      vec3 at(vec2 p) { return texture2D(t, min(p / size, uEdge)).rgb; }
+      void main() {
+        // Catmull-Rom weights. The two middle taps of each axis merge into one filtered read.
+        vec2 sp = vUv * size, p1 = floor(sp - 0.5) + 0.5, f = sp - p1;
+        vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+        vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+        vec2 w12 = w1 + w2, p0 = p1 - 1.0, p3 = p1 + 2.0, p12 = p1 + w2 / w12;
+        vec3 m = at(p12), n = at(vec2(p12.x, p0.y)), s = at(vec2(p12.x, p3.y)), w = at(vec2(p0.x, p12.y)), e = at(vec2(p3.x, p12.y));
+        float km = w12.x * w12.y, kn = w12.x * w0.y, ks = w12.x * w3.y, kw = w0.x * w12.y, ke = w3.x * w12.y;
+        vec3 c = (m * km + n * kn + s * ks + w * kw + e * ke) / (km + kn + ks + kw + ke);
+        c += (c - 0.25 * (n + s + w + e)) * uSharp;
+        // Staying inside what the neighbours hold keeps small lights from growing halos and sparkles.
+        c = clamp(c, min(m, min(min(n, s), min(w, e))), max(m, max(max(n, s), max(w, e))));
         // A warm lift in the highlights and a faint teal in the shadows.
         float l = lum(c);
         c = mix(vec3(l), c, 0.94);
@@ -199,12 +228,12 @@ export class Output {
         c *= 1.0 - dot(q, q) * 0.38;
         c = mix(c, vec3(lum(c)) * vec3(1.0, 0.94, 0.88), uGrey);
         c = mix(c, vec3(0.45, 0.0, 0.0), uRed * smoothstep(0.12, 0.5, dot(q, q) * 1.6));
-        float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715))));
-        gl_FragColor = vec4(c + (n - 0.5) / 160.0, 1.0);
+        float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715))));
+        gl_FragColor = vec4(c + (g - 0.5) / 160.0, 1.0);
       }`,
       {
-        t: { value: this.flat.texture },
-        px: { value: new THREE.Vector2() },
+        t: { value: this.soft.texture },
+        size: { value: new THREE.Vector2() },
         uSharp: { value: 0.2 },
         uGrey: { value: 0 },
         uRed: { value: 0 },
@@ -242,6 +271,11 @@ export class Output {
     this.resolve.uniforms.uExposure.value = v
   }
 
+  /** Leans the picture warm, 0 to 1, for the hours when the sun is low. */
+  set warmth(v: number) {
+    this.resolve.uniforms.uWarm.value = v
+  }
+
   /** Sizes the textures for a window of width by height device pixels. */
   resize(width: number, height: number, samples = this.samples) {
     const w = GRID * Math.max(1, Math.round((width * this.scale) / GRID))
@@ -254,6 +288,7 @@ export class Output {
     this.target.depthTexture?.dispose()
     this.target = this.make(w, h)
     this.flat.setSize(w, h)
+    this.soft.setSize(w, h)
     this.aoA.setSize(w >> 1, h >> 1)
     this.aoB.setSize(w >> 1, h >> 1)
     for (let i = 0; i < 6; i++) {
@@ -316,6 +351,7 @@ export class Output {
       this.aoBlur.uniforms.px.value.set(0, 2 / h)
       this.draw(this.aoBlur, this.aoA, 2)
     }
+    const v = this.resolve.uniforms
     if (this.bloom) {
       let src: THREE.Texture = this.target.texture
       let size = 1
@@ -325,7 +361,9 @@ export class Output {
         const d = 4 << i
         this.from(this.down, src, size)
         this.down.uniforms.px.value.set(size / w, size / h)
-        this.down.uniforms.cut.value = i ? 0 : 1.15
+        // Only what stays bright after exposure glows, by day and by night alike.
+        this.down.uniforms.cut.value = i ? 0 : 0.85
+        this.down.uniforms.gain.value = i ? 1 : v.uExposure.value
         this.draw(this.down, a, d)
         this.from(this.blur, a.texture, d)
         this.blur.uniforms.px.value.set(d / w, 0)
@@ -337,15 +375,17 @@ export class Output {
         size = d
       }
     }
-    const v = this.resolve.uniforms
     this.from(this.resolve, this.target.texture, 1)
     v.uAo.value = this.occlusion ? 1 : 0
     v.uBloom.value = this.bloom ? 1 : 0
     this.draw(this.resolve, this.flat)
+    this.from(this.smooth, this.flat.texture, 1)
+    this.smooth.uniforms.px.value.set(1 / w, 1 / h)
+    this.draw(this.smooth, this.soft)
     const u = this.final.uniforms
-    u.px.value.set(1 / w, 1 / h)
-    // The more the picture is stretched, the more sharpening it takes.
-    u.uSharp.value = 0.12 + 0.5 * Math.max(0, 1 - this.scale * this.fraction)
+    u.size.value.set(w, h)
+    // A stretched picture takes a little more sharpening, but never enough to ring.
+    u.uSharp.value = 0.1 + 0.3 * Math.max(0, 1 - this.scale * this.fraction)
     u.uSeed.value = (u.uSeed.value + 1.7) % 100
     this.draw(this.final, null)
   }
