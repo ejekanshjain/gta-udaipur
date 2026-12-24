@@ -63,7 +63,7 @@ export class Voices {
   async say(id: string, voice: string, at: At | null, loud = 1, out?: AudioNode) {
     const cue = this.index[id]
     const bank = this.bank()
-    if (!cue || !bank || this.now.length > 5) return
+    if (!cue || !bank || this.now.length > 5 || (this.lead && this.lead !== id)) return
     this.live.set(id, null)
     const data = await this.pack(voice)
     if (!data) return
@@ -92,6 +92,15 @@ export class Voices {
       pan.disconnect()
     }
     source.start()
+  }
+
+  /** The story line that plays now. Nobody else speaks meanwhile, on the street or on the radio. */
+  private lead: string | null = null
+
+  /** Clears the air for a story line, or opens it again with null. */
+  yield(id: string | null) {
+    this.lead = id
+    if (id) for (const other of [...this.live.keys()]) if (other !== id) this.cut(other)
   }
 
   /** Ends a line early. */
