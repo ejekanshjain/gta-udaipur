@@ -18,7 +18,8 @@ import puppeteer from 'puppeteer-core'
 
 /**
  * A place and how to stress it. hour is local time. to makes it a drive from at to to at speed metres a second.
- * weather is a state name from src/game/weather.ts, and stars is the wanted level.
+ * weather is a state name from src/game/weather.ts, and stars is the wanted level. yaw keeps the hero off the roads,
+ * such as in the lake, and turns the camera that way.
  */
 const SCENARIOS = {
   chowk: { at: [62, -350], hour: 10 },
@@ -26,6 +27,7 @@ const SCENARIOS = {
   delhi: { at: [1170, -1000], hour: 11 },
   suraj: { at: [1280, -340], hour: 11 },
   fateh: { at: [-540, -2330], hour: 17.6 },
+  lake: { at: [-235, -400], yaw: Math.PI / 2, hour: 16.5 },
   sukhadia: { at: [808, -2700], hour: 13 },
   airport: { at: [21400, -4700], hour: 8 },
   rainNight: { at: [230, -570], hour: 21, weather: 'monsoon' },
@@ -39,6 +41,7 @@ const BUDGETS = {
   chowk: [1000, 250, 14],
   bazaar: [600, 250, 12.5],
   fateh: [1050, 400, 13.5],
+  lake: [650, 220, 13],
   delhi: [550, 300, 13.5],
   suraj: [550, 250, 13.5],
   rainNight: [800, 250, 14],
@@ -105,9 +108,12 @@ function excess(name, r) {
 async function measure(s, seconds) {
   const g = window.game
   const wait = ms => new Promise(r => setTimeout(r, ms))
-  const road = g.world.nearestRoad(s.at[0], s.at[1], 200, e => g.world.edgeClass[e] <= 5)
-  const x = road?.x ?? s.at[0]
-  const z = road?.z ?? s.at[1]
+  // A scenario with a yaw stays where it is, such as on the water, and looks that way.
+  const road =
+    s.yaw === undefined &&
+    g.world.nearestRoad(s.at[0], s.at[1], 200, e => g.world.edgeClass[e] <= 5)
+  const x = road ? road.x : s.at[0]
+  const z = road ? road.z : s.at[1]
   await g.travel(x, z, 0)
   g.view.sky.hour = s.hour
   const w = g.weather
@@ -115,6 +121,7 @@ async function measure(s, seconds) {
   else w.snap(s.weather ? 1 : 0, 600)
   g.police.set(0)
   if (road) g.camera.yaw = Math.atan2(road.dx, road.dz)
+  else if (s.yaw !== undefined) g.camera.yaw = s.yaw
 
   // A drive puts the hero in a car that follows the route at a fixed speed, like traffic does.
   let drive = null

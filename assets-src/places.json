@@ -1,10 +1,10 @@
 {
   "citypalace_lake": {
     "from": [-430, -10, 2.5],
-    "to": [-80, -55, 18],
+    "to": [-80, -30, 22],
     "hour": 14.4,
     "photo": "94131623",
-    "fov": 34
+    "fov": 24
   },
   "citypalace_manek": {
     "from": [62, -60, 2],

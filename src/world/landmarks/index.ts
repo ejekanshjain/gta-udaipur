@@ -4,6 +4,7 @@ import { lokKala, saraswati, udaivilas } from './civic'
 import { karniMata, monsoonPalace, neemachMata, ropewayLine } from './hills'
 import { Kit } from './kit'
 import { arsiVilas, doodhTalai, jagMandir, lakePalace, mohanMandir } from './lake'
+import { lakeSide, queensSide } from './lakefront'
 import {
   ambraiPark,
   fatehpuraMarket,
@@ -16,7 +17,7 @@ import {
   vintageCars,
   zooGate
 } from './loved'
-import { cityPalace, lakeSide, palaceHotels } from './palace'
+import { cityPalace, laxmiChowk, palaceHotels } from './palace'
 import {
   bund,
   chetakCircle,
@@ -81,11 +82,22 @@ const SITES: Site[] = [
   },
   {
     name: 'City Palace Lake Side',
-    x: -56,
-    z: 0,
+    x: -70,
+    z: -80,
     range: 9000,
     near: 280,
     build: (k, t) => lakeSide(k, t.w)
+  },
+  {
+    name: 'Zenana Mahal and Lake Hotels',
+    x: -40,
+    z: 50,
+    range: 9000,
+    near: 280,
+    build: k => {
+      queensSide(k)
+      laxmiChowk(k)
+    }
   },
   {
     name: 'Fateh Prakash and Shiv Niwas',

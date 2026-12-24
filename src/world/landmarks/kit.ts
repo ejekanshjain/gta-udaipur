@@ -268,6 +268,9 @@ export class Kit {
   /** Trees to plant here: kind, x, y, z, scale, turn, as in TileData.trees. */
   readonly trees: number[] = []
 
+  /** Paints old plaster in place of the usual stains while set, so a site can weather its own walls. */
+  age: ((x: number, y: number, z: number, tone: Rgb) => Rgb) | null = null
+
   /** Light heads at this site: x, y, z, as in TileData.lamps. */
   readonly lamps: number[] = []
 
@@ -339,8 +342,11 @@ export class Kit {
 
   /** A wall of old plaster, cut into a grid so that its corners can carry the stains. */
   private weathered(f: Line, s0: number, s1: number, y0: number, y1: number, o: number, tone: Rgb) {
-    const nx = Math.max(1, Math.round((s1 - s0) / (this.fine ? 1 : 1.5)))
-    const ny = Math.max(1, Math.round((y1 - y0) / (this.fine ? 2 : 3)))
+    const age = this.age ?? aged
+    // A site's own weathering draws narrow rain runs, so its cells are slim.
+    const cell = this.fine ? 1 : 1.5
+    const nx = Math.max(1, Math.round((s1 - s0) / (this.age ? cell * 0.6 : cell)))
+    const ny = Math.max(1, Math.round((y1 - y0) / (cell * 2)))
     const uv = grain(L.STAINED)
     const first = this.m.n
     for (let j = 0; j <= ny; j++)
@@ -348,7 +354,7 @@ export class Kit {
         const s = s0 + ((s1 - s0) * i) / nx
         const y = y0 + ((y1 - y0) * j) / ny
         const [x, z] = f.flat(s, o)
-        this.m.vert(x, y, z, f.dz, 0, -f.dx, -s * uv, y * uv, L.STAINED, aged(x, y, z, tone))
+        this.m.vert(x, y, z, f.dz, 0, -f.dx, -s * uv, y * uv, L.STAINED, age(x, y, z, tone))
       }
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
@@ -442,7 +448,7 @@ export class Kit {
         (flat ? rx : rx * tx + rz * tz) * uv,
         (flat ? -rz : q[1] / Math.max(0.5, h)) * uv,
         layer,
-        layer === L.STAINED ? aged(q[0], q[1], q[2], tone) : tone,
+        layer === L.STAINED ? (this.age ?? aged)(q[0], q[1], q[2], tone) : tone,
         ao[k]
       )
     }
