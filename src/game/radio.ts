@@ -78,6 +78,7 @@ export class Radio {
     if (station !== this.station) {
       this.station = station
       this.schedule.tune(station, g.time, Math.random())
+      if (station) void g.sound.speech.warm([HOSTS[station], 'radioAds', 'radioNews'])
       this.stop()
     }
     if (s.radio && g.time > this.endAt) this.stop()

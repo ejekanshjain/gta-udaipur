@@ -7,7 +7,7 @@ A second or third actor for the same words adds @b or @c, as in oldMan_greet_1@b
 claude-scratchpad/voices/raw. Lines without a file are listed and left out, so you can run this at any time.
 
 Each voice becomes public/audio/voices/<voice>.bin, which holds small Ogg files one after the other. Its short cries go to
-<voice>.cry.bin, so the game can fetch them ahead of time. index.json lists the packs as [name, version, bytes] and every
+<voice>.cry.bin, and the lines of a mission to story-<mission>.bin, so the game can fetch them ahead of time. index.json lists the packs as [name, version, bytes] and every
 line as [pack, first byte, byte count, seconds]. The version follows the content, so a browser never mixes an old pack with
 a new index. Needs ffmpeg and NumPy.
 """
@@ -128,7 +128,9 @@ def cached(path, line):
 
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'claude-scratchpad/voices/raw'
-    lines = [l for f in ('lines.json', 'story.json') for l in json.loads((ROOT / 'assets-src/voices' / f).read_text('utf8'))['lines']]
+    lines, story = (json.loads((ROOT / 'assets-src/voices' / f).read_text('utf8'))['lines'] for f in ('lines.json', 'story.json'))
+    tale = {l['id'] for l in story}
+    lines += story
     files = {f.stem: f for f in sorted(folder.glob('*')) if f.suffix in ('.mp3', '.wav', '.ogg', '.m4a', '.flac')}
     # A cast needs nearly every line, or someone would change their voice in the middle of a talk.
     said = {}
@@ -148,10 +150,13 @@ def main():
         if r is None:
             silent.append(key)
             continue
-        name = l['voice'] + cast + ('.cry' if l['situation'] in CRIES else '')
+        name = f"story-{l['situation']}" if l['id'] in tale else l['voice'] + cast + ('.cry' if l['situation'] in CRIES else '')
         pack = packs.setdefault(name, bytearray())
         cues[key] = [list(packs).index(name), len(pack), len(r[0]), r[1]]
         pack += r[0]
+    for old in OUT.glob('*.bin'):
+        if old.stem not in packs:
+            old.unlink()
     for name, pack in packs.items():
         file = OUT / f'{name}.bin'
         if not file.exists() or file.read_bytes() != pack:

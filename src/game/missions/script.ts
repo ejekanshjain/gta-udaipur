@@ -348,6 +348,10 @@ export class Script {
     const pieces = this.g.missions.speech?.find(who, text)
     if (!pieces?.every(p => speech.length(p.id) !== null))
       return this.utter(who, text, speaker, mood)
+    // The pack loads long before this. On a poor connection the talk waits for its sound, but never for long.
+    const until = this.clock + 4
+    if (!pieces.every(p => speech.ready(p.id)))
+      await this.until(() => pieces.every(p => speech.ready(p.id)) || this.clock > until)
     for (const p of pieces) await this.utter(who, p.text, speaker, mood, p)
   }
 

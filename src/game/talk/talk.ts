@@ -162,7 +162,11 @@ export class Talk {
     void Script.load().then(s => {
       this.script = s
       // The heroes speak first and most often. Every other voice loads when its owner first speaks.
-      g.sound.speech.warm(['veer.cry', 'meera.cry', 'veer', 'meera', 'commentator'])
+      const { hero } = g.player
+      void g.sound.speech.warm([
+        ...[`${hero}.cry`, hero, 'beatConstable', 'constable.cry', 'standDriver', 'hawker'],
+        ...['commentator', 'townsman', 'aunty', 'watchman', hero === 'veer' ? 'meera' : 'veer']
+      ])
     })
     g.traffic.reckless.listeners.add(f => this.fright(f))
     g.saves.add('talk', {
@@ -264,7 +268,11 @@ export class Talk {
     this.partner = n
     this.place = place
     this.phase = 'way'
-    this.speak(n, place, true)
+    if (!this.speak(n, place, true)) {
+      // Their voice still loads. They come back to it in a moment.
+      this.part(n)
+      return false
+    }
     this.leaveAt = this.freeAt + PATIENCE
     this.publish()
     return true
@@ -306,11 +314,18 @@ export class Talk {
     return line ? this.utter(s, line, main, loud) : 0
   }
 
+  /** The recording of a line by the speaker's own actor, or by the first one. */
+  private recording(s: Speaker, line: Line) {
+    const own = line.id + s.cast
+    return this.g.sound.speech.length(own) === null ? line.id : own
+  }
+
+  /** Says a line. While its recording still loads, nobody says anything, because a late line is worse than none. */
   private utter(s: Speaker, line: Line, main: boolean, loud: number) {
     const { g } = this
     const { speech } = g.sound
-    const own = line.id + s.cast
-    const id = speech.length(own) === null ? line.id : own
+    const id = this.recording(s, line)
+    if (!speech.ready(id) && !this.patient) return 0
     const seconds = speech.length(id) ?? speakTime(line)
     this.rests.set(s.key, g.time + seconds)
     this.lines.set(s.key, { id, end: g.time + seconds })
@@ -423,6 +438,30 @@ export class Talk {
     if (s) void g.sound.speech.fetch(`${s.voice}${s.cast}.cry`)
   }
   private readonly warmed = new WeakSet<Npc>()
+
+  /** Set while someone in a talk gives up waiting for a recording, so a dead connection never ends the talk. */
+  private patient = false
+
+  /** Fetches the sentences of whoever is close, one voice at a time. The police come first while they hunt you. */
+  private gather() {
+    const { g } = this
+    if (this.gathering) return
+    const fresh = (m: Npc) => m.alive && !this.gathered.has(m)
+    const n =
+      (g.police.stars > 0 &&
+        g.crowd.nearest(g.player.pos, 45, m => fresh(m) && m.team === 'police')) ||
+      g.crowd.nearest(g.player.pos, 16, fresh)
+    if (!n) return
+    this.gathered.add(n)
+    const s = this.of(n)
+    if (!s) return
+    this.gathering = true
+    void g.sound.speech.fetch(s.voice + s.cast).then(() => {
+      this.gathering = false
+    })
+  }
+  private gathering = false
+  private readonly gathered = new WeakSet<Npc>()
 
   private busy(key: object) {
     return this.g.time < (this.rests.get(key) ?? 0)
@@ -642,7 +681,7 @@ export class Talk {
       const line = c.lines[c.next]
       const n = c.cast.get(line.voice)
       const s = n && this.of(n)
-      if (!n || !s) continue
+      if (!n || !s || !g.sound.speech.ready(this.recording(s, line))) continue
       c.next++
       const t = this.utter(s, line, false, 1)
       c.at = g.time + t + 0.35
@@ -775,15 +814,25 @@ export class Talk {
     this.leaveAt = this.freeAt
     store.set({ talk: null })
     this.at = 0
-    this.later(0.45, () => {
+    const until = g.time + 4
+    const reply = () => {
       if (this.partner !== n || !n.alive || n.gone) return
+      const s = this.of(n)
+      this.patient = g.time > until
       const t =
         this.speak(n, say, true) || this.speak(n, 'smalltalk', true) || this.speak(n, 'greet', true)
+      this.patient = false
+      // Their voice still loads, so they take a moment longer to think.
+      if (!t && s && g.time < until) {
+        this.later(0.2, reply)
+        return
+      }
       if (act === 'greet') memo.met++
       this.freeAt = g.time + Math.min(t, 1.6)
       this.leaveAt = g.time + t + PATIENCE
       this.follow(n, act, r, m, t)
-    })
+    }
+    this.later(0.45, reply)
   }
 
   private gesture(act: Act, m: Meeting) {
@@ -932,6 +981,7 @@ export class Talk {
       this.passing.update()
       this.search()
       this.warm()
+      this.gather()
     }
     const n = this.partner
     if (!n) return

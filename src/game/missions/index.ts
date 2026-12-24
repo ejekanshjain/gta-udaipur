@@ -69,6 +69,7 @@ export class Missions {
   private messageId = 0
   /** True while a mission is setting itself up. */
   busy = false
+  private nearAt = 0
 
   /** The recorded words of the story, once they are loaded. */
   speech: Speech | null = null
@@ -274,9 +275,23 @@ export class Missions {
     return false
   }
 
+  /** Loads the words of a mission well before anyone says them. */
+  private listen(m: MissionDef) {
+    if (this.heard.has(m.id)) return
+    this.heard.add(m.id)
+    void this.g.sound.speech.warm([`story-${m.id}`])
+  }
+  private readonly heard = new Set<string>()
+
   update(dt: number) {
     const { g } = this
     this.active?.script.update(dt)
+    if (g.time > this.nearAt) {
+      this.nearAt = g.time + 0.5
+      const { x, z } = g.player.pos
+      for (const m of STORY)
+        if (this.lights.has(m.id) && Math.hypot(m.x - x, m.z - z) < 90) this.listen(m)
+    }
     this.site.update(dt)
     this.light(dt)
     if (this.busy) return
@@ -319,6 +334,7 @@ export class Missions {
     if (this.busy || this.active) return
     g.activities.halt()
     this.busy = true
+    this.listen(def)
     if (STORY.includes(def)) this.last = def
     if (def.hero !== g.player.hero) {
       g.player.switchTo(def.hero)

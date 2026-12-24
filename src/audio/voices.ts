@@ -9,7 +9,7 @@ const ROOT = `${import.meta.env.BASE_URL}audio/voices/`
 /** Metres a second, for the pitch shift of someone you rush past. */
 const SOUND = 343
 /** Most packs of whole sentences in memory, at up to 1 MB each. The browser cache keeps the rest. */
-const KEEP = 12
+const KEEP = 16
 /** People who can talk at the same time, and cries that may play on top of them. */
 const TALKERS = 6
 const CRIERS = 5
@@ -84,6 +84,8 @@ export class Voices {
   private packs: Pack[] = []
   /** Loaded packs, the one used last at the end. */
   private readonly loaded = new Map<number, Promise<ArrayBuffer | null>>()
+  /** Packs that are here, so that a line from them starts at once. */
+  private readonly here = new Set<number>()
   private readonly now: Speaking[] = []
   private readonly mouths = new Set<{
     mouth: Mouth
@@ -96,7 +98,7 @@ export class Voices {
 
   constructor(private readonly bank: () => Bank | undefined) {
     // Until the lines are recorded there is nothing to load, and people only move their lips.
-    fetch(`${ROOT}index.json`, { cache: 'no-cache' })
+    this.listed = fetch(`${ROOT}index.json`, { cache: 'no-cache' })
       .then(r => (r.ok ? r.json() : { packs: [], cues: {} }))
       .then((i: { packs: Pack[]; cues: Record<string, Cue> }) => {
         this.packs = i.packs
@@ -104,6 +106,9 @@ export class Voices {
       })
       .catch(() => {})
   }
+
+  /** Settles once the list of recordings is here. */
+  private readonly listed: Promise<void>
 
   /** Seconds a line lasts, or null when it has no recording. */
   length(id: string) {
@@ -130,17 +135,33 @@ export class Voices {
       .then(r => (r.ok ? r.arrayBuffer() : null))
       .then(b => (b?.byteLength === bytes ? b : null))
       .catch(() => null)
+      .then(b => {
+        if (b) this.here.add(at)
+        // A lost connection must not silence a voice for good.
+        else this.loaded.delete(at)
+        return b
+      })
     this.loaded.set(at, pack)
-    const long = [...this.loaded.keys()].filter(k => !this.packs[k][0].endsWith('.cry'))
-    if (long.length > KEEP) this.loaded.delete(long[0])
+    const long = [...this.loaded.keys()].filter(k => !/\.cry$|^story-/.test(this.packs[k][0]))
+    if (long.length > KEEP) {
+      this.loaded.delete(long[0])
+      this.here.delete(long[0])
+    }
     return pack
   }
 
-  /** Fetches some voices ahead of time, one after the other, once the city has loaded. */
-  warm(list: string[]) {
-    setTimeout(async () => {
-      for (const v of list) await this.fetch(v)
-    }, 8000)
+  /** Whether a line can start at once. If not, its pack begins to load. Lines without a recording are always ready. */
+  ready(id: string) {
+    const cue = this.index[id]
+    if (!cue || this.here.has(cue[0])) return true
+    void this.pack(cue[0])
+    return false
+  }
+
+  /** Fetches some voices ahead of time, one after the other, so they leave room for the city. */
+  async warm(list: string[]) {
+    await this.listed
+    for (const v of list) await this.fetch(v)
   }
 
   /** Loads the pack with this name, such as housewife@b.cry. Costs nothing when it is there already. */

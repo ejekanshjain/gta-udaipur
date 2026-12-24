@@ -98,7 +98,7 @@ export class Commentary {
     }
     if (!this.timing.allows(situation, mode, g.time, Math.random())) return
     const line = this.script()?.pick('commentator', situation)
-    if (!line) return
+    if (!line || !g.sound.speech.ready(line.id)) return
     const seconds = g.sound.speech.length(line.id) ?? speakTime(line)
     this.timing.spoke(situation, mode, g.time, seconds, Math.random())
     void g.sound.speech.say(line.id, null, { loud: 1.1 })
