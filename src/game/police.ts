@@ -114,6 +114,7 @@ export function whyDead(harm: Harm, stars: number) {
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
 const M = new THREE.Matrix4()
+const R = new THREE.Quaternion()
 const SCALE = new THREE.Vector3()
 const SPOT = { x: 0, z: 0, dx: 0, dz: 1 }
 
@@ -825,7 +826,8 @@ export class Police {
     }
     const door = P.copy(v.spec.seats[0].door).applyQuaternion(v.quaternion).add(v.position)
     if (Math.hypot(o.n.pos.x - door.x, o.n.pos.z - door.z) > 0.75) {
-      o.board(door.x, door.z, dt)
+      const at = this.round(v, o.n.pos, door)
+      o.board(at.x, at.z, dt)
       this.grip = 0
       return o
     }
@@ -848,6 +850,23 @@ export class Police {
     return o
   }
   private hauled = false
+
+  /** Where to walk next to reach a door: straight there, or round the nearer end of the vehicle first. */
+  private round(v: Vehicle, from: THREE.Vector3, door: THREE.Vector3) {
+    const back = R.copy(v.quaternion).invert()
+    const me = Q.copy(from).sub(v.position).applyQuaternion(back)
+    const goal = v.spec.seats[0].door
+    const { x: w, z: l } = v.spec.size
+    const way = Math.sign(goal.x) || 1
+    if (me.x * way > w / 2 - 0.1) return door
+    const end = (me.z > 0 ? 1 : -1) * (l / 2 + 0.7)
+    // Along the far side to the corner first, then across the end.
+    const past = Math.abs(me.z) > l / 2 + 0.35
+    return door
+      .set(past ? way * (w / 2 + 0.5) : -way * (w / 2 + 0.5), 0, end)
+      .applyQuaternion(v.quaternion)
+      .add(v.position)
+  }
   /** Seconds an officer has had a hand on the door. */
   private grip = 0
 

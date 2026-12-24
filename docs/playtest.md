@@ -391,4 +391,8 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Flee by car at two and three stars for 60 s | A chase you can win | 6 to 8 jeeps joined in, no harm in 970 m | fast | fine |
 | Flee by car at four and five stars | Dangerous but fair | Bullets could take a full health bar within seconds. Their damage is now limited over time | fast | fixed |
 | Two stars, then hide in a narrow lane | They lose you | Stars gone after 35 s in all | fast | fine |
-| Die or get arrested | You learn why | The card only told you what happens next. It now says what killed you or why you were caught, and what to try | code | fixed |
+| Die or get arrested | You learn why | The card only told you what happens next. It now says what killed you or why you were caught, and what to try | game | fixed |
+| Stop at one star with an officer on the far side of the car | They open your door | They walked into the car for ever. Now they walk round it in about 2 s, a hint says to drive off, and then they pull you out | game | fixed |
+| Come out of the hospital | You see yourself and the street | You stood by a wall that hid the hero. You now stand at the edge of the street, looking along it | game | fixed |
+| Save at two stars, reload the page | A fair fresh start | No stars, and no officers | game | fine |
+| Drive 11 km through the city, 733 s of game time | No errors, no stuck cars | None. 93 parked vehicles appeared in view, 41 to 100 m ahead. New ones now appear out of view or beyond 105 m, not measured again | fast | open |
