@@ -22,5 +22,14 @@
   "villageWoman": { "id": "b3FDzVJsu4VjESdDgFZg", "name": "Devi - Young Marwadi Confident Girl" },
   "villageMan": { "id": "6yz4wHBAqMwI7DS1tiJ9", "name": "Ankit Pareek" },
   "auto2": { "id": "iLpGCYkFnnGoa4bBSlqm", "name": "Nazir Qureshi - Senior Matured Narrator" },
-  "commentator": { "id": "TQ4yGmeeAKKKno7d1w6E", "name": "Bunty - Loud & Expressive Massy Ads" }
+  "commentator": { "id": "TQ4yGmeeAKKKno7d1w6E", "name": "Bunty - Loud & Expressive Massy Ads" },
+  "djFolk": { "id": "ieK9uu7QHaX0OgXchWbD", "name": "Guddu - Raw Bhojpuri Conversation" },
+  "djPop": { "id": "FZkK3TvQ0pjyDmT8fzIW", "name": "Bunty - Punchy, Crisp and Reel King" },
+  "djLounge": { "id": "MF4J4IDTRo0AxOO4dpFR", "name": "Devi - Encouraging and Motivating" },
+  "djBhajan": { "id": "9vN3aVB6vsHsfV89uhvc", "name": "Raju Baba - Soothing Devotional Narrator" },
+  "djRock": { "id": "g66sJwhqbl8rk5CtPVKH", "name": "Chem - Deep, Expressive & Cinematic" },
+  "radioNews": { "id": "7A62eQ9DpEHxK2EfhpmO", "name": "Natraj - Informative Documentary Host" },
+  "radioAds": { "id": "M3WCUXTJRAS6EDSrpH2f", "name": "Guddu - Funny, Happy & Comedic" },
+  "veer": { "id": "6RDBmepnHSilYYdPZC4W", "name": "Samar - Deep & Romantic Lover Boy" },
+  "meera": { "id": "UrB5rVw5j9MDZWDZJtOJ", "name": "Reyanshi - Supportive and Approachable" }
 }
