@@ -149,7 +149,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Look at Hanuman Ghat from the water beside a photo | The tall cream hotel with an arcade on each floor | The hotel matches. Its neighbours follow the manner of the place, not their real fronts | film | open |
 | Stand next to a false ashoka at Saheliyon ki Bari | A narrow column of long hanging leaves | As expected, from 15 m and from 60 m | film | fine |
 | Measure Jagdish Chowk in turn on main and with the new ground, twice each in one run | No extra graphics time | Main 15.0 and 14.9 ms, new 14.1 and 14.6 ms. A first version cost 1.5 ms more, because hidden ground layers were drawn. The top layer is now drawn first | game | fine |
-| Walk 2 s and drive 5 s with real keys at Jagdish Chowk, Bada Bazaar, Hathi Pol, Delhi Gate, Bapu Bazaar, Surajpole, Hanuman Ghat, and Fateh Sagar | No wall, pole, or cart in the way, feet on the ground | 30 km/h everywhere and no stall. Feet 2 to 3 cm above the ground. The walk at Hathi Pol covered 1 m and is repeated below | real keys | fine |
+| Walk 2 s and drive 5 s with real keys at Jagdish Chowk, Bada Bazaar, Hathi Pol, Delhi Gate, Bapu Bazaar, Surajpole, Hanuman Ghat, and Fateh Sagar | No wall, pole, or cart in the way, feet on the ground | 30 km/h everywhere and no stall. Feet 2 to 3 cm above the ground. One walk at Hathi Pol covered 1 m, and 7 m when repeated | real keys | fine |
+| Walk 2 s north on Ashwini Road from 470, -1142 | The player in view, and a vendor behind every moving cart | A fruit cart stood in the middle of the road with nobody at it, and the player was not in the picture. Seen once, not looked into | real keys | open |
 
 ## Animals
 
