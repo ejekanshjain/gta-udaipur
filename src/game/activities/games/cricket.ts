@@ -230,7 +230,7 @@ export const play: Activity['run'] = async (m, a) => {
         if (bowled && !broke && m.clock > until - 0.45) {
           broke = true
           ball.visible = false
-          g.sound.play('lathi', { at: bat, rate: 0.7 })
+          g.sound.play('batHit', { at: bat, rate: 0.7 })
           bricks.children.forEach((b, i) => {
             b.rotation.set(Math.random() * 2, Math.random() * 3, Math.random())
             b.position.copy(at(-PITCH / 2 - 0.9 - i * 0.12, (i - 2) * 0.16, 0.06))
@@ -249,7 +249,7 @@ export const play: Activity['run'] = async (m, a) => {
       }
     } else {
       // The camera follows the ball off the bat.
-      g.sound.play('lathi', { at: bat, rate: 1.35, gain: 1.2 })
+      g.sound.play('batHit', { at: bat, rate: 1.35, gain: 1.2 })
       g.hitStop(0.03 + hit.clean * 0.04)
       const [ca, sa] = [Math.cos(hit.angle), Math.sin(hit.angle)]
       vel
@@ -320,6 +320,7 @@ export const play: Activity['run'] = async (m, a) => {
       if (got === 'c') {
         wickets++
         over.push('W')
+        g.sound.play('groan', { gain: 0.8 })
         g.activities.banner('Caught!', 'He will talk about that one for years.', 'bad')
         for (const k of field) {
           k.n.person.play('cheer')

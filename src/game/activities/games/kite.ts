@@ -288,7 +288,7 @@ export const play: Activity['run'] = async (m, a) => {
         rub += dt
         if (rub > 0.12) {
           rub = 0
-          g.sound.play('scrape', { gain: 0.18, rate: 1.9 })
+          g.sound.play('kiteSnap')
         }
       }
       if (k.strength <= 0 && !k.cut) {

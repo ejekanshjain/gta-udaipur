@@ -3,7 +3,7 @@ import { AnimalCalls } from './animals'
 import { Bank, download, type Space } from './bank'
 import clips from './clips.json'
 import { Engine, type EngineState, move, panner, thin } from './engine'
-import { FRESH, type Fresh, FreshClips, type FreshLoop } from './fresh'
+import { FRESH, type Fresh, FreshClips } from './fresh'
 import { type Clip, MIX } from './mix'
 import { Music, STATIONS } from './music'
 import { Band, type Tune } from './street'
@@ -102,6 +102,13 @@ const PASSING: [Clip | Fresh, keyof Ambience, number, number][] = [
   ['conch', 'temple', 0.012, 0.4],
   ['bell', 'bazaar', 0.09, 0.5],
   ['coppersmith', 'bazaar', 0.05, 0.45],
+  ['silversmith', 'bazaar', 0.04, 0.45],
+  ['sewing', 'bazaar', 0.04, 0.45],
+  ['griddle', 'bazaar', 0.05, 0.4],
+  ['scale', 'bazaar', 0.03, 0.4],
+  ['broom', 'bazaar', 0.02, 0.4],
+  ['cooker', 'bazaar', 0.015, 0.4],
+  ['fingerWhistle', 'crowd', 0.01, 0.4],
   ['pigeons', 'ghat', 0.05, 0.6],
   ['templeBell', 'ghat', 0.02, 0.35],
   ['trainHorn', 'station', 0.03, 0.5]
@@ -133,7 +140,11 @@ const LOOPS = {
   aarti: { fade: 0.8, near: 9, free: true },
   fry: { fade: 0.6, near: 2.2 },
   men: { fade: 0.9, near: 6 },
-  women: { fade: 0.9, near: 6 }
+  women: { fade: 0.9, near: 6 },
+  children: { fade: 0.9, near: 6 },
+  room: { fade: 0.6, near: 4 },
+  under: { fade: 0.2, near: 20 },
+  kite: { fade: 0.3, near: 30 }
 }
 
 /** A looping sound with a level, such as tyre squeal. It frees its nodes after two silent seconds. */
@@ -224,7 +235,10 @@ class Held {
 export class Sound {
   readonly stations: { id: string; name: string; tagline: string }[] = STATIONS
   /** Voices of the animals, and hooves. */
-  readonly animals = new AnimalCalls(() => (this.paused ? null : (this.bank ?? null)))
+  readonly animals = new AnimalCalls(
+    () => (this.paused ? null : (this.bank ?? null)),
+    () => this.fresh
+  )
   /** Recorded speech of the people on the street. */
   readonly speech = new Voices(() => (this.paused ? undefined : this.bank))
   private bank?: Bank
@@ -381,10 +395,6 @@ export class Sound {
     const d = at ? Math.hypot(at.x - ear.x, at.y - ear.y, at.z - ear.z) : 0
     if (d > mix.far) return
     const fall = at ? (mix.near / Math.max(mix.near, d)) * Math.min(1, 4 * (1 - d / mix.far)) : 1
-    const score = level * mix.gain * fall * mix.rank
-    if (score < 0.002) return
-    if (this.voices.length >= MAX_VOICES && !this.steal(score)) return
-
     const own = this.fresh?.pick(wanted)
     if (!own && wanted in FRESH) {
       const [, , speed = 1, quiet = 1]: readonly [string, Clip, number?, number?] =
@@ -392,6 +402,10 @@ export class Sound {
       rate *= speed
       level *= quiet
     }
+    const score = level * mix.gain * fall * mix.rank
+    if (score < 0.002) return
+    if (this.voices.length >= MAX_VOICES && !this.steal(score)) return
+
     const cue = cues[id]
     const variants = files[id]
     const buffer = own ?? bank.buffer(cue ? 'cues' : id in guns ? 'guns' : 'effects')
@@ -480,11 +494,6 @@ export class Sound {
   }
 
   private newer = (name: string) => () => this.fresh?.loop(name) ?? null
-  /** Whether a loop has a recording of its own. */
-  has(loop: FreshLoop) {
-    return !!this.fresh?.has(loop)
-  }
-
   /** Holds a loop for whoever makes it. Call it when the level changes, and with 0 to end it. */
   loop(name: keyof typeof LOOPS, who: string, level: number, at: THREE.Vector3, rate = 1) {
     if (!this.bank) return

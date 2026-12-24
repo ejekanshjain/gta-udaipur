@@ -58,7 +58,36 @@ export const FRESH = {
   crowdPanic: ['crowd_panic', 'shout'],
   // Nothing we have comes close to these, so they stay silent until they are recorded.
   chaiGlass: ['chai_glass', 'glass', 1, 0],
-  coppersmith: ['coppersmith', 'bell', 1, 0]
+  coppersmith: ['coppersmith', 'bell', 1, 0],
+  silversmith: ['silversmith', 'bell', 1, 0],
+  sewing: ['sewing_machine', 'bell', 1, 0],
+  griddle: ['cook_tava', 'bell', 1, 0],
+  chaiPour: ['chai_pour', 'glass', 1, 0],
+  scale: ['scale_weights', 'bell', 1, 0],
+  broom: ['broom', 'bell', 1, 0],
+  cooker: ['pressure_cooker', 'bell', 1, 0],
+  fingerWhistle: ['whistle_fingers', 'bark', 1, 0],
+  swimStroke: ['swim_stroke', 'splash', 1.5, 0.15],
+  explosionSmall: ['explosion_grenade', 'explosion', 1.15, 1],
+  explosionFar: ['explosion_far', 'explosion', 0.8, 1],
+  petrolCatches: ['fire_whoosh', 'whoosh', 0.45, 1],
+  firework: ['firework_rocket', 'explosion', 1.6, 0.6],
+  windscreen: ['glass_windscreen', 'glass'],
+  bottle: ['glass_bottle', 'glass'],
+  tyreBurst: ['tyre_burst', 'scrape', 1.8, 0.9],
+  crashBike: ['crash_bike', 'crash'],
+  crashCart: ['crash_cart', 'crash', 1, 0.7],
+  airBrake: ['air_brake', 'scrape', 1, 0],
+  reloadRifle: ['reload_rifle', 'reload'],
+  reloadShell: ['reload_shell', 'reload', 1.4, 0.8],
+  reloadPump: ['reload_pump', 'reload', 1.9, 0.5],
+  reloadBolt: ['reload_bolt', 'reload', 1.9, 0.5],
+  reloadRevolver: ['reload_revolver', 'reload'],
+  gong: ['temple_gong', 'templeBell', 0.8, 0.8],
+  clap: ['crowd_clap', 'cheer', 1, 0.6],
+  cheerMen: ['crowd_cheer_men', 'cheer'],
+  groan: ['crowd_groan', 'gasp'],
+  kiteSnap: ['kite_snap', 'dryFire', 1, 0.5]
 } as const satisfies Record<
   string,
   readonly [recording: string, clip: Clip, speed?: number, level?: number]
@@ -103,6 +132,25 @@ const BETTER: Partial<Record<Clip, string>> = {
   pigeons: 'pigeons_fly',
   koel: 'koel_call'
 }
+/** The same for the calls of animals. */
+const CALLS: Record<string, string> = {
+  moo: 'cow_moo',
+  low: 'buffalo_low',
+  bleat: 'goat_bleat',
+  bark: 'dog_bark',
+  growl: 'dog_growl',
+  yelp: 'dog_yelp',
+  neigh: 'horse_neigh',
+  bray: 'donkey_bray',
+  camel: 'camel_groan',
+  trumpet: 'elephant_trumpet',
+  whoop: 'langur_whoop',
+  grunt: 'pig_grunt',
+  caw: 'crow_caw',
+  peacock: 'peacock_call',
+  meow: 'cat_meow',
+  pigeons: 'pigeons_fly'
+}
 
 /** Recordings for loops, by the name the game calls them. */
 const LOOPS = {
@@ -112,7 +160,13 @@ const LOOPS = {
   rain: 'rain_street_loop',
   fry: 'cook_fry_loop',
   men: 'murmur_men_loop',
-  women: 'murmur_women_loop'
+  women: 'murmur_women_loop',
+  children: 'murmur_children_loop',
+  water: 'lake_lap_loop',
+  station: 'station_loop',
+  room: 'shop_fan_loop',
+  under: 'underwater_loop',
+  kite: 'kite_flutter_loop'
 } as const
 export type FreshLoop = keyof typeof LOOPS
 /** Seconds repeated at both ends of a loop, outside of what plays. */
@@ -135,8 +189,16 @@ export class FreshClips {
   constructor(private readonly bank: Bank) {}
 
   /** A take of this sound that can play now and did not play last, or null. */
-  pick(id: Clip | Fresh): AudioBuffer | null {
-    const name = id in FRESH ? FRESH[id as Fresh][0] : BETTER[id as Clip]
+  pick(id: Clip | Fresh) {
+    return this.take(id in FRESH ? FRESH[id as Fresh][0] : BETTER[id as Clip])
+  }
+
+  /** The same for the call of an animal. */
+  call(id: string) {
+    return this.take(CALLS[id])
+  }
+
+  private take(name: string | undefined): AudioBuffer | null {
     const all = name && takes[name]
     if (!all) return null
     const last = this.last.get(name)
@@ -163,11 +225,6 @@ export class FreshClips {
     const buffer = this.ready.get(take)
     if (buffer === undefined) void this.decode(take)
     return buffer ? { buffer, clip: [PAD, take[3] - PAD * 2] } : null
-  }
-
-  /** Whether a loop has a recording at all. */
-  has(id: FreshLoop) {
-    return !!takes[LOOPS[id]]
   }
 
   /** Decodes some sounds before anyone needs them. */

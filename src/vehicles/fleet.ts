@@ -331,7 +331,10 @@ export class Fleet {
       if (level < 0 && far > 900) continue
       if (v.panels.size) v.flap(dt)
       this.pose(v, dt)
-      if (v.torn) this.shed(v, v.torn)
+      if (v.torn) {
+        this.shed(v, v.torn)
+        this.onShed?.(v)
+      }
       this.shine(v, night, far)
       if (far < 8100) this.emit(v, dt, far)
     }
@@ -398,6 +401,8 @@ export class Fleet {
 
   /** Called when a vehicle falls into water, with its speed. */
   onSplash: ((v: Vehicle, speed: number) => void) | null = null
+  /** Runs when a panel comes off. */
+  onShed: ((v: Vehicle) => void) | null = null
 
   /** Blows a vehicle up, throws it, and hurts what stands close. */
   explode(v: Vehicle) {

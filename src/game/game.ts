@@ -239,6 +239,7 @@ export class Game {
       if (v === this.player.vehicle) this.player.exit(true)
       this.combat.explode(at, v.spec.class === 'bike' ? 3.5 : 7)
     }
+    fleet.onShed = v => this.sound.play('partFalls', { at: v.position })
     fleet.onSplash = (v, speed) =>
       this.sound.play('splashCar', { at: v.position, gain: Math.min(1.4, 0.4 + speed * 0.08) })
     if (save) this.restore(save)
@@ -598,10 +599,14 @@ export class Game {
       if (k < 0.12) return
       this.camera.jolt(k * 0.9)
       this.traffic.reckless.aboard(v, k)
-      this.sound.play(k > 0.8 ? 'crash' : k > 0.4 ? 'crashMid' : 'crashSmall', {
-        at: v.position,
-        gain: 0.4 + k * 0.6
-      })
+      const bike = v.spec.class === 'bike' && k > 0.4
+      this.sound.play(
+        bike ? 'crashBike' : k > 0.8 ? 'crash' : k > 0.4 ? 'crashMid' : 'crashSmall',
+        {
+          at: v.position,
+          gain: 0.4 + k * 0.6
+        }
+      )
       if (k > 0.45) {
         this.talk.witness(v.position, null, 'crash')
         this.talk.commentary.say('crash')

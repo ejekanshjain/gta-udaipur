@@ -62,3 +62,13 @@ test('someone keeps one voice, and those who only speak in passing are a minorit
     )
   ).toBe(false)
 })
+
+test('every line of the script and the story has a recording in a pack', async () => {
+  const story = await import('../../../assets-src/voices/story.json')
+  const { cues, packs } = await import('../../../public/audio/voices/index.json')
+  const known = cues as unknown as Record<string, number[]>
+  const silent = [...data.lines, ...story.lines].filter(l => !known[l.id]).map(l => l.id)
+  expect(silent).toEqual([])
+  for (const [pack, start, bytes] of Object.values(known))
+    expect(start + bytes).toBeLessThanOrEqual(packs[pack][2] as number)
+})

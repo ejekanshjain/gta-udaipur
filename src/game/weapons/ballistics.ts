@@ -260,7 +260,7 @@ export class Ballistics {
       return 0
     }
     if (v.puncture(E)) {
-      g.sound.play('scrape', { at: E, gain: 0.5, rate: 1.8 })
+      g.sound.play('tyreBurst', { at: E, gain: 0.55 })
       fx.impact('earth', E, N, 0.4, v)
       return 0
     }
@@ -303,7 +303,7 @@ export class Ballistics {
     if ((v.panes & pane) === pane) return
     v.panes |= pane
     this.fx.wipe(v)
-    this.g.sound.play('glass', { at: v.position })
+    this.g.sound.play(pane & 1 ? 'windscreen' : 'glass', { at: v.position })
     const { size } = v.spec
     const front = pane & 1 ? 0.24 : pane & 2 ? -0.4 : 0
     const side = pane & 20 ? 0.45 : pane & 40 ? -0.45 : 0

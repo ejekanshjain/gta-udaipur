@@ -2,6 +2,7 @@ import type { Sound as Cry } from '../animals/voice'
 import sheet from './animals.json'
 import type { Bank } from './bank'
 import { move, panner } from './engine'
+import type { FreshClips } from './fresh'
 
 /** Animal voices, plus hooves on stone and earth. */
 export type AnimalSound = Cry | 'hoofStone' | 'hoofEarth'
@@ -46,7 +47,10 @@ export class AnimalCalls {
   private readonly live: { source: AudioBufferSourceNode; gain: GainNode; score: number }[] = []
   private readonly last = new Map<AnimalSound, { at: number; k: number }>()
 
-  constructor(private readonly bank: () => Bank | null) {}
+  constructor(
+    private readonly bank: () => Bank | null,
+    private readonly fresh: () => FreshClips | undefined
+  ) {}
 
   play(id: AnimalSound, at: { x: number; y: number; z: number }, gain = 1, rate = 1) {
     const bank = this.bank()
@@ -74,8 +78,10 @@ export class AnimalCalls {
     // Never the same call twice running.
     if (list.length > 1 && k === was?.k) k = (k + 1) % list.length
     this.last.set(id, { at: now, k })
+    // Half the time a newer recording plays, which doubles the variety.
+    const own = Math.random() < 0.5 ? this.fresh()?.call(id) : null
     const source = new AudioBufferSourceNode(ctx, {
-      buffer,
+      buffer: own ?? buffer,
       playbackRate: rate * (0.95 + Math.random() * 0.1)
     })
     const volume = new GainNode(ctx, { gain: level * gain * (0.85 + Math.random() * 0.25) })
@@ -98,6 +104,7 @@ export class AnimalCalls {
       volume.disconnect()
       echo.disconnect()
     }
-    source.start(0, ...list[k])
+    if (own) source.start()
+    else source.start(0, ...list[k])
   }
 }

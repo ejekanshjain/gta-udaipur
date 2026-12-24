@@ -176,7 +176,7 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
     s.tick = () => {
       if (s.t > clink) {
         clink = s.t + between(4, 11)
-        s.g.sound.play('chaiGlass', { at: guests[0].pos })
+        s.g.sound.play(Math.random() < 0.3 ? 'chaiPour' : 'chaiGlass', { at: guests[0].pos })
       }
       return s.t > 240
     }
@@ -724,7 +724,8 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
     s.tick = dt => {
       lead(s, p, 3, dt)
       band?.update({ x: s.x, y: list[0].pos.y + 1.5, z: s.z })
-      if (Math.random() < dt * 0.12) g.sound.play('cheer', { at: list[4].pos, gain: 0.6 })
+      if (Math.random() < dt * 0.12)
+        g.sound.play(Math.random() < 0.5 ? 'clap' : 'cheer', { at: list[4].pos, gain: 0.6 })
       return s.t > 200
     }
   },
@@ -826,7 +827,7 @@ export function aarti(s: Stage) {
     g.sound.loop('aarti', who, 1, priest.pos)
     if (s.t > bell) {
       bell = s.t + between(5, 11)
-      g.sound.play('templeBell', { at: priest.pos, gain: 0.7 })
+      g.sound.play(Math.random() < 0.5 ? 'gong' : 'templeBell', { at: priest.pos, gain: 0.7 })
     }
     return g.view.sky.hour > 20.4 || g.view.sky.hour < 18
   }

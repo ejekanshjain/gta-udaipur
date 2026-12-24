@@ -236,7 +236,7 @@ export class Street {
       if (Math.abs(v.position.x - c.at.x) > 7 || Math.abs(v.position.z - c.at.z) > 7) continue
       if (v.gap(c.at) > 0.5) continue
       c.tip = 0
-      sound.play('crash', { at: c.at, gain: 0.7 })
+      sound.play('crashCart', { at: c.at })
       debris.spill(c.at)
       if (c.voice === 'vegetableSeller')
         this.g.talk.tell(c.voice, 'bumped', c.at, v === player.vehicle, 1.4)

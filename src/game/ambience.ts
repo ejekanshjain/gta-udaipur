@@ -126,12 +126,15 @@ export class Ambience {
   private people() {
     const { g, men, women } = this
     const p = g.player.pos
-    let [m, w] = [0, 0]
+    let [m, w, c] = [0, 0, 0]
     men.set(0, 0, 0)
     women.set(0, 0, 0)
     for (const n of g.crowd.all) {
-      if (!n.alive || n.mood !== 'calm' || n.person.isChild || n.pos.distanceTo(p) > 22) continue
-      if (g.people.info(n.look).sex === 'f') {
+      if (!n.alive || n.mood !== 'calm' || n.pos.distanceTo(p) > 22) continue
+      if (n.person.isChild) {
+        this.kids.copy(n.pos)
+        c++
+      } else if (g.people.info(n.look).sex === 'f') {
         women.add(n.pos)
         w++
       } else {
@@ -143,6 +146,9 @@ export class Ambience {
     if (m) men.divideScalar(m)
     if (w) women.divideScalar(w)
     g.sound.loop('men', 'street', m > 2 ? Math.min(1, m / 12) : 0, men)
+    g.sound.loop('children', 'street', c > 2 ? Math.min(1, c / 8) : 0, this.kids)
+    g.sound.loop('room', 'home', g.economy.homes.indoors ? 0.7 : 0, p)
+    g.sound.loop('under', 'lake', g.player.depth > 0.45 ? 1 : 0, p)
     g.sound.loop('women', 'street', w > 2 ? Math.min(1, w / 12) : 0, women)
     const awake = g.view.sky.hour > 7 && g.view.sky.hour < 22
     let far = 24
@@ -156,6 +162,7 @@ export class Ambience {
     g.sound.loop('fry', 'street', far < 24 ? 0.8 : 0, this.pan)
   }
   private readonly pan = new THREE.Vector3()
+  private readonly kids = new THREE.Vector3()
 
   /** Gives the few closest vehicles a voice each. */
   private nearby() {

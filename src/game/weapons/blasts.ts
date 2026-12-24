@@ -285,7 +285,9 @@ export class Blasts {
     const ground = g.surface(at.x, at.z, at.y)
     const low = at.y - ground < 2.2
     if (!own) e.explode(at.x, at.y - 0.4, at.z, Math.min(1.7, radius / 6))
-    g.sound.play('explosion', {
+    const big = own || radius > 6
+    const heard = g.player.pos.distanceTo(at)
+    g.sound.play(heard > 140 ? 'explosionFar' : big ? 'explosion' : 'explosionSmall', {
       at,
       gain: Math.min(1, 0.5 + power * 0.5),
       rate: 1.25 - power * 0.25
@@ -642,8 +644,8 @@ export class Blasts {
       this.smokes.push({ at: at.clone(), life: 15, hue: f.hue % SMOKES.length, owed: 14 })
       g.crowd.scare(at, 9)
     } else if (f.id === 'molotov') {
-      g.sound.play('glass', { at })
-      g.sound.play('whoosh', { at, rate: 0.45 })
+      g.sound.play('bottle', { at })
+      g.sound.play('petrolCatches', { at })
       this.light(at.x, at.y + 1, at.z, 90, 0.18)
       fx.mark('scorch', V.set(at.x, g.surface(at.x, at.z, at.y) + 0.02, at.z), UP, 3.4, null, 70)
       for (let i = 0; i < 11; i++) {

@@ -124,7 +124,7 @@ export class Player {
   }
   private grabAt = 0
   /** Metres below the surface that a swimmer wants to be. */
-  private depth = 0
+  depth = 0
   /** How far the feet hang under the surface: less for a crawl, which lies flat, than for treading water. */
   private float = 1.2
   /** Air left in the lungs, from 0 to 1. It runs down under water. */
@@ -986,6 +986,7 @@ export class Player {
         p.locomote(0)
         p.play('ladder', { loop: true, rate: Math.min(3, Math.abs(this.vy) / 0.6) })
       } else if (swims) {
+        this.footsteps()
         // Still swimmers tread water.
         const stroke = this.wantSpeed > 0.3 || this.depth > 0.3 ? 'swim' : 'tread'
         if (!p.playing(stroke)) p.play(stroke, { loop: true })
@@ -1059,6 +1060,11 @@ export class Player {
   }
 
   private footsteps() {
+    if (this.state === 'swim' && this.speed > 0.6 && this.g.time > this.stepAt) {
+      this.stepAt = this.g.time + (this.speed > 2 ? 0.75 : 1.1)
+      if (this.depth < 0.4) this.g.sound.play('swimStroke', { at: this.pos })
+      return
+    }
     if (!this.grounded || this.speed < 0.7) return
     if (this.g.time < this.stepAt) return
     this.stepAt = this.g.time + 0.62 / Math.sqrt(this.speed)

@@ -233,7 +233,7 @@ const bouts: Activity['run'] = async (m, a, keep) => {
     won++
     foe.fall(V.multiplyScalar(210))
     g.sound.play('bodyFall', { at: foe.pos })
-    g.sound.play('cheer', { gain: 1 })
+    g.sound.play('cheerMen', { gain: 1 })
     g.camera.jolt(0.4)
     for (const n of crowd) n.person.play('cheer', { loop: true })
     p.person.play('cheer', { loop: true })

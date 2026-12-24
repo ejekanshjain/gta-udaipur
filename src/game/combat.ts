@@ -666,7 +666,16 @@ export class Combat {
     const w = spec(this.current)
     this.loadAt = time
     this.shotAt = -9
-    sound.play('reload', { at: player.pos, rate: Math.min(1.4, 1.5 / Math.max(1, w.reload)) })
+    const { action } = w
+    const move =
+      action === 'cylinder'
+        ? 'reloadRevolver'
+        : action === 'tube' || action === 'break'
+          ? 'reloadShell'
+          : w.class === 'handgun'
+            ? 'reload'
+            : 'reloadRifle'
+    sound.play(move, { at: player.pos, rate: Math.min(1.4, 1.5 / Math.max(1, w.reload)) })
     // Broken-open and swung-out guns drop their empties.
     const n = w.action === 'break' ? w.clip : w.action === 'cylinder' ? 6 : 0
     if (n)
@@ -725,7 +734,10 @@ export class Combat {
         if (!this.ejected && at !== null && t > at) {
           this.ejected = true
           this.brass(held.id === 'shotgun')
-          if (at > 0.3) this.g.sound.play('reload', { at: this.g.player.pos, gain: 0.5, rate: 1.9 })
+          if (at > 0.3)
+            this.g.sound.play(held.id === 'shotgun' ? 'reloadPump' : 'reloadBolt', {
+              at: this.g.player.pos
+            })
         }
       } else if (t < 1.4) rest(held)
     }
