@@ -1415,12 +1415,18 @@ export class Person {
         qaxis(Q2, 0, 1, 0, -0.42 * this.aiming)
         rig.turn(BONE.Spine1, Q2, 1, NB)
         this.faceTarget(this.aiming)
+      } else if (right.kind === 'hip' && this.aiming > 0.02) {
+        // Square to the target, leaning back a little against the weight.
+        qaxis(Q2, 1, 0, 0, -0.1 * this.aiming)
+        rig.turn(BONE.Spine1, Q2, 1, NB)
+        this.faceTarget(this.aiming)
       }
       carry(rig, right, this.aimLine, this.aiming * (1 - busy), this.kick[0], 1 - busy)
     }
     const fist = right?.kind === 'stick' || right?.kind === 'blade'
     if (right) this.curl('R', fist ? 1.3 : right.kind === 'throw' ? 0.75 : 1.15, !fist)
     if (left) this.curl('L', 1.2)
+    else if (right?.kind === 'hip') this.curl('L', 1.25)
     else if (right?.kind === 'long' || right?.kind === 'shoulder') this.curl('L', 0.85)
     else if (right?.kind === 'pistol' && this.aiming > 0.5) this.curl('L', 1.1)
   }

@@ -196,10 +196,16 @@ export class Cheats {
         this.arsenal(id => spec(id).class === 'melee' || id === 'stone')
         return 'Bajrang Bali approves.'
       case 'SHASTRAGAAR':
-        this.arsenal(id => !['melee', 'thrown', 'heavy'].includes(spec(id).class))
+        this.arsenal(
+          id => id === 'minigun' || !['melee', 'thrown', 'heavy'].includes(spec(id).class)
+        )
         return 'The royal armoury is open.'
+      case 'DHAAYDHAAY':
+        this.arsenal(id => id === 'minigun')
+        g.combat.select('minigun')
+        return 'Lift with your knees, hukum.'
       case 'DIWALI':
-        this.arsenal(id => ['thrown', 'heavy'].includes(spec(id).class))
+        this.arsenal(id => id !== 'minigun' && ['thrown', 'heavy'].includes(spec(id).class))
         return 'The neighbours have been warned.'
       case 'CHORCHOR':
         if (this.has('DAMAADJI'))

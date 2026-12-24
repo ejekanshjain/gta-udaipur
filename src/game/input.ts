@@ -175,8 +175,12 @@ export class Input {
   private key(e: KeyboardEvent, on: boolean) {
     if (e.target instanceof HTMLInputElement) return
     if (on && !this.active) return
+    // Crouch is Ctrl, so without this Ctrl and R would reload the page instead of the gun.
+    if (this.active && (e.ctrlKey || e.altKey) && e.code in KEYS) e.preventDefault()
     if (on && !e.repeat && !e.ctrlKey && !e.altKey && e.code.startsWith('Key'))
-      if (this.onLetter?.(e.code.slice(3))) return
+      if (this.onLetter?.(e.code.slice(3)) && !'WASDRC'.includes(e.code.slice(3)))
+        // Typed codes keep only the letters that open or board things. Walking and reloading always work.
+        return
     if (e.code === 'Tab' || e.code === 'Space' || e.code === 'Slash') e.preventDefault()
     if (on) this.keys.add(e.code)
     else this.keys.delete(e.code)

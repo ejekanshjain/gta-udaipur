@@ -55,6 +55,11 @@ export class Officer {
     else this.close(o, dt)
   }
 
+  /** Whoever carries a minigun walks. */
+  private get pace() {
+    return this.g.combat.weaponOf(this.n.person) === 'minigun' ? 0.42 : 1
+  }
+
   private aim(on: boolean) {
     const { person } = this.n
     if (on && !person.playing('aim')) person.play('aim', { loop: true, upper: true })
@@ -118,7 +123,7 @@ export class Officer {
     const d = this.far
     n.person.guard = false
     if (this.relocating) {
-      const left = n.moveTo(this.spot.x, this.spot.z, 4.6, dt)
+      const left = n.moveTo(this.spot.x, this.spot.z, 4.6 * this.pace, dt)
       if (left < 0.7 || time > this.moveAt) {
         this.relocating = false
         this.moveAt = time + 2.2 + Math.random() * 2
@@ -129,7 +134,7 @@ export class Officer {
     if (!clear || d > 30) {
       this.aim(false)
       n.person.lookAt(null)
-      n.moveTo(o.goal.x, o.goal.z, 5.6, dt)
+      n.moveTo(o.goal.x, o.goal.z, 5.6 * this.pace, dt)
       return
     }
     n.halt(dt)
@@ -145,6 +150,7 @@ export class Officer {
       g.combat.npcShoot(n, Math.min(0.9, 0.3 + o.stars * 0.09))
     }
     // Shift round the player so nobody stands still for long.
+    if (this.pace < 1) this.moveAt = Math.max(this.moveAt, this.fireAt + 0.5)
     if (time > this.moveAt || d < 5) {
       this.aim(false)
       this.relocating = true

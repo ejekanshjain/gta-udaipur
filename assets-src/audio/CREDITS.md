@@ -22,6 +22,7 @@ These come from the public previews, so the fetch script needs no account.
 | [34870](https://freesound.org/s/34870/)   | Shiva Bells.wav                                                                                    | grololo                | `bedTemple`                 |
 | [50697](https://freesound.org/s/50697/)   | Car Door Handle.wav                                                                                | RutgerMuller           | `fxDoorOpen`                |
 | [71739](https://freesound.org/s/71739/)   | Chrysler LHS tire squeal 04 (04-25-2009).wav                                                       | audible-edge           | `fxSkid`                    |
+| [85246](https://freesound.org/s/85246/)   | minigun_ver1.wav                                                                                   | rob762x51              | `fxMinigun`                 |
 | [115916](https://freesound.org/s/115916/) | Glass Hits floor, breaks, shatters.wav                                                             | issalcake              | `fxGlass`                   |
 | [119168](https://freesound.org/s/119168/) | handgun-dryfire.wav                                                                                | davdud101              | `fxDry`                     |
 | [148850](https://freesound.org/s/148850/) | Tanpura in E                                                                                       | iluppai                | `tanpura`                   |
@@ -66,6 +67,7 @@ These come from the public previews, so the fetch script needs no account.
 | [417994](https://freesound.org/s/417994/) | Body fall.wav                                                                                      | DylanTheFish           | `fxFall`                    |
 | [420356](https://freesound.org/s/420356/) | Crash.wav                                                                                          | CogFireStudios         | `fxCrash`                   |
 | [427979](https://freesound.org/s/427979/) | Short Whoosh, 13x                                                                                  | Kinoton                | `fxWhoosh`                  |
+| [431838](https://freesound.org/s/431838/) | Blaser R8 close shots (clipped).wav                                                                | moosegravy             | `fxSniper`                  |
 | [435656](https://freesound.org/s/435656/) | FORD LTL 9000_engine start and idle.wav                                                            | YellowJacketStudios    | `enHeavy`                   |
 | [438125](https://freesound.org/s/438125/) | G16-02-Outdoor Airport Ambience.wav                                                                | craigsmith             | `bedAirport`                |
 | [439616](https://freesound.org/s/439616/) | Finger cymbals.WAV                                                                                 | Luc Henrion            | `manjira`                   |
@@ -93,14 +95,18 @@ These come from the public previews, so the fetch script needs no account.
 | [504626](https://freesound.org/s/504626/) | BODY FALL - V HVY - DIRT                                                                           | leonelmail             | `fxFall`                    |
 | [508976](https://freesound.org/s/508976/) | -15 SE 4CH ATMO JAIPUR morning birds from balcony at Jaipur Inn Hotel.wav                          | SoundEnsemble          | `bedBirds`                  |
 | [513565](https://freesound.org/s/513565/) | Cow moo #8                                                                                         | spurioustransients     | `fxMoo`                     |
+| [514228](https://freesound.org/s/514228/) | Sniper Rifle                                                                                       | SuperPhat              | `fxSniper`                  |
 | [520684](https://freesound.org/s/520684/) | Contarex camera shutter.wav                                                                        | Tonik1105              | `fxCamera`                  |
+| [521377](https://freesound.org/s/521377/) | Rocket Launch                                                                                      | Jarusca                | `fxRocket`                  |
 | [522225](https://freesound.org/s/522225/) | Vehicle_Car_Peugeot_308_Idle_Exterior_Loop_Mono_02.wav                                             | Nox_Sound              | `enDiesel`                  |
 | [524524](https://freesound.org/s/524524/) | Water Splash in Lake 05.wav                                                                        | vero.marengere         | `fxSplash`                  |
 | [527737](https://freesound.org/s/527737/) | Angry frustrated and disappointed - Male - Various Sounds.wav                                      | khenshom               | `fxShout`                   |
 | [527740](https://freesound.org/s/527740/) | Hey - Men Shouting together - Jewish Wedding                                                       | khenshom               | `fxShout`                   |
 | [535074](https://freesound.org/s/535074/) | airport ambience                                                                                   | Lowcat_Sound           | `bedAirport`                |
 | [536872](https://freesound.org/s/536872/) | DHOLAK (BASS SKIN)                                                                                 | curesforbrokenhearts   | `dholakbass`                |
+| [541818](https://freesound.org/s/541818/) | Weapon_Revolver_Shots_Stereo.wav                                                                   | Nox_Sound              | `fxRevolver`                |
 | [554380](https://freesound.org/s/554380/) | ConcreteFootsteps.wav                                                                              | JamGrif                | `fxStep`                    |
+| [557595](https://freesound.org/s/557595/) | Minigun                                                                                            | Breviceps              | `fxMinigun`                 |
 | [580468](https://freesound.org/s/580468/) | Scraping of a metal lattice.wav                                                                    | tgerginov              | `fxScrape`                  |
 | [585731](https://freesound.org/s/585731/) | Ext Mumbai City Traffic Ambience.wav                                                               | seventhsamurai         | `bedTraffic`                |
 | [592388](https://freesound.org/s/592388/) | Car Crash (with Glass)                                                                             | magnuswaker            | `fxCrash`                   |
@@ -111,6 +117,8 @@ These come from the public previews, so the fetch script needs no account.
 | [637883](https://freesound.org/s/637883/) | tractor idle engine motor close1.flac                                                              | kyles                  | `enTractor`                 |
 | [646948](https://freesound.org/s/646948/) | Peacock July 2022.mp3                                                                              | Lexana.uk              | `fxPeacock`                 |
 | [647557](https://freesound.org/s/647557/) | Gun Reload                                                                                         | SgtFlexxx              | `fxReload`                  |
+| [675773](https://freesound.org/s/675773/) | S18-15a Fireworks rocket launching.wav                                                             | craigsmith             | `fxRocket`                  |
+| [683175](https://freesound.org/s/683175/) | 357 Magnum Revolver Gunshot with Tail                                                              | Shark_Anthony          | `fxRevolver`                |
 | [688203](https://freesound.org/s/688203/) | Bird, Peacock Call                                                                                 | Kinoton                | `fxPeacock`                 |
 | [689998](https://freesound.org/s/689998/) | Pigeon, Flies Away, Flapping Wings                                                                 | Kinoton                | `fxWings`                   |
 | [690161](https://freesound.org/s/690161/) | River boat with outboard engine (at a constant speed)                                              | nomadas                | `enBoat`                    |
@@ -121,10 +129,13 @@ These come from the public previews, so the fetch script needs no account.
 | [725402](https://freesound.org/s/725402/) | A rifle being dry fired once                                                                       | serøutōnin--deprivəd   | `fxDry`                     |
 | [729308](https://freesound.org/s/729308/) | Surprise breath                                                                                    | Tegeirian              | `fxGasp`                    |
 | [746592](https://freesound.org/s/746592/) | Shankh  Sound                                                                                      | rsn267                 | `conch`                     |
+| [779877](https://freesound.org/s/779877/) | Wood fire crackling, near flames                                                                   | felix.blume            | `fxFire`                    |
 | [807438](https://freesound.org/s/807438/) | car crash short 1                                                                                  | Logicogonist           | `fxClank`                   |
 | [810711](https://freesound.org/s/810711/) | Peacock call                                                                                       | richwise               | `fxPeacock`                 |
 | [813622](https://freesound.org/s/813622/) | Footsteps - Stone, Rock, Concrete, Cement                                                          | SecureSubset           | `fxHeel`                    |
 | [816126](https://freesound.org/s/816126/) | sarangi2                                                                                           | sarman1234             | `sarangi`                   |
 | [842579](https://freesound.org/s/842579/) | Car Door Close 1                                                                                   | AardsReal              | `fxDoorClose`               |
+| [855655](https://freesound.org/s/855655/) | An automatic rifle being shot once // metallic and punchy sounding                                 | serøutōnin--deprivəd   | `fxRifle`                   |
 | [871470](https://freesound.org/s/871470/) | 1968 Praktica Super TL Camera Shutter 03                                                           | kurumik                | `fxCamera`                  |
 | [877948](https://freesound.org/s/877948/) | Scraping Metal 2                                                                                   | cb9382                 | `fxScrape`                  |
+| [881733](https://freesound.org/s/881733/) | An M16 Assault Rifle being shot once with crackly tail // one take                                 | serøutōnin--deprivəd   | `fxRifle`                   |

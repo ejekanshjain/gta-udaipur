@@ -2,7 +2,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { BARS } from '../game/bars'
 import { store, useGame } from '../game/store'
-import { spec } from '../game/weapons/data'
+import { clipOf, isGun, spec } from '../game/weapons/data'
 import { Banner, KeyHelp, PlayBars, PlayMeter } from './Activity'
 import { MissionTitle } from './Cards'
 import { fitCanvas, useFrame } from './frame'
@@ -144,19 +144,58 @@ function Money() {
   )
 }
 
+/** How hot the barrels of a minigun are. It turns red and says so while the gun cools. */
+function Heat() {
+  const bar = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const hot = useGame(s => s.overheated)
+  useFrame(() => {
+    const { heat } = store.state
+    if (bar.current) bar.current.style.transform = `scaleX(${heat.toFixed(3)})`
+    if (box.current) box.current.style.opacity = heat > 0.06 ? '1' : '0'
+  })
+  return (
+    <div ref={box} className="flex flex-col items-end gap-1 opacity-0 transition-opacity">
+      <span
+        className={`inked text-[0.85rem] leading-none font-semibold ${hot ? 'text-[#ff6a55]' : 'text-chuna'}`}
+      >
+        {hot ? 'Cooling' : 'Heat'}
+      </span>
+      <div className="bg-raat h-[0.4rem] w-[4rem] p-[0.08rem]">
+        <div
+          ref={bar}
+          className={`h-full origin-left ${hot ? 'bg-[#ff4a30]' : 'bg-haldi'}`}
+          style={{ transform: 'scaleX(0)' }}
+        />
+      </div>
+    </div>
+  )
+}
+
 function Weapon() {
   const id = useGame(s => s.weapon)
   const clip = useGame(s => s.weapons.find(w => w.id === s.weapon)?.clip ?? 0)
   const spare = useGame(s => s.weapons.find(w => w.id === s.weapon)?.spare ?? 0)
   const row = useGame(s => s.weapons.find(w => w.id === s.weapon))
+  const flash = useGame(s => s.ammoFlash)
   const driving = useGame(s => !!s.vehicle)
   if (id === 'fists' || (driving && !spec(id).oneHanded)) return null
+  // A belt never needs a reload, so only the total counts.
+  const belt = spec(id).action === 'belt'
+  const rounds = belt ? clip + spare : clip
+  const full = belt ? 200 : clipOf(id, row?.fitted ?? [])
+  const colour =
+    rounds === 0 ? 'text-[#ff6a55]' : full > 1 && rounds <= full * 0.25 ? 'text-haldi' : ''
   return (
     <div className="mt-[0.9rem] flex items-center gap-2">
+      {belt && <Heat />}
       {spec(id).clip > 0 && (
-        <div className="inked figures tight leading-none font-extrabold">
-          <span className={`text-[1.35rem] ${clip === 0 ? 'text-[#ff6a55]' : ''}`}>{clip}</span>
-          <span className="text-dhool ml-1 text-[1rem]">{spare}</span>
+        <div
+          key={flash?.id}
+          className={`inked figures tight leading-none font-extrabold ${flash ? 'animate-[nudge_.3s]' : ''}`}
+        >
+          <span className={`text-[1.35rem] ${colour}`}>{rounds}</span>
+          {!belt && <span className="text-dhool ml-1 text-[1rem]">{spare}</span>}
         </div>
       )}
       <WeaponArt
@@ -170,6 +209,23 @@ function Weapon() {
   )
 }
 
+/** Says which button reloads while the clip runs out, and goes away by itself. */
+function ReloadHint() {
+  const id = useGame(s => s.weapon)
+  const row = useGame(s => s.weapons.find(w => w.id === s.weapon))
+  const loading = useGame(s => s.reloading)
+  const seated = useGame(s => !!s.vehicle)
+  if (!row || !isGun(id) || loading || (seated && !spec(id).oneHanded)) return null
+  const full = clipOf(id, row.fitted)
+  if (spec(id).action === 'belt' || full < 3 || row.spare === 0 || row.clip > full * 0.25)
+    return null
+  return (
+    <div className="inked flex animate-[fadeaway_2.6s_both] items-center gap-1.5 text-[0.95rem] font-semibold">
+      <Cap k="R" pad="B" /> Reload
+    </div>
+  )
+}
+
 function TopRight() {
   return (
     <div className="absolute top-[1rem] right-[1.2rem] flex flex-col items-end gap-1">
@@ -179,6 +235,7 @@ function TopRight() {
       />
       <Money />
       <Weapon />
+      <ReloadHint />
       <div className="mt-1">
         <Stars />
       </div>

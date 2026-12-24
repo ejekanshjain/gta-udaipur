@@ -1093,5 +1093,50 @@
     {
       "file": "tom/1.ogg"
     }
+  ],
+  "fxMinigun": [
+    {
+      "file": "fxMinigun/0.ogg"
+    },
+    {
+      "file": "fxMinigun/1.ogg"
+    }
+  ],
+  "fxRifle": [
+    {
+      "file": "fxRifle/0.ogg"
+    },
+    {
+      "file": "fxRifle/1.ogg"
+    }
+  ],
+  "fxSniper": [
+    {
+      "file": "fxSniper/0.ogg"
+    },
+    {
+      "file": "fxSniper/1.ogg"
+    }
+  ],
+  "fxRevolver": [
+    {
+      "file": "fxRevolver/0.ogg"
+    },
+    {
+      "file": "fxRevolver/1.ogg"
+    }
+  ],
+  "fxRocket": [
+    {
+      "file": "fxRocket/0.ogg"
+    },
+    {
+      "file": "fxRocket/1.ogg"
+    }
+  ],
+  "fxFire": [
+    {
+      "file": "fxFire/0.ogg"
+    }
   ]
 }

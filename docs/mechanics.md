@@ -24,6 +24,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Mechanic | Status | Area |
 | --- | --- | --- |
 | Weapon classes, wheel, attachments, holsters | done | weapons |
+| Minigun that spins up, overheats, and shreds cars | basic | weapons |
+| Reload with R anywhere, with a low-ammo sign | done | weapons |
 | Recoil, scope, reload, impact effects, bullet holes | done | weapons |
 | Cover, blind fire, peeking | done | weapons |
 | Combos, blocks, counters, grabs, disarms | done | weapons |

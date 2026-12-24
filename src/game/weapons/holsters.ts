@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Person } from '../../people'
-import { type Carried, spec, type WeaponId } from './data'
+import { type Carried, isHuge, spec, type WeaponId } from './data'
 import { Kit, weaponMaterial } from './kit'
 import { weaponModel } from './models'
 
@@ -22,7 +22,7 @@ const spotOf = (id: WeaponId): Spot | null => {
   const c = spec(id).class
   if (c === 'handgun') return 'hip'
   if (id === 'talwar' || id === 'khukri') return 'belt'
-  if (c === 'thrown' || id === 'fists') return null
+  if (c === 'thrown' || id === 'fists' || isHuge(id)) return null
   return c === 'heavy' ? 'tube' : 'back'
 }
 

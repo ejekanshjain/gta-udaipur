@@ -15,9 +15,13 @@ const Q = new THREE.Quaternion()
 const S = new THREE.Vector3()
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0)
 
-const HOLES = 160
-const SHELLS = 40
+const HOLES = 240
+const SHELLS = 170
 const TRACES = 40
+const DARTS = 48
+/** Metres a second that a dart travels, and its length in metres. */
+const DART_SPEED = 330
+const DART_LONG = 7
 const FLASHES = 10
 const CHUNKS = 48
 const FLAMES = 72
@@ -50,6 +54,8 @@ interface Bit {
   floor: number
   size: number
   rang: boolean
+  /** Lies on the ground, already drawn in its last place. */
+  still: boolean
 }
 
 const bit = (): Bit => ({
@@ -65,7 +71,8 @@ const bit = (): Bit => ({
   axis: new THREE.Vector3(1, 0, 0),
   floor: 0,
   size: 1,
-  rang: false
+  rang: false,
+  still: false
 })
 
 /** Everything a shot leaves behind: flash, tracer, brass, holes, flying chips, and flames. All from fixed pools. */
@@ -84,6 +91,10 @@ export class ShotFx {
   private readonly traces: THREE.InstancedMesh
   private readonly traceLife = new Float32Array(TRACES)
   private trace_ = 0
+  private readonly darts: THREE.InstancedMesh
+  private readonly dartAge: THREE.InstancedBufferAttribute
+  private readonly dartLife = new Float32Array(DARTS)
+  private dart_ = 0
   private readonly flashes: THREE.InstancedMesh
   private readonly flashLife = new Float32Array(FLASHES)
   private flash_ = 0
@@ -211,6 +222,35 @@ export class ShotFx {
       }),
       TRACES
     )
+    const needle = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)
+    this.dartAge = new THREE.InstancedBufferAttribute(new Float32Array(DARTS), 1)
+    this.dartAge.setUsage(THREE.DynamicDrawUsage)
+    needle.setAttribute('gone', this.dartAge)
+    this.darts = pool(
+      needle,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          attribute float gone; varying vec2 q;
+          void main() {
+            q = vec2(position.x * 2.0, position.y);
+            vec3 from = instanceMatrix[3].xyz, along = instanceMatrix[2].xyz;
+            float len = max(length(along), 0.01);
+            // The streak flies from the muzzle and shortens as it goes into whatever it hits.
+            float at = clamp(gone - ${DART_LONG.toFixed(1)} * (1.0 - position.y), 0.0, len);
+            vec3 p = from + along * (at / len);
+            vec3 side = normalize(cross(along, cameraPosition - p));
+            float wide = max(0.016, distance(cameraPosition, p) * 0.0013);
+            gl_Position = projectionMatrix * viewMatrix * vec4(p + side * position.x * wide * 2.0, 1.0);
+          }`,
+        fragmentShader:
+          'varying vec2 q; void main() { float a = (1.0 - abs(q.x)) * smoothstep(0.0, 0.85, q.y); gl_FragColor = vec4(mix(vec3(3.6, 1.1, 0.2), vec3(5.0, 3.6, 1.7), q.y) * a, a); }'
+      }),
+      DARTS
+    )
     this.flashes = pool(
       new THREE.PlaneGeometry(1, 1),
       new THREE.ShaderMaterial({
@@ -305,6 +345,30 @@ export class ShotFx {
     this.traces.visible = true
   }
 
+  /** A streak that you can follow as it flies between two points. late holds it back by some seconds. */
+  dart(a: THREE.Vector3, b: THREE.Vector3, late = 0) {
+    const i = this.dart_
+    this.dart_ = (i + 1) % DARTS
+    V.copy(b).sub(a)
+    const len = V.length()
+    this.dartLife[i] = late + (len + DART_LONG) / DART_SPEED
+    this.dartAge.setX(i, -late * DART_SPEED)
+    M.identity().setPosition(a)
+    M.elements[8] = V.x
+    M.elements[9] = V.y
+    M.elements[10] = V.z
+    this.darts.setMatrixAt(i, M)
+    this.darts.instanceMatrix.needsUpdate = true
+    this.darts.visible = true
+  }
+
+  private fly(dt: number) {
+    for (let i = 0; i < DARTS; i++)
+      if (this.dartLife[i] > 0) this.dartAge.setX(i, this.dartAge.getX(i) + dt * DART_SPEED)
+    this.dartAge.needsUpdate = true
+    this.fade(this.darts, this.dartLife, dt)
+  }
+
   /** Marks a surface. The mark follows v when it is on a vehicle. */
   mark(
     kind: keyof typeof HOLE,
@@ -383,7 +447,7 @@ export class ShotFx {
     b.floor = floor
     b.size = size
     b.life = life
-    b.rang = false
+    b.rang = b.still = false
     b.turn = Math.random() * 6
     b.axis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize()
   }
@@ -462,6 +526,7 @@ export class ShotFx {
   update(dt: number) {
     if (this.holes.visible) this.age(dt)
     if (this.traces.visible) this.fade(this.traces, this.traceLife, dt)
+    if (this.darts.visible) this.fly(dt)
     if (this.flashes.visible) this.fade(this.flashes, this.flashLife, dt)
     if (this.shells.visible) this.tumble(this.shells, this.shellList, dt, true)
     if (this.chunks.visible) this.tumble(this.chunks, this.chunkList, dt, false)
@@ -526,6 +591,8 @@ export class ShotFx {
       if (b.life <= 0) continue
       b.life -= dt
       live = true
+      // A case at rest needs no more work until it fades.
+      if (ring && b.rang && !b.vy && b.life > 0.5 && b.still) continue
       b.vy -= 9.81 * dt
       b.x += b.vx * dt
       b.y += b.vy * dt
@@ -543,6 +610,7 @@ export class ShotFx {
         if (!b.vy && ring) b.axis.set(b.axis.z, 0, -b.axis.x).normalize()
       }
       b.turn += b.spin * dt
+      b.still = b.rang && !b.vy && Math.abs(b.vx) + Math.abs(b.vz) < 0.01
       if (ring && b.rang && !b.vy) Q.setFromAxisAngle(b.axis, Math.PI / 2)
       else Q.setFromAxisAngle(b.axis, b.turn)
       const k = b.size * Math.min(1, b.life * 2)

@@ -1,7 +1,8 @@
 import type clips from './clips.json'
 
-/** Names of every clip in effects.ogg, including a few that only the ambience uses. */
-export type Clip = keyof typeof clips.shots | keyof typeof clips.cues
+/** Names of every clip in effects.ogg, guns.ogg, and cues.ogg, including a few that only the ambience uses. */
+export type Clip =
+  keyof typeof clips.shots | keyof typeof clips.guns.shots | keyof typeof clips.cues
 
 interface Mix {
   gain: number
@@ -30,6 +31,15 @@ export const MIX: Record<Clip, Mix> = {
   pistol: mix(0.85, 9, 420, { wet: 0.5, rank: 4 }),
   smg: mix(0.7, 8, 420, { wet: 0.4, rank: 4, vary: 0.06 }),
   shotgun: mix(0.95, 10, 460, { wet: 0.5, rank: 4 }),
+  revolver: mix(0.9, 10, 440, { wet: 0.5, rank: 4 }),
+  katta: mix(0.9, 9, 380, { wet: 0.4, rank: 4, vary: 0.08 }),
+  rifle: mix(0.8, 11, 520, { wet: 0.45, rank: 4, vary: 0.05 }),
+  boltRifle: mix(0.95, 13, 600, { wet: 0.55, rank: 4 }),
+  sniper: mix(1.05, 15, 700, { wet: 0.6, rank: 5 }),
+  rocketAway: mix(0.9, 10, 420, { wet: 0.45, rank: 4 }),
+  minigunStart: mix(0.55, 4, 80, { wet: 0.3, rank: 4 }),
+  minigunEnd: mix(0.8, 13, 600, { wet: 0.6, rank: 5 }),
+  overheat: mix(0.6, 3, 45, { wet: 0.2, rank: 3 }),
   dryFire: mix(0.4, 2, 25),
   reload: mix(0.45, 2, 30),
   ricochet: mix(0.4, 4, 90, { vary: 0.14, wet: 0.4 }),

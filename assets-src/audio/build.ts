@@ -1,7 +1,7 @@
 /**
  * Renders every sound in the game into public/audio/ and writes src/audio/clips.json, which lists where each clip sits.
  *
- * Usage: bun assets-src/audio/build.ts [effects] [engines] [beds] [theme] [folk] [pop] [lounge] [devotional] [rock]
+ * Usage: bun assets-src/audio/build.ts [effects] [guns] [engines] [beds] [theme] [folk] [pop] [lounge] [devotional] [rock]
  * With no names it builds everything, one process for each part. It needs ffmpeg with libopus.
  */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -23,6 +23,7 @@ import {
   write
 } from './dsp'
 import * as engines from './engines'
+import * as guns from './guns'
 import { samples } from './instruments'
 import * as devotional from './music/devotional'
 import * as folk from './music/folk'
@@ -115,6 +116,15 @@ const parts: Record<string, () => Part> = {
     for (const [k, f] of Object.entries(loops)) held[k] = s.loop([f()])
     s.save('effects.ogg', 48)
     return { shots: one, loops: held }
+  },
+  guns() {
+    const s = new Sprite(1)
+    const one: Record<string, Clip[]> = {}
+    for (const [k, f] of Object.entries(guns.shots)) one[k] = f().map(x => s.add([x]))
+    const held: Record<string, Clip> = {}
+    for (const [k, f] of Object.entries(guns.loops)) held[k] = s.loop([f()])
+    s.save('guns.ogg', 64)
+    return { guns: { shots: one, loops: held } }
   },
   engines() {
     const s = new Sprite(1)

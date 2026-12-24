@@ -303,6 +303,28 @@ body {
     transform: none;
   }
 }
+/* The round count jumps when the reload button has nothing to do. */
+@keyframes nudge {
+  0%,
+  60% {
+    color: #ff6a55;
+    transform: translateX(-0.3rem);
+  }
+  30% {
+    transform: translateX(0.3rem);
+  }
+}
+/* A key hint that shows for a moment. */
+@keyframes fadeaway {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  75% {
+    opacity: 1;
+  }
+}
 @keyframes appear {
   from {
     opacity: 0;

@@ -193,7 +193,9 @@ function Wheel() {
           <div className="text-haldi mt-1 text-[1.2rem] leading-tight">{s.hindi}</div>
           {w && s.clip > 0 && (
             <div className="figures tight mt-1 text-[1.4rem] leading-none font-extrabold">
-              {s.class === 'thrown' ? w.clip + w.spare : `${w.clip} / ${w.spare}`}
+              {s.class === 'thrown' || s.action === 'belt'
+                ? w.clip + w.spare
+                : `${w.clip} / ${w.spare}`}
             </div>
           )}
           {list.length > 1 && (

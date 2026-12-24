@@ -189,7 +189,8 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
     rows: [
       ['Attack', 'Left Mouse', 'RT'],
       ['Aim or block', 'Right Mouse', 'LT'],
-      ['Reload or grab', 'R', 'B'],
+      ['Reload', 'R', 'B'],
+      ['Grab with bare hands', 'R', 'B'],
       ['Take cover', 'Q', 'RB'],
       ['Roll while aiming', 'Space', 'X'],
       ['Next weapon', 'Scroll', '']

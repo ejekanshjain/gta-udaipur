@@ -260,6 +260,10 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 
 | Played                                                              | Should happen                                                       | Happened                                                                                  | How  | Result |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---- | ------ |
+| Press R with 4 rounds left: standing, walking, sprinting, backing off to the left, aiming, crouched, holding Ctrl, in cover, right after a shot, right after a draw, in a jeep, aiming from a jeep | The gun reloads each time | Ctrl and R reloaded the browser page, S then A then R was kept as a cheat code, and R did nothing in a vehicle. All 12 now reload | game | fixed |
+| Press R with a full clip | A click, and the count flashes | Nothing happened at all | game | fixed |
+| Run low on rounds | The count turns yellow and a small R Reload shows beside it | There was no sign | game | fixed |
+| Carry the minigun and fire it, seen from four sides | Both hands on it, belt from the box to the gun, brass, flame, glowing barrels | The straps stood up from the shoulders and the flame was too wide | game | fixed |
 | Hold and aim 12 guns, seen from both sides                          | Both hands on the gun, stock at the shoulder                        | Stocks came through the upper arm                                                         | game | fixed  |
 | Load 10 guns, frame by frame                                        | The left hand carries each magazine, shell, or rocket               | Magazines hung in the air at the belt, and the hand went into the body                    | game | fixed  |
 | Fire the pistol, rifle, pump gun, and .303 at a wall with the mouse | Holes, dust, brass, a climb that settles, one round used            | As expected, but the flash burned the whole wall white                                    | game | fixed  |

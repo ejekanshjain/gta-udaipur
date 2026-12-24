@@ -17,6 +17,7 @@ export type SoundId =
   | 'pistol'
   | 'smg'
   | 'shotgun'
+  | keyof typeof clips.guns.shots
   | 'dryFire'
   | 'reload'
   | 'ricochet'
@@ -93,7 +94,11 @@ const PASSING: [Clip, keyof Ambience, number, number][] = [
   ['conch', 'temple', 0.012, 0.4]
 ]
 const MAX_VOICES = 32
-const files = clips.shots as Record<string, number[][]>
+const guns = clips.guns.shots as Record<string, number[][]>
+const files: Record<string, number[][]> = {
+  ...(clips.shots as Record<string, number[][]>),
+  ...guns
+}
 const cues = clips.cues as Record<string, number[]>
 
 interface Voice {
@@ -102,6 +107,13 @@ interface Voice {
   id: Clip
   score: number
   began: number
+}
+
+/** Loops from guns.ogg: the minigun firing, its motor, and a fire. Each has its fade in seconds and its reach in metres. */
+const GUN_LOOPS = {
+  minigun: { fade: 0.018, near: 13 },
+  motor: { fade: 0.05, near: 4 },
+  fire: { fade: 0.35, near: 3.5 }
 }
 
 /** A looping sound with a level, such as tyre squeal. It frees its nodes after two silent seconds. */
@@ -155,6 +167,11 @@ class Held {
     this.source.playbackRate.setTargetAtTime(rate, now, 0.05)
   }
 
+  /** Silent, with nothing playing. */
+  get idle() {
+    return !this.source && !this.level
+  }
+
   /** Call twice a second. Retries a level whose file was still loading, and stops when silent. */
   tick() {
     if (this.level >= 0.002) {
@@ -193,6 +210,8 @@ export class Sound {
   private readonly voices: Voice[] = []
   private readonly engines = new Set<Engine>()
   private held?: { siren: Held; skid: Held; wind: Held; beds: Record<keyof Ambience, Held> }
+  /** Loops that a gun or a fire holds, by who makes them. */
+  private readonly loops = new Map<string, Held>()
   private readonly lastPlayed = new Map<Clip, number>()
   private readonly lastVariant = new Map<Clip, number>()
   private vol = { master: 1, music: 1, effects: 1 }
@@ -214,7 +233,7 @@ export class Sound {
   private paused = false
 
   constructor() {
-    for (const f of ['effects', 'engines', 'cues', 'animals']) {
+    for (const f of ['effects', 'guns', 'engines', 'cues', 'animals']) {
       const p = download(f)
       // The bank reports a failed download when it decodes the file.
       p.catch(() => {})
@@ -246,6 +265,7 @@ export class Sound {
     this.ready = Promise.all([
       bank.ctx.resume(),
       bank.load('effects'),
+      bank.load('guns'),
       bank.load('engines'),
       bank.load('cues'),
       bank.load('animals')
@@ -327,7 +347,7 @@ export class Sound {
 
     const cue = cues[id]
     const variants = files[id]
-    const buffer = bank.buffer(cue ? 'cues' : 'effects')
+    const buffer = bank.buffer(cue ? 'cues' : id in guns ? 'guns' : 'effects')
     if (!buffer) return
     let k = 0
     if (!cue && variants.length > 1) {
@@ -412,6 +432,19 @@ export class Sound {
     return this.bank ? new Band(this.bank, tune) : null
   }
 
+  /** Holds one of the gun loops for whoever makes it. Call it when the level changes, and with 0 to end it. */
+  loop(name: keyof typeof GUN_LOOPS, who: string, level: number, at: THREE.Vector3, rate = 1) {
+    if (!this.bank) return
+    const key = `${name}|${who}`
+    let l = this.loops.get(key)
+    if (!l) {
+      if (level <= 0) return
+      l = new Held(this.bank, 'guns', clips.guns.loops[name], GUN_LOOPS[name])
+      this.loops.set(key, l)
+    }
+    l.set(level, at, rate)
+  }
+
   siren(on: boolean, at: THREE.Vector3 | null): void {
     this.held?.siren.set(on ? 0.6 : 0, at ?? this.bank?.ear)
   }
@@ -484,6 +517,10 @@ export class Sound {
     held.siren.tick()
     held.skid.tick()
     held.wind.tick()
+    for (const [k, l] of this.loops) {
+      l.tick()
+      if (l.idle) this.loops.delete(k)
+    }
     for (const k of BEDS) held.beds[k].tick()
     if (this.paused) return
     for (const [id, bed, chance, level] of PASSING) {

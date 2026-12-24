@@ -34,6 +34,8 @@ export interface Shot {
   load?: 'blast' | 'fire' | null
   /** Draws no streak, as for most pellets. */
   quiet?: boolean
+  /** One of a stream from a minigun: flying streaks and heavier dust. */
+  stream?: boolean
 }
 
 /** Traces bullets through people, glass, and light props, and decides what each one does where it lands. */
@@ -67,7 +69,12 @@ export class Ballistics {
       if (left <= 0.1) break
       const { keep, dist } = this.step(damage, left, gone, s, pass)
       gone += dist
-      if (pass === 0 && !s.quiet) this.fx.trace(visual, E)
+      if (pass === 0 && s.stream) {
+        this.fx.dart(visual, E)
+        // The round between two shots passes close by.
+        F.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+        this.fx.dart(visual, F.multiplyScalar(dist * s.spread * 2).add(E), 0.02)
+      } else if (pass === 0 && !s.quiet) this.fx.trace(visual, E)
       if (!keep) break
       damage *= keep
       O.copy(E).addScaledVector(D, 0.12)
@@ -184,7 +191,7 @@ export class Ballistics {
       return { keep: 0.6, dist }
     }
     const kind = this.surface(E, N)
-    fx.impact(kind, E, N, damage > 50 ? 1.4 : 1)
+    fx.impact(kind, E, N, damage > 50 || s.stream ? 1.4 : 1)
     if (kind !== 'earth' && g.time > this.ricochetAt && Math.random() < 0.35) {
       this.ricochetAt = g.time + 0.12
       g.sound.play('ricochet', { at: E, gain: 0.6 })

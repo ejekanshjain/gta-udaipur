@@ -28,7 +28,7 @@ import { seamless } from './engines'
 import { hit, samples } from './instruments'
 
 const r = new Rand(77)
-const cuts = (name: string) => samples(name).map(s => trim(s.x.slice()))
+export const cuts = (name: string) => samples(name).map(s => trim(s.x.slice()))
 /** Starts a clip 2 ms before its first loud sample. */
 function trim(x: Mono) {
   const p = peak(x) * 0.06
@@ -55,12 +55,12 @@ export function even(x: Mono, level = -13, tail = 0.05): Mono {
   while (n > 0.05 * SR && Math.abs(x[n - 1]) < 0.0025) n--
   return fade(x.slice(0, n), 0.0008, Math.min(tail, n / SR / 3))
 }
-const layer = (x: Mono, y: Mono, g: number, t = 0) => {
+export const layer = (x: Mono, y: Mono, g: number, t = 0) => {
   const out = new Float32Array(Math.max(x.length, y.length + Math.round(t * SR)))
   add(out, x)
   return add(out, y, t, g)
 }
-const sweep = (d: number, f0: number, f1: number, curve: number, len: number) => {
+export const sweep = (d: number, f0: number, f1: number, curve: number, len: number) => {
   const x = mono(d)
   let ph = 0
   for (let i = 0; i < x.length; i++) {
@@ -71,7 +71,7 @@ const sweep = (d: number, f0: number, f1: number, curve: number, len: number) =>
   return x
 }
 /** The report of a gun rolling round stone walls. */
-const report = (x: Mono, time: number, wet: number) => {
+export const report = (x: Mono, time: number, wet: number) => {
   const y = new Float32Array(x.length + Math.round(time * SR))
   y.set(normalise(x, 1))
   const w = reverb([y, y.slice()], { time, size: 1.3, damp: 0.55, pre: 0.03 })

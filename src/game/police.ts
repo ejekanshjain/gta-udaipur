@@ -4,6 +4,7 @@ import type { Vehicle } from '../vehicles'
 import { COVER } from '../world/data'
 import { Driver, roomy } from './driver'
 import type { Game } from './game'
+import type { Npc } from './npc'
 import { Officer, type Orders } from './officer'
 import { other } from './roads'
 import { store, type WeaponId } from './store'
@@ -196,7 +197,10 @@ export class Police {
           this.loose.push(o)
         }
       }
-      if (n >= 5) this.heliAt = time + 6
+      if (n >= 5) {
+        this.heliAt = time + 6
+        this.heavyAt = Math.max(this.heavyAt, time + 25)
+      }
       if (n >= 4) this.blockAt = Math.min(this.blockAt, time + 8)
     }
     if (n === 0 && this.stars > 0) this.standDown()
@@ -455,19 +459,34 @@ export class Police {
     this.g.sound.play('doorOpen', { at: v.position })
   }
 
+  /** At five stars one officer at a time brings a minigun, and the next comes a minute after he falls. */
+  private gunner() {
+    const { time } = this.g
+    if (this.heavy && !this.heavy.gone && this.heavy.alive) {
+      this.heavyAt = time + 60
+      return false
+    }
+    return this.stars >= 5 && time > this.heavyAt
+  }
+  private heavy: Npc | null = null
+  private heavyAt = 0
+
   private officer(x: number, z: number, heading: number) {
     const heavy = this.stars >= 4
     const n = this.g.crowd.spawnNpc(heavy ? 'armed' : 'constable', x, z, heading)
     n.team = 'police'
     n.keep = true
     n.health = 75 + this.stars * 10
+    const gunner = this.gunner()
+    if (gunner) n.health = 240
     n.armed = this.stars >= 2
     n.mood = 'hunt'
     this.g.combat.arm(
       n.person,
       `cop${n.person.seed}`,
-      n.armed ? sidearm(this.stars, n.person.seed) : 'lathi'
+      gunner ? 'minigun' : n.armed ? sidearm(this.stars, n.person.seed) : 'lathi'
     )
+    if (gunner) this.heavy = n
     return new Officer(this.g, n)
   }
 

@@ -18,8 +18,8 @@ export type Attachment = (typeof ATTACHMENTS)[number]
 export const PAINTS = ['plain', 'gold', 'rani', 'mewar', 'truck'] as const
 export type Paint = (typeof PAINTS)[number]
 
-/** How the hands reload a gun, which also decides what moves on it. */
-export type Action = 'slide' | 'magazine' | 'cylinder' | 'break' | 'pump' | 'bolt' | 'tube'
+/** How the hands reload a gun, which also decides what moves on it. A belt feeds itself. */
+export type Action = 'slide' | 'magazine' | 'cylinder' | 'break' | 'pump' | 'bolt' | 'tube' | 'belt'
 
 export interface WeaponSpec {
   name: string
@@ -204,8 +204,7 @@ export const WEAPONS = {
     spread: 0.004,
     bloom: 0.016,
     loose: 0.04,
-    sound: 'pistol',
-    pitch: 0.76,
+    sound: 'revolver',
     climb: 0.034,
     sway: 0.009,
     kick: 0.3,
@@ -231,8 +230,7 @@ export const WEAPONS = {
     spread: 0.024,
     bloom: 0.02,
     loose: 0.04,
-    sound: 'shotgun',
-    pitch: 1.35,
+    sound: 'katta',
     climb: 0.055,
     sway: 0.02,
     kick: 0.42,
@@ -344,8 +342,7 @@ export const WEAPONS = {
     bloom: 0.0035,
     loose: 0.03,
     auto: true,
-    sound: 'smg',
-    pitch: 0.72,
+    sound: 'rifle',
     climb: 0.011,
     sway: 0.0065,
     kick: 0.17,
@@ -372,8 +369,7 @@ export const WEAPONS = {
     spread: 0.0016,
     bloom: 0.012,
     loose: 0.02,
-    sound: 'shotgun',
-    pitch: 1.18,
+    sound: 'boltRifle',
     climb: 0.045,
     sway: 0.008,
     kick: 0.4,
@@ -401,8 +397,7 @@ export const WEAPONS = {
     spread: 0.0004,
     bloom: 0.01,
     loose: 0.02,
-    sound: 'shotgun',
-    pitch: 1.06,
+    sound: 'sniper',
     climb: 0.05,
     sway: 0.01,
     kick: 0.46,
@@ -494,8 +489,8 @@ export const WEAPONS = {
     spread: 0.03,
     bloom: 0.012,
     loose: 0.05,
-    sound: 'whoosh',
-    pitch: 0.6,
+    sound: 'rocketAway',
+    pitch: 1.3,
     climb: 0.012,
     sway: 0.01,
     kick: 0.2,
@@ -521,8 +516,8 @@ export const WEAPONS = {
     spread: 0.003,
     bloom: 0.02,
     loose: 0.02,
-    sound: 'shotgun',
-    pitch: 0.55,
+    sound: 'rocketAway',
+    pitch: 0.85,
     climb: 0.05,
     sway: 0.01,
     kick: 0.6,
@@ -534,6 +529,32 @@ export const WEAPONS = {
     ammo: 1800,
     box: 2,
     after: 9
+  }),
+  // Each shot stands for two rounds, so 25 shots a second feel like 50. See minigun.ts.
+  minigun: of({
+    name: 'Minigun',
+    hindi: 'मिनीगन',
+    about: 'Six barrels, one opinion. Bring a strong back and a better alibi.',
+    class: 'heavy',
+    damage: 34,
+    range: 170,
+    gap: 0.04,
+    clip: 200,
+    most: 1800,
+    spread: 0.013,
+    auto: true,
+    sound: 'minigunEnd',
+    climb: 0.0024,
+    sway: 0.0022,
+    kick: 0.5,
+    far: 0.5,
+    zoom: 50,
+    action: 'belt',
+    reload: 0.1,
+    price: 125000,
+    ammo: 3600,
+    box: 400,
+    after: 9
   })
 } satisfies Record<string, WeaponSpec>
 
@@ -544,6 +565,8 @@ export const spec = (id: WeaponId): WeaponSpec => WEAPONS[id]
 export const inClass = (c: WeaponClass) => IDS.filter(id => WEAPONS[id].class === c)
 export const isMelee = (id: WeaponId) => WEAPONS[id].class === 'melee'
 export const isThrown = (id: WeaponId) => WEAPONS[id].class === 'thrown'
+/** Slows you down, and needs both hands and firm ground. */
+export const isHuge = (id: WeaponId) => id === 'minigun'
 /** Fires rounds, so it makes noise and counts as armed. */
 export const isGun = (id: WeaponId) => !isMelee(id) && !isThrown(id)
 export const isBlade = (id: WeaponId) => id === 'talwar' || id === 'khukri'

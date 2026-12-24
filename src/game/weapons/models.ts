@@ -7,7 +7,7 @@ type P3 = [number, number, number]
 
 /** Where hands, flash, and brass go on a weapon, in its own space: z to the muzzle, y up, -x to the right. */
 export interface Points {
-  grip: 'pistol' | 'long' | 'stick' | 'blade' | 'shoulder' | 'throw'
+  grip: 'pistol' | 'long' | 'stick' | 'blade' | 'shoulder' | 'throw' | 'hip'
   /** The left hand under a long gun. */
   fore: P3
   muzzle: P3
@@ -17,6 +17,8 @@ export interface Points {
   well: P3
   /** The bolt handle or slide, for the right hand. */
   bolt: P3
+  /** Where an ammunition belt goes in. */
+  feed?: P3
   /** Eye line over the sights. */
   sight: number
 }
@@ -1318,6 +1320,147 @@ const BUILD: Record<Exclude<WeaponId, 'fists'>, (k: Kit, o: Options) => Partial<
       port: [0, y, -0.62],
       well: [0, y - 0.02, 0.42],
       sight: 0.15
+    }
+  },
+  minigun(k) {
+    const y = 0.05
+    // The spade grip behind the motor, with a thumb guard.
+    k.curve(
+      'black',
+      0.034,
+      [
+        [-0.014, 0.062],
+        [0.02, 0.062],
+        [0.016, 0.01],
+        [0.012, -0.05],
+        [-0.022, -0.054],
+        [-0.02, 0]
+      ],
+      0.011
+    )
+    k.wire('worn', 0.0065, [
+      [0, 0.062, 0.002],
+      [0, 0.088, 0.02],
+      [0, 0.092, 0.062],
+      [0, 0.09, 0.09]
+    ])
+    k.wire('worn', 0.0065, [
+      [0, -0.05, -0.004],
+      [0, -0.068, 0.02],
+      [0, -0.05, 0.06],
+      [0, -0.005, 0.09]
+    ])
+    trigger(k, 0.018, 0.03, 'worn', 0.03)
+    // Motor, gearbox, and the drum that takes the rounds.
+    k.turn(
+      'olive',
+      y,
+      [
+        [0.066, 0],
+        [0.066, 0.044],
+        [0.074, 0.052],
+        [0.15, 0.052],
+        [0.156, 0.064],
+        [0.172, 0.064],
+        [0.178, 0.057],
+        [0.285, 0.057],
+        [0.291, 0.066],
+        [0.312, 0.066],
+        [0.322, 0.054],
+        [0.352, 0.047],
+        [0.352, 0]
+      ],
+      0,
+      28
+    )
+    for (let i = 0; i < 9; i++)
+      k.rod('black', y, 0.082 + i * 0.007, 0.0855 + i * 0.007, 0.0545, 0, 28)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      k.rod('bright', y + Math.sin(a) * 0.058, 0.151, 0.157, 0.0042, Math.cos(a) * 0.058, 6)
+      k.rod('bright', y + Math.sin(a) * 0.058, 0.31, 0.317, 0.0042, Math.cos(a) * 0.058, 6)
+    }
+    // The drive motor rides low on the left, wired to the back plate.
+    k.turn(
+      'steel',
+      y - 0.052,
+      [
+        [0.09, 0],
+        [0.09, 0.024],
+        [0.097, 0.03],
+        [0.215, 0.03],
+        [0.222, 0.022],
+        [0.25, 0.018],
+        [0.25, 0]
+      ],
+      0.056,
+      18
+    )
+    k.wire('red', 0.0035, [
+      [0.05, 0.02, 0.092],
+      [0.052, 0.055, 0.068],
+      [0.02, 0.075, 0.062]
+    ])
+    k.wire('black', 0.0035, [
+      [0.06, 0.02, 0.092],
+      [0.062, 0.062, 0.062],
+      [0.026, 0.084, 0.062]
+    ])
+    // The feeder on the right swallows the belt, and cases drop out below it.
+    k.block('worn', [-0.066, y - 0.012, 0.232], [0.05, 0.07, 0.082])
+    k.block('steel', [-0.094, y - 0.03, 0.232], [0.022, 0.044, 0.066], 0)
+    k.block('hole', [-0.1055, y - 0.03, 0.232], [0.002, 0.03, 0.054])
+    k.block('steel', [-0.02, -0.014, 0.232], [0.04, 0.03, 0.05])
+    // The carrying handle reaches over to the left hand.
+    k.wire(
+      'worn',
+      0.0085,
+      [
+        [0.012, y + 0.05, 0.2],
+        [0.014, y + 0.1, 0.206],
+        [0.034, y + 0.132, 0.212],
+        [0.075, y + 0.136, 0.212],
+        [0.17, y + 0.136, 0.212]
+      ],
+      30,
+      9
+    )
+    k.wire('worn', 0.0085, [
+      [0.012, y + 0.05, 0.3],
+      [0.013, y + 0.09, 0.262],
+      [0.02, y + 0.122, 0.218]
+    ])
+    k.shape(
+      'tape',
+      new THREE.CylinderGeometry(0.0155, 0.0155, 0.1, 14)
+        .rotateZ(Math.PI / 2)
+        .translate(0.115, y + 0.136, 0.212)
+    )
+    k.part('barrels', [0, y, 0])
+    k.rod('blued', y, 0.34, 0.83, 0.013)
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2
+      const [x, h] = [Math.cos(a) * 0.036, y + Math.sin(a) * 0.036]
+      k.barrel('blued', h, 0.34, 0.9, 0.0118, 0.0062, x)
+      k.rod('steel', h, 0.872, 0.892, 0.0142, x)
+    }
+    for (const [from, to, r] of [
+      [0.352, 0.372, 0.054],
+      [0.5, 0.516, 0.052],
+      [0.68, 0.696, 0.052],
+      [0.826, 0.846, 0.055]
+    ])
+      k.rod('steel', y, from, to, r, 0, 24)
+    // One notch, so you can see the clamps turn.
+    for (const z of [0.508, 0.688, 0.836]) k.block('bright', [0.05, y, z], [0.012, 0.012, 0.018])
+    return {
+      grip: 'hip',
+      fore: [0.115, y + 0.136, 0.212],
+      muzzle: [0, y, 0.91],
+      port: [-0.02, -0.035, 0.232],
+      well: [-0.1, y - 0.03, 0.232],
+      feed: [-0.106, y - 0.03, 0.232],
+      sight: 0.2
     }
   }
 }

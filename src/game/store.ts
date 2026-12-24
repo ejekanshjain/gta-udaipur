@@ -220,6 +220,12 @@ export interface GameState {
   weapons: WeaponRow[]
   /** How far shots may stray, in radians. The crosshair opens with it. */
   spread: number
+  /** How hot the barrels of a minigun are, 0 to 1, and whether it has stopped to cool. */
+  heat: number
+  overheated: boolean
+  reloading: boolean
+  /** Set when the reload button has nothing to do: the clip is full, or no rounds are left. */
+  ammoFlash: { id: number; full: boolean } | null
   /** While you sneak: who could notice you, where they look as a heading, how far they see, and whether they see you. */
   watchers: { x: number; z: number; heading: number; reach: number; seen: boolean }[]
   /** True while you look through a scope. */
@@ -372,6 +378,10 @@ const initial: GameState = {
   weapon: 'fists',
   weapons: [{ id: 'fists', clip: 0, spare: 0, fitted: [], paint: 'plain' }],
   spread: 0,
+  heat: 0,
+  overheated: false,
+  reloading: false,
+  ammoFlash: null,
   scope: false,
   watchers: [],
   cheats: { found: [], on: [], reveal: false, used: 0 },

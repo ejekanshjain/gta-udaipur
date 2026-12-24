@@ -5,6 +5,7 @@ import {
   ATTACHMENTS,
   type Attachment,
   inClass,
+  isHuge,
   isMelee,
   PAINTS,
   type Paint,
@@ -22,7 +23,7 @@ const SHELVES: [WeaponClass[], string][] = [
   [['handgun'], 'Handguns'],
   [['smg', 'shotgun'], 'Shotguns and Carbines'],
   [['rifle', 'sniper'], 'Rifles'],
-  [['thrown', 'heavy'], 'Bombs and Rockets']
+  [['thrown', 'heavy'], 'Bombs and Heavy Guns']
 ]
 const PARTS: Record<Attachment, [name: string, about: string]> = {
   suppressor: ['Suppressor', 'Only people nearby hear you'],
@@ -238,7 +239,10 @@ export function Shop() {
                   <Bar label="Speed" value={0.12 / s.gap + (s.auto ? 0 : 0.12)} />
                   <Bar label="Range" value={Math.sqrt(s.range / 520)} />
                   {s.class !== 'melee' && s.class !== 'thrown' && (
-                    <Bar label="Control" value={1 - s.climb * 9 - s.spread * 4} />
+                    <Bar
+                      label="Control"
+                      value={1 - s.climb * 9 - s.spread * 4 - (isHuge(id) ? 0.6 : 0)}
+                    />
                   )}
                 </div>
               )}

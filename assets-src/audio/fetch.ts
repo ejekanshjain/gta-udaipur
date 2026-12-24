@@ -2,17 +2,23 @@
  * Downloads the recordings listed in sources.ts, trims them, measures their pitch, and saves them in samples/.
  * The results are tracked in Git, so you only run this after changing sources.ts.
  *
- * Usage: bun assets-src/audio/fetch.ts [cache_folder]
+ * Usage: bun assets-src/audio/fetch.ts [cache_folder] [name...]
+ * With names it fetches only those and keeps every other sample.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fade, type Mono, peak, pitch, read, SR, write } from './dsp'
 import { type Cut, FILES, RECORDINGS, TUNED } from './sources'
 
 const out = path.join(import.meta.dirname, 'samples')
 const cache = path.resolve(process.argv[2] ?? 'claude-scratchpad/audio-cache')
-const index: Record<string, { file: string; midi?: number }[]> = {}
-rmSync(out, { recursive: true, force: true })
+const only = process.argv.slice(3)
+const wanted = (name: string) => !only.length || only.includes(name)
+const index: Record<string, { file: string; midi?: number }[]> = only.length
+  ? JSON.parse(readFileSync(path.join(out, 'index.json'), 'utf8'))
+  : {}
+for (const name of only) delete index[name]
+if (!only.length) rmSync(out, { recursive: true, force: true })
 
 async function get(url: string, file: string) {
   if (existsSync(file)) return file
@@ -63,7 +69,7 @@ for (const [group, tuned] of [
   [TUNED, true],
   [RECORDINGS, false]
 ] as const)
-  for (const [name, cuts] of Object.entries(group))
+  for (const [name, cuts] of Object.entries(group).filter(([k]) => wanted(k)))
     for (const [n, c] of cuts.entries()) {
       const file = await freesound(c)
       const beds = name.startsWith('bed')
@@ -77,8 +83,9 @@ const link = (name: string, f: (typeof FILES)[string], p: string) =>
     path.join(cache, 'inst', name, p)
   )
 // Fetch in parallel first. The loop below then reads from the cache.
-await Promise.all(Object.entries(FILES).flatMap(([name, f]) => f.files.map(p => link(name, f, p))))
-for (const [name, f] of Object.entries(FILES))
+const files = Object.entries(FILES).filter(([k]) => wanted(k))
+await Promise.all(files.flatMap(([name, f]) => f.files.map(p => link(name, f, p))))
+for (const [name, f] of files)
   for (const [n, p] of f.files.entries()) {
     const x = read(await link(name, f, p))[0]
     const y = trim(x).slice(0, Math.round((f.seconds ?? 3) * SR))

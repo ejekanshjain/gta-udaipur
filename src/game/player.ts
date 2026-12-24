@@ -276,7 +276,9 @@ export class Player {
     const c = Math.cos(camera.yaw)
     this.wantX = s * my - c * mx
     this.wantZ = c * my + s * mx
-    const sprint = input.held('sprint') && push > 0.5 && this.stamina > 0.02 && !this.aiming
+    const { burden } = this.g.combat
+    const sprint =
+      input.held('sprint') && push > 0.5 && this.stamina > 0.02 && !this.aiming && burden < 2
     this.stamina = THREE.MathUtils.clamp(
       this.stamina + (sprint ? -dt / this.g.economy.wind : dt / 7),
       0,
@@ -291,6 +293,12 @@ export class Player {
           : push < 0.6
             ? WALK
             : JOG)
+    // A minigun turns a run into a trudge, and spinning barrels into a slow walk.
+    if (burden && this.state === 'foot')
+      this.wantSpeed = Math.min(
+        this.wantSpeed * (sprint ? 0.68 : 0.82),
+        burden > 1 ? 1.35 * push : 9
+      )
     this.stunned = Math.max(0, this.stunned - dt)
     // A blow or a punch of your own plants your feet.
     if (this.person.getUpTime > 0) this.wantSpeed = 0
@@ -318,7 +326,8 @@ export class Player {
       this.aiming = false
       return
     }
-    if (input.hit('jump') && this.aiming && push > 0.3 && this.grounded && this.stunned <= 0) {
+    const free = burden < 2 && !this.frozen && this.stunned <= 0
+    if (free && input.hit('jump') && this.aiming && push > 0.3 && this.grounded) {
       // Aiming and jumping dives into a roll.
       this.rolling = 0.62
       this.rollX = this.wantX
@@ -328,8 +337,7 @@ export class Player {
       this.g.sound.play('jump', { at: this.pos })
       return
     }
-    if (input.hit('jump') && !this.frozen && this.stunned <= 0 && !this.climb())
-      this.jumpAt = this.g.time
+    if (free && input.hit('jump') && !this.climb()) this.jumpAt = this.g.time
     if (input.hit('enter') && !this.frozen) this.tryBoard()
   }
 

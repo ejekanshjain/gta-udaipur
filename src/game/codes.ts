@@ -32,6 +32,7 @@ export const CHEATS: readonly Cheat[] = [
   c('Weapons', 'AKHADA', 'Melee and Stones'),
   c('Weapons', 'SHASTRAGAAR', 'Every Gun'),
   c('Weapons', 'DIWALI', 'Bombs and Rockets'),
+  c('Weapons', 'DHAAYDHAAY', 'Minigun'),
   c('Weapons', 'GOLGAPPA', 'Infinite Ammo', true),
   c('Weapons', 'DHAMAKA', 'Explosive Rounds', true),
   c('Weapons', 'AGNIBAAN', 'Fire Rounds', true),

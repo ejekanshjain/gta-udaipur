@@ -56,6 +56,11 @@ const HINTS: Hint[] = [
     when: g => g.player.state === 'foot' && g.combat.dangerous
   },
   {
+    id: 'reload',
+    text: 'Press {R} to reload, whether you stand, run, aim, or drive',
+    when: g => g.combat.dangerous && g.player.state === 'foot' && (g.stats.shots ?? 0) > 3
+  },
+  {
     id: 'cover',
     text: 'Press {Q|RB} next to a wall to take cover. Aim to lean out, or fire without aiming',
     when: g => g.player.state === 'foot' && g.combat.dangerous && !!store.state.wanted

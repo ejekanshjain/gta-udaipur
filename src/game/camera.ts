@@ -73,6 +73,8 @@ export class GameCamera {
   /** A fixed film shot that replaces the follow camera: where it stands and what it frames. */
   shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null
   private readonly look = new THREE.Vector3()
+  /** What the crosshair was on before this frame, which it stays on while the view closes in. */
+  private readonly mark = new THREE.Vector3()
   private filming: object | null = null
   private lift = 0
   private readonly ball = new RAPIER.Ball(0.35)
@@ -198,6 +200,33 @@ export class GameCamera {
     this.shake = Math.min(1.4, this.shake + v)
   }
 
+  /** Finds the spot under the crosshair before the camera moves. */
+  private sightOn() {
+    const { mark, ray } = this
+    const p = this.camera.position
+    const f = this.forward
+    // Start past the hero, whose own back is no target.
+    const from = this.reach + 0.4
+    ray.origin.x = p.x + f.x * from
+    ray.origin.y = p.y + f.y * from
+    ray.origin.z = p.z + f.z * from
+    ray.dir.x = f.x
+    ray.dir.y = f.y
+    ray.dir.z = f.z
+    const hit = this.physics.world.castRay(ray, 60, true, undefined, GROUP.rayShot)
+    mark.copy(p).addScaledVector(f, from + Math.max(2, hit?.timeOfImpact ?? 60))
+  }
+
+  /** Turns the view back to that spot from the camera's new place. */
+  private stayOn(eye: THREE.Vector3, yaw: number, pitch: number) {
+    const x = this.mark.x - eye.x
+    const z = this.mark.z - eye.z
+    const turn = Math.atan2(x, z) - yaw
+    const tip = Math.atan2(this.mark.y - eye.y, Math.hypot(x, z)) - pitch
+    this.yaw += THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -0.06, 0.06)
+    this.pitch += THREE.MathUtils.clamp(tip, -0.06, 0.06)
+  }
+
   /** Steps between the close, normal, far, and first-person views. */
   cycle() {
     if (this.first) this.zoom = 0.65
@@ -241,6 +270,10 @@ export class GameCamera {
       return
     }
     this.cinema = false
+    // Raising a gun moves the camera to the shoulder. Hold the crosshair on the same spot, so the view does not swing.
+    const closing = !this.first && Math.abs((aiming ? 1 : 0) - this.aim) > 0.004
+    if (closing) this.sightOn()
+    const [yaw0, pitch0] = [this.yaw, this.pitch]
     const k = (0.35 + s.sensitivity * 1.3) * (aiming ? (0.62 * this.now.fov) / 44 : 1)
     const dx = input.lookX * k
     const dy = input.lookY * k * (s.invertY ? -1 : 1)
@@ -372,6 +405,7 @@ export class GameCamera {
     }
     this.lift += (over - this.lift) * Math.min(1, dt * (over > this.lift ? 14 : 2.5))
     EYE.y += this.lift
+    if (closing && !this.back) this.stayOn(EYE, yaw0, pitch0)
 
     this.shake *= Math.exp(-dt * 7)
     const c = this.camera
@@ -388,7 +422,12 @@ export class GameCamera {
       EYE.y += Math.sin(this.bump * 0.83) * Math.sin(this.bump * 0.31) * hum
     }
     c.position.copy(EYE)
-    c.lookAt(EYE.x + fx * 10, EYE.y + fy * 10 - this.lift * 1.6, EYE.z + fz * 10)
+    const to = this.back ? null : this.forward
+    c.lookAt(
+      EYE.x + (to?.x ?? fx) * 10,
+      EYE.y + (to?.y ?? fy) * 10 - this.lift * 1.6,
+      EYE.z + (to?.z ?? fz) * 10
+    )
     const tilt = this.roll + this.sway * 0.32
     if (tilt) c.rotateZ(tilt)
     if (t.nod) c.rotateX(t.nod * 0.22)

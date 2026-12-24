@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import type { Rig } from './rig'
 import { BONE } from './skeleton'
 
-/** How an object is held: pistols, long guns, a stick carried low, a blade or bat, a tube on the shoulder, or a thing to throw. */
-export type Grip = 'pistol' | 'long' | 'stick' | 'blade' | 'shoulder' | 'throw'
+/** How an object is held: pistols, long guns, a stick carried low, a blade or bat, a tube on the shoulder, a thing to throw, or a heavy gun at the hip. */
+export type Grip = 'pistol' | 'long' | 'stick' | 'blade' | 'shoulder' | 'throw' | 'hip'
 
 /** What the hands do besides holding: reloads, bolts, and throws. Points are in the object's own space. */
 export interface Work {
@@ -249,7 +249,7 @@ export function carry(
   if (draw < 0.01) return
   // The right hand comes from the hip, or from over the shoulder for anything long.
   const { pos } = rig
-  const back = grip.kind === 'long' || grip.kind === 'shoulder'
+  const back = grip.kind === 'long' || grip.kind === 'shoulder' || grip.kind === 'hip'
   const b = (back ? BONE.R_UpperArm : BONE.Pelvis) * 3
   F[0] = 0
   F[1] = back ? 0.7 : -1
@@ -316,6 +316,25 @@ function hands(
     leftHand(rig, grip, 0.4, weight)
     return
   }
+  if (kind === 'hip') {
+    // Both arms hang from the weight. The barrels droop until you fire, and near lifts the gun into a first-person view.
+    for (let k = 0; k < 3; k++) D[k] = SAG[k] * (1 - a) + dir[k] * a
+    frame()
+    twist(work ? work.pitch : 0, work ? work.roll : 0)
+    AT[0] = pos[h] - 0.25 + near * 0.05
+    AT[1] = pos[h + 1] + 0.1 + near * 0.2
+    AT[2] = pos[h + 2] + 0.03 + near * 0.12
+    for (let k = 0; k < 3; k++) AT[k] -= D[k] * kick * 0.5
+    rightHand(rig, grip, 0.9, weight)
+    // The left palm closes over the handle from above.
+    spot(grip.fore)
+    for (let k = 0; k < 3; k++) {
+      F[k] = D[k] * 0.8 - U[k] * 0.55 - S[k] * 0.12
+      N[k] = -U[k] * 0.9 - D[k] * 0.45
+    }
+    place(rig, 'L', T[0], T[1], T[2], 0.7, weight)
+    return
+  }
   if (kind === 'long') {
     // Barrel down and to the left while carried, then along the line of sight. Reloads bring it level.
     for (let k = 0; k < 3; k++) {
@@ -369,5 +388,6 @@ function hands(
   place(rig, 'L', AT[0], AT[1], AT[2], 0.6, a)
 }
 
+const SAG = [0.16, -0.3, 0.94]
 const LOW = [0.62, -0.42, 0.66]
 const LEVEL = [0.42, 0.12, 0.9]
