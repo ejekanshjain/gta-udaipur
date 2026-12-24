@@ -96,7 +96,8 @@ export function castOf(
   near: ReadonlySet<Cast>
 ): Cast {
   const own: Cast | null = look === 'school_b' ? '@b' : look === 'school_g' ? '@c' : null
-  if (own && recorded.includes(own)) return own
+  // Until a child has its own actor, the first one speaks, never the one of the other sex.
+  if (own) return recorded.includes(own) ? own : ''
   const from = Math.floor(seed * 7919)
   for (let i = 0; i < recorded.length; i++) {
     const cast = recorded[(from + i) % recorded.length]
