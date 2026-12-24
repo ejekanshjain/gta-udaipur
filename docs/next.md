@@ -31,8 +31,9 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Ride the train to Pratap Nagar and walk the Lal Ghat footpaths, to confirm in the game that the houses on the line and on the paths are gone.
 - One lane east of the clock tower, near 484, -675, is too narrow for a car at its bend.
 - Ten more loved local spots are still to build: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, Ambrai ghat park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
-- Copy street fronts house by house from Mapillary photos, as `assets-src/PLACES.md` describes. Jagdish Chowk has its first 11 houses. Still to do: the four lanes off the chowk, Bada Bazaar to the clock tower, Gangaur Ghat Marg, Lal Ghat, City Palace Road, Hathi Pol, Bapu Bazaar, Delhi Gate, and Surajpole.
-- At Jagdish Chowk the copied houses still need their own doors, boards, and roof pavilions, and the temple steps need brass rails.
+- Street fronts: 465 old-city houses are written one per line in `src/world/houses.ts`. Still to do: check Hathi Pol, Chandpole, and the west bank against photos, then Delhi Gate, Surajpole, and Bapu Bazaar, which have no open photos yet. About 270 photographed fronts found no wall on the map, most along Mochiwada.
+- Old-city walls still look cleaner than the real ones. Stains need to be painted into the wall textures, because vertex shading only darkens shadows.
+- Fetching new Mapillary photos needs an access token, which this project does not have.
 - Copy the real fronts of the known hotels and restaurants by the lake.
 
 ## Voices

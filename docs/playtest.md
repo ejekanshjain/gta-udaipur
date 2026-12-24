@@ -126,6 +126,10 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Run onto Pratap Park, the Mahakaleshwar and Bohra Ganesh terraces, and both hill lookouts | Walk on by steps or at ground level | All five reached in 2 to 8 s. The Bohra Ganesh run ends at the pillared hall, as it should | game | fine |
 | Drive a hatchback up Jagdish Temple Road on its centre and 2 m to each side, past 67, -374 and 75, -394 | Nothing stops the car | A transformer and a power pole stood in the paving. The transformer is gone and the pole stands at the wall. All three runs pass in 4 to 6 s | game | fixed |
 | Stand on the Jagdish temple steps and turn from north to south-east, beside the Mapillary photos | The same houses in the same places | Eleven houses match in colour, floors, and form. Autos wait by the fence and pennants cross the square. Doors, boards, and roof pavilions still differ | game | open |
+| Run from Jagdish Chowk up Jagdish Temple Road to 133, -505 with real keys, past the new shop steps, goods, poles, and carts | Nothing blocks the way | 150 m in 37 s, never stuck | game | fine |
+| Take a parked motorbike at Jagdish Chowk and ride towards the clock tower with real keys | Nothing solid stands in the road | The bike waited 4 s behind a car and a bus in a jam near 72, -388, then rode on at 29 km/h. No wall, pole, or stall touched it. The run ended when the police arrested the rider for the stolen bike | game | fine |
+| Stand at Jagdish Chowk and look at the hotel, the cream house, and the ground, beside the Mapillary photos | Pale yellow hotel with teal arches and a roof dome, grey tarmac, wires, parked bikes | All match. A pale concrete slab on the ground and pale footpaths looked wrong, and both are now dark grey. Walls are still cleaner than the photos | game | fixed |
+| Measure Jagdish Chowk, the bazaar, and a rainy night on medium with 465 copied houses | 60 fps, under 13 ms on the graphics card | 60 fps in all three. Graphics card 12.1, 11.5, and 13.5 ms. Draw calls 338, 393, and 404 | game | fine |
 
 ## Animals
 
