@@ -163,7 +163,8 @@ export class Shops {
         return 'Lose the police first. They can see you'
       return `Press {E} to work on your ${this.g.player.vehicle?.spec.name}`
     }
-    if (this.g.police.stars) return `${o.shop.keeperName} won’t serve you while police are around`
+    if (this.g.police.stars && this.g.police.watching)
+      return `${o.shop.keeperName} won’t serve you while police can see you`
     const h = this.g.view.sky.hour
     if (h < o.shop.hours[0] || h >= o.shop.hours[1])
       return `${o.shop.name} opens at ${o.shop.hours[0]}:00`
@@ -183,11 +184,7 @@ export class Shops {
     const { g, e } = this
     const { kind } = o.shop
     const v = g.player.inVehicle ? g.player.vehicle : null
-    if (
-      this.closed(o) ||
-      e.street.robbed(o.shop.id) ||
-      (g.police.stars && (kind !== 'garage' || g.police.watching))
-    )
+    if (this.closed(o) || e.street.robbed(o.shop.id) || (g.police.stars && g.police.watching))
       return true
     if ((kind === 'garage' || kind === 'scrap') && !v) return true
     const desk =

@@ -156,7 +156,7 @@ export class Police {
   private spotted() {
     const { player } = this.g
     this.lastSeen.copy(player.pos)
-    this.wantedLook = player.person.look
+    this.wantedLook = this.g.economy.wardrobe.signature(player.hero)
     this.wantedRide = player.vehicle
   }
 
@@ -165,7 +165,7 @@ export class Police {
     const { player } = this.g
     if (this.unseen < 2) return false
     return (
-      player.person.look !== this.wantedLook ||
+      this.g.economy.wardrobe.signature(player.hero) !== this.wantedLook ||
       (player.inVehicle && !!player.vehicle && player.vehicle !== this.wantedRide)
     )
   }
