@@ -27,6 +27,7 @@ import { brandOf, padInUse, setVibration } from './gamepad'
 import { Gang } from './gang'
 import { Hints } from './hints'
 import { Input } from './input'
+import { Life } from './life'
 import { Markers } from './markers'
 import { Missions } from './missions'
 import type { Npc } from './npc'
@@ -39,6 +40,7 @@ import { Ropeway } from './ropeway'
 import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store, taxiFare } from './store'
 import { Street } from './street'
+import { Talk } from './talk/talk'
 import { Traffic } from './traffic'
 import { sell } from './weapons/shop'
 import { drawThumbs } from './weapons/thumbs'
@@ -98,6 +100,8 @@ export class Game {
   readonly ambience: Ambience
   readonly weather: Weather
   readonly economy: Economy
+  readonly talk: Talk
+  readonly life: Life
   /** Every system stores its progress through this. */
   readonly saves = new Saves()
   readonly cheats: Cheats
@@ -172,6 +176,10 @@ export class Game {
     this.ambience = new Ambience(this)
     this.weather = new Weather(this)
     this.economy = new Economy(this)
+    this.talk = new Talk(this)
+    this.life = new Life(this)
+    view.scene.add(this.life.group)
+    view.noMirror.push(this.life.group)
     window.addEventListener('gamepadconnected', e => {
       if (e.gamepad.mapping === 'standard')
         this.notify(
@@ -308,6 +316,8 @@ export class Game {
     this.input.active = false
     this.street.clear()
     this.traffic.clear()
+    this.talk.clear()
+    this.life.clear()
     this.crowd.clear()
     this.fauna.clear()
     this.debris.clear()
@@ -510,6 +520,10 @@ export class Game {
       if (k < 0.12) return
       this.camera.jolt(k * 0.9)
       this.sound.play(k > 0.45 ? 'crash' : 'crashSmall', { at: v.position, gain: 0.4 + k * 0.6 })
+      if (k > 0.45) {
+        this.talk.witness(v.position, null, 'crash')
+        this.talk.commentary.say('crash')
+      }
       if (k > 0.45) this.player.hurt(k * (v.spec.class === 'bike' ? 26 : 12), null)
       if (force > 6.5 && v.spec.class === 'bike' && this.player.vehicle === v) {
         const push = new THREE.Vector3(
@@ -936,6 +950,8 @@ export class Game {
       })
       this.fleet.update(dt, alpha, view.camera, this.night)
       player.update(dt, alpha)
+      this.talk.update(dt)
+      this.life.update(dt)
       this.crowd.update(dt)
       this.contacts.update()
       this.debris.update(dt)
@@ -1096,7 +1112,12 @@ export class Game {
     const v = player.vehicle
     if (!v || !player.inVehicle) return
     if (!this.engine) this.engine = { v, e: sound.engine(this.ambience.engineFor(v.kind)) }
-    this.engine.e.set({ rpm: v.rpm, load: Math.abs(v.input.throttle), at: null })
+    this.engine.e.set({
+      rpm: v.rpm,
+      load: Math.abs(v.input.throttle),
+      at: null,
+      gain: this.talk.shouted ? 0.6 : 1
+    })
     sound.skid(v.spec.class === 'boat' || v.spec.class === 'air' ? 0 : v.slip)
   }
 

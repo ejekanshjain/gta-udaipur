@@ -116,6 +116,7 @@ export class Dogs {
 
   private chase(d: Dog, prey: Prey, pack = true) {
     d.state = 'chase'
+    if (prey.at === 'player') this.g.talk.commentary.say('dog')
     d.prey = prey
     d.until = this.g.time + 5 + d.nerve * 7
     d.goal.copy(this.where(prey))
@@ -227,6 +228,7 @@ export class Dogs {
     const { g } = this
     const at = this.where(d.prey as Prey)
     d.state = 'bite'
+    if (d.prey?.at === 'player') g.talk.commentary.say('bitten')
     d.hold = 4
     d.until = g.time + 1 + d.nerve * 0.8
     d.a.bite = 0.05

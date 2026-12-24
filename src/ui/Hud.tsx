@@ -8,6 +8,7 @@ import { HeroSwitch } from './HeroSwitch'
 import { Icon, WeaponArt } from './icons'
 import { Cap, Keyed } from './Keys'
 import { Minimap } from './Minimap'
+import { Bubbles, Joke, TalkMenu } from './Talk'
 import { clockText, HEROES, hindi, money } from './text'
 import { WeaponWheel } from './WeaponWheel'
 
@@ -428,9 +429,19 @@ function BottomCentre() {
           {subtitle.who && (
             <span className="mr-2 font-extrabold" style={{ color }}>
               {subtitle.who}
+              {subtitle.language && (
+                <span className="text-dhool ml-2 text-[1.05rem] font-semibold">
+                  {subtitle.language}
+                </span>
+              )}
             </span>
           )}
           {subtitle.text}
+          {subtitle.en && (
+            <div className="text-dhool mt-[0.15rem] text-[1.25rem] leading-[1.2]">
+              {subtitle.en}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -839,8 +850,11 @@ export function Hud() {
       <TopRight />
       <Minimap />
       <Vitals />
+      <Bubbles />
+      <Joke />
       <BottomCentre />
       <BottomRight />
+      <TalkMenu />
       <WeaponWheel />
       <HeroSwitch />
     </div>

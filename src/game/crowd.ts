@@ -51,6 +51,10 @@ export class Crowd {
   areaKind(x: number, z: number): Area {
     const w = this.g.world
     if (x > -260 && x < 260 && z > -760 && z < 120) return Math.random() < 0.35 ? 'tourist' : 'old'
+    // Ambrai Ghat, the lake front of Fateh Sagar, and the garden of the maids.
+    if (Math.hypot(x + 360, z + 150) < 230) return Math.random() < 0.6 ? 'tourist' : 'old'
+    if (Math.hypot(x + 560, z + 2400) < 380 || Math.hypot(x - 200, z + 2850) < 170)
+      return Math.random() < 0.4 ? 'tourist' : 'modern'
     if (x > -260 && x < 1600 && z > -1250 && z < 1000) return 'old'
     const c = w.coverAt(x, z)
     return c === COVER.urban || c === COVER.suburb || c === COVER.paved ? 'modern' : 'village'
@@ -71,6 +75,30 @@ export class Crowd {
 
   private inView(p: THREE.Vector3) {
     return FRUSTUM.containsPoint(p)
+  }
+
+  /** Whether a spot is on screen. */
+  sees(x: number, z: number) {
+    return this.inView(P.set(x, this.g.surface(x, z) + 1, z))
+  }
+
+  /** Metres from the middle of a street to where people walk. */
+  kerb(e: number) {
+    return this.offset(e)
+  }
+
+  /** Sends someone off along the nearest street. */
+  stroll(n: Npc) {
+    const { world: w } = this.g
+    const hit = w.nearestRoad(n.pos.x, n.pos.z, 40, e => w.edgeClass[e] <= ROAD.foot && !w.deck[e])
+    if (!hit) return
+    this.walks.set(n, {
+      edge: hit.edge,
+      node: Math.random() < 0.5 ? w.edgeA[hit.edge] : w.edgeB[hit.edge],
+      s: hit.s,
+      side: (n.pos.x - hit.x) * hit.dz - (n.pos.z - hit.z) * hit.dx > 0 ? -1 : 1,
+      pace: 1.2 + Math.random() * 0.3
+    })
   }
 
   private offset(e: number) {
@@ -144,21 +172,23 @@ export class Crowd {
   private loiter(n: Npc, dx: number, dz: number, side: number) {
     n.heading = Math.atan2(dz * side, -dx * side)
     const r = Math.random()
-    if (r < 0.55 && !n.person.isChild) {
-      const { people } = this.g
-      const list = people
-        .crowdFor(this.areaKind(n.pos.x, n.pos.z))
-        .filter(l => !people.info(l).child)
-      const m = this.spawnNpc(
-        pick(list, Math.random()),
-        n.pos.x + Math.sin(n.heading) * 1.05,
-        n.pos.z + Math.cos(n.heading) * 1.05,
-        n.heading + Math.PI
-      )
-      n.person.play('talk', { loop: true })
-      m.person.play(r < 0.2 ? 'laugh' : 'talk', { loop: true })
+    const cast =
+      r < 0.62 && !n.person.isChild ? this.g.talk.casting(this.areaKind(n.pos.x, n.pos.z)) : null
+    if (cast) {
+      // Everyone in the chat stands in a ring and faces the middle.
+      const k = cast.looks.length
+      const ring = k > 2 ? 0.75 : 0.53
+      const x = n.pos.x + Math.sin(n.heading) * ring
+      const z = n.pos.z + Math.cos(n.heading) * ring
+      const group = cast.looks.map((look, i) => {
+        const a = n.heading + Math.PI + (i / k) * Math.PI * 2
+        return this.spawnNpc(look, x + Math.sin(a) * ring, z + Math.cos(a) * ring, a + Math.PI)
+      })
+      this.drop(n)
+      for (const m of group) m.person.play('talk', { loop: true })
+      this.g.talk.chat(group, cast)
     } else
-      n.person.play(r < 0.75 ? 'text' : r < 0.9 ? 'phone' : 'photo', { loop: true, upper: true })
+      n.person.play(r < 0.8 ? 'text' : r < 0.9 ? 'phone' : 'photo', { loop: true, upper: true })
   }
 
   /** Vendors behind the market carts. */
@@ -184,9 +214,28 @@ export class Crowd {
           t.stalls[i + 2],
           t.stalls[i + 3]
         )
+        const tea = hash(i, t.tz) < 0.55
+        this.g.talk.cast(n, tea ? 'chaiwala' : 'shopkeeper', {
+          goods: tea
+            ? { name: 'chai', price: 10, heal: 12 }
+            : hash(i, t.tx, 7) < 0.5
+              ? { name: 'a mirchi bada', price: 30, heal: 20 }
+              : { name: 'a lassi', price: 40, heal: 25 },
+          tag: k
+        })
         n.person.play(hash(i, t.tx) < 0.5 ? 'work' : 'clap', { loop: true, upper: true, rate: 0.7 })
         this.posts.set(k, n)
       }
+  }
+
+  walking(n: Npc) {
+    return this.walks.has(n)
+  }
+
+  /** Changes how fast someone walks along the pavement. */
+  pace(n: Npc, speed: number) {
+    const k = this.walks.get(n)
+    if (k) k.pace = speed
   }
 
   /** Takes someone off their usual walk, so another system can lead them. */
@@ -198,6 +247,7 @@ export class Crowd {
   /** Sends people running from a point. */
   scare(at: THREE.Vector3, range: number) {
     this.g.traffic.panic(at, range * 1.3)
+    if (range > 60) this.g.talk.commentary.say('explosion')
     let near = 999
     for (const n of this.all) {
       const d = n.pos.distanceTo(at)
@@ -206,6 +256,7 @@ export class Crowd {
       if (n.mood === 'hunt' && n.health > 22) continue
       near = Math.min(near, d)
       this.panic(n, at)
+      if (d < 22) this.g.talk.react(n, range > 60 ? 'explosion' : range > 40 ? 'scared' : 'brawl')
     }
     if (near < range) this.g.sound.play(near < 14 ? 'gasp' : 'shout', { at, gain: 0.7 })
   }
@@ -220,6 +271,18 @@ export class Crowd {
     if (cower) n.person.play('cower', { loop: true })
   }
 
+  /** Makes someone run away from a point. */
+  startle(n: Npc, from: THREE.Vector3) {
+    this.panic(n, from)
+  }
+
+  /** Makes a local come after you with bare hands. */
+  rile(n: Npc) {
+    this.walks.delete(n)
+    n.setMood('hunt')
+    n.since = 0
+  }
+
   /** Bystanders react to someone being hurt. */
   witness(victim: Npc, by: 'player' | 'other', dead: boolean) {
     if (victim.team === 'gang' && by === 'player' && !dead) return
@@ -227,9 +290,7 @@ export class Crowd {
     if (victim.alive && victim.team === 'civilian' && !victim.keep) {
       // Some people hit back until they are badly hurt. The rest run.
       if (by === 'player' && victim.person.seed % 1 > 0.6 && victim.health > 22) {
-        this.walks.delete(victim)
-        victim.setMood('hunt')
-        victim.since = 0
+        this.rile(victim)
       } else this.panic(victim, this.g.player.pos)
     }
   }
@@ -360,6 +421,7 @@ export class Crowd {
       const d = n.pos.distanceTo(player.pos)
       if (
         !n.keep &&
+        !this.g.life.owns(n) &&
         (d > 115 ||
           (d > 70 && !this.inView(n.pos)) ||
           (!n.alive && n.since > 25 && (d > 30 || !this.inView(n.pos))))
@@ -374,7 +436,10 @@ export class Crowd {
           continue
         }
         const k = this.walks.get(n)
-        if (n.mood === 'calm' && this.g.riding.watched(n, dt)) {
+        if (
+          n.mood === 'calm' &&
+          (this.g.talk.holds(n, dt) || this.g.riding.watched(n, dt) || this.g.life.moves(n, dt))
+        ) {
           n.update(dt)
           continue
         }
@@ -423,20 +488,7 @@ export class Crowd {
     if (n.since > 11 && l > 40) {
       n.mood = 'calm'
       this.fled.delete(n)
-      const hit = this.g.world.nearestRoad(
-        n.pos.x,
-        n.pos.z,
-        40,
-        e => this.g.world.edgeClass[e] <= ROAD.foot && !this.g.world.deck[e]
-      )
-      if (hit)
-        this.walks.set(n, {
-          edge: hit.edge,
-          node: this.g.world.edgeB[hit.edge],
-          s: hit.s,
-          side: 1,
-          pace: 1.3
-        })
+      this.stroll(n)
     }
   }
 
@@ -506,7 +558,6 @@ export class Crowd {
   }
 
   private density() {
-    const h = this.g.view.sky.hour
     const { x, z } = this.g.player.pos
     const cv = this.g.world.coverAt(x, z)
     const busy =
@@ -517,9 +568,7 @@ export class Crowd {
           : cv === COVER.park
             ? 0.8
             : 0.25
-    // Rain and dust storms send most people indoors.
-    const out = 1 - 0.65 * this.g.weather.shelter
-    return busy * out * (h < 5.5 || h > 23.5 ? 0.18 : h < 7 || h > 22 ? 0.5 : 1)
+    return busy * this.g.life.bustle
   }
 
   private forget(n: Npc) {

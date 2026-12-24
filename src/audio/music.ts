@@ -75,7 +75,8 @@ class Stream {
 
 /** Radio, mission tension, and the title theme. */
 export class Music {
-  private readonly radioBus: GainNode
+  /** Everything the car radio plays goes through here. */
+  readonly radioBus: GainNode
   private readonly tensionBus: GainNode
   private readonly radioStream: Stream
   private readonly title: Stream

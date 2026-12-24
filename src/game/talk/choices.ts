@@ -52,7 +52,7 @@ export interface Meeting {
 }
 
 /** What happens after the answer. */
-export type Then =
+export type Next =
   | 'open'
   | 'price'
   | 'sold'
@@ -69,7 +69,7 @@ export type Then =
 export interface Reply {
   /** Situation in the voice script. */
   say: string
-  then: Then
+  next: Next
   anger?: number
   liking?: number
 }
@@ -101,7 +101,7 @@ export function options(m: Meeting): Act[] {
 }
 
 /** Who raises a hand, who runs after you, and who calls the police once you go too far. */
-const TEMPER: Partial<Record<VoiceId, Then[]>> = {
+const TEMPER: Partial<Record<VoiceId, Next[]>> = {
   thug: ['fight'],
   youngMan2: ['fight', 'chase'],
   auto1: ['chase', 'fight', 'slap'],
@@ -126,64 +126,64 @@ export const floorPrice = (liking: number) => 0.75 - Math.max(-1, liking) * 0.08
 export function answer(m: Meeting, act: Act, r: number): Reply {
   switch (act) {
     case 'greet':
-      return { say: greeting(m, r), then: m.stars > 1 && m.kind !== 'thug' ? 'end' : 'open' }
+      return { say: greeting(m, r), next: m.stars > 1 && m.kind !== 'thug' ? 'end' : 'open' }
     case 'tease': {
       const anger = m.anger + (m.liking > 1 ? 0.5 : 1)
-      if (m.liking > 1 && m.anger === 0) return { say: 'laugh', then: 'open', anger }
-      if (anger < 2) return { say: 'insult', then: 'open', anger, liking: -1 }
+      if (m.liking > 1 && m.anger === 0) return { say: 'laugh', next: 'open', anger }
+      if (anger < 1.5) return { say: 'insult', next: 'open', anger, liking: -1 }
       const list = TEMPER[m.voice] ?? ['end']
-      const then = list[Math.floor(r * list.length)]
+      const next = list[Math.floor(r * list.length)]
       const say =
-        then === 'fight'
+        next === 'fight'
           ? 'taunt'
-          : then === 'chase'
+          : next === 'chase'
             ? 'chase'
-            : then === 'police'
+            : next === 'police'
               ? m.kind === 'police'
                 ? 'arrest'
                 : 'police'
               : 'insult'
-      return { say, then, anger, liking: -2 }
+      return { say, next, anger, liking: -2 }
     }
     case 'calm':
       return r < 0.6 + m.liking * 0.12 - Math.max(0, m.anger - 2) * 0.15
-        ? { say: 'calm', then: 'open', anger: 0 }
-        : { say: 'insult', then: 'end', anger: m.anger }
+        ? { say: 'calm', next: 'open', anger: 0 }
+        : { say: 'insult', next: 'end', anger: m.anger }
     case 'rob':
       if (m.kind === 'thug' || (m.voice === 'youngMan2' && r < 0.35))
-        return { say: 'robbed', then: 'fight', anger: 3, liking: -3 }
-      return { say: 'robbed', then: 'hand', anger: 2, liking: -3 }
+        return { say: 'robbed', next: 'fight', anger: 3, liking: -3 }
+      return { say: 'robbed', next: 'hand', anger: 2, liking: -3 }
     case 'praise':
-      return { say: 'kind', then: 'open', liking: 1 }
+      return { say: 'kind', next: 'open', liking: 1 }
     case 'joke':
       // The same joke does not land every time.
       return r < 0.72 + m.liking * 0.1
-        ? { say: 'laugh', then: 'open', liking: 1 }
-        : { say: 'insult', then: 'open', anger: m.anger + 0.5 }
+        ? { say: 'laugh', next: 'open', liking: 1 }
+        : { say: 'insult', next: 'open', anger: m.anger + 0.5 }
     case 'ask':
-      return { say: r < 0.6 || m.goods ? 'tell' : 'smalltalk', then: 'open' }
+      return { say: r < 0.6 || m.goods ? 'tell' : 'smalltalk', next: 'open' }
     case 'buy':
-      return { say: 'deal', then: 'sold' }
+      return { say: 'deal', next: 'sold' }
     case 'haggle':
-      return { say: 'haggle', then: 'price' }
+      return { say: 'haggle', next: 'price' }
     case 'half':
       return r * 0.35 + 0.5 > floorPrice(m.liking)
-        ? { say: 'deal', then: 'sold' }
-        : { say: 'haggle', then: 'price', liking: -1 }
+        ? { say: 'deal', next: 'sold' }
+        : { say: 'haggle', next: 'price', liking: -1 }
     case 'less':
       return 0.72 + r * 0.12 > floorPrice(m.liking)
-        ? { say: 'deal', then: 'sold' }
-        : { say: 'haggle', then: 'price' }
+        ? { say: 'deal', next: 'sold' }
+        : { say: 'haggle', next: 'price' }
     case 'give':
-      return { say: m.kind === 'holy' ? 'bless' : 'thanks', then: 'end', liking: 2, anger: 0 }
+      return { say: m.kind === 'holy' ? 'bless' : 'thanks', next: 'end', liking: 2, anger: 0 }
     case 'photo':
-      return { say: 'thanks', then: 'photo', liking: 1 }
+      return { say: 'thanks', next: 'photo', liking: 1 }
     case 'show':
-      return { say: 'follow', then: 'lead', liking: 1 }
+      return { say: 'follow', next: 'lead', liking: 1 }
     case 'point':
-      return { say: 'thanks', then: 'end', liking: 1 }
+      return { say: 'thanks', next: 'end', liking: 1 }
     case 'refuse':
-      return { say: 'giveup', then: 'end' }
+      return { say: 'giveup', next: 'end' }
   }
 }
 

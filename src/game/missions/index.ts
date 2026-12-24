@@ -57,6 +57,10 @@ export class Missions {
     return d && STORY.includes(d) ? d : null
   }
 
+  get total() {
+    return STORY.length
+  }
+
   get spots() {
     return SPOTS.length
   }

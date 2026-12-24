@@ -892,6 +892,17 @@ const WEAR = {
         [0.07, 0.12, 0.86, 0, 0],
         [0.069, 0, 0.8, 0, 0]
       ],
+      sunhat: [
+        [-0.012, 1.78, 1.62, 0, 0],
+        [-0.002, 1.5, 1.4, 0, 0],
+        [0.002, 1.22, 1.18, 0, 0],
+        [0.006, 1.03, 1.03, 0, 0.004],
+        [0.04, 1, 1, 0, 0.005],
+        [0.075, 0.92, 0.95, 0, 0.003],
+        [0.094, 0.72, 0.78, 0, 0],
+        [0.09, 0.3, 0.4, 0, 0],
+        [0.09, 0, 0, 0, 0]
+      ],
       beret: [
         [-0.004, 1, 1, 0, 0.004],
         [0.018, 1, 1, 0, 0.006],
@@ -2234,7 +2245,7 @@ if (!process.env.PEOPLE_CHILD) {
 }
 const list = LOOKS.filter(l => !want.length || want.includes(l.id))
 if (list.length > 1) {
-  // One process per look, on most of the cores.
+  // One process per look. Three at once fit in memory next to the game.
   const queue = [...list]
   const work = async () => {
     for (let l = queue.shift(); l; l = queue.shift()) {
@@ -2246,7 +2257,7 @@ if (list.length > 1) {
       if (await p.exited) process.exitCode = 1
     }
   }
-  await Promise.all(Array.from({ length: Math.max(2, navigator.hardwareConcurrency - 3) }, work))
+  await Promise.all(Array.from({ length: Math.min(3, navigator.hardwareConcurrency) }, work))
 } else
   for (const look of list) {
     const t = performance.now()

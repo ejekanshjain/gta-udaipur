@@ -1597,6 +1597,214 @@ export const LOOKS = [
     variants: [{}, { a: '#9ab8b0' }, { a: '#d8a090' }]
   }),
 
+  man({
+    id: 'tourist_m3',
+    sculpt: { full: 3, jowl: 2, noseTip: 1 },
+    strands: { scalp: { comb: 'side', long: 0.03 }, beard: { long: 0.012, side: 0.01 } },
+    areas: ['tourist'],
+    body: 'Male_Adult_14',
+    head: 'Male_Adult_05',
+    hair: '#9c7448',
+    beard: '#a87c50',
+    eyes: '#5b7f96',
+    // Two weeks of sun.
+    skin: '#c9826a',
+    size: 1.01,
+    paint: [
+      { on: 'top', color: '#e6dcc4', slot: 'a', contrast: 0.7 },
+      { on: 'bottom', color: '#a89468', slot: 'b' },
+      { on: 'all', color: '#c98f78', contrast: 0.12, where: '(K == 1) * (y < 0.5) * (y > 0.1)' },
+      { on: 'shoes', color: '#6b5138' }
+    ],
+    tiles: { cap: { color: '#cdb78a', cm: [60, 30] } },
+    variants: [
+      {},
+      { a: '#9fb9c4', b: '#5c5a4c' },
+      { a: '#d8a48c' },
+      { a: '#e9e4d8', b: '#4d5a68' }
+    ],
+    wear: [['cap', { kind: 'sunhat' }]]
+  }),
+  man({
+    id: 'tourist_m4',
+    sculpt: { lips: 2, nostrils: 0.25, cheekbone: 2, jaw: 2 },
+    strands: {
+      scalp: { comb: 'crop', long: 0.012, puff: 0.004 },
+      beard: { long: 0.008, side: 0.007 }
+    },
+    cards: false,
+    areas: ['tourist'],
+    body: 'Male_Adult_09',
+    head: 'Male_Adult_08',
+    face: 'Male_Adult_15',
+    skin: '#4c3224',
+    eyes: '#2a1a10',
+    bare: ['sleeves'],
+    size: 1.02,
+    paint: [
+      { on: 'top', color: '#e2a93a', slot: 'a' },
+      { ...JEANS },
+      { on: 'shoes', color: '#e3e0da', contrast: 0.9 }
+    ],
+    tiles: { bag: { color: '#3a5560', cm: [70, 45], slot: 'c' } },
+    variants: [
+      {},
+      { a: '#d9e0e2', c: '#6a3a2c' },
+      { a: '#3f8f86' },
+      { a: '#c4523f', c: '#2c2f36' }
+    ],
+    wear: [['bag', { size: 1.2 }]]
+  }),
+  woman({
+    id: 'tourist_f2',
+    kajal: 0,
+    areas: ['tourist'],
+    sculpt: { long: 1, noseTip: 0.8 },
+    strands: { lashes: { long: 0.007 }, scalp: { comb: 'part', long: 0.05 } },
+    ...knot(0.8, '#8e4a26'),
+    body: 'Female_Adult_06',
+    head: 'Female_Adult_11',
+    face: 'Female_Adult_12',
+    hair: '#9a5228',
+    eyes: '#5f7d5a',
+    skin: '#c99a82',
+    size: 0.975,
+    bare: ['torso'],
+    paint: [
+      { on: 'top', color: '#ece5d4', slot: 'a', contrast: 0.6 },
+      {
+        on: 'bottom',
+        print: 'block',
+        colors: ['#1f6f78', '#f0dcae', '#c2483a'],
+        slot: 'b',
+        contrast: 0.6
+      },
+      { on: 'shoes', color: '#7a5030' }
+    ],
+    // The scarf from the first shop on the way to the palace.
+    tiles: {
+      dupatta: {
+        print: 'bandhani',
+        colors: ['#c22d6a', '#f7e3b0', '#e8a93a'],
+        cm: [150, 45],
+        kind: 'cloth',
+        slot: 'c'
+      }
+    },
+    variants: [{}, { a: '#b8cfd0', c: '#2f7d8a' }, { a: '#e9c9a4', c: '#7a3fa0' }],
+    wear: [['sash', { tile: 'dupatta', ...DUPATTA }]]
+  }),
+  woman({
+    id: 'tourist_f3',
+    kajal: 0,
+    areas: ['tourist'],
+    sculpt: { wide: 0.03, noseLong: -2, long: -2, cheekbone: 2, eyes: -0.06 },
+    strands: { lashes: { long: 0.007 }, scalp: { comb: 'crop', long: 0.05 } },
+    body: 'Female_Adult_12',
+    head: 'Female_Adult_03',
+    face: 'Female_Adult_14',
+    hair: '#1b1513',
+    eyes: '#2f1d12',
+    skin: '#c4977a',
+    size: 0.94,
+    waistline: 0.95,
+    bare: ['legs', 'torso'],
+    paint: [{ on: 'top', color: '#8fb0a4', slot: 'a', contrast: 0.6 }],
+    tiles: { cap: { color: '#d9c79c', cm: [60, 30] } },
+    variants: [{}, { a: '#e2c0b4' }, { a: '#d8d2c0' }],
+    wear: [['cap', { kind: 'sunhat' }]]
+  }),
+
+  // People of the street scenes. Random crowds leave them out.
+  man({
+    id: 'guide',
+    sculpt: { full: 2, noseHook: 2, nostrils: 0.1 },
+    strands: {
+      scalp: { comb: 'back', long: 0.035, puff: 0.006 },
+      moustache: { style: 'chevron', size: 1.1 }
+    },
+    greying: { share: 0.3 },
+    ...kurta({ color: '#dfe6e2' }, '#4a4238', waistcoat('#8a2a2a', '#d9ab4c')),
+    head: 'Male_Adult_20',
+    face: 'Male_Adult_05',
+    skin: SKIN.brown,
+    shapeBody: raised
+  }),
+  man({
+    id: 'groom',
+    sculpt: { jaw: 1.5, eyes: -0.05 },
+    strands: { scalp: { comb: 'crop', long: 0.03 }, moustache: { style: 'chevron', size: 0.8 } },
+    ...kurta({ color: '#ead6a8', contrast: 0.7 }, '#8e1a2c', [
+      {
+        on: 'all',
+        color: '#c9952e',
+        where: '(K == 1) * (z > 0) * (np.abs(ax - 0.028) < 0.006) * (y > 0.6) * (y < 1.5)'
+      }
+    ]),
+    head: 'Male_Adult_07',
+    face: 'Male_Adult_17',
+    skin: SKIN.wheat,
+    stubble: 0,
+    tiles: {
+      turban: {
+        print: 'bandhani',
+        colors: ['#b3132c', '#f6d98a', '#e8a93a'],
+        cm: TURBAN,
+        gold: '#e8b23a'
+      }
+    },
+    wear: [
+      ['turban', { wraps: 9, bulk: 0.03, tail: 0.6, fan: 0.11 }],
+      ['mala', { drop: 0.36, bead: 0.017, n: 44 }]
+    ]
+  }),
+  man({
+    id: 'bandsman',
+    strands: { scalp: { comb: 'crop', long: 0.02 }, moustache: { style: 'chevron' } },
+    body: 'Male_Adult_14',
+    face: 'Police_Male_01',
+    skin: SKIN.dusk,
+    stubble: 0.15,
+    paint: [
+      { on: 'top', color: '#b01e2a' },
+      { on: 'bottom', color: '#e6e0d2' },
+      { on: 'shoes', color: '#1d1512' },
+      {
+        on: 'all',
+        color: '#e0ab3a',
+        where: '(K == 1) * (z > 0) * (ax < 0.09) * (y % 0.08 < 0.014) * (y > 1.08) * (y < 1.42)'
+      }
+    ],
+    tiles: { cap: { color: '#a81a26', cm: [60, 30], gold: '#e0ab3a' } },
+    wear: [['cap', { kind: 'topi' }]]
+  }),
+  man({
+    id: 'priest',
+    sculpt: { full: 3, noseHook: 2, eyes: -0.06 },
+    strands: { scalp: { comb: 'back', long: 0.02, temples: 0.6 } },
+    greying: { share: 0.4 },
+    ...kurta({ color: '#f0e4c8' }, '#e3ddcf'),
+    head: 'Male_Adult_14',
+    face: 'Male_Adult_05',
+    skin: SKIN.olive,
+    stubble: 0,
+    hide: (_, y) => y > 0.1 && y < 0.6,
+    tiles: {
+      dhoti: { color: '#e58a2a', cm: [70, 60] },
+      gamcha: {
+        color: '#d9601e',
+        cm: [150, 45],
+        kind: 'cloth',
+        border: { gold: '#e8b23a', wide: 4 }
+      }
+    },
+    wear: [
+      ['dhoti'],
+      ['sash', { tile: 'gamcha', ...GAMCHA }],
+      ['mala', { drop: 0.22, bead: 0.007 }]
+    ]
+  }),
+
   // Schoolchildren. They only ever walk past.
   {
     id: 'school_b',

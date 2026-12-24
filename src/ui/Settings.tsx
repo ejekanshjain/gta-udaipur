@@ -111,6 +111,21 @@ export function Settings() {
         <Row label="Subtitles">
           <Switch label="Subtitles" on={s.subtitles} set={subtitles => change({ subtitles })} />
         </Row>
+        <Row label="Funny commentary" help="A cartoon voice jokes about what you do">
+          <Choice
+            label="Funny commentary"
+            value={s.commentary}
+            options={[
+              ['off', 'Off'],
+              ['some', 'Sometimes'],
+              ['all', 'Non-Stop']
+            ]}
+            onPick={commentary => change({ commentary })}
+          />
+        </Row>
+        <Row label="Swearing" help="Mild words when people lose their temper">
+          <Switch label="Swearing" on={s.curses} set={curses => change({ curses })} />
+        </Row>
         <Row label="Enemy health bars" help="Shown over whoever you hit or aim at">
           <Switch label="Enemy health bars" on={s.foeBars} set={foeBars => change({ foeBars })} />
         </Row>

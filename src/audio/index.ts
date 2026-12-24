@@ -5,6 +5,8 @@ import clips from './clips.json'
 import { Engine, type EngineState, move, panner, thin } from './engine'
 import { type Clip, MIX } from './mix'
 import { Music, STATIONS } from './music'
+import { Band, type Tune } from './street'
+import { Voices } from './voices'
 
 export type { Space } from './bank'
 export type { EngineKind } from './engine'
@@ -182,6 +184,8 @@ export class Sound {
   readonly stations: { id: string; name: string; tagline: string }[] = STATIONS
   /** Voices of the animals, and hooves. */
   readonly animals = new AnimalCalls(() => (this.paused ? null : (this.bank ?? null)))
+  /** Recorded speech of the people on the street. */
+  readonly speech = new Voices(() => (this.paused ? undefined : this.bank))
   private bank?: Bank
   private music?: Music
   private ready?: Promise<void>
@@ -400,6 +404,19 @@ export class Sound {
         voice?.stop()
       }
     }
+  }
+
+  /** Plays a recorded line on the car radio. Returns its length in seconds, or null when it has no recording. */
+  onAir(id: string, voice: string) {
+    const seconds = this.speech.length(id)
+    if (seconds !== null && this.music)
+      void this.speech.say(id, voice, null, 1, this.music.radioBus)
+    return seconds
+  }
+
+  /** A band that walks through the city, or null before the first click. Call update() every frame, then stop(). */
+  band(tune: Tune) {
+    return this.bank ? new Band(this.bank, tune) : null
   }
 
   siren(on: boolean, at: THREE.Vector3 | null): void {

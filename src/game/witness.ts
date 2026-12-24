@@ -86,7 +86,10 @@ export class Witness {
     }
     n.halt(dt)
     n.face(g.player.pos.x, g.player.pos.z, dt)
-    if (!n.person.playing('phone')) n.person.play('phone', { loop: true, upper: true })
+    if (!n.person.playing('phone')) {
+      this.g.talk.react(n, 'police')
+      n.person.play('phone', { loop: true, upper: true })
+    }
     this.left -= dt
     if (this.left > 0) return
     const done = this.report

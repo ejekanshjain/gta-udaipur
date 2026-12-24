@@ -380,7 +380,8 @@ export class Combat {
         if (p.playing('aim')) p.stop('aim')
         this.locked = undefined
       }
-      if (input.hit('cover') && !menu) {
+      // Q also moves through the talk menu, so it takes cover only when nobody is there to talk to.
+      if (input.hit('cover') && !menu && !(store.state.talk && input.hit('radio'))) {
         if (this.cover.active) this.cover.leave()
         else if (!this.cover.enter())
           this.g.notify('No Cover Here', 'Stand next to a wall or a vehicle.')

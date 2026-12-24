@@ -151,6 +151,7 @@ export function loadSettings(): Settings {
   for (const k of Object.keys(defaults) as (keyof Settings)[])
     if (typeof s[k] === typeof defaults[k]) Object.assign(out, { [k]: s[k] })
   if (!['low', 'medium', 'high'].includes(out.quality)) out.quality = defaults.quality
+  if (!['off', 'some', 'all'].includes(out.commentary)) out.commentary = defaults.commentary
   return out
 }
 

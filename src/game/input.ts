@@ -45,6 +45,9 @@ const KEYS: Record<string, Button[]> = {
   KeyX: ['hero']
 }
 
+/** The wheel button picks what you scrolled to in a conversation. */
+const MOUSE: Record<number, Button> = { 0: 'fire', 1: 'use', 2: 'aim' }
+
 /** Standard gamepad layout: button index to actions. */
 const PAD: Button[][] = [
   ['sprint', 'up'],
@@ -120,11 +123,11 @@ export class Input {
           this.capture()
           return
         }
-        this.set(e.button === 2 ? 'aim' : 'fire', true)
+        this.set(MOUSE[e.button] ?? 'fire', true)
       },
       o
     )
-    window.addEventListener('mouseup', e => this.set(e.button === 2 ? 'aim' : 'fire', false), o)
+    window.addEventListener('mouseup', e => this.set(MOUSE[e.button] ?? 'fire', false), o)
     window.addEventListener(
       'mousemove',
       e => {

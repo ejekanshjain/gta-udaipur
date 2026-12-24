@@ -93,13 +93,18 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| People with daily routines, jobs, and moods | basic | city life |
-| People who react to clothes, weapons, driving, weather, and insults | basic | city life |
-| Greet, tease, or calm people | none | city life |
-| Wedding processions, temple aarti, markets, festivals by date and hour | none | city life |
-| Accidents, ambulances, fire engines, fights, thieves | none | city life |
-| Weather and seasons that change what people do | none | city life |
-| Rival gangs with areas of the city | basic | city life |
+| People with daily routines, jobs, and moods | done | city life |
+| People who react to weapons, driving, weather, fame, stars, and insults, with recorded voices | done | city life |
+| Greet, tease, calm, compliment, joke, ask, buy, haggle, rob, give, or take a photo | done | city life |
+| Wedding processions, temple aarti, markets, festivals by date and hour | done | city life |
+| Accidents with an ambulance crew, fires, arguments, and thieves you can catch | done | city life |
+| Weather and seasons that change what people do | done | city life |
+| Rival gangs with areas of the city | done | city life |
+| Overheard conversations with turn taking | done | city life |
+| Visitors who ask the way, follow on foot or by car, and tip | done | city life |
+| Guided tour groups and visitors who take photos | done | city life |
+| Drivers and people on foot who shout at reckless driving | done | city life |
+| Funny commentary with a setting | done | city life |
 
 ## Story
 

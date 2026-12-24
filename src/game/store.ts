@@ -182,7 +182,11 @@ export interface GameState {
   /** Seconds left, or null when a mission has no limit. */
   timer: number | null
   counter: { label: string; value: number; of: number } | null
-  subtitle: { who: string; text: string } | null
+  subtitle: { who: string; text: string; en?: string; language?: string } | null
+  /** What the commentator says now. */
+  joke: { id: number; text: string; en: string } | null
+  /** The person in front of you and what you can do. at is the marked option. */
+  talk: { who: string; options: { act: string; label: string }[]; at: number } | null
   /** A key hint such as "Press F to get in". {key} parts become key caps. */
   prompt: string
   /** Short message in the corner. id changes for each new one. */
@@ -235,6 +239,10 @@ export interface Settings {
   effects: number
   showFps: boolean
   subtitles: boolean
+  /** People may swear, mildly. */
+  curses: boolean
+  /** Funny commentary over play. */
+  commentary: 'off' | 'some' | 'all'
   /** Small health bars over whoever you fight. */
   foeBars: boolean
   vibration: boolean
@@ -252,6 +260,8 @@ export const defaults: Settings = {
   effects: 0.8,
   showFps: false,
   subtitles: true,
+  curses: true,
+  commentary: 'some',
   foeBars: true,
   vibration: true
 }
@@ -282,6 +292,8 @@ const initial: GameState = {
   timer: null,
   counter: null,
   subtitle: null,
+  talk: null,
+  joke: null,
   prompt: '',
   notice: null,
   mission: null,

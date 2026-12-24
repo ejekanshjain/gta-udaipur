@@ -39,7 +39,15 @@ const VOICES: Record<LookId, VoiceId[]> = {
   villain: ['thug'],
   tourist_m: ['touristMan1'],
   tourist_m2: ['touristMan2'],
-  tourist_f: ['touristWoman']
+  tourist_f: ['touristWoman'],
+  tourist_m3: ['touristMan1'],
+  tourist_m4: ['touristMan2'],
+  tourist_f2: ['touristWoman'],
+  tourist_f3: ['touristWoman'],
+  guide: ['guide'],
+  priest: ['sadhu'],
+  groom: ['youngMan1'],
+  bandsman: ['auto1']
 }
 
 const KINDS: Partial<Record<VoiceId, Kind>> = {

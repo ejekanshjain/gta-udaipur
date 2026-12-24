@@ -480,6 +480,8 @@ export class Person {
   private backing = 0
   private footDown = 0
 
+  /** Seconds of speech left for the mouth, or null to let the action decide. 0 keeps a listener's mouth shut. */
+  speech: number | null = null
   /** Keeps low, with bent knees. */
   crouch = false
   /** How badly a leg hurts, from 0 to 1. The walk favours it. */
@@ -833,6 +835,10 @@ export class Person {
         this.hipScale
       )
       if (t.speaks) speaks = Math.max(speaks, t.weight)
+    }
+    if (this.speech !== null) {
+      speaks = this.speech > 0 ? 1 : 0
+      this.speech = Math.max(0, this.speech - dt)
     }
     this.seatMix = clamp(this.seatMix + (dt / this.seatTime) * (this.seat ? 1 : -1), 0, 1)
     if (this.seatMix > 0 && this.seatFrom) this.sitDown(ease(this.seatMix))

@@ -117,6 +117,7 @@ export class Police {
   /** Reports something the player did. Officers act on what they see or hear. Quiet crimes need a caller. */
   crime(c: Crime, at: THREE.Vector3) {
     if (!this.enabled || this.g.safe) return
+    if (c === 'carjack' || c === 'theft') this.g.talk.commentary.say('steal')
     const watched = this.beat.some(
       o => o.up && o.n.pos.distanceTo(at) < 48 && this.g.clearView(o.n.pos, at)
     )

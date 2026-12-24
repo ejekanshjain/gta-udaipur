@@ -970,7 +970,7 @@ if __name__ == '__main__':
     want = [a for a in sys.argv[1:] if a != '--hair']
     # Big atlases first, so they do not hold up the end.
     jobs = sorted((l for l in SPEC['looks'] if not want or l['id'] in want), key=lambda l: -l.get('atlas', 0))
-    with Pool(max(2, (os.cpu_count() or 8) - 2)) as p:
+    with Pool(min(3, os.cpu_count() or 1)) as p:
         for line in p.imap_unordered(hair_mask if masks else bake, [j for j in jobs if 'strands' in j] if masks else jobs):
             if masks:
                 continue
