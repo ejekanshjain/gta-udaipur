@@ -145,6 +145,8 @@ export class Cheats {
       this.change(code, this.on.has(code))
     } else done = this.once(code)
     if (done === null) return
+    if (code === 'UDANCHHOO' && done === 'On')
+      g.later(3.5, () => g.notify('Open the Map', 'Double-click any place to go there.'))
     this.found.add(code)
     this.tainted = true
     g.stats.cheats = (g.stats.cheats ?? 0) + 1

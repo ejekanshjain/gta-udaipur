@@ -387,6 +387,24 @@ export class Vehicle {
     this.fresh = false
   }
 
+  /** Sets it down somewhere else, upright and at a steady speed along its heading. Aircraft keep their engines up. */
+  put(x: number, y: number, z: number, heading: number, speed = 0) {
+    this.mode = 'driven'
+    const a = heading / 2
+    const q = { x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }
+    this.body.setTranslation({ x, y, z }, true)
+    this.body.setRotation(q, true)
+    this.body.setLinvel({ x: Math.sin(heading) * speed, y: 0, z: Math.cos(heading) * speed }, true)
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    this.position.set(x, y, z)
+    this.before.copy(this.position)
+    this.now.copy(this.position)
+    this.quaternion.set(q.x, q.y, q.z, q.w)
+    if ('fallen' in this.sim) this.sim.fallen = false
+    if ('spool' in this.sim) this.sim.spool = 1
+    if ('lever' in this.sim) this.sim.lever = 0.85
+  }
+
   private pickUp() {
     const f = this.frame
     f.read()

@@ -259,7 +259,7 @@ export class Blasts {
   ) {
     this.fires = new Fires(g, fx)
     this.arc = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.028, 6, 5),
+      new THREE.SphereGeometry(0.045, 6, 5),
       new THREE.MeshBasicMaterial({
         color: '#fff3dc',
         transparent: true,

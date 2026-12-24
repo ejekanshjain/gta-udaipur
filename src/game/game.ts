@@ -30,6 +30,7 @@ import { Input } from './input'
 import { Life } from './life'
 import { Markers } from './markers'
 import { Missions } from './missions'
+import { type Ridable, ridable } from './mounts'
 import type { Npc } from './npc'
 import { GROUP, Physics } from './physics'
 import { Player } from './player'
@@ -42,6 +43,15 @@ import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } fr
 import { type Blip, type Command, type HeroId, type Settings, store, taxiFare } from './store'
 import { Street } from './street'
 import { Talk } from './talk/talk'
+import {
+  clamp as clampToMap,
+  floatNear,
+  openWater,
+  parkNear,
+  type Spot,
+  shoreNear,
+  standNear
+} from './teleport'
 import { Traffic } from './traffic'
 import { sell } from './weapons/shop'
 import { drawThumbs } from './weapons/thumbs'
@@ -801,6 +811,9 @@ export class Game {
         if (!this.cheats.tryCode(c.code))
           this.notify('Number Not in Service', 'Check the code and dial again.', 'bad')
         break
+      case 'teleport':
+        void this.teleport(c.x, c.z)
+        break
       case 'revealCheats':
         this.cheats.setReveal(c.on)
         break
@@ -946,6 +959,111 @@ export class Game {
     v.repair()
     this.combat.fx.wipe(v)
   }
+
+  /** Moves you anywhere on the map with whatever you drive or ride. The place is loaded and solid before you get control. */
+  private async teleport(x: number, z: number) {
+    const { player, missions } = this
+    if (!this.cheats.has('UDANCHHOO') || this.loading || this.overAt) return
+    if (missions.busy || store.state.cinema || player.frozen || player.state === 'dead') {
+      this.resume()
+      this.notify('Not Now', 'Hear them out first. The map works again after this scene.', 'bad')
+      return
+    }
+    const to = clampToMap(this, x, z)
+    const v = player.inVehicle ? player.vehicle : null
+    const { seat } = player
+    const mount = this.riding.beast?.kind
+    const beast = mount && ridable(mount) ? mount : null
+    const cls = v?.spec.class
+    const { heading } = player
+    let at = to
+    // Boats need water and everything else needs land. Aircraft arrive in the sky.
+    const wet = openWater(this, to.x, to.z) && !onLandmark(to.x, to.z)
+    if (cls === 'boat') at = floatNear(this, to.x, to.z) ?? to
+    else if (wet && (beast || (v && cls !== 'air'))) at = shoreNear(this, to.x, to.z)
+    const boat = wet && !v && !beast
+    if (boat) at = floatNear(this, to.x, to.z, 90) ?? shoreNear(this, to.x, to.z)
+    store.set({ screen: 'play' })
+    for (let tries = 0; ; tries++) {
+      await this.travel(at.x, at.z, heading)
+      store.set({ screen: 'loading', loading: { label: 'Finding your feet', done: 1 } })
+      this.input.active = false
+      await this.settled()
+      let spot: Spot | null
+      const { x: ax, z: az } = at
+      const ground = this.ground.at(ax, az)
+      if (cls === 'air')
+        spot = { x: ax, y: Math.max(ground, 0) + (v?.kind === 'plane' ? 170 : 34), z: az, heading }
+      else if (cls === 'boat' || (boat && openWater(this, ax, az))) spot = floatNear(this, ax, az)
+      else if (v) spot = parkNear(this, ax, az, v.spec)
+      else spot = standNear(this, ax, az)
+      // The first place may be all rooftops. Its nearest street is never far.
+      if (!spot) {
+        const r = this.world.nearestRoad(ax, az, 4000, e => this.world.edgeClass[e] <= 6)
+        at = r && tries < 2 ? { x: r.x, z: r.z } : START
+        continue
+      }
+      // Around the new spot the ground must be solid too.
+      if (Math.hypot(spot.x - ax, spot.z - az) > 90 && tries < 3) {
+        at = spot
+        continue
+      }
+      this.arriveAt(spot, v, seat, beast, boat && openWater(this, spot.x, spot.z))
+      break
+    }
+    this.resume()
+    this.notify(areaAt(player.pos.x, player.pos.z), 'Udan chhoo!')
+  }
+
+  /** Stands, seats, or mounts the hero at the end of a teleport. */
+  private arriveAt(
+    at: Spot,
+    v: Vehicle | null,
+    seat: number,
+    beast: Ridable | null,
+    boat: boolean
+  ) {
+    const { player } = this
+    this.camera.yaw = at.heading
+    const near = [...this.fleet.all].filter(
+      o => o !== v && Math.hypot(o.position.x - at.x, o.position.z - at.z) < 8
+    )
+    for (const o of near) {
+      if (o.kind === 'airliner') continue
+      this.traffic.release(o, false)
+      this.fleet.remove(o)
+    }
+    if (v && this.fleet.all.has(v)) {
+      const air = v.spec.class === 'air'
+      v.put(at.x, at.y + (air ? 0 : 0.35), at.z, at.heading, v.kind === 'plane' ? 48 : 0)
+      player.sit(v, seat)
+    } else if (boat) {
+      const b = this.fleet.spawn('speedBoat', at.x, at.y + 0.3, at.z, at.heading)
+      if (b) {
+        this.traffic.loose.add(b)
+        player.sit(b)
+      }
+    } else {
+      player.place(at.x, at.z, at.heading, at.y)
+      if (beast) {
+        const a = this.riding.spawn(beast)
+        if (a) this.riding.board(a)
+      }
+    }
+    this.camera.snap({ ...player.focus, heading: at.heading })
+  }
+
+  /** Waits until everything solid near the hero has its collision, landmarks included. */
+  private async settled() {
+    const t0 = performance.now()
+    let quiet = 0
+    while (quiet < 4 && performance.now() - t0 < 12000) {
+      await new Promise(r => setTimeout(r, 40))
+      quiet = this.pending ? 0 : quiet + 1
+    }
+  }
+  /** True while tiles or landmarks near the hero still wait for their collision. */
+  private pending = false
 
   /** Travels to the street nearest a point, on foot. */
   async arrive(x: number, z: number) {
@@ -1157,6 +1275,7 @@ export class Game {
         pick = { key, run: () => this.physics.addStatic(key, l.solid) }
       }
     }
+    this.pending = !!pick
     pick?.run()
   }
 

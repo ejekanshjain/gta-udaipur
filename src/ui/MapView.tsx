@@ -109,7 +109,8 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     hover: null as { x: number; y: number } | null,
     held: new Set<string>(),
     lastA: true,
-    lastX: true
+    lastX: true,
+    lastY: true
   })
   const frame = useRef<MapFrame>({ x: 0, z: 0, mpp: 1, rot: 0, w: 1, h: 1, px: 0, py: 0 })
   const edge = useRef({ l: 0, r: 0, t: 0, b: 0 })
@@ -165,6 +166,23 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     }
     const b = store.state.blips.find(near)
     setWaypoint(b?.x ?? x, b?.z ?? z)
+  }
+
+  const warp = useGame(s => s.cheats.on.includes('UDANCHHOO'))
+  /** Teleports to a screen point, or to the waypoint or the middle of the map when none is given. */
+  const jump = (at?: { x: number; y: number } | null) => {
+    const m = cam.current
+    const w = store.state.waypoint
+    const c = canvas.current
+    if (!warp || !c) return
+    sound('ok')
+    if (at)
+      store.send({
+        do: 'teleport',
+        x: m.x + (at.x - c.clientWidth / 2) * m.mpp,
+        z: m.z + (at.y - c.clientHeight / 2) * m.mpp
+      })
+    else store.send({ do: 'teleport', x: w?.x ?? m.x, z: w?.z ?? m.z })
   }
 
   const go = (x: number, z: number, mpp?: number) => {
@@ -228,6 +246,9 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
       const x = !!p.buttons[2]?.pressed
       if (x && !m.lastX && s.waypoint) store.send({ do: 'clearWaypoint' })
       m.lastX = x
+      const y = !!p.buttons[3]?.pressed
+      if (y && !m.lastY) jump({ x: c.clientWidth / 2, y: c.clientHeight / 2 })
+      m.lastY = y
     }
     if (kx || ky) {
       m.tx += kx * m.tmpp * 780 * dt
@@ -442,6 +463,16 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
             cam.current.held.add(code)
             e.preventDefault()
             e.stopPropagation()
+          } else if (code === 'KeyG' && warp) {
+            if (!e.repeat)
+              jump(
+                cam.current.hover ?? {
+                  x: e.currentTarget.clientWidth / 2,
+                  y: e.currentTarget.clientHeight / 2
+                }
+              )
+            e.preventDefault()
+            e.stopPropagation()
           } else if (code === 'Enter' || code === 'Space') {
             if (!e.repeat) place(0, 0)
             setCursorOn(true)
@@ -501,6 +532,10 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
           d.gap = 0
           if (alone && d.moved < 6) place(p.x - c.clientWidth / 2, p.y - c.clientHeight / 2)
         }}
+        onDoubleClick={e => {
+          const r = e.currentTarget.getBoundingClientRect()
+          jump({ x: e.clientX - r.left, y: e.clientY - r.top })
+        }}
         onPointerCancel={e => drag.current.pointers.delete(e.pointerId)}
         onPointerLeave={() => {
           cam.current.hover = null
@@ -537,6 +572,19 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
             </svg>
             You
           </button>
+          {warp && (
+            <button
+              type="button"
+              className="ribbon flex items-center gap-2.5 px-3 py-1.5 text-left text-[1.2rem]"
+              onClick={() => jump()}
+            >
+              <Icon name="play" className="text-haldi size-[1.6rem]" />
+              Teleport Here
+              <span className="ml-auto">
+                <Cap k="G" pad="Y" />
+              </span>
+            </button>
+          )}
           {waypoint && (
             <button
               type="button"
@@ -597,6 +645,10 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
 
 export function MapHints() {
   const pad = usePad()
+  const warp = useGame(s => s.cheats.on.includes('UDANCHHOO'))
+  const teleport = warp && (
+    <span>{pad ? <PadCap k="Y" /> : <Cap k="Double-Click" />} Teleport Here</span>
+  )
   return pad ? (
     <>
       <span>
@@ -608,6 +660,7 @@ export function MapHints() {
       <span>
         <PadCap k="A" /> Set Waypoint
       </span>
+      {teleport}
     </>
   ) : (
     <>
@@ -620,6 +673,7 @@ export function MapHints() {
       <span>
         <Cap k="Click" /> Set Waypoint
       </span>
+      {teleport}
     </>
   )
 }

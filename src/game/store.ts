@@ -445,6 +445,8 @@ export type Command =
   | { do: 'buy'; order: Order }
   /** You entered a cheat code or its phone number. */
   | { do: 'cheat'; code: string }
+  /** You picked a place on the map with the teleport cheat on. */
+  | { do: 'teleport'; x: number; z: number }
   | { do: 'revealCheats'; on: boolean }
   | { do: 'settings'; settings: Settings }
   | { do: 'switchHero'; id: HeroId }

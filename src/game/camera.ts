@@ -194,7 +194,20 @@ export class GameCamera {
       this.now.back * this.aim +
       Math.min(1.6, Math.abs(t.speed) * 0.035) +
       THREE.MathUtils.clamp(Math.sign(t.speed) * (t.speed - this.trail) * 0.16, -0.7, 1.1)
-    const side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + this.now.side * this.aim
+    let side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + this.now.side * this.aim
+    if (t.heading === null && side) {
+      // A wall beside the hero must not swallow the camera, which stands off to one side.
+      const way = Math.sign(side)
+      const { ray } = this
+      ray.origin.x = this.at.x
+      ray.origin.y = this.at.y + t.height
+      ray.origin.z = this.at.z
+      ray.dir.x = RIGHT.x * way
+      ray.dir.y = 0
+      ray.dir.z = RIGHT.z * way
+      const wall = this.physics.world.castRay(ray, 1.2, true, undefined, GROUP.rayWorld)
+      if (wall) side = way * Math.min(Math.abs(side), Math.max(0, wall.timeOfImpact - 0.28))
+    }
     const up = t.height + 0.12 * this.aim
     const ox = this.at.x + RIGHT.x * side
     const oy = this.at.y + up

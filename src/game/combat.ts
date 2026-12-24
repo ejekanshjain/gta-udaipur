@@ -368,7 +368,9 @@ export class Combat {
       const aiming = player.aiming && !melee
       sights.fov = melee ? 54 : w.zoom - (a.fitted.includes('sight') && !w.scope ? 5 : 0)
       sights.back = melee ? 2.7 : w.scope ? 0 : w.class === 'heavy' ? 2.3 : 1.75
-      sights.side = w.scope ? 0 : w.class === 'heavy' ? 0.95 : 0.62
+      sights.side = w.scope
+        ? 0
+        : this.cover.shoulder(this.g.camera.yaw, w.class === 'heavy' ? 0.95 : 0.62)
       p.guard = melee && this.melee.squared && !this.stealth.sneaking
       const ready = aiming || (!melee && !thrown && time - this.shotAt < 0.9)
       if (ready) {

@@ -59,7 +59,8 @@ export class Missions {
   private readonly best = new Map<string, boolean[]>()
   private readonly lights = new Map<string, () => void>()
   private messageId = 0
-  private busy = false
+  /** True while a mission is setting itself up. */
+  busy = false
 
   constructor(private readonly g: Game) {
     this.contacts = new Contacts(g)

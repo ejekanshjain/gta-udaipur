@@ -91,7 +91,9 @@ export class Cover {
     this.low = !this.cast(x, y + 1.42, z, -nx, -nz, 1.3)
     // Left along the wall, as the hero sees it with their back to it.
     const [tx, tz] = [nz, -nx]
+    // An end counts only when there is room to step out of it. An inside corner has none.
     const open = (s: number) =>
+      !this.cast(x, y + 0.7, z, tx * s, tz * s, 1.05) &&
       !this.cast(x + tx * 0.5 * s, y + 0.55, z + tz * 0.5 * s, -nx, -nz, 1.2)
     this.edgeL = open(1)
     this.edgeR = open(-1)
@@ -178,6 +180,14 @@ export class Cover {
   /** Back to the wall, turned a little the way you slide. */
   private get heading() {
     return Math.atan2(this.nx, this.nz) + (this.low ? 0 : this.side * 0.35)
+  }
+
+  /** Metres to the right that the camera should stand, so it looks past the end you lean out of. */
+  shoulder(yaw: number, normal: number) {
+    if (!this.active || !this.lean) return normal
+    // The camera's right is (-cos yaw, sin yaw), and left along the wall is (nz, -nx).
+    const right = (-Math.cos(yaw) * this.nz - Math.sin(yaw) * this.nx) * this.lean
+    return right < -0.2 ? -normal : normal
   }
 
   get crouched() {

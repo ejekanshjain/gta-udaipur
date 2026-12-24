@@ -28,6 +28,7 @@ export const CHEATS: readonly Cheat[] = [
   c('Hero', 'UDANKHATOLA', 'Skyfall'),
   c('Hero', 'LAKHPATI', '₹1,00,000'),
   c('Hero', 'CHALOCHALO', 'Go to Waypoint'),
+  c('Hero', 'UDANCHHOO', 'Teleport from the Map', true),
   c('Weapons', 'AKHADA', 'Melee and Stones'),
   c('Weapons', 'SHASTRAGAAR', 'Every Gun'),
   c('Weapons', 'DIWALI', 'Bombs and Rockets'),
