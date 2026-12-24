@@ -680,3 +680,9 @@ Played with `tools/play/session.mjs` at normal speed through real keys, with a p
 | Very Small Letters | A quiet theft by boat | The boat could not dock at the new steps. Now it plays to the end | fast | fixed |
 | The Camel Decides | A race and a chase | Nothing showed the course, and the obvious road lost the race. A marker and the map line lead now. A retry left Toofan 500 m away, and a fall lost him | fast | fixed |
 | Horn OK Please | A gun on a moving lorry | It stood 300 m from Pappu, and the last 4 minutes were empty. It now takes 3.5 minutes | fast | fixed |
+| Start a new game and look at the yellow light where Kaka stands | A ring of light on the ground | It looked like a low yellow block with a zigzag pattern, and floated on the downhill side. It is now a soft ring that leans with the slope | game | fixed |
+| Stand in the start square at 9 am, 9 pm, in monsoon rain, and in rain at night | Everything readable, no glare | Puddles were white patches by day, and lamps burned a white spot on wet paving at night. Both are softer now | shots | fixed |
+| Play the first 21 s from the start square with keys, at 60 fps | No long frames | None over 22 ms. The worst took 20 ms | game | fine |
+| Walk the lake road past the new restaurant and under Fateh Prakash, up into Shiv Niwas, and through the palace door into Mor Chowk | Free way, no pits | All four walked with real keys | game | fine |
+| Play The Sun of Mewar, the stealth mission in Manek Chowk | Passed | Passed in 6:49 by the test player: past the guards, out of the gate, and back to Kaka | test player | fine |
+| Play Monsoon Climb | Passed | The test player lost the race once, with 7 falls. Not looked into | test player | open |

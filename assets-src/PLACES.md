@@ -46,7 +46,7 @@ For street fronts, Mapillary street photos are the main reference. They are CC B
 
 The great wall and the bays of the queens' palace wear crops of one photo, baked as `WALL_A` to `WALL_C`. Other stains are painted into the mesh by wall position. The far model has painted shadow lines under its ledges.
 
-**Still wrong:** The great wall is soft from closer than 15 m, because the photo holds 14 pixels a metre. The queens' palace has no drainpipes. The hotel range lacks its recessed middle with two kiosks. The restaurants between the hotel range and Fateh Prakash are missing.
+**Still wrong:** The great wall is soft from closer than 15 m, because the photo holds 14 pixels a metre. The queens' palace has no drainpipes. The hotel range lacks its recessed middle with two kiosks. The second canopied restaurant south of the hotel range is missing.
 
 **Viewpoints:** `citypalace_lake`, `citypalace_ambrai`, `citypalace_boat`, `citypalace_north`, `shivniwas`
 
@@ -217,7 +217,7 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 
 **In the game:** Gul Mahal, the elephants on plastered blocks, the arcades with red and white curtains, the garden, and landing steps are modelled.
 
-**Still wrong:** The east half is open paving where the real island has courts and hedges.
+**Still wrong:** The ground round Gul Mahal is open paving where the real island has courts and hedges.
 
 **Viewpoints:** `jagmandir`
 

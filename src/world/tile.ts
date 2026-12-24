@@ -2059,18 +2059,33 @@ export class Tiler {
       const cls = w.edgeClass[e]
       if (cls > ROAD.street || w.deck[e]) continue
       const q = random(e * 17 + 3)
-      const kind =
-        q() < 0.5 ? TREE.neem : q() < 0.4 ? TREE.ashoka : q() < 0.7 ? TREE.fig : TREE.banyan
-      const step = cls <= ROAD.tertiary ? 17 : 26
+      // One kind leads on each road, and every third tree is another, as people plant their own.
+      const pick = () => {
+        const k = q()
+        return k < 0.5 ? TREE.neem : k < 0.72 ? TREE.fig : k < 0.88 ? TREE.banyan : TREE.ashoka
+      }
+      const kind = pick()
+      // The drive round Fateh Sagar runs under old shade trees, all on the side away from the water.
+      w.along(e, w.edgeLen[e] / 2, o)
+      const drive =
+        o.x > -1500 && o.x < 200 && o.z > -4200 && o.z < -2300 && w.shoreAt(o.x, o.z) < 22
+      const inland = w.shoreAt(o.x - o.dz * 8, o.z + o.dx * 8) > w.shoreAt(o.x, o.z) ? 1 : -1
+      const step = drive ? 11 : cls <= ROAD.tertiary ? 13 : 26
       for (let s = 8 + q() * 9; s < w.edgeLen[e] - 6; s += step) {
         const roll = q()
-        const side = q() < 0.5 ? 1 : -1
+        const side = drive ? inland : q() < 0.5 ? 1 : -1
         w.along(e, s, o)
         const d = w.edgeWidth[e] / 2 + (cls <= ROAD.tertiary ? 2.6 : 1.7)
         const x = o.x - o.dz * d * side
         const z = o.z + o.dx * d * side
-        if (roll < 0.55 && x >= ox && x < ox + 256 && z >= oz && z < oz + 256)
-          put(kind, x, z, 0.7 + roll * 0.7)
+        if (
+          roll < (drive ? 0.8 : cls <= ROAD.tertiary ? 0.65 : 0.55) &&
+          x >= ox &&
+          x < ox + 256 &&
+          z >= oz &&
+          z < oz + 256
+        )
+          put(q() < 0.67 ? kind : pick(), x, z, 0.7 + roll * 0.7)
       }
     }
     return new Float32Array(out)

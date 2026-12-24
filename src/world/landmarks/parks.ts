@@ -2,6 +2,7 @@ import type { Point, World } from '../data'
 import { L } from '../layers'
 import { hex, type Rgb, shade } from '../mesh'
 import { at, panel, SIGN_LAYERS, type Spot, sheet, signUv } from '../props'
+import { random } from '../rand'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
 import { outward, Plan, pavilion, quay } from './lake'
@@ -604,7 +605,7 @@ export function saheliyon(k: Kit) {
 }
 
 /** Maharana Pratap on Chetak in bronze, on a stone pedestal in a round terrace above Fateh Sagar. */
-export function motiMagri(k: Kit) {
+export function motiMagri(k: Kit, w: World) {
   const x = -302
   const z = -2638
   const plan = ring(x, z, 15, 20)
@@ -696,6 +697,14 @@ export function motiMagri(k: Kit) {
   }
   motiPlaza(k, y)
   motiMahal(k)
+  // The slope above the lake road is a wooded park. The paths and the ruin stay open.
+  const r = random(5021)
+  for (let i = 0; i < 46; i++) {
+    const [tx, tz] = [-462 + r() * 84, -2745 + r() * 190]
+    const kind = [TREE.neem, TREE.acacia, TREE.fig, TREE.bush][Math.floor(r() * 4)]
+    if (w.shoreAt(tx, tz) > 24 && !w.nearestRoad(tx, tz, 6, () => true))
+      k.tree(kind, tx, tz, 0.8 + r() * 0.5)
+  }
 }
 
 const PLAZA = rect(-287.5, -2650, -253, -2630)

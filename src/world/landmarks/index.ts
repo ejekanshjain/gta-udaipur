@@ -198,7 +198,14 @@ const SITES: Site[] = [
     build: (k, t) => sukhadia(k, t.w)
   },
   { name: 'Saheliyon ki Bari', x: 190, z: -2950, range: 1800, near: 260, build: saheliyon },
-  { name: 'Moti Magri', x: -302, z: -2638, range: 3000, near: 160, build: motiMagri },
+  {
+    name: 'Moti Magri',
+    x: -302,
+    z: -2638,
+    range: 3000,
+    near: 160,
+    build: (k, t) => motiMagri(k, t.w)
+  },
   {
     name: 'Nehru Park',
     x: -1026,

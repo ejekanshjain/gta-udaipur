@@ -500,6 +500,29 @@ export function jagMandir(k: Kit, w: World) {
     const [x, z] = f.flat((f.len * (i + 0.5)) / 10, -1)
     k.flag(x, y + 4.6, z, 3.2, flags[i % 3])
   }
+  // Four hedged lawns fill the court between Gul Mahal and the elephants, with a basin where the walks cross.
+  const court = new Plan(-448, 983, -0.12)
+  for (const [u, v] of [
+    [-5.4, -8.4],
+    [5.4, -8.4],
+    [-5.4, 8.4],
+    [5.4, 8.4]
+  ]) {
+    k.m.cap(court.rect(u - 3.9, v - 6.4, u + 3.9, v + 6.4), y + 0.05, L.LUSH, hex('#cfe0a0'), 1 / 3)
+    for (const [du, dv, hu, hv] of [
+      [0, -6.4, 4.1, 0.28],
+      [0, 6.4, 4.1, 0.28],
+      [-3.9, 0, 0.28, 6.2],
+      [3.9, 0, 0.28, 6.2]
+    ]) {
+      const [x, z] = court.at(u + du, v + dv)
+      k.hedge(x, z, hu, hv, 0.55, court.a, y)
+    }
+    const [x, z] = court.at(u, v)
+    k.tree(TREE.flower, x, z, 0.9, y)
+    k.lamp(...court.at(Math.sign(u) * 1.2, v * 1.7), 3, y)
+  }
+  basin(k, ...court.at(0, 0), 1.25, y + 0.02)
   // The landing pavilion on the south edge and the pillared restaurant wings.
   const south = nearest(base, -490, 1022)
   k.chhatri(south[0], y, south[1] - 6, 5, 3.6, white, { hz: 3.4, turn: -0.12, roof: 'bangla' })
@@ -612,8 +635,7 @@ export function jagMandir(k: Kit, w: World) {
     [-508, 984, TREE.palm, 1.5],
     [-500, 952, TREE.palm, 1.4],
     [-460, 958, TREE.palm, 1.3],
-    [-462, 1000, TREE.neem, 1.2],
-    [-448, 990, TREE.palm, 1.2],
+    [-463, 1002, TREE.neem, 1.2],
     [-506, 1002, TREE.neem, 1.2],
     [-622, 984, TREE.palm, 1.3],
     [-612, 996, TREE.flower, 1.2],

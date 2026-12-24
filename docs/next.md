@@ -55,11 +55,11 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Chetak Circle, Court Circle, and the new city have shop rows, garages, tea stalls, and yards on their open plots. No open street photo shows these roads, so the fronts are invented.
 - Sky and water: the sun's glow before sunset is wider and whiter than in photos. The water at dusk is darker than in photos. On low, the lakes mirror no buildings or lamps, so they are nearly black at night.
 - Lake Pichola: the banks from Lal Ghat to Gangaur Ghat, Hanuman Ghat, and Ambrai are built house by house. Still open: only one hotel copies its real front, the east bank south of Lal Ghat keeps 5 to 10 m of ghat in front of its houses, houses on the slope behind the first row keep the older fronts, and old trees between the houses are fewer than in photos. A boat close to the west bank cannot see Sajjangarh over the roofs. Strings of bulbs on the roofs show from the terrace, not from across the water at night.
-- City Palace from the lake: the two restaurants with white canopies between the hotel range and Fateh Prakash are missing. Chetak, Court, and Sukhadia Circle, the Fateh Sagar road, and Saheliyon ki Bari street have not been compared again.
+- City Palace from the lake: of the two restaurants with white canopies south of the hotel range, one is built. Chetak, Court, and Sukhadia Circle and Saheliyon ki Bari street have been looked at, but no open photo of them was found to compare.
 - Door pictures on old houses: five exist. Camel, peacock, parrots, lotus, and wedding greetings need new painted textures in `tools/bake_textures.py`.
-- Jag Mandir: the east half is open paving. The real island has courts, hedges, and restaurant wings there.
+- Jag Mandir: four hedged lawns stand in the east court. The ground round Gul Mahal is still open paving, where the real island has courts and restaurant wings.
 - Open ground round Court Circle, Fatehpura, and Savina is still bare sand behind the roadside plots. Real plots have walls, sheds, and parked lorries.
-- Hiran Magri main road, 100 Feet Road, and University Road have not been driven since their plots were filled.
+- Hiran Magri main road, University Road, Saheli Marg, and Rani Road were looked at from the driver's seat at two points each, and not driven. Long stretches of open sand still lie behind the kerb.
 
 ## Voices
 
