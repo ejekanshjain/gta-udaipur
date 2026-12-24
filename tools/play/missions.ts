@@ -303,7 +303,7 @@ special.letters = (_s, dt) => {
   // The landing is behind the headland, so round it first, both ways.
   const at = g.player.pos
   if (g.player.vehicle?.spec.class === 'boat' && at.x > -425)
-    if (objective(/^Cross/) || (objective(/^Lose|^Head/) && at.z < -105)) {
+    if ((objective(/^Cross/) && at.z > -130) || (objective(/^Lose|^Head/) && at.z < -105)) {
       drive(-440, -95, dt)
       return true
     }

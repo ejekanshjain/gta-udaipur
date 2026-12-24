@@ -746,3 +746,9 @@ Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road.
 | Run with a rifle, aim, and fire | Both hands on the gun, the spare on the back | As expected | film | fine |
 | Drive at six people at 70 km/h without braking | Some get hit, some jump clear | Two hit, four got away | film | fine |
 | Ask a shop for clothes while an officer sees you | A clear no | "Dinesh Rangrez won’t serve you while police can see you" | game | fine |
+| Get two stars, slip out of sight, and buy a kurta | The police look for someone else | "They Lost Your Description", then free 5 s later | game | fine |
+| Get off a horse on the bank outside a causeway wall, again | You stand on the bank | You step down on the bank, and the horse goes back up to the road | game | fixed |
+| The Camel Decides, start to end | A race and a chase | Passed in 2:54. The camel feels the low wall of the causeway now | game, two sittings | fixed |
+| Very Small Letters from the first marker to the end | A quiet theft, then a boat chase | Passed in 3:20: a guard saw her at the painting, a short fight, the choice, two boats behind her, and Veer on the shore. The Hindi voices fit the moods. Dark, but you can read the ground at Ambrai. Bansi Ghat, where it starts, is nearly black away from the lamps | game | fine |
+| Lose a street race | A card that says so | Sixth in 4:39, "No Medal", the winner’s time, and Try Again | game, middle sped up | fine |
+| Slide medal, again | It stays on screen | "640 Points. Bronze, new best", and ₹210 | game, the last 100 m | fixed |

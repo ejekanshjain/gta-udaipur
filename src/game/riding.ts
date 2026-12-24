@@ -278,7 +278,12 @@ export class Riding {
   /** Where the hero's feet go at a point: the ground, or treading water. */
   private stand(x: number, z: number, from: number) {
     const { g } = this
-    const y = g.surface(x, z, from)
+    let y = g.surface(x, z, from)
+    if (this.phase === 'down') {
+      // The banks of a causeway are solid, but only the physics engine knows them.
+      const bank = this.floor(x, z)
+      if (Math.abs(bank - from) < 1.2) y = Math.max(y, bank)
+    }
     return g.world.shoreAt(x, z) < 5 ? Math.max(y, g.world.waterLevel(x, z) - 1.32) : y
   }
 
@@ -968,10 +973,11 @@ export class Riding {
       const at = this.open(V.clone())
       // Left on top of a causeway's wall, the animal would drop into the lake. It steps back onto the road.
       const { position: b } = a
-      if (this.stand(b.x, b.z, b.y) < b.y - 2) {
+      const low = Math.max(g.surface(b.x, b.z, b.y), g.world.waterLevel(b.x, b.z) - 1.4)
+      if (low < b.y - 1.5) {
         const road = g.world.nearestRoad(b.x, b.z, 10, () => true)
         const y = road ? g.surface(road.x, road.z, b.y) : 0
-        if (road && Math.abs(y - b.y) < 1.5) b.set(road.x, y, road.z)
+        if (road && Math.abs(y - b.y) < 3) b.set(road.x, y, road.z)
       }
       // The hands leave the animal's back as the feet take the weight.
       this.let()
