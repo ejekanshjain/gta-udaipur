@@ -3,7 +3,7 @@ import type { Vehicle } from '../../vehicles'
 import type { Npc } from '../npc'
 import { Companion } from './companion'
 import { Watch } from './guards'
-import { APPROACHES, type Hand, handOf, share } from './plan'
+import { type Hand, handOf, share } from './plan'
 import type { MissionDef, Script } from './script'
 import { GATE, SAFE, SITE } from './site'
 
@@ -414,7 +414,12 @@ export const HEIST: MissionDef[] = [
 
       await m.part(
         async () => {
-          await m.say('Meera', `${APPROACHES[plan.approach].name}. ${lock.name} rides with you.`)
+          await m.say(
+            'Meera',
+            lock.id === 'ustad'
+              ? 'Same plan. Rahim rides with you.'
+              : 'Same plan. Chhotu rides with you.'
+          )
           await m.say(
             lock.name,
             lock.id === 'ustad'
@@ -450,7 +455,7 @@ export const HEIST: MissionDef[] = [
             .until(() => !n.alive)
             .then(() => {
               m.slips++
-              return m.say('Meera', `We lost ${cover.name}. Keep going.`, null, 'worried')
+              return m.say('Meera', 'We lost a man. Keep going.', null, 'worried')
             })
         )
         return c

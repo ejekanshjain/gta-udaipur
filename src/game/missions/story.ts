@@ -338,7 +338,7 @@ export const STORY: MissionDef[] = [
       g.traffic.enabled = true
       await m.say('Meera', 'You are late.')
       await m.say('Veer', 'You are early. Where to?')
-      await m.say('Meera', 'Hathi Pol. And if a white Fortuner shows up behind us, drive faster.')
+      await m.say('Meera', 'Hathi Pol. And if a white Durbar shows up behind us, drive faster.')
       const from = { x: auto.position.x, z: auto.position.z }
       const drive = m.meanwhile(
         m.goTo(407, -1166, {
@@ -363,9 +363,9 @@ export const STORY: MissionDef[] = [
       m.always(() => {
         d.gap = Math.abs(auto.speed) < 2 ? 12 : m.clock % 14 < 3 ? 2 : 8
       })
-      const lost = m.track(goons, 'enemy', 'Fortuner')
+      const lost = m.track(goons, 'enemy', 'Durbar')
       g.sound.tension(2)
-      await m.say('Meera', 'White Fortuner. What did I say?')
+      await m.say('Meera', 'White Durbar. What did I say?')
       await m.say('Veer', 'You said faster. Hold the bar.')
       await drive
       lost()
@@ -425,8 +425,8 @@ export const STORY: MissionDef[] = [
         }
       )
       const stops: [string, number, number, string][] = [
-        ['Delhi Gate', 1137, -965, 'Garma garam! Bless you, beta.'],
-        ['Surajpole', 1315, -330, 'Extra chutney? No? Next time, then.'],
+        ['Delhi Gate', 1137, -965, 'Extra chutney? No? Next time, then.'],
+        ['Surajpole', 1315, -330, 'Garma garam! Bless you, beta.'],
         ['Gulab Bagh', 679, 170, 'You flew here. I saw it.'],
         ['Jagdish Chowk', 76, -349, 'Still steaming. Tell the halwai he owes you a raise.']
       ]
@@ -687,7 +687,7 @@ export const STORY: MissionDef[] = [
   },
   {
     id: 'tail',
-    title: 'The White Fortuner',
+    title: 'The White Durbar',
     giver: 'Meera',
     brief:
       'Rocky takes his evening ice cream at Sukhadia Circle. Follow him and learn who he meets.',
@@ -854,7 +854,7 @@ export const STORY: MissionDef[] = [
     z: -1588,
     hour: 6.9,
     after: ['kachori'],
-    goals: [minutes(7), gentle('the Bullet', 0.2), unhurt(30)],
+    goals: [minutes(7), gentle('the Thump', 0.2), unhurt(30)],
     run: async m => {
       const { g } = m
       // The road is closed to traffic for the race, and the police look the other way.
@@ -877,10 +877,10 @@ export const STORY: MissionDef[] = [
       const grid = (side: number, back: number) =>
         [sx + uz * side - ux * back, sz - ux * side - uz * back, Math.atan2(ux, uz)] as const
       const bike = m.vehicle('bullet', ...grid(-1.2, 0))
-      m.failIf(() => bike.wrecked, 'Your Bullet is wrecked.')
+      m.failIf(() => bike.wrecked, 'Your Thump is wrecked.')
       m.tough(bike, 0.5, 0.25)
       await m.part(
-        () => m.board(bike, 'Get on the Bullet'),
+        () => m.board(bike, 'Get on the Thump'),
         () => {
           const [x, z, heading] = grid(-1.2, 0)
           return m.resume(x, z, bike, heading)

@@ -78,7 +78,7 @@ export class Contacts {
     if (id === 'kaka')
       return { name: 'Ask for Supplies', note: 'Armour, and rounds for your guns', cost: 0 }
     if (id === 'pappu')
-      return { name: 'Borrow His Jeep', note: 'A Thar, free for the day', cost: 0 }
+      return { name: 'Borrow His Jeep', note: 'A Marudhar jeep, free for the day', cost: 0 }
     return { name: 'Make the Police Look Away', note: 'Clears up to three stars', cost: 500 }
   }
 

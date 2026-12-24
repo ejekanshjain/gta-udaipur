@@ -197,12 +197,12 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | --- | --- | --- | --- | --- |
 | Khamma Ghani, three times | Finish within 5 minutes | 3:17 to 4:48. The first lane was blocked by a cart and traffic, and is clear now | fast | fixed |
 | Kachori Express, twice | Finish within 7 minutes | 6:11 and 6:59. The clock was too short, and the police arrested you for bumps | fast | fixed |
-| Trouble at Lal Ghat, five times | A fight that takes some care | 1:13 to 1:25, 5 to 18% health lost | fast | fine |
+| Trouble at Lal Ghat, four times | A fight that takes some care | 1:13 to 1:25, 5 to 18% health lost | fast | fine |
 | Midnight on Pichola, four times | Land, steal the ledger, outrun two boats | 3:50 to 4:05. The boat stopped beside the steps or drifted off. It lands at the steps and stays put now | fast | fixed |
 | The White Fortuner, four times | You can keep up in traffic | 5:53 to 10:03. The route is shorter and Rocky slower now | fast | fixed |
 | Monsoon Climb, four times | A careful rider wins | 7:42 to 8:59, 3 to 8 falls, some with one retry. A rival behind you could still fail a race you had won | fast | fixed |
 | The Sun of Mewar, twice | Sneak in, drive out, lose the police | 5:19 and 5:51. The guards used to chase and shoot you across the city | fast | fixed |
-| Madri Fire, three times | Burn three trucks and get away | 6:28 and 6:51, in parts. Bullets hardly hurt the trucks, so you get sutli bombs. It was pitch dark, and an arrest brought the trucks back | fast, parts | fixed |
+| Madri Fire, twice | Burn three trucks and get away | 6:28 and 6:51, in parts. Bullets hardly hurt the trucks, so you get sutli bombs. It was pitch dark, and an arrest brought the trucks back | fast, parts | fixed |
 | Dabok Dash, twice | Stop the plane | 6:22 and 6:30 | fast | fine |
 | Eyes on the Hotel, twice | Three photos, then the plan | 4:30 and 4:50 | fast | fine |
 | Borrowed Wheels, tempo and truck | Deliver within 8 or 9 minutes | 9:25 and 9:43. The truck stood 8.5 km away, now 5 km | fast | fixed |

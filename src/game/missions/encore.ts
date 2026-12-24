@@ -827,7 +827,7 @@ export const ENCORE: MissionDef[] = [
             ['bullet', 13],
             ['bullet', 19]
           ])
-          await m.say('Pappu', 'A Fortuner! It is always a Fortuner!')
+          await m.say('Pappu', 'A Durbar! It is always a Durbar!')
           await wave([['fortuner', 14]])
         },
         async last => {
