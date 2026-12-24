@@ -7,7 +7,7 @@ import { ROAD } from '../world/data'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { rumble } from './gamepad'
-import { MOUNTS, type Mount, type Ridable, ridable } from './mounts'
+import { MOUNTS, type Mount, RIDABLE, type Ridable, ridable } from './mounts'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
 import { store } from './store'
@@ -77,6 +77,13 @@ export class Riding {
   private lastShout = -99
 
   constructor(private readonly g: Game) {
+    g.saves.add('mount', {
+      write: () => this.mine,
+      read: d => {
+        this.mine = RIDABLE.find(k => k === d) ?? null
+        this.friend = null
+      }
+    })
     const w = g.physics.world
     this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
     this.body.setEnabled(false)
@@ -145,7 +152,11 @@ export class Riding {
     this.g.stats[`bond_${this.kind}`] = clamp(this.bond(this.kind) + more, 0, 1)
   }
 
+  /** The kind of animal the hero rode last, kept in the save. */
+  private mine: Ridable | null = null
+
   private remember(a: Animal) {
+    if (ridable(a.kind)) this.mine = a.kind
     if (this.friend && this.friend !== a) this.g.fauna.release(this.friend)
     this.friend = a
   }
@@ -385,7 +396,8 @@ export class Riding {
     this.body.setEnabled(false)
     if (this.collider) this.g.physics.world.removeCollider(this.collider, false)
     this.collider = null
-    if (!a.dead) {
+    if (a.dead) this.mine = null
+    else {
       a.steerBy(null)
       this.remember(a)
       if (!this.g.fauna.owner(a)) this.g.fauna.keep(a)
@@ -1005,20 +1017,40 @@ export class Riding {
     return true
   }
 
-  /** Calls the last animal you rode. */
+  /** Calls the last animal you rode. One left far behind, or in an earlier game, walks in from out of view. */
   whistle() {
     const { g } = this
+    const { player } = g
+    if (this.beast) return
+    if (this.friend && (this.friend.dead || !g.animals.all.has(this.friend))) this.friend = null
+    if (!this.friend && !this.mine) return
+    player.person.play('wave', { upper: true })
+    if (!this.friend || this.friend.position.distanceTo(player.pos) > 90) this.fetch()
     const a = this.friend
-    if (!a || this.beast || a.position.distanceTo(g.player.pos) > 140) return
-    if (!g.animals.all.has(a)) {
-      this.friend = null
+    if (!a) return
+    a.behave('follow', player.pos)
+    a.cry('call')
+    g.later(20, () => {
+      if (this.friend === a && !a.rein && !a.dead) a.behave('idle')
+    })
+  }
+
+  /** Puts the hero's animal on open ground behind the camera. */
+  private fetch() {
+    const { g } = this
+    const { pos } = g.player
+    if (!this.mine) return
+    for (let i = 0; i < 16; i++) {
+      const a = g.camera.yaw + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.16
+      const far = 16 + (i % 4) * 5
+      const x = pos.x + Math.sin(a) * far
+      const z = pos.z + Math.cos(a) * far
+      const y = g.surface(x, z)
+      if (g.world.shoreAt(x, z) < 4 || g.solidAt(x, z, y) || Math.abs(y - pos.y) > 4) continue
+      if (this.friend) g.fauna.drop(this.friend)
+      this.friend = g.fauna.adopt(this.mine, x, z, a + Math.PI)
       return
     }
-    g.player.person.play('wave', { upper: true })
-    a.behave('follow', g.player.pos)
-    g.later(14, () => {
-      if (this.friend === a && !a.rein) a.behave('idle')
-    })
   }
 
   /** Where the camera orbits. */

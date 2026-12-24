@@ -1417,6 +1417,14 @@ export const SPECS: Spec[] = [
     up: [0, 1, 0],
     height: 1.8,
     shift: [0.16, 0, 0],
+    // The ears of a Marwari horse curl in until their tips almost touch.
+    shape: p => {
+      if (p.y < 1.7 || p.x < 0.2 || p.x > 0.5 || p.z < 0.72 || p.z > 1.12) return
+      const k = (p.y - 1.7) / 0.09
+      p.y = 1.7 + (p.y - 1.7) * 1.35
+      p.x += (0.36 - p.x) * 0.55 * k * k
+      p.z += (0.915 - p.z) * 0.62 * k * k
+    },
     split: { test: m => m === 1, triangles: 3600 },
     triangles: 8500,
     joints: {
