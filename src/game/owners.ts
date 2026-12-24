@@ -78,6 +78,11 @@ export class Owners {
     let over = 0
     n.act = dt => {
       const { player } = g
+      // A shot or a blaze scares them out of it.
+      if (n.mood !== 'calm') {
+        n.act = null
+        return false
+      }
       t += dt
       const d = n.pos.distanceTo(v.position)
       const mine = player.vehicle === v

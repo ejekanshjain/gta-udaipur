@@ -66,7 +66,6 @@ export class Npc {
 
   setMood(m: Mood) {
     if (this.mood === m || this.mood === 'dead') return
-    if (m !== 'calm') this.act = null
     this.mood = m
     this.since = 0
   }
