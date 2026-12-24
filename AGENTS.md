@@ -64,11 +64,14 @@ Measured on medium with `bun tools/bench.mjs`, with the graphics card to itself:
 | High: Jagdish Chowk, Fateh Sagar | 55, 47 | 44, 35 fps | 15 to 17 |
 | Low: Jagdish Chowk | 60 | 54 fps | 10 |
 
+- Run `bun tools/bench.mjs --check` alone on the graphics card before you land anything visible. It takes under two minutes and fails when a scene goes over its budget of triangles, draw calls, or graphics card time. It names what draws the most there. Make your change cheaper, and leave the budgets alone.
 - Run `bun tools/bench.mjs --label name` before and after any change to drawing or streaming. `--table before after` compares two runs, and each long frame names the system that caused it.
 - Run `bun tools/stutter.mjs --label name` after you add anything that appears during play. It plays with real keys and names the functions behind every frame over 22 ms.
 - A new material needs a line in `src/game/warm.ts`, or its shader freezes the picture for 100 ms or more when it first shows.
 - Load pictures with `loadTexture` in `src/render/textures.ts`. `THREE.TextureLoader` decodes them on the main thread.
 - The picture is drawn at 65 to 80 percent of the window on medium and scaled up. The size follows the graphics card time, so keep a still view under 13 ms.
+- Shadows come from simpler shapes than the picture: a vehicle's coarser levels, and a stand-in for each person on `LAYER.shade`.
+- `src/render/occlusion.ts` leaves out landmarks and distant tiles that houses cover completely. Anything new that is large, static, and far away should go through its `watch()`.
 - Static meshes go through `solid()` in `src/render/shadows.ts`. Their sun shadows are cached, and only people, animals, and vehicles are drawn into the shadow map every frame.
 
 - Keep a frame under 400 draw calls and 1.5 million triangles, shadows included.
