@@ -67,6 +67,9 @@ Cloth comes from these parts of `bake_people_looks.mjs` and `bake_people_texture
 - `drape` names the cut, which decides the folds: `top` is `shirt`, `tee`, `kurta`, `robe`, `knit`, `tight`, or `coat`, and `bottom` is `jeans`, `trousers`, `pyjama`, `churidar`, or `tight`. `DRAPE` holds the cut of each source body. `sharp` from 0 to 1 pinches the valleys, and `more` scales one recipe, such as `{ fall: 1.4 }`.
 - The alpha of the atlas stores the fold height of cloth, 9 mm either side of 0.775. Looks with a normal map get their folds there too.
 - A gold border is gota patti. Give a tile `border` or `bands` with a `gold` colour.
+- `SHAWL`, `MUFFLER`, `APRON`, and `waistband()` are cuts for the `sash` garment: a shawl round both shoulders, a muffler, a bib apron, and a cloth tied at the waist.
+- `when: 'cold'` or `when: 'rain'` keeps a look out of the crowd at other times. `elder: true` gives the stoop and the slow walk of age.
+- `EXTRA` at the end of the file adds a watch, spectacles, anklets, or a build to a look by name.
 
 These fields in `bake_people_looks.mjs` shape a face:
 

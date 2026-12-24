@@ -3,6 +3,7 @@ import type { Prop } from './props'
 
 export type Move = 'walk' | 'run' | 'sprint'
 export type Action =
+  | 'umbrella'
   | 'punchL'
   | 'punchR'
   | 'kick'
@@ -185,6 +186,12 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   },
   cane: { clips: ['cane'], loop: true, fade: 0.4, props: [['stick', 'handR']] },
   chai: { clips: ['chai'], loop: true, fade: 0.4, props: [['glass', 'handR']] },
+  umbrella: {
+    clips: ['chai'],
+    loop: true,
+    fade: 0.4,
+    props: [['umbrella', 'handR', [0, 0, 0], [0, 0, 0]]]
+  },
   paper: { clips: ['paper'], loop: true, fade: 0.4, props: [['paper', 'handR']] },
   knock: { clips: ['knock'], fade: 0.25 },
   push: { clips: ['push'], loop: true, fade: 0.3 },

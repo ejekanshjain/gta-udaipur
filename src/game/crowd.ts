@@ -162,10 +162,14 @@ export class Crowd {
       const hour = this.g.view.sky.hour
       // Nobody wears the clothes of someone who is already close by, or the street fills with twins.
       const worn = new Set(this.all.filter(n => n.pos.distanceTo(P) < 28).map(n => n.look))
+      const rain = this.g.weather.rain > 0.2
+      const cold = hour < 9.5 || hour > 18.5
       const out = list.filter(l => {
-        const { child, hours } = people.info(l)
+        const { child, hours, when } = people.info(l)
         return (
-          (!child || (hour > 7 && hour < 19)) && (!hours || (hour > hours[0] && hour < hours[1]))
+          (!child || (hour > 7 && hour < 19)) &&
+          (!hours || (hour > hours[0] && hour < hours[1])) &&
+          (!when || (when === 'rain' ? rain : cold && !rain))
         )
       })
       const fresh = out.filter(l => !worn.has(l))
@@ -178,9 +182,13 @@ export class Crowd {
           node: this.towards(hit.edge, Math.random() < 0.7),
           s: hit.s,
           side,
-          pace: 1.05 + Math.random() * 0.5
+          pace: (1.05 + Math.random() * 0.5) * (people.info(look).elder ? 0.76 : 1)
         })
-        if (roll < 0.08) n.person.play(roll < 0.04 ? 'phone' : 'text', { loop: true, upper: true })
+        // One walker in three opens an umbrella in the rain.
+        if (rain && roll > 0.5 && !n.person.isChild)
+          n.person.play('umbrella', { loop: true, upper: true })
+        else if (roll < 0.08)
+          n.person.play(roll < 0.04 ? 'phone' : 'text', { loop: true, upper: true })
       } else this.loiter(n, hit.dx, hit.dz, side)
       return
     }

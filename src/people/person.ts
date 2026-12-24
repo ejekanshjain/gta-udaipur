@@ -134,14 +134,17 @@ const HURT = mien({
 })
 const LIFELESS = mien({ jaw: 0.06, lid: 0.72 })
 
-/** Mouth shapes of speech: open, spread, rounded, closed, and teeth on the lip. */
+/**
+ * Mouth shapes of speech: open, spread, rounded, closed, and teeth on the lip. They are sized for a calm voice, which
+ * barely parts the teeth. A shout scales them up.
+ */
 const VISEMES = [
-  mien({ jaw: 0.13, wide: 0.4, upper: 1, lower: 1.2 }),
-  mien({ jaw: 0.075, wide: 2.4, upper: 1, lower: 1 }),
-  mien({ jaw: 0.1, wide: -2.8, upper: 0.4, lower: 0.8 }),
-  mien({ jaw: 0.05, wide: -3.6, upper: 0.9, lower: 0.4 }),
+  mien({ jaw: 0.082, wide: 0.3, upper: 0.7, lower: 0.85 }),
+  mien({ jaw: 0.048, wide: 1.7, upper: 0.7, lower: 0.7 }),
+  mien({ jaw: 0.064, wide: -2.1, upper: 0.3, lower: 0.6 }),
+  mien({ jaw: 0.034, wide: -2.7, upper: 0.65, lower: 0.3 }),
   mien({ jaw: -0.01, wide: -0.2, upper: -0.7, lower: -0.7 }),
-  mien({ jaw: 0.02, wide: 0.6, upper: 0.7, lower: -1.1 })
+  mien({ jaw: 0.016, wide: 0.45, upper: 0.5, lower: -0.8 })
 ]
 /** The closed mouth between phrases. */
 const SHUT = 4
@@ -461,7 +464,9 @@ export class Person {
         this.owed = Math.max(this.owed, 1e-3)
       })
       .catch(e => console.error(e))
-    return (look.info.size ?? 1) * (look.info.variants ? 0.965 + tall * 0.07 : 1)
+    // The short among the old are the most bent.
+    this.aged = look.info.elder ? 0.12 + (1 - tall) * 0.16 : 0
+    return (look.info.size ?? 1) * (look.info.variants ? 0.95 + tall * 0.1 : 1)
   }
 
   /**
@@ -487,8 +492,10 @@ export class Person {
   private readonly goals = LIMBS.map(() => ({ at: new THREE.Vector3(), w: 0, want: 0, grip: 0 }))
   private reaching = false
 
-  /** Bends the trunk forward, in radians: ducking under a roof, or the stoop of age. */
+  /** Bends the trunk forward, in radians, to duck under a roof or into a car. */
   stoop = 0
+  /** The stoop of age, which stays. */
+  private aged = 0
 
   /**
    * Tells a driver or rider what the vehicle does: how far the wheel or handlebar is turned, in radians, and the speed
@@ -945,7 +952,8 @@ export class Person {
     rig.fk()
     if (this.seatMix > 0 && this.hands) this.steer(ease(this.seatMix))
     if (this.seatMix > 0) this.drive(dt, ease(this.seatMix), e)
-    if (this.stoop) this.bow(this.stoop)
+    const bend = this.stoop + this.aged * (1 - this.seatMix)
+    if (bend) this.bow(bend)
     const riding = this.mount?.apply(rig, dt, this.root, this.scale)
     if (riding) for (const s of SIDES) this.curl(s, 0.95)
     else if (this.mount?.gone) this.mount = null
@@ -1614,15 +1622,17 @@ export class Person {
   private face(dt: number, speaks: number) {
     const { rig, mien, nod, eyes } = this
     if (this.voice !== null) speaks = this.lipsync(dt, this.voice)
-    else if (speaks > 0.1) this.speak(dt)
-    else {
+    else if (speaks > 0.1) {
+      this.speak(dt)
+      speaks *= 0.85
+    } else {
       this.viseme = VISEMES[SHUT]
       this.stress *= Math.exp(-dt * 6)
     }
     const mood = MOODS[this.mood]
     this.pain = Math.max(0, this.pain - dt * 0.9)
     const slow = 1 - Math.exp(-dt * 6)
-    const quick = 1 - Math.exp(-dt * 22)
+    const quick = 1 - Math.exp(-dt * 16)
     for (let k = 0; k < mien.length; k++) {
       let want = mood[k]
       want += HURT[k] * this.pain
@@ -1689,7 +1699,8 @@ export class Person {
         this.stress = 0.4 + loud * 0.5
       }
     }
-    return clamp(loud * 1.7, 0, 1)
+    // A calm line stays small. Only a raised voice opens the mouth wide.
+    return clamp(loud * 1.7, 0, 1) * (0.75 + 0.9 * THREE.MathUtils.smoothstep(loud, 0.55, 0.9))
   }
 
   /** A small nod, as listeners give at the end of a phrase. */

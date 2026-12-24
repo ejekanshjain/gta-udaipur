@@ -4,12 +4,12 @@
  */
 
 const SKIN = {
-  fair: '#b0836a',
-  wheat: '#a0735a',
-  olive: '#96705a',
-  brown: '#875d46',
-  dusk: '#775039',
-  deep: '#64422f'
+  fair: '#a87c5f',
+  wheat: '#986a4d',
+  olive: '#8b6247',
+  brown: '#7d543b',
+  dusk: '#6d4731',
+  deep: '#5b3b29'
 }
 const BLACK = '#15110f'
 const GREY = '#5d5853'
@@ -171,13 +171,80 @@ const woman = o => ({
   hair: BLACK,
   eyes: EYES,
   size: 0.935,
-  skin: SKIN.fair,
+  skin: SKIN.wheat,
   kajal: 0.35,
   areas: [],
   strands: { lashes: { long: 0.009 } },
   ...o
 })
 const CITY = ['old', 'modern']
+
+const mirror = half => [
+  ...half,
+  ...half
+    .slice(0, -1)
+    .reverse()
+    .map(([x, y, z, w, dx, dy, dz, c]) => [-x, y, z, w, -dx, dy, dz, c])
+]
+/** A wool shawl round both shoulders: over the upper arms and the back, with both ends hanging in front. */
+const SHAWL = {
+  nu: 14,
+  nv: 52,
+  gap: 0.013,
+  path: mirror([
+    [0.095, 0.94, 0.19, 0.06, 1, 0, 0, 0.2],
+    [0.1, 1.18, 0.185, 0.072, 1, 0, 0, 0.24],
+    [0.135, 1.4, 0.12, 0.115, 1, 0.1, 0, 0.34],
+    [0.155, 1.485, -0.03, 0.135, 0.85, -0.5, 0, 0.38],
+    [0, 1.36, -0.17, 0.15, 0, -1, 0, 0.42]
+  ]),
+  pins: [[0.28, 0.72, 2]]
+}
+/** A muffler wound once round the neck, with one end longer than the other. */
+const MUFFLER = {
+  nu: 7,
+  nv: 40,
+  gap: 0.011,
+  path: GAMCHA.path.map((q, i) => [
+    q[0] * 0.78,
+    i === 0 ? 1.12 : i === 8 ? 1.24 : q[1],
+    q[2],
+    0.03,
+    ...q.slice(4, 7),
+    0.085
+  ]),
+  pins: [[0.38, 0.62, 2]]
+}
+/** A cloth tied round the waist, as a kamarband or the towel of a man at work. */
+const waistband = (y, wide, rx = 0.18, rz = 0.14) => ({
+  nu: 5,
+  nv: 44,
+  gap: 0.009,
+  path: Array.from({ length: 13 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2
+    return [Math.sin(a) * rx, y, Math.cos(a) * rz, wide / 2, 0, 1, 0, wide * 1.25]
+  }),
+  pins: [[0, 1, 2]],
+  weights: /Spine|Pelvis/
+})
+/** A bib apron from the chest to the middle of the thigh. */
+const APRON = {
+  nu: 9,
+  nv: 30,
+  gap: 0.012,
+  on: 'all',
+  path: [
+    [0, 1.33, 0.14, 0.09, 1, 0, 0, 0.18],
+    [0, 1.14, 0.17, 0.13, 1, 0, 0, 0.27],
+    [0, 0.98, 0.18, 0.17, 1, 0, 0, 0.36],
+    [0, 0.7, 0.17, 0.18, 1, 0, 0, 0.38]
+  ],
+  pins: [
+    [0, 0.06],
+    [0.5, 0.6, 2]
+  ],
+  weights: /Spine|Pelvis/
+}
 /** Centimetres of a turban tile. The widths repeat each print a whole number of times, so no seam shows. */
 const TURBAN = [40.95, 34]
 const JEANS = { on: 'bottom', color: '#33475f', denim: 1, slot: 'b', contrast: 0.9 }
@@ -211,6 +278,11 @@ const pocket = (x, y, w = 0.095, h = 0.1) => {
 }
 /** The turned-up hem of a kurta at height y, and its cuffs. */
 const hems = y => [
+  // The side slits stand open: a dark wedge that widens towards the hem.
+  stitch(
+    `(arm < 0.05) * (ax > 0.09) * (y > ${y}) * (y < ${y + 0.2}) * (np.abs(z + 0.01) < (${y + 0.2} - y) * 0.11)`,
+    0.42
+  ),
   stitch(`(np.abs(y - ${y + 0.022}) < 0.003)`, 0.8),
   stitch(`(y < ${y + 0.022}) * (y > ${y - 0.02})`, 0.95),
   stitch('(np.abs(arm - 1.82) < 0.014)', 0.78)
@@ -945,11 +1017,19 @@ export const LOOKS = [
         colors: ['#a3151c', '#f0dcae', '#e8a93a'],
         cm: TURBAN,
         gold: '#d8a645'
+      },
+      kamarband: {
+        print: 'bandhani',
+        colors: ['#a3151c', '#f0dcae', '#e8a93a'],
+        cm: [120, 26],
+        kind: 'cloth'
       }
     },
     wear: [
       ['turban', { wraps: 9, bulk: 0.026, tail: 0.5, fan: 0.09 }],
-      ['mala', { drop: 0.24, bead: 0.0055 }]
+      ['mala', { drop: 0.24, bead: 0.0055 }],
+      // The red kamarband of a palace retainer, in the bandhani of his safa.
+      ['sash', { tile: 'kamarband', ...waistband(1.0, 0.16) }]
     ]
   }),
   man({
@@ -1009,7 +1089,37 @@ export const LOOKS = [
     normal: 512,
     size: 0.99,
     skin: SKIN.olive,
-    stubble: 0.1
+    stubble: 0.1,
+    // A cream shawl over one shoulder, dark glasses, and gold: a man who wants to be taken for a minister.
+    tiles: {
+      shawl: {
+        print: 'khadi',
+        colors: ['#e6dcc2'],
+        cm: [190, 50],
+        kind: 'cloth',
+        border: { gold: '#c9982e', wide: 3 }
+      }
+    },
+    wear: [
+      [
+        'sash',
+        {
+          tile: 'shawl',
+          ...SHOULDER,
+          nu: 11,
+          path: SHOULDER.path.map(q => [
+            q[0],
+            q[1],
+            q[2],
+            q[3] * 1.12,
+            ...q.slice(4, 7),
+            q[7] * 1.3
+          ])
+        }
+      ],
+      ['glasses', { wide: 0.027, high: 0.0205, lens: true }],
+      ['mala', { drop: 0.12, bead: 0.0036, n: 64, wide: 0.75, gold: true }]
+    ]
   }),
   man({
     id: 'enforcer',
@@ -1042,7 +1152,22 @@ export const LOOKS = [
       { on: 'bottom', color: '#2e3138', denim: 1 },
       { on: 'shoes', color: '#1b1614' }
     ],
-    wear: [['mala', { drop: 0.1, bead: 0.0028, n: 72, wide: 0.72 }]]
+    // Every one of Rocky's men knots the same red and black cloth round his neck.
+    tiles: {
+      gamcha: { print: 'check', colors: ['#b3161c', '#151214'], cm: [150, 30], kind: 'cloth' }
+    },
+    wear: [
+      ['mala', { drop: 0.1, bead: 0.0028, n: 72, wide: 0.72 }],
+      [
+        'sash',
+        {
+          tile: 'gamcha',
+          ...MUFFLER,
+          nu: 8,
+          path: MUFFLER.path.map(q => [...q.slice(0, 3), 0.04, ...q.slice(4, 7), 0.11])
+        }
+      ]
+    ]
   }),
   man({
     id: 'driver',
@@ -2421,7 +2546,9 @@ export const LOOKS = [
     wear: [
       ['dhoti'],
       ['sash', { tile: 'gamcha', ...GAMCHA }],
-      ['mala', { drop: 0.22, bead: 0.007 }]
+      ['mala', { drop: 0.22, bead: 0.007 }],
+      // A long string of rudraksha over it.
+      ['mala', { drop: 0.38, bead: 0.013, n: 46, front: true }]
     ]
   }),
 
@@ -2476,7 +2603,365 @@ export const LOOKS = [
     tiles: { bag: { color: '#8a2f5a', cm: [70, 45], slot: 'c' } },
     variants: [{}, { c: '#2f4a7a' }, { c: '#7a5a2f' }],
     wear: [['bag', { size: 0.85 }]]
-  }
+  },
+
+  // Story characters, each with one garment nobody else wears.
+  man({
+    // Pappu Mechanic: a boiler shirt with his own grease on it, and the red rag he wipes everything with.
+    id: 'pappu',
+    sculpt: { full: 6, jowl: 4, nostrils: 0.14, noseLong: 1, brow: 1 },
+    strands: {
+      scalp: { comb: 'crop', long: 0.022, puff: 0.006, messy: 0.5 },
+      moustache: { style: 'handlebar', size: 1.25, dense: 1.3 }
+    },
+    body: 'Male_Adult_08',
+    head: 'Male_Adult_14',
+    skin: SKIN.dusk,
+    stubble: 0.35,
+    size: 0.93,
+    gait: 'm_stroll',
+    bangles: ['#b4b6b8'],
+    paint: [
+      { on: 'top', print: 'khadi', colors: ['#35557a'], contrast: 0.8 },
+      { on: 'bottom', color: '#2b3340', denim: 1, contrast: 0.9 },
+      { on: 'shoes', color: '#2a1d16' },
+      ...placket(0.95, 1.42, { button: '#c9c4b8', step: 0.085 }),
+      ...pocket(0.05, 1.27, 0.1, 0.11),
+      ...pocket(-0.15, 1.27, 0.1, 0.11),
+      // Grease where he wipes his hands, and on the thighs.
+      stitch(
+        '(K != 2) * (z > 0) * smooth(1.2, 1.0, y) * smooth(0.82, 0.95, y) * smooth(0.2, 0.05, ax)',
+        0.62
+      ),
+      stitch(
+        '(z > 0) * smooth(0.85, 0.7, y) * smooth(0.5, 0.62, y) * smooth(0.03, 0.09, ax) * smooth(0.17, 0.12, ax)',
+        0.66
+      )
+    ],
+    shapeBody: girth(0.055, 0.015),
+    tiles: { rag: { print: 'check', colors: ['#b3261f', '#e6d9c0'], cm: [70, 34], kind: 'cloth' } },
+    wear: [
+      [
+        'sash',
+        {
+          tile: 'rag',
+          ...SHOULDER,
+          nu: 8,
+          path: SHOULDER.path.map(q => [q[0], Math.max(q[1], 1.14), ...q.slice(2)])
+        }
+      ],
+      ['bangles', { count: 1, arms: ['R'] }]
+    ]
+  }),
+  woman({
+    // The widow of the haveli: plain white, head covered, no bangles and no bindi.
+    ...blouse(SKIN.dusk, '#e4ded2', { hem: 0.99, sleeve: 1.1 }),
+    id: 'widow',
+    ...knot(0.8, GREY),
+    elder: true,
+    sculpt: {
+      hollow: 4,
+      cheekbone: 2,
+      noseLong: 2.5,
+      noseHook: 1,
+      lips: -0.5,
+      eyes: -0.1,
+      brow: 1
+    },
+    strands: { scalp: { comb: 'part', long: 0.05, puff: 0.002 } },
+    greying: { dark: '#4a4642', share: 0.8 },
+    head: 'Female_Adult_11',
+    face: 'Female_Adult_06',
+    cards: false,
+    hair: GREY,
+    gait: 'f_slow',
+    size: 0.9,
+    tiles: {
+      skirt: {
+        print: 'khadi',
+        colors: ['#e6e0d4'],
+        cm: [90, 98],
+        bands: [{ at: 93, wide: 5, color: '#8f9aa3' }]
+      },
+      odhni: {
+        print: 'khadi',
+        colors: ['#e9e4d9'],
+        cm: [150, 105],
+        border: { gold: '#9aa3ab', wide: 2.5 }
+      }
+    },
+    wear: [
+      ['trim'],
+      ['skirt', { ...SAREE_SKIRT, flare: 1.8 }],
+      ['odhni', { wide: 1.4, long: 1.05 }],
+      ['mala', { drop: 0.2, bead: 0.0045, n: 54 }]
+    ],
+    beads: '#6b4a2e'
+  }),
+  man({
+    // Munna: a yard boy in a football shirt, with a checked cloth knotted at the waist.
+    id: 'munna',
+    sculpt: { hollow: 2, cheekbone: 2, noseLong: -0.5, jaw: -1, eyes: 0.05, lips: 0.5 },
+    strands: { scalp: { comb: 'side', long: 0.06, puff: 0.014, messy: 0.5 } },
+    body: 'Male_Adult_09',
+    head: 'Male_Adult_10',
+    face: 'Male_Adult_21',
+    skin: SKIN.dusk,
+    size: 0.9,
+    stubble: 0.08,
+    bangles: ['#b3202a', '#d8a53a'],
+    paint: [
+      { on: 'top', print: 'stripe', colors: ['#e3b21c', '#1f4a9a', 0.82], contrast: 0.7 },
+      { on: 'bottom', color: '#4a5a6e', denim: 1, contrast: 0.9 },
+      { on: 'shoes', color: '#3a4a8a', contrast: 0.7 }
+    ],
+    shapeBody: girth(-0.02, -0.008),
+    tiles: {
+      waist: { print: 'check', colors: ['#2f6a8a', '#e9e2d0'], cm: [120, 28], kind: 'cloth' }
+    },
+    wear: [
+      ['sash', { tile: 'waist', ...waistband(0.99, 0.11, 0.165, 0.125) }],
+      ['bangles', { count: 2, arms: ['R'] }]
+    ]
+  }),
+  woman({
+    // Raftaar Rani: a black rider's jacket, a red scarf, and dark glasses.
+    id: 'rani',
+    ...knot(0),
+    sculpt: { jaw: 1.5, cheekbone: 2.5, noseLong: 1, lips: 0.6, eyes: 0.02, wide: -0.02 },
+    strands: { lashes: { long: 0.0095 }, scalp: { comb: 'part', long: 0.06, puff: 0.004 } },
+    body: 'Female_Adult_03',
+    head: 'Female_Adult_11',
+    face: 'Female_Adult_12',
+    cards: false,
+    skin: SKIN.olive,
+    size: 0.955,
+    kajal: 0.6,
+    paint: [
+      { on: 'top', color: '#1b1a1c', contrast: 0.9, hard: true },
+      { on: 'bottom', color: '#232a36', denim: 1, contrast: 0.9 },
+      { on: 'shoes', color: '#191514' },
+      // The zip and the seams of the jacket.
+      {
+        on: 'all',
+        color: '#b9b4a8',
+        hard: true,
+        where: '(K == 1) * (z > 0) * (np.abs(x - 0.012) < 0.0035) * (y > 1.0) * (y < 1.47)'
+      },
+      stitch('(K == 1) * (np.abs(y - 1.03) < 0.004)', 1.5),
+      stitch(
+        '(K == 1) * (z > 0) * (ax > 0.07) * (ax < 0.15) * (np.abs(y - 1.14 - 0.3 * (ax - 0.07)) < 0.004)',
+        1.6
+      )
+    ],
+    tiles: { scarf: { print: 'khadi', colors: ['#c2202c'], cm: [150, 24], kind: 'cloth' } },
+    wear: [
+      ['braid', { long: 0.34, size: 0.95 }],
+      ['glasses', { wide: 0.028, high: 0.021, lens: true }],
+      ['earrings', { drop: 0.006 }],
+      ['sash', { tile: 'scarf', ...MUFFLER }],
+      ['bangles', { count: 1, arms: ['L'] }]
+    ],
+    bangles: ['#b4b6b8']
+  }),
+  man({
+    // Ustad Rahim: an old locksmith in a charcoal waistcoat, a crochet cap, and round glasses.
+    id: 'ustad',
+    sculpt: { noseLong: 3.5, noseHook: 2.5, hollow: 4, cheekbone: 2, brow: 2, long: 2, eyes: -0.1 },
+    strands: {
+      scalp: { comb: 'back', long: 0.03 },
+      beard: { long: 0.075, side: 0.03, per: 4 },
+      moustache: { style: 'chevron', size: 0.85 }
+    },
+    greying: { pale: '#e4e0d8', share: 0.9 },
+    beardGrey: { dark: '#8d877e', share: 0.85 },
+    ...kurta({ color: '#b9c2c4', slot: undefined }, '#d9d6cc', waistcoat('#3a3b3f', '#8a8478')),
+    head: 'Male_Adult_05',
+    elder: true,
+    cards: false,
+    skin: SKIN.dusk,
+    hair: WHITE,
+    beard: '#e2ded6',
+    gait: 'm_stroll',
+    size: 0.91,
+    shapeBody: (p, n, d) => raised(p, n) + girth(-0.012)(p, n, d),
+    tiles: { cap: { print: 'zari', colors: ['#ebe8de', '#d6d0c0'], scale: 0.4, cm: [60, 30] } },
+    wear: [
+      ['cap', { kind: 'taqiyah' }],
+      ['glasses', { wide: 0.022, high: 0.021 }]
+    ]
+  }),
+
+  // Winter and rain. `when` keeps them off the street at other times.
+  man({
+    // An old man with a shawl round his shoulders against the morning cold.
+    id: 'shawl_m',
+    when: 'cold',
+    sculpt: { hollow: 4, cheekbone: 3, noseLong: 2.5, noseHook: 1.5, brow: 2, eyes: -0.12 },
+    strands: {
+      scalp: { comb: 'crop', long: 0.024 },
+      moustache: { style: 'rajput', size: 1.2, dense: 1.3 }
+    },
+    greying: { share: 0.85 },
+    areas: ['old', 'village', 'modern'],
+    ...kurta({ color: '#dcd5c4', slot: undefined }, { on: 'bottom', color: '#ded6c4' }),
+    head: 'Male_Adult_20',
+    face: 'Male_Adult_05',
+    elder: true,
+    cards: false,
+    skin: SKIN.dusk,
+    hair: GREY,
+    beard: '#c9c3b8',
+    stubble: 0.35,
+    gait: 'm_stroll',
+    size: 0.925,
+    hide: (_, y) => y > 0.1 && y < 0.6,
+    shapeBody: girth(-0.01),
+    tiles: {
+      turban: { print: 'khadi', colors: ['#c9441f'], cm: TURBAN, slot: 'c' },
+      dhoti: { print: 'khadi', colors: ['#ddd4c0'], cm: [70, 60] },
+      shawl: {
+        print: 'khadi',
+        colors: ['#7a6248'],
+        cm: [200, 84],
+        kind: 'cloth',
+        slot: 'a',
+        border: { band: '#3a2e26', gold: '#b9a27a', wide: 1.5 }
+      }
+    },
+    variants: [
+      {},
+      { a: '#4f5a52', c: '#d9a01c' },
+      { a: '#7a3a36', c: '#e2dac8' },
+      { a: '#5a5a66', c: '#b3202f' }
+    ],
+    wear: [
+      ['dhoti'],
+      ['turban', { wraps: 9, bulk: 0.04, roll: 0.02, twist: 1.5, tail: 0.3 }],
+      ['sash', { tile: 'shawl', ...SHAWL }]
+    ]
+  }),
+  woman({
+    // A saree with a wool shawl over both shoulders, which hides the pallu.
+    ...blouse(SKIN.olive, '#7a2a3a', { hem: 1.06, sleeve: 0.9 }),
+    id: 'shawl_f',
+    when: 'cold',
+    ...knot(0.75),
+    sculpt: { full: 3, lips: 0.6, noseLong: 1.5, jowl: 1 },
+    strands: { lashes: { long: 0.009 }, scalp: { comb: 'part', long: 0.055, puff: 0.003 } },
+    areas: ['old', 'modern'],
+    head: 'Female_Adult_11',
+    cards: false,
+    face: 'Female_Adult_14',
+    bindi: '#a01020',
+    sindoor: true,
+    gait: 'f_slow',
+    size: 0.92,
+    tiles: {
+      skirt: saree(['#2f5a6a', '#e9dcb8', '#d9a53a'], { print: 'buti' }).skirt,
+      shawl: {
+        print: 'khadi',
+        colors: ['#6a2630'],
+        cm: [200, 84],
+        kind: 'cloth',
+        slot: 'c',
+        border: { gold: '#c99a3c', wide: 2 }
+      }
+    },
+    variants: [
+      {},
+      { a: '#7a3a5a', c: '#3f4a3a' },
+      { a: '#a05a1f', c: '#4a2a4a' },
+      { a: '#3f6a45', c: '#6e5a48' }
+    ],
+    wear: [
+      ['trim'],
+      ['earrings', { drop: 0.014 }],
+      ['nosepin'],
+      ['skirt', SAREE_SKIRT],
+      ['sash', { tile: 'shawl', ...SHAWL }],
+      ['bangles', { count: 3 }]
+    ]
+  }),
+  man({
+    // A padded jacket and a muffler, as half the city wears before the sun is up.
+    id: 'jacket',
+    when: 'cold',
+    sculpt: { full: 2, noseLong: 1.5, jaw: 1, eyes: -0.05 },
+    strands: {
+      scalp: { comb: 'side', long: 0.04, puff: 0.004 },
+      moustache: { style: 'chevron', size: 1.15, dense: 1.2 }
+    },
+    areas: ['old', 'modern', 'village'],
+    body: 'Male_Adult_05',
+    head: 'Male_Adult_08',
+    face: 'Medical_Male_01',
+    skin: SKIN.brown,
+    paint: [
+      { on: 'top', color: '#5a6a4a', slot: 'a', contrast: 0.8 },
+      { on: 'bottom', color: '#4a4238', slot: 'b' },
+      { on: 'shoes', color: '#2a2622' }
+    ],
+    tiles: {
+      muffler: {
+        print: 'check',
+        colors: ['#7a2f35', '#d9cdb4'],
+        cm: [150, 22],
+        kind: 'cloth',
+        slot: 'c'
+      }
+    },
+    variants: [
+      {},
+      { a: '#3a4a66', c: '#5a5a5e' },
+      { a: '#2e2c2c', b: '#3a4050', c: '#c98a1f' },
+      { a: '#6a3a32', c: '#2f4a3a' }
+    ],
+    wear: [
+      ['sash', { tile: 'muffler', ...MUFFLER }],
+      ['bangles', { count: 1, arms: ['L'], at: 0.9 }]
+    ],
+    bangles: ['#2a2420']
+  }),
+  man({
+    // A halwai at his pan: a vest, a bib apron, and a cloth on the shoulder for his hands.
+    id: 'cook',
+    sculpt: { full: 7, jowl: 5, nostrils: 0.12, noseLong: 0.5 },
+    strands: {
+      scalp: { comb: 'crop', long: 0.02 },
+      moustache: { style: 'handlebar', size: 1.15, dense: 1.2 }
+    },
+    areas: ['old'],
+    body: 'Male_Adult_09',
+    head: 'Male_Adult_14',
+    skin: SKIN.brown,
+    hair: '#231f1c',
+    size: 0.93,
+    gait: 'm_stroll',
+    paint: [
+      { on: 'top', color: '#e6e1d4', contrast: 0.6 },
+      { on: 'bottom', print: 'check', colors: ['#6e86a0', '#d8dde0'], scale: 1.6, contrast: 0.7 },
+      { on: 'shoes', color: '#5a3520', contrast: 0.7 }
+    ],
+    shapeBody: girth(0.075, 0.02),
+    tiles: {
+      apron: { print: 'khadi', colors: ['#c9c2b0'], cm: [40, 66], kind: 'cloth', slot: 'c' },
+      rag: { print: 'check', colors: ['#c98a1f', '#efe6d2'], cm: [90, 30], kind: 'cloth' }
+    },
+    variants: [{}, { c: '#8a9aa6' }, { c: '#b9a27a' }],
+    wear: [
+      ['sash', { tile: 'apron', ...APRON }],
+      [
+        'sash',
+        {
+          tile: 'rag',
+          ...SHOULDER,
+          nu: 8,
+          path: SHOULDER.path.map(q => [q[0], Math.max(q[1], 1.16), ...q.slice(2)])
+        }
+      ]
+    ]
+  })
 ]
 
 /** The cut of the clothes on each source body, which decides how they fold. A look may name its own in `drape`. */
@@ -2500,3 +2985,37 @@ const DRAPE = {
   Female_Child_01: { top: 'tee', bottom: 'jeans' }
 }
 for (const l of LOOKS) if (l.body) l.drape = { ...DRAPE[l.body], ...l.drape }
+
+/** Small things people carry, by look: a watch, spectacles, anklets, and a build. They are added here so the looks above stay readable. */
+const WATCH = ['bangles', { count: 1, arms: ['L'], at: 0.9 }]
+const ANKLETS = ['bangles', { count: 1, ankle: true }]
+const EXTRA = {
+  shirt_1: { wear: [WATCH], bangles: ['#b4b6b8'], build: -0.012 },
+  shirt_2: { wear: [WATCH, ['glasses', {}]], bangles: ['#2a2420'], build: 0.03 },
+  student_m: { wear: [WATCH], bangles: ['#1c1c20'], build: -0.018 },
+  tshirt: { wear: [WATCH], bangles: ['#b4b6b8'] },
+  youth: { wear: [WATCH], bangles: ['#c9a03c'], build: -0.015 },
+  shopkeeper: { wear: [WATCH, ['glasses', {}]], bangles: ['#c9a03c'], build: 0.045 },
+  nehru: { wear: [['glasses', { wide: 0.023, high: 0.02 }], WATCH], bangles: ['#2a2420'] },
+  kurta_1: { wear: [WATCH], bangles: ['#b4b6b8'], build: 0.02 },
+  kurta_2: { build: -0.012 },
+  sweater: { wear: [['glasses', {}], WATCH], bangles: ['#2a2420'], build: 0.03 },
+  bohra: { wear: [['glasses', { wide: 0.023, high: 0.02 }]], build: 0.025 },
+  turban_1: { build: 0.035 },
+  boatman: { build: -0.016 },
+  driver: { wear: [WATCH], bangles: ['#b4b6b8'], build: 0.02 },
+  guide: { wear: [WATCH], bangles: ['#2a2420'] },
+  salwar_1: { wear: [ANKLETS] },
+  kurti_1: { wear: [ANKLETS, WATCH] },
+  kurti_2: { wear: [ANKLETS] },
+  student_f: { wear: [WATCH] },
+  ghagra_1: { wear: [ANKLETS] },
+  ghagra_3: { wear: [ANKLETS] }
+}
+for (const l of LOOKS) {
+  const e = EXTRA[l.id]
+  if (!e) continue
+  l.wear = [...(l.wear ?? []), ...(e.wear ?? [])]
+  if (e.bangles && !l.bangles) l.bangles = e.bangles
+  if (e.build && !l.shapeBody) l.shapeBody = girth(e.build)
+}

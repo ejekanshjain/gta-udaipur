@@ -15,6 +15,10 @@ export interface LookInfo {
   areas: string[]
   /** The hours of the day between which this look joins the crowd. Without it, all day. */
   hours?: [number, number]
+  /** Wool is for the cold hours, and raincoats for rain. Without it, any weather. */
+  when?: 'cold' | 'rain'
+  /** Old people stoop a little and walk slowly. */
+  elder?: boolean
   /** Children only walk. They ignore violence. */
   child?: boolean
   /** Wears a skirt, robe, or dhoti that hangs from panel bones. */
@@ -194,7 +198,7 @@ export class Look {
     const pick = this.info.variants?.[variant] ?? {}
     const base = this.info.base ?? {}
     const slot = (s: Slot) => ({ value: recolour(new THREE.Matrix3(), base[s], pick[s]) })
-    const light = this.info.areas.length ? 0.86 + 0.09 * (key & 3) : 1
+    const light = this.info.areas.length ? 0.82 + 0.08 * (key & 3) : 1
     const henna = this.id.startsWith('meera')
     patch(m, `person${this.normal ? 'N' : ''}${henna ? 'M' : ''}`, {
       fill: true,
@@ -258,12 +262,13 @@ export class Look {
       // Pores and creases come from the painted skin itself, so every face gets them without another texture.
       normal: `#include <normal_fragment_maps>
         // Cloth gets its creases, raised prints, and threads the same way.
-        float bump = max(skin, woven);
+        // Hair, leather, and metal are neither. Their painted strands and grain stand out the most.
+        float sleek = (1.0 - skin - woven) * (1.0 - vEye.w), bump = max(max(skin, woven), sleek);
         if (bump > 0.1) {
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1) * faceDirection;
-          float high = relief * mix(0.0022, 0.006, skin) + weave * 0.001${this.normal ? '' : ' + fold * 2.4'};
+          float high = relief * (mix(0.0022, 0.006, skin) + 0.02 * sleek) + weave * 0.001${this.normal ? '' : ' + fold * 2.4'};
           // A seam in the picture can jump in height between two pixels. No real slope is steeper than this.
           float steep = 1.5 * max(length(sx), length(sy));
           vec2 dh = clamp(vec2(dFdx(high), dFdy(high)), -steep, steep) * bump;
@@ -272,7 +277,7 @@ export class Look {
         // Loose fibres catch the light where cloth turns away from the eye, which keeps it from looking like plastic.
         float fuzz = 1.0 - abs(dot(normal, normalize(vViewPosition)));
         diffuseColor.rgb *= 1.0 + woven * 0.55 * fuzz * fuzz * fuzz;
-        roughnessFactor = mix(mix(mix(roughnessFactor, 0.94, woven), 0.58, skin), 0.08, vEye.w);`,
+        roughnessFactor = mix(mix(mix(mix(roughnessFactor, 0.94, woven), 0.58, skin), 0.46, sleek), 0.08, vEye.w);`,
       emissive: `
         vec3 sunView = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
         if (vEye.w > 0.5) {
@@ -349,19 +354,26 @@ function hairMaterial(map: THREE.Texture, strands: THREE.Texture, lid: { value: 
     map: `
       if (vUnder > 0.0) discard;
       vec4 lock = texture2D(tStrands, vMapUv), card = texture2D(map, vMapUv);
-      vec4 texel = vTint.a > 0.5 ? vec4(pow(vTint.rgb, vec3(2.2)) * lock.rgb * lock.rgb * 2.6, min(1.0, lock.a * 1.25)) : card;
+      // Single strands stand out from the mass: the sheet's own light and dark, pushed apart.
+      float strand = lock.r * lock.r * 2.6;
+      strand = mix(strand, strand * strand * 1.15, 0.6);
+      vec4 texel = vTint.a > 0.5 ? vec4(pow(vTint.rgb, vec3(2.2)) * strand, min(1.0, lock.a * 1.25)) : card;
       if (texel.a < 0.02) discard;
       diffuseColor *= texel;`,
     // Cards have no back: both sides take the light of the head they lie on.
-    normal: 'normal = normalize(vNormal);'
+    normal: `normal = normalize(vNormal);
+      // Oiled hair shines in a band across the strands. Each strand tips the band a little, so it breaks up.
+      roughnessFactor = 0.42;
+      vec3 run = normalize(dFdx(vViewPosition) * dFdy(vMapUv.y) - dFdy(vViewPosition) * dFdx(vMapUv.y) + 1e-7);
+      normal = normalize(normal + run * (lock.g - 0.5) * 0.7 * vTint.a);`
   })
   const compile = m.onBeforeCompile
   m.onBeforeCompile = (s, r) => {
     compile(s, r)
-    // Hair scatters light between strands, so it mirrors far less of the sky than a solid surface.
+    // Hair scatters light between strands, so it mirrors less of the sky than a solid surface.
     s.fragmentShader = s.fragmentShader.replace(
       '#include <lights_physical_fragment>',
-      '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.14;'
+      '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.55;'
     )
   }
   return m

@@ -515,7 +515,7 @@ export const STORY: MissionDef[] = [
       g.combat.give('lathi', 0)
       g.combat.select('lathi')
       g.police.enabled = false
-      const aunty = m.actor('saree_1', -98, -262.5, -1.4)
+      const aunty = m.actor('widow', -98, -262.5, -1.4)
       m.failIf(() => !aunty.alive, 'The widow was hurt.')
       const spots: [number, number, number][] = [
         [-100.4, -262, 1.4],
@@ -544,7 +544,7 @@ export const STORY: MissionDef[] = [
       await first
       await m.defeat(late, 'Stop the two who came to help')
       g.sound.tension(0)
-      const munna = m.actor('student_m', -115.5, -266, 0.6)
+      const munna = m.actor('munna', -115.5, -266, 0.6)
       await m.goTo(munna.pos.x, munna.pos.z, {
         radius: 3.2,
         text: 'One of them is hiding. Talk to him',

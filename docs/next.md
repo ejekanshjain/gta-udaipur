@@ -28,11 +28,16 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Jagdish Chowk with 74 people takes 14 ms of the graphics card on medium, and the goal is 13. Cut the points of the middle models of people and the near models of vehicles first.
 - The middle models of people now have 2,000 triangles, and the far ones 650, down from 3,400 and 1,400. Measure Jagdish Chowk with 74 people again. Still to do for a fuller square: stop cloth movement past 25 m and draw people past 45 m as flat pictures.
-- Clothing still missing: winter shawls, raincoats and umbrellas, anklets, rings, watches, the angarkha and bandhgala cuts, kurta slits that open, standing collars, the ways to drape an odhni and a pallu, school and sling bags for the crowd, helmets for riders, and a stoop for old people.
-- Faces and hair are untouched in this round: heads still look European, and hair still reads as a helmet. Story characters have no signature garment yet.
+- Clothing still missing: raincoats, rings, helmets for riders, the angarkha cut, standing collars, the pallu over the head or in front, an open shirt over a vest, and school and sling bags for the crowd. Kurta slits are painted dark wedges, not real openings.
+- New looks since the last round: `pappu`, `widow`, `munna`, `rani`, `ustad` for the story, and `shawl_m`, `shawl_f`, `jacket`, `cook` for the crowd. `when: 'cold'` keeps wool to before 9:30 and after 18:30, and `when: 'rain'` is ready for a raincoat. Walkers open umbrellas in rain: seen on the test page, and counted in the game, but not yet seen in a street picture.
+- The woman's shawl and the man's shawl hang as two flat ends in front. A real wrap has one end thrown over the other shoulder.
+- Kaka Bhanwar and the sadhu share one old head that still comes out paler than their skin tone asks for.
+- Hair has a sheen and painted strands now, and skin tones are darker and warmer. Still open: curls, balding from the hair bake, strands that break the outline, new moustache shapes, and better hair, beard, and mojari for Veer and a looser plait for Meera.
 - The new default outfits of Veer and Meera were filmed on the test page only: walking, running, aiming, kicking, swimming, falling, and the six seats. Nobody played them with keys in the game, drove with them, or swam. Meera's jhola sinks into a car seat, and her hand may pass through it when she walks.
 - The shop outfits have folds now, and nothing else new. They need the same care as the defaults: layers, belts, jewellery, and a look in motion.
-- White kurtas still burn out in the midday sun, so their folds show less than those of coloured cloth. The people material caps bright cloth at 56 percent, and the exposure lifts it back to white.
+- Speech mouths are sized for a calm voice, and a loud voice scales them up. Checked on Veer and Meera on the test page only. Watch Kaka in a mission talk.
+- Farmer, seth, sweater, bohra, youth, and some women have no voice in `src/game/talk/people.ts`, so they never speak.
+- White cloth keeps 20 percent of room under white now, and folds darken to 64 percent in the colour of the cloth. Check white kurtas again if the exposure of the game changes.
 - Folds are painted for a standing body and do not move. Elbow and knee creases stay the same when the limb bends.
 - Fold heights added 5.5 MB to the people pictures, now 39.8 MB. Graphics memory did not change.
 - Meera's jhola is the only hip bag. Give `jhola` to townspeople and students next.

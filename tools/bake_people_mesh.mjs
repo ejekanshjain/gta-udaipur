@@ -1407,10 +1407,15 @@ const WEAR = {
     w.gridBind(x, nu, nv, { closed: true, tile, weight: () => weight, uv: (u, v) => [u * 0.5, v] })
   },
 
-  /** Bangles, a kada, or a wrist thread on the forearm. */
-  bangles(w, { count = 3, tile = 'gear', at = 0.8, arms = ['L', 'R'] }) {
+  /** Bangles, a kada, a watch strap, or a wrist thread on the forearm, or anklets above the feet. */
+  bangles(w, { count = 3, tile = 'gear', at = 0.8, arms = ['L', 'R'], ankle = false }) {
+    // Anklets are the same rings, low on the calf.
+    const [limb, end, skip] = ankle
+      ? ['Calf', 'Foot', /Spine|Pelvis|Arm|Hand|Finger|Toe/]
+      : ['Forearm', 'Hand', /Spine|Pelvis|Thigh|Calf|Finger/]
+    if (ankle) at = 0.9
     for (const s of arms) {
-      const [e, h] = [w.joint(`${s}_Forearm`, false), w.joint(`${s}_Hand`, false)]
+      const [e, h] = [w.joint(`${s}_${limb}`, false), w.joint(`${s}_${end}`, false)]
       const d = h.map((v, k) => v - e[k])
       const l = Math.hypot(...d)
       const n = d.map(v => v / l)
@@ -1427,16 +1432,16 @@ const WEAR = {
               v,
               Math.sin(a)
             )
-            const r =
-              Math.max(0.022, w.reachBind(c, q, /Spine|Pelvis|Thigh|Calf|Finger/, 0.06)) + 0.0035
+            const r = Math.max(0.022, w.reachBind(c, q, skip, 0.06)) + 0.0035
             const b = (j / 3) * Math.PI * 2
             x.push(...sum(sum(c, q, r + Math.cos(b) * 0.0028), n, Math.sin(b) * 0.0042))
           }
         w.gridBind(x, 14, 4, {
           closed: true,
           tile,
-          uv: (_, t) => [0.6 + 0.1 * (i % 3), 0.02 + t * 0.05],
-          weight: () => new Map([[BONE[`${s}_Forearm`], 1]])
+          // Anklets are silver, which the pale strip of the jasmine stands in for.
+          uv: (_, t) => (ankle ? [0.3, 0.72 + t * 0.05] : [0.6 + 0.1 * (i % 3), 0.02 + t * 0.05]),
+          weight: () => new Map([[BONE[`${s}_${limb}`], 1]])
         })
       }
     }
@@ -2348,6 +2353,8 @@ if (!process.env.PEOPLE_CHILD) {
       ...(l.variants && { variants: l.variants, base: base(l) }),
       ...(l.eyes && { eyes: l.eyes }),
       ...(l.hours && { hours: l.hours }),
+      ...(l.when && { when: l.when }),
+      ...(l.elder && { elder: true }),
       ...(l.gait && { gait: l.gait }),
       ...(l.idle && { idle: l.idle }),
       ...(l.size && { size: l.size })

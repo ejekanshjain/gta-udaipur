@@ -450,7 +450,7 @@ export const ENCORE: MissionDef[] = [
         () => truck.wrecked || truck.health < 0.05,
         'The lorry is finished, and the Sun is gone.'
       )
-      const pappu = m.actor('shirt_1', A.x, A.z, 0)
+      const pappu = m.actor('pappu', A.x, A.z, 0)
       const had = g.combat.ammo.minigun.owned
       const up = () => {
         m.seat(pappu, truck, 0)

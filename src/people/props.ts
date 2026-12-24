@@ -13,7 +13,7 @@ import { patch } from '../render/shared'
  * basket  cane basket of vegetables    tray    steel tray with glasses of chai
  * stick   walking stick                paper   folded newspaper
  * bag     cloth shopping bag           cloth   piece of cloth being sewn
- * cuffs   handcuffs
+ * cuffs   handcuffs                    umbrella  black rain umbrella, open
  */
 export type Prop =
   | 'broom'
@@ -31,6 +31,7 @@ export type Prop =
   | 'bag'
   | 'cloth'
   | 'cuffs'
+  | 'umbrella'
 
 const C = new THREE.Color()
 const M = new THREE.Matrix4()
@@ -264,6 +265,12 @@ const BUILD: Record<Prop, () => THREE.BufferGeometry[]> = {
   stick: () => [
     part(rod(0.013, 0.92, 6, 0.01), '#5a3d22', [0, -0.4, 0]),
     part(rod(0.016, 0.11, 6), '#4a3019', [0, 0.06, 0.03], [1.1, 0, 0])
+  ],
+  // Held upright in the fist: the shaft runs up past the shoulder to a canopy over the head.
+  umbrella: () => [
+    part(rod(0.006, 0.86, 6), '#2a2a2e', [0, 0.38, 0]),
+    part(rod(0.013, 0.11, 6), '#4a3019', [0, -0.02, 0]),
+    part(new THREE.ConeGeometry(0.5, 0.22, 8, 1, true), '#1b1b20', [0, 0.72, 0])
   ],
   paper: () => [
     part(box(0.004, 0.3, 0.2), '#d8d4c6', [0.012, 0.06, 0.02]),

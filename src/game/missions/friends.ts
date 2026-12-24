@@ -207,7 +207,7 @@ const FRIENDS: Record<FriendId, { name: string; look: LookId; hello: string; out
     },
     pappu: {
       name: 'Pappu Mechanic',
-      look: 'shirt_1',
+      look: 'pappu',
       hello: 'Boss! I closed the garage. Well, the shutter fell down. Same thing.',
       outings: [
         {

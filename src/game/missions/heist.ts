@@ -9,11 +9,11 @@ import { GATE, SAFE, SITE } from './site'
 
 const LOOKS: Record<string, LookId> = {
   chhotu: 'student_m',
-  ustad: 'retainer',
-  pappu: 'shirt_1',
-  rani: 'saree_1',
+  ustad: 'ustad',
+  pappu: 'pappu',
+  rani: 'rani',
   bhima: 'enforcer',
-  munna: 'student_m'
+  munna: 'munna'
 }
 /** Where the crew meets: the lakeside kerb on Rani Road. */
 const DEN = { x: -1288, z: -1755 }

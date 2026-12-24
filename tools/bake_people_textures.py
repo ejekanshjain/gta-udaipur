@@ -652,6 +652,8 @@ def head_part(look, avatar, size, hair=True):
     if look.get('elder'):
         g = lum(c)[..., None] * np.array([1.0, 0.98, 0.95], np.float32) * 1.12
         # Nostrils, eye rims, and ears shine grey too, but they are skin.
+        # Old skin is pale and dull in the source, but it is no grey hair.
+        grey *= 1 - smooth(0.25, 0.6, skin_like(c))
         grey *= smooth(0.8, 1.2, np.hypot((xx - 0.5) / 0.062, (yy - 0.33) / 0.034))
         grey *= smooth(0.9, 1.1, np.hypot((xx - 0.5) / 0.15, (yy - 0.26) / 0.05))
         grey *= smooth(0.85, 1.1, np.hypot((np.abs(xx - 0.5) - 0.245) / 0.05, (yy - 0.36) / 0.065))
@@ -679,7 +681,10 @@ def head_part(look, avatar, size, hair=True):
         k = k * smooth(0.8, 1.1, np.hypot((xx - 0.5) / 0.04, (yy - 0.346) / 0.016))
         k = k * smooth(0.75, 1.0, np.hypot((np.abs(xx - 0.5) - 0.25) / 0.042, (yy - 0.36) / 0.055))
         ref = np.percentile(lum(c)[k > 0.5], 60) if (k > 0.5).sum() > 200 else 0.15
-        strand = np.clip(lum(c) / max(ref, 0.02), 0, 2.6)[..., None] ** 0.75
+        # Combed strands show as light and dark streaks. Black hair in the sun is dark brown, never ink.
+        strand = np.clip(lum(c) / max(ref, 0.02), 0, 3.4)[..., None] ** 1.15 * 1.25
+        # Grey and white hair is light already.
+        strand = np.minimum(strand, max(1.3, 0.2 / max(float(h.max()), 0.02)))
         if look.get('elder'):
             brow = smooth(0.17, 0.2, yy) * smooth(0.36, 0.32, yy) * smooth(0.17, 0.14, np.abs(xx - 0.5))
             h = h * (1 - 0.72 * brow[..., None])
