@@ -39,10 +39,16 @@ export function lay(g: Pick<Game, 'world' | 'nav'>, r: Pick<RaceSpec, 'stops' | 
   return c
 }
 
-/** Takes parked cars and traffic off a stretch of road, so the grid has room. */
-export function sweep(g: Game, x: number, z: number, radius: number) {
+/** Takes parked cars and traffic off a stretch of road, so the grid has room. keep stays. */
+export function sweep(
+  g: Game,
+  x: number,
+  z: number,
+  radius: number,
+  keep: ReadonlySet<Vehicle> = new Set()
+) {
   for (const v of [...g.fleet.all]) {
-    if (v === g.player.vehicle || v.kind === 'airliner') continue
+    if (v === g.player.vehicle || v.kind === 'airliner' || keep.has(v)) continue
     if (Math.hypot(v.position.x - x, v.position.z - z) > radius) continue
     g.traffic.release(v, false)
     g.fleet.remove(v)
@@ -136,6 +142,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
       slipTo: 0
     }
   })
+  const field = new Set([me, ...rivals.map(k => k.v)])
   const lights = new Gates(g, gates)
   store.set({ route: course.line(r.laps ? lap + line : end) })
   let going = false
@@ -202,7 +209,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
       g.notify('Lost?', 'Press {R} to go back to the last gate.')
     }
     if (g.input.hit('reload') && p.state !== 'dead' && p.state !== 'down')
-      back(g, me, course, lights.next ? gates[lights.next - 1].s : line)
+      back(g, me, course, lights.next ? gates[lights.next - 1].s : line, field)
     away = p.vehicle === me || p.state === 'boarding' ? 0 : away + dt
     if (away > 15) m.lose(`You left the ${me.spec.name} behind.`)
     if (Number.isFinite(first) && live.clock > first + 120)
@@ -292,7 +299,12 @@ function pace(k: Rival, mine: number, clock: number, end: number) {
 }
 
 /** Sets the player back on the course at a gate, at the controls and facing the right way. */
-function back(g: Game, v: Vehicle, course: Route, s: number) {
+function back(g: Game, v: Vehicle, course: Route, s: number, field: ReadonlySet<Vehicle>) {
+  // Whatever held you up must not do it again.
+  for (let k = 0; k <= 100; k += 20) {
+    course.at(s + k, A)
+    sweep(g, A.x, A.z, 13, field)
+  }
   course.at(s, A)
   const wet = v.spec.class === 'boat'
   v.place(A.x, wet ? v.position.y : g.surface(A.x, A.z) + 0.3, A.z, Math.atan2(A.dx, A.dz))
