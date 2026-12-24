@@ -28,7 +28,7 @@ const phase = (
 
 /** The day in Udaipur, from deep night to noon. */
 const PHASES = [
-  phase(-16, 0, 0.03, '#9db4e8', 0.34, 0.00009, 1.5),
+  phase(-16, 0, 0.03, '#9db4e8', 0.26, 0.00009, 1.5),
   phase(-7, 0, 0.16, '#9db4e8', 0.16, 0.00011, 1.5),
   phase(1.5, 1, 0.62, '#ffa25e', 7.5, 0.00013, 0.66),
   phase(8, 2, 0.9, '#ffc898', 6.6, 0.00012, 0.66),
@@ -312,8 +312,11 @@ export class Sky {
     const lit = THREE.MathUtils.smoothstep(h, -2, 12)
     // A low sun leaves whole streets in shade, so the picture opens further there than at noon.
     const open = 0.3 + 0.3 * (1 - THREE.MathUtils.smoothstep(h, 12, 30))
+    // The picture opens under a grey day sky. A wet night has the city's glow, and its lamps would burn out.
     this.exposure =
-      mix(p.exposure, q.exposure) * (1 + wet * 0.35) * (1 + this.shade * (1 - wet) * lit * open)
+      mix(p.exposure, q.exposure) *
+      (1 + wet * 0.35 * lit) *
+      (1 + this.shade * (1 - wet) * lit * open)
     const haze = THREE.MathUtils.smoothstep(h, 12, 27) * (1 - wet) * (1 - this.dust)
     // The haze keeps the same brightness on screen as the exposure changes through the day.
     const white = 1 / mix(p.exposure, q.exposure)
