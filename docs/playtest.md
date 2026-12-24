@@ -281,7 +281,12 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Scroll through four guns quickly | A gun in the hand all the time | No empty hands in 207 frames | game | fine |
 | Press R on a horse | The pistol reloads | As it should | game | fixed |
 | Fire the minigun at a car, at night, while walking, and until it overheats | The car burns, the street lights up, you walk slowly, and the gun stops to cool | The car burned within a second. Overheating and cooling worked | game | fine |
-| Minigun in first person, against the helicopter, and in the hands of a five-star officer | Fair and readable | Not played yet | game | open |
+| Fire the minigun in first person | The barrels show, and the flame leaves them | As it should | game | fine |
+| Shoot down the police helicopter with the minigun | It burns and falls | Down 2.6 s after the trigger, spin up included | game | fine |
+| Stand 17 m from a gunner with a minigun for 6 s, then strafe | It hurts, but you live | 43 health lost standing, 34 strafing | game | fine |
+| Hold the rifle trigger for 1.1 s | A climb you can hold down | 4.3 degrees up, 1.4 left after letting go | game | fine |
+| Shoot one of two gunmen | He flinches at once and his friend turns on you | Both within a tenth of a second. The friend fires after 1.7 s | game | fine |
+| Take the minigun out with a rifle on your back | Only the box on your back | The rifle stuck up through the box. Not filmed since the fix | game | open |
 | Carry the minigun and fire it, seen from four sides | Both hands on it, belt from the box to the gun, brass, flame, glowing barrels | The straps stood up from the shoulders and the flame was too wide | game | fixed |
 | Hold and aim 12 guns, seen from both sides                          | Both hands on the gun, stock at the shoulder                        | Stocks came through the upper arm                                                         | game | fixed  |
 | Load 10 guns, frame by frame                                        | The left hand carries each magazine, shell, or rocket               | Magazines hung in the air at the belt, and the hand went into the body                    | game | fixed  |

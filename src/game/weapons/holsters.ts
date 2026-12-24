@@ -44,6 +44,8 @@ export class Holsters {
       const s = spotOf(id)
       if (!s || id === current || !ammo[id].owned || seated) continue
       const slot = s === 'tube' ? 'back' : s
+      // The minigun's box takes up the whole back.
+      if (slot === 'back' && isHuge(current)) continue
       if (!want.has(slot)) want.set(slot, id)
     }
     for (const slot of ['back', 'hip', 'belt'] as const) {

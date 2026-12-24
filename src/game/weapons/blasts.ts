@@ -93,6 +93,7 @@ export class Fires {
     const wet = Math.max(shared.uWet.value, 0)
     const burn = time > this.hurtAt
     if (burn) this.hurtAt = time + 0.25
+    let near = 0
     let best = 0
     let bx = 0
     let by = 0
@@ -113,6 +114,7 @@ export class Fires {
       if (Math.random() < dt * 0.8) g.fleet.effects.sparks(f.x, f.y + 0.4, f.z, 1, 1.6)
       const d = Math.hypot(f.x - player.pos.x, f.z - player.pos.z)
       const shine = (s * k) / (4 + d)
+      near += shine
       if (shine > best) {
         best = shine
         bx = f.x
@@ -125,6 +127,8 @@ export class Fires {
       }
       if (burn) this.scorch(f, s)
     }
+    // One crackle for all of them, from the brightest, louder the more there are.
+    g.sound.loop('fire', 'street', Math.min(1, near * 3.2), V.set(bx, by, bz))
     if (best) light(bx, by + 0.7, bz, 26 * Math.min(1, best * 5) * (0.8 + Math.random() * 0.35))
     this.people(dt, burn)
   }
@@ -201,6 +205,7 @@ export class Fires {
 
   clear() {
     this.all.length = 0
+    this.g.sound.loop('fire', 'street', 0, V)
     this.torches.clear()
     this.heroUntil = 0
   }
