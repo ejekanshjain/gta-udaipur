@@ -865,6 +865,68 @@ function doorstep(c: BuildContext, s: Shape, f: Front, bay: number[], old: boole
   if (r() < 0.45) meters(m, spotOn(f, 0.3 + r() * 0.3, s.y), s.y + s.fh + 0.4, r)
 }
 
+/** A marble dealer's yard: polished slabs leaning on frames, rough blocks, and a blue gantry crane over them. */
+function marbleYard(c: BuildContext, s: Shape, f: Front) {
+  const { m, solid, ground } = c
+  if (s.b.setback < 11 || f.len < 9) return
+  const deep = Math.min(s.b.setback - 3, 14)
+  const mid = f.len / 2
+  const clear = (t: number, o: number) => {
+    const [x, z] = on(f, t, o)
+    return !c.covered(x, z, s.b) && c.gap(x, z) > 1.6
+  }
+  const half = Math.min(6, f.len / 2 - 1)
+  for (const t of [mid - half, mid, mid + half])
+    for (const o of [3, deep / 2 + 1, deep]) if (!clear(t, o)) return
+  const tones: Rgb[] = [
+    [240, 238, 232],
+    [214, 226, 214],
+    [232, 214, 200],
+    [198, 202, 204]
+  ]
+  for (let i = 0; i < 5; i++) {
+    const t = mid - half + 0.6 + ((half * 2 - 1.2) * i) / 4
+    const [x, z] = on(f, t, 3.4)
+    const g = ground(x, z)
+    const tone = pick(tones, s.r())
+    // Slabs stand on edge, a hand's width apart, in a steel frame.
+    for (let k = 0; k < 4; k++) {
+      const [u, v] = on(f, t + (k - 1.5) * 0.26, 3.4)
+      m.box(u, g + 0.15, v, 0.03, 1.7 + s.r() * 0.3, 1.25, f.dx, f.dz, L.MARBLE, tone, 1 / 2)
+    }
+    m.box(x, g, z, 0.7, 0.15, 1.35, f.dx, f.dz, L.PAINT, [92, 74, 58])
+    solid.box(x, g, z, 0.7, 1.9, 1.35, f.dx, f.dz)
+  }
+  for (let i = 0; i < 4; i++) {
+    const [x, z] = on(f, mid - half + 1.4 + s.r() * (half * 2 - 2.8), deep - 1.2 - s.r() * 2)
+    const g = ground(x, z)
+    const h = 0.8 + s.r() * 0.7
+    m.box(x, g - 0.1, z, 1.1, h, 0.7, f.dx, f.dz, L.MARBLE, pick(tones, s.r()), 1 / 2)
+    solid.box(x, g - 0.1, z, 1.1, h, 0.7, f.dx, f.dz)
+  }
+  const blue: Rgb = [48, 96, 158]
+  const o = deep / 2 + 1.4
+  const h = 5.6
+  const base = ground(...on(f, mid, o))
+  for (const e of [-1, 1])
+    for (const q of [-1.1, 1.1]) {
+      const foot = on(f, mid + e * half, o + q)
+      m.bar(
+        at3(foot, ground(...foot)),
+        at3(on(f, mid + e * half, o + q * 0.2), base + h),
+        0.09,
+        blue
+      )
+      solid.box(foot[0], base, foot[1], 0.15, 3, 0.15, 1, 0)
+    }
+  const [bx, bz] = on(f, mid, o)
+  m.box(bx, base + h, bz, half + 0.8, 0.5, 0.14, f.dx, f.dz, L.PAINT, [226, 178, 40], 1, true, true)
+  const at = mid + (s.r() - 0.5) * half
+  const [hx, hz] = on(f, at, o)
+  m.box(hx, base + h - 0.45, hz, 0.4, 0.45, 0.3, f.dx, f.dz, L.PAINT, blue, 1, true, true)
+  m.bar([hx, base + h - 0.4, hz], [hx, base + 2.6, hz], 0.025, [50, 50, 52])
+}
+
 /** The front of a school, hospital, or office: a porch, a name board, a flag, and a wall along the road. */
 function civic(c: BuildContext, s: Shape, f: Front, door: number) {
   const { m, ground, solid } = c
@@ -1745,6 +1807,12 @@ function shed(c: BuildContext, s: Shape) {
         )
       }
     }
+  }
+  if (hash(s.b.seed, 73) < 0.4 && i < p.length) {
+    const [a, d] = [p[i], p[(i + 1) % p.length]]
+    const len = Math.hypot(d[0] - a[0], d[1] - a[1])
+    const [dx, dz] = [(d[0] - a[0]) / len, (d[1] - a[1]) / len]
+    marbleYard(c, s, { a, d, len, nx: dz, nz: -dx, dx, dz, bays: 1 })
   }
   if (p.length !== 4) {
     m.cap(p, top, L.TIN, shade(wall, 0.95), 1 / 3)

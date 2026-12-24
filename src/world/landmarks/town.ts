@@ -1,6 +1,7 @@
 import { type Point, ROAD } from '../data'
 import { L } from '../layers'
 import { hex, type Rgb, shade } from '../mesh'
+import { Occupancy } from '../occupancy'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
 import { cloister, outward, Plan } from './lake'
@@ -908,6 +909,29 @@ function pol(
   })
 }
 
+/** What is left of the old city wall beside a gate. It ends at the first house or road. */
+function rampart(k: Kit, t: Tiler, from: Point, to: Point, y: number, tone: Rgb) {
+  const { w } = t
+  const built = new Occupancy(w)
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1])
+  const step = 3
+  const [ux, uz] = [(to[0] - from[0]) / len, (to[1] - from[1]) / len]
+  for (let s = 0; s + step <= len + 0.1; s += step) {
+    const p = (q: number): Point => [from[0] + ux * q, from[1] + uz * q]
+    const free = [s, s + step / 2, s + step].every(q => {
+      const [x, z] = p(q)
+      const road = w.nearestRoad(x, z, 20, e => w.edgeClass[e] <= ROAD.foot)
+      return (!road || road.d > w.edgeWidth[road.edge] / 2 + 1.6) && !built.blocked(x, z)
+    })
+    if (!free) return
+    const f = new Line(...p(s), ...p(s + step))
+    k.bar(f, 0, step, y - 2, y + 5.4, -0.9, 0.9, L.RUBBLE, tone)
+    k.block(f, 0, step, y - 2, y + 5.4, -0.9, 0.9)
+    k.crown(f, 0, step, y + 5.4, 'merlon', tone, L.RUBBLE, 0.7)
+    k.crown(f.flip(), 0, step, y + 5.4, 'merlon', tone, L.RUBBLE, 0.7)
+  }
+}
+
 /** The surviving gates of the old city wall, each with a passage at least 5 m wide. */
 export function cityGates(k: Kit, t: Tiler, name: string) {
   const { ground, w } = t
@@ -915,12 +939,29 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
     case 'Hathi Pol': {
       const y = ground.at(415, -1144)
       pol(k, new Line(402, -1151, 428, -1151), y, 13, {
-        r: 4.4,
-        tall: 12.5,
+        r: 3.4,
+        tall: 11.5,
         both: true,
         tone: hex('#e6c98d'),
         sides: true
       })
+      // The real gate is a square tower: a tall block with battlements stands over the passage.
+      const sand = hex('#e6c98d')
+      k.mass(
+        rect(406, -1149, 424, -1139.5),
+        y + 11.4,
+        [
+          {
+            h: 4.4,
+            band: true,
+            win: { w: 1.1, h: 1.9, sill: 1, gap: 3, fill: 'dark' }
+          }
+        ],
+        { crown: 'merlon', tone: sand, trim: sand }
+      )
+      k.chhatri(415, y + 15.8, -1144.2, 1.7, 2.4, cream)
+      rampart(k, t, [402, -1146], [392, -1146], y, sand)
+      rampart(k, t, [428, -1146], [438, -1146], y, sand)
       for (const x of [407.5, 422.5]) {
         k.slab(turned(x, -1153.6, 1.2, 2.1, 0), y - 1, y + 0.7, L.ASHLAR, stone)
         k.elephant(x, y + 0.7, -1153.6, Math.PI, 2.3, hex('#8f8c86'), {
@@ -944,6 +985,8 @@ export function cityGates(k: Kit, t: Tiler, name: string) {
     case 'Suraj Pol': {
       const y = ground.at(1273, -341)
       pol(k, new Line(1278, -352, 1278, -330), y, 10, { r: 3.6, tone: hex('#e4c288') })
+      rampart(k, t, [1273, -356], [1273, -392], y, hex('#d9b983'))
+      rampart(k, t, [1273, -326], [1273, -290], y, hex('#d9b983'))
       k.drape(rect(1264, -358, 1292, -324), L.PAVER, paving)
       break
     }
