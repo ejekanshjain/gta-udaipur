@@ -223,9 +223,12 @@ export class Output {
         float l = lum(c);
         c = mix(vec3(l), c, 1.06);
         c += mix(vec3(-0.006, 0.002, 0.01), vec3(0.012, 0.005, -0.01), smoothstep(0.1, 0.8, l));
-        c = (c - 0.5) * 1.03 + 0.5;
+        // Neem and acacia are a dusty olive, never a bright green.
+        float leaf = max(c.g - max(c.r, c.b), 0.0);
+        c += vec3(0.1, -0.34, 0.02) * leaf;
+        c = (c - 0.5) * 1.05 + 0.5;
         vec2 q = vUv / uUse - 0.5;
-        c *= 1.0 - dot(q, q) * 0.38;
+        c *= 1.0 - dot(q, q) * 0.24;
         c = mix(c, vec3(lum(c)) * vec3(1.0, 0.94, 0.88), uGrey);
         c = mix(c, vec3(0.45, 0.0, 0.0), uRed * smoothstep(0.12, 0.5, dot(q, q) * 1.6));
         float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715))));

@@ -146,7 +146,7 @@ export class View {
     this.shadows = new Shadows(renderer, scene)
     this.pace = new Pace(renderer)
     this.clutter = new Clutter(world, ground, new Occupancy(world), trees.sheet, trees.cells)
-    this.noMirror.push(this.clutter.group)
+    this.noMirror.push(this.clutter.group, sky.mesh)
     this.scene.add(
       this.rain.mesh,
       this.blobs.mesh,
@@ -188,7 +188,7 @@ export class View {
     ])
     step('Laying 30,798 streets', 0.35)
     const world = new World(buf)
-    const water = new Water(world.h.lakes)
+    const water = new Water(world)
     const city = cityMaterial(atlas, preset.detail)
     const land = terrainMaterial(atlas, preset.detail)
     const streamer = new Streamer(world, buf, city, land, water.material)
@@ -311,6 +311,7 @@ export class View {
     this.clutter.update(cam.position.x, cam.position.z, cam.position.y)
     this.sky.flash = this.flash
     this.sky.mistLevel = this.water.level
+    this.water.air.set(this.sky.wind, this.rain.amount)
     this.sky.update(this.focus)
     if (
       shared.uNight.value > 0.01 &&

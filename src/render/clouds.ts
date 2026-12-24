@@ -15,7 +15,7 @@ uniform vec3 uCloud;
 float cloudBody(vec2 xz) {
   vec2 p = xz / ${TILE}.0 + uCloud.xy;
   float n = texture2D(uCloudMap, p).r;
-  float edge = mix(0.86, 0.3, uCloud.z);
+  float edge = mix(1.0, 0.3, uCloud.z);
   return smoothstep(edge - 0.1, edge + 0.14, n);
 }
 /** Cloud thickness seen along a direction from the camera, with wisps at the edges. */
@@ -23,8 +23,8 @@ float cloudSeen(vec3 from, vec3 d) {
   vec2 xz = from.xz + d.xz / max(d.y, 0.04) * ${DECK}.0;
   vec2 p = xz / ${TILE}.0 + uCloud.xy;
   float n = texture2D(uCloudMap, p).r + (texture2D(uCloudMap, p * 3.7 + uCloud.yx).g - 0.5) * 0.22;
-  float edge = mix(0.86, 0.3, uCloud.z);
-  return smoothstep(edge - 0.2, edge + 0.3, n);
+  float edge = mix(1.0, 0.3, uCloud.z);
+  return smoothstep(edge - 0.22, edge + 0.42, n);
 }
 /** Share of sunlight that passes the clouds above a point on the ground. */
 float cloudLight(vec3 p) {

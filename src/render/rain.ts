@@ -81,6 +81,11 @@ export class Rain {
     this.mesh.visible = false
   }
 
+  /** Strength of the rain, 0 to 1. */
+  get amount() {
+    return this.fall.value
+  }
+
   update(amount: number, camera: THREE.Camera) {
     this.fall.value = amount
     this.mesh.visible = amount > 0.02

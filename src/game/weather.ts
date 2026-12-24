@@ -26,6 +26,9 @@ export const WEATHER = {
   monsoon: { cloud: 1, rain: 1, haze: 0.5, mist: 0.08, dust: 0, wind: 0.75 }
 } satisfies Record<string, Air>
 
+/** Share of cloud on clear days, one after another. Many winter days have none at all. */
+const FAIR = [0.07, 0, 0.16, 0.03, 0, 0.24, 0.1]
+
 export type WeatherState = keyof typeof WEATHER
 export const WEATHER_STATES = Object.keys(WEATHER) as WeatherState[]
 
@@ -115,6 +118,11 @@ export class Weather {
     return this.want
   }
 
+  /** The cloud this weather settles at. No two clear days in a row look the same. */
+  private get cover() {
+    return this.want === 'clear' ? FAIR[this.day % FAIR.length] : WEATHER[this.want].cloud
+  }
+
   /** Rain strength now, 0 to 1. */
   get rain() {
     return this.air.rain
@@ -128,7 +136,7 @@ export class Weather {
     this.want = state
     this.changeAt = this.g.time + seconds
     if (!now) return
-    Object.assign(this.air, WEATHER[state])
+    Object.assign(this.air, WEATHER[state], { cloud: this.cover })
     shared.uWet.value = this.air.rain > 0.2 ? 1 : 0
     this.apply()
   }
@@ -164,7 +172,10 @@ export class Weather {
     const to = WEATHER[this.want]
     // A dust storm arrives as a wall. Everything else drifts in.
     const step = dt / (this.want === 'dust' ? 16 : 30)
-    for (const k of KEYS) air[k] += Math.max(-step, Math.min(step, to[k] - air[k]))
+    for (const k of KEYS) {
+      const goal = k === 'cloud' ? this.cover : to[k]
+      air[k] += Math.max(-step, Math.min(step, goal - air[k]))
+    }
     const wet = shared.uWet.value
     shared.uWet.value = Math.max(0, Math.min(1, wet + (air.rain > 0.2 ? dt / 30 : -dt / 150)))
     this.thunder(dt)

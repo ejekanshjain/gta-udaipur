@@ -22,8 +22,11 @@ export const shared = {
   uCloudyGain: { value: 1 },
   /** How wet the ground is, 0 to 1. */
   uWet: { value: 0 },
-  /** Hazy daylight laid over the sky photos: how much of it, and its brightness. */
+  /** Drawn daylight laid over the sky photos: how much of it, and the brightness that shows as white. */
   uPale: { value: new THREE.Vector2(0, 1) },
+  /** Colours of the clear sky overhead and at the horizon. Water mirrors the first at every hour. */
+  uSkyHigh: { value: new THREE.Color() },
+  uSkyLow: { value: new THREE.Color() },
   /** Compass direction of the sun, which the sky photos are turned to match. */
   uSkyTurn: { value: 0 },
   /** Haze colour away from and towards the sun. */
@@ -100,8 +103,11 @@ const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
 /** GLSL that reads the sky photo in any direction. Include after declaring the shared uniforms. */
 export const SKY_GLSL = /* glsl */ `
 uniform sampler2D uSkyA; uniform sampler2D uSkyB; uniform float uSkyMix; uniform vec2 uSkyGain; uniform float uSkyTurn;
-uniform sampler2D uSkyC; uniform float uCloudy; uniform float uCloudyGain; uniform vec2 uPale;
+uniform sampler2D uSkyC; uniform float uCloudy; uniform float uCloudyGain; uniform vec2 uPale; uniform vec3 uSkyHigh; uniform vec3 uSkyLow;
 vec3 skyPhoto(vec3 d) {
+  // Clean blue overhead, paling into the dust that hangs over Mewar.
+  vec3 clear = mix(uSkyHigh, uSkyLow, exp(-max(d.y, 0.0) * 4.2));
+  if (uPale.x > 0.99) return clear;
   float u = fract((atan(d.z, d.x) - uSkyTurn) / 6.2831853 + 0.5);
   float v = 1.0 - clamp(0.5 - asin(clamp(d.y, 0.0, 1.0)) / 3.14159265, 0.0, 0.5) * (1024.0 / 528.0);
   // Explicit gradients stop a seam where the angle wraps.
@@ -114,12 +120,7 @@ vec3 skyPhoto(vec3 d) {
     vec3 o = textureGrad(uSkyC, q, gx, gy).rgb;
     c = mix(c, o * o * 4.0 * uCloudyGain, uCloudy);
   }
-  if (uPale.x > 0.0) {
-    // Dust in the air over Mewar turns the day sky pale blue overhead and nearly white above the roofs.
-    vec3 pale = mix(vec3(0.5, 0.78, 1.32), vec3(1.55, 1.68, 1.82), exp(-max(d.y, 0.0) * 2.6));
-    c = mix(c, pale * uPale.y, uPale.x);
-  }
-  return c;
+  return mix(c, clear, uPale.x);
 }`
 
 /** GLSL haze: blue light scatters first, and the air glows towards the sun. */

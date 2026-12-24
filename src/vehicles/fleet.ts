@@ -13,6 +13,7 @@ import type { Tuning } from './specs'
 import { pickColor, RICKSHAWS, SPECS } from './specs'
 import type { Mode, VehicleKind } from './types'
 import { Vehicle } from './vehicle'
+import { Wakes } from './wakes'
 import { Hull, swell } from './water'
 import { Bike, SHRED, type Wheel, Wheels } from './wheels'
 
@@ -73,6 +74,7 @@ export function plateOf(seed: number) {
 export class Fleet {
   readonly group = new THREE.Group()
   readonly effects = new Effects()
+  private readonly wakes = new Wakes()
   /** Called when a burning vehicle blows up. The fleet has already hurt nearby vehicles. */
   onExplode: ((v: Vehicle, at: THREE.Vector3) => void) | null = null
   private readonly draw: Renderer
@@ -97,7 +99,7 @@ export class Fleet {
   ) {
     if (!ready) throw new Error('Fleet.load() must finish before the fleet is created.')
     this.draw = new Renderer(ready)
-    this.group.add(this.draw.group, this.effects.group, this.lamps.group)
+    this.group.add(this.draw.group, this.effects.group, this.lamps.group, this.wakes.mesh)
     for (const [name, m] of ready.models) {
       const bikeFront = m.parts.find(p => p.name === 'wheelF')
       const rake = RICKSHAWS.has(name as VehicleKind) ? 0.28 : 0.46
@@ -336,6 +338,7 @@ export class Fleet {
         this.onShed?.(v)
       }
       this.shine(v, night, far)
+      if (v.spec.class === 'boat' && far < 250000) this.trail(v)
       if (far < 8100) this.emit(v, dt, far)
     }
     for (const t of this.train) draw.show(t.slot, t.at, t.turn, t.radius, false)
@@ -344,6 +347,7 @@ export class Fleet {
     lamps.end()
     draw.end()
     effects.update(dt, EYE)
+    this.wakes.update(dt)
   }
 
   /** Engines shake the body at idle, most of all in a rickshaw. */
@@ -917,6 +921,15 @@ export class Fleet {
         0.7
       )
     }
+  }
+
+  /** Leaves a wake on the lake behind a moving boat. */
+  private trail(v: Vehicle) {
+    const speed = Math.abs(v.speed)
+    if (speed < 1.5) return
+    const { x, z } = v.position
+    const level = this.env.water(x, z)
+    if (level > -1e6) this.wakes.leave(v, x, level, z, v.heading, speed, v.spec.size.x)
   }
 
   /** Bow spray and churned water behind a boat. */
