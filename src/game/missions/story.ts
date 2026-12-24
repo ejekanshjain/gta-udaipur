@@ -930,7 +930,8 @@ export const STORY: MissionDef[] = [
       }
       list.push(finish)
       const rivals = (['bullet', 'commuter', 'bullet'] as const).map((k, i) => {
-        const v = m.vehicle(k, ...grid(i === 1 ? -1.2 : 1.2, i === 0 ? 0 : 3.4))
+        // You start last, so there is somebody to catch from the first second.
+        const v = m.vehicle(k, ...grid(i === 1 ? -1.2 : 1.2, -4.5 - i * 3.5))
         const r = m.actor((['student_m', 'shirt_1', 'student_m'] as const)[i], sx, sz, 0)
         m.seat(r, v, 0)
         return v
@@ -952,8 +953,10 @@ export const STORY: MissionDef[] = [
         const d = m.chase(v, () => goal)
         d.ram = false
         d.rails = true
-        d.nerve = 0.7
-        d.pace = 3
+        d.nerve = 0.85
+        d.pace = 4
+        // They know this road, and lean into its bends.
+        d.grip = 9
         return d
       })
       // Distances run along the road, because hairpins put rivals close by who are far ahead.
