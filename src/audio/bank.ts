@@ -32,7 +32,8 @@ export class Bank {
     this.master = new GainNode(ctx)
     this.effects = new GainNode(ctx)
     this.world = new GainNode(ctx)
-    this.speech = new GainNode(ctx)
+    // Shouts next to you peak near full level, so the group leaves room for everything else.
+    this.speech = new GainNode(ctx, { gain: 0.8 })
     this.engines = new GainNode(ctx)
     this.beds = new GainNode(ctx)
     for (const g of [this.speech, this.engines, this.beds]) g.connect(this.world)

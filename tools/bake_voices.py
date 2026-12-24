@@ -96,6 +96,10 @@ def bake(path, level, most):
         return None
     if most:
         a = snap(a, most)
+        # The part that is left may have been the quiet one.
+        parts = np.sqrt((a[:len(a) // FRAME * FRAME].reshape(-1, FRAME) ** 2).mean(1))
+        a *= 10 ** (level / 20) / np.sqrt((parts[parts > parts.max() * 0.12] ** 2).mean())
+        a = np.clip(a, -PEAK, PEAK)
     ogg = subprocess.run(
         ['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
          '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact',
