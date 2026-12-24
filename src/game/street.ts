@@ -129,6 +129,11 @@ export class Street {
     const { time, traffic } = this.g
     const { cars } = traffic
     const seen = (p: THREE.Vector3) => traffic.inView(p)
+    // A mission that empties the road sends the vendors home as well.
+    if (!traffic.enabled) {
+      if (this.carts.length) this.clear()
+      this.cartAt = time + 3
+    }
     if (time > this.cartAt) {
       this.cartAt = time + 3
       this.bring(seen)
