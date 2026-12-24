@@ -392,13 +392,14 @@ export const STORY: MissionDef[] = [
     reward: 500,
     x: 223.5,
     z: -582.5,
-    hour: 9.5,
+    hour: 11,
     after: ['khamma'],
-    goals: [minutes(5), gentle('the scooter'), unhurt(15)],
+    goals: [minutes(7), gentle('the scooter'), unhurt(15)],
     run: async m => {
       const { g } = m
       // The whole city wants its kachori on time, the police included.
       g.police.enabled = false
+      g.traffic.share = 0.35
       const lend = () => {
         const v = m.vehicle('scooter', 230.5, -583.4, -1.98)
         m.failIf(() => v.wrecked, 'The scooter is finished, and so are the kachori.')
@@ -433,8 +434,8 @@ export const STORY: MissionDef[] = [
       const looks = ['student_m', 'saree_1', 'shirt_1', 'retainer'] as const
       const deliver = async ([name, x, z, thanks]: (typeof stops)[number]) => {
         m.counter('Delivered', n, stops.length)
-        // Fair for someone who averages 43 km/h. Time you save carries over to the next customer.
-        m.timer(m.left + 8 + m.road(x, z) / 12)
+        // Fair for someone who averages 34 km/h. Time you save carries over to the next customer.
+        m.timer(m.left + 12 + m.road(x, z) / 9.5)
         // The customer waits at the kerb and waves once the street has loaded.
         const guest = m.meanwhile(
           m
@@ -1067,7 +1068,7 @@ export const STORY: MissionDef[] = [
     reward: 2500,
     x: 5142,
     z: -645,
-    hour: 18.3,
+    hour: 16.3,
     after: ['sun'],
     goals: [
       minutes(8),
@@ -1086,6 +1087,7 @@ export const STORY: MissionDef[] = [
       const arm = () => {
         g.combat.give('shotgun', 36)
         g.combat.give('pistol', 60)
+        g.combat.give('sutli', 8)
         g.player.armour = 100
         g.combat.select('shotgun')
       }
@@ -1094,7 +1096,7 @@ export const STORY: MissionDef[] = [
           const kaka = m.actor('retainer', 5144, -647, -0.8)
           await m.say(
             'Kaka Bhanwar',
-            'Three trucks. Every one is full of papers that turn homes into hotels. I brought you something loud.',
+            'Three trucks. Every one is full of papers that turn homes into hotels. I brought you something loud, and eight sutli bombs left from Diwali.',
             kaka
           )
           arm()
@@ -1150,7 +1152,7 @@ export const STORY: MissionDef[] = [
           if (c.some(n => n.alive && dist(n.pos, g.player.pos) < 34))
             for (const n of c) g.gang.wake(n)
       })
-      m.objective('Blow up the three trucks. Keep back when one starts to burn.')
+      m.objective('Blow up the three trucks with your sutli bombs. Hold {Tab|LB} to pick them.')
       const marks = trucks.map(t => m.track(t, 'objective', 'Truck'))
       const down = trucks.map(() => false)
       await m.until(() => {
