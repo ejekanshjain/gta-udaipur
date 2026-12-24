@@ -106,6 +106,9 @@ export class Riding {
     }
   }
 
+  /** The animal that was brought to you. It lets you ride at once and bucks only when it is hurt. */
+  private tame: Animal | null = null
+
   /** Puts a ridable animal on open ground beside the hero, ready to climb on. */
   spawn(kind: Ridable): Animal | null {
     const { g } = this
@@ -119,6 +122,7 @@ export class Riding {
       if (g.solidAt(x, z, y) || Math.abs(y - pos.y) > 1) continue
       const b = g.fauna.adopt(kind, x, z, a + Math.PI / 2)
       this.remember(b)
+      this.tame = b
       return b
     }
     return null
@@ -301,6 +305,7 @@ export class Riding {
   /** Makes the animal buck unless it trusts you. hard is from 0 to 1. */
   provoke(hard: number) {
     if (this.phase !== 'ride' || this.buckFor > 0 || this.rein.swim) return
+    if (this.beast === this.tame && hard < 0.8) return
     // A practised rider sits so well that the animal calms down sooner.
     const anger = hard * (1 - this.bond(this.kind) * 0.85) * this.g.economy.seat
     if (anger < 0.14) return
