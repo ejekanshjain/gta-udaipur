@@ -921,7 +921,7 @@ export class Riding {
     this.t = 0
     this.side = 1
     this.spot(1, V)
-    if (g.solidAt(V.x, V.z, V.y)) this.side = -1
+    if (g.solidAt(V.x, V.z, V.y) || this.steep(V)) this.side = -1
     this.spot(this.side, V)
     this.seat(W, Q)
     this.pose?.dismount(this.side, W.y - V.y, this.kind === 'elephant' ? 1.4 : 0.95)
@@ -958,6 +958,12 @@ export class Riding {
       const h = this.heading - (this.side * Math.PI) / 2
       this.spot(this.side, V)
       const at = this.open(V.clone())
+      // Left on top of a causeway's wall, the animal would drop into the lake. It steps back onto the road.
+      const { position: b } = a
+      if (g.surface(b.x, b.z, b.y) < b.y - 1.5) {
+        const road = g.world.nearestRoad(b.x, b.z, 10, () => true)
+        if (road) b.set(road.x, b.y, road.z)
+      }
       // The hands leave the animal's back as the feet take the weight.
       this.let()
       player.place(at.x, at.z, h, at.y)
@@ -966,14 +972,19 @@ export class Riding {
     }
   }
 
+  /** Whether a place to stand is far below or above the animal, such as past the wall of a causeway. */
+  private steep(at: THREE.Vector3) {
+    return Math.abs(at.y - this.pos.y) > 1.2
+  }
+
   /** The closest place to stand when both flanks are against a wall: before the head or behind the tail. */
   private open(at: THREE.Vector3) {
     const { g } = this
     const free = (x: number, z: number) => {
       const y = this.stand(x, z, this.pos.y)
-      return !g.solidAt(x, z, y) && Math.abs(y - this.pos.y) < 1.2 ? at.set(x, y, z) : null
+      return !g.solidAt(x, z, y) && Math.abs(y - this.pos.y) <= 1.2 ? at.set(x, y, z) : null
     }
-    if (!g.solidAt(at.x, at.z, at.y)) return at
+    if (!g.solidAt(at.x, at.z, at.y) && !this.steep(at)) return at
     const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)]
     const size = (this.beast as Animal).size
     for (const z of [-this.spec.ends[1] * size - 0.5, this.spec.ends[0] * size + 0.5])

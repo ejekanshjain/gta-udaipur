@@ -59,7 +59,7 @@ export class Tricks implements Feature {
     const bike = v.spec.class === 'bike' && !('fallen' in v.sim && v.sim.fallen)
     this.track('wheelie', bike && rear && !front && speed > 3, speed, dt)
     this.track('stoppie', bike && front && !rear && speed > 3, speed, dt)
-    this.track('drift', v.slip > 0.3 && speed > 7 && (front || rear), speed, dt)
+    this.track('drift', v.slip > 0.3 && v.drift > 0.15 && speed > 7 && (front || rear), speed, dt)
     this.track('air', !front && !rear && speed > 8, speed, dt)
   }
 

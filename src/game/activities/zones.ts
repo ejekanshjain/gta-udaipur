@@ -117,7 +117,7 @@ export class Zones implements Feature {
         this.flash(t.n, Math.abs(v.speed) * 3.6)
       t.side = Math.abs(along) < 30 ? side : 0
     }
-    this.sliding(dt, v.slip, Math.abs(v.speed))
+    this.sliding(dt, v.drift > 0.15 ? v.slip : 0, Math.abs(v.speed))
   }
 
   /** Stands posts and flags up near you. */

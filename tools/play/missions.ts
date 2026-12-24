@@ -242,8 +242,9 @@ function mount(dt: number) {
     tap('KeyF', 1.5)
     return true
   }
-  if (!objective(/^Get on /) || p.state !== 'foot') return false
-  const b = tracked('objective')[0]
+  if (p.state !== 'foot' || !objective(/^Get (back )?on |Toofan/)) return false
+  const lost = objective(/^Get back|Toofan/) ? g.riding.friend : null
+  const b = lost ? { x: lost.position.x, z: lost.position.z } : tracked('objective')[0]
   if (!b) return true
   if (Math.hypot(b.x - p.pos.x, b.z - p.pos.z) > 2.2) walk(b.x, b.z, dt, { near: 1.2 })
   else {

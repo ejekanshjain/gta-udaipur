@@ -707,3 +707,12 @@ Played with `tools/play/session.mjs` at normal speed through real keys, from the
 | Shoot someone while a passer-by phones the police | One clear message | "Someone Is Calling", "The Police Want You", and "Call Cut Off" came within 1 s. The last one is gone once you have a star | game | fixed |
 | Get your first stars as a new player | No lessons in walking | "Use W A S D to walk" showed while officers fired. Lessons now wait until the police are gone | game | fixed |
 | Lift the digger's bucket under a car and a motorbike | Something useful | The bucket hooked them, lifted them 2.8 m, and threw them aside | film | fixed |
+| Fly the Two Lakes Tour to its end | All 16 rings, a time, and a medal | Silver in 2:23. The rings are easy to see and the card is small and clear | game | fine |
+| Drag locked wheels along a slide zone in a straight line | No points, because nothing slides sideways | 5,941 points and a "Drift" payment for 370 m. Only sideways travel counts now, in slide zones and for drifts | game | fixed |
+| Leave a slide zone early | You learn why there is no medal | The zone ended without a word. The start now says to slide to the far marker, and leaving early says why no medal came | code | fixed, not played again |
+| Find out why no talk prompt showed near two of ten people | A reason | One ran away and one crouched in fright, so they do not talk. The rest showed the prompt within 0.07 s | game | fine |
+| Dress up at Rangrez Poshak | Clothes on you, money gone | A kurta for ₹540, worn at once, and yours to change back into | game | fine |
+| Paint, stripes, engine, and brakes at the garage | They show and work | All by the buttons. Colour dots open under the row you highlight. A click without looking at them paints the car white | game | fine |
+| Ride a horse at a gallop along the lake road and across fields | Fast and steady | 45 km/h, and turns follow the reins | film | fine |
+| Get off a horse beside the wall of the lake road | You stand on the road | You and the horse fell 5 m through it into the lake. You now step down on the road side, and the horse steps back onto it | game | fixed |
+| Fall off in The Camel Decides | You are told to get back on | It kept saying "You are 4th of 4". Now it says "Get back on Raju" | game | fixed |

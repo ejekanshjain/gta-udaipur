@@ -41,6 +41,8 @@ export const skill = {
   pace: 1.7,
   /** Sideways grip it trusts on two wheels, in m/s². */
   grip: 4.2,
+  /** The same on four wheels. Rivals in a race trust about 9. */
+  hold: 5,
   /** How hard it brakes for a stop, in m/s². */
   brake: 4.5,
   /** Radians of aim error. */
@@ -194,7 +196,7 @@ export function drive(
   d.nerve = skill.nerve
   // Two and three wheels want a calmer hand in narrow streets.
   d.pace = bike || v.kind === 'auto' ? skill.pace * 0.85 : skill.pace
-  d.grip = bike ? skill.grip : v.spec.class === 'heavy' ? 2.6 : v.kind === 'auto' ? 3.4 : 5
+  d.grip = bike ? skill.grip : v.spec.class === 'heavy' ? 2.6 : v.kind === 'auto' ? 3.4 : skill.hold
   d.ram = !!o.ram
   d.gap = o.gap ?? 0
   d.cap = o.cap ?? 99
@@ -915,6 +917,13 @@ export function follow(s: ScriptView, dt: number) {
         !/Drive|drive|Park/.test(st.objective)
       )
         return hopOut()
+      // The game's boat driver keeps clear of the shore, but a landing is beside it.
+      if (
+        p.vehicle?.spec.class === 'boat' &&
+        r < 60 &&
+        /^(Cross|Take|Bring|Get|Step|Lose)/.test(st.objective)
+      )
+        return dash(goal.x, goal.z, r < 8 ? 0 : 1 + r * 0.22)
       // Yards have no roads to follow.
       if ((road?.d ?? 0) > 9 && r < 45 && p.vehicle?.spec.class !== 'boat')
         return dash(goal.x, goal.z, r < 3 ? 0 : Math.min(7, 1 + r * 0.45))

@@ -7,7 +7,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Listen to the game. Nobody has heard the voices, cries, effects, animals, radio, or commentary: only their length, level, pitch, and timing were measured.
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
 - Play the 20 missions by hand at normal speed. The test driver finished them all, but it cannot say how they feel.
-- Fly the other trials, pass the other speed cameras, and win a slide medal. One of each was played, and one stunt jump: Mallatalai Hop.
+- Fly the other trials and pass the other speed cameras. Two Lakes Tour was flown to silver, one camera was passed, and one stunt jump: Mallatalai Hop.
 - Ride the city bus and the sunset boat to their last stops, and look at the aarti at Gangaur Ghat from close by.
 - Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s.
 - Drive the way back of a stock run, and see a passing rider come close to the camera.

@@ -315,7 +315,11 @@ export const ENCORE: MissionDef[] = [
           r.want = THREE.MathUtils.clamp(9.2 - (lead - 14 + i * 9) * 0.09, 5, 9.7)
         })
         const now = off(gone)
-        if (now !== place) {
+        if (g.player.state === 'foot') {
+          // Thrown off: say what to do, and give the place again once you ride.
+          if (place >= 0) m.objective('Get back on Raju with {F|Y}')
+          place = -1
+        } else if (g.riding.riding && now !== place) {
           place = now
           m.objective(
             `Race to Rani Road. You are ${['1st', '2nd', '3rd', '4th'][now - 1]} of 4. Hold {Shift|A} to gallop.`

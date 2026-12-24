@@ -1161,6 +1161,14 @@ export class Vehicle {
     return this.state === 'rail' ? 'D' : this.sim.gear
   }
 
+  /** How far the way it travels turns off the way it points, in radians. A slide passes 0.15, and locked wheels alone do not. */
+  get drift() {
+    const v = this.body.linvel()
+    const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)]
+    const along = v.x * s + v.z * c
+    return this.state === 'rail' || along < 3 ? 0 : Math.abs(Math.atan2(v.x * c - v.z * s, along))
+  }
+
   /** Tyre slip from 0 to 1. */
   get slip() {
     return this.state === 'rail' ? 0 : this.sim.slip

@@ -248,7 +248,7 @@ export class Economy {
     // The city notices when the police start and stop chasing you.
     const { stars } = g.police
     if (stars >= 2 && this.stars < 2) this.feed.post('chase')
-    else if (!stars && this.stars >= 2 && player.state !== 'dead') this.feed.post('escape')
+    else if (!stars && this.stars >= 2 && g.police.escaped) this.feed.post('escape')
     this.stars = stars
   }
   private practiceAt = 0
