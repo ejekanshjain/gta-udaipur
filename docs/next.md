@@ -6,7 +6,8 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - Listen to the game. Nobody has heard the voices, cries, effects, animals, radio, or commentary: only their length, level, pitch, and timing were measured.
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
-- Play missions 11 to 20 by hand at normal speed. Missions 4, 5, 8, and the three newest were played whole at normal speed, some in two sittings. The last hairpin of Monsoon Climb, the escape of The Sun of Mewar, the runway of Dabok, and the landing of Udaan were not.
+- Play missions 11 to 20 by hand at normal speed, except the three newest. Missions 4, 5, 7, 8, and 9 and the three newest were played to their end, most in two sittings. The finish of Monsoon Climb and the second half of Udaan with its landing were not reached.
+- For whoever owns the lights: the slope of Bansi Ghat, where three missions start at night, is nearly black away from the lamps. Ambrai is dark but readable.
 - Fly the other trials and pass the other speed cameras. Two Lakes Tour was flown to silver, one camera was passed, and one stunt jump: Mallatalai Hop.
 - Look at the aarti at Gangaur Ghat from close by.
 - Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s.

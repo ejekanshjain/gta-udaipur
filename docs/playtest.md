@@ -772,3 +772,4 @@ Driven with W, A, S, and D in a hatchback, in normal traffic, 31 s on each road.
 | Sneak through the palace in The Sun of Mewar | Guards to dodge | A dozen visitors stood about at 7:36 pm while you crouched past them. The palace is shut now, so only the guards are there | game | fixed |
 | Win a street race | Gold, and it feels earned | Third, sixth, sixth, and second in the first tries, each within 9 s of the winner. The first race is meant to teach, so its rivals are a little slower now. Won in a sports car in 2:57 after a fight for the lead | game | fixed |
 | Dabok Dash, start to end | A dash and a crash on the runway | Passed in 4:21 with 36% health left | game, two sittings | fine |
+| The Sun of Mewar, start to end | A sneak, an alarm, and an escape | Passed in 6:55. The police lose you 27 s after the gate | game, two sittings | fine |
