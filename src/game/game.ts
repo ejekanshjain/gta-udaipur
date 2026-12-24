@@ -1069,6 +1069,7 @@ export class Game {
         continue
       }
       this.settle(n.person, s.v, s.seat)
+      if (!s.seat) n.person.steering(s.v.steer, s.v.speed)
       s.v.seatMatrix(s.seat, M)
       M.decompose(n.person.root.position, n.person.root.quaternion, S)
       n.pos.copy(s.v.position)

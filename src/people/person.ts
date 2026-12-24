@@ -443,6 +443,43 @@ export class Person {
     this.side = side
   }
 
+  /**
+   * Pulls a hand or a foot to a point in the world, on top of whatever else plays. Feet take the point under the sole.
+   * Pass null to let go. The pull eases in and out, and grip closes the fingers from 0 to 1.
+   */
+  reachFor(limb: Limb, at: THREE.Vector3 | null, grip = 0) {
+    const g = this.goals[LIMBS.indexOf(limb)]
+    g.want = at ? 1 : 0
+    if (!at) return
+    g.at.copy(at)
+    g.grip = grip
+  }
+  private readonly goals = LIMBS.map(() => ({ at: new THREE.Vector3(), w: 0, want: 0, grip: 0 }))
+  private reaching = false
+
+  /** Bends the trunk forward, in radians: ducking under a roof, or the stoop of age. */
+  stoop = 0
+
+  /**
+   * Tells a driver or rider what the vehicle does: how far the wheel or handlebar is turned, in radians, and the speed
+   * in m/s, negative in reverse. The hands turn with the wheel, a hand changes gear, the head looks back in reverse,
+   * and a rider puts a foot down at a stop.
+   */
+  steering(turn: number, speed: number) {
+    const gear = GEARS.findIndex(g => Math.abs(speed) < g)
+    if (gear !== this.gear && this.gear >= 0 && this.seat === 'car') this.gearing = 0.6
+    this.gear = gear
+    this.wheel = turn
+    this.pace = speed
+  }
+  private wheel = 0
+  private pace = 0
+  private gear = -1
+  /** Seconds left of a gear change, the turn of the trunk in reverse, and how far a rider's foot is down. */
+  private gearing = 0
+  private backing = 0
+  private footDown = 0
+
   /** Keeps low, with bent knees. */
   crouch = false
   /** How badly a leg hurts, from 0 to 1. The walk favours it. */
@@ -805,6 +842,8 @@ export class Person {
     if (reeling) this.reel(e)
     rig.fk()
     if (this.seatMix > 0 && this.hands) this.steer(ease(this.seatMix))
+    if (this.seatMix > 0) this.drive(dt, ease(this.seatMix), e)
+    if (this.stoop) this.bow(this.stoop)
     const riding = this.mount?.apply(rig, dt, this.root, this.scale)
     if (riding) for (const s of SIDES) this.curl(s, 0.95)
     else if (this.mount?.gone) this.mount = null
@@ -831,11 +870,98 @@ export class Person {
         this.step(dt, e)
       else if (!riding) {
         if (this.footwork.active) this.release(e)
-        if (this.host.ground && this.distance < 14 && !this.seat && !up) this.stand(dt)
+        if (this.host.ground && this.distance < 14 && !up && this.afoot) this.stand(dt)
         this.footwork.follow(rig, e, this.scale)
       }
     }
+    this.pull(dt)
     this.write(dt)
+  }
+
+  /** Moves hands and feet to the points given to reachFor(). */
+  private pull(dt: number) {
+    const { rig, scale, goals } = this
+    this.reaching = false
+    for (let i = 0; i < 4; i++) {
+      const g = goals[i]
+      if (g.w === 0 && g.want === 0) continue
+      g.w = clamp(g.w + (g.want ? dt : -dt) * 7, 0, 1)
+      if (g.w === 0) continue
+      if (!this.reaching) {
+        // The game may have moved the root since the last draw.
+        this.root.updateWorldMatrix(true, false)
+        this.reaching = true
+      }
+      const e = this.root.matrixWorld.elements
+      const x = g.at.x - e[12]
+      const y = g.at.y - e[13]
+      const z = g.at.z - e[14]
+      const lx = (x * e[0] + y * e[1] + z * e[2]) / scale
+      let ly = (x * e[4] + y * e[5] + z * e[6]) / scale
+      const lz = (x * e[8] + y * e[9] + z * e[10]) / scale
+      const w = ease(g.w)
+      const left = i % 2 === 0
+      if (i < 2) {
+        const top = left ? BONE.L_UpperArm : BONE.R_UpperArm
+        rig.reach(top, lx, ly, lz, left ? 0.7 : -0.7, -0.8, -0.4, w)
+        if (g.grip > 0) this.curl(left ? 'L' : 'R', g.grip * 1.15 * w)
+      } else {
+        const top = left ? BONE.L_Thigh : BONE.R_Thigh
+        const o = (top + 2) * 4
+        for (let k = 0; k < 4; k++) FOOT[k] = rig.rot[o + k]
+        ly += rig.rest.pos[(top + 2) * 3 + 1]
+        rig.reach(top, lx, ly, lz, left ? 0.14 : -0.14, 0.2, 1, w)
+        // The sole stays as flat as the pose had it.
+        for (let k = 0; k < 4; k++) rig.rot[o + k] = FOOT[k]
+        rig.relocal(top + 2)
+        rig.fk(top + 2, top + 4)
+      }
+    }
+  }
+
+  /** Bends the trunk forward and keeps the eyes up. */
+  private bow(a: number) {
+    const { rig } = this
+    qaxis(Q2, 1, 0, 0, a * 0.55)
+    rig.turn(BONE.Spine, Q2, 1, NB)
+    qaxis(Q2, 1, 0, 0, a * 0.45)
+    rig.turn(BONE.Spine1, Q2, 1, NB)
+    qaxis(Q2, 1, 0, 0, -a * 0.35)
+    rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
+  }
+
+  /** What a seated body does with the vehicle: looks back in reverse, and puts a foot down on a stopped bike. */
+  private drive(dt: number, w: number, e: ArrayLike<number>) {
+    const { rig, scale } = this
+    this.gearing = Math.max(0, this.gearing - dt)
+    const back = this.hands && this.seat === 'car' && this.pace < -0.6 ? 1 : 0
+    this.backing += clamp(back - this.backing, -dt * 3, dt * 2.4)
+    if (this.backing > 0.01) {
+      // Over the shoulder on the side of the empty seat.
+      const a = ease(this.backing) * w
+      qaxis(Q2, 0, 1, 0, 0.5 * a)
+      rig.turn(BONE.Spine1, Q2, 1, NB)
+      qaxis(Q2, 0, 1, 0, 0.55 * a)
+      rig.turn(BONE.Neck, Q2, 1, BONE.REyeBlinkTop + 1)
+      qaxis(Q2, 0, 1, 0, 0.6 * a)
+      rig.turn(BONE.Head, Q2, 1, BONE.REyeBlinkTop + 1)
+      // The right hand holds the top of the wheel, which the trunk has just turned away.
+      if (this.hands) this.steer(w)
+    }
+    const stopped = this.seat === 'bike' && this.hands && Math.abs(this.pace) < 0.9 ? 1 : 0
+    this.footDown += clamp(stopped - this.footDown, -dt * 3.2, dt * 4)
+    if (this.footDown > 0.01 && this.distance < 30) {
+      const top = BONE.L_Thigh
+      const x = 0.3
+      const z = 0.06
+      const wx = e[12] + (x * e[0] + z * e[8]) * scale
+      const wz = e[14] + (x * e[2] + z * e[10]) * scale
+      const floor = this.host.ground ? this.host.ground(wx, wz) : e[13] - 0.75
+      // The seat tilts with the bike, so the height comes from the world.
+      const y =
+        clamp((floor - e[13]) / (e[5] || 1) / scale, -1.1, -0.3) + rig.rest.pos[(top + 2) * 3 + 1]
+      rig.reach(top, x, y, z, 0.5, 0.1, 1, ease(this.footDown) * w)
+    }
   }
 
   /** Blends idle, walk, run, and sprint with one shared step phase. */
@@ -1058,7 +1184,12 @@ export class Person {
 
   /** Whether the person stands still on their own feet, so the feet stay put and step only when they must. */
   private get standing() {
-    return this.speed === 0 && !this.seat && this.crouching < 0.05
+    return this.speed === 0 && this.crouching < 0.05 && this.afoot
+  }
+
+  /** Whether the feet belong to the ground: not seated, not getting in or out, and not pulled somewhere. */
+  private get afoot() {
+    return !this.seat && this.seatMix === 0 && this.goals[2].w === 0 && this.goals[3].w === 0
   }
 
   /**
@@ -1127,15 +1258,36 @@ export class Person {
   /** Puts both hands on a wheel, handlebar, or oar. */
   private steer(w: number) {
     if (!this.hands) return
-    const { rig, scale } = this
+    const { rig, scale, hands } = this
+    // The hands go round with the wheel, or swing with the handlebar about its stem.
+    const car = this.seat === 'car'
+    const a = car ? clamp(this.wheel * 3.4, -1.45, 1.45) : clamp(this.wheel, -0.7, 0.7)
+    const [ay, az] = car ? [0.39, 0.92] : [0.93, -0.37]
+    const cx = (hands.l.x + hands.r.x) / 2
+    const cy = (hands.l.y + hands.r.y) / 2
+    const cz = (hands.l.z + hands.r.z) / 2 - (car ? 0 : 0.12)
+    qaxis(Q2, 0, ay, az, a)
+    const lever = car
+      ? ease(clamp(Math.min(this.gearing / 0.15, (0.6 - this.gearing) / 0.15), 0, 1))
+      : 0
     for (const s of SIDES) {
-      const p = s === 'L' ? this.hands.l : this.hands.r
+      const p = s === 'L' ? hands.l : hands.r
       const x = s === 'L' ? 1 : -1
       const top = BONE[`${s}_UpperArm`]
+      V[0] = p.x - cx
+      V[1] = p.y - cy
+      V[2] = p.z - cz
+      qrot(V, 0, Q2, 0, V, 0)
+      if (s === 'L' && lever > 0) {
+        // The left hand drops to the gear lever between the seats.
+        V[0] += (0.33 - cx - V[0]) * lever
+        V[1] += (0.14 - cy - V[1]) * lever
+        V[2] += (0.3 - cz - V[2]) * lever
+      }
       // The wrist stops short of the target, so the palm covers it.
-      const dx = p.x / scale - rig.pos[top * 3]
-      const dy = p.y / scale - rig.pos[top * 3 + 1]
-      const dz = p.z / scale - rig.pos[top * 3 + 2]
+      const dx = (V[0] + cx) / scale - rig.pos[top * 3]
+      const dy = (V[1] + cy) / scale - rig.pos[top * 3 + 1]
+      const dz = (V[2] + cz) / scale - rig.pos[top * 3 + 2]
       const k = 1 - 0.075 / (Math.hypot(dx, dy, dz) || 1)
       rig.reach(
         top,
@@ -1987,6 +2139,10 @@ export class Person {
 }
 
 const SIDES = ['L', 'R'] as const
+const LIMBS = ['handL', 'handR', 'footL', 'footR'] as const
+export type Limb = (typeof LIMBS)[number]
+/** Speeds in m/s where a driver changes gear. */
+const GEARS = [0.5, 4.5, 9, 14, 20, 1e9]
 /** Metres from the hips of someone lying down to where their feet will stand. */
 const LYING = 0.3
 /** Bones that a fall leaves limp: hands, fingers, neck, and collarbones. */

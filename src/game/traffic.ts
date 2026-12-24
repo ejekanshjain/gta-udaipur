@@ -1054,6 +1054,7 @@ export class Traffic {
         p.root.position.x += Math.sin(c.v.heading) * slide
         p.root.position.z += Math.cos(c.v.heading) * slide
       }
+      if (!k) p.steering(c.v.steer, c.v.speed)
     })
   }
 

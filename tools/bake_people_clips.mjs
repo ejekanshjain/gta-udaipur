@@ -557,6 +557,360 @@ for (const s of ['m', 'f']) {
   )
 }
 
+/**
+ * Builds a move over a standing body, one frame at a time. edit gets t from 0 to 1 and these tools: body() sets the
+ * hips and the lean, arm() and leg() place a wrist or an ankle in the person's own space with the ground at y 0, and
+ * grip() closes a hand. A loop must end as it starts.
+ */
+function scene(seconds, edit, fps = 20) {
+  const still = hold(clips.m_breathe, 0, Math.round(seconds * fps) + 1, fps)
+  return author(still, 'm', (g, t) => {
+    edit(
+      {
+        body(down = 0, lean = 0, turn = 0, x = 0, z = 0, roll = 0) {
+          g.hips[0] = x
+          g.hips[1] = rest.m.hipHeight - down
+          g.hips[2] = z
+          g.fk()
+          if (roll) g.turn(BONE.Pelvis, [0, 0, Math.sin(roll / 2), Math.cos(roll / 2)], 1, NB)
+          pitch(g, BONE.Pelvis, lean * 0.4)
+          pitch(g, BONE.Spine1, lean * 0.6)
+          twist(g, BONE.Spine1, turn)
+          pitch(g, BONE.Neck, -lean * 0.6)
+          twist(g, BONE.Neck, -turn * 0.7)
+        },
+        head(down = 0, turn = 0) {
+          pitch(g, BONE.Neck, down)
+          twist(g, BONE.Head, turn)
+        },
+        arm(s, x, y, z, px = s === 'L' ? 0.7 : -0.7, py = -0.6, pz = -0.7) {
+          g.reach(BONE[`${s}_UpperArm`], x, y, z, px, py, pz)
+        },
+        leg(s, x, y, z, px = s === 'L' ? 0.12 : -0.12, py = 0.15, pz = 1) {
+          g.reach(BONE[`${s}_Thigh`], x, y, z, px, py, pz)
+        },
+        palm(s, fingers, face) {
+          g.aimHand(s, fingers, face)
+        },
+        grip(s, amount = 1) {
+          const h = BONE[`${s}_Hand`]
+          for (let f = 0; f < 5; f++)
+            for (let j = 0; j < 2; j++) {
+              const b = h + 1 + f * 2 + j
+              const a = (f ? 1.2 : 0.4) * amount
+              qmul(g.local, b * 4, rest.m.local, b * 4, [0, 0, Math.sin(a / 2), Math.cos(a / 2)], 0)
+            }
+          g.fk(h + 1, h + 11)
+        }
+      },
+      t
+    )
+  })
+}
+const wave = (t, n = 1, at = 0) => Math.sin((t * n + at) * Math.PI * 2)
+/** Feet where a standing person keeps them. */
+const feet = (p, wide = 0.11) => {
+  p.leg('L', wide, 0.1, 0)
+  p.leg('R', -wide, 0.1, 0)
+}
+
+// Street work. Each of these has a prop that Person.play() puts in the hand: see ACTIONS.
+// A short grass broom swept low across the ground, bent at the waist.
+put(
+  'sweep',
+  scene(1.5, (p, t) => {
+    const s = wave(t)
+    p.body(0.16, 0.85, s * 0.28, 0, 0.02)
+    feet(p, 0.15)
+    p.arm('R', -0.12 + s * 0.3, 0.42, 0.5 + wave(t, 1, 0.25) * 0.06)
+    p.arm('L', 0.14, 0.72, -0.14, 0.6, -0.2, -1)
+    p.grip('R')
+    p.head(-0.25)
+  })
+)
+// Chai pulled from a raised pan into a glass held low.
+put(
+  'pour',
+  scene(3.2, (p, t) => {
+    const up = ease(Math.min(1, t * 3, (1 - t) * 3))
+    p.body(0, 0.1, 0.06)
+    feet(p)
+    p.arm('R', -0.2, 1.12 + up * 0.42, 0.34)
+    p.palm('R', [0.75, -0.25 - up * 0.3, 0.3], [0, -1, 0])
+    p.arm('L', 0.13, 1.0 - up * 0.08, 0.34)
+    p.palm('L', [-0.2, 0, 1], [1, 0, 0])
+    p.grip('R')
+    p.grip('L', 0.8)
+    p.head(0.12)
+  })
+)
+// A long ladle stirred round a wide pan of hot oil.
+put(
+  'fry',
+  scene(2, (p, t) => {
+    p.body(0.02, 0.24, wave(t) * 0.05)
+    feet(p, 0.13)
+    p.arm('R', -0.16 + wave(t) * 0.11, 1.02, 0.46 + wave(t, 1, 0.25) * 0.09)
+    p.arm('L', 0.2, 0.98, 0.14)
+    p.grip('R')
+    p.head(0.1)
+  })
+)
+// A hand balance held up while the other hand adds to its pan.
+put(
+  'weigh',
+  scene(4, (p, t) => {
+    const add = Math.max(0, wave(t, 2))
+    p.body(0, 0.08, 0.05)
+    feet(p)
+    p.arm('R', -0.17, 1.5 + wave(t) * 0.015, 0.36)
+    p.palm('R', [0.2, 0.1, 1], [1, 0, 0])
+    p.arm('L', 0.26 - add * 0.2, 0.96 + add * 0.1, 0.3 + add * 0.1)
+    p.grip('R')
+    p.head(0.02, -0.12)
+  })
+)
+// Hammering at something low: three quick blows and a breath.
+put(
+  'hammer',
+  scene(1.6, (p, t) => {
+    const blow = t < 0.75 ? Math.abs(wave(t, 2)) ** 0.6 : 0.35
+    p.body(0.58, 0.5, 0)
+    p.leg('L', 0.17, 0.1, 0.08, 0.4, 0.3, 1)
+    p.leg('R', -0.17, 0.1, 0.08, -0.4, 0.3, 1)
+    p.arm('R', -0.14, 0.42 + blow * 0.34, 0.44 - blow * 0.1)
+    p.arm('L', 0.1, 0.32, 0.46)
+    p.grip('R')
+    p.head(-0.05)
+  })
+)
+// Needlework in the lap. Play it on the upper body of someone who sits.
+put(
+  'sew',
+  scene(2.4, (p, t) => {
+    const pull = ease(Math.max(0, wave(t)))
+    p.body(0, 0.2, 0)
+    feet(p)
+    p.arm('R', -0.08 - pull * 0.2, 1.02 + pull * 0.16, 0.3 - pull * 0.05)
+    p.arm('L', 0.07, 1.0, 0.3)
+    p.grip('R', 0.7)
+    p.grip('L', 0.6)
+    p.head(0.3)
+  })
+)
+// A phone held out at arm's length with the head leaning in.
+put(
+  'selfie',
+  scene(5, (p, t) => {
+    const s = wave(t) * 0.02
+    p.body(0, -0.04, 0.12, 0, 0, -0.05)
+    feet(p)
+    p.arm('R', -0.16 + s, 1.66 + s, 0.56)
+    p.palm('R', [0.1, 1, -0.1], [0.2, 0, -1])
+    p.arm('L', 0.2, 0.94, 0.14)
+    p.grip('R', 0.6)
+    p.head(-0.06, 0.1)
+  })
+)
+// Resting on the haunches with flat feet and the arms on the knees, as people wait and work at ground level.
+put(
+  'squat',
+  scene(4, (p, t) => {
+    p.body(0.66 + wave(t) * 0.006, 0.52, 0, 0, -0.04)
+    p.leg('L', 0.17, 0.1, 0.1, 0.45, 0.3, 1)
+    p.leg('R', -0.17, 0.1, 0.1, -0.45, 0.3, 1)
+    p.arm('L', 0.25, 0.5, 0.42, 0.8, -0.2, -0.3)
+    p.arm('R', -0.25, 0.5, 0.42, -0.8, -0.2, -0.3)
+  })
+)
+// Cross-legged on the ground or on a charpai. The root is the surface they sit on.
+put(
+  'sitGround',
+  scene(4, (p, t) => {
+    p.body(rest.m.hipHeight - 0.11, 0.1 + wave(t) * 0.008, 0)
+    p.leg('L', -0.1, 0.07, 0.34, 1, 0.2, 0.35)
+    p.leg('R', 0.12, 0.11, 0.28, -1, 0.2, 0.35)
+    p.arm('L', 0.26, 0.3, 0.26, 0.8, -0.3, -0.4)
+    p.arm('R', -0.26, 0.3, 0.26, -0.8, -0.3, -0.4)
+  })
+)
+// Legs out, leaning back on one hand: an afternoon on a charpai or on the ghat steps.
+put(
+  'lounge',
+  scene(4, (p, t) => {
+    p.body(rest.m.hipHeight - 0.11, -0.5 + wave(t) * 0.01, 0.08)
+    p.leg('L', 0.12, 0.09, 0.84, 0.1, 1, 0.2)
+    p.leg('R', -0.13, 0.11, 0.6, -0.2, 1, 0.2)
+    p.arm('L', 0.3, 0.05, -0.34, 0.6, 0.2, -1)
+    p.palm('L', [0.6, 0, -0.8], [0, -1, 0])
+    p.arm('R', -0.17, 0.26, 0.3, -0.8, -0.2, -0.4)
+  })
+)
+// Joined hands and a bowed head, held.
+put(
+  'pray',
+  scene(4, (p, t) => {
+    const top = rest.m.pos[BONE.Neck * 3 + 1]
+    p.body(0, 0.16 + wave(t) * 0.02, 0)
+    feet(p, 0.09)
+    for (const [h, x] of [
+      ['L', 1],
+      ['R', -1]
+    ]) {
+      p.arm(h, x * 0.034, top - 0.2, 0.24, x, -0.55, -0.1)
+      p.palm(h, [-x * 0.05, 1, 0.22], [-x, 0, 0])
+    }
+    p.head(0.22)
+  })
+)
+// A pot steadied on the head with one raised hand. Play it on the upper body of someone who walks.
+put(
+  'carryHead',
+  scene(2, (p, t) => {
+    p.body(0, -0.02, 0)
+    feet(p)
+    p.arm('R', -0.17, 1.86, 0.03, -1, -0.2, 0.2)
+    p.palm('R', [0.3, 1, 0], [1, 0, 0])
+    p.arm('L', 0.24, 0.86, 0.02 + wave(t) * 0.05)
+  })
+)
+// A tray or a basket held in both hands at the waist.
+put(
+  'carryTray',
+  scene(2, (p, t) => {
+    p.body(0, -0.03, 0)
+    feet(p)
+    for (const [h, x] of [
+      ['L', 1],
+      ['R', -1]
+    ]) {
+      p.arm(h, x * 0.2, 1.08 + wave(t) * 0.006, 0.3, x * 0.8, -0.6, -0.3)
+      p.palm(h, [-x * 0.25, 0, 1], [0, 1, 0])
+      p.grip(h, 0.5)
+    }
+  })
+)
+// Leaning on a walking stick. Play it on the upper body, and set Person.stoop for the bent back.
+put(
+  'cane',
+  scene(2, (p, t) => {
+    p.body(0, 0, 0)
+    feet(p)
+    p.arm('R', -0.26, 0.9, 0.2 + wave(t) * 0.05)
+    p.palm('R', [0, -0.25, 1], [1, 0, 0])
+    p.grip('R')
+    p.arm('L', 0.2, 0.88, -0.06, 0.6, -0.2, -1)
+  })
+)
+// Wrists crossed behind the back with the head down.
+put(
+  'cuffed',
+  scene(3, (p, t) => {
+    p.body(0, 0.1 + wave(t) * 0.01, 0)
+    feet(p)
+    p.arm('L', 0.05, 0.98, -0.2, 0.9, 0.1, -0.6)
+    p.arm('R', -0.05, 1.0, -0.2, -0.9, 0.1, -0.6)
+    p.grip('L', 0.7)
+    p.grip('R', 0.7)
+    p.head(0.2)
+  })
+)
+// An officer brings a prisoner's wrists together and snaps the cuffs on.
+put(
+  'cuff',
+  scene(1.6, (p, t) => {
+    const work = ease(Math.min(1, t * 5, (1 - t) * 5))
+    const snap = Math.max(0, wave(t, 3)) * 0.03
+    p.body(0.03 * work, 0.18 * work, 0)
+    feet(p, 0.14)
+    p.arm('L', lerp(0.22, 0.07, work), lerp(0.88, 1.02, work) - snap, lerp(0.05, 0.42, work))
+    p.arm('R', lerp(-0.22, -0.07, work), lerp(0.88, 1.04, work) + snap, lerp(0.05, 0.42, work))
+    p.grip('L', work)
+    p.grip('R', work)
+    p.head(0.12 * work)
+  }),
+  once
+)
+// A dog has the right lower leg: the body hops on the other foot and pulls away.
+put(
+  'bitten',
+  scene(0.8, (p, t) => {
+    const s = wave(t)
+    p.body(0.07 + Math.abs(s) * 0.03, 0.22, -0.2, 0.05, 0.03, 0.08)
+    p.leg('L', 0.12, 0.1 + Math.max(0, wave(t, 2)) * 0.03, 0.05)
+    p.leg('R', -0.24 + s * 0.05, 0.17 + Math.abs(s) * 0.04, -0.3 + s * 0.09)
+    p.arm('L', 0.5, 1.2 + s * 0.12, 0.12, 0.3, -1, -0.3)
+    p.arm('R', -0.46, 1.08 - s * 0.14, 0.02, -0.3, -1, -0.3)
+    p.head(0.2, -0.5)
+  })
+)
+// The bitten leg kicks free and comes back under the body.
+put(
+  'shakeOff',
+  scene(0.75, (p, t) => {
+    const k = keys(
+      [
+        [0, -0.24, 0.17, -0.3, 0.2],
+        [0.3, -0.2, 0.3, -0.42, 0.25],
+        [0.52, -0.14, 0.42, 0.52, -0.2],
+        [0.75, -0.12, 0.1, 0, 0]
+      ],
+      t * 0.75
+    )
+    p.body(0.05, k[3], -0.15 * (1 - t), 0.04 * (1 - t), 0)
+    p.leg('L', 0.12, 0.1, 0.03)
+    p.leg('R', k[0], k[1], k[2])
+    p.arm('L', 0.42, 1.12, 0.1, 0.3, -1, -0.3)
+    p.arm('R', -0.4, 1.1, -0.06, -0.3, -1, -0.3)
+  }),
+  once
+)
+
+// Moves of the hero.
+// One hand on a low wall and both legs over it to the side.
+put(
+  'vault',
+  scene(0.7, (p, t) => {
+    const up = Math.sin(Math.min(1, t * 1.15) * Math.PI)
+    p.body(0.06 - up * 0.02, 0.2 + up * 0.25, up * 0.5, 0, 0, -up * 0.4)
+    p.leg('L', 0.12 - up * 0.42, 0.1 + up * 0.62, 0.05 + up * 0.2, 0.3, 0.6, 1)
+    p.leg('R', -0.12 - up * 0.42, 0.1 + up * 0.5, -0.1 + up * 0.36, -0.1, 0.6, 1)
+    p.arm('L', 0.26, lerp(0.9, 0.62, up), lerp(0.1, 0.34, up), 0.8, -0.2, -0.6)
+    p.palm('L', [0.2, 0, 1], [0, -1, 0])
+    p.arm('R', -0.34, 1.0 + up * 0.3, 0.1 + up * 0.1)
+  }),
+  once
+)
+// Climbing rungs: opposite hand and foot move together.
+put(
+  'ladder',
+  scene(1, (p, t) => {
+    const s = wave(t)
+    p.body(0.05, 0.12, s * 0.06, 0, -0.06)
+    p.leg('L', 0.13, 0.3 + s * 0.15, 0.2, 0.25, 0.3, 1)
+    p.leg('R', -0.13, 0.3 - s * 0.15, 0.2, -0.25, 0.3, 1)
+    p.arm('L', 0.17, 1.56 - s * 0.15, 0.36)
+    p.arm('R', -0.17, 1.56 + s * 0.15, 0.36)
+    p.grip('L')
+    p.grip('R')
+    p.head(-0.25)
+  })
+)
+// A header into water: arms out ahead and the body straight behind them.
+put(
+  'dive',
+  scene(0.8, (p, t) => {
+    const k = ease(Math.min(1, t * 2.2))
+    p.body(0.1 * (1 - k), 0.3 + k * 1.1, 0)
+    p.leg('L', 0.08, 0.1 + k * 0.05, -k * 0.12, 0.1, 0.1, 1)
+    p.leg('R', -0.08, 0.1 + k * 0.05, -k * 0.1, -0.1, 0.1, 1)
+    p.arm('L', 0.07, lerp(0.9, 1.5, k), lerp(0.1, 0.85, k))
+    p.arm('R', -0.07, lerp(0.9, 1.5, k), lerp(0.1, 0.85, k))
+    p.head(-0.5 * k)
+  }),
+  once
+)
+
 const meta = {}
 const rot = []
 const hips = []

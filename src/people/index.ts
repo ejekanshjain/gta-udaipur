@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { ACTIONS, type Action, type Move } from './actions'
 import { Clips, type Sex } from './clips'
 import { Look, type LookId, type LookInfo } from './look'
-import { type Host, type Mood, Person } from './person'
+import { type Host, type Limb, type Mood, Person } from './person'
 import type { Ragdoll } from './ragdoll'
 import { Rest } from './rig'
 
 export type { GearSet } from './gear'
 export type { Zone } from './stagger'
-export type { Action, LookId, Mood, Move }
+export type { Action, Limb, LookId, Mood, Move }
 export { ACTIONS, Person }
 export type Area = 'old' | 'modern' | 'village' | 'tourist'
 

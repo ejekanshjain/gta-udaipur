@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { GROUP } from '../game/physics'
 import { Copter, Plane } from './air'
 import { type Env, Frame } from './body'
-import type { Model } from './models'
+import type { Model, Part } from './models'
 import { SPECS, TUNING, WATERLINE } from './specs'
 import type { Input, Mode, VehicleKind, VehicleSpec } from './types'
 import { Hull } from './water'
@@ -193,7 +193,7 @@ export class Vehicle {
   readonly sim: Sim
   readonly frame: Frame
   readonly handles: number[] = []
-  readonly doors = new Map<number, { part: number; want: number; now: number }>()
+  readonly doors = new Map<number, { part: number; want: number; now: number; box: Part['box'] }>()
   readonly before = new THREE.Vector3()
   readonly turnBefore = new THREE.Quaternion()
   readonly now = new THREE.Vector3()
@@ -318,7 +318,7 @@ export class Vehicle {
       const part = model.parts.findIndex(
         p => p.name === `door${row ? 'R' : 'F'}${s.pos.x > 0 ? 'L' : 'R'}`
       )
-      if (part > 0) this.doors.set(i, { part, want: 0, now: 0 })
+      if (part > 0) this.doors.set(i, { part, want: 0, now: 0, box: model.parts[part].box })
     })
     this.now.set(x, y, z)
     this.before.copy(this.now)
@@ -816,6 +816,33 @@ export class Vehicle {
     const up = Math.max(0, V.y - size.y, -V.y - 1.6)
     const side = Math.max(0, Math.abs(V.x) - Math.min(size.x / 2, 1.5))
     return Math.hypot(side, up, Math.max(0, Math.abs(V.z) - size.z / 2))
+  }
+
+  /** How far the front wheels or the handlebar are turned, in radians. */
+  get steer() {
+    return this.mode === 'rail' ? this.railSteer : this.sim.steer
+  }
+
+  /**
+   * Where the handle of a seat's door is now, in the vehicle's own space: the outside one, or the pull on the inside.
+   * Returns false when the seat has no door. The hinge matches Fleet.door().
+   */
+  handle(seat: number, out: THREE.Vector3, inside = false) {
+    const d = this.doors.get(seat)
+    if (!d) return false
+    const b = d.box
+    const side = b[0] + b[3] > 0 ? 1 : -1
+    const a = -side * d.now * d.now * (3 - 2 * d.now) * 1.12
+    const hx = side > 0 ? b[3] - 0.06 : b[0] + 0.06
+    const hz = b[5] - 0.04
+    const x = (side > 0 ? b[3] : b[0]) + (inside ? -side * 0.1 : side * 0.03) - hx
+    const z = (inside ? b[2] + (b[5] - b[2]) * 0.42 : b[2] + 0.14) - hz
+    out.set(
+      hx + x * Math.cos(a) + z * Math.sin(a),
+      b[1] + (b[4] - b[1]) * (inside ? 0.4 : 0.5),
+      hz - x * Math.sin(a) + z * Math.cos(a)
+    )
+    return true
   }
 
   /** World transform of a seat's cushion. */

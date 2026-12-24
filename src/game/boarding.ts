@@ -1,33 +1,53 @@
 import * as THREE from 'three'
+import type { Limb } from '../people'
 import type { Vehicle } from '../vehicles'
 import type { Game } from './game'
 import type { Player } from './player'
 
-/** Seconds to sit down or stand up. */
-const SIT = 0.42
-/** Seconds to slide between the door and the seat. */
-const SLIDE = 0.55
 const WALK = 3.1
 const M = new THREE.Matrix4()
 const ONE = new THREE.Vector3()
 const V = new THREE.Vector3()
+const A = new THREE.Vector3()
+const B = new THREE.Vector3()
+const C = new THREE.Vector3()
 const Q = new THREE.Quaternion()
+const TURN = new THREE.Quaternion()
 const UP = new THREE.Vector3(0, 1, 0)
-const ease = (t: number) => t * t * (3 - 2 * t)
 const clamp = THREE.MathUtils.clamp
+const ease = (t: number) => {
+  const k = clamp(t, 0, 1)
+  return k * k * (3 - 2 * k)
+}
+/** Progress from 0 to 1 between two times. */
+const span = (t: number, from: number, to: number) => ease((t - from) / (to - from))
 
-/** Walks the hero round to the nearest door, sits them down, and brings them back out. */
+/** How a vehicle is entered: through a door, over a saddle, or by stepping into an open cab or boat. */
+type Way = 'door' | 'saddle' | 'open'
+
+/**
+ * Gets the hero into and out of vehicles. They walk to the nearest door, open it by the handle, step in, sit, and pull
+ * it shut. They swing a leg over a saddle and kick an old engine over. Everything happens in the vehicle's own space,
+ * so it also works on a car that rolls.
+ */
 export class Boarding {
   vehicle: Vehicle
   private phase: 'walk' | 'in' | 'across' | 'out'
   private t = 0
   private age = 0
   private via = 0
-  /** Corners to walk round and the door, in the vehicle's own space. */
+  private kind: Way = 'open'
+  /** Which side of the vehicle the door is on: 1 is its left. */
+  private side = 1
+  /** Corners to walk round and the place to stand, in the vehicle's own space. */
   private readonly way: [x: number, z: number][] = []
+  /** Where the hero stands outside, in the vehicle's own space, and how they stood when the move began. */
+  private readonly stand = new THREE.Vector3()
   private readonly fromAt = new THREE.Vector3()
   private readonly fromTurn = new THREE.Quaternion()
-  private readonly to = new THREE.Vector3()
+  /** Where each foot was on the ground when it left it. */
+  private readonly feet = [new THREE.Vector3(), new THREE.Vector3()]
+  private seated = false
 
   constructor(
     private readonly g: Game,
@@ -40,26 +60,53 @@ export class Boarding {
     if (out) {
       this.phase = 'out'
       this.via = out.seat
-      this.to.copy(out.at)
+      this.kind = this.wayOf(out.seat)
+      this.local(out.at, this.stand)
+      this.side = Math.sign(this.stand.x - v.spec.seats[out.seat].pos.x) || 1
+      // Clear of the door, so it can swing shut.
+      if (this.kind === 'door') {
+        const back = this.place(out.seat, this.side)
+        this.world(this.stand.x, 0, back[1], V)
+        if (!g.solidAt(V.x, V.z, v.position.y)) this.stand.z = back[1]
+      }
       const r = p.person.root
       this.fromAt.copy(r.position)
       this.fromTurn.copy(r.quaternion)
-      p.person.seatTime = SIT
-      p.person.pose(null)
-      v.openDoor(this.via, true)
-      g.sound.play('doorOpen', { at: v.position })
+      // The hero stays seated until the move lifts them out.
+      this.sit(0.3)
+      if (this.kind === 'door') {
+        v.openDoor(this.via, true)
+        g.sound.play('doorOpen', { at: v.position })
+      }
       return
     }
     this.phase = 'walk'
     this.plan()
   }
 
+  private wayOf(seat: number): Way {
+    const v = this.vehicle
+    return v.spec.class === 'bike' ? 'saddle' : v.doors.has(seat) ? 'door' : 'open'
+  }
+
+  /** Where to stand to use a seat's door from one side, in the vehicle's own space. */
+  private place(seat: number, side: number): [number, number] {
+    const v = this.vehicle
+    const s = v.spec.seats[seat]
+    const d = v.doors.get(seat)
+    if (v.spec.class === 'bike') return [side * 0.5, s.pos.z]
+    // Behind the edge of a hinged door, so it can swing past.
+    if (d)
+      return [side * (Math.max(Math.abs(d.box[0]), Math.abs(d.box[3])) + 0.42), d.box[2] - 0.08]
+    return [side * Math.abs(s.door.x), s.door.z]
+  }
+
   /** Picks the closer front door, and the way round the bodywork to reach it. */
   private plan() {
     const { vehicle: v, p } = this
     const { seats, size } = v.spec
-    const local = V.copy(p.pos).sub(v.position).applyQuaternion(Q.copy(v.quaternion).invert())
-    const [x, z] = [local.x, local.z]
+    const at = this.local(p.pos, V)
+    const [x, z] = [at.x, at.z]
     let best = 1e9
     const w = size.x / 2 + 0.42
     const l = size.z / 2 + 0.45
@@ -71,7 +118,7 @@ export class Boarding {
       const open = v.spec.class === 'bike' || v.kind === 'auto' || v.kind === 'tractor'
       const sides = open ? [s.door.x, -s.door.x] : [s.door.x]
       for (const dx of sides) {
-        const door: [number, number] = [dx, s.door.z]
+        const door = this.place(i, Math.sign(dx))
         const across = Math.sign(x) !== Math.sign(dx) && Math.abs(z) < l
         const ends: [number, number][][] = across
           ? [1, -1].map(e => [[Math.sign(x || 1) * w, e * l], [Math.sign(dx) * w, e * l], door])
@@ -84,20 +131,39 @@ export class Boarding {
             ax = bx
             az = bz
           }
-          this.world(dx, s.door.z, ONE)
+          this.world(door[0], 0, door[1], ONE)
           if (this.g.solidAt(ONE.x, ONE.z, v.position.y)) far += 40
           if (far < best) {
             best = far
             this.via = i
+            this.side = Math.sign(dx)
             this.way.splice(0, this.way.length, ...path)
           }
         }
       }
     })
+    this.kind = this.wayOf(this.via)
   }
 
-  private world(x: number, z: number, out: THREE.Vector3) {
-    return out.set(x, 0, z).applyQuaternion(this.vehicle.quaternion).add(this.vehicle.position)
+  /** A point in the vehicle's own space, in the world. */
+  private world(x: number, y: number, z: number, out: THREE.Vector3) {
+    return out.set(x, y, z).applyQuaternion(this.vehicle.quaternion).add(this.vehicle.position)
+  }
+
+  private local(at: THREE.Vector3, out: THREE.Vector3) {
+    return out
+      .copy(at)
+      .sub(this.vehicle.position)
+      .applyQuaternion(Q.copy(this.vehicle.quaternion).invert())
+  }
+
+  /** The hand and foot on the vehicle's side while the hero stands beside it and faces forward. */
+  private get near(): [Limb, Limb] {
+    return this.side < 0 ? ['handL', 'footL'] : ['handR', 'footR']
+  }
+
+  private get far(): [Limb, Limb] {
+    return this.side < 0 ? ['handR', 'footR'] : ['handL', 'footL']
   }
 
   /** Runs once a frame. Returns 'in' or 'out' when finished, or 'lost' when the vehicle got away. */
@@ -109,70 +175,59 @@ export class Boarding {
     if (this.phase === 'walk') {
       if (Math.abs(v.speed) > 3 || this.age > 5 || v.wrecked) return 'lost'
       const next = this.way[0]
-      this.world(next[0], next[1], V)
+      this.world(next[0], 0, next[1], V)
       const dx = V.x - p.pos.x
       const dz = V.z - p.pos.z
       const d = Math.hypot(dx, dz)
-      const step = Math.min(d, WALK * dt)
+      const last = this.way.length === 1
+      // The last steps slow down and turn to face along the vehicle.
+      const pace = last ? Math.min(WALK, 0.9 + d * 3.4) : WALK
+      const step = Math.min(d, pace * dt)
       if (d > 0.02) {
         p.pos.x += (dx / d) * step
         p.pos.z += (dz / d) * step
-        this.turn(Math.atan2(dx, dz), dt, 12)
+        this.turn(last && d < 0.5 ? this.facing : Math.atan2(dx, dz), dt, 12)
       }
       p.pos.y += (g.surface(p.pos.x, p.pos.z, p.pos.y) - p.pos.y) * Math.min(1, dt * 14)
       root.position.copy(p.pos)
       root.rotation.set(0, p.heading, 0)
-      p.person.locomote(d > 0.3 ? WALK : 1.2)
-      if (d < 0.14) {
+      p.person.locomote(d > 0.12 ? pace : 0)
+      if (d < (last ? 0.06 : 0.2)) {
         this.way.shift()
-        if (!this.way.length) this.sit()
+        if (!this.way.length) this.begin()
       }
       return null
     }
     if (this.phase === 'in') {
-      const k = ease(clamp(this.t / SLIDE, 0, 1))
-      const down = ease(clamp(this.t / SIT, 0, 1))
-      v.seatMatrix(this.via, M)
-      M.decompose(V, Q, ONE)
-      root.position.set(
-        this.fromAt.x + (V.x - this.fromAt.x) * k,
-        this.fromAt.y + (V.y - this.fromAt.y) * down,
-        this.fromAt.z + (V.z - this.fromAt.z) * k
-      )
-      root.quaternion.slerpQuaternions(this.fromTurn, Q, k)
-      p.person.locomote(0)
-      if (this.t < SLIDE) return null
-      if (!this.via) return 'in'
-      this.phase = 'across'
-      this.t = 0
-      v.openDoor(this.via, false)
-      g.sound.play('doorClose', { at: v.position })
-      return null
+      if (this.kind === 'door') return this.doorIn()
+      if (this.kind === 'saddle') return this.saddleIn()
+      return this.stepIn()
     }
     if (this.phase === 'across') {
-      const k = ease(clamp(this.t / 0.4, 0, 1))
+      const k = span(this.t, 0, 0.5)
       v.seatMatrix(this.via, M)
-      M.decompose(this.fromAt, Q, ONE)
+      M.decompose(A, Q, ONE)
       v.seatMatrix(0, M)
       M.decompose(V, Q, ONE)
-      root.position.lerpVectors(this.fromAt, V, k)
+      root.position.lerpVectors(A, V, k)
       root.quaternion.copy(Q)
+      p.person.stoop = 0.35 * Math.sin(k * Math.PI)
       return k < 1 ? null : 'in'
     }
-    const k = ease(clamp(this.t / SLIDE, 0, 1))
-    const up = ease(clamp((this.t - (SLIDE - SIT)) / SIT, 0, 1))
-    root.position.set(
-      this.fromAt.x + (this.to.x - this.fromAt.x) * k,
-      this.fromAt.y + (this.to.y - this.fromAt.y) * up,
-      this.fromAt.z + (this.to.z - this.fromAt.z) * k
-    )
-    root.quaternion.slerpQuaternions(this.fromTurn, Q.setFromAxisAngle(UP, p.heading), k)
+    const done =
+      this.kind === 'door'
+        ? this.doorOut()
+        : this.kind === 'saddle'
+          ? this.saddleOut()
+          : this.stepOut()
     p.pos.copy(root.position)
-    p.person.locomote(0)
-    if (this.t < SLIDE) return null
-    v.openDoor(this.via, false)
-    g.sound.play('doorClose', { at: v.position })
-    return 'out'
+    p.heading = this.facing
+    return done
+  }
+
+  /** The way the vehicle points. */
+  private get facing() {
+    return this.vehicle.heading
   }
 
   private turn(want: number, dt: number, rate: number) {
@@ -180,16 +235,320 @@ export class Boarding {
     this.p.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * rate)
   }
 
-  /** At the door: opens it, then sits down facing forward. */
-  private sit() {
-    const { g, p, vehicle: v } = this
+  /** At the door: remembers how the hero stands and starts the move. */
+  private begin() {
+    const { p } = this
     this.phase = 'in'
     this.t = 0
-    this.fromAt.copy(p.pos)
+    this.local(p.pos, this.stand)
     this.fromTurn.copy(p.person.root.quaternion)
-    v.openDoor(this.via, true)
-    g.sound.play(v.spec.class === 'bike' ? 'step' : 'doorOpen', { at: p.pos })
-    p.person.seatTime = SIT
-    g.settle(p.person, v, 0)
+    p.person.locomote(0)
+    this.plant()
+    if (this.kind !== 'door') this.g.sound.play('step', { at: p.pos })
+  }
+
+  /** Notes where both feet stand, in the vehicle's own space. */
+  private plant() {
+    const [x, z] = [this.stand.x, this.stand.z]
+    this.feet[0].set(x + 0.1, this.stand.y, z)
+    this.feet[1].set(x - 0.1, this.stand.y, z)
+  }
+
+  /** Places the root between the standing place and the seat. yaw turns it from facing forward. */
+  private pose(across: number, along: number, down: number, yaw: number, blend: number) {
+    const { vehicle: v, p } = this
+    const s = v.spec.seats[this.via].pos
+    const { stand } = this
+    this.world(
+      stand.x + (s.x - stand.x) * across,
+      stand.y + (s.y - stand.y) * down,
+      stand.z + (s.z - stand.z) * along,
+      p.person.root.position
+    )
+    TURN.setFromAxisAngle(UP, yaw).premultiply(v.quaternion)
+    p.person.root.quaternion.slerpQuaternions(this.fromTurn, TURN, blend)
+  }
+
+  /** Sends a foot along an arc between two points of the vehicle's own space. Feet count 0 for left and 1 for right. */
+  private swing(
+    limb: Limb,
+    from: THREE.Vector3,
+    to: THREE.Vector3,
+    k: number,
+    lift: number,
+    via?: THREE.Vector3
+  ) {
+    if (via) {
+      // Through a point on the way, such as the top of a saddle.
+      A.lerpVectors(from, via, k)
+      B.lerpVectors(via, to, k)
+      A.lerp(B, k)
+    } else A.lerpVectors(from, to, k)
+    A.y += Math.sin(k * Math.PI) * lift
+    this.p.person.reachFor(limb, this.world(A.x, A.y, A.z, A))
+  }
+
+  private foot(limb: Limb) {
+    return this.feet[limb === 'footL' ? 0 : 1]
+  }
+
+  /** Where a seated foot rests, in the vehicle's own space. */
+  private rest(limb: Limb, out: THREE.Vector3) {
+    const s = this.vehicle.spec.seats[this.via].pos
+    const x = limb === 'footL' ? 1 : -1
+    return this.kind === 'saddle'
+      ? out.set(s.x + x * 0.2, s.y - 0.5, s.z + 0.13)
+      : out.set(s.x + x * 0.13, s.y - 0.25, s.z + 0.62)
+  }
+
+  /** Seats the body. It keeps blending while the root arrives. */
+  private sit(time: number) {
+    if (this.seated) return
+    this.seated = true
+    this.p.person.seatTime = time
+    this.g.settle(this.p.person, this.vehicle, this.via ? this.via : 0)
+  }
+
+  private rise(time: number) {
+    if (!this.seated) return
+    this.seated = false
+    this.p.person.seatTime = time
+    this.p.person.pose(null)
+  }
+
+  private release() {
+    const { person } = this.p
+    for (const l of ['handL', 'handR', 'footL', 'footR'] as const) person.reachFor(l, null)
+    person.stoop = 0
+  }
+
+  /** Hand to the handle, door open, near foot in, hips in under the roof, far foot in. */
+  private doorIn() {
+    const { g, p, vehicle: v, t } = this
+    const { person } = p
+    const [hand, first] = this.near
+    const second = this.far[1]
+    const d = v.doors.get(this.via)
+    if (t < 0.5 && (!d || d.now < 0.55) && v.handle(this.via, V))
+      person.reachFor(hand, this.world(V.x, V.y, V.z, V), 0.8)
+    else person.reachFor(hand, null)
+    if (t >= 0.14 && d && d.want === 0 && t < 0.6) {
+      v.openDoor(this.via, true)
+      g.sound.play('doorOpen', { at: p.pos })
+    }
+    const k = span(t, 0.5, 1.1)
+    this.pose(
+      k,
+      span(t, 0.42, 0.86),
+      span(t, 0.66, 1.1),
+      -this.side * 0.3 * (1 - k),
+      span(t, 0, 0.2)
+    )
+    person.stoop = 0.6 * Math.sin(span(t, 0.56, 1.2) * Math.PI)
+    if (t > 0.6) this.sit(0.5)
+    if (t > 0.4 && t < 0.98)
+      this.swing(first, this.foot(first), this.rest(first, C), span(t, 0.4, 0.7), 0.2)
+    else person.reachFor(first, null)
+    if (t > 0.4 && t < 1.2)
+      this.swing(second, this.foot(second), this.rest(second, C), span(t, 0.78, 1.08), 0.16)
+    if (t < 1.2) return null
+    person.reachFor(second, null)
+    if (!this.via) return 'in'
+    this.phase = 'across'
+    this.t = 0
+    this.via = 0
+    this.seated = false
+    this.sit(0.3)
+    v.openDoor(1, false)
+    g.sound.play('doorClose', { at: v.position })
+    return null
+  }
+
+  /** Door open, far foot out, hips out under the roof, then a step back and a push to shut it. */
+  private doorOut() {
+    const { g, p, vehicle: v, t } = this
+    const { person } = p
+    const [hand, last] = this.near
+    const [pull, first] = this.far
+    const d = v.doors.get(this.via)
+    if (t < 0.3 && d && d.now < 0.6 && v.handle(this.via, V, true))
+      person.reachFor(pull, this.world(V.x, V.y, V.z, V), 0.6)
+    else person.reachFor(pull, null)
+    if (t === this.age) {
+      // Where the feet will stand: first beside the seat, then at the place clear of the door.
+      this.stand.y = this.localGround(this.stand.x, this.stand.z)
+      const s = v.spec.seats[this.via].pos
+      this.feet[0].set(this.stand.x + 0.1, this.stand.y, s.z + 0.2)
+      this.feet[1].set(this.stand.x - 0.1, this.stand.y, this.stand.z)
+    }
+    const k = 1 - span(t, 0.2, 0.8)
+    this.pose(k, 1 - span(t, 0.55, 1), 1 - span(t, 0.22, 0.7), 0, 1)
+    person.stoop = 0.55 * Math.sin(span(t, 0.1, 0.75) * Math.PI)
+    if (t > 0.28) this.rise(0.45)
+    if (t < 0.62) this.swing(first, this.rest(first, C), this.feet[0], span(t, 0.1, 0.42), 0.16)
+    else person.reachFor(first, null)
+    if (t > 0.3 && t < 0.98)
+      this.swing(last, this.rest(last, C), this.feet[1], span(t, 0.62, 0.94), 0.18)
+    else person.reachFor(last, null)
+    if (t > 0.78 && d && d.want === 1) {
+      v.openDoor(this.via, false)
+      g.sound.play('doorClose', { at: v.position })
+    }
+    if (t > 0.74 && d && d.now > 0.25 && v.handle(this.via, V))
+      person.reachFor(hand, this.world(V.x, V.y, V.z, V))
+    else person.reachFor(hand, null)
+    if (t < 1.02) return null
+    this.release()
+    return 'out'
+  }
+
+  /** Height of the ground under a point of the vehicle's own space, in that space. */
+  private localGround(x: number, z: number) {
+    this.world(x, 0, z, V)
+    return this.g.surface(V.x, V.z, this.vehicle.position.y + 0.5) - this.vehicle.position.y
+  }
+
+  /** Hands to the grips, the near leg over the saddle or through the step, and down onto the seat. */
+  private saddleIn() {
+    const { p, vehicle: v, t } = this
+    const { person } = p
+    const over = this.near[1]
+    const prop = this.far[1]
+    const { hands, seats } = v.spec
+    const s = seats[this.via].pos
+    if (t < 0.9) {
+      person.reachFor('handL', this.world(hands.l.x, hands.l.y, hands.l.z, V), 0.9)
+      person.reachFor('handR', this.world(hands.r.x, hands.r.y, hands.r.z, V), 0.9)
+    }
+    const k = span(t, 0.34, 0.86)
+    this.pose(k, k, span(t, 0.4, 0.9), 0, span(t, 0, 0.2))
+    person.stoop = 0.3 * Math.sin(span(t, 0.1, 0.8) * Math.PI)
+    if (t > 0.42) this.sit(0.45)
+    // Scooters have a step to walk through. Motorcycles need the leg over the back.
+    const scooter = v.kind === 'scooter' || v.kind === 'oldScooter'
+    B.set(0, scooter ? s.y - 0.34 : s.y + 0.24, scooter ? s.z + 0.42 : s.z - 0.46)
+    this.swing(over, this.foot(over), this.rest(over, C), span(t, 0.16, 0.82), 0, B)
+    person.reachFor(prop, this.world(this.foot(prop).x, this.foot(prop).y, this.foot(prop).z, V))
+    if (t < 0.92) return null
+    this.release()
+    return 'in'
+  }
+
+  private saddleOut() {
+    const { p, vehicle: v, t } = this
+    const { person } = p
+    const over = this.near[1]
+    const prop = this.far[1]
+    const { hands, seats } = v.spec
+    const s = seats[this.via].pos
+    if (t === this.age) {
+      this.stand.set(this.side * 0.5, this.localGround(this.side * 0.5, s.z), s.z)
+      this.plant()
+    }
+    if (t < 0.55) {
+      person.reachFor('handL', this.world(hands.l.x, hands.l.y, hands.l.z, V), 0.9)
+      person.reachFor('handR', this.world(hands.r.x, hands.r.y, hands.r.z, V), 0.9)
+    } else {
+      person.reachFor('handL', null)
+      person.reachFor('handR', null)
+    }
+    const k = 1 - span(t, 0.12, 0.62)
+    this.pose(k, k, 1 - span(t, 0.08, 0.5), 0, 1)
+    person.stoop = 0.3 * Math.sin(span(t, 0, 0.7) * Math.PI)
+    if (t > 0.16) this.rise(0.4)
+    const scooter = v.kind === 'scooter' || v.kind === 'oldScooter'
+    B.set(0, scooter ? s.y - 0.34 : s.y + 0.24, scooter ? s.z + 0.42 : s.z - 0.46)
+    // The far foot finds the ground first, and the body stands on it while the other leg comes over.
+    this.swing(prop, this.rest(prop, C), this.foot(prop), span(t, 0, 0.2), 0.05)
+    this.swing(over, this.rest(over, C), this.foot(over), span(t, 0.14, 0.7), 0, B)
+    if (t < 0.76) return null
+    this.release()
+    return 'out'
+  }
+
+  /** Into an open cab or a boat: one foot up, then the rest. */
+  private stepIn() {
+    const { p, t } = this
+    const { person } = p
+    const [, first] = this.near
+    const second = this.far[1]
+    const k = span(t, 0.12, 0.72)
+    this.pose(k, k, span(t, 0.3, 0.8), 0, span(t, 0, 0.2))
+    person.stoop = 0.45 * Math.sin(span(t, 0.1, 0.8) * Math.PI)
+    if (t > 0.3) this.sit(0.45)
+    if (t < 0.66) this.swing(first, this.foot(first), this.rest(first, C), span(t, 0.04, 0.4), 0.22)
+    else person.reachFor(first, null)
+    this.swing(second, this.foot(second), this.rest(second, C), span(t, 0.5, 0.8), 0.18)
+    if (t < 0.84) return null
+    this.release()
+    if (!this.via) return 'in'
+    this.phase = 'across'
+    this.t = 0
+    this.via = 0
+    this.seated = false
+    this.sit(0.3)
+    return null
+  }
+
+  private stepOut() {
+    const { p, t } = this
+    const { person } = p
+    const [, last] = this.near
+    const first = this.far[1]
+    if (t === this.age) {
+      this.stand.y = this.localGround(this.stand.x, this.stand.z)
+      this.plant()
+    }
+    const k = 1 - span(t, 0.1, 0.62)
+    this.pose(k, k, 1 - span(t, 0.1, 0.55), 0, 1)
+    person.stoop = 0.4 * Math.sin(span(t, 0, 0.6) * Math.PI)
+    if (t > 0.16) this.rise(0.4)
+    if (t < 0.5) this.swing(first, this.rest(first, C), this.foot(first), span(t, 0.02, 0.36), 0.16)
+    else person.reachFor(first, null)
+    this.swing(last, this.rest(last, C), this.foot(last), span(t, 0.36, 0.68), 0.18)
+    if (t < 0.72) return null
+    this.release()
+    return 'out'
+  }
+
+  /**
+   * What the body still does once the hero has control: the door-side hand pulls the door shut, and old engines get a
+   * kick. Returns true when it is over.
+   */
+  finish(dt: number) {
+    const { p, vehicle: v } = this
+    const { person } = p
+    this.t += dt
+    if (p.vehicle !== v) {
+      this.release()
+      return true
+    }
+    if (this.phase !== 'in') {
+      this.phase = 'in'
+      this.t = 0
+    }
+    const t = this.t
+    if (this.kind === 'door') {
+      const d = v.doors.get(0)
+      const pull = v.spec.seats[0].pos.x < 0 ? 'handR' : 'handL'
+      if (d && d.now > 0.04 && t < 0.7 && v.handle(0, V, true)) {
+        person.reachFor(pull, this.world(V.x, V.y, V.z, V), 0.7)
+        return false
+      }
+    } else if (v.kind === 'bullet' || v.kind === 'oldScooter') {
+      // One kick: the right knee comes up and the foot drives the lever down.
+      if (t < 0.5) {
+        const s = v.spec.seats[0].pos
+        const up = Math.sin(span(t, 0, 0.22) * Math.PI * 0.5) * (1 - span(t, 0.24, 0.36))
+        person.reachFor(
+          'footR',
+          this.world(s.x - 0.24, s.y - 0.52 + up * 0.26, s.z + 0.12 - up * 0.05, V)
+        )
+        person.stoop = 0.12 * span(t, 0.22, 0.36) * (1 - span(t, 0.36, 0.5))
+        return false
+      }
+    }
+    this.release()
+    return true
   }
 }

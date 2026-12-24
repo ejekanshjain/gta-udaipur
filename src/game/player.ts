@@ -458,6 +458,7 @@ export class Player {
   /** Places the body between physics steps and drives the animation. */
   update(dt: number, alpha: number) {
     const p = this.person
+    if (this.settling?.finish(dt)) this.settling = null
     if (this.state === 'boarding') this.board(dt)
     else if (this.state === 'riding') this.g.riding.update(dt, alpha)
     else if (this.state === 'driving' && this.vehicle) this.ride()
@@ -598,9 +599,14 @@ export class Player {
     const b = this.boarding
     if (!b) return
     const done = b.update(dt)
-    if (done === 'in') this.sit(b.vehicle)
-    else if (done) this.place(this.pos.x, this.pos.z, this.heading)
+    if (done === 'in') {
+      this.sit(b.vehicle)
+      this.settling = b
+    } else if (done) this.place(this.pos.x, this.pos.z, this.heading)
   }
+
+  /** The move that still finishes after the hero took the wheel, such as pulling the door shut. */
+  private settling: Boarding | null = null
 
   /** The vehicle the hero is in, getting into, or getting out of. */
   get ridden() {
@@ -645,6 +651,7 @@ export class Player {
     this.heading = v.heading
     this.speed = Math.abs(v.speed)
     this.person.locomote(0)
+    if (this.seat === 0) this.person.steering(v.steer, v.speed)
   }
 
   private drive(dt: number) {
