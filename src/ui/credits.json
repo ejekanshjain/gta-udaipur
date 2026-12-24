@@ -40,6 +40,16 @@
     "licence": "CC0"
   },
   {
+    "name": "ElevenLabs",
+    "work": "Generated voices",
+    "licence": "ElevenLabs terms"
+  },
+  {
+    "name": "Grand Theft Auto-rickshaw: Udaipur (gta-udaipur.vercel.app)",
+    "work": "Street voices in Mewari",
+    "licence": "With permission"
+  },
+  {
     "name": "Ek Type",
     "work": "Anek Devanagari typeface",
     "licence": "SIL OFL"

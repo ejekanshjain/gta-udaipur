@@ -30,6 +30,13 @@ The `.overpassql` files hold the queries that produced the OpenStreetMap extract
 - `animals.ts` downloads the CC0 animal calls it lists, picks the clearest ones, and writes `public/audio/animals.ogg`.
 - `analyse.ts` measures loudness, peaks, and tempo, and draws spectrograms.
 
+### Voices
+
+`voices/` holds the spoken lines. Two sources, neither of them an open licence, so check both before you reuse the recordings elsewhere:
+
+- Most voices are generated with [ElevenLabs](https://elevenlabs.io/) under its terms. `voices/casting.json` names each voice.
+- 108 street lines (the voices whose note names it in `voices/lines.json`) come from [Grand Theft Auto-rickshaw: Udaipur](https://gta-udaipur.vercel.app/), used with its author's permission.
+
 ## People
 
 `tools/bake_people_looks.mjs` describes every character. Turbans, sarees, odhnis, and other clothes are made by the bake, not downloaded. Run these after you change a look, with look names to limit the work:

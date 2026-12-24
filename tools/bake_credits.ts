@@ -24,6 +24,12 @@ const rows = [
   ['Microsoft Rocketbox', 'Character models and motion', 'MIT'],
   ['Quaternius', 'Combat, driving, and swimming motion', 'CC0'],
   ['Freesound, Versilian Studios, and Karoryfer Samples', 'Instruments and recordings', 'CC0'],
+  ['ElevenLabs', 'Generated voices', 'ElevenLabs terms'],
+  [
+    'Grand Theft Auto-rickshaw: Udaipur (gta-udaipur.vercel.app)',
+    'Street voices in Mewari',
+    'With permission'
+  ],
   ['Ek Type', 'Anek Devanagari typeface', 'SIL OFL'],
   ['Jonny Pinhorn', 'Shrikhand typeface', 'SIL OFL'],
   ['Indian Type Foundry', 'Rozha One typeface', 'SIL OFL']

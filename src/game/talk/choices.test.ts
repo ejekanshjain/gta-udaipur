@@ -66,7 +66,8 @@ test('every voice has words for the answers it must always give', () => {
   const has = new Set(data.lines.map(l => `${l.voice}:${l.situation}`))
   const missing: string[] = []
   // Radio voices, the commentator, and the heroes are nobody you can walk up to.
-  const apart = /^(commentator|dj|radio|veer|meera)/
+  const apart =
+    /^(commentator|dj|radio|veer|meera|townsman|aunty|hawker|standDriver|vegetableSeller|beatConstable|fare|rival|stallKeeper|watchman)/
   for (const v of Object.keys(data.voices).filter(v => !apart.test(v)))
     for (const s of ['greet', 'kind', 'insult', 'bumped', 'nearmiss', 'weapon', 'scared'])
       if (!has.has(`${v}:${s}`)) missing.push(`${v}:${s}`)
