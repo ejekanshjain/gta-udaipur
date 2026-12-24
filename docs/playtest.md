@@ -39,6 +39,16 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Swim, tread water, and dive with the crouch key | Head and shoulders above water, under only on demand | Whole body under water. The crawl now lies on the surface and Ctrl dives 2.3 m | game | fixed |
 | Let go of the dive key and come up | Surfaces and keeps swimming | Popped out to the waist for a moment. Changed, not filmed again | game | open |
 | Knock someone down | Bodies lie in different poses | Everyone lay flat as a plank | page | open |
+| Jog and sprint with a rifle or a shotgun | Gun low in both hands, swaying with each step, tight to the chest in a sprint | The upper body was one frozen block | game | fixed |
+| Stand with a rifle | Low ready close to the body, elbows bent | Gun pointed at the ground far ahead with straight arms | game | fixed |
+| Jump with a rifle | Gun stays in both hands | It pointed at the sky | game | fixed |
+| Crouch with a rifle | Gun in front of the chest | It dropped to the ground beside the knee | game | fixed |
+| Run with the launcher | Carried low in both hands | It pointed at the sky with both arms frozen | game | fixed |
+| Run with a stick or a sword | The arm swings, tip low and ahead | The arm was locked to the hip | game | fixed |
+| Sprint with a pistol | Muzzle stays down | It pointed up on every backswing | game | fixed |
+| Turn 90 degrees at a jog and at a sprint | A curve over a few steps with a lean | Snapped round in one frame with a lunge | game | fixed |
+| Turn right round at a run | Brake, pivot, run back | Brakes, then spins on the spot in about 0.15 s | game | open |
+| Aim and walk forwards, back, left, and right with rifle, shotgun, launcher, and pistol | Legs walk while the upper body holds its aim | As expected. Aim comes up and drops within 0.15 s | game | fine |
 
 ## Traffic
 

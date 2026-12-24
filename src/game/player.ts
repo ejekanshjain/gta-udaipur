@@ -559,8 +559,10 @@ export class Player {
         ? 5
         : 11
     const k = this.grounded ? 1 - Math.exp(-h * rate) : 1 - Math.exp(-h * 1.6)
-    this.vel.x += (this.wantX * this.wantSpeed - this.vel.x) * k
-    this.vel.z += (this.wantZ * this.wantSpeed - this.vel.z) * k
+    if (!this.curve(h, now, k)) {
+      this.vel.x += (this.wantX * this.wantSpeed - this.vel.x) * k
+      this.vel.z += (this.wantZ * this.wantSpeed - this.vel.z) * k
+    }
     const water = this.g.world.waterLevel(this.pos.x, this.pos.z)
     const deep = this.g.world.shoreAt(this.pos.x, this.pos.z) < 0 && this.pos.y < water - 1.15
     if (deep && this.state !== 'swim') {
@@ -634,6 +636,34 @@ export class Player {
     })
   }
 
+  /**
+   * Bends the path of a runner who changes direction: the turn takes a few steps, tighter at a jog than at a sprint,
+   * and a sharp one costs speed. Returns false for walkers, for anyone aiming, and for turning right round, which
+   * brakes and starts again.
+   */
+  private curve(h: number, now: number, k: number) {
+    if (
+      !this.grounded ||
+      this.state !== 'foot' ||
+      this.aiming ||
+      this.rolling > 0 ||
+      now < 2.2 ||
+      this.wantSpeed < 2.2
+    )
+      return false
+    const at = Math.atan2(this.vel.x, this.vel.z)
+    const to = Math.atan2(this.wantX, this.wantZ)
+    const off = Math.atan2(Math.sin(to - at), Math.cos(to - at))
+    if (Math.abs(off) > 2.3) return false
+    const most = (8 - 3 * THREE.MathUtils.clamp((now - JOG) / (SPRINT - JOG), 0, 1)) * h
+    const a = at + THREE.MathUtils.clamp(off, -most, most)
+    const want = this.wantSpeed * (1 - 0.35 * Math.min(1, Math.abs(off) / 1.6))
+    const v = now + (want - now) * k
+    this.vel.x = Math.sin(a) * v
+    this.vel.z = Math.cos(a) * v
+    return true
+  }
+
   private land() {
     const drop = this.airFrom - this.pos.y
     // A runner rolls out of a long drop, which takes half the harm out of it.
@@ -691,7 +721,12 @@ export class Player {
         )
         this.heading += d * Math.min(1, dt * 16)
       } else if (this.face !== null || this.wantSpeed > 0.1) {
-        const want = this.face ?? Math.atan2(this.wantX, this.wantZ)
+        // A runner faces the way they travel, so the feet never slide sideways through a turn.
+        const running =
+          this.grounded && this.wantSpeed > 2.2 && Math.hypot(this.vel.x, this.vel.z) > 2.2
+        const want =
+          this.face ??
+          (running ? Math.atan2(this.vel.x, this.vel.z) : Math.atan2(this.wantX, this.wantZ))
         const d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
         this.heading += d * Math.min(1, dt * (this.grounded ? 11 : 3))
       }
