@@ -27,6 +27,8 @@ export async function tow(
   let strain = 0
   /** The rope is as long as the gap you tied it over. */
   let long = LONG
+  /** Where the vehicle stood when you tied it on. */
+  const tied = new THREE.Vector3()
   const world = g.physics.world
   const ends = () => {
     A.set(back.x, back.y, back.z).applyQuaternion(v.quaternion).add(v.position)
@@ -63,6 +65,18 @@ export async function tow(
     strain = gap > long + 1.4 ? strain + 1 / 60 : 0
     if (strain > 0.7 || gap > long + 4) {
       free()
+      // One that is wedged goes back on the road, or it would snap the next rope too.
+      const r = g.world.nearestRoad(
+        car.position.x,
+        car.position.z,
+        30,
+        e => g.world.edgeClass[e] <= 5
+      )
+      if (r && car.position.distanceTo(tied) < 8) {
+        const way = r.dx * Math.sin(car.heading) + r.dz * Math.cos(car.heading) < 0 ? -1 : 1
+        const h = Math.atan2(r.dx * way, r.dz * way)
+        car.place(r.x, g.surface(r.x, r.z, car.position.y) + 0.3, r.z, h)
+      }
       g.sound.play('whoosh')
       g.activities.banner('Snap!', 'Hook it up again, and pull gently.', 'bad')
     }
@@ -90,6 +104,7 @@ export async function tow(
         true
       )
       strain = 0
+      tied.copy(car.position)
       g.view.scene.add(rope)
       g.sound.play('doorClose', { at: car.position })
       onHook()

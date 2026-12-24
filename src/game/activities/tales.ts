@@ -3,7 +3,7 @@ import type { Vehicle } from '../../vehicles'
 import { MissionEnd, type Script } from '../missions/script'
 import type { Npc } from '../npc'
 import { store } from '../store'
-import { corner } from './jobs'
+import { corner, HOSPITAL_GATE } from './jobs'
 import { live } from './types'
 
 /** One short encounter. who is the person you spoke to or who called out. Resolves when it ends well. */
@@ -245,8 +245,8 @@ const labour: Tale = async (m, who) => {
   m.seat(who, v, 2)
   m.tough(v, 0.4, 0.3)
   g.sound.play('doorClose', { at: v.position })
-  m.timer(40 + m.road(905, -1320) / 9)
-  await m.goTo(905, -1320, {
+  m.timer(40 + m.road(HOSPITAL_GATE.x, HOSPITAL_GATE.z) / 9)
+  await m.goTo(HOSPITAL_GATE.x, HOSPITAL_GATE.z, {
     radius: 13,
     stop: true,
     vehicle: v,

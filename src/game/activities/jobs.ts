@@ -11,6 +11,9 @@ import { mount, sweep } from './races'
 import { tow } from './tow'
 import { live, type Outcome } from './types'
 
+/** Where the road meets the hospital. The building itself stands 75 m further in. */
+export const HOSPITAL_GATE = { x: 830, z: -1318 }
+
 type Keep = (o: Outcome) => void
 type Run = (m: Script, keep: Keep) => Promise<Outcome>
 
@@ -105,7 +108,7 @@ const hud = (value: string, small: string, rows: [string, string][] = [], label?
 /** Rounds of patients, one more each time. */
 const ambulance: Run = async (m, keep) => {
   const { g } = m
-  const base = { x: 905, z: -1320 }
+  const base = HOSPITAL_GATE
   const v = hire(m, 'ambulance', base.x, base.z)
   v.siren = true
   let earned = 0
@@ -251,7 +254,8 @@ const police: Run = async (m, keep) => {
       away = close > 420 ? away + 1 / 60 : 0
       if (away > 8) m.lose('They got away.')
       pinned = Math.abs(car.speed) < 1 && close < 9 ? pinned + 1 / 60 : 0
-      return car.health < 0.42 || car.wrecked || pinned > 2.5
+      const down = 'fallen' in car.sim && car.sim.fallen === true && close < 25
+      return down || car.health < 0.42 || car.wrecked || pinned > 1.5
     })
     stop()
     m.timer(null)
@@ -514,7 +518,7 @@ const lorry: Run = async (m, keep) => {
     })
     m.timer(null)
     loaded = false
-    const pay = Math.round(way * 0.07 * (0.4 + slabs * 0.6))
+    const pay = Math.round(way * 0.11 * (0.4 + slabs * 0.6))
     earned += pay
     g.pay(pay)
     g.activities.progress.add('loads')
@@ -540,7 +544,7 @@ const lorry: Run = async (m, keep) => {
 /** Broken-down vehicles on a rope. */
 const rope: Run = async (m, keep) => {
   const { g } = m
-  const home = { x: 1380, z: -180 }
+  const home = { x: 1389, z: -197 }
   const v = hire(m, 'thar', home.x, home.z, 0x2c5f9e)
   const kinds: VehicleKind[] = ['auto', 'alto', 'ambassador', 'tempo', 'hatch', 'bolero', 'taxi']
   let earned = 0

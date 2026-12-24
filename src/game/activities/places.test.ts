@@ -2,7 +2,9 @@ import { beforeAll, expect, test } from 'bun:test'
 import { World } from '../../world/data'
 import { Occupancy } from '../../world/occupancy'
 import { spot } from '../driver'
-import { Navigator } from '../roads'
+import { STOPS } from '../missions/fares'
+import { drivable, Navigator } from '../roads'
+import { HOSPITAL_GATE } from './jobs'
 import { LIST } from './list'
 import { lay } from './races'
 import { RACES } from './races.data'
@@ -27,6 +29,13 @@ test('every marker stands in the open on dry land', () => {
   ).map(a => a.id)
   expect(bad).toEqual([])
   expect(new Set(LIST.map(a => a.id)).size).toBe(LIST.length)
+})
+
+test('every place a job sends you to by vehicle lies at a road', () => {
+  const far = [HOSPITAL_GATE, ...STOPS.map(([, x, z]) => ({ x, z }))].filter(
+    p => (w.nearestRoad(p.x, p.z, 60, e => drivable(w, e))?.d ?? 99) > 9
+  )
+  expect(far).toEqual([])
 })
 
 test('races are 1 to 12 km long, and boats keep clear of the shore', () => {

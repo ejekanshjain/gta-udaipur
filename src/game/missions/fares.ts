@@ -5,7 +5,7 @@ import type { Game } from '../game'
 import { areaAt } from '../roads'
 import type { MissionDef } from './script'
 
-const STOPS: [string, number, number][] = [
+export const STOPS: [string, number, number][] = [
   ['Jagdish Chowk', 77, -345],
   ['Hathi Pol', 424, -1193],
   ['Delhi Gate', 1137, -965],
