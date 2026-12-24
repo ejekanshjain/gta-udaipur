@@ -203,6 +203,11 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
       ['Brake or reverse', 'S', 'LT'],
       ['Handbrake', 'Space', 'RB'],
       ['Horn', 'H', 'L3'],
+      ['Headlights: dipped, full beam, off', 'L', 'X'],
+      ['Left or right indicator', ', .', 'X LS'],
+      ['Hazard lights', '/', 'X LS'],
+      ['Film camera', 'B', 'B'],
+      ['Spin the wheels on the spot', 'W Space', 'RT RB'],
       ['Aim a pistol or SMG', 'Right Mouse', 'LB'],
       ['Change station', 'Q', 'D-Left']
     ]

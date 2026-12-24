@@ -7,8 +7,10 @@ import type { Settings } from './store'
 
 const V = new THREE.Vector3()
 const EYE = new THREE.Vector3()
+const SEEN = new THREE.Vector3()
 const RIGHT = new THREE.Vector3()
 const SPOT = { x: 0, y: 0, z: 0 }
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
 
 export interface CameraTarget {
@@ -25,6 +27,9 @@ export interface CameraTarget {
   climb: number
   /** Where the hero's eyes are, for the first-person view. */
   eye: THREE.Vector3
+  /** How far the vehicle's body leans outward and nods, in radians. */
+  lean: number
+  nod: number
   /** Which way is up inside the vehicle. Null on foot. */
   up: THREE.Vector3 | null
 }
@@ -47,14 +52,22 @@ export class GameCamera {
   roll = 0
   /** Looks through the hero's eyes. */
   first = false
+  /** Films the vehicle you drive from the roadside, the wheels, and the air. */
+  cinema = false
+  private scene = { kind: 0, till: 0, side: 1, blind: 0, fresh: true, eye: new THREE.Vector3() }
   /** Speed that trails the real one, so the view hangs back when you pull away and closes in when you brake. */
   private trail = 0
   private climb = 0
+  private sway = 0
   private facing: number | null = null
   private bump = 0
   private readonly at = new THREE.Vector3()
   private back = 0
   private idle = 0
+  /** The vehicle's heading a frame ago, how fast it turns in radians a second, and seconds spent reversing. */
+  private course: number | null = null
+  private turning = 0
+  private backing = 0
   private shake = 0
   private reach = 5
   /** A fixed film shot that replaces the follow camera: where it stands and what it frames. */
@@ -88,6 +101,88 @@ export class GameCamera {
       c.updateProjectionMatrix()
     }
   }
+
+  /** Cuts between moving film shots of the vehicle. A shot that a wall blocks for half a second ends early. */
+  private shootRide(dt: number, t: CameraTarget, ignore: RAPIER.RigidBody | null) {
+    const s = this.scene
+    const c = this.camera
+    const now = performance.now() / 1000
+    const h = t.heading ?? 0
+    const [fx, fz] = [Math.sin(h), Math.cos(h)]
+    const long = t.distance * 0.42
+    if (now > s.till || s.blind > 0.5 || s.eye.distanceTo(SEEN.set(t.x, t.y, t.z)) > 75) {
+      s.kind = (s.kind + 1 + Math.floor(Math.random() * 3)) % 5
+      s.till = now + 4.5 + Math.random() * 3
+      s.side = Math.random() < 0.5 ? 1 : -1
+      s.blind = 0
+      s.fresh = true
+    }
+    // Where the camera stands: ahead of the vehicle, to its left, and above the road.
+    let [ahead, left, up, fov] = [0, 0, 0, 40]
+    if (s.kind === 0) [ahead, left, up, fov] = [long * 0.4, long + 1.6, 0.35, 58]
+    else if (s.kind === 1) [ahead, left, up, fov] = [long + 3.6, 1.7, 0.9, 46]
+    else if (s.kind === 2) [ahead, left, up, fov] = [-9 - long, 5, 15, 40]
+    else if (s.kind === 3) [ahead, left, up, fov] = [-long - 0.9, long * 0.5 + 0.9, 0.05, 66]
+    left *= s.side
+    if (s.kind === 4) {
+      // A tripod by the road that waits for the vehicle and pans after it.
+      if (s.fresh) {
+        const far = 14 + Math.abs(t.speed) * 1.5
+        s.eye.set(t.x + fx * far + fz * 5 * s.side, t.y + 1.3, t.z + fz * far - fx * 5 * s.side)
+        SPOT.x = s.eye.x
+        SPOT.y = s.eye.y + 6
+        SPOT.z = s.eye.z
+        this.ray.origin = { ...SPOT }
+        this.ray.dir.x = this.ray.dir.z = 0
+        this.ray.dir.y = -1
+        const hit = this.physics.world.castRay(this.ray, 14, true, undefined, GROUP.rayWorld)
+        if (hit) s.eye.y = SPOT.y - hit.timeOfImpact + 1.2
+      }
+      const d = s.eye.distanceTo(SEEN.set(t.x, t.y, t.z))
+      fov = THREE.MathUtils.clamp(1150 / Math.max(10, d), 16, 55)
+    } else {
+      EYE.set(t.x + fx * ahead + fz * left, t.y + up, t.z + fz * ahead - fx * left)
+      // The rig keeps up with the vehicle and only its offset swings round softly.
+      if (s.fresh) this.swing.copy(EYE).sub(SEEN.set(t.x, t.y, t.z))
+      else this.swing.lerp(EYE.sub(SEEN.set(t.x, t.y, t.z)), 1 - Math.exp(-dt * 3))
+      s.eye.set(t.x, t.y, t.z).add(this.swing)
+    }
+    const look = SEEN.set(t.x, t.y + t.height * 0.35, t.z)
+    if (s.kind === 0) look.set(t.x + fx * 1.4, t.y + 0.5, t.z + fz * 1.4)
+    // Walls between the lens and the vehicle spoil the shot.
+    V.copy(s.eye).sub(look)
+    const d = V.length()
+    this.ray.origin = { x: look.x, y: look.y, z: look.z }
+    this.ray.dir.x = V.x / d
+    this.ray.dir.y = V.y / d
+    this.ray.dir.z = V.z / d
+    const hit = this.physics.world.castRay(
+      this.ray,
+      d + 0.2,
+      true,
+      undefined,
+      GROUP.rayWorld,
+      undefined,
+      ignore ?? undefined
+    )
+    s.blind = hit ? s.blind + dt : 0
+    c.position.copy(s.eye)
+    if (hit && s.kind !== 4)
+      c.position.copy(look).addScaledVector(V, Math.max(0.6, hit.timeOfImpact - 0.25) / d)
+    this.shake *= Math.exp(-dt * 7)
+    const q = now * 1000
+    const jitter =
+      s.kind === 2 ? 0.02 : Math.min(0.03, Math.abs(t.speed) * 0.0011) + this.shake * 0.05
+    c.position.y += Math.sin(q * 0.031) * Math.sin(q * 0.011) * jitter
+    c.lookAt(look)
+    if (s.fresh || Math.abs(fov - c.fov) > 0.05) {
+      c.fov = s.fresh ? fov : c.fov + (fov - c.fov) * Math.min(1, dt * 5)
+      c.updateProjectionMatrix()
+    }
+    s.fresh = false
+    this.yaw = h
+  }
+  private readonly swing = new THREE.Vector3()
 
   /** Throws the view up and to one side. Most of the climb settles once you stop firing. */
   kick(up: number, side: number) {
@@ -141,6 +236,11 @@ export class GameCamera {
       return
     }
     this.filming = null
+    if (this.cinema && t.heading !== null && !aiming) {
+      this.shootRide(dt, t, ignore)
+      return
+    }
+    this.cinema = false
     const k = (0.35 + s.sensitivity * 1.3) * (aiming ? (0.62 * this.now.fov) / 44 : 1)
     const dx = input.lookX * k
     const dy = input.lookY * k * (s.invertY ? -1 : 1)
@@ -161,21 +261,34 @@ export class GameCamera {
     const ease = 1 - Math.exp(-dt * 13)
     for (const k of ['fov', 'back', 'side'] as const)
       this.now[k] += (this.sights[k] - this.now[k]) * (this.aim < 0.1 ? 1 : ease)
-    this.idle = Math.abs(dx) + Math.abs(dy) > 0.0004 ? 0 : this.idle + dt
+    // A nudge of the mouse is no wish to look around.
+    this.idle = Math.abs(dx) + Math.abs(dy) > 0.004 ? 0 : this.idle + dt
     this.aim += ((aiming ? 1 : 0) - this.aim) * Math.min(1, dt * 11)
-    // Behind a moving vehicle, swing back in line once you stop steering the view.
-    if (t.heading !== null && this.idle > 1.1 && Math.abs(t.speed) > 2.5) {
-      const want = t.speed < -2.5 ? t.heading + Math.PI : t.heading
-      const d = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw))
-      this.yaw += d * Math.min(1, dt * (1.4 + Math.min(3, Math.abs(t.speed) * 0.09)))
-      this.pitch += (-0.13 + this.climb * 0.75 - this.pitch) * Math.min(1, dt * 1.2)
+    if (t.heading === null) this.course = null
+    else {
+      const spun = this.course === null ? 0 : wrap(t.heading - this.course)
+      this.course = t.heading
+      if (Math.abs(spun) < 0.4) {
+        this.turning += (spun / Math.max(dt, 1e-3) - this.turning) * Math.min(1, dt * 12)
+        // While you look around, the view still turns with the vehicle.
+        if (this.idle < 0.9 && !this.first) this.yaw += spun
+      }
+      this.backing = t.speed < -3 ? this.backing + dt : 0
+      if (this.idle >= 0.9 && Math.abs(t.speed) > 1.2) {
+        // The view swings into the bend a little ahead of the bonnet, so you see where you go.
+        const lead = t.speed > 0 ? THREE.MathUtils.clamp(this.turning * 0.42, -0.5, 0.5) : 0
+        const want = this.backing > 1.2 ? t.heading + Math.PI : t.heading + lead
+        const pace = Math.min(5.5, 1.2 + Math.abs(t.speed) * 0.3)
+        this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-dt * pace))
+        this.pitch += (-0.13 + this.climb * 0.75 - this.pitch) * Math.min(1, dt * 1.2)
+      }
     }
     this.climb += (t.climb - this.climb) * Math.min(1, dt * 3)
     this.trail += (t.speed - this.trail) * Math.min(1, dt * 2.2)
     this.back = input.held('lookBack') ? 1 : 0
-    const follow = 1 - Math.exp(-dt * 16)
-    this.at.x += (t.x - this.at.x) * (t.speed > 4 ? 1 : follow)
-    this.at.z += (t.z - this.at.z) * (t.speed > 4 ? 1 : follow)
+    const follow = 1 - Math.exp(-dt * (16 + Math.abs(t.speed) * 30))
+    this.at.x += (t.x - this.at.x) * follow
+    this.at.z += (t.z - this.at.z) * follow
     this.at.y += (t.y - this.at.y) * (1 - Math.exp(-dt * 10))
 
     if (this.first) {
@@ -189,12 +302,15 @@ export class GameCamera {
     const fy = Math.sin(this.pitch)
     const fz = Math.cos(yaw) * cp
     RIGHT.set(-Math.cos(yaw), 0, Math.sin(yaw))
+    // The view swings a little to the outside of a bend, and hangs back when you pull away.
+    this.sway += ((t.heading === null ? 0 : t.lean) - this.sway) * Math.min(1, dt * 4)
     const far =
       t.distance * this.zoom * (1 - this.aim) +
       this.now.back * this.aim +
       Math.min(1.6, Math.abs(t.speed) * 0.035) +
-      THREE.MathUtils.clamp(Math.sign(t.speed) * (t.speed - this.trail) * 0.16, -0.7, 1.1)
+      THREE.MathUtils.clamp(Math.sign(t.speed) * (t.speed - this.trail) * 0.22, -0.9, 1.6)
     let side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + this.now.side * this.aim
+    side += this.sway * 5
     if (t.heading === null && side) {
       // A wall beside the hero must not swallow the camera, which stands off to one side.
       const way = Math.sign(side)
@@ -273,7 +389,9 @@ export class GameCamera {
     }
     c.position.copy(EYE)
     c.lookAt(EYE.x + fx * 10, EYE.y + fy * 10 - this.lift * 1.6, EYE.z + fz * 10)
-    if (this.roll) c.rotateZ(this.roll)
+    const tilt = this.roll + this.sway * 0.32
+    if (tilt) c.rotateZ(tilt)
+    if (t.nod) c.rotateX(t.nod * 0.22)
     this.widen(dt, 62 - this.aim * (62 - this.now.fov) + Math.min(20, Math.abs(t.speed) * 0.42))
   }
 

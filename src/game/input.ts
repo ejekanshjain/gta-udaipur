@@ -25,6 +25,11 @@ export type Button =
   | 'yawLeft'
   | 'yawRight'
   | 'lookBack'
+  | 'lamp'
+  | 'left'
+  | 'right'
+  | 'hazard'
+  | 'film'
 
 const KEYS: Record<string, Button[]> = {
   Space: ['jump', 'handbrake'],
@@ -44,7 +49,12 @@ const KEYS: Record<string, Button[]> = {
   KeyM: ['map'],
   KeyT: ['phone'],
   KeyX: ['hero'],
-  KeyZ: ['special']
+  KeyZ: ['special'],
+  KeyL: ['lamp'],
+  Comma: ['left'],
+  Period: ['right'],
+  Slash: ['hazard'],
+  KeyB: ['film']
 }
 
 /** The wheel button picks what you scrolled to in a conversation. */
@@ -53,8 +63,8 @@ const MOUSE: Record<number, Button> = { 0: 'fire', 1: 'use', 2: 'aim' }
 /** Standard gamepad layout: button index to actions. */
 const PAD: Button[][] = [
   ['sprint', 'up'],
-  ['reload', 'down'],
-  ['jump'],
+  ['reload', 'down', 'film'],
+  ['jump', 'lamp'],
   ['enter'],
   ['wheel', 'yawLeft'],
   ['handbrake', 'yawRight', 'cover'],
@@ -167,7 +177,7 @@ export class Input {
     if (on && !this.active) return
     if (on && !e.repeat && !e.ctrlKey && !e.altKey && e.code.startsWith('Key'))
       if (this.onLetter?.(e.code.slice(3))) return
-    if (e.code === 'Tab' || e.code === 'Space') e.preventDefault()
+    if (e.code === 'Tab' || e.code === 'Space' || e.code === 'Slash') e.preventDefault()
     if (on) this.keys.add(e.code)
     else this.keys.delete(e.code)
     if (!e.repeat) for (const b of KEYS[e.code] ?? []) this.set(b, on)

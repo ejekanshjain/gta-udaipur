@@ -6,7 +6,7 @@ import { ROAD } from '../world/data'
 import { Boarding } from './boarding'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
-import { padInUse } from './gamepad'
+import { padInUse, rumble } from './gamepad'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
 import { type HeroId, store } from './store'
@@ -106,6 +106,8 @@ export class Player {
     height: 1.5,
     speed: 0,
     climb: 0,
+    lean: 0,
+    nod: 0,
     eye: new THREE.Vector3(),
     up: null
   }
@@ -220,6 +222,8 @@ export class Player {
       t.distance = v.spec.camera.distance
       t.height = v.spec.camera.height
       t.speed = v.speed
+      t.lean = v.spec.class === 'bike' ? 0 : v.roll
+      t.nod = v.nod
       return t
     }
     if (this.state === 'riding') return this.g.riding.focus(t)
@@ -233,7 +237,7 @@ export class Player {
     t.z = p.z
     t.heading = null
     t.up = null
-    t.climb = 0
+    t.climb = t.lean = t.nod = 0
     t.distance = this.carried?.distance ?? (this.glide ? 10 : 3.5)
     t.height = this.carried?.height ?? (this.state === 'down' || this.state === 'dead' ? 0.7 : 1.5)
     t.speed = 0
@@ -828,6 +832,8 @@ export class Player {
       v.engineOn = !v.dead
       this.g.sound.play('starter', { at: v.position })
     }
+    this.beam = null
+    this.lampFor = -1
     this.g.onBoard(v)
     this.ride()
   }
@@ -895,7 +901,9 @@ export class Player {
           : climb * (climb > 0 ? THREE.MathUtils.clamp((v.speed - 23) / 22, -0.25, 0.6) : 0.5)
       i.boost = false
     }
-    v.lights = this.g.night > 0.35
+    this.lamps(v, dt)
+    if (input.hit('film')) this.g.camera.cinema = !this.g.camera.cinema
+    this.feel(v)
     if (v.landed) {
       const hard = Math.min(1, v.landed / 9)
       if (hard > 0.2) {
@@ -905,6 +913,80 @@ export class Player {
       v.landed = 0
     }
   }
+
+  /** What the driver set the headlights to: off, dipped, or full beam. Null follows the daylight. */
+  private beam: 0 | 1 | 2 | null = null
+  private lampFor = -1
+  private turned = false
+
+  /**
+   * Headlights, indicators, and hazards. A tap on the lamp button steps the headlights. Holding it and steering
+   * sets an indicator, and holding it while braking or pulling the stick back sets the hazards.
+   */
+  private lamps(v: Vehicle, dt: number) {
+    const { input, night, sound } = this.g
+    const click = () => sound.play('uiMove', { at: v.position, gain: 0.5 })
+    const point = (way: -1 | 1) => {
+      v.indicator = v.indicator === way ? 0 : way
+      this.turned = false
+      click()
+    }
+    if (input.hit('left')) point(-1)
+    if (input.hit('right')) point(1)
+    let hazard = input.hit('hazard')
+    if (v.spec.class !== 'air') {
+      if (input.hit('lamp')) this.lampFor = 0
+      if (this.lampFor >= 0 && input.held('lamp')) {
+        this.lampFor += dt
+        const way = Math.abs(input.moveX) > 0.6 ? Math.sign(input.moveX) : 0
+        if (this.lampFor > 0.16 && (way || input.moveY < -0.6)) {
+          if (way) point(way as -1 | 1)
+          else hazard = true
+          this.lampFor = -1
+        }
+      } else if (this.lampFor >= 0) {
+        const now = this.beam ?? (night > 0.35 ? 1 : 0)
+        this.beam = ((now + 1) % 3) as 0 | 1 | 2
+        this.lampFor = -1
+        click()
+      }
+    }
+    if (hazard) {
+      v.hazard = !v.hazard
+      click()
+    }
+    const beam = this.beam ?? (night > 0.35 ? 1 : 0)
+    v.lights = beam > 0
+    v.high = beam === 2
+    // The stalk clicks back by itself once the turn is done.
+    if (v.indicator) {
+      const into = -v.steer * v.indicator
+      if (into > 0.16) this.turned = true
+      else if (this.turned && into < 0.03) {
+        v.indicator = 0
+        this.turned = false
+      }
+    }
+  }
+
+  /** Passes kerbs, bumps, gear changes, and spinning wheels on to the view, the speakers, and the controller. */
+  private feel(v: Vehicle) {
+    const { camera, sound } = this.g
+    if (!('thump' in v.sim)) return
+    const { sim } = v
+    const hit = sim.thump
+    sim.thump = 0
+    if (hit > 1.4 && Math.abs(v.speed) > 2) {
+      const k = Math.min(1, (hit - 1.2) / 6)
+      camera.jolt(k * 0.32)
+      if (this.g.time > this.thudAt) {
+        this.thudAt = this.g.time + 0.12
+        sound.play('land', { at: v.position, gain: 0.25 + k * 0.6, rate: 0.9 + (1 - k) * 0.4 })
+      }
+    }
+    if (v.slip > 0.5) rumble(0.12 * v.slip, 0.3 * v.slip, 60)
+  }
+  private thudAt = 0
 
   /** Steps out beside the vehicle, on whichever side is clear. now skips the climb out, for crashes and blasts. */
   exit(now = false) {

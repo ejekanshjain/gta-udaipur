@@ -630,7 +630,8 @@ export class Game {
     this.engine?.e.stop()
     this.engine = null
     v.onCrash = null
-    v.engineOn = false
+    v.engineOn = v.high = false
+    this.camera.cinema = false
     // Nobody holds the wheel now. Aircraft in the air and moving vehicles roll to a stop by themselves.
     v.mode = 'rest'
     this.traffic.loose.add(v)
@@ -1319,7 +1320,8 @@ export class Game {
     if (!this.engine) this.engine = { v, e: sound.engine(this.ambience.engineFor(v.kind)) }
     this.engine.e.set({
       rpm: v.rpm,
-      load: Math.abs(v.input.throttle),
+      // The driver lifts off between gears.
+      load: 'shift' in v.sim && v.sim.shift > 0 ? 0.05 : Math.abs(v.input.throttle),
       at: null,
       gain: this.talk.shouted ? 0.6 : 1
     })

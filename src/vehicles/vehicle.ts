@@ -183,6 +183,10 @@ export class Vehicle {
   least = 0
   engineOn = false
   lights = false
+  /** Full beam, while the lights are on. */
+  high = false
+  /** Both indicators blink. */
+  hazard = false
   siren = false
   indicator: -1 | 0 | 1 = 0
   braking = false
@@ -208,6 +212,17 @@ export class Vehicle {
   /** How far braking or pulling away pitches a traffic vehicle, and how far it rolls or leans. */
   dip = 0
   sway = 0
+  /** The same two one step earlier, how fast they change, and the acceleration that drives them. */
+  private readonly rock = {
+    dip: 0,
+    sway: 0,
+    dipSpeed: 0,
+    swaySpeed: 0,
+    x: 0,
+    z: 0,
+    along: 0,
+    side: 0
+  }
   railSpin = 0
   railSteer = 0
   /** Set while nobody controls a vehicle that was knocked off its rail. */
@@ -237,7 +252,7 @@ export class Vehicle {
     z: number,
     heading: number,
     mode: Mode,
-    tuning = TUNING[kind],
+    private readonly tuning = TUNING[kind],
     /** Top speed in m/s. Engine work raises it. */
     top = SPECS[kind].topSpeed
   ) {
@@ -264,7 +279,9 @@ export class Vehicle {
       .setRotation(q)
       .setCanSleep(true)
       .setCcdEnabled(mode === 'driven')
-    const { x: w, y: h, z: l } = spec.size
+    const { x: w, y: h } = spec.size
+    // The trolley follows on its own hitch, so the tractor turns like the short machine it is.
+    const l = spec.size.z * (kind === 'tractor' ? 0.45 : 1)
     const m = spec.mass
     const bulk = spec.class === 'bike' ? 1.5 : 1
     const span = kind === 'plane' ? 5 : w
@@ -400,6 +417,8 @@ export class Vehicle {
     this.before.copy(this.position)
     this.now.copy(this.position)
     this.quaternion.set(q.x, q.y, q.z, q.w)
+    // The new speed is no crash.
+    this.fresh = true
     if ('fallen' in this.sim) this.sim.fallen = false
     if ('spool' in this.sim) this.sim.spool = 1
     if ('lever' in this.sim) this.sim.lever = 0.85
@@ -527,10 +546,12 @@ export class Vehicle {
       this.sink(h)
     }
     const boost = this.input.boost && !parked ? 1 : 0
+    if (sim instanceof Wheels) this.ail(sim)
     if (sim instanceof Copter)
       sim.step(h, this.input, parked, boost, this.touching(), f.p.y - this.env.ground(f.p.x, f.p.z))
     else sim.step(h, this.input, parked, boost)
     if (!(sim instanceof Copter)) this.braking = sim.braking
+    this.lurch(h)
     if (sim instanceof Wheels && !this.fallen) {
       if (sim.grounded) {
         if (this.airborne > 0.3) this.landed = Math.max(0, -f.v.y)
@@ -624,6 +645,44 @@ export class Vehicle {
       -f.about(f.u) * wet * h,
       -f.about(f.f) * 1.6 * wet * h
     )
+  }
+
+  /** A damaged engine gives less power and coughs, and bent steering pulls to the side that was hit. */
+  private ail(sim: Wheels) {
+    const { health, broken } = this
+    this.ran += 1 / 60
+    let k = health > 0.7 ? 1 : 0.42 + (0.58 * health) / 0.7
+    // Every few seconds a cylinder misses. The worse the engine, the longer.
+    if (health < 0.45 && (this.ran + this.seed) % 2.7 < 0.16 + (0.45 - health) * 0.7) k *= 0.15
+    sim.vigour = k
+    sim.bias = health < 0.6 ? (broken[0] - broken[1]) * (0.6 - health) * 0.05 : 0
+  }
+  private ran = 0
+
+  /** Rocks the body on its springs: outward in bends, nose up under power, and nose down under the brakes. */
+  private lurch(h: number) {
+    const { rock: r, frame: f, sim, spec } = this
+    const t = this.tuning
+    r.dip = this.dip
+    r.sway = this.sway
+    const rolls = sim instanceof Wheels && sim.grounded > 0 && !(sim instanceof Plane)
+    // Collisions change the speed at once. Capping the push keeps them from slamming the body about.
+    const [ax, az] = [
+      THREE.MathUtils.clamp((f.v.x + f.push.x / f.mass - r.x) / h, -14, 14),
+      THREE.MathUtils.clamp((f.v.z + f.push.z / f.mass - r.z) / h, -14, 14)
+    ]
+    r.x = f.v.x
+    r.z = f.v.z
+    const soft = Math.min(1, h * 14)
+    r.along += ((rolls ? ax * f.f.x + az * f.f.z : 0) - r.along) * soft
+    r.side += ((rolls && spec.class !== 'bike' ? ax * f.l.x + az * f.l.z : 0) - r.side) * soft
+    const w = 2 * Math.PI * t.rock
+    const nod = THREE.MathUtils.clamp(r.along * t.nod, -0.075, 0.06)
+    const lean = THREE.MathUtils.clamp(-r.side * t.lean, -0.11, 0.11)
+    r.dipSpeed += ((nod - this.dip) * w * w - 0.75 * w * r.dipSpeed) * h
+    r.swaySpeed += ((lean - this.sway) * w * w - 0.7 * w * r.swaySpeed) * h
+    this.dip += r.dipSpeed * h
+    this.sway += r.swaySpeed * h
   }
 
   /** Puts things without wheels to sleep once they lie still. */
@@ -723,6 +782,7 @@ export class Vehicle {
       for (const w of this.sim.wheels)
         if (w.flat) {
           w.flat = false
+          w.rolled = 0
           w.r /= 0.86
         }
   }
@@ -895,11 +955,7 @@ export class Vehicle {
     if (this.state === 'rail') {
       this.position.lerpVectors(this.before, this.now, alpha)
       this.quaternion.slerpQuaternions(this.turnBefore, this.quaternionStep, alpha)
-      if (this.dip || this.sway) {
-        this.quaternion
-          .multiply(Q.setFromAxisAngle(X.set(1, 0, 0), -this.dip))
-          .multiply(Q.setFromAxisAngle(Z.set(0, 0, 1), -this.sway))
-      }
+      this.tilt(this.dip, this.sway)
       return
     }
     const { body, now, turnNow } = this
@@ -912,7 +968,22 @@ export class Vehicle {
     }
     this.position.lerpVectors(this.before, now, alpha)
     this.quaternion.slerpQuaternions(this.turnBefore, turnNow, alpha)
+    const { rock: r } = this
+    this.tilt(r.dip + (this.dip - r.dip) * alpha, r.sway + (this.sway - r.sway) * alpha)
   }
+
+  /** Leans the drawn body on its springs. The wheels stay on the road, which Fleet.pose() sees to. */
+  private tilt(dip: number, sway: number) {
+    this.nod = dip
+    this.roll = sway
+    if (!dip && !sway) return
+    this.quaternion
+      .multiply(Q.setFromAxisAngle(X.set(1, 0, 0), -dip))
+      .multiply(Q.setFromAxisAngle(Z.set(0, 0, 1), -sway))
+  }
+  /** The lean that the drawn pose has now. */
+  nod = 0
+  roll = 0
 
   /** Moves the vehicle at once, for example after a respawn. */
   place(x: number, y: number, z: number, heading: number) {

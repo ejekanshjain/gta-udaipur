@@ -30,9 +30,16 @@ export interface Wheel {
   /** Where the tyre meets the ground. */
   at: { x: number; y: number; z: number }
   loose: number
+  /** How much faster the tyre's surface runs than the road, in m/s, while the engine overpowers it. */
+  whirl: number
   /** Shot out: it grips badly and drags. */
   flat: boolean
+  /** Metres rolled since it burst. After some of them the rubber is gone and the rim grinds on the road. */
+  rolled: number
 }
+
+/** Metres that a burst tyre lasts before the rim touches the road. */
+export const SHRED = 60
 
 export interface Drive {
   /** Current road-wheel angle. Positive turns left. */
@@ -57,8 +64,18 @@ export class Wheels implements Drive {
   /** Metres between the axles. */
   readonly base: number
   protected readonly drag: number
+  /** Metres from the centre of mass to the front axle. */
+  private readonly nose: number
   /** Set to stop the parking brake holding a slow vehicle, as a plane needs. */
   free = false
+  /** Share of its power the engine still gives, and how far bent steering pulls to the left, in radians. */
+  vigour = 1
+  bias = 0
+  /** Hardest knock from the road since someone last read it, in m/s of spring travel. */
+  thump = 0
+  /** Seconds left of a gear change, while the engine is off the wheels. */
+  shift = 0
+  private cog = 1
   private stuck = 0
   private still = 0
 
@@ -96,7 +113,9 @@ export class Wheels implements Drive {
       spin: 0,
       at: { x: 0, y: 0, z: 0 },
       loose: 0,
-      flat: false
+      whirl: 0,
+      flat: false,
+      rolled: 0
     }))
     // Source models are a little lopsided. Matching each axle's two sides stops them pulling off the road.
     for (const w of this.wheels) {
@@ -120,14 +139,29 @@ export class Wheels implements Drive {
     for (const w of f) w.share = onFront / f.length
     for (const w of r) w.share = (1 - onFront) / r.length
     const roll = 0.12
+    this.nose = zf - tuning.ahead
     this.drag = Math.max(1e-4, (tuning.power / top - roll) / (top * top))
   }
 
-  /** How far the tightest steering turns the front wheels at this speed. */
-  protected lock(speed: number) {
+  /** The driver's hands, from -1 to 1. A held key winds the wheel on over a few frames, and letting go unwinds it faster. */
+  protected hand = 0
+
+  /** Moves the hands and returns the front wheel angle they ask for: whatever makes the tightest bend this vehicle can take. */
+  protected hands(h: number, input: Input, speed: number, loose: number) {
     const t = this.tuning
     const v = Math.max(1, Math.abs(speed))
-    return Math.min(t.lock, Math.atan((this.base * GRAVITY * t.grip * 1.1) / (v * v)) + 0.07)
+    const to = Math.max(-1, Math.min(1, input.steer))
+    const back = to * this.hand < 0 || Math.abs(to) < Math.abs(this.hand)
+    this.hand += clamp(to - this.hand, (back ? 11 : Math.max(4.4, 7.8 - v * 0.16)) * h)
+    // The first moments of a press turn gently, more so at speed. A tap is a small correction and a hold is a bend.
+    // The stick of a controller already knows small from large, so it only gets the gentle start near its middle.
+    const soft = Math.abs(this.hand) ** (1 + Math.min(CURVE, v * 0.06))
+    const bend = t.bend * (1 - t.loose * loose)
+    return (
+      -Math.sign(this.hand) *
+      soft *
+      Math.min(t.lock, Math.atan((this.base * bend) / (v * v)) + SLACK)
+    )
   }
 
   /** Casts each wheel to the ground and pushes the body up. */
@@ -162,6 +196,8 @@ export class Wheels implements Drive {
         continue
       }
       const d = hit.timeOfImpact
+      // A kerb, a pothole, or a speed bump moves the spring faster than any bend does.
+      if (i.squash > -i.sag * 0.9) this.thump = Math.max(this.thump, (y - d - i.squash) / h)
       i.squash = y - d
       i.touching = true
       this.grounded++
@@ -208,23 +244,32 @@ export class Wheels implements Drive {
     } else if (idle) brake = 1
     this.braking = brake > 0.05 && !parked
     this.reversing = !parked && (drive < 0 || speed < -0.6)
-    const cap = drive < 0 ? 8.5 : this.top * (1 + boost * 0.12)
-    const pull = Math.min(t.pull, (t.power * (1 + boost * 0.5)) / Math.max(1, Math.abs(speed)))
+    // Held against the handbrake at a standstill, the engine spins the wheels on the spot.
+    const burn = !parked && input.handbrake && drive > 0.5 && Math.abs(speed) < 4
+    const cap = drive < 0 ? 8.5 : this.top * (0.55 + 0.45 * this.vigour) * (1 + boost * 0.12)
+    const pull =
+      (this.shift > 0 ? 0.25 : 1) *
+      this.vigour *
+      Math.min(t.pull, (t.power * (1 + boost * 0.5)) / Math.max(1, Math.abs(speed))) *
+      // A dropped clutch hits harder than a steady pull.
+      (1 + (drive > 0 ? t.kick * Math.max(0, 1 - Math.abs(speed) / 9) : 0))
     const fade = Math.min(1, Math.max(0, (cap * 1.03 - Math.abs(speed)) / (cap * 0.04)))
     const engine = drive * pull * fade * b.mass
 
-    // Steering follows the slide a little, which makes drifts catchable.
     const side = v.x * l.x + v.y * l.y + v.z * l.z
     const drift = Math.abs(speed) > 5 ? Math.atan2(side, Math.abs(speed)) : 0
-    const lock = this.lock(speed)
-    const want = parked
-      ? this.steer
-      : Math.max(
-          -t.lock,
-          Math.min(t.lock, -input.steer * lock + Math.max(-0.5, Math.min(0.5, drift)) * 0.65)
-        )
-    const rate = (Math.abs(want) < Math.abs(this.steer) ? 8 : 5.2) * h
-    this.steer += Math.max(-rate, Math.min(rate, want - this.steer))
+    if (!parked) {
+      const loose = wheels.reduce((n, i) => n + i.loose, 0) / wheels.length
+      let want = this.hands(h, input, speed, loose) + (speed > 2 ? this.bias : 0)
+      if (speed > 2) {
+        // The front tyres never turn further from their own path than where they grip best. So they can't plough
+        // wide in a bend, they pull the car straight on release, and they point into a slide by themselves.
+        const path = Math.atan2(side + b.about(u) * this.nose, speed)
+        const most = PEAK + 0.1 * loose + Math.max(0, 6 - speed) * 0.12
+        want = Math.max(path - most, Math.min(path + most, want))
+      }
+      this.steer += clamp(Math.max(-t.lock, Math.min(t.lock, want)) - this.steer, 9 * h)
+    }
 
     const motors = wheels.reduce((s, i) => s + (i.driven && i.touching ? 1 : 0), 0) || 1
     const [cs, sn] = [Math.cos(this.steer), Math.sin(this.steer)]
@@ -234,6 +279,7 @@ export class Wheels implements Drive {
       const i = wheels[k]
       if (!i.touching) {
         i.slip = 0
+        i.whirl = 0
         if (i.driven && drive) i.spin += drive * 40 * h
         else i.spin += (speed / i.r) * h
         continue
@@ -260,19 +306,32 @@ export class Wheels implements Drive {
       const slide = vx * lx + vy * ly + vz * lz
       const m = b.mass * i.share
       const grip = t.grip * (1 - t.loose * i.loose) * (i.flat ? 0.45 : 1) * i.load
-      const locked = input.handbrake && !i.front && !parked
+      const locked = input.handbrake && !i.front && !parked && !(burn && i.driven)
+      // Tyres hold better sideways than they pull, and the rear pair holds a little better than the front, so the tail stays put.
+      const hold = grip * (i.front ? SIDE : locked ? 1 : SIDE * 1.15)
       const angle = Math.atan2(Math.abs(slide), Math.abs(roll) + 0.7)
-      const peak = 0.14 + 0.1 * i.loose
+      const peak = PEAK + 0.1 * i.loose
       const bite =
         angle < peak ? Math.sin((angle / peak) * 1.5708) : 1 - Math.min(0.2, (angle - peak) * 0.35)
       // Never push harder than it takes to stop the slide in one step, or parked cars would tremble.
       const stop = (m / h) * 0.8
       let across =
-        -Math.sign(slide) * Math.min(grip * bite, Math.abs(slide - GRAVITY * h * ly) * stop)
-      if (Math.abs(slide) < 0.3) across = clamp(-(slide - GRAVITY * h * ly) * stop, grip)
+        -Math.sign(slide) * Math.min(hold * bite, Math.abs(slide - GRAVITY * h * ly) * stop)
+      if (Math.abs(slide) < 0.3) across = clamp(-(slide - GRAVITY * h * ly) * stop, hold)
       let along = i.driven && !locked ? engine / motors : 0
-      // Traction control: past walking pace, power never exceeds what the tyre can hold.
-      if (Math.abs(roll) > 2.5) along = clamp(along, grip * 0.92)
+      // At town speeds and above, the electronics hold the power back to what the tyre can take.
+      if (speed > (t.drive === 'front' ? 5 : 11)) along = clamp(along, grip * 0.92)
+      const asked = Math.abs(along)
+      if (asked > grip * 0.96 || i.whirl > 0.3 || (burn && i.driven)) {
+        // The tyre breaks loose. A sliding tyre pulls less, so the engine runs away until it finds grip again.
+        along = Math.sign(along || 1) * Math.min(burn ? grip * 0.12 : grip * 0.9, asked + 0.01)
+        const spare = burn ? 6 : (asked - grip * 0.9) / (b.mass / motors) / 0.14
+        const calm = speed > (t.drive === 'front' ? 5 : 11) ? 14 : 0
+        i.whirl += (spare - i.whirl * 0.8 - calm) * h
+        i.whirl = Math.max(0, Math.min(burn ? 13 : 9, i.whirl))
+        across *= 1 - 0.4 * Math.min(1, i.whirl / 6)
+      } else i.whirl = 0
+      if (burn && i.front && !i.driven) along = clamp(-(roll - GRAVITY * h * fy) * stop, grip)
       if (brake > 0 || locked) {
         const force = locked
           ? grip * 0.75
@@ -281,7 +340,7 @@ export class Wheels implements Drive {
       }
       if (locked) across *= t.slide
       if (i.flat && Math.abs(roll) > 0.5) along -= Math.sign(roll) * m * 1.1
-      const total = Math.hypot(along, across)
+      const total = Math.hypot(along, (across * grip) / Math.max(hold, 1e-6))
       let over = 0
       if (total > grip && grip > 0) {
         over = Math.min(1, (total / grip - 1) * 1.4)
@@ -292,6 +351,7 @@ export class Wheels implements Drive {
       const skid = Math.abs(slide) > 1.4 ? Math.min(1, Math.max(0, (angle - peak) * 3.2)) : 0
       i.slip = Math.max(
         over * (Math.abs(roll) > 1 || drive ? 1 : 0),
+        Math.min(1, i.whirl / 5),
         skid,
         locked && Math.abs(roll) > 1.5 ? 0.9 : 0
       )
@@ -305,9 +365,8 @@ export class Wheels implements Drive {
         i.at.y + u.y * lift,
         i.at.z + u.z * lift
       )
-      i.spin += locked
-        ? 0
-        : (roll / i.r + (i.driven && over > 0.05 ? Math.sign(drive) * over * 22 : 0)) * h
+      i.spin += locked ? 0 : ((roll + i.whirl * Math.sign(drive)) / i.r) * h
+      if (i.flat) i.rolled += Math.abs(roll) * h
     }
     this.slip += (worst - this.slip) * Math.min(1, h * 12)
 
@@ -320,10 +379,20 @@ export class Wheels implements Drive {
         b.centre(-v.x * r, -v.y * r, -v.z * r)
       }
     }
-    // Once the handbrake is off, a slide stops growing, so you can always drive out of it.
-    if (!input.handbrake && this.grounded > 2 && Math.abs(drift) > 0.2) {
+    // Once the handbrake is off, the body turns no faster than the wheels ask for, so you can always drive out of a slide.
+    if (!input.handbrake && !parked && this.grounded > 1) {
       const yaw = b.about(u)
-      if (yaw * drift < 0) b.spin(0, -yaw * Math.min(1, (Math.abs(drift) - 0.2) * 14 * h), 0)
+      const ask = (speed * Math.tan(this.steer)) / this.base
+      const more = Math.abs(yaw) - Math.abs(ask) * (yaw * ask > 0 ? 1 : 0) - 0.35
+      const wild = Math.max(0, more) + (yaw * drift < 0 ? Math.max(0, Math.abs(drift) - 0.25) : 0)
+      if (wild > 0) b.spin(0, -yaw * Math.min(1, wild * 7 * h), 0)
+      // Power pulls a sliding car round to where its nose points.
+      if (drive > 0.2 && Math.abs(side) > 1.5) {
+        const k = Math.min(1, 1.1 * h) * drive * b.mass * side
+        b.centre(-l.x * k, 0, -l.z * k)
+        const fwd = Math.abs(k) * 0.55
+        b.centre(f.x * fwd, 0, f.z * fwd)
+      }
     }
     this.balance(h, input, parked)
     this.engine(h, speed, Math.abs(drive), parked)
@@ -361,22 +430,22 @@ export class Wheels implements Drive {
       this.rpm += (0 - this.rpm) * Math.min(1, h * 4)
       return
     }
-    let gear = 1
-    let low = 0
-    let high = this.top
-    // Gears are spaced so that lower ones are short.
-    for (let g = 1; g <= n; g++) {
-      const end = this.top * (g / n) ** 1.35
-      if (v <= end || g === n) {
-        gear = g
-        high = end
-        break
-      }
-      low = end * 0.62
+    // Gears are spaced so that lower ones are short. A gear holds on a little below its range, so it never hunts.
+    const end = (g: number) => this.top * (g / n) ** 1.35
+    this.shift -= h
+    while (this.cog < n && v > end(this.cog)) {
+      this.cog++
+      if (pedal > 0.3) this.shift = 0.09 + 0.16 * Math.min(1, 30 / this.top)
     }
+    while (this.cog > 1 && v < end(this.cog - 1) * 0.86) this.cog--
+    const gear = this.cog
+    const low = gear > 1 ? end(gear - 1) * 0.62 : 0
+    const high = end(gear)
     const turn = 0.16 + 0.84 * Math.min(1, Math.max(0, (v - low * 0.6) / (high - low * 0.6)))
     const want = v < 1.5 ? 0.16 + pedal * 0.5 : Math.max(0.16, turn * (0.72 + 0.28 * pedal))
-    this.rpm += (Math.min(1, want + this.slip * pedal * 0.25) - this.rpm) * Math.min(1, h * 7)
+    // Between gears the revs fall off, and spinning wheels let them run up.
+    const free = this.shift > 0 ? -0.22 : this.slip * pedal * 0.4
+    this.rpm += (Math.max(0.16, Math.min(1, want + free)) - this.rpm) * Math.min(1, h * 9)
     this.gear = this.reversing ? 'R' : v < 0.4 && pedal < 0.05 ? 'N' : String(gear)
   }
 
@@ -398,6 +467,12 @@ export class Wheels implements Drive {
 }
 
 const NORMALS: { x: number; y: number; z: number }[] = []
+/** Slip angle where a tyre grips best, extra angle that covers it, and how much better tyres hold sideways. */
+const PEAK = 0.14
+const SLACK = 0.05
+/** How much gentler the first moments of a press are at speed than a straight line would be. */
+const CURVE = 0.5
+const SIDE = 1.4
 const ZERO = { x: 0, y: 0, z: 0 }
 const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v))
 
@@ -436,35 +511,39 @@ export class Bike extends Wheels {
     if (idle) brake = 1
     this.braking = brake > 0.05 && !parked
     this.reversing = drive < 0 || speed < -0.6
-    const cap = drive < 0 ? 2.2 : this.top * (1 + boost * 0.1)
+    const cap = drive < 0 ? 2.2 : this.top * (0.55 + 0.45 * this.vigour) * (1 + boost * 0.1)
     const fade = Math.min(1, Math.max(0, (cap * 1.03 - Math.abs(speed)) / (cap * 0.05)))
-    const pull = Math.min(
-      t.pull * (1 + boost * 0.3),
-      (t.power * (1 + boost * 0.4)) / Math.max(1, Math.abs(speed))
-    )
+    const pull =
+      (this.shift > 0 ? 0.25 : 1) *
+      this.vigour *
+      Math.min(
+        t.pull * (1 + boost * 0.3),
+        (t.power * (1 + boost * 0.4)) / Math.max(1, Math.abs(speed))
+      )
 
-    const lock = this.lock(speed)
-    const want = parked ? 0.35 : -input.steer * lock
-    this.steer += Math.max(-4.2 * h, Math.min(4.2 * h, want - this.steer))
     const wheelOn = wheels.filter(i => i.touching).length
     const loose = wheels.reduce((s, i) => s + (i.touching ? i.loose : 0), 0) / Math.max(1, wheelOn)
+    const want = parked ? 0.35 : this.hands(h, input, speed, loose)
+    this.steer += clamp(want - this.steer, (parked ? 4 : 9) * h)
     const grip = t.grip * (1 - t.loose * loose) * GRAVITY
     const rearOn = wheels.some(i => !i.front && i.touching)
     const frontOn = wheels.some(i => i.front && i.touching)
 
     // Turn rate the front wheel asks for, held within what the tyres can take.
     const ask = (speed * Math.tan(this.steer)) / this.base
-    const most = (grip * 0.95) / Math.max(1.5, Math.abs(speed))
+    const most = (t.bend * (1 - t.loose * loose)) / Math.max(1.5, Math.abs(speed))
     const turn = Math.max(-most, Math.min(most, ask))
+    let burn = false
     if (wheelOn) {
-      const yaw = b.about(b.u)
       const kick = input.handbrake && !parked && Math.abs(speed) > 4 ? 1.5 : 1
-      b.spin(0, (turn * kick - yaw) * Math.min(1, h * (frontOn ? 11 : 4)), 0)
+      // It turns about the vertical, whatever the lean.
+      const more = (turn * kick - b.w.y) * Math.min(1, h * (frontOn ? 16 : 4))
+      b.spin(more * l.y, more * u.y, 0)
       // Side grip cancels the slide. A locked rear wheel lets the tail step out.
       const flat = Math.hypot(l.x, l.z) || 1
       const [lx, lz] = [l.x / flat, l.z / flat]
       const slide = v.x * lx + v.z * lz
-      const hold = grip * (input.handbrake && !parked ? 0.45 : 1) * b.mass * h
+      const hold = grip * SIDE * (input.handbrake && !parked ? 0.36 : 1) * b.mass * h
       const across = clamp(-slide * b.mass * 0.7, hold)
       // Pushing at the tyres is what balances the lean, as on a real bike.
       const g = this.high
@@ -472,9 +551,12 @@ export class Bike extends Wheels {
       const long = Math.hypot(f.x, f.z) || 1
       const [fx, fz] = [f.x / long, f.z / long]
       const slope = f.y / long
-      let force = rearOn ? drive * pull * fade * b.mass : 0
+      // With the front brake held, power spins the rear wheel on the spot.
+      burn = input.handbrake && !parked && drive > 0.5 && Math.abs(speed) < 3
+      let force = rearOn && !burn ? drive * pull * fade * b.mass : 0
       const roll = v.x * fx + v.z * fz
       const stopping = Math.max(brake * t.brake, input.handbrake && !parked ? t.brake * 0.55 : 0)
+
       if (stopping)
         force += clamp(
           (-(roll - GRAVITY * h * slope) * b.mass * 0.8) / h,
@@ -498,12 +580,17 @@ export class Bike extends Wheels {
         com.z - u.z * low
       )
       const spare = Math.abs(slide) > 1.2 ? Math.min(1, Math.abs(slide) / 4) : 0
-      this.rear = Math.max(spare, input.handbrake && !parked && Math.abs(roll) > 2 ? 0.8 : 0)
+      // On loose ground a full throttle spins the rear wheel at launch.
+      const claw = drive > 0.9 && loose > 0.5 && speed < 6 ? 0.55 : 0
+      this.rear = burn
+        ? 1
+        : Math.max(spare, claw, input.handbrake && !parked && Math.abs(roll) > 2 ? 0.8 : 0)
     } else this.rear = 0
     this.slip += (this.rear - this.slip) * Math.min(1, h * 12)
     for (const i of wheels) {
       i.slip = i.front ? 0 : this.rear
-      i.spin += (input.handbrake && !i.front && !parked ? 0 : speed / i.r) * h
+      i.spin +=
+        (burn && !i.front ? 38 : input.handbrake && !i.front && !parked ? 0 : speed / i.r) * h
     }
 
     // Balance: lean into the turn, stand on the side stand when parked.
@@ -516,7 +603,7 @@ export class Bike extends Wheels {
         )
     if (wheelOn || b.u.y > 0.3) {
       const rate = b.about(f)
-      b.spin(0, 0, -((target - this.lean) * 95 + rate * 20) * h)
+      b.spin(0, 0, -((target - this.lean) * 170 + rate * 24) * h)
     }
     // With boost held, full throttle lifts the front wheel near 20 degrees, and hard braking lifts the rear.
     const nose = Math.asin(clamp(f.y, 1))
@@ -531,7 +618,7 @@ export class Bike extends Wheels {
       const path = clamp(Math.atan2(v.y, Math.max(2, Math.abs(speed))) * 0.6, 0.5)
       const tip = parked ? 0 : input.throttle * 0.8 + (nose - path) * 5
       b.spin(-b.about(l) * k + tip * h, -b.about(u) * k, 0)
-    } else b.spin(-b.about(l) * Math.min(1, 1.2 * h), 0, 0)
+    } else b.spin((turn * l.y - b.about(l)) * Math.min(1, 1.2 * h), 0, 0)
     this.engine(h, speed, Math.abs(drive), parked)
     this.settle(h, idle)
   }

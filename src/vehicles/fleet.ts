@@ -450,7 +450,8 @@ export class Fleet {
           const w = wheels.find((q: Wheel) => q.part === p.index)
           if (w) {
             spin = w.spin
-            lift = THREE.MathUtils.clamp(w.squash, -0.12, 0.13)
+            // The drawn body leans further than the real one, so take that out again.
+            lift = THREE.MathUtils.clamp(w.squash, -0.12, 0.13) + w.x * v.roll - w.z * v.nod
             front = w.front
           }
         }
@@ -497,9 +498,11 @@ export class Fleet {
     const { draw, lamps, time } = this
     const on = v.lights && !v.wrecked ? 1 : 0
     const brake = v.braking && !v.wrecked ? 1 : 0
-    const blink = v.indicator && time % 0.78 < 0.4 ? 1 : 0
+    const beat = time % 0.78 < 0.4 && !v.wrecked ? 1 : 0
+    const left = v.hazard || v.indicator === -1 ? beat : 0
+    const right = v.hazard || v.indicator === 1 ? beat : 0
     const back = !v.wrecked && v.mode !== 'rail' && v.sim.reversing ? 1 : 0
-    draw.set(v.slot, 1, on, brake, v.indicator === -1 ? blink : 0, v.indicator === 1 ? blink : 0)
+    draw.set(v.slot, 1, on * (v.high ? 1.8 : 1), brake, left, right)
     draw.set(
       v.slot,
       2,
@@ -512,7 +515,7 @@ export class Fleet {
     draw.set(v.slot, 5, v.broken[0], v.broken[1], v.broken[2], v.broken[3])
     draw.set(v.slot, 12, v.wrecked ? 63 : v.panes, v.paneSplit, v.spec.size.y * 0.5, 0)
     const dark = Math.max(night, 0.12)
-    if (!(on || brake || v.siren) || far > 90000) return
+    if (!(on || brake || v.siren || left || right) || far > 90000) return
     F.set(0, 0, 1).applyQuaternion(v.quaternion)
     U.set(0, 1, 0).applyQuaternion(v.quaternion)
     V.copy(EYE).sub(v.position).normalize()
@@ -527,7 +530,20 @@ export class Fleet {
       const look = i < 2 ? facing : -facing
       if (look < 0.02) continue
       W.copy(at).applyQuaternion(v.quaternion).add(v.position)
-      if (i < 2) lamps.flare(W, size * 1.6, 1, 0.86, 0.62, on * look ** 1.5 * dark * 0.62)
+      if (i % 2 ? right : left) {
+        // The amber lamp sits beside the main one.
+        L.set(i % 2 ? -0.14 : 0.14, 0, 0).applyQuaternion(v.quaternion)
+        lamps.flare(L.add(W), 0.3, 1, 0.42, 0.04, look * (0.35 + dark * 0.5))
+      }
+      if (i < 2)
+        lamps.flare(
+          W,
+          size * (v.high ? 2.3 : 1.6),
+          1,
+          v.high ? 0.93 : 0.86,
+          v.high ? 0.82 : 0.62,
+          on * look ** 1.5 * dark * (v.high ? 0.85 : 0.62)
+        )
       else lamps.flare(W, size, 1, 0.05, 0.02, look * dark * (brake * 0.5 + on * 0.13))
     }
     if (on && night > 0.05 && far > 1 && far < 25600) {
@@ -537,7 +553,7 @@ export class Fleet {
         W,
         F,
         U,
-        v.spec.class === 'bike' ? 8 : 12,
+        (v.spec.class === 'bike' ? 8 : 12) * (v.high ? 1.5 : 1),
         night * 0.1 * (v.broken[0] && v.broken[1] ? 0 : 1)
       )
     }
@@ -562,7 +578,7 @@ export class Fleet {
   private spotlight(v: Vehicle | null, night: number) {
     const { spot } = this.lamps
     const lit = v?.lights && !v.wrecked && !(v.broken[0] && v.broken[1]) && night > 0.03
-    spot.intensity = lit ? 150 * night : 0
+    spot.intensity = lit ? (v?.high ? 420 : 150) * night : 0
     if (!v || !lit) return
     F.set(0, 0, 1).applyQuaternion(v.quaternion)
     const at = v.model.lamps[0] ?? v.model.lamps[1]
@@ -571,7 +587,7 @@ export class Fleet {
       .add(v.position)
     spot.position.copy(V).addScaledVector(F, 0.15)
     spot.target.position.copy(V).addScaledVector(F, 12)
-    spot.target.position.y -= 1.1
+    spot.target.position.y -= v.high ? 0.35 : 1.1
   }
 
   /** Dust, tyre smoke, exhaust, spray, sparks, and skid marks. */

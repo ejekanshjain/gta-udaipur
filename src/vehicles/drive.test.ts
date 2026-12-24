@@ -33,6 +33,12 @@ const CAR = [
 ]
 const BIKE = [wheel('wheelF', 0, 0.7, 0.32), wheel('wheelR', 0, -0.7, 0.32)]
 
+/** The real wheels and size of every model, read from the file the game loads. */
+const file = await Bun.file('public/vehicles/fleet.bin').arrayBuffer()
+const kinds: Record<string, Pick<Model, 'box' | 'parts'>> = JSON.parse(
+  new TextDecoder().decode(new Uint8Array(file, 4, new DataView(file).getUint32(0, true)))
+).kinds
+
 /** A bare vehicle on an endless plane, tilted when slope is above 0. */
 function rig(kind: VehicleKind, slope = 0) {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
@@ -157,7 +163,7 @@ function whole(kind: VehicleKind, y: number, o: { water?: number; solid?: boolea
     kind,
     {
       box: [-x / 2, 0, -z / 2, x / 2, h, z / 2],
-      parts: SPECS[kind].class === 'bike' ? BIKE : CAR,
+      parts: kinds[kind].parts,
       lods: [],
       lamps: []
     },
@@ -179,8 +185,96 @@ function whole(kind: VehicleKind, y: number, o: { water?: number; solid?: boolea
       v.smooth(1)
     }
   }
-  return { v, run }
+  return { v, run, world }
 }
+
+/** Keys pressed the way a person drives, on the flat rig, with the throttle holding a set speed. */
+function keys(kind: VehicleKind, kmh: number) {
+  const { v, run, world } = whole(kind, 0.03)
+  run(0.6)
+  v.body.setLinvel({ x: 0, y: 0, z: kmh / 3.6 }, true)
+  v.put(0, v.position.y, 0, 0, kmh / 3.6)
+  const press = (seconds: number, steer: number, each?: (turn: number) => void) => {
+    for (let i = 0; i < Math.round(seconds / H); i++) {
+      v.input.steer = steer
+      v.input.throttle = Math.max(-1, Math.min(1, (kmh / 3.6 - v.speed) * 1.2))
+      v.step(H)
+      world.step()
+      v.smooth(1)
+      // Turning right is positive here.
+      each?.(-v.body.angvel().y)
+    }
+  }
+  press(0.6, 0)
+  return { v, press }
+}
+
+describe('steering with keys', () => {
+  /** Widest bend in metres at 20, 40, 60, and 100 km/h with the key held. 0 skips a speed the vehicle can't reach. */
+  const BENDS: [VehicleKind, number, number, number, number][] = [
+    ['auto', 4, 11, 0, 0],
+    ['scooter', 3, 10, 21, 0],
+    ['bullet', 3, 10, 21, 58],
+    ['hatch', 5, 9, 18, 62],
+    ['taxi', 5, 10, 22, 68],
+    ['thar', 5, 10, 22, 72],
+    ['fortuner', 5, 10.5, 24, 72],
+    ['sports', 5, 7, 14, 42],
+    ['bus', 6.5, 17, 38, 0],
+    ['truck', 6.5, 16, 34, 0],
+    ['tractor', 5, 0, 0, 0]
+  ]
+  for (const [kind, ...wide] of BENDS)
+    test(`${kind}: a hold builds to a steady bend and a release straightens at once`, () => {
+      const slow = kind === 'bus' || kind === 'truck'
+      for (const [i, kmh] of [20, 40, 60, 100].entries()) {
+        if (!wide[i]) continue
+        const { v, press } = keys(kind, kmh)
+        const turns: number[] = []
+        press(1.7, 1, y => turns.push(y))
+        const steady = turns.slice(-20).reduce((a, b) => a + b) / 20
+        // The first response comes within two frames, and 63% of the full turn within a quarter of a second.
+        expect(turns[1]).toBeGreaterThan(0.003)
+        expect(turns.findIndex(y => y > steady * 0.63) * H).toBeLessThan(slow ? 0.4 : 0.26)
+        // It never turns in harder than it can hold, which would feel like a twitch followed by ploughing wide.
+        expect(Math.max(...turns) / steady).toBeLessThan(1.2)
+        expect(v.speed / steady).toBeLessThan(wide[i])
+        const after: number[] = []
+        press(1, 0, y => after.push(y))
+        expect(Math.min(...after)).toBeGreaterThan(-0.06)
+        expect(after[Math.round((slow ? 0.45 : 0.3) / H)]).toBeLessThan(steady * 0.12)
+      }
+    })
+
+  test('a tap of a tenth of a second nudges less the faster you go', () => {
+    for (const [kind] of BENDS) {
+      let last = 10
+      for (const kmh of [20, 40, 60, 80]) {
+        if (kmh / 3.6 > SPECS[kind].topSpeed * 0.95) continue
+        const { v, press } = keys(kind, kmh)
+        press(0.1, 1)
+        press(1, 0)
+        const nudge = Math.abs(v.heading) * 57.3
+        expect(nudge).toBeGreaterThan(0.3)
+        expect(nudge).toBeLessThan(last + 0.4)
+        last = nudge
+      }
+    }
+  })
+
+  test('full lock at full throttle never spins or tips anything', () => {
+    for (const [kind] of BENDS)
+      for (const kmh of [30, 60]) {
+        const { v, press } = keys(kind, Math.min(kmh, SPECS[kind].topSpeed * 3.4))
+        for (const way of [1, -1, 1, -1]) press(0.7, way)
+        press(1, 0)
+        expect(v.frame.u.y).toBeGreaterThan(0.9)
+        const { x, z } = v.body.linvel()
+        const along = (x * Math.sin(v.heading) + z * Math.cos(v.heading)) / Math.hypot(x, z)
+        expect(along).toBeGreaterThan(0.98)
+      }
+  })
+})
 
 describe('mishaps', () => {
   test('a car floats for a moment, then drowns and sinks', () => {
