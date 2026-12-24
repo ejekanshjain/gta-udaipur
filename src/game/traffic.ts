@@ -1,15 +1,17 @@
 import * as THREE from 'three'
 import type { LookId, Person } from '../people'
 import type { Vehicle, VehicleKind } from '../vehicles'
+import { SPECS } from '../vehicles/specs'
 import { COVER, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import { PARK_STRIDE } from '../world/tile'
 import type { Game } from './game'
 import { Npc } from './npc'
+import { type Fright, Reckless } from './reckless'
 import { canEnter, other, PACE } from './roads'
 
 /** One traffic vehicle following lanes. */
-interface Car {
+export interface Car {
   v: Vehicle
   /** x, y, z of the lane ahead. */
   path: number[]
@@ -21,13 +23,29 @@ interface Car {
   edge: number
   /** Which lane on one-way roads: 0 left, 1 right. */
   lane: number
-  room: number
+  /** Fastest safe speed for what is ahead. */
+  limit: number
   thinkAt: number
   blocked: number
-  /** Sideways offset while passing something parked. */
+  /** Sideways offset from the lane in metres, right of it when positive. */
   shift: number
   shiftTo: number
+  /** Where this driver likes to ride within the lane. */
+  habit: number
+  /** Metres from the middle of the road to the lane, right when positive, for the last two streets laid. */
+  off: [number, number]
+  /** Half the width of the last two streets laid. */
+  half: [number, number]
+  /** Rides against the traffic along the right-hand edge. */
+  wrong: boolean
+  /** Everyone aboard. They only get bodies near the player. */
+  crew: LookId[]
   riders: Person[]
+  /** The driver stepped out, so nobody sits here until they return. */
+  hollow: boolean
+  /** Stands at the kerb until this time, and when it may stop again. */
+  halt: number
+  stopAt: number
   hitAt: number
   /** Where the vehicle is, which way it points, and how sharply it turns, in radians a metre. */
   x: number
@@ -37,6 +55,14 @@ interface Car {
   turn: number
   /** Drives off in a panic until this time. */
   scared: number
+  /** Brakes and dodges to the left until this time. */
+  dodge: number
+  /** Flashes its headlights until this time. */
+  flash: number
+  /** Goes after the player until this time. */
+  angry: number
+  /** Forces its way out of a knot until this time. */
+  bold: number
   /** Keeps left for someone who hoots behind, until this time. */
   yields: number
 }
@@ -48,64 +74,124 @@ const FWD = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
 
-const LANE: VehicleKind[] = [
-  'scooter',
-  'commuter',
-  'auto',
-  'scooter',
-  'bullet',
-  'commuter',
-  'auto',
-  'oldScooter',
-  'auto',
-  'tempo'
+/** What drives where, with how common each kind is. Two of every three vehicles in Udaipur have two wheels. */
+type Mix = Partial<Record<VehicleKind, number>>
+const LANE: Mix = {
+  scooter: 30,
+  commuter: 26,
+  bullet: 9,
+  oldScooter: 7,
+  auto: 20,
+  tempo: 5,
+  alto: 3
+}
+const TOWN: Mix = {
+  scooter: 25,
+  commuter: 23,
+  bullet: 8,
+  oldScooter: 5,
+  auto: 17,
+  hatch: 7,
+  alto: 5,
+  sedan: 4,
+  taxi: 3,
+  bolero: 3,
+  tempo: 5,
+  thar: 2,
+  ambassador: 1.5,
+  fortuner: 2,
+  minibus: 3,
+  bus: 2.5,
+  tractor: 0.6
+}
+const HIGHWAY: Mix = {
+  truck: 16,
+  bus: 7,
+  minibus: 5,
+  sedan: 10,
+  hatch: 10,
+  bolero: 9,
+  fortuner: 6,
+  alto: 6,
+  taxi: 5,
+  thar: 4,
+  commuter: 14,
+  bullet: 7,
+  scooter: 6,
+  tempo: 8,
+  tractor: 5,
+  auto: 4
+}
+/** Kinds that mostly stay at home after dark. */
+const DAY = new Set<VehicleKind>(['bus', 'minibus', 'tractor', 'tempo', 'oldScooter'])
+
+function draw(mix: Mix, heavy: boolean, hour: number): VehicleKind {
+  const dark = hour < 6 || hour > 21.5
+  const weight = (k: VehicleKind, n: number) => {
+    if (!heavy && SPECS[k].class === 'heavy') return 0
+    return dark ? (k === 'truck' ? n * 2 : DAY.has(k) ? n * 0.15 : n) : n
+  }
+  const list = Object.entries(mix) as [VehicleKind, number][]
+  let at = Math.random() * list.reduce((sum, [k, n]) => sum + weight(k, n), 0)
+  for (const [k, n] of list) {
+    at -= weight(k, n)
+    if (at <= 0) return k
+  }
+  return 'scooter'
+}
+
+/** Junctions that choke in the rush: Delhi Gate, Surajpole, Chetak Circle, Udaipole, Hathipol, and the clock tower. */
+const HUBS: [x: number, z: number, reach: number][] = [
+  [1170, -1000, 300],
+  [1280, -340, 300],
+  [660, -1540, 340],
+  [1600, 60, 280],
+  [400, -1130, 240],
+  [210, -600, 200]
 ]
-const TOWN: VehicleKind[] = [
-  'scooter',
-  'commuter',
-  'auto',
-  'hatch',
-  'alto',
-  'scooter',
-  'bullet',
-  'sedan',
-  'taxi',
-  'auto',
-  'bolero',
-  'commuter',
-  'hatch',
-  'tempo',
-  'thar',
-  'ambassador',
-  'fortuner',
-  'minibus',
-  'alto',
-  'bus'
+
+/** How full the streets are through the day: quiet nights, a morning rush, a slack afternoon, and an evening rush. */
+const HOURS: [hour: number, share: number][] = [
+  [0, 0.14],
+  [4.5, 0.1],
+  [6, 0.35],
+  [7.5, 0.8],
+  [9, 1.3],
+  [10.5, 1.2],
+  [12.5, 0.9],
+  [15, 0.85],
+  [17, 1.25],
+  [19.5, 1.35],
+  [21, 0.85],
+  [22.5, 0.4],
+  [24, 0.14]
 ]
-const HIGHWAY: VehicleKind[] = [
-  'truck',
-  'sedan',
-  'hatch',
-  'bus',
-  'bolero',
-  'truck',
-  'commuter',
-  'tempo',
-  'fortuner',
-  'tractor',
-  'alto',
-  'bullet',
-  'taxi',
-  'thar',
-  'minibus',
-  'sedan'
-]
+
+/** The share of everyday traffic that is out at an hour. */
+export function rush(hour: number) {
+  const i = Math.max(
+    1,
+    HOURS.findIndex(([h]) => h >= hour)
+  )
+  const [[a, p], [b, q]] = [HOURS[i - 1], HOURS[i]]
+  return p + ((q - p) * (hour - a)) / (b - a)
+}
 
 const TWO = new Set<VehicleKind>(['bullet', 'commuter', 'scooter', 'oldScooter'])
 
-/** Sideways places to try when the way is blocked, in metres to the right of the lane. */
-const FILTER = [1.2, -0.9, 2.2, 0]
-const PASS = [2.1, 0]
+/** Sideways lines each kind of driver considers, in metres to the right of the lane. */
+const LINES = {
+  bike: [0, 0.9, -0.8, 1.7, 2.6, 3.4],
+  auto: [0, 1.3, -0.7, 2.3, 3.1],
+  car: [0, 2.1, -0.5, 3],
+  heavy: [0, 1.2]
+}
+/** What a driver sees ahead: distance, sideways place, half width, half length, speed along the lane, and flags. */
+const SEEN: number[] = []
+const CROSSING = 1
+const LIVING = 2
+/** Pauses between hoots, in seconds. */
+const HOOTS = [[0], [0, 0.17], [0, 0.15, 0.3], [0, 0.32], [0, 0.13, 0.26, 0.6]]
 
 /** Everyday traffic and parked vehicles around the player. */
 export class Traffic {
@@ -114,7 +200,8 @@ export class Traffic {
   private readonly taken = new Set<string>()
   /** Vehicles left behind by someone, removed once far away. */
   readonly loose = new Set<Vehicle>()
-  target = 30
+  /** Vehicles on a normal street at a normal hour. */
+  target = 34
   parkedMax = 20
   private spawnAt = 0
   private parkAt = 0
@@ -122,7 +209,13 @@ export class Traffic {
   /** True while the world is hidden, so vehicles may appear close by and in view. */
   hidden = false
 
-  constructor(private readonly g: Game) {}
+  /** Tells who got a fright from the player's driving. Voices and crowds listen to it. */
+  readonly reckless: Reckless
+
+  constructor(private readonly g: Game) {
+    this.reckless = new Reckless(g)
+    this.reckless.listeners.add(f => this.react(f))
+  }
 
   /** Appends the next street to a car's lane line. Returns false at a dead end. */
   private extend(c: Car) {
@@ -144,7 +237,11 @@ export class Traffic {
         Math.atan2(w.nodes[m * 2] - w.nodes[n * 2], w.nodes[m * 2 + 1] - w.nodes[n * 2 + 1]) - dir
       const turn = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))
       if (turn > 2.6) continue
-      const v = (6 - Math.min(5, w.edgeClass[k])) * (1.4 - turn * 0.3) * (0.4 + Math.random())
+      const p = this.g.player.pos
+      const v =
+        this.g.time < c.angry
+          ? 1e4 - Math.hypot(w.nodes[m * 2] - p.x, w.nodes[m * 2 + 1] - p.z)
+          : (6 - Math.min(5, w.edgeClass[k])) * (1.4 - turn * 0.3) * (0.4 + Math.random())
       if (v > score) {
         score = v
         best = k
@@ -170,11 +267,10 @@ export class Traffic {
     const count = b - a
     const one = !!(w.edgeFlags[e] & 1)
     const wd = w.edgeWidth[e]
-    const off = one
-      ? c.lane
-        ? wd * 0.22
-        : -wd * 0.22
-      : -THREE.MathUtils.clamp(wd * 0.25, 0.8, 2.4)
+    const lane = THREE.MathUtils.clamp(wd * 0.25, 0.8, 2.4)
+    const off = one ? (c.lane ? wd * 0.22 : -wd * 0.22) : c.wrong ? wd / 2 - 0.7 : -lane
+    c.off = [c.off[1], off]
+    c.half = [c.half[1], wd / 2]
     const at = (i: number) => (fwd ? a + i : b - i) * 2
     const len = w.edgeLen[e]
     // Hold back from both ends so the corner between two streets becomes a curve.
@@ -268,12 +364,8 @@ export class Traffic {
 
   private kindFor(e: number): VehicleKind {
     const w = this.g.world
-    const cls = w.edgeClass[e]
-    if (w.edgeWidth[e] < 5.4) return pick(LANE, Math.random())
-    return pick(
-      cls === ROAD.trunk ? HIGHWAY : cls <= ROAD.tertiary ? TOWN : TOWN.slice(0, 13),
-      Math.random()
-    )
+    const mix = w.edgeWidth[e] < 5.4 ? LANE : w.edgeClass[e] === ROAD.trunk ? HIGHWAY : TOWN
+    return draw(mix, w.edgeWidth[e] >= 6 && w.edgeClass[e] <= ROAD.tertiary, this.g.view.sky.hour)
   }
 
   /** Brings one vehicle in on a street outside the camera's view. */
@@ -294,19 +386,22 @@ export class Traffic {
       P.set(hit.x, this.g.ground.at(hit.x, hit.z) + 1, hit.z)
       const d = P.distanceTo(player.pos)
       if (d < (this.hidden ? 12 : 55) || (!this.hidden && d < 150 && this.inView(P))) continue
-      if (this.cars.some(c => c.v.position.distanceToSquared(P) < 200)) continue
-      const kind = this.kindFor(hit.edge)
       const start =
         canEnter(w, hit.edge, w.edgeA[hit.edge]) &&
         (Math.random() < 0.5 || !!(w.edgeFlags[hit.edge] & 1))
           ? w.edgeA[hit.edge]
           : w.edgeB[hit.edge]
       if (!canEnter(w, hit.edge, start)) continue
+      const kind = this.kindFor(hit.edge)
+      const long = SPECS[kind].size.z / 2 + 4
+      let clear = true
+      for (const v of this.g.fleet.all)
+        if (Math.hypot(v.position.x - P.x, v.position.z - P.z) < long + v.spec.size.z / 2)
+          clear = false
+      if (!clear) continue
       const v = this.g.fleet.spawn(kind, P.x, P.y, P.z, 0, { mode: 'rail' })
-      if (v.spec.class === 'heavy' && w.edgeWidth[hit.edge] < 6) {
-        this.g.fleet.remove(v)
-        continue
-      }
+      const two = TWO.has(kind)
+      const near = Math.random()
       const c: Car = {
         v,
         path: [],
@@ -316,12 +411,20 @@ export class Traffic {
         node: other(w, hit.edge, start),
         edge: hit.edge,
         lane: v.spec.class === 'heavy' || Math.random() < 0.5 ? 0 : 1,
-        room: 99,
+        limit: 99,
         thinkAt: 0,
         blocked: 0,
         shift: 0,
         shiftTo: 0,
+        habit: two ? (near < 0.5 ? -0.5 * Math.random() : 0.8 * Math.random()) : 0,
+        off: [-2, -2],
+        half: [w.edgeWidth[hit.edge] / 2, w.edgeWidth[hit.edge] / 2],
+        wrong: two && w.edgeWidth[hit.edge] > 6 && !(w.edgeFlags[hit.edge] & 1) && near > 0.92,
+        crew: this.crewFor(v, crowd.areaKind(P.x, P.z)),
         riders: [],
+        hollow: false,
+        halt: 0,
+        stopAt: this.g.time + 6 + Math.random() * 50,
         hitAt: 0,
         x: 0,
         y: 0,
@@ -329,6 +432,10 @@ export class Traffic {
         heading: 0,
         turn: 0,
         scared: 0,
+        dodge: 0,
+        flash: 0,
+        angry: 0,
+        bold: 0,
         yields: 0
       }
       this.lay(c, hit.edge, start)
@@ -336,9 +443,9 @@ export class Traffic {
         this.g.fleet.remove(v)
         continue
       }
-      c.s = this.pathLength(c) * (0.2 + Math.random() * 0.5)
+      // Start at the place that was checked, not elsewhere on the street.
+      c.s = Math.min(this.closest(c, 0, this.pathLength(c), P.x, P.z).s, this.pathLength(c) - 2)
       c.speed = c.cruise * 0.7
-      this.seatRiders(c, crowd.areaKind(P.x, P.z))
       this.board(c)
       this.cars.push(c)
       v.engineOn = true
@@ -346,25 +453,56 @@ export class Traffic {
     }
   }
 
-  /** Drivers, pillion riders, and auto passengers. */
-  private seatRiders(c: Car, area: 'old' | 'modern' | 'village' | 'tourist') {
+  /** Who is aboard: a driver, often a pillion rider, and now and then a whole family on one scooter. */
+  private crewFor(v: Vehicle, area: 'old' | 'modern' | 'village' | 'tourist') {
     const { people } = this.g
-    const { spec } = c.v
-    if (people.group.children.length > 95) return
     const looks = people.crowdFor(area).filter(l => !people.info(l).child)
     const men = looks.filter(l => people.info(l).sex === 'm')
-    const seats = [0]
-    if (
-      spec.seats.length > 1 &&
-      Math.random() < (TWO.has(spec.kind) ? 0.35 : spec.kind === 'auto' ? 0.6 : 0.3)
-    )
-      seats.push(1)
-    for (const s of seats) {
-      const look: LookId = pick(s === 0 && men.length ? men : looks, Math.random())
-      const p = people.create(spec.kind === 'auto' && s === 0 ? 'driver' : look)
-      this.g.settle(p, c.v, s)
-      c.riders.push(p)
+    const two = TWO.has(v.kind)
+    const crew: LookId[] = [
+      v.kind === 'auto' ? 'driver' : pick(men.length ? men : looks, Math.random())
+    ]
+    const full = Math.random()
+    if (v.spec.seats.length > 1 && full < (two ? 0.42 : v.kind === 'auto' ? 0.7 : 0.35))
+      crew.push(pick(looks, Math.random()))
+    if (full < (two ? 0.09 : v.kind === 'auto' ? 0.35 : 0)) crew.push(pick(looks, Math.random()))
+    return crew
+  }
+
+  /** Gives the crew bodies near the player and takes them away again further off. */
+  private seatRiders(c: Car, d: number) {
+    const { people } = this.g
+    const open = TWO.has(c.v.kind) || c.v.kind === 'auto' || c.v.kind === 'tractor'
+    const reach = open ? 105 : 42
+    if (c.riders.length) {
+      if (d < reach * 1.2) return
+      for (const p of c.riders) p.dispose()
+      c.riders.length = 0
+      return
     }
+    if (c.hollow || d > reach || this.made > 1 || people.group.children.length > 120) return
+    this.made++
+    c.crew.forEach((look, s) => {
+      const p = people.create(look)
+      this.g.settle(p, c.v, Math.min(s, c.v.spec.seats.length - 1))
+      c.riders.push(p)
+    })
+  }
+  private made = 0
+
+  /** The place on a car's path nearest a point, between two distances. */
+  private closest(c: Car, from: number, to: number, x: number, z: number) {
+    let d = 1e9
+    let at = from
+    for (let s = from; s < to; s += 1) {
+      this.sample(c, s, S)
+      const q = Math.hypot(S.x - x, S.z - z)
+      if (q < d) {
+        d = q
+        at = s
+      }
+    }
+    return { s: at, d }
   }
 
   private inView(p: THREE.Vector3) {
@@ -386,7 +524,7 @@ export class Traffic {
   /** Steers towards a point further along the lane, within the vehicle's turning circle, and rolls forward. */
   private steer(c: Car, h: number) {
     const { spec } = c.v
-    c.shift += (c.shiftTo - c.shift) * Math.min(1, h * 1.8)
+    c.shift += (c.shiftTo - c.shift) * Math.min(1, h * (TWO.has(spec.kind) ? 2.6 : 1.8))
     const look = 1.8 + spec.size.z * 0.3 + c.speed * 0.42
     this.sample(c, c.s + look, S, FWD)
     const dx = S.x + FWD.z * -c.shift - c.x
@@ -425,16 +563,7 @@ export class Traffic {
   /** Takes the wheel again after a knock, from wherever the vehicle came to rest. */
   private rejoin(c: Car) {
     const { position: p } = c.v
-    let best = 1e9
-    let at = 0
-    for (let s = Math.max(0, c.s - 20); s < c.s + 30; s += 1) {
-      this.sample(c, s, S)
-      const d = Math.hypot(S.x - p.x, S.z - p.z)
-      if (d < best) {
-        best = d
-        at = s
-      }
-    }
+    const { s: at, d: best } = this.closest(c, Math.max(0, c.s - 20), c.s + 30, p.x, p.z)
     if (best > 14) return false
     Object.assign(c, {
       x: p.x,
@@ -451,103 +580,174 @@ export class Traffic {
     return true
   }
 
-  /** Room ahead before the next vehicle, person, or animal, measured along the lane. */
+  /** Lists what stands or moves ahead, then picks the line through it that keeps the most speed. */
   private think(c: Car) {
     const { player, crowd, animals, time } = this.g
-    c.thinkAt = time + 0.12 + Math.random() * 0.08
     const me = c.v
-    const reach = 7 + c.speed * 2.1
-    const half = me.spec.size.x / 2
-    let room = 99
-    let stuckBy: 'moving' | 'still' | 'oncoming' | null = null
+    const { x: wide, z: long } = me.spec.size
+    const far = me.position.distanceToSquared(player.pos) > 12000
+    c.thinkAt = time + (far ? 0.28 : 0.13) + Math.random() * 0.07
+    const reach = 9 + c.speed * 2.3
+    if (c.blocked > 6) c.bold = time + 5
+    const bold = time < c.bold
+    SEEN.length = 0
     this.sample(c, c.s, P, FWD)
-    const px = P.x
-    const pz = P.z
-    const test = (x: number, z: number, r: number, still: boolean, facing: number | null) => {
-      const dx = x - px
-      const dz = z - pz
-      const f = dx * FWD.x + dz * FWD.z
-      if (f < 0 || f > reach) return
-      this.sample(c, c.s + f, S)
-      const side = Math.hypot(x - S.x + FWD.z * c.shiftTo, z - S.z - FWD.x * c.shiftTo)
-      const oncoming = facing !== null && Math.cos(facing - me.heading) < -0.3
-      if (side > half + r + (oncoming ? -0.15 : 0.25)) return
-      // Oncoming vehicles keep to their own side, so they only block when they stand in the way.
-      if (oncoming && (!still || c.blocked > 5)) return
-      const gap = f - me.spec.size.z / 2 - r
-      if (gap < room) {
-        room = gap
-        stuckBy = oncoming ? 'oncoming' : still ? 'still' : 'moving'
-      }
+    const [px, pz, sx, sz] = [P.x, P.z, FWD.x, FWD.z]
+    const see = (x: number, z: number, r: number, l: number, speed: number, flags: number) => {
+      const [dx, dz] = [x - px, z - pz]
+      if (dx * dx + dz * dz > (reach + l) ** 2) return
+      const f = dx * sx + dz * sz
+      if (f < 0) return
+      this.sample(c, c.s + f, S, FWD)
+      const side = (z - S.z) * FWD.x - (x - S.x) * FWD.z
+      if (Math.abs(side) < 6) SEEN.push(f, side, r, l, speed, flags)
     }
     for (const v of this.g.fleet.all) {
       if (v === me) continue
       const q = v.position
-      if (Math.abs(q.x - px) > reach || Math.abs(q.z - pz) > reach || Math.abs(q.y - P.y) > 4)
-        continue
-      test(
+      if (Math.abs(q.x - px) > reach + 6 || Math.abs(q.z - pz) > reach + 6) continue
+      if (Math.abs(q.y - P.y) > 4) continue
+      const turn = v.heading - c.heading
+      const [along, over] = [Math.cos(turn), Math.abs(Math.sin(turn))]
+      const { size } = v.spec
+      see(
         q.x,
         q.z,
-        v.spec.size.x * 0.62 + Math.abs(Math.sin(v.heading - me.heading)) * v.spec.size.z * 0.35,
-        Math.abs(v.speed) < 0.4,
-        v.heading
+        size.x * 0.5 + (size.z - size.x) * 0.5 * over,
+        size.z * 0.5 - (size.z - size.x) * 0.5 * over,
+        v.speed * along,
+        // The one that was made first goes first when two wait for each other.
+        Math.abs(v.speed) < 1.2 &&
+          v.mode === 'rail' &&
+          (bold ? v.seed > me.seed || c.blocked > 22 : along < 0.93 && v.seed > me.seed)
+          ? CROSSING
+          : 0
       )
     }
-    if (!player.inVehicle) test(player.pos.x, player.pos.z, 0.45, player.speed < 0.3, null)
+    // The player shoots across or comes head-on: brake and dodge.
+    const mine = player.inVehicle ? player.vehicle : null
+    if (mine && time > c.dodge && c.speed > 1) {
+      const [vx, vz] = [mine.position.x - px, mine.position.z - pz]
+      const f = vx * sx + vz * sz
+      const side = vz * sx - vx * sz
+      const h = mine.heading
+      const s = mine.speed
+      const closing = c.speed - s * (Math.sin(h) * sx + Math.cos(h) * sz)
+      const slide = s * (Math.cos(h) * sx - Math.sin(h) * sz)
+      const when = (f - long / 2 - mine.spec.size.z / 2) / Math.max(1, closing)
+      const clear = (wide + mine.spec.size.x) / 2 + 0.5
+      if (
+        f > 0 &&
+        closing > 5 &&
+        when < 1.4 &&
+        Math.abs(side + slide * Math.max(0, when)) < clear
+      ) {
+        c.dodge = time + 1.1
+        this.reckless.tell('swerve', closing / 26, c)
+      }
+    }
+    if (!player.inVehicle) see(player.pos.x, player.pos.z, 0.4, 0.4, 0, LIVING)
     // Drivers stop short of the camera too, so nobody parks across your view.
     const eye = this.g.view.camera.position
     if (!player.inVehicle && eye.distanceToSquared(player.pos) < 60)
-      test(eye.x, eye.z, 0.7, true, null)
+      see(eye.x, eye.z, 0.7, 0.7, 0, 0)
     for (const n of crowd.all)
       if (Math.abs(n.pos.x - px) < reach && Math.abs(n.pos.z - pz) < reach)
-        test(n.pos.x, n.pos.z, 0.4, false, null)
-    if (animals)
-      for (const a of animals.all)
-        if (Math.abs(a.position.x - px) < reach && Math.abs(a.position.z - pz) < reach)
-          test(a.position.x, a.position.z, a.radius, true, null)
-    c.room = room
-    if (room < 2.5) {
-      c.blocked += 0.16
-      if (c.blocked > 1.4 && Math.random() < 0.06) this.honk(c)
-      // Two vehicles that meet in a narrow lane both squeeze to the left.
-      if (c.blocked > 0.6 && stuckBy === 'oncoming') c.shiftTo = -0.7
-      else if (TWO.has(me.kind) ? c.blocked > 0.5 : c.blocked > 2.2 && stuckBy === 'still') {
-        // Two-wheelers filter through any gap. Everyone else waits, then pulls out to the right.
-        const ways = TWO.has(me.kind) ? FILTER : PASS
-        const to = ways.find(k => k !== c.shiftTo && this.gapAt(c, k))
-        if (to !== undefined) c.shiftTo = to
+        see(n.pos.x, n.pos.z, 0.35, 0.35, 0, LIVING)
+    for (const a of animals.all)
+      if (Math.abs(a.position.x - px) < reach && Math.abs(a.position.z - pz) < reach)
+        see(a.position.x, a.position.z, a.radius, a.radius, 0, LIVING)
+
+    const two = TWO.has(me.kind)
+    // The longer they wait, the tighter the gaps they try.
+    const pad = Math.max(0.06, (two ? 0.2 : 0.3) - c.blocked * 0.04)
+    const stopped = time < c.halt
+    const dodging = time < c.dodge
+    const lines =
+      LINES[
+        two ? 'bike' : me.kind === 'auto' ? 'auto' : me.spec.class === 'heavy' ? 'heavy' : 'car'
+      ]
+    let best = -1e9
+    let to = c.shiftTo
+    let limit = 0
+    // What still stands in front of where the vehicle is now, before a swerve has moved it clear.
+    let here = 99
+    for (let i = 0; i < SEEN.length; i += 6) {
+      if (Math.abs(SEEN[i + 1] - c.shift) > wide / 2 + SEEN[i + 2] + 0.05) continue
+      if (SEEN[i + 5] & CROSSING && (bold || c.blocked > 2)) continue
+      const raw = SEEN[i] - long / 2 - SEEN[i + 3]
+      const their = SEEN[i + 4]
+      if (raw < 0.3) here = Math.min(here, their > 0.5 ? their * 0.7 : 0)
+      else here = Math.min(here, Math.max(1.3, Math.sqrt(Math.max(0, their) ** 2 + 6.4 * raw)))
+    }
+    for (const raw of lines) {
+      const k = raw + (raw ? 0 : c.habit)
+      const place = Math.max(Math.abs(c.off[0] + k) - c.half[0], Math.abs(c.off[1] + k) - c.half[1])
+      if (raw && place > 0.3 - wide / 2) continue
+      // Over the middle of a two-way road, or against it, you meet people head-on.
+      const across = c.off[0] < 0 && c.off[0] + k + wide / 2 > 0.25
+      let v = 99
+      let shut = false
+      for (let i = 0; i < SEEN.length; i += 6) {
+        const f = SEEN[i]
+        const r = SEEN[i + 2]
+        const l = SEEN[i + 3]
+        const their = SEEN[i + 4]
+        const flags = SEEN[i + 5]
+        if (Math.abs(SEEN[i + 1] - k) > wide / 2 + r + pad) continue
+        if (flags & CROSSING && (bold || c.blocked > 2)) continue
+        const gap = Math.max(0, f - long / 2 - l - (two ? 0.7 : 1.3))
+        if (their < -0.8) {
+          // Both use up the gap. Nobody pulls out when it will close within three seconds.
+          const closing = c.speed + 1.5 - their
+          if (across && raw && gap < closing * 3) shut = true
+          v = Math.min(v, Math.sqrt((6.4 * gap * (c.speed + 1)) / closing))
+        } else v = Math.min(v, Math.sqrt(Math.max(0, their) ** 2 + 6.4 * gap))
       }
-      // Nothing moves, so go back the way you came.
-      if (c.blocked > 9 && stuckBy !== 'moving' && this.turnBack(c)) return
+      if (shut) continue
+      const score =
+        Math.min(v, c.cruise) -
+        Math.abs(k - c.habit) * 0.45 -
+        (across && raw ? 0.9 : 0) -
+        (time < c.yields && k > -0.5 ? 1.2 : 0) -
+        (Math.abs(k - c.shiftTo) < 0.05 ? 0 : 0.7)
+      if (score <= best) continue
+      if (Math.abs(k - c.shiftTo) > 0.3 && !this.gapAt(c, k)) continue
+      best = score
+      to = k
+      limit = v
+    }
+    limit = Math.min(limit, here)
+    if (dodging) limit *= 0.45
+    if (stopped || dodging) to = Math.max(-c.half[1] - c.off[1] + wide / 2, -1.5)
+    c.shiftTo = to
+    c.limit = limit
+    if (limit < 1 && !stopped) {
+      c.blocked += c.thinkAt - time
+      if (c.blocked > 1.2 && Math.random() < 0.05) this.honk(c)
+      if (c.blocked > 9 && this.turnBack(c, c.blocked > 25)) return
     } else {
       c.blocked = Math.max(0, c.blocked - 0.3)
-      if (time < c.yields) {
-        if (this.gapAt(c, -0.9)) c.shiftTo = -0.9
-      } else if (c.shiftTo && Math.random() < 0.03 && this.gapAt(c, 0)) c.shiftTo = 0
-      if (Math.random() < 0.0035) this.honk(c)
+      // Indian drivers hoot to say they are there, most of all when they pass someone.
+      if (Math.random() < (limit < c.cruise ? 0.012 : 0.004)) this.honk(c)
     }
   }
 
   /** Turns round in the street, when it is wide enough and not one-way. */
-  private turnBack(c: Car) {
+  private turnBack(c: Car, anyway = false) {
     const { world: w } = this.g
-    if (c.v.spec.class === 'heavy' || w.edgeFlags[c.edge] & 1 || w.edgeWidth[c.edge] < 5)
+    if (
+      c.v.spec.class === 'heavy' ||
+      w.edgeFlags[c.edge] & 1 ||
+      (w.edgeWidth[c.edge] < 5 && !anyway)
+    )
       return false
-    if (!canEnter(w, c.edge, c.node) || !this.gapAt(c, 2.4)) return false
+    if (!canEnter(w, c.edge, c.node) || !(anyway || this.gapAt(c, 2.4))) return false
     const old = c.path
     c.path = []
     this.lay(c, c.edge, c.node)
-    let best = 1e9
-    let at = 0
     const long = this.pathLength(c)
-    for (let s = 0; s < long; s += 1) {
-      this.sample(c, s, S)
-      const d = Math.hypot(S.x - c.x, S.z - c.z)
-      if (d < best) {
-        best = d
-        at = s
-      }
-    }
+    const { s: at, d: best } = this.closest(c, 0, long, c.x, c.z)
     if (best > 9 || at > long - 4) {
       c.path = old
       return false
@@ -555,6 +755,37 @@ export class Traffic {
     c.s = at
     c.node = other(w, c.edge, c.node)
     c.blocked = c.shift = c.shiftTo = 0
+    c.wrong = false
+    return true
+  }
+
+  /** What the driver does about it: a long hoot, flashing lights, and sometimes a chase. */
+  private react(f: Fright) {
+    const { car: c, how, kind } = f
+    if (!c?.crew.length || c.v.mode !== 'rail') return
+    const { time } = this.g
+    if (Math.random() < 0.35 + how) {
+      c.flash = time + 1.1
+      this.hoot(c, how)
+    }
+    const small = c.v.spec.class !== 'heavy'
+    if (small && kind !== 'pass' && how > 0.35 && Math.random() < 0.16) {
+      c.angry = time + 14 + Math.random() * 8
+      const p = this.g.player.pos
+      const back = Math.sin(c.heading) * (p.x - c.x) + Math.cos(c.heading) * (p.z - c.z) < 0
+      if (back) this.turnBack(c)
+    }
+  }
+
+  /** Someone who chases the player hoots all the way, and gets out to argue when they catch up. */
+  private pursue(c: Car, d: number) {
+    const { time, player, police } = this.g
+    c.flash = time + 0.3
+    if (Math.random() < 0.02) this.hoot(c, 0.4)
+    if (d > 9 || player.speed > 2.5 || police.stars) return false
+    c.v.mode = 'rest'
+    c.v.engineOn = false
+    this.abandon(c, false, true)
     return true
   }
 
@@ -589,18 +820,38 @@ export class Traffic {
     return true
   }
 
+  /** Hoots once or in a short pattern. The street never plays more than a few at a time. */
   private honk(c: Car) {
+    const { time, player } = this.g
+    if (time < this.hootAt || c.v.position.distanceToSquared(player.pos) > 10000) return
+    this.hootAt = time + 0.22
     const k = c.v.spec
-    this.g.sound.play(
+    const id =
       k.class === 'bike' || k.kind === 'auto'
         ? 'hornBike'
         : k.kind === 'bus'
           ? 'hornBus'
           : k.class === 'heavy'
             ? 'hornTruck'
-            : 'horn',
-      { at: c.v.position, gain: 0.55 }
-    )
+            : 'horn'
+    const rate = 0.92 + hash(c.v.seed, 4) * 0.18
+    for (const wait of pick(HOOTS, Math.random()))
+      this.g.later(wait, () => this.g.sound.play(id, { at: c.v.position, gain: 0.5, rate }))
+  }
+  private hootAt = 0
+
+  /** Leans on the horn. */
+  private hoot(c: Car, how: number) {
+    const id =
+      TWO.has(c.v.kind) || c.v.kind === 'auto'
+        ? 'hornBike'
+        : c.v.spec.class === 'heavy'
+          ? 'hornTruck'
+          : 'horn'
+    for (let i = 0; i < 2 + how * 4; i++)
+      this.g.later(i * 0.24, () =>
+        this.g.sound.play(id, { at: c.v.position, gain: 0.75 + how * 0.25, rate: 0.94 })
+      )
   }
 
   /** Runs before each fixed physics step. */
@@ -609,10 +860,10 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.v.mode !== 'rail') continue
       if (time > c.thinkAt) this.think(c)
-      const safe = Math.max(0, c.room - 1.6)
-      const hurry = time < c.scared ? 1.7 : time < c.yields ? 1.25 : 1
-      const want = Math.min(c.cruise * hurry, Math.sqrt(2 * 3.2 * safe), this.bend(c) * hurry)
-      const rate = want < c.speed ? 7 : 1.9 * hurry
+      const hurry = time < c.scared || time < c.angry ? 1.7 : time < c.yields ? 1.25 : 1
+      const want = time < c.halt ? 0 : Math.min(c.cruise * hurry, c.limit, this.bend(c) * hurry)
+      const rate =
+        want < c.speed ? (time < c.halt ? 3 : 7) : (TWO.has(c.v.kind) ? 2.6 : 1.9) * hurry
       c.speed += THREE.MathUtils.clamp(want - c.speed, -rate * h, rate * h)
       c.v.braking = want < c.speed - 0.4
       this.steer(c, h)
@@ -638,10 +889,13 @@ export class Traffic {
       THREE.WebGLCoordinateSystem,
       view.camera.reversedDepth
     )
+    this.made = 0
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const c = this.cars[i]
       const d = c.v.position.distanceTo(player.pos)
       if (c.v.mode !== 'rail') {
+        if (!c.hitAt && player.inVehicle && d < 9)
+          this.reckless.tell('bump', 0.3 + player.speed / 25, c)
         // Knocked off its lane. The driver brakes, recovers, and drives on if the vehicle still can.
         c.hitAt ||= time
         c.v.input.throttle = 0
@@ -664,6 +918,14 @@ export class Traffic {
           continue
         }
       } else {
+        if (time > c.stopAt) this.pullOver(c, d)
+        const night = this.g.night > 0.35
+        c.v.lights = time < c.flash ? Math.floor(time * 7) % 2 === 0 : night
+        if (time < c.angry && this.pursue(c, d)) {
+          this.loose.add(c.v)
+          this.cars.splice(i, 1)
+          continue
+        }
         while (c.s > 30 && c.path.length > 12) {
           const l = Math.hypot(c.path[3] - c.path[0], c.path[5] - c.path[2])
           if (c.s - l < 8) break
@@ -673,19 +935,21 @@ export class Traffic {
         let ok = true
         for (let k = 0; k < 4 && ok && this.pathLength(c) - c.s < 45; k++) ok = this.extend(c)
         c.cruise +=
-          (PACE[w.edgeClass[c.edge]] * (0.8 + hash(i, 3) * 0.35) - c.cruise) * Math.min(1, dt)
+          (PACE[w.edgeClass[c.edge]] * (0.78 + hash(c.v.seed, 3) * 0.4) - c.cruise) *
+          Math.min(1, dt)
         if (
           (!ok && this.pathLength(c) - c.s < 3) ||
-          (c.blocked > 14 && !this.inView(c.v.position))
+          (c.blocked > 12 && !this.inView(c.v.position))
         ) {
           this.drop(i)
           continue
         }
       }
-      if (d > 260 || (d > 190 && !this.inView(c.v.position))) {
+      if (d > 290 || (d > 230 && !this.inView(c.v.position))) {
         this.drop(i)
         continue
       }
+      this.seatRiders(c, d)
       this.seat(c)
     }
     for (const v of this.loose) {
@@ -699,9 +963,10 @@ export class Traffic {
         this.g.fleet.remove(v)
       }
     }
+    this.reckless.update(this.cars)
     if (!this.enabled) return
     if (time > this.spawnAt && this.cars.length < this.target * this.density()) {
-      this.spawnAt = time + 0.12
+      this.spawnAt = time + 0.06
       this.spawn()
     }
     if (time > this.parkAt) {
@@ -714,23 +979,61 @@ export class Traffic {
   populate() {
     this.hidden = true
     const want = this.target * this.density()
-    for (let i = 0; i < 60 && this.cars.length < want; i++) this.spawn()
+    for (let i = 0; i < 150 && this.cars.length < want; i++) this.spawn()
     for (let i = 0; i < 8; i++) this.park()
     this.hidden = false
   }
 
-  /** Quieter at night and in open country. */
+  /** Follows the hour, the kind of place, and the junctions that choke in the rush. */
   private density() {
-    const h = this.g.view.sky.hour
-    const cv = this.g.world.coverAt(this.g.player.pos.x, this.g.player.pos.z)
-    const busy = cv === COVER.urban ? 1 : cv === COVER.suburb || cv === COVER.paved ? 0.8 : 0.55
-    return busy * (h < 5.5 || h > 23 ? 0.35 : h < 7.5 || h > 21.5 ? 0.65 : 1)
+    const { x, z } = this.g.player.pos
+    const cv = this.g.world.coverAt(x, z)
+    const busy = cv === COVER.urban ? 1 : cv === COVER.suburb || cv === COVER.paved ? 0.8 : 0.5
+    const hub = HUBS.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r) ? 1.3 : 1
+    return busy * hub * rush(this.g.view.sky.hour)
+  }
+
+  /** Autos and buses stop wherever someone waves, with no warning. */
+  private pullOver(c: Car, d: number) {
+    const { time } = this.g
+    const { kind } = c.v
+    const picks = kind === 'auto' || kind === 'bus' || kind === 'minibus' || kind === 'tempo'
+    c.stopAt = time + (picks ? 25 + Math.random() * 60 : 60 + Math.random() * 160)
+    if (!picks && Math.random() < 0.75) return
+    // Not in the middle of a junction.
+    if (this.bend(c) < 50 || c.blocked > 0.5) {
+      c.stopAt = time + 2
+      return
+    }
+    c.halt = time + 4 + Math.random() * 7
+    c.v.indicator = -1
+    this.g.later(c.halt - time, () => {
+      c.v.indicator = 0
+    })
+    // A passenger gets down and walks off. Close to you nobody should pop out of a seat.
+    if (kind !== 'auto' || c.riders.length < 2 || d < 16) return
+    this.g.later(2.5, () => {
+      const p = c.riders[c.riders.length - 1]
+      if (c.riders.length < 2 || c.v.mode !== 'rail' || c.speed > 1) return
+      const door = P.copy(c.v.spec.seats[1].door).applyQuaternion(c.v.quaternion).add(c.v.position)
+      this.g.crowd.add(new Npc(this.g, p.look, door.x, door.z, c.heading + 1.4, p.seed))
+      c.riders.pop()
+      c.crew.pop()
+      p.dispose()
+    })
   }
 
   private seat(c: Car) {
+    const pack = c.riders.length > 2 && TWO.has(c.v.kind)
     c.riders.forEach((p, k) => {
-      c.v.seatMatrix(k, M)
+      c.v.seatMatrix(Math.min(k, c.v.spec.seats.length - 1), M)
       M.decompose(p.root.position, p.root.quaternion, S)
+      // Three on a bike squeeze together along the seat.
+      if (pack) {
+        const slide = k === 2 ? -0.2 : 0.09
+        p.root.position.x += Math.sin(c.v.heading) * slide
+        p.root.position.z += Math.cos(c.v.heading) * slide
+      }
     })
   }
 
@@ -764,7 +1067,9 @@ export class Traffic {
   /** Turns a vehicle's occupants into people on the street. */
   private abandon(c: Car, scared = false, angry = false) {
     c.riders.forEach((p, k) => {
-      const door = P.copy(c.v.spec.seats[k].door).applyQuaternion(c.v.quaternion).add(c.v.position)
+      const door = P.copy(c.v.spec.seats[Math.min(k, c.v.spec.seats.length - 1)].door)
+        .applyQuaternion(c.v.quaternion)
+        .add(c.v.position)
       const n = this.g.crowd.add(new Npc(this.g, p.look, door.x, door.z, c.v.heading, p.seed))
       if (scared) n.setMood('flee')
       else if (angry && k === 0) {

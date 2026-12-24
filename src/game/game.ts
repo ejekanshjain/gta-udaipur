@@ -788,7 +788,7 @@ export class Game {
   /** How many vehicles and people the graphics quality allows. */
   private fill() {
     const q = this.settings.quality
-    this.traffic.target = q === 'low' ? 18 : q === 'medium' ? 28 : 38
+    this.traffic.target = q === 'low' ? 26 : q === 'medium' ? 42 : 56
     this.crowd.target = q === 'low' ? 14 : q === 'medium' ? 24 : 34
   }
 
