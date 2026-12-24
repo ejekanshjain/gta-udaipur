@@ -24,6 +24,8 @@ export interface Pick {
   cut?: boolean
   /** Cuts the triangles along the faces of the box first, then picks what lies inside. Lifts a door out of a fused body. */
   slice?: boolean
+  /** Narrows a cut or a slice to a shape seen from the side: corners as [z, y] that bulge outwards all the way round. */
+  outline?: [number, number][]
   /** Triangle count range of the connected piece. */
   count?: [number, number]
   /** Largest dimension of the connected piece in metres. */
@@ -114,6 +116,30 @@ const turn = (deg: number): [number, number, number] => [
   0,
   Math.cos((deg * Math.PI) / 180)
 ]
+
+/**
+ * Rules that cut a front door out of each side of a fused body. Corners are [z, y] seen from the side: the panel below
+ * the window line, and the window frame above it. The frame leans in, so it starts nearer the middle of the car.
+ */
+const doors = (
+  skin: number,
+  glass: number,
+  panel: [number, number][],
+  frame: [number, number][]
+): Rule[] =>
+  [1, -1].flatMap(s =>
+    (
+      [
+        [skin, panel],
+        [glass, frame]
+      ] as const
+    ).map(([x, outline]) => ({
+      slice: true,
+      box: (s > 0 ? [x, _, _, _, _, _] : [_, -x, _, _, _, _]) as Range,
+      outline,
+      part: 'doorF*'
+    }))
+  )
 
 /** Rules that pick four wheels by where they are. */
 const wheels = (
@@ -433,8 +459,26 @@ export const MODELS: Record<string, Model> = {
       { match: /\|chrome\|/, box: [-0.13, 0.13, 0.5, 1.2, 1, _], size: 0.2, drop: true },
       { match: /\|chrome\|/, box: [-0.13, 0.13, 0.5, 1.2, _, -1.2], size: 0.2, drop: true },
       { match: /chrome_orage/, look: orange, code: 'signal' },
-      ...wheels(1.06, -1.21, 0.24, 0.6, 0.86)
+      ...wheels(1.06, -1.21, 0.24, 0.6, 0.86),
+      ...doors(
+        0.66,
+        0.5,
+        [
+          [-0.217, 0.355],
+          [0.61, 0.355],
+          [0.69, 0.756],
+          [0.65, 1.04],
+          [-0.225, 1.04]
+        ],
+        [
+          [-0.225, 1.04],
+          [0.65, 1.04],
+          [0, 1.547],
+          [-0.23, 1.547]
+        ]
+      )
     ],
+    keepInside: /door/,
     build: b => {
       b.plate(0, 0.36, 1.56, 0.5, 0.11, 1, 'plate')
       b.plate(0, 0.73, -1.55, 0.5, 0.11, -1, 'plate')
@@ -555,8 +599,25 @@ export const MODELS: Record<string, Model> = {
       { match: /Glass_dark/, look: LOOK.glass },
       { match: /Metal_Black_Dixon/, look: LOOK.rubber },
       { match: /Black_Metal/, look: LOOK.steel },
-      ...wheels(1.44, -1.095, 0.335, 0.6, 0.84)
+      ...wheels(1.44, -1.095, 0.335, 0.6, 0.84),
+      ...doors(
+        0.68,
+        0.5,
+        [
+          [-0.027, 0.417],
+          [0.921, 0.417],
+          [0.921, 1.041],
+          [-0.027, 1.041]
+        ],
+        [
+          [-0.027, 1.041],
+          [0.921, 1.041],
+          [0.623, 1.474],
+          [-0.027, 1.474]
+        ]
+      )
     ],
+    keepInside: /door/,
     build: b => {
       steering(b, -0.36, 1.0, 0.52, 0.2, 1.05)
       b.box(-0.68, 0.84, 0.62, 0.68, 1.075, 0.9, LOOK.vinyl, 0.05)
@@ -584,8 +645,25 @@ export const MODELS: Record<string, Model> = {
     rules: [
       { match: /Glass/, look: LOOK.glass },
       { match: /Plane\.002/, box: [_, _, _, _, 1.9, _], code: 'head' },
-      ...wheels(1.525, -0.82, 0.355, 0.47, 0.88)
+      ...wheels(1.525, -0.82, 0.355, 0.47, 0.88),
+      ...doors(
+        0.66,
+        0.5,
+        [
+          [-0.014, 0.472],
+          [0.949, 0.472],
+          [0.949, 1.095],
+          [-0.014, 1.095]
+        ],
+        [
+          [-0.014, 1.095],
+          [0.949, 1.095],
+          [0.569, 1.547],
+          [-0.014, 1.547]
+        ]
+      )
     ],
+    keepInside: /door/,
     build: boleroExtras,
     wheelTris: [1900, 220, 30],
     tris: [20000, 3800, 500]
@@ -602,8 +680,25 @@ export const MODELS: Record<string, Model> = {
     rules: [
       { match: /Glass/, look: LOOK.glass },
       { match: /Plane\.002/, box: [_, _, _, _, 1.9, _], code: 'head' },
-      ...wheels(1.525, -0.82, 0.355, 0.47, 0.88)
+      ...wheels(1.525, -0.82, 0.355, 0.47, 0.88),
+      ...doors(
+        0.66,
+        0.5,
+        [
+          [-0.014, 0.472],
+          [0.949, 0.472],
+          [0.949, 1.095],
+          [-0.014, 1.095]
+        ],
+        [
+          [-0.014, 1.095],
+          [0.949, 1.095],
+          [0.569, 1.547],
+          [-0.014, 1.547]
+        ]
+      )
     ],
+    keepInside: /door/,
     build: b => {
       boleroExtras(b)
       lightBar(b, 0, 1.72, 0.35, 1.15)
@@ -664,8 +759,25 @@ export const MODELS: Record<string, Model> = {
         drop: true
       },
       { match: /driving_wheel/, part: 'steer' },
-      ...wheels(1.48, -1.37, 0.38, 0.6, 0.95)
+      ...wheels(1.48, -1.37, 0.38, 0.6, 0.95),
+      ...doors(
+        0.74,
+        0.55,
+        [
+          [-0.117, 0.309],
+          [0.949, 0.309],
+          [0.949, 1.13],
+          [-0.141, 1.13]
+        ],
+        [
+          [-0.141, 1.13],
+          [0.949, 1.13],
+          [0.23, 1.547],
+          [-0.157, 1.547]
+        ]
+      )
     ],
+    keepInside: /door/,
     build: b => {
       b.plate(0, 0.6, 2.415, 0.5, 0.11, 1, 'plate')
       b.plate(0, 0.9, -2.37, 0.5, 0.11, -1, 'plate')
@@ -687,8 +799,25 @@ export const MODELS: Record<string, Model> = {
       { cut: true, box: [0.3, 1.0, 0.4, 0.8, 1.3, _], match: /car_body_car_body/, code: 'head' },
       { cut: true, box: [-1.0, -0.3, 0.4, 0.8, 1.3, _], match: /car_body_car_body/, code: 'head' },
       { cut: true, box: [_, _, 0.4, 0.95, _, -1.7], match: /car_body_car_body/, code: 'tail' },
-      ...wheels(1.17, -1.35, 0.35, 0.5, 1.07)
+      ...wheels(1.17, -1.35, 0.35, 0.5, 1.07),
+      ...doors(
+        0.7,
+        0.5,
+        [
+          [-0.434, 0.163],
+          [0.678, 0.163],
+          [0.732, 0.746],
+          [-0.434, 0.746]
+        ],
+        [
+          [-0.434, 0.746],
+          [0.732, 0.746],
+          [0.271, 1.022],
+          [-0.434, 1.022]
+        ]
+      )
     ],
+    keepInside: /door/,
     build: b => {
       b.plate(0, 0.3, 2.21, 0.5, 0.11, 1, 'plate')
       b.plate(0, 0.45, -2.2, 0.5, 0.11, -1, 'plate')
@@ -902,8 +1031,25 @@ export const MODELS: Record<string, Model> = {
       { match: /\|Tires\|/, look: LOOK.rubber },
       { match: /\|(Gray|mirror)\|/, look: LOOK.plastic },
       { match: /Wheel Stee/, part: 'steer' },
-      ...wheels(0.94, -0.94, 0.3, 0.36, 0.84)
+      ...wheels(0.94, -0.94, 0.3, 0.36, 0.84),
+      ...doors(
+        0.58,
+        0.45,
+        [
+          [0.482, 0.715],
+          [1.49, 0.715],
+          [1.49, 1.257],
+          [0.482, 1.257]
+        ],
+        [
+          [0.482, 1.257],
+          [1.49, 1.257],
+          [1.125, 1.71],
+          [0.482, 1.71]
+        ]
+      )
     ],
+    keepInside: /door/,
     fix: straighten(1.88),
     build: b => {
       lightBar(b, 0, 1.92, 0.75, 0.95)

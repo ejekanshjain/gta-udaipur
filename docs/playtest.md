@@ -488,3 +488,5 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | A car hits you on the horse at 43 km/h, and on the elephant | You are thrown, and the animal waits | Health fell to 59 and 79. Both animals lived and stood 5 to 8 m away | fast | fine |
 | Two stars on a horse for 45 s | A chase, and no jokes | You got away unhurt, and no mood note appeared | fast | fine |
 | Ride a buffalo from the bank into Fateh Sagar, get off, get on, swim | All of it by keys | It wades, you stand waist-deep beside it, and then it swims at 6 km/h with only its back above water | game | fine |
+| Get into and out of the Ambassador and the sports car from the driver's side | The door swings open, the hero sits, and the door shuts | Stepped through a closed door. Now the front door follows the pillar and opens, with the seats visible inside | film | fixed |
+| Look at the seven recut cars from 30 m and 80 m | Whole cars | The first cut lost the doors at 30 m and most of the car at 80 m. Now the counts match the old ones within 1 percent | bake | fixed |
