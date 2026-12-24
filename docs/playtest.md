@@ -217,9 +217,15 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Start a mission when the clock passes dawn | Clear air | Thick fog for the whole mission | film | fixed |
 | Conversations of all 13, one picture a line | Lit faces that look at each other | They do. One shot showed the back of a head, and one a billboard | film | fixed |
 | Everything that covers the view, at 1600x900 and 1280x720 | Small, and at the edges | Place names, notices, prompts, titles, scores, and arrows are small now | shots | fixed |
-| Time with friends | They can be finished | Not played yet | | open |
+| Time with Meera and Pappu | Drive, talk, a question, a reply | Both finished. Bumps got you arrested, and nothing told you to wait for your friend. Kaka's drive ran out of test time | fast | fixed |
+| Khamma Ghani, first two minutes at normal speed, a picture every 4 s | Clear, fun, steady camera | The goal and the way are clear, and the camera behaves | real speed | fine |
+| Midnight on Pichola at normal speed | The same | Clear, but 75 s of empty water, and the boats behind you never came into view. There is talk on the way now, and one boat comes from the front. Not played since | real speed | open |
+| Madri Fire at normal speed | The same | A minute in a jam, then an empty road. It starts 850 m from the yard now, and the fight is clear and loud | real speed | fixed |
+| Recorded story voices in three missions | Lips move, no overlap, Space cuts a line | Lines last as long as their recordings, with no overlap in 2,920 frames. Nobody has listened | game | fine |
 | Radio hosts, news, and adverts | A voice every one to two minutes | Timing passes its tests. Nobody has heard it in the game yet | code | open |
-| Reload the page in the middle of a mission, arrive on a camel, change hero | Nothing breaks | Changing hero is refused during a mission. The others are not played yet | fast | open |
+| Reload the page in the middle of a mission | You stand at its start with your money | As expected, and it starts again | game | fine |
+| Change hero during a mission | It waits | Refused, as it should be | fast | fine |
+| Arrive at a mission on a camel | It starts, or says why not | Not played | | open |
 
 ## Vehicles, Second Round
 

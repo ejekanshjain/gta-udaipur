@@ -1118,7 +1118,7 @@ export const STORY: MissionDef[] = [
     reward: 2500,
     x: 5964.7,
     z: -234.6,
-    hour: 17.2,
+    hour: 16.6,
     after: ['sun'],
     goals: [
       minutes(6),
