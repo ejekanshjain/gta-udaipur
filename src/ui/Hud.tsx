@@ -380,13 +380,20 @@ function Vehicle() {
   )
 }
 
+/** The area you last saw named, so closing a menu does not name it again. */
+let named = ''
+
 function PlaceName() {
   const area = useGame(s => s.place.area)
+  const [old] = useState(named)
+  useEffect(() => {
+    named = area
+  }, [area])
   const street = useGame(s => s.place.street)
   const local = hindi(area)
   return (
     <>
-      <Brief on={area} seconds={3.5}>
+      <Brief on={area === old ? '' : area} seconds={3.5}>
         <div className="flex items-baseline justify-end gap-2">
           {local && (
             <span className="inked lean font-sign text-rani text-[1rem] leading-none">{local}</span>
