@@ -27,11 +27,25 @@ For street fronts, Mapillary street photos are the main reference. They are CC B
 
 ## City Palace, Lake Front
 
-**Recognise it by:** A sheer, rain-stained wall almost 40 m above the lake with trees on top. South of it, the long Zenana with ribbed towers, a cream hotel range at the water, then Fateh Prakash with five arcaded floors and the round Shiv Niwas.
+**Recognise it by:** A cliff of masonry about 250 m long that steps up and down. From north to south: a cream service range on the slope, a sheer rain-stained wall almost 40 m above the lake with trees on top, a block of small square windows, then the queens' palace with ribbed towers and three crowded upper floors. A pale yellow hotel range stands at the water in front, and domed pavilions line the roofs.
 
-**In the game:** Plan and heights follow the measured outline. Badi Mahal has its five ledges, two rows of balconies, bare masonry patches, and the arcaded boat houses at its foot. The Zenana has a sheer foot, buttress towers, and three crowded upper floors. The lake range is pale yellow with round-shouldered bays. Stains are painted into the mesh, so they never repeat.
+**In the game:** Plan follows the measured outline, and heights follow the photo from Ambrai.
 
-**Still wrong:** The Zenana's upper floors lack their carved lattice and the drainpipes. Fateh Prakash still has the older, plainer front.
+| Part, north to south | z | Roof | What shows from the lake |
+| --- | --- | --- | --- |
+| North range and white palace | -147 to -104 | 622 and 634 | Cream floors with deep eaves, two domed towers above |
+| Wall under Badi Mahal | -104 to -34 | 631 | Five ledges, rain runs, bare masonry low on the south half, two rows of balconies, a slim corner tower, garden trees |
+| Boat houses | -104 to -34 | 597 to 602 | Worn arcades at the water |
+| Garden palace gallery, on the old palace roof | -128 to -80 | 644 | A long gallery with four domed kiosks |
+| Glazed gallery and square-window block | -34 to 8 | 627 and 630 | Two glazed floors, then five rows of small windows |
+| Queens' palace (Zenana) | 8 to 92 | 638 | A sheer stained wall, one row of green shutters, three hanging floors, eight ribbed towers, one with a pavilion |
+| White end block | 92 to 107 | 631 | Three domes, rust at the foot |
+| Hotel range at the water | -32 to 78 | 613 | Four floors of arched windows, domed bays, a white terrace arcade, a canopy over the restaurant |
+| Fateh Prakash | 134 to 182 | 618 | Five dark arcaded floors between four domed towers |
+
+Stains are painted into the mesh by wall position, so they never repeat and they show from 1 km away. The far model has painted shadow lines under its ledges.
+
+**Still wrong:** Fateh Prakash is lower and plainer than the real one. The bare masonry has rounder edges than the real patches. The hotel range lacks paired windows and awnings. The queens' palace has no drainpipes.
 
 **Viewpoints:** `citypalace_lake`, `citypalace_ambrai`, `citypalace_boat`, `citypalace_north`, `shivniwas`
 
@@ -49,7 +63,7 @@ For street fronts, Mapillary street photos are the main reference. They are CC B
 
 **In the game:** Badi Pol, Tripolia, Manek Chowk, its shops, Mor Chowk, and Laxmi Chowk are open to walk through. Tripolia has its deep eave, pierced parapet, corner towers, striped drive, and lantern posts. The main front follows the photos: a sheer wall with ledges, a dark marble door under a gold sun, a hanging bay, and an arcaded range to the south. Three peacock mosaics hang in Mor Chowk.
 
-**Still wrong:** The drive does not climb as steeply as the real ramp. The inside of Badi Pol is plain.
+**Still wrong:** The drive does not climb as steeply as the real ramp. The inside of Badi Pol is plain. The front on Manek Chowk now carries rain runs under its mouldings, but no fallen plaster.
 
 **Viewpoints:** `tripolia`, `citypalace_manek`, `morchowk`, `badipol`
 

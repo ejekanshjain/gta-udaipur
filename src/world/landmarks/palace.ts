@@ -131,6 +131,12 @@ function mardana(k: Kit, court: number) {
       }
     )
   }
+  // Rain has run down from every moulding of the old front.
+  k.age = weather(
+    [court + 11, court + 12.5, court + 16.3, court + 20.1, court + 23.9, court + 27.7],
+    court,
+    0.55
+  )
   wall(rect(-30, -128, 14, -98), 11, mixed, [2])
   wall(rect(-30, -98, 14, -52), 12.5, [mixed[0], ...mixed], [0, 2])
   // Mor Chowk stands open in the middle of the third block.
@@ -139,11 +145,14 @@ function mardana(k: Kit, court: number) {
   wall(rect(-30, -46, -18, -28), 11, mixed, [0, 2])
   wall(rect(4, -46, 14, -40.2), 11, mixed, [0, 2])
   wall(rect(4, -33.8, 14, -28), 11, mixed, [0, 2])
+  // The doorway's floor carries the terrace through the wall into Mor Chowk.
+  k.slab(rect(4, -40.2, 14, -33.8), court - 2, deck, L.MARBLE, hex('#f2ece0'), L.WHITE)
   k.mass(rect(4, -40.2, 14, -33.8), deck + 6.4, [{ h: 2.4, layer: lime }, ...mixed], {
     crown: 'rail',
     tone,
     blank: [0, 2]
   })
+  k.age = null
   morChowk(k, deck)
   // The southern range is all open arcades.
   const south = rect(-28, -22, 14, 0)

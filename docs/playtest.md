@@ -165,6 +165,10 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Look at both banks from a boat, by day and at 8:30 pm | Houses stand shoulder to shoulder with bays and domes | They do. Close views and far views show the same bays | game | fine |
 | Stand with your back against a lake house wall | The camera stays outside the player | The camera went inside the player's head for a moment | game | open |
 | Walk the ghat between Lal Ghat and the City Palace | Houses rise from the water | 5 to 10 m of open ghat lies in front of them | game | open |
+| Look at the City Palace from 430 m across the lake at 2:20 pm and at 5:30 pm, beside the two photos | A stained cliff of several palaces with towers, domes, and trees on top | It was one flat cream slab. It now has the stained wall with bare masonry, the ribbed queens' palace, roof pavilions, and the pale hotel range | game | fixed |
+| Look at the palace from a boat 80 m off the wall, and from Jag Mandir | Near and far views show the same building | Same parts, ledges, balconies, and stains in both | game | fine |
+| Walk from Manek Chowk up the steps and through the palace door | You reach Mor Chowk | You fell into a 2 m pit inside the doorway and stood stuck. The doorway has a floor now, and you walk into Mor Chowk | game | fixed |
+| Walk through the passage into Laxmi Chowk, and from Badi Pol through Tripolia into Manek Chowk | Nothing blocks the way | Reached the court and the square each time | game | fine |
 
 ## Animals
 
