@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Vehicle } from '../../vehicles/vehicle'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
 import type { CounterRow, HeroId } from '../store'
@@ -271,6 +272,16 @@ export class Shops {
   /** Takes every stall down before the world around the hero changes. */
   clear() {
     for (const o of [...this.open.values()]) this.shut(o)
+  }
+
+  /** The keeper of a stall that you crash into gives you an earful, and the street hears it. */
+  struck(v: Vehicle) {
+    for (const { shop, keeper } of this.open.values()) {
+      if (!keeper?.alive || keeper.mood !== 'calm') continue
+      const d = Math.hypot(shop.x - v.position.x, shop.z - v.position.z)
+      if (d < sizeOf(shop.kind).half + v.spec.size.z / 2 + 1.5)
+        this.g.traffic.reckless.tell('bump', 0.8, keeper)
+    }
   }
 
   private serve(o: Open, dt: number) {

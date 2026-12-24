@@ -415,9 +415,13 @@ export class Game {
     const p = this.player
     const v = p.inVehicle ? p.vehicle : null
     const flying = v?.spec.class === 'air' && v.position.y - this.surface(p.pos.x, p.pos.z) > 4
-    // During a story mission you come back to its start, and after a death to the hospital.
+    // Closing the game on the Wasted or Busted card still costs the bill.
+    const { screen } = store.state
+    const card = screen === 'wasted' || screen === 'busted' ? screen : null
+    // During a story mission you come back to its start, after a death to the hospital, and after an arrest to the station.
     const away =
-      this.missions.anchor ?? (p.state === 'dead' ? HOSPITAL : this.economy.homes.doorstep)
+      this.missions.anchor ??
+      (card === 'busted' ? STATION : p.state === 'dead' ? HOSPITAL : this.economy.homes.doorstep)
     storeSave({
       version: 1,
       hero: p.hero,
@@ -433,7 +437,7 @@ export class Game {
           ? v.kind
           : null,
       hour: this.view.sky.hour,
-      money: this.money,
+      money: this.money - (card ? this.economy.bill(card).fee : 0),
       done: [...this.missions.done],
       photos: [...this.missions.photos],
       weapons: this.combat.pack(),
@@ -599,6 +603,7 @@ export class Game {
       if (k < 0.12) return
       this.camera.jolt(k * 0.9)
       this.traffic.reckless.aboard(v, k)
+      this.economy.shops.struck(v)
       const bike = v.spec.class === 'bike' && k > 0.4
       this.sound.play(
         bike ? 'crashBike' : k > 0.8 ? 'crash' : k > 0.4 ? 'crashMid' : 'crashSmall',
