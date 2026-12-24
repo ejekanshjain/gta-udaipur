@@ -229,7 +229,7 @@ export class Keepers {
         e =>
           w.edgeClass[e] >= ROAD.secondary &&
           w.edgeClass[e] <= ROAD.street &&
-          w.edgeWidth[e] >= 5.4 &&
+          w.edgeWidth[e] >= 3.8 &&
           w.edgeLen[e] > 24 &&
           !w.deck[e]
       )
@@ -250,11 +250,10 @@ export class Keepers {
           : ['bullockCart', 'camelCart', 'buffaloes', 'bullockCart', 'groom']) as TeamKind[],
         Math.random()
       )
-      this.form(
-        w.coverAt(hit.x, hit.z) === COVER.urban && Math.random() < 0.4 ? 'donkeys' : what,
-        hit.edge,
-        hit.s
-      )
+      // Donkeys fit where carts can't.
+      const tight = w.edgeWidth[hit.edge] < 5.4
+      const town = w.coverAt(hit.x, hit.z) === COVER.urban
+      this.form(tight || (town && Math.random() < 0.4) ? 'donkeys' : what, hit.edge, hit.s)
       return
     }
   }
@@ -389,7 +388,12 @@ export class Keepers {
       let score = -9
       w.along(t.edge, clamp(t.s, 0, len), O)
       for (const e of w.edgesAt(t.node)) {
-        if (e === t.edge || w.edgeWidth[e] < 5 || w.edgeClass[e] > ROAD.service || w.deck[e])
+        if (
+          e === t.edge ||
+          w.edgeWidth[e] < (t.cart ? 5 : 3.5) ||
+          w.edgeClass[e] > ROAD.service ||
+          w.deck[e]
+        )
           continue
         const m = other(w, e, t.node)
         const a = Math.atan2(
