@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { random } from '../world/rand'
 import { TREE, TREE_STRIDE } from '../world/tile'
+import { solid } from './shadows'
 import { patch } from './shared'
 
 const KINDS = Object.keys(TREE).length
@@ -370,7 +371,7 @@ export class Vegetation {
       const m = new THREE.InstancedMesh(g, mat, this.nearCap)
       m.count = 0
       m.frustumCulled = false
-      m.castShadow = true
+      solid(m, true, false)
       m.receiveShadow = true
       m.customDepthMaterial = depth
       this.near.push(m)
@@ -409,6 +410,8 @@ export class Vegetation {
     this.far = new THREE.InstancedMesh(quad, board, farCap)
     this.far.count = 0
     this.far.frustumCulled = false
+    solid(this.far, false, false)
+    this.far.receiveShadow = true
     this.far.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this.group.add(this.far)
   }

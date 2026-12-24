@@ -8,6 +8,7 @@ import { Clutter } from './clutter'
 import { cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
 import { Rain } from './rain'
+import { LAYER, Shadows } from './shadows'
 import { shared } from './shared'
 import { Sky } from './sky'
 import { Vegetation } from './vegetation'
@@ -17,8 +18,12 @@ export type Quality = 'low' | 'medium' | 'high'
 
 interface Preset {
   scale: number
+  /** Size and reach in metres of the shadow map for people and vehicles, drawn every frame. */
   shadow: number
   reach: number
+  /** Size and reach of the cached city shadows: sharp around you, then coarse for the district. */
+  shadowNear: [number, number]
+  shadowFar: [number, number]
   mirror: boolean
   bloom: boolean
   detail: boolean
@@ -32,8 +37,10 @@ interface Preset {
 export const PRESETS: Record<Quality, Preset> = {
   low: {
     scale: 0.62,
-    shadow: 1024,
-    reach: 55,
+    shadow: 512,
+    reach: 16,
+    shadowNear: [1024, 60],
+    shadowFar: [512, 420],
     mirror: false,
     bloom: false,
     detail: false,
@@ -45,8 +52,10 @@ export const PRESETS: Record<Quality, Preset> = {
   },
   medium: {
     scale: 0.8,
-    shadow: 1536,
-    reach: 75,
+    shadow: 1024,
+    reach: 32,
+    shadowNear: [2048, 100],
+    shadowFar: [1024, 640],
     mirror: true,
     bloom: true,
     detail: true,
@@ -58,8 +67,10 @@ export const PRESETS: Record<Quality, Preset> = {
   },
   high: {
     scale: 1,
-    shadow: 3072,
-    reach: 110,
+    shadow: 2048,
+    reach: 40,
+    shadowNear: [4096, 140],
+    shadowFar: [2048, 900],
     mirror: true,
     bloom: true,
     detail: true,
@@ -83,6 +94,7 @@ export class View {
   readonly focus = new THREE.Vector3()
   readonly clutter: Clutter
   readonly rain = new Rain()
+  readonly shadows: Shadows
   /** Share of the preset resolution in use, lowered when frames run long. */
   adapt = 1
   private quality: Quality = 'medium'
@@ -112,6 +124,7 @@ export class View {
   ) {
     this.preset = PRESETS[quality]
     this.output = new Output(renderer, this.preset.samples)
+    this.shadows = new Shadows(renderer, scene)
     this.clutter = new Clutter(world, ground, new Occupancy(world), trees.sheet, trees.cells)
     this.noMirror.push(this.clutter.group)
     this.scene.add(this.rain.mesh, this.clutter.group, streamer.group, water.group, trees.group)
@@ -127,6 +140,7 @@ export class View {
       this.lampsDirty = true
     }
     this.camera.layers.enable(1)
+    this.camera.layers.enable(LAYER.solid)
     this.setQuality(quality)
   }
 
@@ -194,6 +208,7 @@ export class View {
     this.trees.dirty = true
     this.clutter.enabled = q !== 'low'
     this.sky.setShadow(p.shadow, p.reach)
+    this.shadows.resize(...p.shadowNear, ...p.shadowFar)
     this.resize()
   }
 
@@ -267,7 +282,12 @@ export class View {
       this.paintLamps()
     }
     cam.updateMatrixWorld()
+    // The lake mirror and the cached shadows take turns, so no frame pays for both.
     if (this.frame++ % 2 === 0) this.water.reflect(this.renderer, this.scene, cam, this.noMirror)
+    else {
+      this.shadows.stamp = this.streamer.stamp
+      this.shadows.update(this.focus, shared.uSunDir.value, dt * 2)
+    }
     this.output.exposure = this.sky.exposure * (1 + this.flash * 1.6)
     this.sky.refreshReflections()
     this.output.render(this.scene, cam)

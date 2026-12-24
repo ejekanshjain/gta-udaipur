@@ -128,6 +128,8 @@ export class Sky {
     scene.add(this.mesh, this.sun, this.sun.target)
     scene.fog = this.fog
     this.sun.castShadow = true
+    // Any layer above 0 makes three.js use this list, which leaves out the static city. Its shadows are cached.
+    this.sun.shadow.camera.layers.enable(6)
   }
 
   static async load(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
@@ -148,8 +150,8 @@ export class Sky {
     s.camera.near = 1
     s.camera.far = 520
     s.bias = -0.00006
-    s.normalBias = 0.04
-    s.radius = 2.2
+    s.normalBias = 0.03
+    s.radius = 1.6
     s.camera.updateProjectionMatrix()
   }
 

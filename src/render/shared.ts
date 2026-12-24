@@ -27,8 +27,48 @@ export const shared = {
   /** Top-down map of street-lamp pools around the player. */
   uLamps: { value: null as THREE.Texture | null },
   /** x and z of the lamp map's corner, then 1 / its size. */
-  uLampRect: { value: new THREE.Vector3(0, 0, 1) }
+  uLampRect: { value: new THREE.Vector3(0, 0, 1) },
+  /** Cached sun shadows of the city: a sharp map around the player and a coarse one for the district. */
+  uShadowNear: { value: null as THREE.Texture | null },
+  uShadowFar: { value: null as THREE.Texture | null },
+  /** World position to map position. Until a map is drawn, every point lands outside it. */
+  uShadowNearMat: {
+    value: new THREE.Matrix4().set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1)
+  },
+  uShadowFarMat: { value: new THREE.Matrix4().set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1) },
+  /** Near map: 1 / size, then metres to step off the surface. The same pair for the far map. */
+  uShadowBias: { value: new THREE.Vector4(0.001, 0.1, 0.001, 1) }
 }
+
+/** GLSL that reads the cached city shadows. 1 is lit, and 0 is shaded. */
+export const SHADOW_GLSL = /* glsl */ `
+uniform highp sampler2DShadow uShadowNear; uniform highp sampler2DShadow uShadowFar;
+uniform mat4 uShadowNearMat; uniform mat4 uShadowFarMat; uniform vec4 uShadowBias;
+float cityShadow(vec3 p, vec3 n) {
+  // Step off the surface, further where the light only grazes it, so a wall never shades itself.
+  float off = 1.5 - clamp(dot(n, uSunDir), 0.0, 1.0);
+  vec3 c = (uShadowNearMat * vec4(p + n * (uShadowBias.y * off), 1.0)).xyz;
+  vec2 e = abs(c.xy - 0.5);
+  float edge = max(e.x, e.y);
+  float far = 1.0;
+  if (edge > 0.44) {
+    vec3 f = (uShadowFarMat * vec4(p + n * (uShadowBias.w * off), 1.0)).xyz;
+    vec2 g = abs(f.xy - 0.5);
+    far = mix(texture(uShadowFar, f), 1.0, smoothstep(0.4, 0.5, max(g.x, g.y)));
+    if (edge >= 0.5) return far;
+  }
+  // Four taps, each already a blend of four texels, give a soft edge about 25 cm wide.
+  float t = uShadowBias.x;
+  float s = texture(uShadowNear, vec3(c.xy + vec2(-0.95, 0.35) * t, c.z)) + texture(uShadowNear, vec3(c.xy + vec2(0.35, 0.95) * t, c.z))
+    + texture(uShadowNear, vec3(c.xy + vec2(0.95, -0.35) * t, c.z)) + texture(uShadowNear, vec3(c.xy + vec2(-0.35, -0.95) * t, c.z));
+  return mix(s * 0.25, far, smoothstep(0.44, 0.5, edge));
+}`
+
+/** The three.js sun loop, with the cached city shadow multiplied into the sunlight. */
+const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'getDirectionalLightInfo( directionalLight, directLight );',
+  'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= sunShade;'
+)
 
 /** GLSL that reads the sky photo in any direction. Include after declaring the shared uniforms. */
 export const SKY_GLSL = /* glsl */ `
@@ -100,7 +140,8 @@ export function patch(
         uniform vec3 uSunDir; uniform vec3 uSunColor;
         uniform sampler2D uLamps; uniform vec3 uLampRect;
         ${SKY_GLSL}
-        ${HAZE_GLSL}`
+        ${HAZE_GLSL}
+        ${SHADOW_GLSL}`
       )
       .replace('void main() {', `${extra.fragmentHead ?? ''}\nvoid main() {`)
       .replace('#include <map_fragment>', extra.map ?? '#include <map_fragment>')
@@ -108,6 +149,8 @@ export function patch(
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
+        // How much sun reaches this point past buildings and trees. People and vehicles add theirs in the light loop.
+        float sunShade = cityShadow(vWorld, inverseTransformDirection(normalize(vNormal), viewMatrix));
         ${extra.emissive ?? ''}
         ${
           extra.lamps === false
@@ -121,6 +164,7 @@ export function patch(
         }`
         }`
       )
+      .replace('#include <lights_fragment_begin>', LIGHTS)
       .replace(
         '#include <fog_fragment>',
         `#ifdef USE_FOG

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Lake, Point } from '../world/data'
+import { LAYER } from './shadows'
 import { HAZE_GLSL, SKY_GLSL, shared } from './shared'
 
 const VERT = /* glsl */ `
@@ -238,6 +239,7 @@ export class Water {
     c.lookAt(V.add(c.position))
     c.near = 1
     c.layers.set(0)
+    c.layers.enable(LAYER.solid)
     c.updateProjectionMatrix()
     c.updateMatrixWorld()
     // Clip everything below the surface with a skewed near plane.

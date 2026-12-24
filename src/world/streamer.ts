@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type terrainMaterial, toGeometry } from '../render/materials'
+import { solid } from '../render/shadows'
 import type { World } from './data'
 import type { LandmarkData } from './landmarks'
 import type { TileData } from './tile'
@@ -70,7 +71,9 @@ export class Streamer {
   /** Uploads everything at once, for loading screens. */
   rush = true
   private nextId = 1
-  private stamp = 0
+  private tick = 0
+  /** Counts changes to what is on screen, so cached shadows know when to redraw. */
+  stamp = 0
   /** Runs when a near tile appears or goes, so physics and street life can follow. */
   onNear: ((t: TileData, shown: boolean) => void) | null = null
   onTrees: (() => void) | null = null
@@ -127,7 +130,9 @@ export class Streamer {
         const place = (m: LandmarkData['mesh'], d: LandmarkData, cast: boolean) => {
           const mesh = new THREE.Mesh(toGeometry(m), this.city)
           mesh.position.set(d.x, 0, d.z)
-          mesh.castShadow = mesh.receiveShadow = cast
+          // The full model shades the streets around it. The coarse one only shows from far away.
+          solid(mesh, cast, true)
+          mesh.receiveShadow = true
           mesh.matrixAutoUpdate = false
           mesh.updateMatrix()
           this.group.add(mesh)
@@ -152,14 +157,15 @@ export class Streamer {
     return Math.hypot(dx, dz)
   }
 
-  private piece(t: TileData, size: number, shadow: boolean): Piece {
+  /** sharp is for pieces close enough to cast into the detailed shadow map. */
+  private piece(t: TileData, size: number, sharp: boolean): Piece {
     const g = new THREE.Group()
     const { x0, z0 } = this.w.h
     g.position.set(x0 + t.tx * size, 0, z0 + t.tz * size)
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, cast: boolean) => {
       const mesh = new THREE.Mesh(geo, m)
-      mesh.castShadow = cast && shadow
-      mesh.receiveShadow = shadow
+      solid(mesh, cast && sharp, cast)
+      mesh.receiveShadow = true
       mesh.matrixAutoUpdate = false
       g.add(mesh)
     }
@@ -192,7 +198,9 @@ export class Streamer {
       geo.setAttribute('position', new THREE.BufferAttribute(p, 3))
       add(geo, this.riverMat, false)
       // Water sits on its own layer so it never appears in its own reflection.
-      g.children[g.children.length - 1].layers.set(1)
+      const water = g.children[g.children.length - 1]
+      water.layers.set(1)
+      water.receiveShadow = false
     }
     g.updateMatrixWorld()
     g.visible = false
@@ -281,8 +289,8 @@ export class Streamer {
     // From the air, near detail is wasted. Drop it as you climb.
     const high = Math.max(0, y - 140)
     const nearR = high > 260 ? -1 : near
-    this.stamp++
-    if (this.stamp % 6 === 1) {
+    this.tick++
+    if (this.tick % 6 === 1) {
       this.queue.length = 0
       for (const b of this.blocks) {
         const bd = this.dist(x0 + b.bx * 1024, z0 + b.bz * 1024, 1024, x, z)
@@ -317,8 +325,7 @@ export class Streamer {
               tz: s.tz,
               d: k === 'near' ? d : 200 + d,
               done: t => {
-                const close = this.dist(x0 + s.tx * 256, z0 + s.tz * 256, 256, x, z) < 300
-                const p = this.piece(t, 256, k === 'near' || close)
+                const p = this.piece(t, 256, true)
                 this.warm(p, () => {
                   s.pending.delete(k)
                   s[k] = p
@@ -375,15 +382,21 @@ export class Streamer {
     for (const b of this.blocks) {
       let whole = b.split
       if (b.split) for (const s of b.slots) if (!s.near && !s.mid) whole = false
-      if (b.far) b.far.group.visible = !whole
+      if (b.far && b.far.group.visible === whole) {
+        b.far.group.visible = !whole
+        this.stamp++
+      }
       for (const s of b.slots) {
         const on = whole || (b.split && !b.far)
         const n = on && s.near && (s.want === 'near' || !s.mid) ? s.near : null
+        const was = !!s.near?.group.visible || !!s.mid?.group.visible
         if (s.near && !!n !== s.near.group.visible) {
           s.near.group.visible = !!n
           this.onNear?.(s.near.data, !!n)
         }
         if (s.mid) s.mid.group.visible = !!on && !n
+        // Swapping a street for its detailed version barely moves its shadow. A street that appears or goes does.
+        if (was !== (!!n || !!s.mid?.group.visible)) this.stamp++
       }
     }
   }
