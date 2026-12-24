@@ -430,7 +430,11 @@ export class Player {
     if (this.pressing < 0.22 || deep > 1.5) return
     this.pressing = 0
     if (this.climb(0.6, 3.2)) return
-    // Too low to grab and too high to step on: a push up lifts the feet over it.
+    // Too low to grab and too high to step on: a push up lifts the feet over it. A high wall is no use.
+    const { ray, physics } = this.g
+    Object.assign(ray.origin, { x, y: this.pos.y + 1.3, z })
+    Object.assign(ray.dir, { x: this.wantX, y: 0, z: this.wantZ })
+    if (physics.world.castRay(ray, 1, true, undefined, GROUP.rayWorld)) return
     if (this.state === 'swim') this.float = 0.45
     this.vy = 3.2
   }
