@@ -171,7 +171,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Walk through the passage into Laxmi Chowk, and from Badi Pol through Tripolia into Manek Chowk | Nothing blocks the way | Reached the court and the square each time | game | fine |
 | Start a new game and look round at Gangaur Ghat | A narrow, lively way to the ghat | A bare field of paving 35 by 85 m lay in front, and five houses showed the same painted elephant. Now a small square with a banyan on a platform, a shrine, a tea stall, flower baskets, boats, and houses up the slope | game | fixed |
 | New game: walk to Kaka's marker, press E, hear him out, walk to the auto, press F, hold forward for 7 s | Nothing new stands in the way | Reached the marker in 4 s, boarded, and drove 50 m up the lane at up to 37 km/h without touching anything | game | fine |
-| Walk the new footpath south from the square between the houses | You can walk through | Not walked with keys yet, only photographed | game | open |
+| Walk the new footpath south from the square between the houses | You can walk through | Walked 35 m down it in 16 s without a stop. A stone trough stood in its mouth and held the hero, so it moved to the wall | game | fixed |
 
 ## Animals
 

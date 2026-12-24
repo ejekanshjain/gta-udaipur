@@ -1537,16 +1537,16 @@ export function gangaurChowk(k: Kit) {
     1.7
   )
   // A stone trough and a hand pump, where cows drink on the way down to the water.
-  const [px, pz] = [-102.2, -400]
+  const [px, pz] = [-101.2, -399.4]
   const py = k.g(px, pz)
   k.slab(
-    rect(px - 0.9, pz - 0.5, px + 0.9, pz + 0.5),
+    rect(px - 0.5, pz - 0.9, px + 0.5, pz + 0.9),
     py - 0.6,
     py + 0.5,
     L.ASHLAR,
     slate,
     L.ASHLAR
   )
-  k.m.tube(px + 1.3, py, pz, 0.05, 0.05, 1.1, 6, L.PAINT, TONE.iron)
-  k.m.box(px + 1.1, py + 1.05, pz, 0.32, 0.05, 0.04, 1, 0, L.PAINT, TONE.iron, 1)
+  k.m.tube(px, py, pz + 1.25, 0.05, 0.05, 1.1, 6, L.PAINT, TONE.iron)
+  k.m.box(px, py + 1.05, pz + 1.1, 0.04, 0.05, 0.32, 1, 0, L.PAINT, TONE.iron, 1)
 }
