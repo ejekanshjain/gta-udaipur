@@ -158,3 +158,17 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Drive a saloon up the Sevashram flyover | Stays on the deck and keeps its speed | 7 m up, within 3 cm of the deck, 50 km/h throughout | game | fine |
 | Hit a handcart | It topples and spills fruit, and the vendor reacts | Toppled, and the vendor cowered | game | fine |
 | Crash a plane or helicopter | Catches fire after a real crash, survives a firm landing | A helicopter hit the ground at 120 km/h and flew on | rig | fixed |
+## City Life and Talk
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Greet the chai seller, haggle, ask | He answers, drops the price, and tells you a place | As it should. The hero hid him, so the view now swings over the shoulder | game | fixed |
+| Tease a thug twice | The second time he fights | He only kept insulting you. Now he throws punches after the second tease | game | fixed |
+| Draw a pistol and pick Rob with a shopkeeper | He raises his hands, pays, and runs. A witness phones the police | As it should: ₹60 | game | fine |
+| Press Q near someone | Moves through the talk menu | Also tried to take cover | game | fixed |
+| Street fire, thief, accident, argument, guard, tour, cards, chai, milkman, school walk | Each scene stands on open ground | The ambulance tipped against a house, onlookers stood in walls, and some scenes hid behind parked scooters | game | fixed |
+| Wedding procession at night with band, lamps, groom on a horse | Walks down the street in line | As it should: 19 people and one horse | game | fine |
+| Rally and Gangaur procession | Walk in line with flags, or idols on heads | The idols were too large | game | fixed |
+| Holi colours | Clouds you can see through | Solid blobs | game | fixed |
+| Ride a motorbike fast through Delhi Gate | A driver you cut up shouts from his vehicle | As it should, with voice and subtitle | game | fine |
+| 60 seconds of city life in the chowk and the bazaar | 60 fps | 60 fps, 322 and 396 draw calls | game | fine |

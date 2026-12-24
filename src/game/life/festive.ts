@@ -48,7 +48,7 @@ export class Festive {
       group.add(p)
       return p
     }
-    this.lamps = dots(LAMPS, 0.34, true)
+    this.lamps = dots(LAMPS, 0.16, true)
     this.sparks = dots(SPARKS, 0.75, false)
   }
 
@@ -81,7 +81,7 @@ export class Festive {
             const [px, pz] = [O.x - O.dz * side * off, O.z + O.dx * side * off]
             if (Math.hypot(px - x, pz - z) > 80) continue
             pos.setXYZ(n, px, g.ground.at(px, pz) + 0.09, pz)
-            col.setXYZW(n, 1, 0.55 + (n % 5) * 0.04, 0.16, 1)
+            col.setXYZW(n, 1, 0.42 + (n % 5) * 0.03, 0.07, 1)
             n++
           }
       }
@@ -156,7 +156,7 @@ export class Festive {
     this.lamps.visible = festival === 'diwali' && night
     if (this.lamps.visible) {
       this.light()
-      ;(this.lamps.material as THREE.PointsMaterial).size = 0.3 + Math.sin(g.time * 9) * 0.03
+      ;(this.lamps.material as THREE.PointsMaterial).size = 0.16 + Math.sin(g.time * 9) * 0.015
       if (g.time > this.nextRocket) {
         this.nextRocket = g.time + 1.2 + Math.random() * 4
         this.rocket()
