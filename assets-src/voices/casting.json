@@ -31,5 +31,19 @@
   "radioNews": { "id": "7A62eQ9DpEHxK2EfhpmO", "name": "Natraj - Informative Documentary Host" },
   "radioAds": { "id": "M3WCUXTJRAS6EDSrpH2f", "name": "Guddu - Funny, Happy & Comedic" },
   "veer": { "id": "6RDBmepnHSilYYdPZC4W", "name": "Samar - Deep & Romantic Lover Boy" },
-  "meera": { "id": "UrB5rVw5j9MDZWDZJtOJ", "name": "Reyanshi - Supportive and Approachable" }
+  "meera": { "id": "UrB5rVw5j9MDZWDZJtOJ", "name": "Reyanshi - Supportive and Approachable" },
+  "kaka": { "id": "xZp4zaaBzoWhWxxrcAij", "name": "Danish Khan - Calm, Clear and Expressive" },
+  "widow": { "id": "NU0iY2ULYR4TzJYPOm31", "name": "Manoj Kumari - Mature" },
+  "halwai": { "id": "NhwTI3t2DXME1ogDNGJX", "name": "Hemant M - Bhojpuri Sales & Telecalling" },
+  "munna": { "id": "aJvi405YOjCcIpwXXQn8", "name": "Bunty - Shaky male tone" },
+  "enforcer": { "id": "K24eC7JpUgk8zMtQYrpV", "name": "Viraj - Intimidating and Suspenseful" },
+  "rocky": { "id": "nEq2sDj44WKjXlXBAbZ9", "name": "Hemraj Singh - Confident and Polite" },
+  "curator": { "id": "ZthnDvLLxYzM9qeFVSJe", "name": "Kahani - Deep, Calm and Serious" },
+  "siteGuard": { "id": "0LYOfRJKHz3pxHvP9Q2G", "name": "Chandan - Bhojpuri Outbound Sales Agent" },
+  "rider": { "id": "31T7D6zKHWBWvJlibBzI", "name": "Prayan – Energetic Haryanvi Friend" },
+  "cook": { "id": "TPHe6aPcCSoCbU7ryZ4j", "name": "Natraj - Angry Movie Character" },
+  "chhotu": { "id": "6Yb2Lpxlinl8q2VghihZ", "name": "Siddhu - Funny & Casual Bhojpuri Vlogger" },
+  "rahim": { "id": "BGqA3479NgCWj2SjMZYU", "name": "Sufi - Old School Romantic Love Stories" },
+  "pappu": { "id": "libO4zik1vSTqRw18D3i", "name": "Nishant M - Playful, Relatable & Funny" },
+  "rani": { "id": "Ms9OTvWb99V6DwRHZn6q", "name": "Monika Sogam - Deep and Clear" }
 }
