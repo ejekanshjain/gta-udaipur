@@ -1210,7 +1210,7 @@ export class Game {
     } else if (player.wiring > 0 && player.inVehicle) text = 'Hot-wiring the engine…'
     else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()
     else if (player.state === 'riding') text = this.riding.prompt()
-    if (!text && player.state === 'foot' && !player.frozen) text = this.fauna.dogs.prompt()
+    if (player.state === 'foot' && !player.frozen) text = this.fauna.dogs.prompt(text)
     if (this.police.arresting) text = 'Keep still to give up, or run to escape'
     store.set({ prompt: text || this.hints.text() })
   }

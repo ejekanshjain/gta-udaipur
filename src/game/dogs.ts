@@ -386,8 +386,8 @@ export class Dogs {
     this.g.notify(`${this.name} Is Gone`, 'Your dog died.', 'bad')
   }
 
-  /** The hint for the use key, or an empty string. */
-  prompt() {
+  /** The hint for the use key. A dog on your heels matters more than the other hint, and a calm one less. */
+  prompt(other: string) {
     const { g } = this
     this.offer = null
     if (this.biting) return 'Tap {Space} to shake the dog off'
@@ -402,11 +402,11 @@ export class Dogs {
       this.offer = { do: 'stone', dog: throwAt }
       return 'Press {E} to throw a stone'
     }
-    if (feed && g.money >= BISCUITS) {
+    if (!other && feed && g.money >= BISCUITS) {
       this.offer = { do: 'feed', dog: feed }
       return `Press {E} to feed the dog biscuits for ₹${BISCUITS}`
     }
-    return ''
+    return other
   }
 
   /** The use key. */
