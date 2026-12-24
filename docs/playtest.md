@@ -90,6 +90,18 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Die on a camel | The camel is let go and the game ends as usual | As it should | game | fine |
 | Let a dog chase you | It barks, catches up, and bites a leg | Lost 8 health, and tapping Space kicked it off | game | fine |
 | Eight kinds of animal die | Knees buckle, they topple, and rest on the ground | No kind sinks or floats | game | fine |
+| Swim on a buffalo, cow, and horse | Head up, body low, legs in the water | As it should | game | fine |
+| Walk a horse that doesn't trust you to deep water | It refuses | It walked off the embankment and swam. It now refuses, but nobody has played it again | game | open |
+| Take a camel that has a rider and a keeper | The rider gets down and the keeper objects | As it should | game | fine |
+| Animals to ride at Fateh Sagar | They wait on the shore | They stood on the lake bed. They now look for dry ground, but nobody has played it again | game | open |
+| Feed a dog twice, walk off, then reload | It follows you and is still yours | As it should | game | fine |
+| Throw a stone at a chasing dog | It runs away | As it should | game | fine |
+| Hit a cow, then kill it, near people | The crowd turns on you | 3 people, then 9, and a witness phones the police | game | fine |
+| Ride at night in rain, pause, and resume | Nothing changes | As it should | game | fine |
+| Reload, then press H | Your horse walks up | It stuck 16 m away. It now goes round things and stops 1.5 m away | game | fixed |
+| Bullock cart, camel cart, herder, camel ride, groom, donkeys | They keep to the road and look right | As they should. Straw was faceted | game | fixed |
+| Lean against the bucks to stay on | You stay on | Not played with real keys | game | open |
+| Fire a pistol from the saddle | The gun fires | Not played with real input | game | open |
 | Hooves at every speed, all five ridden kinds | A planted hoof never slides | Under 5 cm a frame, even at 45 km/h | rig | fine |
 
 
