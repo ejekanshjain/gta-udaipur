@@ -275,7 +275,7 @@ export class Site {
     this.broken = false
     this.fall = 0
     this.g.physics.removeStatic(LEAF)
-    this.leaves.forEach((l, i) => l.rotation.set(0, open ? (i ? -1.75 : 1.75) : 0, 0))
+    for (const [i, l] of this.leaves.entries()) l.rotation.set(0, open ? (i ? -1.75 : 1.75) : 0, 0)
   }
 
   /** Knocks both leaves flat. */

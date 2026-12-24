@@ -1282,7 +1282,8 @@ export class Traffic {
   makeRoom(x: number, z: number, radius: number) {
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const { position } = this.cars[i].v
-      if (Math.hypot(position.x - x, position.z - z) < radius && !this.inView(position)) this.drop(i)
+      if (Math.hypot(position.x - x, position.z - z) < radius && !this.inView(position))
+        this.drop(i)
     }
   }
 

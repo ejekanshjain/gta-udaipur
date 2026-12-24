@@ -9,7 +9,12 @@
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(1)
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  const rand = (s => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917)), ((s ^= s >>> 16) >>> 0) / 4294967296))(12345)
+  let seed = 12345
+  const rand = () => {
+    seed = Math.imul(seed ^ (seed >>> 15), 2246822519) ^ Math.imul(seed ^ (seed >>> 13), 3266489917)
+    seed ^= seed >>> 16
+    return (seed >>> 0) / 4294967296
+  }
 
   const unlit = map =>
     new THREE.ShaderMaterial({
