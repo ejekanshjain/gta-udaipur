@@ -580,6 +580,11 @@ export class Keepers {
     if (t) this.scatter(a)
   }
 
+  /** Whether someone you can throw off rides this animal. */
+  rides(a: Animal) {
+    return this.riders.has(a)
+  }
+
   /** Whether this animal works for someone, so nobody can hop on from behind. */
   yoked(a: Animal) {
     return this.teams.some(t => t.cart && (t.lead === a || t.mate?.a === a))

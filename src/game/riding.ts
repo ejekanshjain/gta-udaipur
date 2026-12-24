@@ -147,6 +147,8 @@ export class Riding {
         a.dead ||
         a.size < 0.8 ||
         a === this.beast ||
+        // The groom keeps his horse. Other riders can lose theirs to you.
+        (a.rein && !this.g.fauna.keepers.rides(a)) ||
         this.g.fauna.keepers.yoked(a)
       )
         continue
