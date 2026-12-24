@@ -32,6 +32,8 @@ The `.overpassql` files hold the queries that produced the OpenStreetMap extract
 - `extra/` holds songs, beds, and single calls from a project that is about to be released under MIT. They need its licence notice, as the voices below do. `build.ts` and `animals.ts` read them: `songs/` by station, `beds/` by bed, and `calls/` by clip.
 - `wanted.json` lists the effects to generate with ElevenLabs Sound Effects: prompt, length, loop or not, and number of takes. Record priority 1 first. Save each take as `<id>_<n>.mp3` in `claude-scratchpad/sfx/raw`, then run `python3 assets-src/audio/sfx_packs.py`. `src/audio/fresh.ts` says where the game plays each one.
 
+The effects in `public/audio/sfx` are generated with [ElevenLabs](https://elevenlabs.io/) Sound Effects under its terms, from the prompts in `wanted.json`.
+
 ### Voices
 
 `voices/` holds the spoken lines. Most are generated with [ElevenLabs](https://elevenlabs.io/) under its terms, and `voices/casting.json` names each voice.

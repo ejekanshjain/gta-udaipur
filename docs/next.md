@@ -4,7 +4,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 ## Check First
 
-- Listen to the game. Nobody has heard the voices, animals, radio, or commentary: only their levels were measured.
+- Listen to the game. Nobody has heard the voices, cries, effects, animals, radio, or commentary: only their length, level, pitch, and timing were measured.
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
 - Play the 17 missions by hand at normal speed. The test driver finished them all, but it cannot say how they feel.
 - Play the three missions in `src/game/missions/encore.ts`: a forgery, a camel race, and a lorry with a gun on top. They stay out of the story until then.
@@ -59,9 +59,11 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 ## Voices
 
 - `assets-src/voices/lines.json` holds the script and `casting.json` the ElevenLabs voice for each type.
-- All 1,745 lines have a recording in `public/audio/voices/`. A new line shows as a subtitle until you record it.
+- All 2,551 lines have a recording in `public/audio/voices/`, and 16 kinds of people have a second or third actor. A test fails when a line has none.
+- The shotgun pump and the kick starter still use older sounds, because no generated take was clean. Generate `reload_pump` and `kick_start` again.
 - `tools/voices/generate.mjs` records missing lines in the web app. `tools/bake_voices.py` packs them.
-- Before a public release, check in the ElevenLabs terms that library voices and the v4 model may ship in an open-source game.
+- Before a public release, check in the ElevenLabs terms that library voices, the v4 model, and generated sound effects may ship in an open-source game.
+- Songs, beds, and calls in `assets-src/audio/extra` need the MIT licence notice of the project they come from. Add it when that project is out.
 
 ## Before You Publish
 
