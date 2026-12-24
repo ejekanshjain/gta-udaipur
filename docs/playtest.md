@@ -51,3 +51,19 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Berths after the shoreline changed | Boats in deep water beside a bank, cars off the road | Boats on the road at Fateh Sagar and on land at Dudh Talai and Ambrai, one inside a building at Hanuman Ghat, and rare cars in the lane | rig | fixed, with a test on the real map |
 | Traffic at the Sevashram and Pratap Nagar flyovers | Stays on the deck or on the street | 2,742 samples, none in between | rig | fine |
 | Rush hour at Delhi Gate, 16 random runs | Nobody waits for good | One in four trapped a vehicle for up to 108 s. The longest wait is now 24 s | rig | fixed |
+
+## World
+
+"Physics" means the player's own shape and step height, walked over the real collision without drawing.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Walk 90 lanes round Jagdish Chowk | None blocked | A house stood on two footpaths by Lal Ghat | physics | open |
+| Walk about 1,700 lanes in the old city, Hiran Magri, Sukhadia, Fateh Sagar, the station, Sevashram, and Madri | None blocked | Eight footpaths end inside a building or park wall, and one lane is pinched by a house at its bend near 484, -675 | physics | open |
+| Drive a car-sized shape down 829 roads and lanes | None blocked | The dead-end lane at Bagore ki Haveli ran into its wall | physics | open |
+| Walk through each arch of Gangaur Ghat to the water | Clear, no step you can't climb | The north bastion pinched the lane behind the gate | physics | fixed |
+| Walk round the Shilpgram theatre | Climb the seats | The first seat was too high to step on | physics | fixed |
+| Walk the Fateh Sagar dam, the Doodh Talai pavilion, and Chetak Circle | Clear, steps climb | Clear | physics | fine |
+| Drive over all 23 flyovers from the road before to the road after | Climbs, no gap, no wall across the lane | Twin carriageways had a barrier inside the other's lane | physics | fixed |
+| Drive the lake road under Moti Magri | An open road by the water | It was a 660 m bridge with walls on both sides | drawing | fixed |
+| Look into the pond at Sukhadia Circle | Water with boats | Paving covered the whole pond | drawing | fixed |
