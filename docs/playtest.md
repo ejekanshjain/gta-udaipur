@@ -355,3 +355,6 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Shooting range, 90 s | Gold takes skill | Perfect aim scored 5,740, and gold needed only 420 | fast | fixed, gold is now 1,600 |
 | 300 games of carrom by simulation | An average player wins about half | 4%. Winning without gold also lost the bet | code | fixed |
 | Start and result cards | Small and at the edge | Large boards over a dimmed picture | game | fixed |
+| U-turn in the hatchback and lorry, three-point turn in the taxi, lane changes in the scooter and SUV, all by keys | The vehicle does what you press and the view stays behind it | Hatchback turned 145° in a 1.7 s hold, lane changes ended within 3° of straight, and the view stayed within 12° of the nose | game | fine |
+| Old-city corner by the palace at 32 to 43 km/h in the SUV | Round it without a wall | Took it 3 m wide of the lane without touching a wall. The key-press model then hit a parked car | game | fine |
+| Land the plane at the airport by keys | Touches down and rolls out | Touched down at 1.4 m/s without damage, still at 78 km/h after 22 s | game | open, brakes |

@@ -1115,7 +1115,8 @@ export class Game {
 
   private readonly frame = (now: number) => {
     requestAnimationFrame(this.frame)
-    const real = Math.min(0.1, (now - this.last) / 1000)
+    // The browser can stamp a frame a little before the clock that set last.
+    const real = Math.max(0, Math.min(0.1, (now - this.last) / 1000))
     this.last = now
     const screen = store.state.screen
     const live =
