@@ -300,6 +300,8 @@ export const STORY: MissionDef[] = [
             'happy'
           )
           const v = lend()
+          // The talk ends with the auto behind you, so the view comes back facing it.
+          g.camera.yaw = Math.atan2(v.position.x - g.player.pos.x, v.position.z - g.player.pos.z)
           await m.board(v, 'Get in Kaka’s auto')
           return v
         },

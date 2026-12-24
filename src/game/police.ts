@@ -193,7 +193,8 @@ export class Police {
 
   private add(c: Crime) {
     // Fists and sticks alone never bring the jeeps: a street fight stays at one star.
-    const top = c === 'assault' && !this.g.combat.dangerous ? Math.max(this.heat, STARS[1] - 1) : 330
+    const top =
+      c === 'assault' && !this.g.combat.dangerous ? Math.max(this.heat, STARS[1] - 1) : 330
     this.heat = Math.min(top, this.heat + HEAT[c] * (this.stars ? 0.7 : 1))
     this.unseen = 0
     this.spotted()

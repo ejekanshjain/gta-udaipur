@@ -40,6 +40,8 @@ const SHOPS: { id: string; name: string; kind: Blip['kind']; x: number; z: numbe
 
 /** Share of the reward that a replay pays. */
 const REPLAY = 0.2
+/** What a new player reads before the first mission. */
+const FIRST = `Meet ${STORY[0].giver} at the yellow marker`
 
 const reach = (a: THREE.Vector3, x: number, z: number) => Math.hypot(a.x - x, a.z - z)
 
@@ -174,6 +176,14 @@ export class Missions {
                 : ('locked' as const)
       }))
     })
+  }
+
+  /** Until the story has begun, free roam says where it begins. */
+  nudge() {
+    const want = !this.active && !this.busy && !this.done.size && !this.g.activities.busy
+    const now = store.state.objective
+    if (want && !now) store.set({ objective: FIRST })
+    else if (!want && now === FIRST) store.set({ objective: '' })
   }
 
   /** Lights the start markers of open missions. */

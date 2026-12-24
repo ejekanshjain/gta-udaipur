@@ -66,7 +66,8 @@ export interface Goal {
 }
 
 /** Where a new game begins: the steps of Gangaur Ghat. */
-const START = { x: -122, z: -416, heading: -1.45 }
+// A new game faces the marker of the first mission, 14 m ahead.
+const START = { x: -122, z: -416, heading: 0.79 }
 const HOSPITAL = { x: 905, z: -1320, heading: 0 }
 const STATION = { x: 420, z: -1120, heading: 0 }
 
@@ -1437,6 +1438,7 @@ export class Game {
     }
     if (now > this.blipsAt) {
       this.blipsAt = now + 120
+      this.missions.nudge()
       const blips: Blip[] = [
         ...this.missions.blips(),
         ...this.markers.blips(),
