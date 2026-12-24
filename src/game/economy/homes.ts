@@ -191,7 +191,9 @@ export class Homes {
     const { view, crowd, traffic } = this.g
     crowd.enabled = traffic.enabled = on
     view.streamer.group.visible = view.trees.group.visible = view.rain.mesh.visible = on
-    view.indoors = on ? null : new Float32Array([this.inside?.x ?? 0, 0, this.inside?.z ?? 0])
+    // One bulb under the ceiling lights the room.
+    const { inside: h, room } = this
+    view.indoors = on || !h || !room ? null : new Float32Array([h.x, room.y + ROOM.tall, h.z])
     view.lampsDirty = true
   }
 

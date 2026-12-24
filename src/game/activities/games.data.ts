@@ -8,8 +8,8 @@ export const GAMES: Omit<Activity, 'kind' | 'run'>[] = [
     hindi: 'गली क्रिकेट',
     brief:
       'Twelve balls, three wickets, and a boundary marked with slippers. Time the swing and pick your side.',
-    x: 1016,
-    z: 600,
+    x: 924,
+    z: 456,
     unit: 'runs',
     medals: [40, 28, 14],
     reward: 900,

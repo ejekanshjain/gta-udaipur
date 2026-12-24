@@ -637,7 +637,7 @@ export const GROUNDS: readonly (readonly [number, number, number])[] = [
   ...(SHOPS.map(s =>
     DRIVE_IN.has(s.kind) ? [s.x - s.dz * 2.5, s.z + s.dx * 2.5, 8] : [s.x, s.z, 3.4]
   ) as readonly (readonly [number, number, number])[]),
-  ...HOMES.map(
+  ...[...HOMES, ...BUSINESSES].map(
     h => [h.x - (h.dz * h.depth) / 2, h.z + (h.dx * h.depth) / 2, h.depth * 0.75 + 1.5] as const
   )
 ]

@@ -402,6 +402,8 @@ export class Street {
         const d = hw + 0.45
         const x = o.x - o.dz * d * side
         const z = o.z + o.dx * d * side
+        // Shops and homes keep their yards clear.
+        if (onLandmark(x, z)) continue
         const p: Spot = { x, y: ground.at(x, z), z, dx: -o.dx * side, dz: -o.dz * side }
         if ([-1, 0, 1].some(u => this.built.at(...at(p, u, 0)) || this.gap(...at(p, u, 0)) < 0.2))
           continue
