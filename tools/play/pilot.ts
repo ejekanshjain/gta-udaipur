@@ -675,6 +675,12 @@ function mission(s: ScriptView, dt: number) {
     else walk(pal.x, pal.z, dt, { near: 2 })
     return
   }
+  // Nowhere to go: stand on the brake.
+  if (p.inVehicle && p.vehicle && p.vehicle.spec.class !== 'air') {
+    steer(0)
+    pedal(clamp(-p.vehicle.speed * 0.5, -1, 1))
+    return
+  }
   for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ControlLeft', 'Space'])
     key(c, false)
 }

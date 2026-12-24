@@ -342,7 +342,7 @@ special.gangaur = (s, dt) => {
   const dark = tracked('enemy').sort(
     (a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z)
   )[0]
-  if (dark) drive(dark.x, dark.z, dt, { ram: true, speed: 8 })
+  if (dark) dash(dark.x, dark.z, 14)
   else drive(at.x - 26, at.z - 8, dt, { stop: 2 })
   return true
 }

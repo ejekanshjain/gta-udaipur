@@ -88,7 +88,7 @@ export const CITY: MissionDef[] = [
     after: ['kachori', 'lathi'],
     goals: [
       { text: 'Bring at least 70% of the water', met: m => m.slips === 0 },
-      { text: 'Finish within 7 minutes', met: m => m.clock < 420 },
+      { text: 'Finish within 8 minutes', met: m => m.clock < 480 },
       { text: 'Lose less than 15% health', met: m => m.harm.you < 15 }
     ],
     run: async m => {
@@ -190,7 +190,7 @@ export const CITY: MissionDef[] = [
             const from = truck.position.clone()
             const until = m.clock + 6
             await m.until(() => {
-              if (truck.position.distanceTo(from) > 7)
+              if (truck.position.distanceTo(from) > 11)
                 m.lose('You drove off before they had their water.')
               return m.clock > until
             })
@@ -732,13 +732,13 @@ export const CITY: MissionDef[] = [
           () => (b.gone ? away : nauka.position),
           () => (b.gone ? 0 : 3)
         )
-        d.cap = 9.5
+        d.cap = 7.6
         const stop = m.track(v, 'enemy', 'Dark boat')
         m.always(dt => {
           if (b.gone) return
           const near = v.position.distanceTo(boat.position)
           // Your bow wave and your lamp in their faces: a second of that is enough.
-          b.close = near < 11 ? b.close + dt : Math.max(0, b.close - dt)
+          b.close = near < 14 ? b.close + dt : Math.max(0, b.close - dt)
           const k = v.position.distanceTo(nauka.position)
           if (k < 22) m.slips |= 2
           if (k < 8.5) m.lose('A dark boat rammed the procession.')
@@ -764,10 +764,13 @@ export const CITY: MissionDef[] = [
       const whole = SAIL.length - 1
       for (const wave of waves) {
         await m.until(() => leg / whole >= wave[0][0])
-        for (const [, x, z] of wave) send(x, z)
+        // One after the other, so that you can always reach both.
+        for (const [i, [, x, z]] of wave.entries())
+          void m.meanwhile(m.wait(i * 9).then(() => send(x, z)))
         g.sound.tension(2)
         void m.meanwhile(m.say('Meera', 'There, without lights! Cut them off!', null, 'worried'))
-        await m.until(() => dark.every(b => b.gone))
+        const sum = dark.length + wave.length
+        await m.until(() => dark.length >= sum && dark.every(b => b.gone))
         g.sound.tension(0)
       }
       m.objective('Bring the procession to Gangaur Ghat')
