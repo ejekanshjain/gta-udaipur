@@ -446,7 +446,7 @@ const marigold = (t: number): P =>
 const horseEye = (p: number[]) =>
   Math.min(
     1,
-    3 * Math.max(near(p, [0.455, 1.559, 0.858], 0.04), near(p, [0.389, 1.568, 1.039], 0.04))
+    3 * Math.max(near(p, [0.455, 1.559, 0.858], 0.023), near(p, [0.389, 1.568, 1.039], 0.023))
   )
 
 export const SPECS: Spec[] = [
