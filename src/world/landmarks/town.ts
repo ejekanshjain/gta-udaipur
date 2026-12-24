@@ -91,7 +91,7 @@ function gate(k: Kit, f: Line, y: number) {
     k,
     g,
     y,
-    7,
+    5,
     [
       [3.6, 3.9, 6.4],
       [9, 5, 6.8],
@@ -106,7 +106,7 @@ function gate(k: Kit, f: Line, y: number) {
     { h: 4.2, win: { ...maroon, w: 1, h: 2.1, sill: 0.95, gap: 2.1 }, band: true },
     { h: 3.4, win: { ...maroon, w: 0.8, h: 1.5, gap: 2.2, fill: 'jali' }, band: true, eave: 0.6 }
   ]
-  const deck: Point[] = [g.flat(0), g.flat(18), g.flat(18, -7), g.flat(0, -7)]
+  const deck: Point[] = [g.flat(0), g.flat(18), g.flat(18, -5), g.flat(0, -5)]
   k.mass(deck, y + h - 0.02, up, { crown: 'merlon', tone: hex('#ece2cb') })
   k.eave(g, 0, 18, y + h + 0.3, 1.5, cream, 1.5, 0, [0.6, 0.6])
   // Blue and white tiles run under the windows, with a row of red lozenges below them.
@@ -147,11 +147,11 @@ function gate(k: Kit, f: Line, y: number) {
     })
   }
   // Half bastion on the north side.
-  const [x, z] = f.flat(88.5, -1.5)
+  const [x, z] = f.flat(88, 0.9)
   k.tower(
     x,
     z,
-    4.4,
+    3.8,
     y - 3,
     [
       { h: 11, layer: L.ASHLAR, tone: stone, band: true },

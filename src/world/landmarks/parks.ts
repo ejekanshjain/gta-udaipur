@@ -966,10 +966,10 @@ export function shilpgram(k: Kit) {
     hutAt(cx + u, cz + v, r, i, Math.atan2(-v, -u))
   })
   // The theatre: a round mud stage inside three rings of steps.
-  const y = Math.max(k.g(cx, cz), k.g(cx + 10, cz), k.g(cx - 10, cz)) + 0.1
-  k.slab(ring(cx, cz, 5.5, 20), y - 1.5, y + 0.45, L.PLASTER_WORN, mud[1])
-  k.m.cap(ring(cx, cz, 3.4, 20), y + 0.47, L.PLASTER, lime)
-  k.m.cap(ring(cx, cz, 3.1, 20), y + 0.49, L.PLASTER_WORN, mud[0])
+  const y = k.g(cx, cz) + 0.02
+  k.slab(ring(cx, cz, 5.5, 20), y - 1.5, y + 0.36, L.PLASTER_WORN, mud[1])
+  k.m.cap(ring(cx, cz, 3.4, 20), y + 0.38, L.PLASTER, lime)
+  k.m.cap(ring(cx, cz, 3.1, 20), y + 0.4, L.PLASTER_WORN, mud[0])
   const n = k.fine ? 22 : 10
   for (let t = 0; t < 3; t++) {
     const [r0, r1] = [10 + t * 1.3, 11.3 + t * 1.3]
@@ -983,7 +983,7 @@ export function shilpgram(k: Kit) {
       k.slab(
         [p(a, r0), p(a, r1), p(b, r1), p(b, r0)],
         y - 1.5,
-        y + 0.45 + t * 0.42,
+        y + 0.36 + t * 0.36,
         L.PLASTER_WORN,
         mud[(t + 1) % 3]
       )

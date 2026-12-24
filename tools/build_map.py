@@ -614,6 +614,12 @@ for e in edges:
 off = [math.hypot(*v) for v in step.values()]
 print('lanes moved', len(new), 'median', round(float(np.median(off)), 2), 'most', round(max(off), 2), 'widths', np.percentile([e['w'] for e in edges if e['c'] == 4], [5, 25, 50, 75, 95]))
 
+# The dead-end lane at Bagore ki Haveli stops at the door of its court, which the game builds by hand.
+for e in edges:
+    if e['c'] == 4 and math.hypot(e['p'][-1][0] + 126, e['p'][-1][1] + 379) < 4:
+        nodes[e['b']] = (-129.9, -393.5)
+        e['p'] = [q for q in e['p'][:-1] if q[1] < -396] + [nodes[e['b']]]
+
 CELL = 48
 grid = collections.defaultdict(list)
 for ei, e in enumerate(edges):
