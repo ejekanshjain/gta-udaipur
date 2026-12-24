@@ -7,7 +7,7 @@ import { Tiler } from './tile'
 
 const STEP = 0.7
 
-test('you can walk from a street to everyone with a story', async () => {
+test('a street with room to walk leads to everyone with a story', async () => {
   await RAPIER.init()
   const raw = Bun.gunzipSync(await Bun.file('public/world/udaipur.bin').bytes())
   const w = new World(
@@ -34,10 +34,10 @@ test('you can walk from a street to everyone with a story', async () => {
   for (const p of places)
     for (const d of [-25, 25]) build(p.x + d, p.z + d), build(p.x + d, p.z - d)
   physics.step()
-  const body = new RAPIER.Ball(0.22)
+  const body = new RAPIER.Ball(0.42)
   // A cot stands lower than a wall, and stops you as well.
   const free = (x: number, z: number) =>
-    [0.55, 1.05].every(
+    [0.7, 1.15].every(
       h =>
         !physics.intersectionWithShape(
           { x, y: tiler.ground.at(x, z) + h, z },
@@ -63,12 +63,12 @@ test('you can walk from a street to everyone with a story', async () => {
         [0, -1]
       ]) {
         const key = `${i + a}:${k + b}`
-        if (seen.has(key) || Math.abs(i + a) > 40 || Math.abs(k + b) > 40) continue
+        if (seen.has(key) || Math.abs(i + a) > 45 || Math.abs(k + b) > 45) continue
         seen.add(key)
         if (free(x + a * STEP, z + b * STEP)) open.push([i + a, k + b])
       }
     }
-    if (!out || !free(p.x, p.z)) lost.push(p.name)
+    if (!out || !free(p.x, p.z)) lost.push(`${p.name} at ${p.x}, ${p.z}`)
   }
   expect(lost).toEqual([])
 })

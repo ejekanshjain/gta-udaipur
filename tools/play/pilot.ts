@@ -9,6 +9,7 @@ import { ENCORE } from '../../src/game/missions/encore'
 import type { Checkpoint } from '../../src/game/missions/script'
 import { STORY } from '../../src/game/missions/story'
 import type { Npc } from '../../src/game/npc'
+import { drivable } from '../../src/game/roads'
 import { store } from '../../src/game/store'
 import { isGun } from '../../src/game/weapons/data'
 import type { Vehicle } from '../../src/vehicles'
@@ -379,9 +380,18 @@ function pavement(x: number, z: number): [number, number] {
   return [x, z]
 }
 
-let way: { x: number; z: number; pts: [number, number][]; at: number } | null = null
+/** How far from its end the last way on foot stopped, in metres. */
+let short = 0
+let way: {
+  x: number
+  z: number
+  pts: [number, number][]
+  at: number
+  /** A long way out of a yard, which the walker follows to its end. */
+  keep?: boolean
+} | null = null
 /** Finds a way on foot round walls and parked vehicles, on a grid of 0.6 m. */
-function path(x: number, z: number): [number, number][] {
+function path(x: number, z: number, most = 4000): [number, number][] {
   const p = g.player.pos
   const D = Math.hypot(x - p.x, z - p.z)
   const R = Math.min(110, Math.ceil(Math.min(D, 45) / CELL) + 28)
@@ -394,7 +404,7 @@ function path(x: number, z: number): [number, number][] {
   const open: [number, number, number][] = [[0, 0, 0]]
   cost[id(0, 0)] = 0
   let best = { h: 1e9, n: id(0, 0) }
-  let left = 4000
+  let left = most
   const hgt = p.y
   while (open.length && left-- > 0) {
     let m = 0
@@ -428,6 +438,7 @@ function path(x: number, z: number): [number, number][] {
       open.push([c + Math.hypot(wx - tx, wz - tz) * 1.25, ni, nk])
     }
   }
+  short = best.h
   const out: [number, number][] = []
   for (let n = best.n; from[n] >= 0; n = from[n])
     out.push([p.x + ((n % size) - R) * CELL, p.z + (Math.floor(n / size) - R) * CELL])
@@ -498,8 +509,28 @@ function dodge(a: number, speed: number, not: THREE.Vector3 | null) {
   return a + pick
 }
 
+/** Looks hard for a way out of a yard or a dead end, to any street within 40 m. */
+function detour(x: number, z: number) {
+  const p = g.player.pos
+  const streets = new Map<number, { x: number; z: number; far: number }>()
+  for (let i = 0; i < 24; i++) {
+    const [r, a] = [8 + (i % 3) * 13, i * 0.79]
+    const s = g.world.nearestRoad(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r, 15, e =>
+      drivable(g.world, e)
+    )
+    if (s) streets.set(s.edge, { x: s.x, z: s.z, far: Math.hypot(s.x - x, s.z - z) })
+  }
+  for (const s of [...streets.values()].sort((a, b) => a.far - b.far).slice(0, 5)) {
+    const pts = path(s.x, s.z, 9000)
+    if (short > 1.5) continue
+    way = { x, z, pts, at: g.time + 40, keep: true }
+    trip.x = 1e9
+    return
+  }
+}
+
 let stuck = { x: 0, z: 0, at: 0 }
-let escape = { a: 0, until: 0 }
+let turned = { a: 0, until: 0 }
 /**
  * Walks towards a point: along the pavement when it is far, round walls when it is near, and past people without a bump.
  * Returns the distance left.
@@ -519,8 +550,15 @@ export function walk(
   }
   const [gx, gz] = d > 40 ? pavement(x, z) : [x, z]
   if (Math.hypot(p.x - stuck.x, p.z - stuck.z) > 0.6) stuck = { x: p.x, z: p.z, at: g.time }
-  if (!way || Math.hypot(way.x - gx, way.z - gz) > 3 || g.time > way.at || !way.pts.length)
+  if (
+    !way ||
+    (Math.hypot(way.x - gx, way.z - gz) > 3 && !way.keep) ||
+    g.time > way.at ||
+    !way.pts.length
+  ) {
     way = { x: gx, z: gz, pts: path(gx, gz), at: g.time + 2.5 }
+    if (d > 40 && short > 3) detour(x, z)
+  }
   while (way.pts.length > 1 && Math.hypot(way.pts[0][0] - p.x, way.pts[0][1] - p.z) < 0.7)
     way.pts.shift()
   // Head for the furthest point in a straight line, so the walk does not follow the grid.
@@ -532,8 +570,8 @@ export function walk(
     }
   const [wx, wz] = way.pts[to] ?? [gx, gz]
   const a =
-    g.time < escape.until
-      ? escape.a
+    g.time < turned.until
+      ? turned.a
       : dodge(Math.atan2(wx - p.x, wz - p.z), o.run ? 5.5 : 3.4, o.to ?? null)
   if (!o.face) look(a, -0.12, dt, 3.5)
   const e = wrap(a - g.camera.yaw)
@@ -553,13 +591,22 @@ export function walk(
     if (snags.filter(b => Math.hypot(b.x - p.x, b.z - p.z) < 1.5).length > 3) {
       // Cornered: turn round, over whatever stands in the way.
       snags.length = 0
-      escape = { a: a + Math.PI, until: g.time + 1.6 }
+      turned = { a: a + Math.PI, until: g.time + 1.6 }
       trip.x = 1e9
       tap('Space', 0.5)
     }
   }
   return d
 }
+/** What the walker aims for, for looking into a walk that goes wrong. */
+export const heading = () => ({
+  line: trip.line?.slice(0, 16).map(Math.round),
+  at: trip.at,
+  off: trip.off,
+  way: way?.pts.slice(0, 4),
+  to: way && [way.x, way.z],
+  snags: snags.length
+})
 /** How many times something unseen held the walker up. */
 export let held = 0
 

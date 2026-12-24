@@ -80,6 +80,7 @@ export class Life {
   start(kind: SceneKind, spot: Spot) {
     const make = kind === 'aarti' ? aarti : SCENES[kind]
     if (!make) return null
+    if (BLOCKS.has(kind)) this.g.traffic.makeRoom(spot.x, spot.z, 24)
     const s = new Stage(this.g, kind, spot)
     make(s)
     for (const n of s.people) this.parts.set(n, s)

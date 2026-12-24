@@ -464,7 +464,10 @@ export class Crowd {
   /** Freezes or jumps clear of vehicles, and gets knocked down. Returns true while it moves the person. */
   private road(n: Npc, dt: number) {
     const { fleet, player, time } = this.g
+    const playing = this.g.life.owns(n)
     for (const v of fleet.all) {
+      // Drivers wait for a wedding or an accident. Only you can break it up.
+      if (playing && v !== player.vehicle) continue
       const sp = Math.abs(v.speed)
       if (sp < 2.2) continue
       const dx = n.pos.x - v.position.x

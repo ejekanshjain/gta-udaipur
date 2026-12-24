@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Animal } from '../../animals'
 import type { Vehicle } from '../../vehicles'
 import { MissionEnd, type Script } from '../missions/script'
 import type { Npc } from '../npc'
@@ -53,6 +54,27 @@ function escort(m: Script, n: Npc) {
   }
 }
 
+/** People walk to a vehicle that waits for them and take the seats behind the driver's. */
+async function climbIn(m: Script, v: Vehicle, people: Npc[]) {
+  const { g } = m
+  const late = m.clock + 9
+  let on = true
+  m.always(dt => {
+    if (!on) return
+    for (const [i, n] of people.entries()) {
+      if (g.seats.has(n)) continue
+      if (v.gap(n.pos) > 0.9 && m.clock < late)
+        n.moveTo(v.position.x, v.position.z, 2.4 - i * 0.4, dt)
+      else {
+        m.seat(n, v, i + 1)
+        g.sound.play('doorClose', { at: v.position })
+      }
+    }
+  })
+  await m.until(() => people.every(n => g.seats.has(n)))
+  on = false
+}
+
 /** Presses E beside something. */
 async function touch(m: Script, at: THREE.Vector3, label: string, range = 1.9) {
   const { g } = m
@@ -82,6 +104,15 @@ const lost: Tale = async (m, who) => {
   await m.say('Oskar', 'There she is! Oh. She has bought a carpet.', who, 'happy')
 }
 
+/** Sends you back to a horse that threw you off on the way. */
+async function back(m: Script, b: Animal) {
+  const stop = m.track(b, 'objective', 'Horse')
+  m.objective('Go back for the horse')
+  await m.until(() => m.g.riding.beast === b)
+  stop()
+  return true
+}
+
 const horse: Tale = async (m, who) => {
   const { g } = m
   await m.say(
@@ -95,7 +126,7 @@ const horse: Tale = async (m, who) => {
     'My son will not enter his wedding on a scooter. Find any horse. Any!',
     who
   )
-  const at = corner(g, who.pos.x, who.pos.z, 130, 260, 3) ?? { x: who.pos.x + 60, z: who.pos.z }
+  const at = corner(g, who.pos.x, who.pos.z, 60, 130, 3) ?? { x: who.pos.x + 60, z: who.pos.z }
   const k = m.kerb(at.x, at.z)
   const b = g.fauna.adopt('horse', k.x, k.z, k.heading)
   const stop = g.markers.follow(b.position, 'objective', 'Horse')
@@ -103,11 +134,14 @@ const horse: Tale = async (m, who) => {
   m.failIf(() => b.dead, 'The horse is hurt. There will be no wedding ride.')
   await m.until(() => g.riding.beast === b)
   stop()
-  await m.goTo(who.pos.x, who.pos.z, {
-    radius: 7,
-    text: 'Bring the horse to the wedding',
-    label: 'Wedding'
-  })
+  // It has to be the horse that arrives, not only you.
+  do
+    await m.goTo(who.pos.x, who.pos.z, {
+      radius: 7,
+      text: 'Ride the horse to the wedding',
+      label: 'Wedding'
+    })
+  while (b.position.distanceTo(who.pos) > 11 && (await back(m, b)))
   m.objective('Get down from the horse')
   await m.until(() => g.player.state === 'foot')
   m.objective('')
@@ -235,14 +269,14 @@ const labour: Tale = async (m, who) => {
       !!v &&
       v.spec.seats.length > 2 &&
       Math.abs(v.speed) < 1.5 &&
-      v.position.distanceTo(friend.pos) < 11
+      v.position.distanceTo(friend.pos) < 16
     )
   })
   const v = g.player.vehicle as Vehicle
   friend.person.stop('sit')
-  await m.wait(0.4)
-  m.seat(friend, v, 1)
-  m.seat(who, v, 2)
+  m.objective('Wait for them to get in')
+  await climbIn(m, v, [friend, who])
+  m.objective('')
   m.tough(v, 0.4, 0.3)
   g.sound.play('doorClose', { at: v.position })
   m.timer(40 + m.road(HOSPITAL_GATE.x, HOSPITAL_GATE.z) / 9)
@@ -418,8 +452,8 @@ export const STRANGERS: Stranger[] = [
     id: 'who-horse',
     name: 'Groom’s Father',
     look: 'nehru',
-    x: 318,
-    z: -900,
+    x: 336,
+    z: -895,
     waits: 'argue',
     pays: 700,
     tale: horse
@@ -481,8 +515,8 @@ export const STRANGERS: Stranger[] = [
     id: 'who-painter',
     name: 'Old Painter',
     look: 'turban_2',
-    x: 47,
-    z: -234,
+    x: 44,
+    z: -223.4,
     waits: 'talk',
     pays: 100,
     tale: painter
