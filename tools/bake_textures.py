@@ -1554,9 +1554,41 @@ LAYERS = [
     ('HV_SHUT_MAROON', lambda: hv_shutters(72, '#7a2e2a', 0.8, '#f0ead8')), ('HV_TIMBER', lambda: hv_timber(73))]
 
 
+def aged(l, seed, k=1.0):
+    """Decades on a house wall: soot under the ledge above, long rain streaks, old coats of paint, bare brick, and dust at the foot."""
+    y = np.linspace(0, 1, S, dtype=np.float32)[:, None]
+    # Only flat plaster peels and fades. Windows, doors, and stone trim keep their own look.
+    wall = np.clip(1 - np.abs(l.h - np.median(l.h)) * 70, 0, 1)
+    old = np.clip((fbm(seed + 71, 2) - 0.50) * 7, 0, 1) * wall * k
+    c = l.c * (1 - 0.20 * old[..., None]) * (1 + np.array([0.05, 0.0, -0.08], np.float32) * old[..., None])
+    soot = np.clip(1 - y / 0.17, 0, 1) ** 1.4 * (0.4 + 0.6 * noise((8, 2), seed + 5))
+    c = c * (1 - 0.50 * k * soot[..., None])
+    start = (noise((32, 1), seed + 9)[0] > 0.55) * noise((8, 1), seed + 3)[0]
+    fade = 0.9885 + 0.0105 * noise((16, 1), seed + 13)[0]
+    run = np.zeros((S, S), np.float32)
+    acc = start.astype(np.float32) * 1.5
+    for r in range(S):
+        run[r] = acc
+        acc = acc * fade
+    run = np.clip(blur(run, 1.5), 0, 1) * (0.45 + 0.55 * noise((64, 4), seed + 21))
+    c = c * (1 - (run * 0.42 * k)[..., None] * np.array([0.84, 0.86, 0.82], np.float32))
+    foot = np.clip((y - 0.80) * 5 + (noise((16, 2), seed + 31) - 0.5) * 0.7, 0, 1) * 0.3 * k
+    lum = c.mean(-1, keepdims=True)
+    l.c = (c * (1 - foot[..., None]) + rgb('#8f7a5c') * lum * foot[..., None]).clip(0, 1)
+    if k >= 1:
+        gone = np.clip((fbm(seed + 61, 3) * 0.72 + fbm(seed + 62, 16) * 0.28 - 0.665) * 34, 0, 1) * (wall > 0.8)
+        fallen(l, gone, tex('red_brick', scale=2) * 0.55 + rgb('#d8c0a0') * 0.5)
+    return l
+
+
 def bake(i):
     """Renders one layer to its colour, surface, glow, and depth cells."""
+    name = LAYERS[i][0]
     l = LAYERS[i][1]()
+    if name.startswith('HV_'):
+        l = aged(l, i)
+    elif name in ('MD_WIN', 'MD_WIN_B', 'MD_SLIDE', 'MD_BALC', 'MD_BLANK', 'MD_SIDE'):
+        l = aged(l, i, 0.5)
     occl = np.clip((blur(l.h, 14) - l.h) * 2.2, 0, 0.4) + np.clip((blur(l.h, 4) - l.h) * 4, 0, 0.3)
     c = (l.c * (1 - occl[..., None].clip(0, 0.6))).clip(0, 1)
     h = blur(l.h, 1.6)

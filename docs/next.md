@@ -31,7 +31,9 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - One lane east of the clock tower, near 484, -675, is too narrow for a car at its bend.
 - Ten more loved local spots are still to build: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the Sajjangarh zoo gate, the Gulab Bagh rose garden, Ambrai ghat park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
 - Street fronts: 465 old-city houses are written one per line in `src/world/houses.ts`. Still to do: check Hathi Pol, Chandpole, and the west bank against photos, then Delhi Gate, Surajpole, and Bapu Bazaar, which have no open photos yet. About 270 photographed fronts found no wall on the map, most along Mochiwada.
-- Old-city walls still look cleaner than the real ones. Stains need to be painted into the wall textures, because vertex shading only darkens shadows.
+- Old-city walls now have stains, streaks, and bare brick in their textures, in one strength. Still to do: two or three strengths mixed per house, torn posters, and rusty tin and tarpaulins over shops.
+- The ground at Jagdish Chowk is still one even grey: it needs patches, drains, manholes, faded paint, oil stains, and more parked two-wheelers along the edges.
+- Jagdish Chowk fell to 55 fps on medium (16 ms on the graphics card, 1.3 to 1.4 million triangles) from work that landed on main between the two measurements, not from the street fronts. Find what added about 0.4 million triangles there.
 - Fetching new Mapillary photos needs an access token, which this project does not have.
 - Copy the real fronts of the known hotels and restaurants by the lake.
 

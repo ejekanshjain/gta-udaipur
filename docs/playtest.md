@@ -130,6 +130,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Take a parked motorbike at Jagdish Chowk and ride towards the clock tower with real keys | Nothing solid stands in the road | The bike waited 4 s behind a car and a bus in a jam near 72, -388, then rode on at 29 km/h. No wall, pole, or stall touched it. The run ended when the police arrested the rider for the stolen bike | game | fine |
 | Stand at Jagdish Chowk and look at the hotel, the cream house, and the ground, beside the Mapillary photos | Pale yellow hotel with teal arches and a roof dome, grey tarmac, wires, parked bikes | All match. A pale concrete slab on the ground and pale footpaths looked wrong, and both are now dark grey. Walls are still cleaner than the photos | game | fixed |
 | Measure Jagdish Chowk, the bazaar, and a rainy night on medium with 465 copied houses | 60 fps, under 13 ms on the graphics card | 60 fps in all three. Graphics card 12.1, 11.5, and 13.5 ms. Draw calls 338, 393, and 404 | game | fine |
+| Measure Jagdish Chowk and the bazaar on medium again after main moved on, with and without the copied houses, then with aged wall textures | 60 fps, under 13 ms | Chowk 55 fps and 16.2 to 16.4 ms both with and without the houses, so other work on main slowed it. Bazaar 60 fps, 13 ms, 411 to 414 draw calls. With aged walls: chowk 53 fps and 17.1 ms, bazaar 60 fps and 12.3 ms. The textures keep their size, so the 2 fps gap is unexplained | game | open |
 
 ## Animals
 

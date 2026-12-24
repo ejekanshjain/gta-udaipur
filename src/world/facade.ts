@@ -503,8 +503,10 @@ export function roofThings(c: BuildContext, s: Shape, mid: Point, dx: number, dz
         [half, 0.7],
         [0, 0.7]
       ] as const
-      m.quad(corners, uv, L.TIN, [150, 156, 158])
-      m.quad([corners[1], corners[0], corners[3], corners[2]], uv, L.TIN, [110, 114, 116])
+      // Half of the tin sheets have rusted brown.
+      const tin: Rgb = r() < 0.5 ? [150, 156, 158] : [146, 108, 84]
+      m.quad(corners, uv, L.TIN, tin)
+      m.quad([corners[1], corners[0], corners[3], corners[2]], uv, L.TIN, shade(tin, 0.72))
     } else if (word === 'dome') {
       const [x, z] = spot(0, -w * 0.9)
       const rad = Math.min(2.2, w * 0.7)
