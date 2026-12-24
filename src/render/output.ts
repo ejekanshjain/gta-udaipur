@@ -274,11 +274,22 @@ export class Output {
     this.renderer.render(this.scene, this.cam)
   }
 
+  /** Points a pass at a source that is shrink times smaller than the scene, so taps stop half a texel inside the used part. */
+  private from(m: THREE.ShaderMaterial, t: THREE.Texture, shrink: number) {
+    m.uniforms.t.value = t
+    this.edge.value.set(
+      (this.dw / shrink - 0.5) / (this.w / shrink),
+      (this.dh / shrink - 0.5) / (this.h / shrink)
+    )
+  }
+
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     const r = this.renderer
     const { w, h } = this
-    const dw = (this.dw = GRID * Math.max(1, Math.round((w * this.fraction) / GRID)))
-    const dh = (this.dh = GRID * Math.max(1, Math.round((h * this.fraction) / GRID)))
+    const dw = GRID * Math.max(1, Math.round((w * this.fraction) / GRID))
+    const dh = GRID * Math.max(1, Math.round((h * this.fraction) / GRID))
+    this.dw = dw
+    this.dh = dh
     this.use.value.set(dw / w, dh / h)
     this.target.viewport.set(0, 0, dw, dh)
     this.target.scissor.set(0, 0, dw, dh)
@@ -288,11 +299,6 @@ export class Output {
     // render.info resets per call, so keep the scene's own figures.
     this.calls = r.info.render.calls
     this.triangles = r.info.render.triangles
-    /** Points every pass at a source, so taps stop half a texel inside the used part. */
-    const from = (m: THREE.ShaderMaterial, t: THREE.Texture, shrink: number) => {
-      m.uniforms.t.value = t
-      this.edge.value.set((dw / shrink - 0.5) / (w / shrink), (dh / shrink - 0.5) / (h / shrink))
-    }
     if (this.occlusion) {
       const tan = Math.tan((camera.getEffectiveFOV() * Math.PI) / 360)
       const u = this.ao.uniforms
@@ -303,10 +309,10 @@ export class Output {
       u.full.value.set(w, h)
       this.edge.value.set((dw - 0.5) / w, (dh - 0.5) / h)
       this.draw(this.ao, this.aoA, 2)
-      from(this.aoBlur, this.aoA.texture, 2)
+      this.from(this.aoBlur, this.aoA.texture, 2)
       this.aoBlur.uniforms.px.value.set(2 / w, 0)
       this.draw(this.aoBlur, this.aoB, 2)
-      from(this.aoBlur, this.aoB.texture, 2)
+      this.from(this.aoBlur, this.aoB.texture, 2)
       this.aoBlur.uniforms.px.value.set(0, 2 / h)
       this.draw(this.aoBlur, this.aoA, 2)
     }
@@ -317,14 +323,14 @@ export class Output {
         const a = this.half[i * 2]
         const b = this.half[i * 2 + 1]
         const d = 4 << i
-        from(this.down, src, size)
+        this.from(this.down, src, size)
         this.down.uniforms.px.value.set(size / w, size / h)
         this.down.uniforms.cut.value = i ? 0 : 1.15
         this.draw(this.down, a, d)
-        from(this.blur, a.texture, d)
+        this.from(this.blur, a.texture, d)
         this.blur.uniforms.px.value.set(d / w, 0)
         this.draw(this.blur, b, d)
-        from(this.blur, b.texture, d)
+        this.from(this.blur, b.texture, d)
         this.blur.uniforms.px.value.set(0, d / h)
         this.draw(this.blur, a, d)
         src = a.texture
@@ -332,7 +338,7 @@ export class Output {
       }
     }
     const v = this.resolve.uniforms
-    from(this.resolve, this.target.texture, 1)
+    this.from(this.resolve, this.target.texture, 1)
     v.uAo.value = this.occlusion ? 1 : 0
     v.uBloom.value = this.bloom ? 1 : 0
     this.draw(this.resolve, this.flat)
