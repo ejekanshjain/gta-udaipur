@@ -26,8 +26,8 @@ export const RIDES: Pick<Activity, 'id' | 'title' | 'hindi' | 'brief' | 'x' | 'z
     hindi: 'सिटी बस',
     brief:
       'Udaipole to Sukhadia Circle through the middle of town. ₹20, exact change, no arguments.',
-    x: 1702,
-    z: 32
+    x: 1703,
+    z: 31
   },
   {
     id: 'ride-boat',
