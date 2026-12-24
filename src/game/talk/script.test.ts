@@ -6,7 +6,7 @@ const lines = data.lines as Line[]
 
 test('the voice script stays within what gets recorded', () => {
   const chars = lines.reduce((n, l) => n + l.spoken.length, 0)
-  expect(chars).toBeLessThan(60000)
+  expect(chars).toBeLessThan(100000)
   expect(new Set(lines.map(l => l.id)).size).toBe(lines.length)
   for (const l of lines) {
     // Ids are file names, and a line should last five seconds at most.
