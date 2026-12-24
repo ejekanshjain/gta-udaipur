@@ -302,6 +302,8 @@ export class Game {
       drawThumbs(this.view.renderer)
     }
     this.view.renderer.compile(this.view.scene, this.view.camera)
+    // New floors and walls answer ray casts only after a physics step.
+    this.physics.world.step(this.physics.events)
     this.player.place(this.player.pos.x, this.player.pos.z, this.player.heading)
     this.traffic.populate()
     this.crowd.populate()
@@ -633,7 +635,10 @@ export class Game {
     this.input.release()
     this.input.active = false
     // Naming the mission makes the card offer another try.
-    store.set({ screen: kind, mission: story && { title: story.title } })
+    store.set({
+      screen: kind,
+      mission: story && { title: story.title, checkpoint: this.missions.midway }
+    })
   }
 
   /** Undoes the slow, grey picture after a death or an arrest, and sends the police home. */
@@ -692,7 +697,7 @@ export class Game {
         store.set({ screen: 'title' })
         break
       case 'retry':
-        void this.missions.retry()
+        void this.missions.retry(c.fresh)
         break
       case 'leaveMission':
         this.missions.quit()

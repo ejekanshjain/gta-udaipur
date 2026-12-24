@@ -25,7 +25,8 @@ interface Menu {
 }
 
 const stack: Menu[] = []
-const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]'
+const FOCUSABLE =
+  'button:not(:disabled):not([tabindex="-1"]), a[href], input:not(:disabled), [tabindex="0"]'
 
 export const sound = (id: 'move' | 'ok' | 'back' | 'tab' | 'shutter') =>
   store.send({ do: 'sound', id })

@@ -77,6 +77,8 @@ export interface MissionInfo {
   /** One or two sentences shown when the row is selected. */
   brief: string
   status: 'locked' | 'open' | 'active' | 'done'
+  /** What to do well, and whether you ever have. Three make gold. */
+  goals: { text: string; met: boolean }[]
   hero?: HeroId
   reward: number
   /** Where it starts. Lets the list set a waypoint. */
@@ -191,7 +193,16 @@ export interface GameState {
   prompt: string
   /** Short message in the corner. id changes for each new one. */
   notice: { id: number; title: string; text: string; tone: 'info' | 'good' | 'bad' } | null
-  mission: { title: string; result?: string; reward?: number; stats?: [string, string][] } | null
+  mission: {
+    title: string
+    result?: string
+    reward?: number
+    stats?: [string, string][]
+    /** Goals of the mission you passed, and whether you met them this time. */
+    goals?: { text: string; met: boolean }[]
+    /** True when a retry can start further on than the beginning. */
+    checkpoint?: boolean
+  } | null
   blips: Blip[]
   waypoint: { x: number; z: number } | null
   /** Flat x, z list of the driving route to the objective or waypoint. */
@@ -328,7 +339,8 @@ export type Command =
   | { do: 'pause' }
   | { do: 'openMap' }
   | { do: 'quit' }
-  | { do: 'retry' }
+  /** Tries the last mission again, from its last checkpoint unless fresh is set. */
+  | { do: 'retry'; fresh?: boolean }
   | { do: 'leaveMission' }
   | { do: 'continue' }
   | { do: 'waypoint'; x: number; z: number }

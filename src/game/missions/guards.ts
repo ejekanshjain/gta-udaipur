@@ -26,6 +26,8 @@ interface Guard {
 export class Watch {
   /** 0 is calm and 1 is caught. */
   seen = 0
+  /** The highest it ever got. */
+  peak = 0
   /** The guard who sees you now. */
   by: Npc | null = null
   private readonly guards: Guard[] = []
@@ -79,6 +81,7 @@ export class Watch {
       }
     }
     this.seen = Math.min(1, Math.max(0, this.seen + (rate || -0.28) * dt))
+    this.peak = Math.max(this.peak, this.seen)
     this.m.counter('Suspicion', Math.round(this.seen * 10), 10)
   }
 }

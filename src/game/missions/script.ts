@@ -15,6 +15,21 @@ export class MissionEnd extends Error {
   }
 }
 
+/** The end of a mission part, and the tally up to it. */
+export interface Checkpoint {
+  parts: number
+  clock: number
+  you: number
+  ride: number
+  slips: number
+}
+
+/** Something to do well in a mission. All three earn gold. */
+export interface MissionGoal {
+  text: string
+  met: (m: Script) => boolean
+}
+
 export interface MissionDef {
   id: string
   title: string
@@ -29,6 +44,7 @@ export interface MissionDef {
   hour?: number
   /** Missions that must be finished first. */
   after: string[]
+  goals?: MissionGoal[]
   run: (m: Script) => Promise<void>
   /** Takes over the ending, so no story card shows. failed is the reason, or null when it ran to its end. */
   onEnd?: (failed: string | null) => void
@@ -73,13 +89,84 @@ export class Script {
   private readonly loops: ((dt: number) => void)[] = []
   /** Seconds since the mission began. */
   clock = 0
+  /** Health you lost so far, and damage your vehicles took, where 1 is a whole vehicle. */
+  readonly harm = { you: 0, ride: 0 }
+  /** Slips the script counts itself, such as being seen. */
+  slips = 0
+  private health = 0
+  private ride: { v: Vehicle; health: number } | null = null
+  /** How many parts are behind you. */
+  private parts = 0
+  /** Where a retry starts, with the time and harm up to there, so a retry can't erase them. */
+  mark: Checkpoint = { parts: 0, clock: 0, you: 0, ride: 0, slips: 0 }
 
-  constructor(readonly g: Game) {}
+  /** from is the checkpoint to carry on from after a failure. */
+  constructor(
+    readonly g: Game,
+    private readonly from?: Checkpoint
+  ) {
+    this.health = g.player.health
+    if (!from) return
+    this.mark = from
+    this.clock = from.clock
+    this.slips = from.slips
+    this.harm.you = from.you
+    this.harm.ride = from.ride
+  }
+
+  /**
+   * Plays one part of a mission. The end of a part is a checkpoint. After a retry, parts before the checkpoint
+   * run skip in place of play, which sets the scene as play would have left it. last marks the part right before
+   * the checkpoint, whose skip must also move the player.
+   */
+  async part<T>(play: () => Promise<T>, skip: (last: boolean) => T | Promise<T>): Promise<T> {
+    const old = this.from?.parts ?? 0
+    const n = ++this.parts
+    if (n <= old) return skip(n === old)
+    const out = await play()
+    const { clock, slips, harm } = this
+    this.mark = { parts: n, clock, slips, ...harm }
+    return out
+  }
+
+  /** Moves the player to a checkpoint, in the driver's seat of ride when there is one. They face along the road by default. */
+  async resume(x: number, z: number, ride?: Vehicle, heading?: number) {
+    const { g } = this
+    if (heading === undefined) {
+      const r = g.world.nearestRoad(x, z, 40, e => g.world.edgeClass[e] <= ROAD.service)
+      heading = r ? Math.atan2(r.dx, r.dz) : g.player.heading
+    }
+    g.player.frozen = false
+    // Loading clears the streets, so the mission's own vehicle waits outside them.
+    await g.travel(x, z, heading)
+    if (this.ended) throw this.ended
+    if (ride) {
+      const wet = g.world.shoreAt(x, z) < 0
+      ride.place(x, wet ? g.world.waterLevel(x, z) : g.surface(x, z) + 0.4, z, heading)
+      g.player.sit(ride)
+      g.camera.snap(g.player.focus)
+    }
+  }
+
+  /** Adds up harm for the mission goals. */
+  private tally() {
+    const p = this.g.player
+    if (p.health < this.health) this.harm.you += this.health - p.health
+    this.health = p.health
+    const v = p.inVehicle ? p.vehicle : null
+    if (!v) this.ride = null
+    else if (this.ride?.v !== v) this.ride = { v, health: v.health }
+    else {
+      if (v.health < this.ride.health) this.harm.ride += this.ride.health - v.health
+      this.ride.health = v.health
+    }
+  }
 
   /** Runs once a frame. */
   update(dt: number) {
     if (this.ended) return
     this.clock += dt
+    this.tally()
     if (this.limit !== null) {
       this.limit -= dt
       store.set({ timer: Math.max(0, this.limit) })
@@ -470,6 +557,25 @@ export class Script {
             return { x: kx, z: kz, heading: Math.atan2(-r.dz * side, r.dx * side) }
         }
     return { x, z, heading: 0 }
+  }
+
+  /** A point on the driving route between two places, metres along it, and the way the route runs there. */
+  ahead(from: { x: number; z: number }, to: { x: number; z: number }, metres: number) {
+    const l = this.g.nav.line(from.x, from.z, to.x, to.z)
+    let left = metres
+    if (l)
+      for (let i = 2; i < l.length; i += 2) {
+        const [dx, dz] = [l[i] - l[i - 2], l[i + 1] - l[i - 1]]
+        const d = Math.hypot(dx, dz)
+        if (d > left && d > 0.1)
+          return {
+            x: l[i - 2] + (dx / d) * left,
+            z: l[i - 1] + (dz / d) * left,
+            heading: Math.atan2(dx, dz)
+          }
+        left -= d
+      }
+    return { ...to, heading: 0 }
   }
 
   /** A stretch of road behind a vehicle and out of view, facing the way it went. */

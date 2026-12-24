@@ -104,6 +104,11 @@ store.set({
       status: 'done',
       hero: 'veer',
       reward: 800,
+      goals: [
+        { text: 'Finish within 4 minutes', met: true },
+        { text: 'Keep the vehicle in good shape', met: true },
+        { text: 'Stay unseen', met: false }
+      ],
       x: 230,
       z: -560
     },
@@ -116,6 +121,11 @@ store.set({
       status: 'active',
       hero: 'veer',
       reward: 2500,
+      goals: [
+        { text: 'Finish within 4 minutes', met: true },
+        { text: 'Keep the vehicle in good shape', met: true },
+        { text: 'Stay unseen', met: false }
+      ],
       x: 230,
       z: -560
     },
@@ -128,6 +138,11 @@ store.set({
       status: 'open',
       hero: 'meera',
       reward: 4000,
+      goals: [
+        { text: 'Finish within 4 minutes', met: true },
+        { text: 'Keep the vehicle in good shape', met: true },
+        { text: 'Stay unseen', met: false }
+      ],
       x: -120,
       z: -405
     },
@@ -138,6 +153,11 @@ store.set({
       brief: 'Meet the night train and leave with the wrong suitcase.',
       status: 'open',
       reward: 5200,
+      goals: [
+        { text: 'Finish within 4 minutes', met: true },
+        { text: 'Keep the vehicle in good shape', met: true },
+        { text: 'Stay unseen', met: false }
+      ],
       x: 1560,
       z: 900
     },
@@ -147,7 +167,12 @@ store.set({
       giver: 'Bhuaji',
       brief: 'Get the groom to the wedding. The horse has other plans.',
       status: 'locked',
-      reward: 6000
+      reward: 6000,
+      goals: [
+        { text: 'Finish within 4 minutes', met: true },
+        { text: 'Keep the vehicle in good shape', met: true },
+        { text: 'Stay unseen', met: false }
+      ]
     },
     {
       id: '6',
@@ -155,7 +180,12 @@ store.set({
       giver: 'Meera',
       brief: '',
       status: 'locked',
-      reward: 9000
+      reward: 9000,
+      goals: [
+        { text: 'Finish within 4 minutes', met: true },
+        { text: 'Keep the vehicle in good shape', met: true },
+        { text: 'Stay unseen', met: false }
+      ]
     },
     {
       id: '7',
@@ -163,7 +193,12 @@ store.set({
       giver: 'Meera',
       brief: '',
       status: 'locked',
-      reward: 15000
+      reward: 15000,
+      goals: [
+        { text: 'Finish within 4 minutes', met: true },
+        { text: 'Keep the vehicle in good shape', met: true },
+        { text: 'Stay unseen', met: false }
+      ]
     }
   ],
   stats: [
@@ -201,10 +236,17 @@ function show(name: string) {
           ['Damage', '18%'],
           ['Accuracy', '64%'],
           ['Cows bumped', '0']
+        ],
+        goals: [
+          { text: 'Finish within 4 minutes', met: true },
+          { text: 'Keep the vehicle in good shape', met: true },
+          { text: 'Stay unseen', met: false }
         ]
       }
     },
-    failed: { mission: { ...m, result: 'The driver spotted you at Clock Tower.' } },
+    failed: {
+      mission: { ...m, result: 'The driver spotted you at Clock Tower.', checkpoint: true }
+    },
     wheel: { screen: 'play', wheelOpen: true },
     heroes: { screen: 'play', heroOpen: true },
     begin: { screen: 'play', mission: m },

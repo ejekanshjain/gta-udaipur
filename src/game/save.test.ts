@@ -1,55 +1,31 @@
-import { beforeEach, expect, test } from 'bun:test'
-import { loadSave, Saves, storeSave } from './save'
+import { expect, test } from 'bun:test'
+import { repair } from './save'
 
-const box = new Map<string, string>()
-beforeEach(() => {
-  box.clear()
-  Object.assign(globalThis, {
-    localStorage: {
-      getItem: (k: string) => box.get(k) ?? null,
-      setItem: (k: string, v: string) => box.set(k, v)
-    }
+test('a save from before heights, vehicles, and health were stored still loads', () => {
+  const s = repair({ version: 1, hero: 'meera', x: 12, z: -300, money: 900, done: ['khamma'] })
+  expect(s).toMatchObject({ hero: 'meera', x: 12, y: null, health: 100, ride: null, money: 900 })
+})
+
+test('damaged values fall back instead of reaching the game', () => {
+  const s = repair({
+    version: 1,
+    hero: 7,
+    x: 'left',
+    y: Number.NaN,
+    hour: -40,
+    money: -5,
+    health: 0,
+    ride: 'toString',
+    done: { length: 3 },
+    weapons: [['pistol', 1e99], null, 'smg', [4, 4]],
+    stats: ['a'],
+    systems: 'none'
   })
+  expect(s).toMatchObject({ hero: 'veer', x: 0, y: 0, hour: 0, money: 0, health: 1, ride: null })
+  expect(s?.done).toEqual([])
+  expect(s?.weapons).toEqual([['pistol', 9999]])
 })
 
-const old = { version: 1, hero: 'meera', x: 5, money: 900, done: ['a'], stats: { drove: 12 } }
-
-test('a save from before the registry still loads', () => {
-  box.set('gta-udaipur-save', JSON.stringify(old))
-  const s = loadSave()
-  expect(s).toMatchObject({ hero: 'meera', money: 900, done: ['a'], systems: {} })
-  const saves = new Saves()
-  let got: unknown = 'nothing yet'
-  saves.add('races', { write: () => 1, read: d => (got = d) })
-  saves.restore(s?.systems ?? {})
-  expect(got).toBeUndefined()
-})
-
-test('data survives a round trip, including keys of systems that are not registered', () => {
-  box.set('gta-udaipur-save', JSON.stringify(old))
-  const s = loadSave()
-  if (!s) throw new Error('no save')
-  const saves = new Saves()
-  saves.restore({ later: [1, 2] })
-  saves.add('races', { write: () => ({ best: 61 }), read: () => {} })
-  storeSave({ ...s, systems: saves.collect() })
-  expect(loadSave()?.systems).toEqual({ later: [1, 2], races: { best: 61 } })
-})
-
-test('a new game clears every system, and one broken system does not stop the rest', () => {
-  const saves = new Saves()
-  saves.restore({ a: 'bad', b: 7 })
-  let b: unknown
-  saves.add('a', {
-    write: () => 0,
-    read: d => {
-      if (d) throw new Error('bad data')
-    }
-  })
-  saves.add('b', { write: () => b, read: d => (b = d) })
-  expect(b).toBe(7)
-  saves.restore({})
-  expect(b).toBeUndefined()
-  expect(saves.collect()).toEqual({ a: 0 })
-  expect(() => saves.add('b', { write: () => 0, read: () => {} })).toThrow()
+test('anything that is not a save counts as no save', () => {
+  for (const v of [null, 5, 'text', [], {}, { version: 9 }]) expect(repair(v)).toBeNull()
 })

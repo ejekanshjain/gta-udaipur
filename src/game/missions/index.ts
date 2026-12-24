@@ -1,9 +1,10 @@
 import type * as THREE from 'three'
 import { clearSky } from '../clock'
 import type { Game } from '../game'
+import { fields } from '../save'
 import { type Blip, type Contact, type Message, store } from '../store'
 import { fares } from './fares'
-import { type MissionDef, MissionEnd, Script } from './script'
+import { type Checkpoint, type MissionDef, MissionEnd, Script } from './script'
 import { STORY } from './story'
 
 /** Viewpoints that pay out when you photograph them. */
@@ -43,12 +44,27 @@ export class Missions {
   readonly photos = new Set<string>()
   active: { def: MissionDef; script: Script } | null = null
   private last: MissionDef | null = null
+  /** Where the last failed attempt had got to. */
+  private mark: Checkpoint | null = null
+  /** Goals met so far, by mission. */
+  private readonly best = new Map<string, boolean[]>()
   private readonly lights = new Map<string, () => void>()
   private messageId = 0
   private busy = false
 
   constructor(private readonly g: Game) {
     store.set({ contacts: CONTACTS })
+    g.saves.add('missions', {
+      write: () => ({ best: Object.fromEntries(this.best) }),
+      read: data => {
+        this.best.clear()
+        const best = fields(fields(data).best)
+        for (const m of STORY) {
+          const b = best[m.id]
+          if (Array.isArray(b)) this.best.set(m.id, m.goals?.map((_, i) => b[i] === true) ?? [])
+        }
+      }
+    })
   }
 
   /** Where a save made during a story mission brings you back. */
@@ -59,6 +75,12 @@ export class Missions {
 
   get total() {
     return STORY.length
+  }
+
+  /** True when a retry can start further on than the beginning. */
+  get midway() {
+    // After a death the script still winds down, so ask it first.
+    return this.active ? this.active.script.mark.parts > 0 : !!this.mark
   }
 
   get spots() {
@@ -89,6 +111,10 @@ export class Missions {
         reward: m.reward,
         x: m.x,
         z: m.z,
+        goals: (m.goals ?? []).map((q, i) => ({
+          text: q.text,
+          met: !!this.best.get(m.id)?.[i]
+        })),
         status:
           this.active?.def === m
             ? ('active' as const)
@@ -213,7 +239,7 @@ export class Missions {
   }
 
   /** Runs one mission from its title to its card. */
-  async start(def: MissionDef) {
+  async start(def: MissionDef, from?: Checkpoint) {
     const { g } = this
     if (this.busy || this.active) return
     this.busy = true
@@ -223,9 +249,11 @@ export class Missions {
       store.set({ hero: def.hero })
     }
     if (g.police.stars) g.police.reset()
-    if (def.hour !== undefined) await clearSky(g, def.hour)
+    // A checkpoint keeps the light it had. The sky moves on while you play.
+    if (def.hour !== undefined && !from) await clearSky(g, def.hour)
     if (!this.busy) return
-    const script = new Script(g)
+    const script = new Script(g, from)
+    this.mark = null
     this.active = { def, script }
     this.busy = false
     this.refresh()
@@ -243,13 +271,17 @@ export class Missions {
       if (!(e instanceof MissionEnd))
         console.error(`Mission ${def.id} stopped because of an error.`, e)
       this.close(script)
+      this.mark = script.mark.parts ? script.mark : null
       if (def.onEnd) def.onEnd(text)
       else if (text && !STORY.includes(def)) g.notify(def.title, text, 'bad')
       else if (text && store.state.screen === 'play') {
         g.sound.play('missionFail')
         g.input.release()
         g.input.active = false
-        store.set({ screen: 'failed', mission: { title: def.title, result: text } })
+        store.set({
+          screen: 'failed',
+          mission: { title: def.title, result: text, checkpoint: this.midway }
+        })
       }
     }
   }
@@ -271,6 +303,12 @@ export class Missions {
     const clock = script.clock
     this.close(script)
     const side = !STORY.includes(def)
+    const goals = (def.goals ?? []).map(q => ({ text: q.text, met: q.met(script) }))
+    const best = this.best.get(def.id)
+    this.best.set(
+      def.id,
+      goals.map((q, i) => q.met || !!best?.[i])
+    )
     if (!side) this.done.add(def.id)
     this.refresh()
     if (def.onEnd) def.onEnd(null)
@@ -289,7 +327,8 @@ export class Missions {
           ['Time', `${m}:${String(Math.floor(clock % 60)).padStart(2, '0')}`],
           ['Driven', `${(((g.stats.drove ?? 0) - (before.drove ?? 0)) / 1000).toFixed(1)} km`],
           ['Health left', `${Math.round(g.player.health)}%`]
-        ]
+        ],
+        goals
       }
     })
     g.save()
@@ -321,17 +360,29 @@ export class Missions {
     this.active?.script.end(new MissionEnd(''))
   }
 
-  async retry() {
+  /** Tries the last mission again, from its last checkpoint unless fresh is set. */
+  async retry(fresh?: boolean) {
     const { g, last: m } = this
     if (!m) return
+    // Restarting from the pause menu always starts over.
+    const from = fresh || this.active ? undefined : (this.mark ?? undefined)
     this.quit()
     g.calm()
     store.set({ screen: 'play', mission: null })
-    g.player.revive(m.x, m.z, g.player.heading)
-    await g.travel(m.x, m.z, g.player.heading)
-    // The old attempt has unwound by now, even when you restart from the pause menu.
-    g.resume()
-    await this.start(m)
+    if (from) {
+      const { pos, heading } = g.player
+      g.player.revive(pos.x, pos.z, heading)
+      // The old attempt has to unwind first.
+      await new Promise(r => setTimeout(r))
+      g.resume()
+      // The mission itself travels to the checkpoint.
+      store.set({ screen: 'loading', loading: { label: 'Back to the checkpoint', done: 0 } })
+    } else {
+      g.player.revive(m.x, m.z, g.player.heading)
+      await g.travel(m.x, m.z, g.player.heading)
+      g.resume()
+    }
+    await this.start(m, from)
   }
 
   /** Starts a replay, or sends you to an open mission, from the pause menu. */
@@ -339,7 +390,7 @@ export class Missions {
     const m = STORY.find(q => q.id === id)
     if (!m || this.active || !(this.done.has(id) || this.open(m))) return
     this.last = m
-    await this.retry()
+    await this.retry(true)
   }
 
   call(id: string) {

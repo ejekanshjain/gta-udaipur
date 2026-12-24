@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { store, useGame } from '../game/store'
 import { useFrame } from './frame'
+import { Goals, Medal, medalName } from './Medal'
 import { useMenu } from './nav'
 import { BigButton } from './Pause'
 import { money } from './text'
@@ -117,7 +118,7 @@ function EndCard({ end }: { end: End }) {
     >
       <Banner look={look} />
       <div className="short:mt-[1.2rem] mt-[2.4rem] flex animate-[rise_.4s_.7s_both] flex-col items-center text-center">
-        {mine && mission && (
+        {mission && (
           <>
             <div className="inked font-sign text-[2.4rem] leading-tight">{mission.title}</div>
             {mission.result && (
@@ -144,6 +145,20 @@ function EndCard({ end }: { end: End }) {
             ))}
           </dl>
         )}
+        {end === 'passed' && !!mission?.goals?.length && (
+          <div className="bg-raat short:mt-2 short:py-1.5 mt-3 flex animate-[rise_.4s_1.500s_both] items-center gap-6 px-[2rem] py-3">
+            <div className="text-center">
+              <Medal
+                met={mission.goals.filter(g => g.met).length}
+                className="short:size-[3.6rem] size-[5.4rem] animate-[stamp_.4s_1.900s_both]"
+              />
+              <div className="text-[1.1rem]">
+                {medalName(mission.goals.filter(g => g.met).length)}
+              </div>
+            </div>
+            <Goals goals={mission.goals} />
+          </div>
+        )}
         {end === 'wasted' && (
           <p className="inked text-[1.45rem]">
             You wake up at the hospital. The bill finds you first.
@@ -157,7 +172,12 @@ function EndCard({ end }: { end: End }) {
         <div className="short:mt-3 mt-6 flex gap-4">
           {again && (
             <BigButton start onClick={() => send('retry')}>
-              {mine ? 'Try Again' : `Retry ${mission?.title}`}
+              {mission?.checkpoint ? 'Retry From Checkpoint' : 'Try Again'}
+            </BigButton>
+          )}
+          {again && mission?.checkpoint && (
+            <BigButton onClick={() => store.send({ do: 'retry', fresh: true })}>
+              Restart Mission
             </BigButton>
           )}
           <BigButton start={!again} onClick={() => send('continue')}>

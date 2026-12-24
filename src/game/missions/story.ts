@@ -2,22 +2,25 @@ import * as THREE from 'three'
 import type { Vehicle } from '../../vehicles'
 import { Plane } from '../../vehicles/air'
 import { Route } from '../driver'
+import type { Npc } from '../npc'
 import { store } from '../store'
 import { Watch } from './guards'
-import type { MissionDef, Script } from './script'
+import type { MissionDef, MissionGoal, Script } from './script'
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z)
 
-/** Drives through a list of gates in order. */
+/** Drives through some of a list of gates in order. */
 async function gates(
   m: Script,
   list: [number, number][],
+  from: number,
+  to: number,
   text: () => string,
   radius: number,
   vehicle: Vehicle
 ) {
-  for (let i = 0; i < list.length; i++) {
+  for (let i = from; i < to; i++) {
     m.counter('Checkpoint', i, list.length)
     await m.goTo(list[i][0], list[i][1], {
       radius,
@@ -31,8 +34,21 @@ async function gates(
     vehicle.health = Math.min(1, vehicle.health + 0.2)
     m.g.player.health = Math.min(100, m.g.player.health + 12)
   }
-  m.counter('', 0, 0)
+  if (to === list.length) m.counter('', 0, 0)
 }
+
+const minutes = (n: number): MissionGoal => ({
+  text: `Finish within ${n} minutes`,
+  met: m => m.clock < n * 60
+})
+const gentle = (name: string, most = 0.15): MissionGoal => ({
+  text: `Keep ${name} in good shape`,
+  met: m => m.harm.ride < most
+})
+const unhurt = (most: number): MissionGoal => ({
+  text: `Lose less than ${most}% health`,
+  met: m => m.harm.you < most
+})
 
 const raceText = (place: number) =>
   `Race to the Monsoon Palace. You are ${['1st', '2nd', '3rd', '4th'][place - 1]} of 4.`
@@ -60,6 +76,176 @@ async function shake(m: Script, stars: number, text: string, ride: Vehicle) {
   m.objective('')
 }
 
+/** Jag Mandir: past the guards, to the ledger, and back to the boat. */
+async function steal(m: Script, boat: Vehicle) {
+  const { g } = m
+  // Everyone stands on the island’s terrace, which is higher than the boat.
+  const floor = g.surface(-470, 945, boat.position.y + 9) + 0.5
+  const watch = new Watch(m)
+  const guard = (
+    [
+      [
+        [-452, 938],
+        [-496, 940]
+      ],
+      [
+        [-498, 955],
+        [-456, 960]
+      ],
+      [
+        [-506, 945],
+        [-508, 957]
+      ]
+    ] as const
+  ).map((loop, i) => {
+    const n = m.enemy(
+      (['shirt_2', 'enforcer', 'tshirt'] as const)[i],
+      loop[0][0],
+      loop[0][1],
+      0,
+      i === 1 ? 'pistol' : 'lathi',
+      70,
+      floor
+    )
+    watch.add(n, loop)
+    return n
+  })
+  if (!g.combat.ammo.pistol.owned) g.combat.give('pistol', 48)
+  g.combat.select('pistol')
+  g.police.enabled = false
+  const book = m.prop(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.08, 0.26),
+      new THREE.MeshStandardMaterial({ color: '#8c1f1f', emissive: '#40100a' })
+    )
+  )
+  const at = { x: -520, z: 948 }
+  book.position.set(at.x, g.surface(at.x, at.z, floor) + 0.9, at.z)
+  let taken = false
+  const raise = () => {
+    watch.end()
+    for (const n of guard) g.gang.wake(n)
+    g.sound.tension(3)
+  }
+  void m.meanwhile(
+    m
+      .until(() => watch.seen >= 1 || guard.some(n => g.gang.isAwake(n)))
+      .then(() => {
+        if (!taken) m.slips++
+        raise()
+        return m.say('Guard', 'You! This is a private party!')
+      })
+  )
+  await m.goTo(at.x, at.z, {
+    radius: 2.4,
+    text: 'Leave the boat, slip past the guards, and take the red ledger',
+    label: 'Ledger'
+  })
+  taken = true
+  g.view.scene.remove(book)
+  g.sound.play('pickup')
+  raise()
+  await m.say('Meera', 'Forty-one havelis. He has been buying the whole shore.')
+  await m.board(boat, 'Get back to your boat')
+  g.police.enabled = true
+}
+
+/** The four guards of Manek Chowk and their rounds. */
+function patrol(m: Script) {
+  const watch = new Watch(m)
+  // Three loops fill Manek Chowk from gate to gate, and the last one circles the sun.
+  const loops = [
+    [
+      [24, -138],
+      [52, -138],
+      [52, -114],
+      [24, -114]
+    ],
+    [
+      [22, -98],
+      [22, -66],
+      [50, -66],
+      [50, -98]
+    ],
+    [
+      [52, -50],
+      [52, -14],
+      [24, -14],
+      [24, -50]
+    ],
+    [
+      [40, 16],
+      [40, 58],
+      [15, 58],
+      [15, 16]
+    ]
+  ] as const
+  const guards = loops.map(loop => {
+    const n = m.enemy('inspector', loop[0][0], loop[0][1], Math.PI, 'pistol', 80)
+    watch.add(n, loop)
+    m.track(n, 'enemy', 'Guard')
+    return n
+  })
+  return { watch, guards }
+}
+
+/** The palace: from the curator at the gate to the golden sun, unseen. */
+async function lift(m: Script) {
+  const { g } = m
+  const curator = m.actor('curator', 46, -183.4, -1)
+  await m.say(
+    'Curator',
+    'Three guards circle the courtyard, and one keeps the sun. Or take the service lane behind the east arcade. I never met you.',
+    curator,
+    'worried'
+  )
+  const gold = new THREE.MeshStandardMaterial({
+    color: '#ffc542',
+    metalness: 1,
+    roughness: 0.25,
+    emissive: '#5a3300'
+  })
+  const sun = new THREE.Group()
+  sun.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32).rotateX(Math.PI / 2), gold))
+  for (let i = 0; i < 16; i++) {
+    const ray = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.16, 6), gold)
+    const a = (i / 16) * Math.PI * 2
+    ray.position.set(Math.cos(a) * 0.27, Math.sin(a) * 0.27, 0)
+    ray.rotation.z = a - Math.PI / 2
+    sun.add(ray)
+  }
+  const at = { x: 18, z: 38 }
+  sun.position.set(at.x, g.surface(at.x, at.z) + 1.3, at.z)
+  m.prop(sun)
+  m.always(dt => {
+    sun.rotation.y += dt
+  })
+  const { watch, guards } = patrol(m)
+  const calm = m.failIf(() => watch.seen >= 1, 'The guards saw you.')
+  const quiet = m.failIf(() => guards.some(n => g.gang.isAwake(n)), 'You woke the whole palace.')
+  let hinted = 0
+  m.always(() => {
+    if (watch.seen > 0.4 && watch.by && m.clock > hinted) {
+      hinted = m.clock + 9
+      void m.meanwhile(m.say('Guard', 'Who is there?'))
+    }
+  })
+  g.sound.tension(1)
+  await m.goTo(at.x, at.z, {
+    radius: 2.2,
+    text: 'Sneak through Manek Chowk to the golden sun. Hold {Ctrl} to walk quietly.',
+    label: 'Sun of Mewar'
+  })
+  calm()
+  quiet()
+  watch.end()
+  g.view.scene.remove(sun)
+  g.sound.play('pickup')
+  await m.say('Meera', 'Hello, beautiful. You weigh more than my rent.')
+  if (watch.peak > 0.5) m.slips++
+  return guards
+}
+
 /** Ten chapters: a stolen heirloom, a land grab on the ghats, and a runway at Dabok. */
 export const STORY: MissionDef[] = [
   {
@@ -74,43 +260,70 @@ export const STORY: MissionDef[] = [
     z: -406,
     hour: 8.2,
     after: [],
+    goals: [minutes(4), gentle('Kaka’s auto'), unhurt(10)],
     run: async m => {
       const { g } = m
       // The first job teaches driving. An arrest for a bumped shoulder would only frustrate.
       g.police.enabled = false
-      const kaka = m.actor('retainer', -110.2, -404.6, -2.2)
-      kaka.person.play('namaste')
-      await m.say(
-        'Kaka Bhanwar',
-        'Khamma ghani, Veer. Your father drove this ghat for thirty years. Never once on time.',
-        kaka
+      const lend = () => {
+        const v = m.vehicle('auto', -109, -414, 1.75)
+        m.failIf(() => v.wrecked, 'You wrecked Kaka’s auto.')
+        m.tough(v)
+        return v
+      }
+      const auto = await m.part(
+        async () => {
+          const kaka = m.actor('retainer', -110.2, -404.6, -2.2)
+          kaka.person.play('namaste')
+          await m.say(
+            'Kaka Bhanwar',
+            'Khamma ghani, Veer. Your father drove this ghat for thirty years. Never once on time.',
+            kaka
+          )
+          await m.say('Veer', 'He said the lake was never in a hurry either.', null, 'happy')
+          await m.say(
+            'Kaka Bhanwar',
+            'Take my auto. A girl is waiting at Jagdish Chowk. She pays well and asks little. Do the same.',
+            kaka,
+            'happy'
+          )
+          const v = lend()
+          await m.board(v, 'Get in Kaka’s auto')
+          return v
+        },
+        async last => {
+          const v = lend()
+          if (last) await m.resume(-109, -414, v, 1.75)
+          return v
+        }
       )
-      await m.say('Veer', 'He said the lake was never in a hurry either.', null, 'happy')
-      await m.say(
-        'Kaka Bhanwar',
-        'Take my auto. A girl is waiting at Jagdish Chowk. She pays well and asks little. Do the same.',
-        kaka,
-        'happy'
+      const meera = await m.part(
+        async () => {
+          const spot = m.kerb(75, -352)
+          const girl = m.actor('meera', spot.x, spot.z, spot.heading)
+          m.failIf(() => !girl.alive, 'Meera was hurt.')
+          await m.goTo(75, -352, {
+            radius: 9,
+            stop: true,
+            vehicle: auto,
+            text: 'Drive to Jagdish Chowk',
+            label: 'Meera',
+            kind: 'friend'
+          })
+          girl.person.play('wave')
+          await m.wait(1)
+          m.seat(girl, auto, 1)
+          g.sound.play('doorClose', { at: auto.position })
+          return girl
+        },
+        async () => {
+          await m.resume(75, -352, auto)
+          const girl = m.actor('meera', 75, -352, 0)
+          m.failIf(() => !girl.alive, 'Meera was hurt.')
+          m.seat(girl, auto, 1)
+          return girl
+        }
       )
-      const auto = m.vehicle('auto', -109, -414, 1.75)
-      m.failIf(() => auto.wrecked, 'You wrecked Kaka’s auto.')
-      m.tough(auto)
-      await m.board(auto, 'Get in Kaka’s auto')
-      const spot = m.kerb(75, -352)
-      const meera = m.actor('meera', spot.x, spot.z, spot.heading)
-      m.failIf(() => !meera.alive, 'Meera was hurt.')
-      await m.goTo(75, -352, {
-        radius: 9,
-        stop: true,
-        vehicle: auto,
-        text: 'Drive to Jagdish Chowk',
-        label: 'Meera',
-        kind: 'friend'
-      })
-      meera.person.play('wave')
-      await m.wait(1)
-      m.seat(meera, auto, 1)
-      g.sound.play('doorClose', { at: auto.position })
       await m.say('Meera', 'You are late.')
       await m.say('Veer', 'You are early. Where to?')
       await m.say('Meera', 'Hathi Pol. And if a white Fortuner shows up behind us, drive faster.')
@@ -169,18 +382,33 @@ export const STORY: MissionDef[] = [
     z: -582.5,
     hour: 9.5,
     after: ['khamma'],
+    goals: [minutes(5), gentle('the scooter'), unhurt(15)],
     run: async m => {
       const { g } = m
-      const cook = m.actor('shopkeeper', 222.5, -580.2, 2.8)
-      await m.say(
-        'Halwai',
-        'Forty kachori, four customers. If they go cold, my name goes with them.',
-        cook
+      const lend = () => {
+        const v = m.vehicle('scooter', 230.5, -583.4, -1.98)
+        m.failIf(() => v.wrecked, 'The scooter is finished, and so are the kachori.')
+        m.tough(v, 0.5, 0.25)
+        return v
+      }
+      const scooter = await m.part(
+        async () => {
+          const cook = m.actor('shopkeeper', 222.5, -580.2, 2.8)
+          await m.say(
+            'Halwai',
+            'Forty kachori, four customers. If they go cold, my name goes with them.',
+            cook
+          )
+          const v = lend()
+          await m.board(v, 'Get on the delivery scooter')
+          return v
+        },
+        async last => {
+          const v = lend()
+          if (last) await m.resume(230.5, -583.4, v, -1.98)
+          return v
+        }
       )
-      const scooter = m.vehicle('scooter', 230.5, -583.4, -1.98)
-      m.failIf(() => scooter.wrecked, 'The scooter is finished, and so are the kachori.')
-      m.tough(scooter, 0.5, 0.25)
-      await m.board(scooter, 'Get on the delivery scooter')
       const stops: [string, number, number, string][] = [
         ['Delhi Gate', 1137, -965, 'Garma garam! Bless you, beta.'],
         ['Surajpole', 1315, -330, 'Extra chutney? No? Next time, then.'],
@@ -189,7 +417,7 @@ export const STORY: MissionDef[] = [
       ]
       let n = 0
       const looks = ['student_m', 'saree_1', 'shirt_1', 'retainer'] as const
-      for (const [name, x, z, thanks] of stops) {
+      const deliver = async ([name, x, z, thanks]: (typeof stops)[number]) => {
         m.counter('Delivered', n, stops.length)
         // Fair for someone who averages 43 km/h. Time you save carries over to the next customer.
         m.timer(m.left + 8 + m.road(x, z) / 12)
@@ -219,6 +447,14 @@ export const STORY: MissionDef[] = [
         void m.meanwhile(m.say('Customer', thanks))
         await m.wait(0.5)
       }
+      for (const s of stops)
+        await m.part(
+          () => deliver(s),
+          async last => {
+            n++
+            if (last) await m.resume(s[1], s[2], scooter)
+          }
+        )
       m.counter('Delivered', n, stops.length)
       m.timer(null)
       m.keepVehicle(scooter)
@@ -236,14 +472,27 @@ export const STORY: MissionDef[] = [
     z: -288,
     hour: 17.6,
     after: ['khamma'],
+    goals: [
+      minutes(3),
+      unhurt(60),
+      { text: 'Fight without firing a gun', met: m => m.slips === 0 }
+    ],
     run: async m => {
       const { g } = m
-      const kaka = m.actor('retainer', -111, -288.6, -1.5)
-      await m.say(
-        'Kaka Bhanwar',
-        'Five men, one old woman, and a paper she did not read. Take this lathi. Swing it like you mean it.',
-        kaka
+      await m.part(
+        async () => {
+          const kaka = m.actor('retainer', -111, -288.6, -1.5)
+          await m.say(
+            'Kaka Bhanwar',
+            'Five men, one old woman, and a paper she did not read. Take this lathi. Swing it like you mean it.',
+            kaka
+          )
+        },
+        () => m.resume(-113, -288)
       )
+      m.always(() => {
+        if (!['fists', 'lathi'].includes(store.state.weapon) && g.input.held('fire')) m.slips++
+      })
       g.combat.give('lathi', 0)
       g.combat.select('lathi')
       g.police.enabled = false
@@ -305,90 +554,48 @@ export const STORY: MissionDef[] = [
     z: 110,
     hour: 21.5,
     after: ['lathi'],
+    goals: [
+      minutes(6),
+      { text: 'Take the ledger before any guard wakes', met: m => m.slips === 0 },
+      unhurt(50)
+    ],
     run: async m => {
       const { g } = m
-      const veer = m.actor('veer', -51.6, 111.4, 2.3)
-      await m.say('Veer', 'You want to rob a party. On an island. By boat.', veer, 'worried')
-      await m.say(
-        'Meera',
-        'It isn’t a robbery if he stole it first. Keep the engine warm on this side.'
-      )
-      const boat = m.vehicle('speedBoat', -73.5, 99, -0.45)
-      m.failIf(() => boat.wrecked, 'Your boat sank.')
-      await m.board(boat, 'Take the speedboat')
-      await m.goTo(-426, 931, {
-        radius: 13,
-        stop: true,
-        vehicle: boat,
-        text: 'Cross Lake Pichola to the steps at Jag Mandir',
-        label: 'Jag Mandir'
-      })
-      // Everyone stands on the island’s terrace, which is higher than the boat.
-      const floor = g.surface(-470, 945, boat.position.y + 9) + 0.5
-      const watch = new Watch(m)
-      const guard = (
-        [
-          [
-            [-452, 938],
-            [-496, 940]
-          ],
-          [
-            [-498, 955],
-            [-456, 960]
-          ],
-          [
-            [-506, 945],
-            [-508, 957]
-          ]
-        ] as const
-      ).map((loop, i) => {
-        const n = m.enemy(
-          (['shirt_2', 'enforcer', 'tshirt'] as const)[i],
-          loop[0][0],
-          loop[0][1],
-          0,
-          i === 1 ? 'pistol' : 'lathi',
-          70,
-          floor
-        )
-        watch.add(n, loop)
-        return n
-      })
-      if (!g.combat.ammo.pistol.owned) g.combat.give('pistol', 48)
-      g.combat.select('pistol')
-      g.police.enabled = false
-      const book = m.prop(
-        new THREE.Mesh(
-          new THREE.BoxGeometry(0.34, 0.08, 0.26),
-          new THREE.MeshStandardMaterial({ color: '#8c1f1f', emissive: '#40100a' })
-        )
-      )
-      const at = { x: -520, z: 948 }
-      book.position.set(at.x, g.surface(at.x, at.z, floor) + 0.9, at.z)
-      const raise = () => {
-        watch.end()
-        for (const n of guard) g.gang.wake(n)
-        g.sound.tension(3)
+      const launch = () => {
+        const v = m.vehicle('speedBoat', -73.5, 99, -0.45)
+        m.failIf(() => v.wrecked, 'Your boat sank.')
+        return v
       }
-      void m.meanwhile(
-        m
-          .until(() => watch.seen >= 1 || guard.some(n => g.gang.isAwake(n)))
-          .then(() => {
-            raise()
-            return m.say('Guard', 'You! This is a private party!')
+      let veer: Npc | null = null
+      const boat = await m.part(
+        async () => {
+          veer = m.actor('veer', -51.6, 111.4, 2.3)
+          await m.say('Veer', 'You want to rob a party. On an island. By boat.', veer, 'worried')
+          await m.say(
+            'Meera',
+            'It isn’t a robbery if he stole it first. Keep the engine warm on this side.'
+          )
+          const v = launch()
+          await m.board(v, 'Take the speedboat')
+          await m.goTo(-426, 931, {
+            radius: 13,
+            stop: true,
+            vehicle: v,
+            text: 'Cross Lake Pichola to the steps at Jag Mandir',
+            label: 'Jag Mandir'
           })
+          return v
+        },
+        async last => {
+          const v = launch()
+          if (last) await m.resume(-426, 931, v, 2.6)
+          return v
+        }
       )
-      await m.goTo(at.x, at.z, {
-        radius: 2.4,
-        text: 'Leave the boat, slip past the guards, and take the red ledger',
-        label: 'Ledger'
-      })
-      g.view.scene.remove(book)
-      g.sound.play('pickup')
-      raise()
-      await m.say('Meera', 'Forty-one havelis. He has been buying the whole shore.')
-      await m.board(boat, 'Get back to your boat')
-      g.police.enabled = true
+      await m.part(
+        () => steal(m, boat),
+        () => m.resume(-426, 931, boat, 2.6)
+      )
       const boats = [
         m.vehicle('speedBoat', -330, 1010, -2.4),
         m.vehicle('speedBoat', -560, 830, 0.8)
@@ -405,6 +612,7 @@ export const STORY: MissionDef[] = [
         d.gap = 5
         return m.track(b, 'enemy', 'Rocky’s boat')
       })
+      g.sound.tension(3)
       await m.goTo(-80, 104, {
         radius: 15,
         vehicle: boat,
@@ -414,6 +622,7 @@ export const STORY: MissionDef[] = [
       for (const s of stops) s()
       for (const b of boats) m.halt(b)
       g.sound.tension(0)
+      veer ??= m.actor('veer', -51.6, 111.4, 2.3)
       if (g.player.inVehicle)
         await m.goTo(-51.6, 111.4, {
           radius: 6,
@@ -430,29 +639,49 @@ export const STORY: MissionDef[] = [
     title: 'The White Fortuner',
     giver: 'Meera',
     brief:
-      'Follow Rocky from Celebration Mall and learn who he meets. Stay close, but not too close.',
+      'Rocky takes his evening ice cream at Sukhadia Circle. Follow him and learn who he meets.',
     hero: 'veer',
     reward: 900,
-    x: 1868,
-    z: -3925,
+    x: 786,
+    z: -2664,
     hour: 16.6,
     after: ['pichola'],
+    goals: [
+      minutes(8),
+      { text: 'Never let his suspicion pass half', met: m => m.slips === 0 },
+      gentle('the hatchback')
+    ],
     run: async m => {
       const { g } = m
       // Rocky is trouble enough. One bumped scooter must not bring the police into a quiet tail.
       g.police.enabled = false
-      const car = m.vehicle('hatch', 1867, -3903, -0.3)
-      await m.say(
-        'Meera',
-        'That’s his car. If he sees you twice, he will know. If you lose him, we start again.'
+      const lend = () => {
+        const v = m.vehicle('hatch', 791, -2673, -1)
+        m.tough(v, 0.75, 0.3)
+        return v
+      }
+      const stop = { x: -540, z: -2340 }
+      const end = { x: -1200, z: -1771 }
+      let halfway = false
+      const car = await m.part(
+        async () => {
+          const v = lend()
+          await m.say(
+            'Meera',
+            'That’s his car. If he sees you twice, he will know. If you lose him, we start again.'
+          )
+          await m.board(v, 'Get in the hatchback')
+          return v
+        },
+        async last => {
+          const v = lend()
+          if (last) await m.resume(791, -2673, v, -1)
+          return v
+        }
       )
-      m.tough(car, 0.75, 0.3)
-      await m.board(car, 'Get in the hatchback')
-      const rocky = m.vehicle('fortuner', 1834, -3894, -2.07, { color: 0xf4f4f2 })
-      const boss = m.actor('villain', 1834, -3890, 0)
+      const rocky = m.vehicle('fortuner', 746, -2726, -2.87, { color: 0xf4f4f2 })
+      const boss = m.actor('villain', 746, -2722, 0)
       m.seat(boss, rocky, 0)
-      const end = { x: -3121, z: -1654 }
-      const stop = { x: 640, z: -1590 }
       let to = stop
       const d = m.chase(rocky, () => to)
       d.ram = false
@@ -471,6 +700,7 @@ export const STORY: MissionDef[] = [
         const close = resting ? 26 : 13
         near = THREE.MathUtils.clamp(near + (k < close ? dt : -dt * 0.6), 0, 6)
         far = Math.max(0, far + (k > 190 ? dt : -dt * 2))
+        if (near > 3) m.slips++
         if (rocky.health < 0.97 - bumped * 0.03 && k < 12) {
           bumped++
           near += 2.5
@@ -494,25 +724,31 @@ export const STORY: MissionDef[] = [
       })
       m.failIf(() => near >= 6, 'Rocky spotted you.')
       m.failIf(() => far > 20, 'You lost Rocky.')
-      await m.wait(8)
-      await m.say('Meera', 'He is heading into town. Two cars behind him is about right.')
-      await m.wait(75)
-      await m.say('Veer', 'He drives like he owns the road.')
-      await m.say('Meera', 'He has tried to buy it. Twice.')
-      await m.until(() => dist(rocky.position, stop) < 14 || d.arrived)
-      resting = true
-      await m.say('Meera', 'He pulled over. He is on the phone. Hang back.')
-      await m.wait(7)
-      resting = false
+      await m.part(
+        async () => {
+          await m.wait(8)
+          await m.say('Meera', 'He is heading for the lake. Two cars behind him is about right.')
+          await m.wait(45)
+          await m.say('Veer', 'He drives like he owns the road.')
+          await m.say('Meera', 'He has tried to buy it. Twice.')
+          await m.until(() => dist(rocky.position, stop) < 14 || d.arrived)
+          resting = true
+          await m.say('Meera', 'He pulled over for roasted corn. He is on the phone. Hang back.')
+          await m.wait(7)
+          resting = false
+        },
+        async () => {
+          const at = m.ahead(stop, end, 60)
+          rocky.place(at.x, g.surface(at.x, at.z) + 0.4, at.z, at.heading)
+          await m.resume(stop.x, stop.z, car, at.heading)
+          halfway = true
+        }
+      )
       to = end
-      await m.wait(6)
-      await m.say(
-        'Meera',
-        'He is heading west. There’s nothing out there but the wildlife park and the Monsoon Palace.'
-      )
-      await m.until(
-        () => dist(rocky.position, end) < 24 || (to === end && d.arrived && m.clock > 60)
-      )
+      await m.wait(halfway ? 2 : 6)
+      await m.say('Meera', 'He is taking Rani Road, round the quiet side of the lake.')
+      const turned = m.clock
+      await m.until(() => dist(rocky.position, end) < 24 || (d.arrived && m.clock > turned + 20))
       on = false
       near = far = 0
       mark()
@@ -532,10 +768,7 @@ export const STORY: MissionDef[] = [
       )
       boss.person.play('talk', { loop: true })
       mate.person.play('argue', { loop: true })
-      await m.say(
-        'Veer',
-        'He stopped at the Sajjangarh gate. He is talking to a man with a museum badge.'
-      )
+      await m.say('Veer', 'He stopped by the water. He is talking to a man with a museum badge.')
       m.failIf(() => dist(g.player.pos, boss.pos) < 7, 'Rocky spotted you.')
       m.objective('Get close enough for a photo, but stay out of their sight')
       const face = m.track(boss, 'objective', 'Rocky')
@@ -559,19 +792,20 @@ export const STORY: MissionDef[] = [
     title: 'Monsoon Climb',
     giver: 'Kaka Bhanwar',
     brief:
-      'Every Sunday, bikes race from Fateh Sagar to the Monsoon Palace. Win, and the riders will owe you a favour.',
+      'Every Sunday, bikes race up the hairpins to the Monsoon Palace. Win, and the riders will owe you a favour.',
     hero: 'veer',
     reward: 1200,
-    x: -712,
-    z: -1640,
+    x: -2486,
+    z: -1588,
     hour: 6.9,
     after: ['kachori'],
+    goals: [minutes(6), gentle('the Bullet', 0.2), unhurt(30)],
     run: async m => {
       const { g } = m
       // The road is closed to traffic for the race, and the police look the other way.
       g.traffic.enabled = false
       g.police.enabled = false
-      const start = g.nav.nodeNear(-720, -1640)
+      const start = g.nav.nodeNear(-2493, -1596)
       const sx = g.world.nodes[start * 2]
       const sz = g.world.nodes[start * 2 + 1]
       // The grid lines up along the first stretch of road.
@@ -589,7 +823,13 @@ export const STORY: MissionDef[] = [
       const bike = m.vehicle('bullet', ...grid(-1.2, 0))
       m.failIf(() => bike.wrecked, 'Your Bullet is wrecked.')
       m.tough(bike, 0.5, 0.25)
-      await m.board(bike, 'Get on the Bullet')
+      await m.part(
+        () => m.board(bike, 'Get on the Bullet'),
+        () => {
+          const [x, z, heading] = grid(-1.2, 0)
+          return m.resume(x, z, bike, heading)
+        }
+      )
       const top = g.nav.nodeNear(-4420, -1892)
       const finish: [number, number] = [g.world.nodes[top * 2], g.world.nodes[top * 2 + 1]]
       const road = new Route()
@@ -614,15 +854,19 @@ export const STORY: MissionDef[] = [
         m.seat(r, v, 0)
         return v
       })
-      g.player.frozen = true
-      for (const c of ['3', '2', '1']) {
-        g.notify(c, 'Get ready.', 'info')
-        g.sound.play('uiMove')
-        await m.wait(1)
+      const half = Math.floor(list.length / 2)
+      let gone = 0
+      const count = async () => {
+        g.player.frozen = true
+        for (const c of ['3', '2', '1']) {
+          g.notify(c, 'Get ready.', 'info')
+          g.sound.play('uiMove')
+          await m.wait(1)
+        }
+        g.player.frozen = false
+        g.sound.play('uiSelect')
+        g.sound.tension(2)
       }
-      g.player.frozen = false
-      g.sound.play('uiSelect')
-      g.sound.tension(2)
       const goal = { x: finish[0], z: finish[1] }
       const riders = rivals.map(v => {
         const d = m.chase(v, () => goal)
@@ -633,13 +877,15 @@ export const STORY: MissionDef[] = [
         return d
       })
       // Distances run along the road, because hairpins put rivals close by who are far ahead.
-      let gone = 0
       let pace = 14
       const left = () => road.length - gone
       const place = () => 1 + riders.filter(d => d.left < left() - 2).length
       let shown = 0
+      let racing = false
       m.always(dt => {
-        if (!g.player.inVehicle) return
+        // Nobody moves before the flag.
+        if (!racing) for (const d of riders) d.cap = 0
+        if (!g.player.inVehicle || !racing) return
         gone = road.find(bike.position.x, bike.position.z, gone - 60, gone + 160).s
         pace += (Math.abs(bike.speed) - pace) * Math.min(1, dt / 5)
         riders.forEach((d, i) => {
@@ -656,7 +902,29 @@ export const STORY: MissionDef[] = [
         () => rivals.some(v => dist(v.position, goal) < 14),
         'Another rider reached the top first.'
       )
-      await gates(m, list, () => raceText(place()), 11, bike)
+      const ride = (from: number, to: number) =>
+        gates(m, list, from, to, () => raceText(place()), 11, bike)
+      await m.part(
+        async () => {
+          await count()
+          racing = true
+          await ride(0, half)
+        },
+        async () => {
+          const [x, z] = list[half - 1]
+          gone = (road.length * half) / n
+          const on = { x: 0, z: 0, dx: 0, dz: 1, half: 3, pace: 0 }
+          rivals.forEach((v, i) => {
+            const at = road.at(gone + [12, 24, -10][i], on)
+            v.place(at.x, g.surface(at.x, at.z) + 0.4, at.z, Math.atan2(at.dx, at.dz))
+          })
+          road.at(gone, on)
+          await m.resume(x, z, bike, Math.atan2(on.dx, on.dz))
+          g.sound.tension(2)
+          racing = true
+        }
+      )
+      await ride(half, list.length)
       g.sound.tension(0)
       for (const v of rivals) m.halt(v)
       g.sound.play('cheer', { at: bike.position })
@@ -676,96 +944,21 @@ export const STORY: MissionDef[] = [
     z: -182,
     hour: 19.6,
     after: ['tail', 'climb'],
+    goals: [
+      minutes(8),
+      { text: 'Reach the sun with little suspicion', met: m => m.slips === 0 },
+      unhurt(40)
+    ],
     run: async m => {
       const { g } = m
-      const curator = m.actor('curator', 46, -183.4, -1)
-      await m.say(
-        'Curator',
-        'Three guards circle the courtyard, and one keeps the sun. Or take the service lane behind the east arcade. I never met you.',
-        curator,
-        'worried'
-      )
-      const gold = new THREE.MeshStandardMaterial({
-        color: '#ffc542',
-        metalness: 1,
-        roughness: 0.25,
-        emissive: '#5a3300'
-      })
-      const sun = new THREE.Group()
-      sun.add(
-        new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32).rotateX(Math.PI / 2), gold)
-      )
-      for (let i = 0; i < 16; i++) {
-        const ray = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.16, 6), gold)
-        const a = (i / 16) * Math.PI * 2
-        ray.position.set(Math.cos(a) * 0.27, Math.sin(a) * 0.27, 0)
-        ray.rotation.z = a - Math.PI / 2
-        sun.add(ray)
-      }
-      const at = { x: 18, z: 38 }
-      sun.position.set(at.x, g.surface(at.x, at.z) + 1.3, at.z)
-      m.prop(sun)
-      m.always(dt => {
-        sun.rotation.y += dt
-      })
-      const watch = new Watch(m)
-      // Three loops fill Manek Chowk from gate to gate, and the last one circles the sun.
-      const loops = [
-        [
-          [24, -138],
-          [52, -138],
-          [52, -114],
-          [24, -114]
-        ],
-        [
-          [22, -98],
-          [22, -66],
-          [50, -66],
-          [50, -98]
-        ],
-        [
-          [52, -50],
-          [52, -14],
-          [24, -14],
-          [24, -50]
-        ],
-        [
-          [40, 16],
-          [40, 58],
-          [15, 58],
-          [15, 16]
-        ]
-      ] as const
-      const guards = loops.map(loop => {
-        const n = m.enemy('inspector', loop[0][0], loop[0][1], Math.PI, 'pistol', 80)
-        watch.add(n, loop)
-        m.track(n, 'enemy', 'Guard')
-        return n
-      })
-      const calm = m.failIf(() => watch.seen >= 1, 'The guards saw you.')
-      const quiet = m.failIf(
-        () => guards.some(n => g.gang.isAwake(n)),
-        'You woke the whole palace.'
-      )
-      let hinted = 0
-      m.always(() => {
-        if (watch.seen > 0.4 && watch.by && m.clock > hinted) {
-          hinted = m.clock + 9
-          void m.meanwhile(m.say('Guard', 'Who is there?'))
+      const guards = await m.part(
+        () => lift(m),
+        async () => {
+          const list = patrol(m).guards
+          await m.resume(18, 38, undefined, Math.PI)
+          return list
         }
-      })
-      g.sound.tension(1)
-      await m.goTo(at.x, at.z, {
-        radius: 2.2,
-        text: 'Sneak through Manek Chowk to the golden sun. Hold {Ctrl} to walk quietly.',
-        label: 'Sun of Mewar'
-      })
-      calm()
-      quiet()
-      watch.end()
-      g.view.scene.remove(sun)
-      g.sound.play('pickup')
-      await m.say('Meera', 'Hello, beautiful. You weigh more than my rent.')
+      )
       g.sound.play('bell')
       for (const n of guards) g.gang.wake(n)
       const ride = m.vehicle('thar', 31, -177, -2.3)
@@ -775,9 +968,14 @@ export const STORY: MissionDef[] = [
       // Only the guards chase on foot. Jeeps in that narrow gate would run you down.
       g.police.enabled = false
       g.sound.tension(3)
-      const mark = m.track(ride, 'objective', 'Jeep')
-      await m.until(() => g.player.inVehicle)
-      mark()
+      await m.part(
+        async () => {
+          const mark = m.track(ride, 'objective', 'Jeep')
+          await m.until(() => g.player.inVehicle)
+          mark()
+        },
+        () => m.resume(31, -177, ride, -2.3)
+      )
       // The alarm reaches the police once you are out on the street, so nobody blocks the only gate.
       m.objective('Drive out through the palace gate')
       await m.until(() => dist(ride.position, { x: 31, z: -177 }) > 110)
@@ -814,23 +1012,54 @@ export const STORY: MissionDef[] = [
     z: -645,
     hour: 18.3,
     after: ['sun'],
+    goals: [
+      minutes(8),
+      unhurt(120),
+      { text: 'Burn all three trucks within 3 minutes', met: m => m.slips === 0 }
+    ],
     run: async m => {
       const { g } = m
       // Nobody calls the police about this yard until it burns.
       g.police.enabled = false
-      const kaka = m.actor('retainer', 5144, -647, -0.8)
-      await m.say(
-        'Kaka Bhanwar',
-        'Three trucks. Every one is full of papers that turn homes into hotels. I brought you something loud.',
-        kaka
+      const lend = () => {
+        const v = m.vehicle('bolero', 5154, -624, 1.6)
+        m.tough(v, 0.6, 0.25)
+        return v
+      }
+      const arm = () => {
+        g.combat.give('shotgun', 36)
+        g.combat.give('pistol', 60)
+        g.player.armour = 100
+        g.combat.select('shotgun')
+      }
+      const jeep = await m.part(
+        async () => {
+          const kaka = m.actor('retainer', 5144, -647, -0.8)
+          await m.say(
+            'Kaka Bhanwar',
+            'Three trucks. Every one is full of papers that turn homes into hotels. I brought you something loud.',
+            kaka
+          )
+          arm()
+          const v = lend()
+          await m.board(v, 'Get in Kaka’s jeep')
+          await m.goTo(6432, 231, {
+            radius: 130,
+            text: 'Drive to the Madri yard',
+            label: 'Yard'
+          })
+          return v
+        },
+        async last => {
+          const v = lend()
+          if (!last) return v
+          const at = m.ahead({ x: 6432, z: 231 }, { x: 5154, z: -624 }, 120)
+          await m.resume(at.x, at.z, v, at.heading + Math.PI)
+          arm()
+          return v
+        }
       )
-      g.combat.give('shotgun', 36)
-      g.combat.give('pistol', 60)
-      g.player.armour = 100
-      g.combat.select('shotgun')
-      const jeep = m.vehicle('bolero', 5154, -624, 1.6)
-      m.tough(jeep, 0.6, 0.25)
-      await m.board(jeep, 'Get in Kaka’s jeep')
+      const start = m.clock
       // The trucks stand in the open yard south of the road, clear of traffic.
       const spots = [
         [6436, 252],
@@ -838,13 +1067,6 @@ export const STORY: MissionDef[] = [
         [6492, 273]
       ] as const
       const trucks = spots.map(([x, z], i) => m.vehicle('truck', x, z, 1.3 + (i - 1) * 0.5))
-      await m.goTo(6432, 231, {
-        radius: 62,
-        text: 'Drive to the Madri yard',
-        label: 'Yard'
-      })
-      g.police.enabled = false
-      g.player.armour = 100
       // Each truck has its own crew. They join in as you get close, so you never face all nine at once.
       const crews = spots.map(([x, z], i) =>
         (
@@ -875,6 +1097,7 @@ export const STORY: MissionDef[] = [
         m.counter('Trucks destroyed', n, 3)
         return n === 3
       })
+      if (m.clock > start + 180) m.slips++
       m.counter('', 0, 0)
       g.police.enabled = true
       // Two stars on a sliver of health would be a coin toss, so patch the player up first.
@@ -899,17 +1122,26 @@ export const STORY: MissionDef[] = [
     z: -5090,
     hour: 17.2,
     after: ['madri'],
+    goals: [minutes(7), gentle('the sports car', 0.5), unhurt(50)],
     run: async m => {
       const { g } = m
       // Rocky’s men are the chase here, so the police stay out of it.
       g.police.enabled = false
       const car = m.vehicle('sports', 17399, -5091, 2.24)
       const meera = m.actor('meera', 17390.6, -5088.6, 2.4)
-      await m.say('Meera', 'I borrowed something fast. Don’t ask from whom.', meera, 'happy')
-      m.seat(meera, car, 1)
       m.failIf(() => car.wrecked, 'You wrecked the car.')
       m.tough(car, 0.75, 0.25)
-      await m.board(car, 'Get in the sports car')
+      await m.part(
+        async () => {
+          await m.say('Meera', 'I borrowed something fast. Don’t ask from whom.', meera, 'happy')
+          m.seat(meera, car, 1)
+          await m.board(car, 'Get in the sports car')
+        },
+        async last => {
+          m.seat(meera, car, 1)
+          if (last) await m.resume(17399, -5091, car, 2.24)
+        }
+      )
       if (!g.combat.ammo.smg.owned) g.combat.give('smg', 180)
       const rw = g.world.h.airport.runway
       const a = rw[0]
@@ -954,12 +1186,19 @@ export const STORY: MissionDef[] = [
               )
             })
         )
-      await m.goTo(18553, -5396, {
-        radius: 24,
-        vehicle: car,
-        text: 'Race down the highway to Dabok',
-        label: 'Airport road'
-      })
+      await m.part(
+        () =>
+          m.goTo(18553, -5396, {
+            radius: 24,
+            vehicle: car,
+            text: 'Race down the highway to Dabok',
+            label: 'Airport road'
+          }),
+        async () => {
+          await m.resume(18553, -5396, car, m.ahead({ x: 18553, z: -5396 }, gate, 5).heading)
+          m.timer(20 + m.road(gate.x, gate.z) / 10.5)
+        }
+      )
       await m.goTo(gate.x, gate.z, {
         radius: 34,
         vehicle: car,
@@ -1042,6 +1281,11 @@ export const STORY: MissionDef[] = [
     z: -4560,
     hour: 16.8,
     after: ['dabok'],
+    goals: [
+      minutes(12),
+      { text: 'Keep the plane in one piece', met: m => m.harm.ride < 0.05 },
+      { text: 'Land at the end', met: m => m.slips === 0 }
+    ],
     run: async m => {
       const { g } = m
       const rw = g.world.h.airport.runway
@@ -1051,10 +1295,19 @@ export const STORY: MissionDef[] = [
       const plane = m.vehicle('plane', a[0] + (b[0] - a[0]) * 0.22, a[1] + (b[1] - a[1]) * 0.22, h)
       const veer = m.actor('veer', 20908, -4562, -1)
       m.failIf(() => plane.wrecked, 'The plane went down.')
-      await m.say('Veer', 'You have flown before?', veer, 'worried')
-      await m.say('Meera', 'I have watched a lot of videos.', null, 'happy')
-      m.seat(veer, plane, 1)
-      await m.board(plane, 'Get in the trainer')
+      await m.part(
+        async () => {
+          await m.say('Veer', 'You have flown before?', veer, 'worried')
+          await m.say('Meera', 'I have watched a lot of videos.', null, 'happy')
+          m.seat(veer, plane, 1)
+          await m.board(plane, 'Get in the trainer')
+        },
+        // Every retry starts on the runway, whatever you flew over before.
+        () => {
+          m.seat(veer, plane, 1)
+          return m.resume(plane.position.x, plane.position.z, plane, h)
+        }
+      )
       m.objective('Hold {W|LS} to speed up along the runway, then hold {Shift|RT} to climb')
       await m.until(() => plane.position.y > g.ground.at(plane.position.x, plane.position.z) + 60)
       const over: [string, number, number, string][] = [
@@ -1083,13 +1336,28 @@ export const STORY: MissionDef[] = [
       let i = 0
       for (const [name, x, z, line] of over) {
         m.counter('Landmarks', i++, over.length)
-        await m.goTo(x, z, { radius: 260, text: `Fly over ${name}`, label: name })
-        g.sound.play('pickup')
-        void m.meanwhile(m.say(i % 2 ? 'Veer' : 'Meera', line))
+        const speaker = i % 2 ? 'Veer' : 'Meera'
+        await m.part(
+          async () => {
+            await m.goTo(x, z, { radius: 260, text: `Fly over ${name}`, label: name })
+            g.sound.play('pickup')
+            void m.meanwhile(m.say(speaker, line))
+          },
+          last => {
+            if (last) g.notify('Back on the Runway', 'The landmarks you saw still count.', 'info')
+          }
+        )
       }
       m.counter('', 0, 0)
-      m.objective('Land anywhere you like, or keep flying')
-      await m.wait(8)
+      m.objective('Land on any flat ground, or press {E} to end the flight')
+      const down = () =>
+        g.player.vehicle === plane &&
+        Math.abs(plane.speed) < 3 &&
+        plane.position.y - g.surface(plane.position.x, plane.position.z) < 4
+      await m.wait(1)
+      await m.until(() => down() || g.input.hit('use'))
+      if (!down()) m.slips++
+      m.objective('')
       await m.say('Meera', 'Where to now?')
       await m.say('Veer', 'Wherever the lake is. So, home.')
       m.keepVehicle(plane)

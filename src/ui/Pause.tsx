@@ -6,6 +6,7 @@ import { Cheats } from './Cheats'
 import { Icon } from './icons'
 import { Cap, PadCap } from './Keys'
 import { MapHints, MapView, setWaypoint } from './MapView'
+import { Goals, Medal } from './Medal'
 import { sound, useMenu, usePadBrand } from './nav'
 import { FACES, faceOf, Portrait } from './Portrait'
 import { Settings } from './Settings'
@@ -99,7 +100,12 @@ function Missions() {
                 }
                 className={`size-[1.4rem] shrink-0 ${x.status === 'done' ? 'text-[#4be3b4]' : x.status === 'locked' ? '' : 'text-haldi'}`}
               />
-              <span className="truncate">{x.status === 'locked' ? 'Unknown' : x.title}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {x.status === 'locked' ? 'Unknown' : x.title}
+              </span>
+              {x.status === 'done' && (
+                <Medal met={x.goals.filter(g => g.met).length} className="size-[1.8rem] shrink-0" />
+              )}
             </button>
           ))}
         </div>
@@ -127,7 +133,13 @@ function Missions() {
         </div>
         {m.status !== 'locked' && (
           <>
-            <p className="text-dhool mt-6 text-[1.3rem]">
+            {m.goals.length > 0 && (
+              <div className="mt-6 flex items-center gap-6">
+                <Medal met={m.goals.filter(g => g.met).length} className="size-[5rem] shrink-0" />
+                <Goals goals={m.goals} />
+              </div>
+            )}
+            <p className="text-dhool mt-5 text-[1.3rem]">
               Pays{' '}
               <span className="figures tight text-haldi ml-1 text-[2rem] font-extrabold">
                 {money(m.reward)}
@@ -136,7 +148,9 @@ function Missions() {
             <div className="mt-6 flex flex-wrap gap-4 p-1">
               {m.status === 'active' ? (
                 <>
-                  <BigButton onClick={() => store.send({ do: 'retry' })}>Restart Mission</BigButton>
+                  <BigButton onClick={() => store.send({ do: 'retry', fresh: true })}>
+                    Restart Mission
+                  </BigButton>
                   <BigButton onClick={() => store.send({ do: 'leaveMission' })}>
                     Leave Mission
                   </BigButton>
