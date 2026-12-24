@@ -4,12 +4,14 @@ import { type Message, store, taxiFare, useGame } from '../game/store'
 import { Dialler } from './Cheats'
 import { ContactActions, Friendship } from './ContactActions'
 import { Icon, type IconName } from './icons'
+import { Bank, Jobs, Property, SkillList, Vehicles } from './Ledger'
 import { MapView } from './MapView'
 import { sound, useMenu } from './nav'
 import { CAST, faceOf, Portrait } from './Portrait'
 import { clockText, money, POSTS, STOPS } from './text'
 
-type App = 'contacts' | 'cheats' | 'messages' | 'camera' | 'maps' | 'taxi' | 'social'
+type App = 'contacts' | 'cheats' | 'messages' | 'camera' | 'maps' | 'taxi' | 'social' | Money
+type Money = 'bank' | 'property' | 'vehicles' | 'jobs' | 'skills'
 
 const APPS: { id: App; name: string; icon: IconName; color: string; ink: string }[] = [
   { id: 'contacts', name: 'Contacts', icon: 'phone', color: '#14b8aa', ink: '#0b1034' },
@@ -18,7 +20,12 @@ const APPS: { id: App; name: string; icon: IconName; color: string; ink: string 
   { id: 'taxi', name: 'Sawari', icon: 'taxi', color: '#ffb91f', ink: '#0b1034' },
   { id: 'social', name: 'Jharokha', icon: 'window', color: '#ff2f7d', ink: '#fff3dc' },
   { id: 'cheats', name: 'Jugaad', icon: 'key', color: '#ea3a24', ink: '#fff3dc' },
-  { id: 'camera', name: 'Camera', icon: 'photo', color: '#26388c', ink: '#fff3dc' }
+  { id: 'camera', name: 'Camera', icon: 'photo', color: '#26388c', ink: '#fff3dc' },
+  { id: 'bank', name: 'Bank', icon: 'cash', color: '#1c4a6e', ink: '#8ee6d0' },
+  { id: 'property', name: 'Property', icon: 'home', color: '#9be08a', ink: '#0b1034' },
+  { id: 'vehicles', name: 'Vehicles', icon: 'car', color: '#ea3a24', ink: '#fff3dc' },
+  { id: 'jobs', name: 'Jobs', icon: 'mission', color: '#7d1f45', ink: '#ffb91f' },
+  { id: 'skills', name: 'Skills', icon: 'star', color: '#ffd23f', ink: '#7d1f45' }
 ]
 
 function Head({ title, back }: { title: string; back: () => void }) {
@@ -175,15 +182,28 @@ function Taxi() {
 
 function Social() {
   const [liked, setLiked] = useState<string[]>([])
-  return POSTS.map(p => {
-    const on = liked.includes(p.who)
+  const feed = useGame(s => s.feed)
+  // What people wrote about you comes first, then the usual chatter of the city.
+  const posts = [
+    ...feed.map(p => ({
+      key: `me-${p.id}`,
+      who: `@${p.who}`,
+      at: clockText(p.at),
+      text: p.text,
+      likes: p.likes,
+      face: p.face
+    })),
+    ...POSTS.map(p => ({ ...p, key: p.who, at: `${p.at} ago` }))
+  ]
+  return posts.map(p => {
+    const on = liked.includes(p.key)
     return (
-      <article key={p.who} className="border-nila border-b-2 px-4 py-3">
+      <article key={p.key} className="border-nila border-b-2 px-4 py-3">
         <div className="flex items-center gap-2.5">
           <Portrait face={CAST[p.face]} className="size-[2.6rem] shrink-0" />
           <div className="min-w-0">
             <div className="truncate text-[1.15rem] leading-tight">{p.who}</div>
-            <div className="text-dhool text-[0.95rem] font-medium">{p.at} ago</div>
+            <div className="text-dhool text-[0.95rem] font-medium">{p.at}</div>
           </div>
         </div>
         <p className="mt-2 text-[1.15rem] leading-snug font-medium">{p.text}</p>
@@ -194,7 +214,7 @@ function Social() {
           className={`focusable mt-1.5 flex items-center gap-1.5 px-1 py-0.5 ${on ? 'text-rani' : 'text-dhool'}`}
           onClick={() => {
             sound('ok')
-            setLiked(on ? liked.filter(x => x !== p.who) : [...liked, p.who])
+            setLiked(on ? liked.filter(x => x !== p.key) : [...liked, p.key])
           }}
         >
           <Icon name={on ? 'friend' : 'heart'} className="size-[1.4rem]" />
@@ -292,7 +312,7 @@ function Home({ onOpen }: { onOpen: (a: App) => void }) {
         </div>
         <div className="mt-1 text-[1.2rem]">Udaipur, 31°</div>
       </div>
-      <div className="absolute inset-x-0 top-[9.5rem] grid grid-cols-3 gap-y-4 px-3">
+      <div className="absolute inset-x-0 top-[8.6rem] grid grid-cols-3 gap-y-3 px-3">
         {APPS.map(a => (
           <button
             key={a.id}
@@ -304,7 +324,7 @@ function Home({ onOpen }: { onOpen: (a: App) => void }) {
             className="group relative flex flex-col items-center gap-1 outline-none"
           >
             <span
-              className="grid size-[4.3rem] place-items-center rounded-[1rem] shadow-[0_0_0_0.16rem_var(--color-raat)] group-focus:shadow-[0_0_0_0.16rem_var(--color-raat),0_0_0_0.42rem_var(--color-haldi)]"
+              className="grid size-[4rem] place-items-center rounded-[1rem] shadow-[0_0_0_0.16rem_var(--color-raat)] group-focus:shadow-[0_0_0_0.16rem_var(--color-raat),0_0_0_0.42rem_var(--color-haldi)]"
               style={{ background: a.color, color: a.ink }}
             >
               <Icon name={a.icon} className="size-[2.5rem]" />
@@ -363,7 +383,12 @@ export function Phone() {
     maps: <MapView compact />,
     taxi: <Taxi />,
     social: <Social />,
-    cheats: <Dialler />
+    cheats: <Dialler />,
+    bank: <Bank />,
+    property: <Property />,
+    vehicles: <Vehicles />,
+    jobs: <Jobs />,
+    skills: <SkillList />
   }
   const see = app === 'camera'
   return (

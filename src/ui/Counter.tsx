@@ -20,6 +20,12 @@ function Price({ row, verb, cash }: { row: CounterRow; verb: string; cash: numbe
   if (row.state === 'locked') return <Icon name="lock" className="text-dhool size-[1.5rem]" />
   if (row.state === 'owned') return <span className="text-dhool text-[1.05rem]">Yours</span>
   if (row.price === null) return null
+  if (row.gain)
+    return (
+      <span className="figures tight text-[1.4rem] font-extrabold text-[#4be3b4]">
+        +{money(row.price)}
+      </span>
+    )
   if (!row.price) return <span className="text-haldi text-[1.15rem]">{verb}</span>
   return (
     <span
@@ -98,7 +104,7 @@ function Row({
 }
 
 function Panel({ view }: { view: CounterView }) {
-  const cash = useGame(s => s.money)
+  const cash = useGame(s => s.money + s.bank)
   const pad = usePad()
   const list = useRef<HTMLDivElement>(null)
   const drag = useRef<number | null>(null)

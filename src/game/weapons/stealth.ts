@@ -23,7 +23,7 @@ export class Stealth {
   /** Tells people within reach metres where a sound came from. */
   noise(at: THREE.Vector3, reach: number) {
     this.noiseAt = this.g.time
-    this.noiseReach = reach
+    this.noiseReach = reach * this.g.economy.hush
     this.noiseFrom.copy(at)
   }
 

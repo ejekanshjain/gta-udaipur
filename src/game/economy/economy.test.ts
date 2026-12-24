@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import index from '../../../public/people/index.json'
+import { TUNING } from '../../vehicles/specs'
+import { bailBill, bribePrice, hospitalBill, keepsWeapons, tillCash, walletCash } from './bills'
+import { PARTS, papersPrice, partPrice, readBuild, tuned, VALUE } from './build'
+import { type Books, closeDay, FULL, incomeOf, refillPrice, STEPS } from './business'
 import { DISHES, GARMENTS, garment } from './catalog'
-import { SHOPS } from './places'
+import { BUSINESSES, SHOPS } from './places'
 import { Wardrobe } from './wardrobe'
+import { scrapPrice } from './yard'
 
 const need = (hero: 'veer' | 'meera', id: string) => {
   const g = garment(hero, id)
@@ -75,5 +80,118 @@ describe('wardrobe', () => {
     expect(w.worn('veer', 'outfit')?.id).toBe('veer')
     w.read('nonsense')
     expect(w.worn('meera', 'outfit')?.id).toBe('meera')
+  })
+})
+
+describe('garage', () => {
+  const plain = readBuild({ plate: 'RJ27MW0007' })
+
+  test('each upgrade costs more than the last, and dear vehicles cost more to improve', () => {
+    for (const p of PARTS) {
+      expect(partPrice('hatch', p, 2)).toBeGreaterThan(partPrice('hatch', p, 1))
+      expect(partPrice('hatch', p, 3)).toBeGreaterThan(partPrice('hatch', p, 2))
+      expect(partPrice('sports', p, 1)).toBeGreaterThan(partPrice('scooter', p, 1))
+    }
+  })
+
+  test('parts make a vehicle faster and firmer, and never touch the shared numbers', () => {
+    const before = JSON.stringify(TUNING.hatch)
+    const full = tuned('hatch', { ...plain, engine: 3, brakes: 3, tyres: 3, suspension: 3 })
+    const stock = tuned('hatch', plain)
+    expect(stock.tuning).toEqual(TUNING.hatch)
+    expect(full.top).toBeGreaterThan(stock.top)
+    for (const k of ['pull', 'power', 'brake', 'grip', 'spring'] as const)
+      expect(full.tuning[k]).toBeGreaterThan(stock.tuning[k])
+    expect(JSON.stringify(TUNING.hatch)).toBe(before)
+  })
+
+  test('selling to scrap never beats what a vehicle costs, and falls with each sale', () => {
+    for (const v of Object.values(VALUE))
+      expect(scrapPrice(v, 1, 0, true)).toBeLessThanOrEqual(v * 0.5)
+    expect(scrapPrice(11000, 1, 1, false)).toBeLessThan(scrapPrice(11000, 1, 0, false))
+    expect(scrapPrice(11000, 0.3, 0, false)).toBeLessThan(scrapPrice(11000, 1, 0, false))
+  })
+
+  test('buying papers for a stolen vehicle only to scrap it loses money', () => {
+    for (const kind of ['scooter', 'hatch', 'sports'] as const)
+      expect(
+        scrapPrice(VALUE[kind], 1, 0, true) - scrapPrice(VALUE[kind], 1, 0, false)
+      ).toBeLessThan(papersPrice(kind))
+  })
+
+  test('a broken build from a save becomes a safe one', () => {
+    const b = readBuild({ finish: 99, engine: -4, color: 'red', plate: '<b>', tyres: 2.7 })
+    expect(b).toMatchObject({ finish: 4, engine: 0, tyres: 2, plate: 'RJ27MW1559' })
+  })
+})
+
+describe('businesses', () => {
+  const tea = BUSINESSES[0]
+  const books = (o: Partial<Books> = {}): Books => ({
+    stock: FULL,
+    level: 0,
+    trouble: 0,
+    earned: 0,
+    ...o
+  })
+
+  test('a business pays until its stock runs out, however long you sleep', () => {
+    const k = books()
+    let total = 0
+    for (let day = 0; day < 30; day++) total += closeDay(tea, k)
+    expect(total).toBe(tea.income * FULL)
+    expect(k.earned).toBe(total)
+    expect(closeDay(tea, k)).toBe(0)
+  })
+
+  test('trouble stops the income without using stock', () => {
+    const k = books({ trouble: 5 })
+    expect(closeDay(tea, k)).toBe(0)
+    expect(k.stock).toBe(FULL)
+  })
+
+  test('every business earns its price back in 8 to 13 days, and dearer ones pay more a day', () => {
+    let last = 0
+    for (const b of BUSINESSES) {
+      expect(b.price / b.income).toBeGreaterThan(8)
+      expect(b.price / b.income).toBeLessThan(13)
+      expect(b.income).toBeGreaterThan(last)
+      last = b.income
+    }
+  })
+
+  test('ordering stock leaves a profit, and improving pays off', () => {
+    for (const b of BUSINESSES) {
+      const k = books({ stock: 0 })
+      expect(refillPrice(b, k)).toBeLessThan(b.income * FULL * 0.5)
+      expect(refillPrice(b, books())).toBe(0)
+      expect(incomeOf(b, STEPS)).toBeGreaterThan(b.income * 1.5)
+    }
+  })
+})
+
+describe('trouble', () => {
+  test('bills never take more than your cash, and hurt the rich more', () => {
+    expect(hospitalBill(100)).toBe(100)
+    expect(bailBill(50, 5)).toBe(50)
+    expect(hospitalBill(50000)).toBeGreaterThan(hospitalBill(5000))
+    expect(bailBill(20000, 4)).toBeGreaterThan(bailBill(20000, 1))
+    expect(hospitalBill(1e7)).toBeLessThanOrEqual(4250)
+  })
+
+  test('a bribe costs less than bail plus your weapons, and stops working above two stars', () => {
+    expect(bribePrice(1, 3000)).toBeLessThan(bailBill(3000, 1))
+    expect(bribePrice(2, 3000)).toBeGreaterThan(bribePrice(1, 3000))
+    expect(bribePrice(3, 3000)).toBe(0)
+    expect(keepsWeapons(2)).toBe(true)
+    expect(keepsWeapons(3)).toBe(false)
+  })
+
+  test('robbing pays less than honest story work', () => {
+    for (const r of [0, 1]) {
+      expect(tillCash('food', r)).toBeLessThan(400)
+      expect(tillCash('jeweller', r)).toBeLessThan(2000)
+      expect(walletCash(false, r)).toBeLessThan(120)
+    }
   })
 })

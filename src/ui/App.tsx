@@ -9,6 +9,7 @@ import { Pause } from './Pause'
 import { Phone } from './Phone'
 import { PlanBoard } from './PlanBoard'
 import { Shop } from './Shop'
+import { SwitchView } from './SwitchView'
 import { Title } from './Title'
 
 export function App() {
@@ -28,9 +29,21 @@ export function App() {
       {(screen === 'pause' || screen === 'map') && <Pause />}
       {screen === 'shop' && <Shop />}
       {screen === 'plan' && <PlanBoard />}
+      <SwitchView />
+      <Fade />
       <Cards />
       <ActivityCards />
     </div>
+  )
+}
+
+/** Black that covers the picture while you walk through a door or sleep. */
+function Fade() {
+  const on = useGame(s => s.dark)
+  return (
+    <div
+      className={`pointer-events-none fixed inset-0 bg-black transition-opacity duration-300 ${on ? '' : 'opacity-0'}`}
+    />
   )
 }
 

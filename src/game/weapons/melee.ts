@@ -135,7 +135,7 @@ export class Melee {
       if (t.pos.distanceTo(player.pos) > w.range + 0.45) return
       F.copy(t.pos).sub(player.pos).setY(0).normalize()
       const power = bare ? (last ? 0.9 : 0.4) : 0.8
-      this.land(t, w.damage * (last ? 1.35 : 1), power, last, !bare || !last ? 'head' : 'chest')
+      this.land(t, w.damage * (last ? 1.35 : 1) * this.g.economy.fist(), power, last, !bare || !last ? 'head' : 'chest')
     })
   }
 

@@ -115,6 +115,10 @@ export class View {
   private readonly lamps = new Lamps()
   private readonly lampAt = new THREE.Vector2(1e9, 0)
   lampsDirty = true
+  /** Lamps of the room you are in, as x, y, z of each. They replace the street lamps. */
+  indoors: Float32Array | null = null
+  /** Streets load around this place instead of the camera, while the camera hangs far above. */
+  loadAt: { x: number; z: number } | null = null
   private frame = 0
   preset: Preset
 
@@ -242,6 +246,10 @@ export class View {
 
   /** Every list of lamps close enough to light the streets around the player. */
   private *lampSets() {
+    if (this.indoors) {
+      yield this.indoors
+      return
+    }
     for (const t of this.streamer.nearTiles()) yield t.lamps
     for (const l of this.streamer.landmarks)
       if (l.lamps?.length && Math.hypot(l.x - this.focus.x, l.z - this.focus.z) < 700) yield l.lamps
@@ -251,12 +259,10 @@ export class View {
   render(dt: number) {
     const cam = this.camera
     shared.uTime.value += dt
-    this.streamer.update(
-      cam.position.x,
-      cam.position.z,
-      cam.position.y - this.ground.at(cam.position.x, cam.position.z),
-      cam.position.y
-    )
+    const { x, y, z } = cam.position
+    const at = this.loadAt
+    if (at) this.streamer.update(at.x, at.z, 2, this.ground.at(at.x, at.z) + 2)
+    else this.streamer.update(x, z, y - this.ground.at(x, z), y)
     this.streamer.cullLandmarks(cam.position.x, cam.position.z)
     this.trees.update(cam.position, this.streamer.trees())
     this.clutter.update(cam.position.x, cam.position.z, cam.position.y)

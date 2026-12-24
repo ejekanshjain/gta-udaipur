@@ -237,6 +237,11 @@ export class Police {
   }
 
   /** True while officers have the player covered and the player holds still. */
+  /** Whether an officer sees you, or did a moment ago. */
+  get watching() {
+    return this.unseen < 2.5
+  }
+
   get arresting() {
     return this.cuffs > 0.35
   }

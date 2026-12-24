@@ -317,11 +317,15 @@ export class Game {
   }
 
   /** Moves the player far away behind a loading screen. */
-  async travel(x: number, z: number, heading: number) {
+  async travel(x: number, z: number, heading: number, behind: 'loading' | 'switch' = 'loading') {
     const back = store.state.screen
-    store.set({ screen: 'loading', loading: { label: `Heading to ${areaAt(x, z)}`, done: 0 } })
+    const flying = behind === 'switch'
+    if (!flying)
+      store.set({ screen: 'loading', loading: { label: `Heading to ${areaAt(x, z)}`, done: 0 } })
+    this.view.loadAt = flying ? { x, z } : null
     this.input.active = false
     this.street.clear()
+    this.economy.clear()
     this.traffic.clear()
     this.talk.clear()
     this.life.clear()
@@ -330,10 +334,12 @@ export class Game {
     this.debris.clear()
     this.combat.clear()
     // Streets load around the camera, so a film shot left on would load the old place.
-    this.camera.shot = null
+    if (!flying) this.camera.shot = null
     this.player.place(x, z, heading)
-    this.camera.snap({ ...this.player.focus, heading })
+    if (!flying) this.camera.snap({ ...this.player.focus, heading })
     await this.ready((label, done) => store.set({ loading: { label, done } }))
+    this.view.loadAt = null
+    if (flying) return
     store.set({ screen: back === 'loading' ? 'play' : back })
     this.input.active = store.state.screen === 'play'
   }
@@ -388,7 +394,8 @@ export class Game {
     const v = p.inVehicle ? p.vehicle : null
     const flying = v?.spec.class === 'air' && v.position.y - this.surface(p.pos.x, p.pos.z) > 4
     // During a story mission you come back to its start, and after a death to the hospital.
-    const away = this.missions.anchor ?? (p.state === 'dead' ? HOSPITAL : null)
+    const away =
+      this.missions.anchor ?? (p.state === 'dead' ? HOSPITAL : this.economy.homes.doorstep)
     storeSave({
       version: 1,
       hero: p.hero,
@@ -398,7 +405,11 @@ export class Game {
       heading: p.heading,
       health: p.health > 0 ? p.health : 100,
       armour: p.armour,
-      ride: v && !away && !flying && !v.wrecked && v.health > 0.3 ? v.kind : null,
+      // Vehicles with papers come back by themselves.
+      ride:
+        v && !this.economy.rides.of(v) && !away && !flying && !v.wrecked && v.health > 0.3
+          ? v.kind
+          : null,
       hour: this.view.sky.hour,
       money: this.money,
       done: [...this.missions.done],
@@ -650,12 +661,15 @@ export class Game {
   }
 
   wasted() {
+    this.economy.feed.post('death')
     this.stats.deaths++
     this.sound.play('wasted')
     this.over('wasted')
   }
 
   busted() {
+    this.economy.caught(this.police.stars)
+    this.economy.feed.post('arrest')
     this.stats.arrests++
     this.sound.play('busted')
     this.player.frozen = true
@@ -696,9 +710,9 @@ export class Game {
     const x = this.world.nodes[near * 2] + 4
     const z = this.world.nodes[near * 2 + 1] + 2
     this.calm()
-    const fee = Math.min(this.money, kind === 'wasted' ? 400 : 600)
+    const { fee, strip } = this.economy.bill(kind)
     this.pay(-fee)
-    if (kind === 'busted') this.combat.strip()
+    if (strip) this.combat.strip()
     this.player.revive(x, z, at.heading)
     store.set({ screen: 'loading' })
     await this.travel(x, z, at.heading)
@@ -706,7 +720,9 @@ export class Game {
     this.input.active = true
     this.notify(
       kind === 'wasted' ? 'Maharana Bhupal Hospital' : 'Hathipol Police Station',
-      `You paid ₹${fee}.`,
+      kind === 'wasted'
+        ? `The treatment cost ₹${fee}.`
+        : `Bail cost ₹${fee}.${strip ? ' The police kept your weapons.' : ''}`,
       'bad'
     )
   }
@@ -787,6 +803,9 @@ export class Game {
       case 'switchHero':
         this.switchHero(c.id)
         break
+      case 'ledger':
+        this.economy.phone(c.act, c.id)
+        break
       case 'counter':
         this.economy.command(c)
         break
@@ -864,6 +883,7 @@ export class Game {
     if (screen !== 'phone') this.sound.pause(true)
     this.missions.publish()
     this.activities.publish()
+    if (screen === 'phone') this.economy.ledger()
     store.set({
       screen,
       stats: [
@@ -902,11 +922,7 @@ export class Game {
   }
 
   private switchHero(id: HeroId) {
-    if (id === this.player.hero || this.missions.active || this.player.inVehicle) return
-    this.player.switchTo(id)
-    store.set({ hero: id })
-    this.missions.refresh()
-    this.sound.play('uiSelect')
+    void this.economy.heroes.fly(id)
   }
 
   /** Opens the counter at the hardware shop. */
@@ -1015,11 +1031,11 @@ export class Game {
       this.host.update()
       this.markers.update(dt)
       this.weather.update(dt)
-      this.economy.update(dt)
+      this.economy.update(dt, real)
       this.cables.update()
       this.people.update(dt, view.camera)
       this.track(dt)
-    } else if (screen === 'title' || screen === 'loading') {
+    } else if (screen === 'title' || screen === 'loading' || screen === 'switch') {
       this.fleet.update(0, 0, view.camera, this.night)
       this.people.update(real, view.camera)
     }
@@ -1072,27 +1088,33 @@ export class Game {
     else if (input.hit('map')) this.pause('map')
     else if (input.hit('phone')) this.pause('phone')
     if (input.hit('camera')) this.camera.cycle()
+    if (input.hit('special')) this.economy.heroes.toggle()
     const wheel = input.held('wheel') && !(this.player.inVehicle && padInUse())
     if (wheel !== store.state.wheelOpen) store.set({ wheelOpen: wheel })
     const hero = input.held('hero') && !this.missions.active
     if (hero !== store.state.heroOpen) store.set({ heroOpen: hero })
-    this.slowTo = this.overAt ? 0.32 : wheel || hero ? 0.25 : this.cheats.tempo * this.tempo
+    this.slowTo = this.overAt
+      ? 0.32
+      : wheel || hero
+        ? 0.25
+        : this.cheats.tempo * this.tempo * this.economy.heroes.tempo
     if (this.player.state === 'foot' && input.hit('horn')) this.riding.whistle()
     const v = this.player.vehicle
     if (v && this.player.inVehicle) {
       if (input.hit('horn')) {
         this.traffic.hooted(v)
         this.fauna.startle(v.position, 13, 0.7)
-        this.sound.play(
-          v.spec.class === 'bike' || v.kind === 'auto'
-            ? 'hornBike'
-            : v.kind === 'bus'
-              ? 'hornBus'
-              : v.spec.class === 'heavy'
-                ? 'hornTruck'
-                : 'horn',
-          { at: v.position }
-        )
+        if (!this.economy.horn(v))
+          this.sound.play(
+            v.spec.class === 'bike' || v.kind === 'auto'
+              ? 'hornBike'
+              : v.kind === 'bus'
+                ? 'hornBus'
+                : v.spec.class === 'heavy'
+                  ? 'hornTruck'
+                  : 'horn',
+            { at: v.position }
+          )
       }
       if (input.hit('radio') && v.spec.class !== 'air') {
         this.station = (this.station + 1) % (this.sound.stations.length + 1)

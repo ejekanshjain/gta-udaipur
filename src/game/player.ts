@@ -251,7 +251,7 @@ export class Player {
     this.wantX = s * my - c * mx
     this.wantZ = c * my + s * mx
     const sprint = input.held('sprint') && push > 0.5 && this.stamina > 0.02 && !this.aiming
-    this.stamina = THREE.MathUtils.clamp(this.stamina + (sprint ? -dt / 14 : dt / 7), 0, 1)
+    this.stamina = THREE.MathUtils.clamp(this.stamina + (sprint ? -dt / this.g.economy.wind : dt / 7), 0, 1)
     this.wantSpeed =
       push *
       (this.aiming || this.g.combat.stealth.sneaking

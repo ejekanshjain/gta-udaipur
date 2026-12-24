@@ -8,6 +8,7 @@ import { HeroSwitch } from './HeroSwitch'
 import { Icon, WeaponArt } from './icons'
 import { Cap, Keyed } from './Keys'
 import { Minimap } from './Minimap'
+import { Special } from './SwitchView'
 import { Bubbles, Joke, TalkMenu } from './Talk'
 import { clockText, HEROES, hindi, money } from './text'
 import { WeaponWheel } from './WeaponWheel'
@@ -901,6 +902,9 @@ export function Hud() {
       <Vitals />
       <Bubbles />
       <Joke />
+      <div className="absolute bottom-[2.2rem] left-[21rem]">
+        <Special />
+      </div>
       <BottomCentre />
       <BottomRight />
       <TalkMenu />

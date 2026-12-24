@@ -19,6 +19,7 @@ export type Button =
   | 'map'
   | 'phone'
   | 'hero'
+  | 'special'
   | 'up'
   | 'down'
   | 'yawLeft'
@@ -42,7 +43,8 @@ const KEYS: Record<string, Button[]> = {
   KeyP: ['pause'],
   KeyM: ['map'],
   KeyT: ['phone'],
-  KeyX: ['hero']
+  KeyX: ['hero'],
+  KeyZ: ['special']
 }
 
 /** The wheel button picks what you scrolled to in a conversation. */
@@ -218,6 +220,12 @@ export class Input {
     this.lookY += ly * Math.abs(ly) * 2.3 * dt
     this.gas = Math.max(this.gas, pad.buttons[7]?.value ?? 0)
     this.brake = Math.max(this.brake, pad.buttons[6]?.value ?? 0)
+    // Pressing both sticks in is the ability. Alone they keep their own jobs.
+    const both = !!pad.buttons[10]?.pressed && !!pad.buttons[11]?.pressed
+    if (both && !this.padDown.has('special')) {
+      this.padDown.add('special')
+      this.set('special', true)
+    } else if (!both && this.padDown.delete('special')) this.set('special', false)
     PAD.forEach((list, i) => {
       const p = (pad.buttons[i]?.value ?? 0) > 0.4
       for (const b of list) {

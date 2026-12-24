@@ -29,8 +29,7 @@ const SPOTS: [id: string, name: string, x: number, z: number][] = [
 
 const SHOPS: { id: string; name: string; kind: Blip['kind']; x: number; z: number }[] = [
   { id: 'arms', name: 'Bheru Hardware', kind: 'shop', x: 455, z: -1040 },
-  { id: 'clinic', name: 'City Clinic', kind: 'hospital', x: 905, z: -1300 },
-  { id: 'garage', name: 'Pappu Garage', kind: 'garage', x: 1380, z: -180 }
+  { id: 'clinic', name: 'City Clinic', kind: 'hospital', x: 905, z: -1300 }
 ]
 
 /** Share of the reward that a replay pays. */

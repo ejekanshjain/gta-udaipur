@@ -6,13 +6,15 @@ import { hex, MeshBuilder, type Rgb, shade, WHITE } from '../../world/mesh'
 import { at, awningCloth, hangings, panel, type Spot, wares } from '../../world/props'
 import { hash, random } from '../../world/rand'
 import { Solid } from '../../world/tile'
-import type { Shop, ShopKind } from './places'
+import { DRIVE_IN, type Shop, type ShopKind } from './places'
 
-/** Half the length of a stall along the street, and how far it reaches back. */
-export const HALF = 1.75
-export const DEPTH = 2.5
-/** How far behind the front edge the keeper stands. */
-export const KEEPER_AT = -1.35
+/** Half the length along the street, how far it reaches back, and where the keeper stands: along, then out from the front edge. */
+const SIZE = {
+  stall: { half: 1.75, depth: 2.5, keeper: [0, -1.35] },
+  shed: { half: 4.3, depth: 7, keeper: [3.1, -3.4] }
+} as const
+export const sizeOf = (kind: ShopKind) => (DRIVE_IN.has(kind) ? SIZE.shed : SIZE.stall)
+const { half: HALF, depth: DEPTH } = SIZE.stall
 
 const STYLE: Record<
   ShopKind,
@@ -21,7 +23,10 @@ const STYLE: Record<
   clothes: { back: L.SH_CLOTH, paint: '#b7472f', cloth: '#c23b6b', goods: 2, hang: 0 },
   barber: { back: L.SH_GLASS, paint: '#2f6f8a', cloth: '#2f7fb0', goods: 4, hang: 0 },
   jeweller: { back: L.SH_BANGLES, paint: '#7a2f5a', cloth: '#7c4aa0', goods: 3, hang: 1 },
-  food: { back: L.SH_KIRANA, paint: '#3f7a4f', cloth: '#e8a02c', goods: 1, hang: 1 }
+  food: { back: L.SH_KIRANA, paint: '#3f7a4f', cloth: '#e8a02c', goods: 1, hang: 1 },
+  garage: { back: L.TIN, paint: '#2f5f9a', cloth: '#e8a02c', goods: 4, hang: 1 },
+  tow: { back: L.TIN, paint: '#7a6a4a', cloth: '#e8a02c', goods: 4, hang: 1 },
+  scrap: { back: L.TIN, paint: '#8a4a2f', cloth: '#e8a02c', goods: 4, hang: 1 }
 }
 const TIMBER: Rgb = [150, 108, 72]
 const STEEL: Rgb = [178, 182, 186]
@@ -54,6 +59,24 @@ function board(name: string, hindi: string, paint: string) {
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
   return t
+}
+
+/** A painted board that glows a little at night. */
+export function hangSign(name: string, hindi: string, paint: string, wide: number) {
+  const map = board(name, hindi, paint)
+  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.6 })
+  patch(material, 'shop-board', {
+    emissive: 'totalEmissiveRadiance += diffuseColor.rgb * uNight * 0.5;'
+  })
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide * 0.175), material)
+  return {
+    mesh,
+    dispose() {
+      mesh.geometry.dispose()
+      material.dispose()
+      map.dispose()
+    }
+  }
 }
 
 /** A shop you can walk up to: a counter open to the street, a stocked back wall, an awning, and a painted board. */
@@ -140,30 +163,7 @@ export function buildStall(shop: Shop, y: number, city: THREE.Material) {
     solid.box(ux, y - 0.4, uz, 0.06, 3, DEPTH / 2, s.dx, s.dz)
   }
 
-  const group = new THREE.Group()
-  const body = new THREE.Mesh(toGeometry(m.build()), city)
-  body.position.set(shop.x, 0, shop.z)
-  body.castShadow = body.receiveShadow = true
-  const map = board(shop.name, shop.hindi, style.paint)
-  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.6 })
-  patch(material, 'shop-board', {
-    emissive: 'totalEmissiveRadiance += diffuseColor.rgb * uNight * 0.5;'
-  })
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 0.1, 0.62), material)
-  const [bx, bz] = at(s, 0, 0.1)
-  sign.position.set(bx, y + 2.96, bz)
-  sign.rotation.y = Math.atan2(s.dz, -s.dx)
-  group.add(body, sign)
-  return {
-    group,
-    solid: { pos: new Float32Array(solid.pos), index: new Uint32Array(solid.index) },
-    dispose() {
-      body.geometry.dispose()
-      sign.geometry.dispose()
-      material.dispose()
-      map.dispose()
-    }
-  }
+  return finish(shop, m, solid, city, y + 2.96, HALF * 2 + 0.1)
 }
 
 /** A stove with a wide pan, a kettle, and a row of clay cups. */
@@ -229,4 +229,143 @@ function chair(m: MeshBuilder, s: Spot, y: number) {
   const [c, d] = at(s, 1.05, 0.2)
   m.box(c, y + 0.5, d, 0.25, 0.55, 0.05, s.dx, s.dz, L.PAINT, red, 1)
   m.box(c, y + 1.08, d, 0.13, 0.14, 0.04, s.dx, s.dz, L.PAINT, shade(WHITE, 0.2), 1)
+}
+
+/** A workshop you drive into: a concrete floor with a ramp, tin walls, a bench, and old tyres. */
+export function buildShed(
+  shop: Shop,
+  y: number,
+  ground: (x: number, z: number) => number,
+  city: THREE.Material
+) {
+  const { half, depth } = SIZE.shed
+  const m = new MeshBuilder(shop.x, shop.z)
+  const solid = new Solid()
+  const r = random(hash(shop.x, shop.z) * 1e9)
+  const s: Spot = { x: shop.x, y, z: shop.z, dx: shop.dx, dz: shop.dz }
+  const paint = hex(STYLE[shop.kind].paint)
+  type Size = readonly [hx: number, tall: number, hz: number]
+  const box = (
+    u: number,
+    v: number,
+    h: number,
+    [hx, tall, hz]: Size,
+    layer: number,
+    c: Rgb,
+    uv = 1,
+    hard = true
+  ) => {
+    const p = at(s, u, v)
+    m.box(p[0], y + h, p[1], hx, tall, hz, s.dx, s.dz, layer, c, uv)
+    if (hard) solid.box(p[0], y + h, p[1], hx, tall, hz, s.dx, s.dz)
+  }
+  box(0, -depth / 2, -1.2, [half, 1.2, depth / 2], L.CONCRETE, [150, 146, 140], 1 / 3)
+  // The ramp ends on the real street, whatever its slope.
+  const corner = (u: number, v: number): [number, number, number] => {
+    const [x, z] = at(s, u, v)
+    return [x, v ? ground(x, z) - 0.04 : y, z]
+  }
+  const ramp = [corner(-half, 2), corner(half, 2), corner(half, 0), corner(-half, 0)] as const
+  const flat: [number, number][] = [
+    [0, 0],
+    [3, 0],
+    [3, 0.7],
+    [0, 0.7]
+  ]
+  const up = [ramp[1], ramp[0], ramp[3], ramp[2]] as const
+  m.quad(ramp, flat, L.CONCRETE, [142, 138, 132])
+  m.quad(up, flat, L.CONCRETE, [142, 138, 132])
+  solid.quad(ramp[0], ramp[1], ramp[2], ramp[3])
+  solid.quad(up[0], up[1], up[2], up[3])
+  for (const k of [-1, 1]) {
+    box(k * (half - 0.08), -depth / 2, 0, [0.08, 4.1, depth / 2], L.TIN, [176, 172, 164], 1 / 2)
+    // A painted band runs round the inside at knee height.
+    box(k * (half - 0.19), -depth / 2, 0, [0.03, 1.1, depth / 2 - 0.2], L.PAINT, paint, 1, false)
+    box(k * (half - 0.1), -0.1, 0, [0.12, 4.2, 0.12], L.PAINT, shade(paint, 0.7))
+    box(k * 1.8, -depth / 2, 4.05, [0.05, 0.06, 1.4], L.PAINT, WHITE, 1, false)
+  }
+  box(0, -depth + 0.08, 0, [half, 4.1, 0.08], L.TIN, [166, 162, 154], 1 / 2)
+  box(0, -depth + 0.19, 0, [half - 0.16, 1.1, 0.03], L.PAINT, paint, 1, false)
+  const eave = (u: number, v: number, h: number) => {
+    const p = at(s, u, v)
+    return [p[0], y + h, p[1]] as const
+  }
+  const roof = [
+    eave(-half - 0.3, 0.7, 4.15),
+    eave(half + 0.3, 0.7, 4.15),
+    eave(half + 0.3, -depth - 0.2, 4.75),
+    eave(-half - 0.3, -depth - 0.2, 4.75)
+  ] as const
+  const uv: [number, number][] = [
+    [0, 0],
+    [3, 0],
+    [3, 2.5],
+    [0, 2.5]
+  ]
+  m.quad(roof, uv, L.TIN, [168, 164, 156])
+  m.quad([roof[1], roof[0], roof[3], roof[2]], [uv[1], uv[0], uv[3], uv[2]], L.TIN, [150, 146, 138])
+  // The bench along the back, its tool board, and stacks of old tyres.
+  box(-0.6, -depth + 0.62, 0, [2.6, 0.86, 0.38], L.WOOD, TIMBER, 1 / 2)
+  const [cx, cz] = at(s, -0.6, -depth + 0.24)
+  wares(m, { ...s, y: y + 0.87, x: cx, z: cz }, 2.4, 0.6, 4, () => r() * 0.35)
+  box(-0.6, -depth + 0.2, 1.5, [2.4, 1, 0.03], L.WOOD, [120, 88, 60], 1 / 2, false)
+  for (let i = 0; i < 11; i++) {
+    const tall = 0.34 + (i % 4) * 0.08
+    const c: Rgb = i % 3 ? STEEL : [150, 40, 34]
+    box(
+      -2.7 + i * 0.42,
+      -depth + 0.25,
+      1.68 + (i % 3) * 0.12,
+      [0.025, tall, 0.02],
+      L.PAINT,
+      c,
+      1,
+      false
+    )
+  }
+  const tyre: [number, number][] = [
+    [0.17, 0],
+    [0.33, 0.01],
+    [0.36, 0.1],
+    [0.33, 0.19],
+    [0.17, 0.2]
+  ]
+  for (const [u, v, n] of [
+    [-3.6, -5.9, 4],
+    [-3.55, -5.05, 3],
+    [3.55, -6.1, 5]
+  ]) {
+    const [x, z] = at(s, u, v)
+    for (let k = 0; k < n; k++) m.lathe(x, y + k * 0.2, z, tyre, 14, L.PAINT, [34, 34, 36])
+    solid.box(x, y, z, 0.33, n * 0.2, 0.33, s.dx, s.dz)
+  }
+  return finish(shop, m, solid, city, y + 4.55, half * 1.7)
+}
+
+/** Turns the shapes into one mesh, hangs the painted board over the front, and hands back what physics needs. */
+function finish(
+  shop: Shop,
+  m: MeshBuilder,
+  solid: Solid,
+  city: THREE.Material,
+  high: number,
+  wide: number
+) {
+  const group = new THREE.Group()
+  const body = new THREE.Mesh(toGeometry(m.build()), city)
+  body.position.set(shop.x, 0, shop.z)
+  body.castShadow = body.receiveShadow = true
+  const sign = hangSign(shop.name, shop.hindi, STYLE[shop.kind].paint, wide)
+  const [bx, bz] = at({ ...shop, y: 0 }, 0, DRIVE_IN.has(shop.kind) ? 0.75 : 0.12)
+  sign.mesh.position.set(bx, high, bz)
+  sign.mesh.rotation.y = Math.atan2(shop.dz, -shop.dx)
+  group.add(body, sign.mesh)
+  return {
+    group,
+    solid: { pos: new Float32Array(solid.pos), index: new Uint32Array(solid.index) },
+    dispose() {
+      body.geometry.dispose()
+      sign.dispose()
+    }
+  }
 }

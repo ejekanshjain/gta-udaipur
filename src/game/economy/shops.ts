@@ -4,9 +4,11 @@ import type { Npc } from '../npc'
 import type { CounterRow, HeroId } from '../store'
 import { DISHES, dish, GARMENTS, type Garment, garment, type Slot } from './catalog'
 import type { Desk } from './counter'
+import { garageDesk } from './garage'
 import type { Economy } from './index'
-import { SHOPS, type Shop, type ShopKind } from './places'
-import { buildStall, HALF, KEEPER_AT } from './stall'
+import { DRIVE_IN, SHOPS, type Shop } from './places'
+import { buildShed, buildStall, sizeOf } from './stall'
+import { scrapDesk, towDesk } from './yard'
 
 const V = new THREE.Vector3()
 /** Stalls appear and their keepers come to work inside this distance. */
@@ -14,7 +16,8 @@ const NEAR = 130
 const FAR = 170
 
 /** What each kind of shop has on its shelves. */
-const RACKS: Record<Exclude<ShopKind, 'food'>, [name: string, slots: Slot[]][]> = {
+type Rack = 'clothes' | 'barber' | 'jeweller'
+const RACKS: Record<Rack, [name: string, slots: Slot[]][]> = {
   clothes: [
     ['Outfits', ['outfit']],
     ['Sunglasses', ['eyes']]
@@ -79,6 +82,37 @@ interface Open {
   shutUntil: number
 }
 
+/** Turns the hero to face the street, where the camera stands. */
+export function posing(
+  g: Game,
+  to: { dx: number; dz: number },
+  slot: () => Slot,
+  far = 3.5
+): Desk['frame'] {
+  const { player } = g
+  const base = Math.atan2(to.dz, -to.dx)
+  return (shot, turn) => {
+    player.heading = base + turn
+    const s = slot()
+    const near = FACE.has(s)
+    const hands = s === 'hands'
+    const h = player.person.eyeHeight
+    const dist = near ? 1.05 : hands ? 1.45 : far
+    const up = near ? h - (s === 'neck' ? 0.22 : s === 'head' ? -0.03 : 0.02) : hands ? 1.28 : 0.94
+    // The panel covers the left third, so the hero stands right of the middle.
+    const side = near ? 0.24 : hands ? 0.34 : 0.85
+    const [fx, fz] = [to.dz, -to.dx]
+    const p = player.pos
+    shot.fov = near ? 34 : 36
+    shot.eye.set(
+      p.x + fx * dist + fz * side * 0.2,
+      p.y + up + (near ? 0.03 : 0.35),
+      p.z + fz * dist - fx * side * 0.2
+    )
+    shot.look.set(p.x - fz * side, p.y + up, p.z + fx * side)
+  }
+}
+
 /** The stalls near you, the people behind them, and what happens when you step up to one. */
 export class Shops {
   private readonly open = new Map<string, Open>()
@@ -92,13 +126,22 @@ export class Shops {
   /** The shop whose counter you stand at. */
   here() {
     const p = this.g.player
-    if (p.inVehicle || p.state !== 'foot') return null
+    if (!p.inVehicle && p.state !== 'foot') return null
     for (const o of this.open.values()) {
+      const drive = DRIVE_IN.has(o.shop.kind)
+      if (p.inVehicle && !drive) continue
+      const { half, depth } = sizeOf(o.shop.kind)
       const dx = p.pos.x - o.shop.x
       const dz = p.pos.z - o.shop.z
       const u = dx * o.shop.dx + dz * o.shop.dz
       const v = dx * o.shop.dz - dz * o.shop.dx
-      if (Math.abs(u) < HALF && v > -0.4 && v < 2.2 && Math.abs(p.pos.y - o.y) < 1.5) return o
+      if (
+        Math.abs(u) < half &&
+        v > (drive ? -depth : -0.4) &&
+        v < (p.inVehicle ? 3.5 : 2.2) &&
+        Math.abs(p.pos.y - o.y) < 2
+      )
+        return o
     }
     return null
   }
@@ -113,22 +156,58 @@ export class Shops {
   prompt() {
     const o = this.here()
     if (!o) return ''
+    if (o.shop.kind === 'garage') {
+      if (this.closed(o)) return `Nobody is working at ${o.shop.name}`
+      if (!this.g.player.inVehicle) return 'Drive a vehicle in and they will work on it'
+      if (this.g.police.stars && this.g.police.watching)
+        return 'Lose the police first. They can see you'
+      return `Press {E} to work on your ${this.g.player.vehicle?.spec.name}`
+    }
     if (this.g.police.stars) return `${o.shop.keeperName} won’t serve you while police are around`
     const h = this.g.view.sky.hour
     if (h < o.shop.hours[0] || h >= o.shop.hours[1])
       return `${o.shop.name} opens at ${o.shop.hours[0]}:00`
+    if (this.e.street.robbed(o.shop.id)) return `${o.shop.name} was robbed. It opens again tomorrow`
     if (this.closed(o)) return `Nobody is serving at ${o.shop.name}`
+    if (o.shop.kind === 'tow') return 'Press {E} to collect a towed vehicle'
+    if (o.shop.kind === 'scrap')
+      return this.g.player.inVehicle
+        ? `Press {E} to sell this ${this.g.player.vehicle?.spec.name}`
+        : 'Kalu buys vehicles, no questions. Drive one in'
     return `Press {E} to ${o.shop.kind === 'food' ? 'eat at' : 'shop at'} ${o.shop.name}`
   }
 
   use() {
     const o = this.here()
-    if (!o || this.g.police.stars || this.closed(o)) return !!o
-    const desk = o.shop.kind === 'food' ? this.kitchen(o) : this.rack(o)
+    if (!o) return false
+    const { g, e } = this
+    const { kind } = o.shop
+    const v = g.player.inVehicle ? g.player.vehicle : null
+    if (
+      this.closed(o) ||
+      e.street.robbed(o.shop.id) ||
+      (g.police.stars && (kind !== 'garage' || g.police.watching))
+    )
+      return true
+    if ((kind === 'garage' || kind === 'scrap') && !v) return true
+    const desk =
+      kind === 'garage' && v
+        ? garageDesk(g, e, o.shop, v, o.y)
+        : kind === 'scrap' && v
+          ? scrapDesk(g, e, o.shop, v, o.y)
+          : kind === 'tow'
+            ? towDesk(g, e, o.shop, o.y)
+            : kind === 'food'
+              ? this.kitchen(o)
+              : this.rack(o)
+    if (typeof desk === 'string') {
+      g.notify(o.shop.keeperName, desk)
+      return true
+    }
     if (desk) this.e.counter.open(desk)
     else {
       this.react(o, false)
-      this.g.notify(o.shop.keeperName, GREET[o.shop.kind][this.g.player.hero])
+      this.g.notify(o.shop.keeperName, GREET[kind as Rack][this.g.player.hero])
     }
     return true
   }
@@ -152,13 +231,17 @@ export class Shops {
   private raise(shop: Shop) {
     const { g } = this
     let y = g.ground.at(shop.x, shop.z)
-    for (const u of [-HALF, HALF])
-      for (const v of [0, -2.4])
+    const { half, depth } = sizeOf(shop.kind)
+    for (const u of [-half, half])
+      for (const v of [0, -depth])
         y = Math.max(
           y,
           g.ground.at(shop.x + shop.dx * u + shop.dz * v, shop.z + shop.dz * u - shop.dx * v)
         )
-    const stall = buildStall(shop, y, g.view.cityMaterial)
+    const city = g.view.cityMaterial
+    const stall = DRIVE_IN.has(shop.kind)
+      ? buildShed(shop, y, (x, z) => g.ground.at(x, z), city)
+      : buildStall(shop, y, city)
     g.view.scene.add(stall.group)
     g.physics.addStatic(`shop:${shop.id}`, stall.solid)
     this.open.set(shop.id, { shop, stall, y, keeper: null, greeted: false, shutUntil: 0 })
@@ -185,9 +268,10 @@ export class Shops {
     if (o.keeper?.gone) o.keeper = null
     const d = Math.hypot(shop.x - g.player.pos.x, shop.z - g.player.pos.z)
     if (!o.keeper) {
-      if (!working || g.time < o.shutUntil || d > 70) return
-      const x = shop.x + shop.dz * KEEPER_AT
-      const z = shop.z - shop.dx * KEEPER_AT
+      if (!working || g.time < o.shutUntil || d > 70 || this.e.street.robbed(shop.id)) return
+      const [u, v] = sizeOf(shop.kind).keeper
+      const x = shop.x + shop.dx * u + shop.dz * v
+      const z = shop.z + shop.dz * u - shop.dx * v
       const n = g.crowd.spawnNpc(shop.keeper, x, z, Math.atan2(shop.dz, -shop.dx))
       n.pos.y = o.y + 0.08
       n.keep = true
@@ -207,8 +291,9 @@ export class Shops {
       o.keeper = null
       return
     }
+    if (!DRIVE_IN.has(shop.kind) && d < 9 && this.e.street.threaten(shop, n)) return
     // The floor of the stall sits above the pavement that the crowd walks on.
-    n.pos.y = o.y + 0.08
+    n.pos.y = o.y + (DRIVE_IN.has(shop.kind) ? 0 : 0.08)
     n.turn(Math.atan2(shop.dz, -shop.dx), dt, 4)
     if (d < 5 && !o.greeted) {
       o.greeted = true
@@ -229,43 +314,13 @@ export class Shops {
     p.play(ok ? 'talk' : 'shrug', { loop: false, upper: true })
   }
 
-  /** Turns the hero to face the street, where the camera stands. */
-  private pose(o: Open, slot: () => Slot): Desk['frame'] {
-    const { player } = this.g
-    const base = Math.atan2(o.shop.dz, -o.shop.dx)
-    return (shot, turn) => {
-      player.heading = base + turn
-      const s = slot()
-      const near = FACE.has(s)
-      const hands = s === 'hands'
-      const h = player.person.eyeHeight
-      const dist = near ? 1.05 : hands ? 1.45 : 3.5
-      const up = near
-        ? h - (s === 'neck' ? 0.22 : s === 'head' ? -0.03 : 0.02)
-        : hands
-          ? 1.28
-          : 0.94
-      // The panel covers the left third, so the hero stands right of the middle.
-      const side = near ? 0.24 : hands ? 0.34 : 0.85
-      const [fx, fz] = [o.shop.dz, -o.shop.dx]
-      const p = player.pos
-      shot.fov = near ? 34 : 36
-      shot.eye.set(
-        p.x + fx * dist + fz * side * 0.2,
-        p.y + up + (near ? 0.03 : 0.35),
-        p.z + fz * dist - fx * side * 0.2
-      )
-      shot.look.set(p.x - fz * side, p.y + up, p.z + fx * side)
-    }
-  }
-
   /** Clothes, turbans, jewellery, and haircuts: what you look at goes on at once, and you pay to keep it. */
   private rack(o: Open): Desk | null {
     const { g, e } = this
     const hero = g.player.hero
     const { wardrobe, counter } = e
     const { kind } = o.shop
-    const racks = RACKS[kind as Exclude<ShopKind, 'food'>]
+    const racks = RACKS[kind as Rack]
       .map(([name, slots]) => ({
         name,
         list: GARMENTS.filter(x => x.hero === hero && slots.includes(x.slot))
@@ -279,7 +334,7 @@ export class Shops {
       hindi: o.shop.hindi,
       keeper: o.shop.keeperName,
       face: FACES[o.shop.keeper],
-      greeting: GREET[kind][hero],
+      greeting: GREET[kind as Rack][hero],
       verb: 'Buy',
       turns: true,
       shelves: () =>
@@ -316,7 +371,7 @@ export class Shops {
         e.changed()
         return now?.id !== x.id && was?.id === x.id ? say('off') : price ? say('sold') : say('worn')
       },
-      frame: this.pose(o, () => slot),
+      frame: posing(g, o.shop, () => slot),
       close: () => {
         g.player.person.stop('handsUp')
         wardrobe.dress(g.player.person, hero)
@@ -358,7 +413,7 @@ export class Shops {
         e.meals.eat(d)
         return say('food')
       },
-      frame: this.pose(o, () => 'outfit'),
+      frame: posing(g, o.shop, () => 'outfit'),
       close: () => e.meals.stop()
     }
   }
@@ -369,8 +424,9 @@ export class Shops {
         id: s.id,
         x: s.x,
         z: s.z,
-        kind:
-          s.kind === 'food'
+        kind: DRIVE_IN.has(s.kind)
+          ? ('garage' as const)
+          : s.kind === 'food'
             ? ('food' as const)
             : s.kind === 'clothes'
               ? ('clothes' as const)
@@ -380,7 +436,7 @@ export class Shops {
   }
 }
 
-const GREET: Record<ShopKind, Record<HeroId, string>> = {
+const GREET: Record<Rack, Record<HeroId, string>> = {
   clothes: {
     veer: 'Padharo sa! That shirt has seen some accidents. Let me help.',
     meera: 'Padharo sa! New leheriya came from the dyers this morning.'
@@ -392,8 +448,7 @@ const GREET: Record<ShopKind, Record<HeroId, string>> = {
   jeweller: {
     veer: 'For you, or for someone you will not name?',
     meera: 'Hands first. Then we talk about gold.'
-  },
-  food: { veer: '', meera: '' }
+  }
 }
 
 /** A garment as a counter row. Its price follows the colour you look at. */

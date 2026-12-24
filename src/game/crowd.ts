@@ -285,6 +285,7 @@ export class Crowd {
 
   /** Bystanders react to someone being hurt. */
   witness(victim: Npc, by: 'player' | 'other', dead: boolean) {
+    if (by === 'player') this.g.economy.street.hurt(victim, dead)
     if (victim.team === 'gang' && by === 'player' && !dead) return
     this.scare(victim.pos, dead ? 32 : 13)
     if (victim.alive && victim.team === 'civilian' && !victim.keep) {

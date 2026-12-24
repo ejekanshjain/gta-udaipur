@@ -72,10 +72,15 @@ export class Markers {
   }
 
   /** Keeps an arrow and a blip on a moving point. Returns a function that removes them. */
-  follow(at: THREE.Vector3, kind: Blip['kind'], label: string) {
+  follow(at: THREE.Vector3, kind: Blip['kind'], label: string, through = false) {
     const c = new THREE.Color(COLORS[kind] ?? '#ffc93c').multiplyScalar(1.8)
     const arrow = new THREE.Mesh(this.cone, new THREE.MeshBasicMaterial({ color: c, fog: false }))
     arrow.layers.set(1)
+    // Some marks show through walls.
+    if (through) {
+      ;(arrow.material as THREE.Material).depthTest = false
+      arrow.renderOrder = 9
+    }
     this.group.add(arrow)
     const f: Follow = { at, kind, label, arrow, id: `follow-${this.next++}` }
     this.follows.add(f)

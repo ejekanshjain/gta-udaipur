@@ -12,6 +12,7 @@ export type Screen =
   | 'map'
   | 'phone'
   | 'desk'
+  | 'switch'
   | 'shop'
   /** The robbery board. */
   | 'plan'
@@ -110,6 +111,60 @@ export interface Message {
   read: boolean
 }
 
+/** What someone in the city wrote about you. */
+export interface FeedPost {
+  id: number
+  who: string
+  /** Which painted portrait they use. */
+  face: number
+  text: string
+  /** Minutes since midnight, on which day. */
+  at: number
+  day: number
+  likes: number
+}
+
+/** What the phone knows about everything you own. The game fills it when you open the phone. */
+export interface Ledger {
+  /** Rupees all open businesses pay each midnight. */
+  income: number
+  homes: {
+    id: string
+    name: string
+    owned: boolean
+    price: number
+    parking: string
+    x: number
+    z: number
+  }[]
+  trades: {
+    id: string
+    name: string
+    owned: boolean
+    price: number
+    income: number
+    /** Days of stock left, out of how many. */
+    stock: [number, number]
+    trouble: boolean
+    refill: number
+    x: number
+    z: number
+  }[]
+  rides: {
+    id: number
+    name: string
+    plate: string
+    where: string
+    insured: boolean
+    /** 0 to 1. */
+    health: number
+    towed: boolean
+    x: number
+    z: number
+  }[]
+  skills: { name: string; value: number; grows: string; gives: string }[]
+}
+
 /** One thing on a counter. */
 export interface CounterRow {
   id: string
@@ -117,6 +172,8 @@ export interface CounterRow {
   note: string
   /** Rupees, or null when nothing is for sale, such as a line of facts. */
   price: number | null
+  /** True when you receive the price instead of paying it. */
+  gain?: boolean
   /** What it is to you now. Leave it out for something you can buy. */
   state?: 'on' | 'owned' | 'locked'
   /** Colours to choose from, and the one shown. */
@@ -238,6 +295,16 @@ export interface GameState {
   heroOpen: boolean
   /** True during a conversation: bars close in and the HUD hides. */
   cinema: boolean
+  /** Money in the bank, which shops take by card. */
+  bank: number
+  feed: FeedPost[]
+  ledger: Ledger | null
+  /** The hero's ability: how full its meter is, and whether it runs now. */
+  special: { charge: number; on: boolean }
+  /** The flight between heroes: who you fly to, and which cut of the camera you are on. */
+  switching: { to: HeroId; step: number } | null
+  /** True while the picture fades to black, such as when you walk through a door or sleep. */
+  dark: boolean
   /** The shop, garage, or front door you stand at. */
   desk: CounterView | null
   /** The start card of the activity you are looking at. */
@@ -338,6 +405,12 @@ const initial: GameState = {
   hit: null,
   heroOpen: false,
   cinema: false,
+  bank: 0,
+  feed: [],
+  ledger: null,
+  special: { charge: 1, on: false },
+  switching: null,
+  dark: false,
   desk: null,
   activity: null,
   result: null,
@@ -381,6 +454,8 @@ export type Command =
   | { do: 'readMessages'; from: string }
   /** You pressed the shutter in the phone camera. */
   | { do: 'photo' }
+  /** From a phone app: have stock sent to a business, or a vehicle of yours brought to you. */
+  | { do: 'ledger'; act: 'stock' | 'bring'; id: string }
   /** At a counter: change the tab, look at a thing, choose its colour, buy or use it, turn what is on show, or leave. */
   | { do: 'counter'; act: 'tab' | 'turn'; n: number }
   | { do: 'counter'; act: 'see' | 'pick'; id: string }

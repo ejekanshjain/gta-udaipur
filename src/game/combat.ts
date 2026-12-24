@@ -346,7 +346,9 @@ export class Combat {
     const hip = player.aiming ? 1 : 2.4
     const blind = this.cover.blind && !player.aiming ? 0.05 : 0
     return (
-      (w.spread * hip * sight + this.bloom + moving) * steady + (player.aiming ? 0 : 0.012) + blind
+      (w.spread * hip * sight + this.bloom + moving) * steady * this.g.economy.hands +
+      (player.aiming ? 0 : 0.012) +
+      blind
     )
   }
 
@@ -903,6 +905,7 @@ export class Combat {
 
   /** A vehicle blowing up, or a blast in a mission. */
   explode(at: THREE.Vector3, radius = 7) {
+    this.g.economy.street.blast(at, radius)
     this.blasts.explode(at, radius, 0.85, 'other', true)
     // Fuel burns on the ground round the wreck.
     for (let i = 0; i < 5; i++) {
