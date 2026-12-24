@@ -17,6 +17,11 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Vehicle on a street that has not loaded | Stays on the ground | Fell through the world | fast | fixed |
 | Get in from the front corner of a bus, truck, or plane | Walks to the door | No way in, though you stood beside it | game | fixed |
 | Find a boat, helicopter, plane, or sports car outside missions | Some wait at ghats, the airport, and hotels | There were none | game | fixed |
+| Leave a helicopter | The rotor winds down | It spun forever | fast | fixed |
+| Hold climb in the plane | Climbs without stalling | Slowed to 47 km/h, close to a stall | fast | fixed |
+| Chase camera beside a bus in traffic | Never inside another vehicle | Filled the picture with the inside of the bus | game | fixed |
+| Bus and truck driver's door | The hero opens a door and climbs in | He gets to the seat, but slides through the closed panel | game | open, boarding |
+| First-person view in a car | Hands on the wheel, clear road ahead | As expected | game | fine |
 
 ## Traffic
 
@@ -37,3 +42,9 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Helicopter at five stars | Finds you and circles | Never caught up, and its rotors stood still | fast | fixed |
 | Shoot the helicopter down | Burns, falls, explodes | Ten pistol hits do it | game | fine |
 | Hero after swimming out of a car | Seen at the surface | Swims with the whole body under water, so only ripples show | game | open, animation |
+| Steal a parked car with nobody near | No stars | No stars | fast | fine |
+| Steal it with one bystander near | They phone, and a star lights after the call | Star after 7.5 s | fast | fine |
+| Knock the caller down | The call is cut off | No stars | fast | fine |
+| Stand still at one, two, and three stars | Arrested | Arrested after 26, 14, and 23 s, then free to move at the station | fast | fine |
+| Hide at two stars, then again in other clothes | Clothes shorten the search | Lost them after 23 s, and after 10 s in other clothes | fast | fine |
+| Three stars in a boat | Police boats come | Three boats came alongside in 30 s and made the arrest | fast | fine |
