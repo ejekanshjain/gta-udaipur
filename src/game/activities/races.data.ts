@@ -205,7 +205,7 @@ export const RACES: RaceSpec[] = [
     own: [],
     field: ['speedBoat', 'speedBoat', 'policeBoat', 'speedBoat'],
     skill: 0.84,
-    gates: 260
+    gates: 140
   },
   {
     id: 'race-island',
@@ -259,7 +259,8 @@ export const RACES: RaceSpec[] = [
     ride: 'thar',
     own: ['thar', 'bolero', 'fortuner'],
     field: ['thar', 'bolero', 'thar', 'bolero', 'fortuner'],
-    skill: 0.86
+    skill: 0.86,
+    gates: 130
   },
   {
     id: 'race-tractor',
