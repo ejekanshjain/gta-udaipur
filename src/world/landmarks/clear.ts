@@ -1,3 +1,4 @@
+import { JUMPS } from '../../game/activities/stunts.data'
 import { GROUNDS } from '../../game/economy/places'
 
 /** Circles as [x, z, radius] where a landmark covers the ground. */
@@ -49,7 +50,11 @@ const DISCS: readonly (readonly [number, number, number])[] = [
   [21037, -4992, 64],
   [21288, -4941, 12],
   // Stalls, garages, and other places you can walk up to.
-  ...GROUNDS
+  ...GROUNDS,
+  // The run-up and the landing of every stunt ramp, so no field wall, boulder, or tree stands in the line.
+  ...JUMPS.flatMap(([, , x, z, h]) =>
+    [-55, -35, -15, 5, 25, 45, 65].map(s => [x + Math.sin(h) * s, z + Math.cos(h) * s, 11] as const)
+  )
 ]
 
 /** Axis-aligned boxes as [x0, z0, x1, z1] where a landmark covers the ground. */
