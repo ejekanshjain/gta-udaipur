@@ -54,12 +54,12 @@ export function Cap({ k, pad }: { k: string; pad?: string }) {
   return usePad() && name ? <PadCap k={name} /> : <kbd className="cap">{k}</kbd>
 }
 
-/** Text with {key} parts drawn as key caps. */
+/** Text with {key} parts drawn as key caps. {key|button} names the controller button where the usual one is wrong. */
 export function Keyed({ text }: { text: string }) {
   return text.split(/\{([^}]+)\}/).map((part, i) =>
     i % 2 ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one string never reorder.
-      <Cap key={i} k={part} />
+      <Cap key={i} k={part.split('|')[0]} pad={part.split('|')[1]} />
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one string never reorder.
       <Fragment key={i}>{part}</Fragment>

@@ -1055,7 +1055,7 @@ export const STORY: MissionDef[] = [
       await m.say('Meera', 'I have watched a lot of videos.', null, 'happy')
       m.seat(veer, plane, 1)
       await m.board(plane, 'Get in the trainer')
-      m.objective('Hold {W} to speed up along the runway, then hold {Shift} to climb')
+      m.objective('Hold {W|LS} to speed up along the runway, then hold {Shift|RT} to climb')
       await m.until(() => plane.position.y > g.ground.at(plane.position.x, plane.position.z) + 60)
       const over: [string, number, number, string][] = [
         ['Dabok village', 18300, -4000, 'Every roof has someone waving. Did you tell them?'],

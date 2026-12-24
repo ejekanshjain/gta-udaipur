@@ -155,6 +155,9 @@ export interface Settings {
   vibration: boolean
 }
 
+/** Price of a taxi ride in rupees, from metres as the crow flies. */
+export const taxiFare = (metres: number) => Math.round(40 + metres * 0.02)
+
 export const defaults: Settings = {
   quality: 'medium',
   sensitivity: 0.5,
@@ -217,6 +220,7 @@ export type Command =
   | { do: 'openMap' }
   | { do: 'quit' }
   | { do: 'retry' }
+  | { do: 'leaveMission' }
   | { do: 'continue' }
   | { do: 'waypoint'; x: number; z: number }
   | { do: 'clearWaypoint' }

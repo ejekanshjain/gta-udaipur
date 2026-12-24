@@ -4,7 +4,7 @@ import { store, useGame, type WeaponId } from '../game/store'
 import { fitCanvas, useFrame } from './frame'
 import { HeroSwitch } from './HeroSwitch'
 import { Icon, WeaponArt } from './icons'
-import { Keyed } from './Keys'
+import { Cap, Keyed } from './Keys'
 import { Minimap } from './Minimap'
 import { clockText, HEROES, hindi, money } from './text'
 import { WeaponWheel } from './WeaponWheel'
@@ -639,6 +639,9 @@ export function Hud() {
     return (
       <div className="pointer-events-none absolute inset-0 z-10">
         <BottomCentre />
+        <div className="absolute right-[2rem] bottom-[1.6rem] text-[1.15rem]">
+          <Cap k="Space" /> Skip
+        </div>
       </div>
     )
   return (

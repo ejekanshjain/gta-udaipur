@@ -46,6 +46,10 @@ export function fares(g: Game, v: Vehicle): MissionDef {
     after: [],
     run: async m => {
       let streak = 0
+      let earned = 0
+      m.after(() => {
+        if (earned) g.notify('Shift Over', `You earned ₹${earned} from fares.`, 'info')
+      })
       m.tough(v)
       m.failIf(() => v.wrecked, 'Your vehicle was destroyed.')
       m.failIf(() => g.police.stars > 1, 'No one rides with a wanted driver.')
@@ -79,11 +83,12 @@ export function fares(g: Game, v: Vehicle): MissionDef {
           radius: 9,
           stop: true,
           vehicle: v,
-          text: 'Pick up the passenger',
+          text: 'Pick up the passenger, or get out to end your shift',
           label: 'Passenger',
           kind: 'taxi'
         })
         guest.person.stop('wave')
+        const enough = m.clock + 8
         await m.until(() => {
           const d = v.spec.seats[1]?.door ?? v.spec.seats[0].door
           const c = Math.cos(v.heading)
@@ -94,7 +99,7 @@ export function fares(g: Game, v: Vehicle): MissionDef {
             2.4,
             1 / 60
           )
-          return guest.pos.distanceTo(v.position) < 2.6 || m.clock % 20 > 19.9
+          return guest.pos.distanceTo(v.position) < 2.6 || m.clock > enough
         })
         m.seat(guest, v, Math.min(1, v.spec.seats.length - 1))
         g.sound.play('doorClose', { at: v.position })
@@ -104,7 +109,11 @@ export function fares(g: Game, v: Vehicle): MissionDef {
         )
         const far = Math.hypot(tx - at.x, tz - at.z)
         const health = v.health
-        m.timer(32 + far / 8.2)
+        let late = false
+        m.timer(32 + far / 8.2, () => {
+          late = true
+          m.objective('You took too long. Stop to let the passenger out')
+        })
         void m.say('Passenger', pick(CHAT, Math.random())).catch(() => {})
         await m.goTo(tx, tz, {
           radius: 11,
@@ -112,7 +121,8 @@ export function fares(g: Game, v: Vehicle): MissionDef {
           vehicle: v,
           text: `Drive to ${name}`,
           label: name,
-          kind: 'taxi'
+          kind: 'taxi',
+          cancel: () => late && Math.abs(v.speed) < 3
         })
         const spare = m.left
         m.timer(null)
@@ -120,11 +130,18 @@ export function fares(g: Game, v: Vehicle): MissionDef {
         guest.keep = false
         guest.team = 'civilian'
         guest.mood = 'calm'
+        if (late) {
+          streak = 0
+          g.notify('Too Slow', 'The passenger got out without paying.', 'bad')
+          await m.wait(2)
+          continue
+        }
         guest.person.play('namaste')
         streak++
         const tip = Math.round(Math.max(0, spare) * 1.2) + streak * 8
         const pay = Math.max(30, Math.round(30 + far * 0.055 + tip - (health - v.health) * 160))
         g.stats.fares++
+        earned += pay
         g.pay(pay)
         g.notify('Fare Paid', `₹${pay} for the ride to ${areaAt(tx, tz)}.`, 'good')
         await m.wait(2)

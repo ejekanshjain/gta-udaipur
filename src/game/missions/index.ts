@@ -51,8 +51,10 @@ export class Missions {
     store.set({ contacts: CONTACTS })
   }
 
-  get total() {
-    return STORY.length
+  /** Where a save made during a story mission brings you back. */
+  get anchor() {
+    const d = this.active?.def
+    return d && STORY.includes(d) ? d : null
   }
 
   get spots() {
@@ -241,13 +243,14 @@ export class Missions {
     const { g } = this
     if (this.busy || this.active) return
     this.busy = true
-    this.last = def
+    if (STORY.includes(def)) this.last = def
     if (def.hero !== g.player.hero) {
       g.player.switchTo(def.hero)
       store.set({ hero: def.hero })
     }
     if (g.police.stars) g.police.reset()
     if (def.hour !== undefined) await clearSky(g, def.hour)
+    if (!this.busy) return
     const script = new Script(g)
     this.active = { def, script }
     this.busy = false
@@ -266,7 +269,8 @@ export class Missions {
       if (!(e instanceof MissionEnd))
         console.error(`Mission ${def.id} stopped because of an error.`, e)
       this.close(script)
-      if (text && store.state.screen === 'play') {
+      if (text && !STORY.includes(def)) g.notify(def.title, text, 'bad')
+      else if (text && store.state.screen === 'play') {
         g.sound.play('missionFail')
         g.input.release()
         g.input.active = false
@@ -334,25 +338,23 @@ export class Missions {
     })
   }
 
-  /** Ends the running mission early. text shows on the failed card. */
-  quit(text: string) {
-    const a = this.active
-    if (!a) return
-    // Death and arrest have their own cards, so the mission ends quietly.
-    a.script.end(
-      new MissionEnd(store.state.screen === 'play' && !text ? 'You left the mission.' : '')
-    )
+  /** Ends the running mission without a card of its own, as after a death or an arrest. */
+  quit() {
+    // Leaving during the time-lapse before a mission calls it off.
+    this.busy = false
+    this.active?.script.end(new MissionEnd(''))
   }
 
   async retry() {
-    const m = this.last
+    const { g, last: m } = this
     if (!m) return
+    this.quit()
+    g.calm()
     store.set({ screen: 'play', mission: null })
-    this.g.player.revive(m.x, m.z, this.g.player.heading)
-    await this.g.travel(m.x, m.z, this.g.player.heading)
-    this.g.input.clear()
-    this.g.input.active = true
-    this.g.input.capture()
+    g.player.revive(m.x, m.z, g.player.heading)
+    await g.travel(m.x, m.z, g.player.heading)
+    // The old attempt has unwound by now, even when you restart from the pause menu.
+    g.resume()
     await this.start(m)
   }
 
@@ -361,7 +363,6 @@ export class Missions {
     const m = STORY.find(q => q.id === id)
     if (!m || this.active || !(this.done.has(id) || this.open(m))) return
     this.last = m
-    this.g.police.reset()
     await this.retry()
   }
 

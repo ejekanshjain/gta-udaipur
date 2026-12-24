@@ -1,3 +1,5 @@
+import type { VehicleKind } from '../vehicles'
+import { SPECS } from '../vehicles/specs'
 import { defaults, type HeroId, type Settings, type WeaponId } from './store'
 
 const KEY = 'gta-udaipur-save'
@@ -8,8 +10,15 @@ export interface Save {
   version: 1
   hero: HeroId
   x: number
+  /** Height of your feet, so a roof or terrace is still under you. Null in older saves. */
+  y: number | null
   z: number
   heading: number
+  /** 1 to 100. */
+  health: number
+  armour: number
+  /** What you were driving. */
+  ride: VehicleKind | null
   hour: number
   money: number
   done: string[]
@@ -41,6 +50,8 @@ const write = (key: string, value: unknown) => {
 /** Reads a number from saved data, or falls back when it is missing or broken. */
 export const num = (v: unknown, or: number) =>
   typeof v === 'number' && Number.isFinite(v) ? v : or
+const within = (v: unknown, or: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, num(v, or)))
 /** Reads a list of strings from saved data and drops everything else. */
 export const texts = (v: unknown) =>
   Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []
@@ -101,26 +112,33 @@ export class Saves {
   }
 }
 
-/** Reads the saved game, repairing anything missing or malformed. Returns null when there is none. */
-export function loadSave(): Save | null {
-  const s = read(KEY) as Partial<Save> | null
-  if (!s || s.version !== 1) return null
+/** Reads the saved game. Returns null when there is none. */
+export const loadSave = () => repair(read(KEY))
+
+/** Turns whatever was stored into a safe save, replacing anything missing or malformed. */
+export function repair(raw: unknown): Save | null {
+  const s = fields(raw) as Partial<Save>
+  if (s.version !== 1) return null
   const stats: Record<string, number> = {}
-  for (const [k, v] of Object.entries(s.stats ?? {})) stats[k] = num(v, 0)
+  for (const [k, v] of Object.entries(fields(s.stats))) stats[k] = Math.max(0, num(v, 0))
   return {
     version: 1,
     hero: s.hero === 'meera' ? 'meera' : 'veer',
     x: num(s.x, 0),
+    y: typeof s.y === 'number' ? num(s.y, 0) : null,
     z: num(s.z, 0),
-    heading: num(s.heading, 0),
-    hour: num(s.hour, 9) % 24,
-    money: Math.max(0, num(s.money, 0)),
+    heading: num(s.heading, 0) % (Math.PI * 2),
+    health: within(s.health, 100, 1, 100),
+    armour: within(s.armour, 0, 0, 100),
+    ride: typeof s.ride === 'string' && Object.hasOwn(SPECS, s.ride) ? s.ride : null,
+    hour: within(s.hour, 9, 0, 23.99),
+    money: Math.round(within(s.money, 0, 0, 1e12)),
     done: texts(s.done),
     photos: texts(s.photos),
     weapons: Array.isArray(s.weapons)
       ? s.weapons
           .filter(w => Array.isArray(w) && typeof w[0] === 'string')
-          .map(w => [w[0], num(w[1], 0)])
+          .map(w => [w[0], Math.round(within(w[1], 0, 0, 9999))])
       : [],
     stats,
     systems: fields(s.systems)

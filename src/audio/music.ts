@@ -18,6 +18,7 @@ class Stream {
   readonly gain: GainNode
   private id: string | null = null
   private timer = 0
+  private held = false
 
   constructor(
     private readonly bank: Bank,
@@ -49,16 +50,22 @@ class Stream {
         this.el.src = url(id)
         if (o.from) this.el.currentTime = o.from
         this.gain.gain.setTargetAtTime(o.level ?? 1, this.bank.ctx.currentTime, fade / 3)
-        this.resume()
+        this.start()
       },
       id ? 140 : fade * 1000 + 100
     )
   }
   hold() {
+    this.held = true
     this.el.pause()
   }
   resume() {
-    if (!this.id) return
+    this.held = false
+    this.start()
+  }
+  /** A station picked while the game is paused starts once it resumes. */
+  private start() {
+    if (!this.id || this.held) return
     this.el.play().catch(e => {
       // Changing the station aborts the last request, which is expected.
       if (e.name !== 'AbortError') console.warn(`The browser did not start ${this.id}.`, e)

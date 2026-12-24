@@ -54,7 +54,7 @@ function Sheet({ page, close }: { page: Page; close: () => void }) {
         <div className="leheriya h-[0.75rem]" />
       </header>
       <Frieze className="absolute inset-x-0 bottom-[3.4rem] h-[13rem] w-full" />
-      <div className="scroll absolute inset-x-[4rem] top-[7.4rem] bottom-[4.4rem] p-1">
+      <div data-page className="scroll absolute inset-x-[4rem] top-[7.4rem] bottom-[4.4rem] p-1">
         {page === 'Settings' && <Settings />}
         {page === 'Controls' && <Controls />}
         {page === 'Credits' && <Credits />}

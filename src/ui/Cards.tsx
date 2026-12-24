@@ -106,6 +106,7 @@ function EndCard({ end }: { end: End }) {
     return true
   })
   const mine = end === 'passed' || end === 'failed'
+  const again = end === 'failed' || (!mine && !!mission)
   return (
     <div
       ref={root}
@@ -154,13 +155,13 @@ function EndCard({ end }: { end: End }) {
           </p>
         )}
         <div className="short:mt-3 mt-6 flex gap-4">
-          {end === 'failed' && (
+          {again && (
             <BigButton start onClick={() => send('retry')}>
-              Try Again
+              {mine ? 'Try Again' : `Retry ${mission?.title}`}
             </BigButton>
           )}
-          <BigButton start={end !== 'failed'} onClick={() => send('continue')}>
-            {end === 'failed' ? 'Give Up' : 'Continue'}
+          <BigButton start={!again} onClick={() => send('continue')}>
+            {again ? 'Give Up' : 'Continue'}
           </BigButton>
         </div>
       </div>

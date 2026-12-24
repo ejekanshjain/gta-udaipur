@@ -57,6 +57,7 @@ function Missions() {
       </p>
     )
   const done = missions.filter(x => x.status === 'done').length
+  const busy = missions.some(x => x.status === 'active')
   return (
     <div className="flex h-full gap-[3.5rem]">
       <div className="flex w-[27rem] shrink-0 flex-col max-[950px]:w-[22rem]">
@@ -121,12 +122,23 @@ function Missions() {
               </span>
             </p>
             <div className="mt-6 flex flex-wrap gap-4 p-1">
-              {m.status !== 'active' && (
+              {m.status === 'active' ? (
+                <>
+                  <BigButton onClick={() => store.send({ do: 'retry' })}>Restart Mission</BigButton>
+                  <BigButton onClick={() => store.send({ do: 'leaveMission' })}>
+                    Leave Mission
+                  </BigButton>
+                </>
+              ) : busy ? (
+                <p className="text-dhool text-[1.3rem]">
+                  Finish or leave your current mission first.
+                </p>
+              ) : (
                 <BigButton onClick={() => store.send({ do: 'startMission', id: m.id })}>
                   {m.status === 'done' ? 'Replay Mission' : 'Start Mission'}
                 </BigButton>
               )}
-              {m.x !== undefined && m.z !== undefined && (
+              {!busy && m.x !== undefined && m.z !== undefined && (
                 <BigButton onClick={() => setWaypoint(m.x as number, m.z as number)}>
                   Set Waypoint
                 </BigButton>
@@ -278,7 +290,7 @@ function Quit({ stay }: { stay: () => void }) {
       <h3 className="font-sign text-[4rem] leading-none">Leaving So Soon?</h3>
       <p className="lean font-sign text-rani mt-3 text-[2.2rem]">फिर पधारो</p>
       <p className="mt-5 max-w-[30rem] text-[1.35rem]">
-        You return to the title screen. You lose any progress since your last save.
+        The game saves your money, weapons, and position. A mission in progress starts over.
       </p>
       <div className="mt-7 flex gap-4">
         <BigButton start onClick={stay}>
@@ -313,14 +325,15 @@ export function Pause() {
       })
     )
   }
+  const map = tab === 'Map'
   const root = useMenu<HTMLDivElement>(a => {
-    if (a === 'back') resume()
+    if (a === 'back' || a === 'pause' || (a === 'map' && map)) resume()
+    else if (a === 'map') setTab('Map')
     else if (a === 'prev') turn(-1)
     else if (a === 'next') turn(1)
     else return false
     return true
   })
-  const map = tab === 'Map'
   return (
     <div
       ref={root}

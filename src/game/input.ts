@@ -84,6 +84,8 @@ export class Input {
   brake = 0
   /** False while a menu is open. */
   active = false
+  /** Called when the browser takes the mouse away or hides the tab during play. */
+  onAway: () => void = () => {}
   private readonly off = new AbortController()
 
   constructor(private readonly canvas: HTMLElement) {
@@ -91,6 +93,21 @@ export class Input {
     window.addEventListener('keydown', e => this.key(e, true), o)
     window.addEventListener('keyup', e => this.key(e, false), o)
     window.addEventListener('blur', () => this.clear(), o)
+    // Escape frees the mouse without sending a key, so a lost lock is the sign to pause.
+    document.addEventListener(
+      'pointerlockchange',
+      () => {
+        if (this.active && document.pointerLockElement !== canvas) this.onAway()
+      },
+      o
+    )
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden && this.active) this.onAway()
+      },
+      o
+    )
     canvas.addEventListener('contextmenu', e => e.preventDefault(), o)
     canvas.addEventListener(
       'mousedown',

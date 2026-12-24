@@ -47,6 +47,8 @@ interface GoOptions {
   /** Stop within this speed in m/s. */
   stop?: boolean
   kind?: Blip['kind']
+  /** Gives up on the drive, and returns as if you had arrived. */
+  cancel?: () => boolean
 }
 
 /** Everything a mission script can do. Each method returns once its part of the story is over. */
@@ -63,6 +65,8 @@ export class Script {
     speed: () => number
   }[] = []
   private limit: number | null = null
+  private late: (() => void) | null = null
+  private readonly endings: (() => void)[] = []
   private readonly loops: ((dt: number) => void)[] = []
   /** Seconds since the mission began. */
   clock = 0
@@ -76,7 +80,11 @@ export class Script {
     if (this.limit !== null) {
       this.limit -= dt
       store.set({ timer: Math.max(0, this.limit) })
-      if (this.limit <= 0) {
+      if (this.limit <= 0 && this.late) {
+        const late = this.late
+        this.timer(null)
+        late()
+      } else if (this.limit <= 0) {
         this.end(new MissionEnd('You ran out of time.'))
         return
       }
@@ -179,14 +187,20 @@ export class Script {
     return step
   }
 
+  /** Runs a function once, however the mission ends. */
+  after(f: () => void) {
+    this.endings.push(f)
+  }
+
   /** Runs a function every frame until the mission ends. */
   always(f: (dt: number) => void) {
     this.loops.push(f)
   }
 
-  /** Starts a countdown, or stops it with null. */
-  timer(seconds: number | null) {
+  /** Starts a countdown, or stops it with null. Running out fails the mission unless late says otherwise. */
+  timer(seconds: number | null, late: (() => void) | null = null) {
     this.limit = seconds
+    this.late = late
     store.set({ timer: seconds })
   }
 
@@ -361,6 +375,7 @@ export class Script {
     let warned = false
     try {
       await this.until(() => {
+        if (o.cancel?.()) return true
         const p = g.player
         const v = o.vehicle
         if (v && (p.vehicle === v) === !!out && p.state !== 'boarding') {
@@ -595,6 +610,7 @@ export class Script {
 
   /** Clears everything the mission put in the world. */
   dispose() {
+    for (const f of this.endings.splice(0)) f()
     this.timer(null)
     this.counter('', 0, 0)
     store.set({ objective: '', subtitle: null, cinema: false })

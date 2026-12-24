@@ -21,17 +21,17 @@ const HINTS: Hint[] = [
   },
   {
     id: 'heli',
-    text: 'Hold {Shift} to climb and {Ctrl} to descend. Use {W A S D} to fly around',
+    text: 'Hold {Shift|RT} to climb and {Ctrl|LT} to descend. Use {W A S D} to fly around',
     when: g => air(g) && g.player.vehicle?.kind === 'heli'
   },
   {
     id: 'plane',
-    text: 'Use {W S} for power. Past 100 km/h, hold {Shift} to take off',
+    text: 'Use {W S} for power. Past 100 km/h, hold {Shift|RT} to take off',
     when: g => air(g) && g.player.vehicle?.kind !== 'heli'
   },
   {
     id: 'drive',
-    text: 'Use {W A S D} to drive and {Space} for the handbrake',
+    text: 'Use {W S|RT} to drive, {A D|LS} to steer, and {Space|RB} for the handbrake',
     when: g => drives(g) && !air(g)
   },
   {

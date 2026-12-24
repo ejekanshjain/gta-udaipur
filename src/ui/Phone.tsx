@@ -1,6 +1,6 @@
 /** The in-game phone. Its case is painted like the back of a truck. */
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { type Message, store, useGame } from '../game/store'
+import { type Message, store, taxiFare, useGame } from '../game/store'
 import { Icon, type IconName } from './icons'
 import { MapView } from './MapView'
 import { sound, useMenu } from './nav'
@@ -65,7 +65,7 @@ function Contacts() {
       <Portrait face={faceOf(c.id)} className="size-[3.2rem] shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[1.25rem]">{c.name}</span>
-        <span className="text-dhool block truncate text-[1rem] font-medium">{c.role}</span>
+        <span className="text-dhool block text-[1rem] leading-tight font-medium">{c.role}</span>
       </span>
       <Icon name="phone" className="size-[1.4rem] shrink-0 text-[#4be3b4]" />
     </button>
@@ -120,35 +120,18 @@ function Messages({ open, onOpen }: { open: string; onOpen: (from: string) => vo
   ))
 }
 
-/** ₹40 to start, then ₹18 a kilometre, with city detours at a third extra. */
-const fare = (x: number, z: number) => {
-  const { me } = store.state
-  return 40 + (Math.hypot(x - me.x, z - me.z) / 1000) * 1.33 * 18
-}
-
 function Taxi() {
   const waypoint = useGame(s => s.waypoint)
   const cash = useGame(s => s.money)
-  const [called, setCalled] = useState('')
   const stops = waypoint ? [{ name: 'Your Waypoint', ...waypoint }, ...STOPS] : STOPS
-  if (called)
-    return (
-      <div className="grid h-full place-content-center justify-items-center p-5 text-center">
-        <Icon name="taxi" className="text-haldi size-[5rem]" />
-        <p className="font-sign mt-3 text-[1.7rem] leading-tight">Driver Found</p>
-        <p className="mt-2 text-[1.15rem] leading-snug font-medium">
-          Your taxi to {called === 'Your Waypoint' ? 'your waypoint' : called} is on its way. Wait
-          by the road.
-        </p>
-      </div>
-    )
   return (
     <>
       <p className="text-dhool px-4 pb-2 text-[1.1rem] font-medium">
-        Pick where to go. You pay when you arrive.
+        Pick where to go. You pay when you get in.
       </p>
       {stops.map(s => {
-        const cost = fare(s.x, s.z)
+        const { me } = store.state
+        const cost = taxiFare(Math.hypot(s.x - me.x, s.z - me.z))
         const short = cost > cash
         return (
           <button
@@ -159,7 +142,6 @@ function Taxi() {
             onClick={() => {
               sound('ok')
               store.send({ do: 'callTaxi', x: s.x, z: s.z })
-              setCalled(s.name)
             }}
           >
             <span className="min-w-0 flex-1 truncate text-[1.2rem]">{s.name}</span>
@@ -335,6 +317,10 @@ export function Phone() {
     sound('back')
   }
   const root = useMenu<HTMLDivElement>(a => {
+    if (a === 'phone') {
+      store.send({ do: 'resume' })
+      return true
+    }
     if (a !== 'back') return false
     back()
     return true

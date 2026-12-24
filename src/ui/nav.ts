@@ -3,7 +3,19 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { gamepad, onPad, padBrand, padInUse, setPadInUse } from '../game/gamepad'
 import { store } from '../game/store'
 
-export type Action = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'prev' | 'next' | 'alt'
+export type Action =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'ok'
+  | 'back'
+  | 'prev'
+  | 'next'
+  | 'alt'
+  | 'map'
+  | 'phone'
+  | 'pause'
 /** Return true when the menu handled the action itself. */
 type Handler = (a: Action) => boolean | undefined
 
@@ -32,8 +44,18 @@ const KEYS: Record<string, Action> = {
   Escape: 'back',
   Backspace: 'back',
   KeyQ: 'prev',
-  KeyE: 'next'
+  KeyE: 'next',
+  KeyM: 'map',
+  KeyT: 'phone',
+  KeyP: 'pause'
 }
+
+/** Pages of text have nothing to focus, so the same keys scroll them. */
+const scroll = (page: Element | null, a: Action) =>
+  page?.scrollBy({
+    top: (a === 'down' ? 1 : a === 'up' ? -1 : 0) * page.clientHeight * 0.3,
+    behavior: 'smooth'
+  })
 
 /** Moves focus to the closest control in a direction. */
 function step(root: HTMLElement, a: Action) {
@@ -42,7 +64,9 @@ function step(root: HTMLElement, a: Action) {
     e => e.offsetParent !== null || e.getClientRects().length > 0
   )
   if (!from || !root.contains(from)) {
-    all[0]?.focus()
+    const page = root.querySelector('[data-page].scroll')
+    if (page && !page.querySelector(FOCUSABLE)) scroll(page, a)
+    else all[0]?.focus()
     return
   }
   let r = from.getBoundingClientRect()
@@ -77,7 +101,10 @@ function step(root: HTMLElement, a: Action) {
       best = e
     }
   }
-  if (!best) return
+  if (!best) {
+    scroll(root.querySelector('[data-page].scroll'), a)
+    return
+  }
   best.focus()
   best.scrollIntoView({ block: 'nearest' })
   sound('move')

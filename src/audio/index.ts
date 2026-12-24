@@ -441,6 +441,12 @@ export class Sound {
     this.music?.pause(on)
   }
 
+  /** Stops every sound while the browser tab is hidden, because the game stands still then. */
+  hush(on: boolean): void {
+    if (on) void this.bank?.ctx.suspend()
+    else void this.bank?.ctx.resume()
+  }
+
   /** Slow housekeeping, twice a second. */
   private tick() {
     const { held, bank } = this
