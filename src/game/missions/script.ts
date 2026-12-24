@@ -805,10 +805,15 @@ export class Script {
     return d
   }
 
+  /** Whether a vehicle belongs to this mission, so that nobody clears it away. */
+  owns(v: Vehicle) {
+    return this.vehicles.includes(v)
+  }
+
   /** Ties a boat up whenever you step off it, so it waits where you left it. */
   moor(v: Vehicle) {
     this.always(() => {
-      if (this.g.player.vehicle === v || v.wrecked) return
+      if (this.g.player.vehicle === v || v.wrecked || !this.g.fleet.all.has(v)) return
       const { y } = v.body.linvel()
       v.body.setLinvel({ x: 0, y, z: 0 }, false)
     })

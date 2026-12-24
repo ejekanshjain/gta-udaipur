@@ -1019,7 +1019,8 @@ export class Traffic {
       this.seat(c)
     }
     for (const v of this.loose) {
-      if (v === player.vehicle) {
+      // A mission's vehicle waits for you, however far you walk.
+      if (v === player.vehicle || this.g.missions.needs(v)) {
         this.loose.delete(v)
         continue
       }
@@ -1291,7 +1292,8 @@ export class Traffic {
     for (const v of this.parked.values()) this.g.fleet.remove(v)
     this.parked.clear()
     this.berths.clear()
-    for (const v of this.loose) if (v !== this.g.player.vehicle) this.g.fleet.remove(v)
+    for (const v of this.loose)
+      if (v !== this.g.player.vehicle && !this.g.missions.needs(v)) this.g.fleet.remove(v)
     this.loose.clear()
   }
 }

@@ -483,7 +483,7 @@ export const CITY: MissionDef[] = [
         mood = THREE.MathUtils.clamp(mood + change * dt, 0, 1)
         show(mood)
         if (bother > 0.4 && m.clock > grumble) {
-          grumble = m.clock + 14
+          grumble = m.clock + 40
           void m.meanwhile(m.say('Raju', '(Raju has an opinion.)'))
         }
         if (mood <= 0) {

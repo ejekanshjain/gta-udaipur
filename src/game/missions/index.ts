@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import { shared } from '../../render/shared'
+import type { Vehicle } from '../../vehicles'
 import { clearSky } from '../clock'
 import type { Game } from '../game'
 import { fields } from '../save'
@@ -95,6 +96,11 @@ export class Missions {
         }
       }
     })
+  }
+
+  /** Whether the running mission still needs a vehicle. */
+  needs(v: Vehicle) {
+    return !!this.active?.script.owns(v)
   }
 
   /** Where a save made during a story mission brings you back. */
