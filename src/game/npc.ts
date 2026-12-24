@@ -41,9 +41,11 @@ export class Npc {
     x: number,
     z: number,
     heading: number,
-    seed?: number
+    seed?: number,
+    /** A body that already exists, such as a driver pulled out of a car. */
+    body?: Person
   ) {
-    this.person = g.people.create(look, seed)
+    this.person = body ?? g.people.create(look, seed)
     this.pos.set(x, g.surface(x, z), z)
     this.heading = heading
     this.sync()

@@ -22,6 +22,8 @@ export interface Pick {
   box?: Range
   /** Tests each triangle's middle instead of the bounds of its whole connected piece. */
   cut?: boolean
+  /** Cuts the triangles along the faces of the box first, then picks what lies inside. Lifts a door out of a fused body. */
+  slice?: boolean
   /** Triangle count range of the connected piece. */
   count?: [number, number]
   /** Largest dimension of the connected piece in metres. */
@@ -718,8 +720,12 @@ export const MODELS: Record<string, Model> = {
       { cut: true, box: [0.75, 1.15, 0.7, 1.35, _, -5.15], look: LOOK.tail },
       { cut: true, box: [-1.15, -0.75, 0.7, 1.35, _, -5.15], look: LOOK.tail },
       { match: /\|material\|/, part: 'wheelF*' },
-      { match: /\|material_4\|/, part: 'wheelR*' }
+      { match: /\|material_4\|/, part: 'wheelR*' },
+      // The front door has two leaves that fold into the stairwell.
+      { cut: true, box: [0.95, 1.12, 0.3, 2.1, 4.045, 4.63], part: 'doorFL' },
+      { cut: true, box: [0.95, 1.12, 0.3, 2.1, 3.5, 4.045], part: 'doorFL2' }
     ],
+    keepInside: /door/,
     build: b => {
       roofRack(b, 0.85, 2.62, -4.2, 1.2)
       b.decal(
@@ -762,8 +768,10 @@ export const MODELS: Record<string, Model> = {
       { match: /\|Material\|/, look: { color: [0.3, 0.31, 0.32], rough: 0.5, metal: 0.3 } },
       { match: /\|material\|/, look: LOOK.tail },
       { match: /\|(None|wight)\|/, box: [_, _, _, _, 3, _], look: LOOK.lens },
-      ...wheels(2.065, -1.565, 0.46, 0.9, 1.4)
+      ...wheels(2.065, -1.565, 0.46, 0.9, 1.4),
+      { slice: true, box: [-1.4, -1.1, 1.0, 2.34, 2.14, 2.88], part: 'doorFR' }
     ],
+    keepInside: /door/,
     build: b => {
       roofRack(b, 0.9, 2.93, -2.7, 1.4)
       steering(b, -0.7, 1.35, 2.7, 0.23, 0.7)
@@ -801,8 +809,11 @@ export const MODELS: Record<string, Model> = {
       { match: /WHEEL/, box: [_, _, _, _, -1.7, 0], part: 'wheelR*' },
       { match: /WHEEL/, box: [_, _, _, _, _, -1.7], part: 'wheelS*' },
       { match: /material_3/, box: [_, _, 0.8, 1.2, 3.7, 3.9], code: 'head' },
-      { match: /material_3/, box: [_, _, 0.8, 1.05, _, -3.55], code: 'tail' }
+      { match: /material_3/, box: [_, _, 0.8, 1.05, _, -3.55], code: 'tail' },
+      { slice: true, box: [1.0, 1.3, 1.25, 2.47, 2.79, 3.62], part: 'doorFL' },
+      { slice: true, box: [-1.3, -1.0, 1.25, 2.47, 2.79, 3.62], part: 'doorFR' }
     ],
+    keepInside: /door/,
     build: b => {
       steering(b, -0.55, 1.62, 3.32, 0.24, 0.65)
       b.decal(

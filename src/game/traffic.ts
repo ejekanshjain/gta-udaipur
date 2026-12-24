@@ -1154,8 +1154,9 @@ export class Traffic {
   }
 
   /** Turns a vehicle's occupants into people on the street. */
-  private abandon(c: Car, scared = false, angry = false) {
+  private abandon(c: Car, scared = false, angry = false, keep = 0) {
     c.riders.forEach((p, k) => {
+      if (k < keep) return
       const door = P.copy(c.v.spec.seats[Math.min(k, c.v.spec.seats.length - 1)].door)
         .applyQuaternion(c.v.quaternion)
         .add(c.v.position)
@@ -1198,8 +1199,12 @@ export class Traffic {
     }
   }
 
-  /** Hands a vehicle to the player, turning out whoever was in it. */
+  /**
+   * Hands a vehicle to the player, turning out whoever was in it. The driver of a jacked vehicle stays in the seat
+   * and is returned, for the player to pull out.
+   */
   release(v: Vehicle, jacked: boolean) {
+    let driver: Person | null = null
     for (const [k, q] of this.parked)
       if (q === v) {
         this.parked.delete(k)
@@ -1210,7 +1215,8 @@ export class Traffic {
     if (i >= 0) {
       const c = this.cars[i]
       const had = c.riders.length > 0
-      this.abandon(c, true)
+      if (jacked && had) driver = c.riders[0]
+      this.abandon(c, true, false, driver ? 1 : 0)
       this.cars.splice(i, 1)
       if (jacked && had) {
         this.g.police.crime('carjack', v.position)
@@ -1218,6 +1224,7 @@ export class Traffic {
       }
     }
     this.loose.delete(v)
+    return driver
   }
 
   /** Fills kerbside spaces near the player with parked vehicles. */

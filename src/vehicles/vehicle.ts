@@ -205,7 +205,11 @@ export class Vehicle {
   readonly sim: Sim
   readonly frame: Frame
   readonly handles: number[] = []
-  readonly doors = new Map<number, { part: number; want: number; now: number; box: Part['box'] }>()
+  /** The door each seat uses. twin is the second leaf of a door that folds inwards, as on a bus. */
+  readonly doors = new Map<
+    number,
+    { part: number; twin: number; want: number; now: number; box: Part['box'] }
+  >()
   readonly before = new THREE.Vector3()
   readonly turnBefore = new THREE.Quaternion()
   readonly now = new THREE.Vector3()
@@ -346,15 +350,33 @@ export class Vehicle {
       const Kind = spec.class === 'bike' ? Bike : kind === 'plane' ? Plane : Wheels
       this.sim = new Kind(world, env, this.frame, tuning, top, model.parts, tuning.mass)
     }
+    // Each seat takes the door on its side that it sits beside or, on a bus, the one its riders board by.
     spec.seats.forEach((s, i) => {
       if (Math.abs(s.pos.x) < 0.1) return
-      const row = spec.seats.some(
-        (o, k) => k !== i && Math.sign(o.pos.x) === Math.sign(s.pos.x) && o.pos.z > s.pos.z + 0.4
-      )
-      const part = model.parts.findIndex(
-        p => p.name === `door${row ? 'R' : 'F'}${s.pos.x > 0 ? 'L' : 'R'}`
-      )
-      if (part > 0) this.doors.set(i, { part, want: 0, now: 0, box: model.parts[part].box })
+      const side = s.door.x > 0 ? 'L' : 'R'
+      let part = -1
+      let gap = 0.2
+      model.parts.forEach((p, k) => {
+        if (!/^door[FR][LR]$/.test(p.name) || p.name[5] !== side) return
+        const far = Math.max(p.box[2] - s.door.z, s.door.z - p.box[5], 0)
+        if (far < gap || (far === 0 && part < 0)) {
+          gap = far
+          part = k
+        }
+      })
+      if (part < 0) return
+      const twin = model.parts.findIndex(p => p.name === `${model.parts[part].name}2`)
+      const box = model.parts[part].box
+      this.doors.set(i, {
+        part,
+        twin,
+        want: 0,
+        now: 0,
+        box:
+          twin < 0
+            ? box
+            : (box.map((v, a) => (a === 2 ? model.parts[twin].box[2] : v)) as Part['box'])
+      })
     })
     this.now.set(x, y, z)
     this.before.copy(this.now)

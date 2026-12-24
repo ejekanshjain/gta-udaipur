@@ -881,8 +881,8 @@ export class Player {
       return
     }
     if (!near) return
-    this.g.traffic.release(near.v, true)
-    this.boarding = new Boarding(this.g, this, near.v)
+    const driver = this.g.traffic.release(near.v, true)
+    this.boarding = new Boarding(this.g, this, near.v, undefined, driver)
     this.state = 'boarding'
     this.settle()
   }
@@ -1163,6 +1163,7 @@ export class Player {
       this.g.onLeave(v)
     }
     this.vehicle = null
+    this.boarding?.drop()
     this.boarding = null
     this.person.pose(null)
     this.body.setEnabled(true)

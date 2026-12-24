@@ -570,10 +570,16 @@ export class Fleet {
 
   private door(v: Vehicle, p: Rig['parts'][number], dt: number) {
     let open = 0
+    // 1 for a leaf that folds inwards about its front edge, -1 for one that folds about its rear edge.
+    let fold = 0
     for (const d of v.doors.values())
       if (d.part === p.index) {
         d.now += THREE.MathUtils.clamp(d.want - d.now, -dt * 2.6, dt * 2.6)
         open = d.now
+        if (d.twin >= 0) fold = 1
+      } else if (d.twin === p.index) {
+        open = d.now
+        fold = -1
       }
     open = Math.max(open, v.panels.get(p.index)?.open ?? 0)
     if (!open) {
@@ -583,9 +589,17 @@ export class Fleet {
     const side = Math.sign(p.pivot[0])
     HINGE[0] = side > 0 ? p.box[3] - 0.06 : p.box[0] + 0.06
     HINGE[1] = p.pivot[1]
-    HINGE[2] = p.box[5] - 0.04
+    HINGE[2] = fold < 0 ? p.box[2] + 0.02 : p.box[5] - (fold ? 0.02 : 0.04)
     const ease = open * open * (3 - 2 * open)
-    this.draw.turn(v.slot, p.index, HINGE, 0, 1, 0, -side * ease * 1.12)
+    this.draw.turn(
+      v.slot,
+      p.index,
+      HINGE,
+      0,
+      1,
+      0,
+      fold ? fold * side * ease * 1.5 : -side * ease * 1.12
+    )
   }
 
   /** Lamps, brake lights, indicators, beacons, and their glow at night. */

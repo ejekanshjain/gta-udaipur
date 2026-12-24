@@ -112,6 +112,83 @@ function place(s: Soup, m: Model, keep: Uint8Array) {
   }
 }
 
+/** Cuts every triangle along the faces of each box, so that a rule can lift a clean panel out of a fused body. */
+function slice(s: Soup, boxes: NonNullable<Pick['box']>[]) {
+  type Poly = number[][]
+  const corner: number[] = []
+  const mat: number[] = []
+  const node: number[] = []
+  /** The parts of a polygon below and above a plane across one axis. */
+  const split = (p: Poly, a: number, v: number): [Poly, Poly] => {
+    const low: Poly = []
+    const high: Poly = []
+    for (let i = 0; i < p.length; i++) {
+      const [q, r] = [p[i], p[(i + 1) % p.length]]
+      const [dq, dr] = [q[a] - v, r[a] - v]
+      if (dq <= 0) low.push(q)
+      if (dq >= 0) high.push(q)
+      if (dq * dr < 0) {
+        const k = dq / (dq - dr)
+        const x = q.map((n, j) => n + (r[j] - n) * k)
+        x[a] = v
+        low.push(x)
+        high.push(x)
+      }
+    }
+    return [low, high]
+  }
+  const reach = (p: Poly, a: number) => {
+    let [lo, hi] = [Infinity, -Infinity]
+    for (const q of p) {
+      lo = Math.min(lo, q[a])
+      hi = Math.max(hi, q[a])
+    }
+    return [lo, hi]
+  }
+  const solid = (p: Poly) =>
+    p.length > 2 && [0, 1, 2].filter(a => reach(p, a)[1] - reach(p, a)[0] > 1e-6).length > 1
+  for (let t = 0; t < s.mat.length; t++) {
+    let list: Poly[] = [
+      [0, 8, 16].map(k => Array.from(s.corner.subarray(t * 24 + k, t * 24 + k + 8)))
+    ]
+    for (const b of boxes) {
+      const next: Poly[] = []
+      for (const poly of list) {
+        const apart = [0, 1, 2].some(a => {
+          const [lo, hi] = reach(poly, a)
+          return hi <= (b[a * 2] ?? -99) + 1e-5 || lo >= (b[a * 2 + 1] ?? 99) - 1e-5
+        })
+        let inner = poly
+        if (!apart)
+          for (let a = 0; a < 3 && solid(inner); a++) {
+            const [from, to] = [b[a * 2], b[a * 2 + 1]]
+            if (from !== undefined) {
+              const [low, high] = split(inner, a, from)
+              if (solid(low)) next.push(low)
+              inner = high
+            }
+            if (to !== undefined && solid(inner)) {
+              const [low, high] = split(inner, a, to)
+              if (solid(high)) next.push(high)
+              inner = low
+            }
+          }
+        if (solid(inner)) next.push(inner)
+      }
+      list = next
+    }
+    for (const poly of list)
+      for (let i = 1; i + 1 < poly.length; i++) {
+        corner.push(...poly[0], ...poly[i], ...poly[i + 1])
+        mat.push(s.mat[t])
+        node.push(s.node[t])
+      }
+  }
+  s.corner = Float32Array.from(corner)
+  s.mat = Int32Array.from(mat)
+  s.node = Int32Array.from(node)
+}
+
 const inside = (b: Box, w: Pick['box']) =>
   !w ||
   ((w[0] ?? -99) <= b[0] &&
@@ -231,14 +308,15 @@ async function bake(name: string, list = false): Promise<Baked> {
   if (m.source) {
     s = await source(m.source)
     const src = s
+    const names = () =>
+      Array.from(src.mat, (i, t) => `${src.nodes[src.node[t]]}|${src.materials[i].name}|`)
+    const kept = (label: string[]) => Uint8Array.from(label, l => (m.without?.test(l) ? 0 : 1))
+    place(s, m, kept(names()))
+    const panels = m.rules.flatMap(r => (r.slice && r.box ? [r.box] : []))
+    if (panels.length) slice(s, panels)
     const n = s.mat.length
-    const keep = new Uint8Array(n).fill(1)
-    const label = Array.from(
-      { length: n },
-      (_, t) => `${src.nodes[src.node[t]]}|${src.materials[src.mat[t]].name}|`
-    )
-    if (m.without) for (let t = 0; t < n; t++) if (m.without.test(label[t])) keep[t] = 0
-    place(s, m, keep)
+    const label = names()
+    const keep = kept(label)
     const p = pieces(s.corner, s.node, 2e-4)
     if (list) {
       const first = new Map<number, number>()
@@ -301,7 +379,7 @@ async function bake(name: string, list = false): Promise<Baked> {
           continue
         if (
           !inside(
-            r.cut
+            r.cut || r.slice
               ? [
                   mid,
                   (tb[1] + tb[4]) / 2,
@@ -643,6 +721,7 @@ async function bake(name: string, list = false): Promise<Baked> {
     return { v: Float32Array.from(v), index }
   }
 
+  const sliced = m.rules.some(r => r.slice)
   const cut = (g: { v: Float32Array; index: Uint32Array }, target: number, level: number) => {
     const count = g.v.length / W
     const pos = new Float32Array(count * 3)
@@ -653,22 +732,49 @@ async function bake(name: string, list = false): Promise<Baked> {
     }
     // Wheels get their own budget, or a big body would starve them into polygons.
     const groups = new Map<number, number[]>()
+    // A door sliced out of the body is cut down on its own, so no triangle ends up with corners on both.
+    const DOOR = 1000
+    const loose = (p: number) => sliced && parts[p].startsWith('door')
     for (let i = 0; i < g.index.length; i += 3) {
       const p = g.v[g.index[i] * W + 15]
       const isWheel = parts[p].startsWith('wheel')
       const code = g.v[g.index[i] * W + 14]
       const skin = m.skin && (code === CODE.paint || g.v[g.index[i] * W + 16])
-      const key = isWheel ? p : skin ? -2 : -1
+      const key = isWheel ? p : loose(p) ? DOOR + p : skin ? -2 : -1
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key)!.push(g.index[i], g.index[i + 1], g.index[i + 2])
     }
+    // Corners on the seam between a sliced door and the body stay where they are, so the seam stays shut.
+    let lock: Uint8Array | null = null
+    if (sliced) {
+      const owner = new Map<string, number>()
+      const seam = new Set<string>()
+      const at = (i: number) =>
+        `${Math.round(pos[i * 3] * 5e3)},${Math.round(pos[i * 3 + 1] * 5e3)},${Math.round(pos[i * 3 + 2] * 5e3)}`
+      const side = (i: number) => (loose(g.v[i * W + 15]) ? g.v[i * W + 15] : -1)
+      for (let i = 0; i < count; i++) {
+        const k = at(i)
+        const o = owner.get(k)
+        if (o === undefined) owner.set(k, side(i))
+        else if (o !== side(i)) seam.add(k)
+      }
+      lock = Uint8Array.from({ length: count }, (_, i) => (seam.has(at(i)) ? 1 : 0))
+    }
     const wheel = m.wheelTris?.[level] ?? [1100, 170, 28][level]
     let rest = target
-    for (const [k, l] of groups) if (k >= 0) rest -= Math.min(wheel, l.length / 3)
+    let plain = 0
+    for (const [k, l] of groups)
+      if (k >= 0 && k < DOOR) rest -= Math.min(wheel, l.length / 3)
+      else plain += l.length / 3
     const out: number[] = []
     for (const [k, l] of groups) {
       const share = m.skin ? (k === -2 ? m.skin : 1 - m.skin) : 1
-      const goal = Math.max(8, Math.floor(k >= 0 ? wheel : rest * share))
+      // A door keeps enough triangles to hold its window frame, however dense the body is.
+      const door = Math.min(
+        l.length / 3,
+        Math.max((rest * l.length) / 3 / plain, [700, 180, 28][level])
+      )
+      const goal = Math.max(8, Math.floor(k >= DOOR ? door : k >= 0 ? wheel : rest * share))
       let idx: Uint32Array = Uint32Array.from(l)
       if (l.length / 3 > goal) {
         // Tries careful cuts first, and settles for the closest one that keeps the shape.
@@ -681,7 +787,7 @@ async function bake(name: string, list = false): Promise<Baked> {
             att,
             5,
             weights,
-            null,
+            lock,
             goal * 3,
             1,
             flags

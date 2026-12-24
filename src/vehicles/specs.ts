@@ -578,7 +578,7 @@ const ROWS: Record<VehicleKind, Row> = {
     92,
     [12.5, 3.9],
     [
-      [[-0.61, 1.13, 4.12], 'car', -1],
+      [[-0.61, 1.13, 4.12], 'car', 1],
       ...[1.15, 0.05, -0.7, 2.9].flatMap(
         z =>
           [
@@ -628,7 +628,8 @@ const ROWS: Record<VehicleKind, Row> = {
     2400,
     36,
     [8.4, 2.9],
-    [[[0, 1.12, -0.24], 'car', 1]],
+    // You climb on ahead of the big rear wheel.
+    [[[0, 1.12, -0.24], 'car', [1.0, 0, 0.45]]],
     [[0, 1.38, 0.13], 0.16]
   ],
   tempo: [

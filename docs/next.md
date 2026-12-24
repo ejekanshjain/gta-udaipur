@@ -15,7 +15,8 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 ## Known Faults
 
-- The hero slides through the closed side of buses and trucks when boarding.
+- The hero steps through the closed door of eight cars: the small hatchback, Ambassador, both jeeps, the off-roader, the big SUV, the sports car, and the ambulance. Their doors are part of the body. The vehicle bake can now cut a door out of a body by a box, but these need a shaped cut.
+- A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
 - A street transformer stands in the yard of the Lal Ghat home.
 - Kicking someone on the ground uses a standing kick.
 - Opening the map costs a few frames of about 50 ms.
@@ -23,7 +24,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 ## Still to Build
 
 - Heat haze, dogs fighting each other, langurs grooming, and egrets on buffaloes.
-- The branch `t3/overhaul-character-animation` holds one `wip:` commit: dragging a driver out of a car, and varied poses for fallen people. Film both before you merge it.
+- The branch `t3/overhaul-character-animation` holds one `wip:` commit. Dragging a driver out is merged. Its varied poses for fallen people are not: film them before you merge them.
 
 ## City
 

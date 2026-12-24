@@ -54,6 +54,12 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Aim, push forwards, and jump with a rifle | Dives into a roll and comes up kneeling with the gun | As expected | game | fine |
 | Run off a 3.2 m drop with a rifle | Rolls out of the landing and keeps the gun | As expected. The fall itself is a stiff standing pose | game | open |
 | Take cover behind a car with a rifle, slide along it, aim, and let go | Crouches with the back to the car, rises to aim over the roof, drops again | As expected | game | fine |
+| Get into and out of a lorry from the driver's side and from the other side | Opens the door, climbs by a step, sits, shuts the door | Stepped through the closed cab. Now the door swings open, the hero climbs in 1.7 s and down in 1.4 s | game | fixed |
+| Get into and out of a minibus from both sides | Same, by the driver's door | Same fault and fix. From the far side the hero walks round the front | game | fixed |
+| Get onto and off a bus from both sides | Door folds open, up the steps, across to the seat | Stepped through the right side, which has no door. Now uses the front left door, about 3.3 s | game | fixed |
+| Get onto a tractor from both sides | Climbs on ahead of the rear wheel | Stepped through the rear wheel | game | fixed |
+| Press F beside a car, a lorry, and a bus with a driver inside | The hero pulls the driver out, who falls and flees | The driver vanished and stood beside the car. Now dragged out and thrown down in 0.75 s. Filmed with a placed driver, not in live traffic | game | open |
+| Get into the small hatchback, Ambassador, jeeps, off-roader, SUV, sports car, ambulance | A door opens | The hero steps through the closed door | game | open |
 | Aim and walk forwards, back, left, and right with rifle, shotgun, launcher, and pistol | Legs walk while the upper body holds its aim | As expected. Aim comes up and drops within 0.15 s | game | fine |
 
 ## Traffic
