@@ -64,7 +64,7 @@ export default async ({ page, shot, sleep, base }) => {
       if (over && s.screen !== 'passed' && tries-- > 0) {
         console.log(`     ${s.screen.toUpperCase()}: ${s.mission?.result ?? ''} Trying again.`)
         await page.evaluate(() => window.P.again())
-      } else if (over || Date.now() > until) break
+      } else if (over || s.still > 70 || Date.now() > until) break
     }
     if (env.LAST) await shot(`${env.LABEL ?? id}-end`)
     const line = `END ${id}: ${s.screen === 'play' ? 'NOT FINISHED' : s.screen.toUpperCase()} after ${s.time.toFixed(0)} s of play, ${s.falls} falls. ${JSON.stringify(s.mission)}`

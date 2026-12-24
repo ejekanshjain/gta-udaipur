@@ -577,7 +577,7 @@ function mission(s: ScriptView, dt: number) {
     return
   }
   if (g.police.stars && p.inVehicle && !goal) return flee(dt)
-  if (/^Get out/.test(st.objective)) return hopOut()
+  if (p.inVehicle && /^Get out|^Leave the boat|^Step ashore/.test(st.objective)) return hopOut()
   if (goal) {
     const r = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z)
     if (p.inVehicle) {
@@ -786,6 +786,8 @@ export const state = () => ({
   log: report.log.splice(0),
   snap: snapped(),
   falls: report.falls,
+  /** Seconds without moving, outside conversations. */
+  still: store.state.screen === 'play' ? g.time - rest.at : 0,
   mark: active()?.script.mark ?? null,
   choices: [...g.missions.choices]
 })
