@@ -30,7 +30,7 @@ import { Player } from './player'
 import { Police } from './police'
 import { areaAt, Navigator, streetAt } from './roads'
 import { Ropeway } from './ropeway'
-import { loadSave, loadSettings, type Save, storeSave, storeSettings } from './save'
+import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
 import { type Blip, type Command, type HeroId, type Settings, store } from './store'
 import { Traffic } from './traffic'
 import { Weather } from './weather'
@@ -70,6 +70,8 @@ export class Game {
   readonly fauna: Fauna
   readonly ambience: Ambience
   readonly weather: Weather
+  /** Every system stores its progress through this. */
+  readonly saves = new Saves()
   private readonly hints: Hints
   private readonly contacts: Contacts
   readonly debris: Debris
@@ -264,6 +266,7 @@ export class Game {
     Object.assign(this.stats, s.stats)
     for (const [id, n] of s.weapons) if (id in this.combat.ammo) this.combat.give(id, n)
     this.missions.restore(s.done, s.photos)
+    this.saves.restore(s.systems)
     store.set({ hero: s.hero, money: s.money })
   }
 
@@ -284,7 +287,8 @@ export class Game {
       weapons: (Object.keys(a) as (keyof typeof a)[])
         .filter(k => k !== 'fists' && a[k].owned)
         .map(k => [k, a[k].clip + a[k].spare]),
-      stats: this.stats
+      stats: this.stats,
+      systems: this.saves.collect()
     })
     store.set({ hasSave: true })
   }
@@ -624,6 +628,7 @@ export class Game {
     if (fresh) {
       this.money = 250
       this.missions.restore([], [])
+      this.saves.restore({})
       this.combat.strip()
       this.police.reset()
       this.view.sky.hour = 7.6
