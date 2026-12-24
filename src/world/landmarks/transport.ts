@@ -55,7 +55,7 @@ function letters(text: string, put: (x0: number, x1: number, y0: number, y1: num
 }
 
 /** Raised lettering on a wall, readable from outside. h is the letter height. */
-function sign(
+export function sign(
   k: Kit,
   f: Line,
   s: number,

@@ -3,8 +3,9 @@ import { L } from '../layers'
 import { hex, type MeshData, type Rgb } from '../mesh'
 import { TREE } from '../tile'
 import { grow, Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
-import { arch } from './palace'
+import { arch, parasol } from './palace'
 import { shrine } from './town'
+import { sign } from './transport'
 
 const { white, cream, pale, marble } = TONE
 
@@ -13,7 +14,8 @@ export function monsoonPalace(k: Kit) {
   const wall = hex('#efebe0')
   const grey = hex('#a8a59b')
   const terrace = rect(-4447, -1884, -4424, -1836)
-  const T = k.high(terrace) + 0.12
+  // The real terrace stands a full storey above the forecourt where the road ends.
+  const T = k.high(terrace) + 5
   const foot = 884
   const slits: Win = {
     w: 0.7,
@@ -199,6 +201,169 @@ export function monsoonPalace(k: Kit) {
   k.flood(new Line(-4447, -1884, -4447, -1838), 11, 2)
   k.flood(new Line(-4476, -1890, -4431, -1890), 11, 2)
   for (const z of [-1880, -1870, -1860]) k.lamp(-4428, z, 3.2, T)
+  // The ramp's inner side, where it starts ahead of the terrace.
+  const rise = (z: number) => start + ((T - start) * (z - z0)) / (z1 - z0)
+  k.face(
+    [-4424, start - 2, -1884],
+    [-4424, start - 2, z0],
+    [-4424, start, z0],
+    [-4424, rise(-1884), -1884],
+    [-1, 0, 0],
+    L.WHITE,
+    wall,
+    1 / 4
+  )
+  k.s.quad(
+    [-4424, start - 2, -1884],
+    [-4424, start - 2, z0],
+    [-4424, start, z0],
+    [-4424, rise(-1884), -1884]
+  )
+  sajjanGrounds(k)
+  sajjanGate(k)
+}
+
+/** The cafe terrace at the road's end and the walled lawn that looks back at the palace. */
+function sajjanGrounds(k: Kit) {
+  const rubble = hex('#b3a488')
+  const coping = hex('#e9e4d6')
+  // Cafe terrace beside the foot of the ramp.
+  const cafe = rect(-4416.6, -1894, -4403, -1880)
+  const cy = k.g(-4417, -1895) + 0.1
+  k.slab(cafe, k.low(cafe) - 1.5, cy, L.PAVER, hex('#d8d0bf'), L.RUBBLE, rubble)
+  const [n, e, s] = [0, 1, 2].map(i => new Line(...cafe[i], ...cafe[(i + 1) % 4]))
+  k.crown(e, 0, e.len, cy, 'plain', coping)
+  k.crown(s, 0, s.len, cy, 'plain', coping)
+  k.crown(n, 5, n.len, cy, 'plain', coping)
+  for (const [x, z] of [
+    [-4413, -1890.5],
+    [-4407.5, -1890.5],
+    [-4413, -1884.5],
+    [-4407.5, -1884.5]
+  ])
+    parasol(k, x, cy, z, hex('#f4f1e8'), hex('#cfcabb'))
+  const board = new Line(-4404.2, -1880.6, -4410.2, -1880.6)
+  k.bar(board, 0, 6, cy + 1.1, cy + 2.9, 0, 0.14, L.PAINT, hex('#6d2440'))
+  sign(k, board, 3, cy + 2.15, 0.42, 0.16, 'BADAL MAHAL', hex('#f3ead6'))
+  sign(k, board, 3, cy + 1.45, 0.26, 0.16, 'CAFE', hex('#e2c896'))
+  for (const s0 of [0.3, 5.7])
+    k.bar(board, s0 - 0.07, s0 + 0.07, cy, cy + 1.1, 0.02, 0.12, L.PAINT, TONE.iron)
+  for (const [x, z] of [
+    [-4415.6, -1881.2],
+    [-4403.8, -1893.2]
+  ]) {
+    k.m.lathe(
+      x,
+      cy,
+      z,
+      [
+        [0.28, 0],
+        [0.4, 0.5],
+        [0.34, 0.56]
+      ],
+      8,
+      L.PAINT,
+      hex('#b5673f')
+    )
+    k.tree(TREE.flower, x, z, 0.45, cy + 0.5)
+  }
+  // The lawn stands on a rubble wall above the falling slope.
+  const [lx, lz] = [-4364, -1884]
+  const lawn = ring(lx, lz, 18, 20, 0, 0.6)
+  const ly = Math.max(...lawn.map(p => k.g(...p))) + 0.3
+  k.slab(lawn, k.low(lawn) - 1.5, ly, L.GRASS, hex('#f2e6a8'), L.RUBBLE, rubble, 1 / 4)
+  for (let i = 0; i < lawn.length; i++) {
+    const f = new Line(...lawn[i], ...lawn[(i + 1) % lawn.length])
+    k.band(f, 0, f.len, ly - 0.35, ly + 0.12, 0.12, coping)
+    const [mx, mz] = f.flat(f.len / 2, -1)
+    // People walk in where the hillside meets the lawn.
+    if (k.g(...f.flat(f.len / 2, 0.8)) > ly - 0.75) continue
+    // Golden duranta, clipped low.
+    k.m.box(mx, ly, mz, f.len / 2 + 0.2, 1, 0.55, f.dx, f.dz, L.LUSH, hex('#f4f59a'), 1 / 1.5)
+    k.s.box(mx, ly, mz, f.len / 2 + 0.2, 1, 0.55, f.dx, f.dz)
+  }
+  k.tree(TREE.neem, lx + 13, lz + 1, 1.1, ly)
+  k.tree(TREE.flower, lx - 11, lz + 5, 1.5, ly)
+  k.tree(TREE.flower, lx + 2, lz - 9, 1.1, ly)
+  for (const [u, v] of [
+    [12, -5],
+    [0, 9]
+  ])
+    k.lamp(lx + u, lz + v, 3.2, ly)
+}
+
+/** The entrance gate on the hill road: fluted pillars with urns, flanked by two domed kiosks. */
+function sajjanGate(k: Kit) {
+  const yellow = hex('#ecdf9c')
+  const trim = hex('#f6f0cf')
+  const [x, z] = [-4292, -1971.05]
+  const y = k.g(x, z)
+  for (const side of [-1, 1]) {
+    const pz = z + side * 5.6
+    const py = Math.min(y, k.g(x, pz)) - 0.4
+    k.m.box(x, py, pz, 0.62, 0.7 + y - py, 0.62, 1, 0, L.WHITE, trim)
+    k.m.box(x, y + 0.3, pz, 0.5, 3, 0.5, 1, 0, L.WHITE, yellow)
+    // Fluting on the faces that drivers see.
+    for (const u of [-1, 1])
+      for (const v of [-0.3, 0, 0.3])
+        k.m.box(x + u * 0.5, y + 0.5, pz + v, 0.03, 2.6, 0.07, 1, 0, L.WHITE, trim, 1 / 3, false)
+    k.m.box(x, y + 3.3, pz, 0.64, 0.26, 0.64, 1, 0, L.WHITE, trim)
+    k.m.lathe(
+      x,
+      y + 3.56,
+      pz,
+      [
+        [0.3, 0],
+        [0.2, 0.12],
+        [0.38, 0.36],
+        [0.38, 0.74],
+        [0.26, 0.86],
+        [0.34, 0.98],
+        [0.1, 1.16],
+        [0.001, 1.3]
+      ],
+      8,
+      L.WHITE,
+      trim
+    )
+    k.s.box(x, py, pz, 0.62, 4 + y - py, 0.62, 1, 0)
+    const kz = z + side * 9.2
+    const ky = k.g(x, kz)
+    k.chhatri(x, Math.max(ky, y - 0.6), kz, 1.15, 2.5, yellow, { dome: hex('#e6d27a'), tip: trim })
+    if (ky < y - 0.6)
+      k.slab(rect(x - 1.4, kz - 1.4, x + 1.4, kz + 1.4), ky - 1, y - 0.6, L.WHITE, trim)
+    // A low painted wall runs downhill from the gate on the valley side.
+    const end = k.g(x + 4, z + side * 6.6) < k.g(x + 4, z - side * 6.6) ? side : 0
+    if (!end) continue
+    const wz = z + side * 6.2
+    const top = (wx: number) => k.g(wx, wz) + 0.9
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = [x + 1.6 + i * 4, x + 5.6 + i * 4]
+      for (const [o, nz] of [
+        [-0.16, -1],
+        [0.16, 1]
+      ])
+        k.face(
+          [a, top(a) - 2, wz + o],
+          [b, top(b) - 2, wz + o],
+          [b, top(b), wz + o],
+          [a, top(a), wz + o],
+          [0, 0, nz],
+          L.WHITE,
+          hex('#efe6c4')
+        )
+      k.face(
+        [a, top(a), wz - 0.16],
+        [b, top(b), wz - 0.16],
+        [b, top(b), wz + 0.16],
+        [a, top(a), wz + 0.16],
+        [0, 1, 0],
+        L.WHITE,
+        trim
+      )
+      k.s.quad([a, top(a) - 2, wz], [b, top(b) - 2, wz], [b, top(b), wz], [a, top(a), wz])
+    }
+  }
 }
 
 const at = (f: Line, s: number, o: number, y: number): [number, number, number] => {

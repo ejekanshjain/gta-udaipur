@@ -418,20 +418,21 @@ The photos are references only. None of them are in the repo unless `README.md` 
 
 ## Sajjangarh
 
-**Recognise it by:** A white palace with a nine-storey stack of balconies and two domed towers, on a bare peak seen from the whole city.
+**Recognise it by:** A white palace with a nine-storey stack of balconies and two domed towers, on a bare peak seen from the whole city. A ramp climbs along its east wall. Visitors photograph it from a lawn with a yellow hedge.
 
-**In the game:** Modelled on its peak.
+**In the game:** The palace stands 5 m above the forecourt where the road ends, and the ramp climbs to its terrace. A cafe terrace with white umbrellas sits at the foot of the ramp. An oval lawn on a rubble wall, with a golden hedge and bougainvillea, looks back at the palace. The hill road passes a gate of two fluted yellow pillars with urns between two domed kiosks.
 
-**Still wrong:** The entrance gate with white scrolls and the lower terrace wall are missing.
+**Still wrong:** The gate stands about 50 m further down the road than the real one, where the map leaves room for it. The hill road has no parapet walls. The stone galleries of the tower are plainer than the carved originals.
 
-**Viewpoints:** `sajjangarh`
+**Viewpoints:** `sajjangarh`, `sajjangarh_gate`
 
 **Photos:**
 
-- [Monsoon Palace Udaipur Rajasthan](https://commons.wikimedia.org/wiki/File:Monsoon_Palace_Udaipur_Rajasthan.jpg) (Yasirarafatbhat, CC BY-SA 4.0)
+- [Pałac Monsunowy w Udajpurze, 20191208 1218 7555](https://commons.wikimedia.org/?curid=93920216) (Jakub Hałun, CC BY-SA 4.0, the palace from the lawn)
 - [20191208 Brama Pałacu Monsunowego w Udajpurze 1246 7576](https://commons.wikimedia.org/wiki/File:20191208_Brama_Pa%C5%82acu_Monsunowego_w_Udajpurze_1246_7576.jpg) (Jakub Hałun, CC BY-SA 4.0)
+- [Monsoon Palace, Udaipur](https://commons.wikimedia.org/?curid=72934196) (the approach from the north-east)
+- [Sajjan Garh - panoramio (1)](https://commons.wikimedia.org/?curid=54415533) (the lawn and forecourt from the terrace)
 - [Mansoon palace,](https://commons.wikimedia.org/wiki/File:Mansoon_palace,.jpg) (-Amrendra Singh, CC BY-SA 4.0)
-- [Monsoon Palace3](https://commons.wikimedia.org/wiki/File:Monsoon_Palace3.jpg) (soylentgreen23, CC BY-SA 2.0)
 
 ## Badi Lake and Shilpgram
 

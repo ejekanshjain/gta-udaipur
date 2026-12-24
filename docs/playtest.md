@@ -102,6 +102,9 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Look into the pond at Sukhadia Circle | Water with boats | Paving covered the whole pond | drawing | fixed |
 | Look at the fountains and bushes of Saheliyon ki Bari up close | Streams of water, whole bushes | Single jets looked like solid blades. Brown twigs float apart from the leaves of flowering bushes, also at Chetak Circle | game | jets fixed, twigs open |
 | Turn a full circle at Jagdish Chowk, two bazaars, and Fateh Sagar on medium | 60 fps | 58 to 60 fps in most directions, 54 at worst at Jagdish Chowk | game | open |
+| Run from the road's end up the Sajjangarh ramp, through the gate arch, and across the terrace | Climbs, never stuck | Reached the terrace in 15 s, 6 m above the forecourt | game | fine |
+| Run onto the Sajjangarh lawn from the road, and across the cafe terrace | Walk in where the hillside meets the lawn | Never stuck. The hedge stops you at the drop | game | fine |
+| Drive a hatchback up the last hairpin and through the Sajjangarh gate pillars | Passes between the pillars | The end of the gate's wall stood in the bend and stopped the car | game | fixed |
 
 ## Animals
 

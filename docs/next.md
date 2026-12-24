@@ -28,7 +28,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 ## City
 
-- Sajjangarh: the palace hides behind its hill from the approach. Build the gate and the lower terrace.
 - Moti Magri: a tree hides the statue. Add the seating and the ruined palace.
 - Karni Mata: the hilltop shows a plain block, not the white temple.
 - Udaivilas: the lawn is flat, without terraces or pools, and a hut stands in the lake.

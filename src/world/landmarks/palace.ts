@@ -835,7 +835,15 @@ function fatehPrakash(k: Kit) {
   )
 }
 
-function parasol(k: Kit, x: number, y: number, z: number) {
+/** A cafe umbrella over a round table. */
+export function parasol(
+  k: Kit,
+  x: number,
+  y: number,
+  z: number,
+  top: Rgb = hex('#c9463a'),
+  under: Rgb = hex('#8f3229')
+) {
   k.m.tube(x, y, z, 0.04, 0.04, 2.4, 5, L.PAINT, TONE.grey)
   k.m.lathe(
     x,
@@ -847,7 +855,7 @@ function parasol(k: Kit, x: number, y: number, z: number) {
     ],
     8,
     L.WHITE,
-    hex('#c9463a')
+    top
   )
   k.m.lathe(
     x,
@@ -859,7 +867,7 @@ function parasol(k: Kit, x: number, y: number, z: number) {
     ],
     8,
     L.WHITE,
-    hex('#8f3229')
+    under
   )
   k.m.lathe(
     x,
