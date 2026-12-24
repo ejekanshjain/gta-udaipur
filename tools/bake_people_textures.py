@@ -920,7 +920,8 @@ def neck(at, look):
     if n:
         # Tops with a painted neckline also cover part of the chest skin.
         P = at.places('neck')
-        q = [q for q in look['paint'] if 'neckline' in q.get('where', '')][-1]
+        # Seams and embroidery marked `detail` lie on the cloth. They do not say what the cloth is.
+        q = [q for q in look['paint'] if 'neckline' in q.get('where', '') and 'shade' not in q and not q.get('detail')][-1]
         k = neckline(P[..., 0], P[..., 1], P[..., 2], n) * (np.abs(P).sum(2) > 0)
         cloth_col = cloth(np.abs(P[..., 0]) * 100 + 40, P[..., 1] * -100 + 200, q)
         col = col * (1 - k[..., None]) + cloth_col * k[..., None]
@@ -1155,7 +1156,7 @@ def gear(at, look):
         c[xx < 0.55] = rgb(look.get('beads', '#5a3420'))
         for i, q in enumerate(look.get('bangles', ['#b3202a', '#d8a53a', '#1f7a4a'])):
             c[(xx >= 0.55 + i * 0.1) & (xx < 0.65 + i * 0.1)] = rgb(q)
-        c[(xx >= 0.85) & (xx < 0.94)] = rgb('#b98832')
+        c[(xx >= 0.85) & (xx < 0.94)] = rgb(look.get('metal', '#b98832'))
         c[xx >= 0.94] = rgb(look.get('frame', '#2a1a12'))
         # Jasmine for hair garlands.
         c[(xx < 0.55) & (yy > h / 2)] = rgb('#ece6d8')

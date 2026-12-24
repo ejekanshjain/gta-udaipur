@@ -1379,7 +1379,35 @@ const WEAR = {
     }
   },
 
-  /** Rings of bangles on both forearms. */
+  /** A cloth pouch that hangs at the left hip. Its strap is a sash over the right shoulder. */
+  jhola(w, { tile = 'jhola', size = 1 }) {
+    const hip = w.joint('Pelvis', false)
+    const c = [0, hip[1] - 0.03, -0.035]
+    c[0] = w.reachBind(c, [1, 0, 0], /Hand|Finger|Arm/) + 0.028 * size
+    const weight = new Map([
+      [BONE.Pelvis, 0.75],
+      [BONE.Spine, 0.25]
+    ])
+    const x = []
+    const nu = 16
+    const nv = 9
+    const pow = (v, e) => Math.sign(v) * Math.abs(v) ** e
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const a = (i / nu) * Math.PI * 2
+        const b = (j / (nv - 1)) * Math.PI - Math.PI / 2
+        // Fuller at the bottom, where the load sits.
+        const full = 0.6 + 0.4 * (j / (nv - 1))
+        x.push(
+          c[0] + pow(Math.cos(b), 0.4) * pow(Math.cos(a), 0.6) * 0.036 * size * full,
+          c[1] - pow(Math.sin(b), 0.4) * 0.13 * size,
+          c[2] + pow(Math.cos(b), 0.22) * pow(Math.sin(a), 0.4) * 0.12 * size
+        )
+      }
+    w.gridBind(x, nu, nv, { closed: true, tile, weight: () => weight, uv: (u, v) => [u * 0.5, v] })
+  },
+
+  /** Bangles, a kada, or a wrist thread on the forearm. */
   bangles(w, { count = 3, tile = 'gear', at = 0.8, arms = ['L', 'R'] }) {
     for (const s of arms) {
       const [e, h] = [w.joint(`${s}_Forearm`, false), w.joint(`${s}_Hand`, false)]

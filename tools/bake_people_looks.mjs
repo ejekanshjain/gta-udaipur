@@ -76,6 +76,46 @@ const DUPATTA = {
   pins: [[0.48, 0.58, 3]]
 }
 
+/** A gamcha thrown over the left shoulder, as a man carries it all day. */
+const SHOULDER = {
+  nu: 10,
+  nv: 40,
+  gap: 0.012,
+  path: [
+    [0.105, 1.0, 0.2, 0.042, 1, 0, 0, 0.26],
+    [0.11, 1.2, 0.19, 0.042, 1, 0, 0, 0.26],
+    [0.12, 1.4, 0.11, 0.038, 1, 0, 0, 0.22],
+    [0.13, 1.5, -0.03, 0.034, 1, 0, 0, 0.2],
+    [0.125, 1.4, -0.17, 0.038, 1, 0, 0, 0.22],
+    [0.115, 1.17, -0.215, 0.042, 1, 0, 0, 0.26],
+    [0.11, 0.95, -0.22, 0.042, 1, 0, 0, 0.26]
+  ],
+  pins: [[0.45, 0.58, 3]]
+}
+
+/** The strap of a jhola: from the pouch at the left hip, over the right shoulder, and back down to it. */
+const STRAP = {
+  nu: 3,
+  nv: 40,
+  gap: 0.009,
+  path: [
+    [0.19, 0.97, 0.0, 0.017, 0, 0, 1, 0.034],
+    [0.14, 1.1, 0.13, 0.017, 0.78, 0.62, 0, 0.034],
+    [0.0, 1.28, 0.165, 0.017, 0.78, 0.62, 0, 0.034],
+    [-0.09, 1.4, 0.1, 0.017, 0.9, 0.3, 0, 0.034],
+    [-0.115, 1.445, -0.03, 0.017, 1, 0, 0, 0.034],
+    [-0.07, 1.36, -0.14, 0.017, 0.9, 0.3, 0, 0.034],
+    [0.04, 1.2, -0.17, 0.017, 0.78, 0.62, 0, 0.034],
+    [0.15, 1.06, -0.13, 0.017, 0.78, 0.62, 0, 0.034],
+    [0.19, 0.97, -0.03, 0.017, 0, 0, 1, 0.034]
+  ],
+  pins: [
+    [0, 0.04],
+    [0.44, 0.56, 3],
+    [0.96, 1]
+  ]
+}
+
 /** A checked cloth round the neck with both ends in front. */
 const GAMCHA = {
   nu: 10,
@@ -352,10 +392,60 @@ export const LOOKS = [
       id: 'veer',
       body: 'Male_Adult_08',
       bare: ['sleeves', 'torso'],
+      // A steel kada, then the red of the thread tied at a temple.
+      bangles: ['#b4b6b8', '#b3202a', '#d8a53a'],
+      beads: '#17120f',
       paint: [
-        { on: 'top', color: '#a8482a', contrast: 0.9 },
-        { on: 'bottom', color: '#33475f', denim: 1, contrast: 0.9 },
-        { on: 'shoes', color: '#5b3a24' }
+        // A hand-blocked shirt, washed until the madder went soft.
+        {
+          on: 'top',
+          print: 'dabu',
+          colors: ['#a5512f', '#e0c9a0', '#6a2a1c'],
+          scale: 0.8,
+          contrast: 0.9
+        },
+        // The sun has taken the colour from the shoulders and the top of the back.
+        stitch('(K != 2) * smooth(1.38, 1.5, y) * (arm < 0.5)', 1.16),
+        stitch('(K != 2) * smooth(0.96, 0.9, y)', 0.9),
+        ...placket(0.93, 1.4, { button: '#e6dcc4', step: 0.085 }),
+        ...pocket(0.05, 1.27, 0.09, 0.1),
+        // The vest that shows in the open collar.
+        {
+          on: 'all',
+          color: '#d9d4c6',
+          contrast: 0.5,
+          where: '(K == 1) * (z > 0.04) * (ax < (y - 1.4) * 0.5) * (y < 1.53)'
+        },
+        { on: 'bottom', color: '#465d7c', denim: 1, contrast: 0.9 },
+        // Jeans fade where they rub: the thighs, the knees, and the seat.
+        stitch(
+          '(K == 2) * (z > 0.02) * smooth(0.36, 0.5, y) * smooth(0.86, 0.66, y) * smooth(0.075, 0.03, np.abs(ax - 0.1))',
+          1.22
+        ),
+        stitch('(K == 2) * (z < -0.03) * smooth(0.78, 0.86, y) * smooth(0.98, 0.9, y)', 1.14),
+        { on: 'all', color: '#3a2416', where: '(K == 2) * (y > 0.992) * (y < 1.03)' },
+        {
+          on: 'all',
+          color: '#b08a3c',
+          hard: true,
+          where: '(K == 2) * (z > 0) * (ax < 0.022) * (y > 0.992) * (y < 1.03)'
+        },
+        { on: 'shoes', color: '#6b4226', contrast: 0.8 },
+        stitch('(K == 3) * (z > 0.06) * (np.abs(ax - 0.1) < 0.012)', 1.25)
+      ],
+      tiles: {
+        gamcha: {
+          print: 'check',
+          colors: ['#b3262a', '#e8e0cf'],
+          cm: [150, 45],
+          kind: 'cloth',
+          border: { gold: '#e8e0cf', wide: 1.5, ends: 0 }
+        }
+      },
+      wear: [
+        ['sash', { tile: 'gamcha', ...SHOULDER }],
+        ['bangles', { count: 2, arms: ['R'], at: 0.84 }],
+        ['mala', { drop: 0.085, bead: 0.0024, n: 80, wide: 0.7, front: true }]
       ]
     },
     // The wardrobe a player can buy. The names and prices are in src/game/economy/wardrobe.ts.
@@ -494,6 +584,10 @@ export const LOOKS = [
       neckline: { ...NECKLINE, front: -0.12 },
       allBare: ['sleeves'],
       bare: ['torso'],
+      // Silver from the lanes behind Jagdish Temple.
+      metal: '#c9ccd2',
+      bangles: ['#c9ccd2', '#c9ccd2', '#c9ccd2'],
+      beads: '#c9ccd2',
       paint: [
         { on: 'top', print: 'block', colors: ['#2f5d73', '#e2c78f', '#c8693a'] },
         { on: 'bottom', color: '#3b5270', denim: 1, contrast: 0.7 },
@@ -504,15 +598,89 @@ export const LOOKS = [
           colors: ['#2f5d73', '#e2c78f', '#c8693a'],
           contrast: 0.5,
           where: `${top(1.2, 0.95)} * (K != 2)`
+        },
+        // An embroidered yoke with mirrors, and a worked band at the hem and the cuffs.
+        {
+          on: 'all',
+          print: 'mirror',
+          colors: ['#8a2f3a', '#e2c78f', '#d9a02f'],
+          scale: 0.55,
+          detail: true,
+          contrast: 0.5,
+          where: `${top(1.2, 0.95)} * (K != 2) * (z > 0) * (ax < 0.07) * (y > 1.2) * (y < 1.345)`
+        },
+        stitch(
+          `${top(1.2, 0.95)} * (K != 2) * (z > 0) * (np.abs(np.maximum(ax - 0.07, 1.2 - y)) < 0.004) * (y < 1.345)`,
+          1.5
+        ),
+        {
+          on: 'all',
+          print: 'zari',
+          colors: ['#8a2f3a', '#d9a02f', '#e2c78f'],
+          contrast: 0.5,
+          where: '(K == 1) * (y < 0.9) * (y > 0.835)'
+        },
+        {
+          on: 'all',
+          print: 'zari',
+          colors: ['#8a2f3a', '#d9a02f', '#e2c78f'],
+          contrast: 0.5,
+          where: '(np.abs(arm - 0.9) < 0.05)'
+        },
+        // A painter wipes her brush on whatever is nearest.
+        {
+          on: 'all',
+          color: '#c8402a',
+          where: `(K == 2) * (z > 0) * (${line(-0.115, 0.74, -0.085, 0.69)} < 0.011)`
+        },
+        {
+          on: 'all',
+          color: '#e3b23a',
+          where: `(K == 2) * (z > 0) * (${line(-0.07, 0.655, -0.1, 0.63)} < 0.008)`
+        },
+        {
+          on: 'all',
+          color: '#e9e3d3',
+          where: `(K == 2) * (z > 0) * (${line(0.09, 0.6, 0.118, 0.585)} < 0.009)`
+        },
+        {
+          on: 'all',
+          color: '#2a7f7a',
+          where: '(K == 2) * (z > 0) * (np.hypot(x - 0.075, y - 0.7) < 0.011)'
+        },
+        {
+          on: 'all',
+          color: '#e3b23a',
+          where: '(K == 1) * (z > 0) * (np.hypot(x + 0.1, y - 0.93) < 0.012)'
         }
       ],
+      tiles: {
+        dupatta: {
+          print: 'bandhani',
+          colors: ['#c98f2e', '#f3e3b0', '#a8501f'],
+          cm: [190, 40],
+          kind: 'cloth',
+          border: { gold: '#cfd2d6', wide: 2.2 }
+        },
+        jhola: {
+          print: 'ajrakh',
+          colors: ['#27375a', '#a8382c', '#e6dcc4'],
+          cm: [60, 40],
+          scale: 0.7
+        }
+      },
       shapeBody: sleeves,
       wear: [
         ['trim'],
         ['braid', { long: 0.5 }],
-        ['earrings', { drop: 0.022 }],
+        ['earrings', { drop: 0.026 }],
         ['nosepin'],
-        ['bangles', { count: 2, arms: ['L'] }]
+        ['bangles', { count: 3, arms: ['L'] }],
+        ['bangles', { count: 1, arms: ['R'] }],
+        ['mala', { drop: 0.1, bead: 0.0032, n: 64, wide: 0.78 }],
+        ['sash', { tile: 'dupatta', ...DUPATTA, gap: 0.022 }],
+        ['jhola'],
+        ['sash', { tile: 'jhola', ...STRAP }]
       ]
     },
     {
