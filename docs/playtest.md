@@ -257,5 +257,17 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Weapon wheel, step through a class with E, scroll on foot | The weapon changes | As expected | game | fine |
 | Shop: walk up, press E, buy a lathi and a pistol, leave with Esc | Money goes down once, the weapon is in hand | As expected | game | fine |
 | Dial KHAMMAGHANI on the phone keypad | Full health and armour | As expected | game | fine |
+| Hide behind a parked car while a gunman fires | You crouch, stand to aim, duck back, and fire over the roof | Cover only started from a metre away. Now it runs you to the car, with no harm taken | game | fixed |
+| Dodge roll while aiming and moving | A roll in that direction | 4.4 m, back on your feet | game | fine |
+| Scoped rifle | Dark tube, cross hairs, the view comes back after | As expected | game | fine |
+| Sneak near a constable | Low steps, a blue sight cone on the minimap | As expected, and he saw 15 m in place of 26 m | game | fine |
+| Shoot an armed man and walk over his gun | He drops it and you get it | As expected | game | fine |
+| Shoot from a car, then get out | The gun is in your hand again | Your hands were empty | game | fixed |
+| Save, reload the page, continue | Weapons, rounds, parts, and paint return, and active cheats are off | As expected | game | fine |
+| Double-click 35 places on the map with the teleport cheat, on foot | You stand near that place and can walk | Most trips ended at the first ghat. Now all 35 end within 70 m, and one map pixel is 30 m | game | fixed |
+| Teleport with a car, camel, speedboat, and helicopter | It comes along | A car aimed at the middle of the lake was left behind | game | fixed |
+| Dance and riot with 12 people in view | They dance, then fight each other | As expected | game | fine |
+| Flying traffic on, then off | Vehicles float 5 to 11 m up, then settle | As expected, all back on the road | game | fine |
+| Frame rate in a busy street, firing, with fires, in a blast | 60 fps | 52, 59, 59, and 50 fps, with single frames up to 36 ms in a blast | game | open |
 | Type 53 codes one after another | Each works or explains why not | All did. Speedboat refused away from water, waypoint refused without one | game | fine |
 | Turn every lasting cheat off again | Nothing stays on | 0 left on | game | fine |

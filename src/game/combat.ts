@@ -363,6 +363,11 @@ export class Combat {
     const foot = player.state === 'foot' && !player.frozen
     const menu = store.state.wheelOpen
     if (foot) {
+      // Leaving a seat or an animal's back brings the weapon out again.
+      if (!this.held && this.current !== 'fists') {
+        this.wield()
+        this.dress()
+      }
       const melee = isMelee(this.current)
       const thrown = isThrown(this.current)
       const aiming = player.aiming && !melee

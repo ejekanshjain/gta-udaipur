@@ -988,6 +988,8 @@ export class Game {
     if (boat) at = floatNear(this, to.x, to.z, 90) ?? shoreNear(this, to.x, to.z)
     store.set({ screen: 'play' })
     for (let tries = 0; ; tries++) {
+      // Travelling clears vehicles you left behind, and a second leg must not take yours.
+      if (v) this.traffic.loose.delete(v)
       await this.travel(at.x, at.z, heading)
       store.set({ screen: 'loading', loading: { label: 'Finding your feet', done: 1 } })
       this.input.active = false
