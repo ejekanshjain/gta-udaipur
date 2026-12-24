@@ -344,23 +344,11 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
-| Rani Road Sprint to the end with a ₹100 bet | Rivals race, a result card shows, the bet pays or is lost | Rivals averaged about 75 km/h. I came in too late, lost ₹100, and Try Again worked | game | fine |
 | Win Rani Road Sprint with a ₹100 bet | First place, gold, triple bet | First in 3:10, gold, ₹1,200 paid | fast | fine |
-| Old city autos, hill climb, regatta, Badi rally, first 20 s of each | Grid, countdown, rivals drive the course | All raced. Badi rivals drove too fast out of sight. Slowed, not raced again | game | open |
-| Tractor race in the Bargaon lanes | Room to pass | Tractors jammed. The course moved to a wider road, not raced again | game | open |
 | Stunt jump from Badi in the sports car | Slow side camera, the car lands on its wheels | It tumbled at first. With a flatter ramp and a steadier flight it flew level. The landing was off screen | game | open |
-| First Steps roof run | Planks lead from roof to roof | Reached gate 7 of 10. Falls used to kill you and now return you to the last gate, not yet seen | game | open |
-| Parachute from 600 m | Opens, turns, dives, slows | All four worked. The landing score was not reached | game | open |
-| Cricket, kites, carrom, teen patti, kushti, and pot shooting, 15 to 25 s each | Playable and well staged | All ran. Moved the kites off a covered roof, cleared grass from the pitch and pit, added stools. No game was played to its result card | game | open |
-| Pots at the shooting range | Stand on the shelves | They sat on the grass under them. Fixed, not looked at again | game | open |
-| Fishing | Cast, bite, fight, catch | Cast and bite worked. The rod now points up, not looked at again | game | open |
-| Ropeway up, and the train to Pratap Nagar, both skipped with Space | Set down at the far end | Both arrived. The train passes through a building beside the line | game | open |
 | Lost tourist, broken auto, and couple at Ambrai, opening scenes | Talk, then a task | All started. None played to the end | game | open |
 | First painting | Pick it up, get paid, read a clue | ₹150 and a clue to the next one | game | fine |
-| Tiffin, ambulance, and police jobs, first 26 s of each | Goal, timer, and a clean ending when you fail | All started and ended cleanly. No round was finished | game | open |
-| City bus ride | You take a seat and it drives off | It stopped with an error and kept the ₹20. Fixed, not ridden since | game | open |
 | Train, sunset boat, first survival wave, and towing: start, 7 s, then Leave This Activity | Starts, and gives you back control | All started and let go cleanly | game | fine |
-| Boat tour and lorry jobs, street events, flying trials, speed cameras, slide zones | Playable from start to finish | Built and type-checked, not played before the deadline | | open |
 | Everything here with a controller, while wanted, at night, and in rain | Works the same | Not played | | open |
 | Tap A or D for 0.1 s at 20 to 100 km/h in 11 vehicles | A small nudge, smaller the faster you go | It jerked to full turn in 3 frames at 60 km/h and above. Now 2.5° at 40, 1.4° at 60, and 1° at 100 km/h | rig | fixed |
 | Hold A or D at 20 to 100 km/h | A steady bend | The front tyres gave up at 60 km/h and the car ploughed wide, 59 m at 80 km/h. Now it builds to a steady bend with no overshoot | rig | fixed |
@@ -414,6 +402,24 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Four and five stars by car, after limiting gunfire | Moving keeps you alive | 34 health lost in 60 s and 969 m while moving. Boxed in by a roadblock and up to 15 officers, you die after 23 to 27 s | fast | fine |
 | Ride a camel and a buffalo at two stars for 70 s | A chase with a chance | The buffalo rider lost no health. The camel threw its rider, and the officers beat them down to 22 health | fast | fine |
 | Highway past Debari at 100 km/h for 30 s | Smooth and fast | Held 100 km/h with no traffic trouble. The view shook 53 times and thudded 17 times on an ordinary road. Only real kerbs and holes count now | game | fixed |
+| Drive 11 km through the city, 733 s of game time | No errors, no stuck cars | None. 93 parked vehicles appeared in view, 41 to 100 m ahead. New ones now appear out of view or beyond 105 m, not measured again | fast | open |
+| Races to the result card: Rani Road, Island Loops, Regatta, Badi, scooters, autos, bus, tractors, hill climb | A close field and a fair finish | 1st, 1st, 1st, 1st, 5th, 3rd, 3rd, 3rd, 6th, in 3 to 6 min each | fast | fine |
+| Badi rally on its old course | You can drive it | Field walls, trees, and houses stood on it, and distant rivals passed through them | fast | fixed, now on farm roads |
+| Full Circle, start | All six leave the grid | It started on a bridge, and four rivals stood underneath it | fast | fixed, with a test |
+| Tractors, autos, and Seven Gates in traffic | The field gets through | Jams of 60 to 90 s | fast | fixed: single file, less traffic, and R clears the road. Seven Gates then ran 7:26, 4th |
+| Thrown off in a race, then R | Back in the saddle at the last gate | R worked only while seated | fast | fixed |
+| Boat tour to the end | Winnable | The guests lost patience before the last sight, and the boat could run aground for good. Now 88 points, silver | fast | fixed |
+| Ambulance, towing, tiffin, police, lorry | Several rounds, then a fair end | The hospital stop lay 75 m from any road, so no round could end. Now 2, 2, 2, 1, and 1 rounds | fast | fixed, not driven to a gold |
+| Three roof runs | Finish in time | 10.4, 20.2, and 35.6 s. Gold was twice as slow | fast | fixed |
+| Three parachute drops | The target is in reach | Two targets were out of reach. Now 4.7, 7.4, and 2.4 m off | fast | fixed |
+| Carrom, one full game | Fair | Lost 3 to 0 in 5.5 min | fast | fine |
+| Kushti again, harder | Later bouts take longer | 17 to 70 s each, all won | fast | fine |
+| Die in a survival wave or a job | Your score counts | It was thrown away | code | fixed |
+| Ropeway up and train, to the end | Set down at the far end, unhurt | Both arrive. The train cost 20 health | fast | fixed |
+| City bus and sunset boat, without skipping | They arrive | No error now. Neither was watched to its last stop | fast | open |
+| Couple at Ambrai | Three photos and thanks | As it should | fast | fine |
+| Lost tourist, horse, film, broken auto, goat, and man in a panic | Playable to the end | The test player walks too clumsily in crowded lanes to finish them. Four stood inside shop goods and were moved | fast | open, play by hand |
+| Boat ride and boat race stuck on a bank | A way off | None. Six seconds of throttle now floats it again | code | fixed |
 
 ## Light and Smoothness
 

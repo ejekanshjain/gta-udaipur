@@ -250,7 +250,10 @@ export class Activities {
     g.view.clutter.enabled = g.settings.quality !== 'low'
     store.set({ play: null, mission: null, route: null })
     // Death, arrest, and leaving have their own cards or none.
-    if (store.state.screen !== 'play' || failed === '') return
+    if (store.state.screen !== 'play' || failed === '') {
+      if (out && !a.plain && !g.cheats.tainted) this.bank(a, out)
+      return
+    }
     if (a.plain && out) return
     const cheated = g.cheats.tainted
     const won = out && !cheated ? this.progress.finish(a, out.score) : null
@@ -284,6 +287,15 @@ export class Activities {
       }
     })
     if (won) g.save()
+  }
+
+  /** Keeps what you reached before you died, got arrested, or left, such as the waves you beat. */
+  private bank(a: Activity, out: Outcome) {
+    const { g } = this
+    const { medal, pay } = this.progress.finish(a, out.score)
+    if (pay) g.pay(pay)
+    const score = show(a.unit, out.score)
+    g.notify(a.title, medal ? `${score}. That is ${medal}, for ₹${pay}.` : `You reached ${score}.`)
   }
 
   /** Every group of things to do and how far you are through it. */

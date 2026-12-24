@@ -62,7 +62,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Bullock and camel carts, camel rides, herders, donkeys, keepers | basic | animals |
 | Garage storage, insurance, recovery of lost vehicles | done | economy |
 | Custom paint, truck art, horns, plates, engine, brakes, tyres | done | economy |
-| Trailers and towing | basic | activities |
+| Trailers and towing | done | activities |
 | Trains at City Station, buses and ropeway you can ride | basic | activities |
 
 ## Police
@@ -93,11 +93,11 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Street, bike, boat, and off-road races | basic | activities |
+| Street, bike, boat, and farm road races | played | activities |
 | Stunt jumps with a slow camera, and flying trials | basic | activities |
-| Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | basic | activities |
+| Side jobs: taxi, ambulance, police work, tiffin delivery, tour guide, lorry | done | activities |
 | Strangers with short stories, and random events on the street | basic | activities |
-| Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | basic | activities |
+| Mini games: gully cricket, kite fights, carrom, teen patti, kushti, target range, fishing | played | activities |
 | Collectibles across the city with a reward | basic | activities |
 | Rampage-style survival waves | basic | activities |
 | Completion tracker and awards | done | activities |

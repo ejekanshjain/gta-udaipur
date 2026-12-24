@@ -498,7 +498,7 @@ const lorry: Run = async (m, keep) => {
     // One knock lasts several frames and counts once.
     if (loaded && jolt > 1.7 && m.clock > next) {
       next = m.clock + 0.5
-      slabs = Math.max(0, slabs - (jolt - 1.2) * 0.05 * frail)
+      slabs = Math.max(0, slabs - (jolt - 1.2) * 0.03 * frail)
       g.sound.play('glass', { at: v.position, gain: 0.6 })
       if (slabs <= 0) m.lose('Nothing left on the lorry but gravel.')
     }
