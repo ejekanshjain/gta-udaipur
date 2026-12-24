@@ -19,5 +19,7 @@
   "guide": { "id": "zrXpgZCPDu2t9STPqxVL", "name": "Bala - Soft and Conversational" },
   "truckDriver": { "id": "yco9hkSzXpAeaJXfPNpa", "name": "Sunny Singh - Curious, Serious and Raspy" },
   "uncle": { "id": "r3CPEby3BZ6hrPxHG8h2", "name": "Danish Khan – Expressive, Dramatic Voice" },
-  "villageWoman": { "id": "b3FDzVJsu4VjESdDgFZg", "name": "Devi - Young Marwadi Confident Girl" }
+  "villageWoman": { "id": "b3FDzVJsu4VjESdDgFZg", "name": "Devi - Young Marwadi Confident Girl" },
+  "villageMan": { "id": "6yz4wHBAqMwI7DS1tiJ9", "name": "Ankit Pareek" },
+  "auto2": { "id": "iLpGCYkFnnGoa4bBSlqm", "name": "Nazir Qureshi - Senior Matured Narrator" }
 }
