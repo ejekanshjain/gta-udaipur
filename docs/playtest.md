@@ -452,14 +452,20 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Continue from a save, first 8 s | Same | None over 22 ms | game | fixed |
 | Walk into the crowd at Jagdish Chowk | Same | One frame of 860 ms. Now one of 32 ms | game | fixed |
 | Three stars, first rain, and nightfall | Same | None over 22 ms | game | fine |
-| Fast drive through the suburbs, 16 s | Same | 4 over 22 ms, worst 41 ms | game | open |
+| Fast drives through the old city and the suburbs, 16 s each | Same | The first old-city drive had 7 frames over 22 ms, worst 31 ms. The second, and the suburbs, had none | game | fine |
 | Switch heroes | Same | 3 over 22 ms, worst 29 ms | game | fine |
-| Open the map | Same | 6 over 33 ms, worst 56 ms, with the world paused behind it | game | open |
+| Open the map | Same | Frames of up to 79 ms. Tiles are now painted off the graphics card, and the hidden city is not drawn: one frame of 23 ms | game | fixed |
 | Resize the window to 1920x1080, 900x600, and back | No flash or stall | 60 fps, worst 21 ms | game | fine |
 | Jagdish Chowk at 9:00, 12:00, 16:30, 18:00, 18:36, 21:00, and in rain | Sun and shade by day, readable faces at all hours | Brown and flat by day, black faces at night. Now a blue sky, white sun, and a soft fill on people close by | game | fixed |
 | Rain on the ground by day | Dark and wet | Looked like snow after the day got brighter | game | fixed |
 | Wires and railings while the camera moves | Whole lines | Broke into dots. Now at least a pixel wide | game | fixed |
 | Leaves up close at Fateh Sagar | Loose and leafy | A grid of dots from their own shadow | game | fixed |
+| Airport, highway at 120 km/h, Fateh Sagar, Sukhadia Circle | 60 fps | 60 fps, worst frame 26 ms | bench | fine |
+| Sky at 20:00 and 21:00 | Full night | The purple dusk of 19:00. Now blue-black with stars, a moon, and a glow over the city | game | fixed |
+| Sunset at 17:42 and 18:00 in the old city | Golden light on the upper walls | Pale and flat. Now gold on every wall that faces west | game | fixed |
+| Rain at 14:00 at Jagdish Chowk | A dark street with puddles | 90% of the ground counted as a puddle and looked white. Now about a fifth does, with rain rings | game | fixed |
+| 10:00, 13:00, and 16:00 beside street photos of Jagdish Chowk | The same light | A dark blue sky and burnt walls. Now a pale hazy sky, soft clouds, and texture in the sun | game | fixed |
+| Carved doors, columns, and wall paintings at a slant | Clean edges | A dark comb along every edge | game | fixed |
 | Auto from the bazaar at (330, -470) by keys, 26 s | A drive through the lanes | It locked against a shop front at the edge of the lane. Now it drives the whole time, and the view stays behind it | game | fixed |
 | Anything solid that reaches into an old-city street, all 637 streets checked | Nothing | 341 places: shop steps, quilts, chairs, porch posts. The worst left 1.1 m of an 11 m road. Props that reach into a road are no longer solid | rig | fixed |
 | Press W against a wall at 10 to 70 degrees, a pole, or a corner, from a standstill, 12 vehicles | You scrape along or glance off | All move 4 m within 1 to 4 s, up to 5 s at a pole in the middle of the bumper. Square to a wall takes 3 to 6 s | rig | fixed |

@@ -57,9 +57,10 @@ Measured on medium with `bun tools/bench.mjs`, with the graphics card to itself:
 
 | Scene | fps | Slowest 1% | Graphics card ms |
 | --- | --- | --- | --- |
-| Jagdish Chowk, Bada Bazaar, Fateh Sagar | 60 | 46 to 52 fps | 12 to 14 |
+| Jagdish Chowk, Bada Bazaar, Fateh Sagar, Sukhadia Circle | 60 | 46 to 55 fps | 12 to 14 |
+| Airport, highway at 120 km/h | 60 | 47 to 55 fps | 11 |
 | City drive at 90 km/h, three-star chase | 60 | 47 to 53 fps | 12 |
-| Rainy night in the bazaar | 60 | 54 fps | 13 |
+| Rainy night in the bazaar | 60 | 49 fps | 14 |
 | High: Jagdish Chowk, Fateh Sagar | 55, 47 | 44, 35 fps | 15 to 17 |
 | Low: Jagdish Chowk | 60 | 54 fps | 10 |
 
