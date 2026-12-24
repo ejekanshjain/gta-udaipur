@@ -3,7 +3,7 @@ import { fetchWorld, World } from '../world/data'
 import { Ground } from '../world/ground'
 import { Occupancy } from '../world/occupancy'
 import { Streamer } from '../world/streamer'
-import { loadAtlas } from './atlas'
+import { type Atlas, loadAtlas } from './atlas'
 import { Clutter } from './clutter'
 import { cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
@@ -106,6 +106,8 @@ export class View {
     readonly sky: Sky,
     /** The shared material behind every static building. */
     readonly cityMaterial: THREE.Material,
+    /** The texture arrays behind the city and the ground. */
+    readonly atlas: Atlas,
     quality: Quality
   ) {
     this.preset = PRESETS[quality]
@@ -175,6 +177,7 @@ export class View {
       scene,
       await Sky.load(scene, renderer),
       city,
+      atlas,
       quality
     )
   }

@@ -1,0 +1,358 @@
+/**
+ * Measures frame rate, GPU time, and main thread time in fixed scenarios, in headless Chromium on the real GPU.
+ *
+ * Usage:
+ *   bun tools/bench.mjs --label before [--quality medium] [--uncapped] [scenario ...]
+ *   bun tools/bench.mjs --table before after
+ *
+ * Results go to claude-scratchpad/bench/<label>-<quality>.json. Scenarios merge into that file, so run them in groups.
+ * Run alone on the GPU, because a second browser halves every number. BASE sets the dev server address.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import puppeteer from 'puppeteer-core'
+
+/**
+ * A place and how to stress it. hour is local time. to makes it a drive from at to to at speed metres a second.
+ * weather is a state name from src/game/weather.ts, and stars is the wanted level.
+ */
+const SCENARIOS = {
+  chowk: { at: [62, -350], hour: 10 },
+  bazaar: { at: [330, -470], hour: 17 },
+  fateh: { at: [-540, -2330], hour: 17.6 },
+  sukhadia: { at: [808, -2700], hour: 13 },
+  airport: { at: [21400, -4700], hour: 8 },
+  rainNight: { at: [230, -570], hour: 21, weather: 'monsoon' },
+  drive: { at: [420, -1190], to: [1500, 900], speed: 25, hour: 16.5 },
+  highway: { at: [3300, -5600], to: [5200, 4200], speed: 33, hour: 12 },
+  chase: { at: [660, -1540], to: [1280, -340], speed: 20, hour: 18.6, stars: 3 }
+}
+
+const args = process.argv.slice(2)
+const flag = name => {
+  const i = args.indexOf(`--${name}`)
+  if (i < 0) return null
+  return args.splice(i, 2)[1]
+}
+const dir = path.resolve(import.meta.dirname, '../claude-scratchpad/bench')
+const fileOf = (label, quality) => path.join(dir, `${label}-${quality}.json`)
+const quality = flag('quality') ?? 'medium'
+
+if (args[0] === '--table') {
+  table(args.slice(1))
+  process.exit(0)
+}
+const uncapped = args.includes('--uncapped')
+if (uncapped) args.splice(args.indexOf('--uncapped'), 1)
+const label = flag('label') ?? 'run'
+const names = args.length ? args : Object.keys(SCENARIOS)
+for (const n of names) if (!SCENARIOS[n]) throw new Error(`No scenario is called ${n}.`)
+
+/** Prints one row per scenario, with each label's figures side by side. */
+function table(labels) {
+  const runs = labels.map(l => JSON.parse(readFileSync(fileOf(l, quality), 'utf8')))
+  const cols = ['fps', 'low1', 'long', 'gpuMs', 'cpuMs', 'calls', 'tris']
+  console.log(
+    `| Scenario (${quality}) | ${cols.map(c => `${c} ${labels.join(' / ')}`).join(' | ')} |`
+  )
+  console.log(`| --- | ${cols.map(() => '---').join(' | ')} |`)
+  for (const n of Object.keys(SCENARIOS)) {
+    if (!runs.some(r => r[n])) continue
+    const cell = c =>
+      runs
+        .map(r => {
+          const v = r[n]?.[c]
+          return v === undefined ? '-' : c === 'tris' ? `${(v / 1e6).toFixed(2)}M` : v
+        })
+        .join(' / ')
+    console.log(`| ${n} | ${cols.map(cell).join(' | ')} |`)
+  }
+}
+
+/** Runs in the page. Sets a scenario up, measures it, and returns the figures. */
+async function measure(s, seconds) {
+  const g = window.game
+  const wait = ms => new Promise(r => setTimeout(r, ms))
+  const road = g.world.nearestRoad(s.at[0], s.at[1], 200, e => g.world.edgeClass[e] <= 5)
+  const x = road?.x ?? s.at[0]
+  const z = road?.z ?? s.at[1]
+  await g.travel(x, z, 0)
+  g.view.adapt = 1
+  g.view.resize()
+  g.view.sky.hour = s.hour
+  const w = g.weather
+  if (typeof w.state === 'string') w.set(s.weather ?? 'clear', 600, true)
+  else w.snap(s.weather ? 1 : 0, 600)
+  g.police.set(0)
+  if (road) g.camera.yaw = Math.atan2(road.dx, road.dz)
+
+  // A drive puts the hero in a car that follows the route at a fixed speed, like traffic does.
+  let drive = null
+  if (s.to) {
+    const line = g.nav.line(x, z, s.to[0], s.to[1])
+    const h = Math.atan2(line[2] - line[0], line[3] - line[1])
+    const v = g.fleet.spawn('hatch', x, g.surface(x, z), z, h, { mode: 'rail' })
+    g.player.sit(v, 1)
+    g.camera.yaw = h
+    drive = { line, v, seg: 0, along: 0, x, z, y: g.surface(x, z), heading: h, gone: 0 }
+    const step = g.fleet.step.bind(g.fleet)
+    g.fleet.step = dt => {
+      const d = drive
+      d.along += s.speed * dt
+      d.gone += s.speed * dt
+      while (d.seg + 3 < line.length) {
+        const dx = line[d.seg + 2] - line[d.seg]
+        const dz = line[d.seg + 3] - line[d.seg + 1]
+        const l = Math.hypot(dx, dz)
+        if (d.along <= l) {
+          const want = Math.atan2(dx, dz)
+          d.heading += Math.atan2(Math.sin(want - d.heading), Math.cos(want - d.heading)) * 0.12
+          // Keep left of the centre line.
+          d.x = line[d.seg] + (dx * d.along) / (l || 1) + (dz / (l || 1)) * 1.7
+          d.z = line[d.seg + 1] + (dz * d.along) / (l || 1) - (dx / (l || 1)) * 1.7
+          break
+        }
+        d.along -= l
+        d.seg += 2
+      }
+      d.y += (g.surface(d.x, d.z) + 0.012 - d.y) * Math.min(1, dt * 14)
+      v.moveTo(d.x, d.y, d.z, d.heading, s.speed)
+      step(dt)
+    }
+    window.benchUndo = () => {
+      g.fleet.step = step
+    }
+  }
+  await wait(s.to ? 1500 : 2500)
+  if (s.stars) g.police.set(s.stars)
+
+  // Main thread time by system.
+  const cpu = {}
+  const undo = []
+  const time = (k, o, f) => {
+    if (typeof o?.[f] !== 'function') return
+    const own = Object.hasOwn(o, f)
+    const old = o[f]
+    cpu[k] = 0
+    o[f] = function (...a) {
+      const t = performance.now()
+      const r = old.apply(this, a)
+      cpu[k] += performance.now() - t
+      return r
+    }
+    undo.push(() => {
+      if (own) o[f] = old
+      else delete o[f]
+    })
+  }
+  const v = g.view
+  for (const [k, o, f] of [
+    ['frame', g, 'frame'],
+    ['physics', g.physics.world, 'step'],
+    ['solids', g, 'solids'],
+    ['player', g.player, 'update'],
+    ['trafficStep', g.traffic, 'step'],
+    ['traffic', g.traffic, 'update'],
+    ['fleetStep', g.fleet, 'step'],
+    ['fleet', g.fleet, 'update'],
+    ['crowd', g.crowd, 'update'],
+    ['people', g.people, 'update'],
+    ['fauna', g.fauna, 'update'],
+    ['police', g.police, 'update'],
+    ['combat', g.combat, 'update'],
+    ['debris', g.debris, 'update'],
+    ['weather', g.weather, 'update'],
+    ['hearing', g, 'hearing'],
+    ['publish', g, 'publish'],
+    ['render', v, 'render'],
+    ['stream', v.streamer, 'update'],
+    ['trees', v.trees, 'update'],
+    ['clutter', v.clutter, 'update'],
+    ['mirror', v.water, 'reflect'],
+    ['draw', v.output, 'render']
+  ])
+    time(k, o, f)
+
+  // GPU time by pass, where the driver reports it.
+  const gl = v.renderer.getContext()
+  const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const gpu = { mirror: 0, shadow: 0, scene: 0, post: 0 }
+  const waiting = []
+  let open = null
+  let gpuFrames = 0
+  const mark = pass => {
+    if (!ext) return
+    if (open) {
+      gl.endQuery(ext.TIME_ELAPSED_EXT)
+      waiting.push(open)
+      open = null
+    }
+    if (!pass) return
+    const q = gl.createQuery()
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, q)
+    open = { q, pass }
+  }
+  const collect = () => {
+    while (waiting.length && gl.getQueryParameter(waiting[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+      const p = waiting.shift()
+      if (!gl.getParameter(ext.GPU_DISJOINT_EXT))
+        gpu[p.pass] += gl.getQueryParameter(p.q, gl.QUERY_RESULT) / 1e6
+      gl.deleteQuery(p.q)
+    }
+  }
+  const hook = (o, f, before, after) => {
+    const own = Object.hasOwn(o, f)
+    const old = o[f]
+    o[f] = function (...a) {
+      before?.()
+      const r = old.apply(this, a)
+      after?.()
+      return r
+    }
+    undo.push(() => {
+      if (own) o[f] = old
+      else delete o[f]
+    })
+  }
+  const sm = v.renderer.shadowMap
+  let posted = false
+  hook(
+    v.water,
+    'reflect',
+    () => mark('mirror'),
+    () => mark(null)
+  )
+  hook(
+    sm,
+    'render',
+    // Post-processing passes also go through here, with nothing to draw.
+    () => !posted && open?.pass === 'scene' && (sm.autoUpdate || sm.needsUpdate) && mark('shadow'),
+    () => open?.pass === 'shadow' && mark('scene')
+  )
+  hook(v.output, 'draw', () => {
+    if (!posted) mark('post')
+    posted = true
+  })
+  hook(
+    v.output,
+    'render',
+    () => {
+      posted = false
+      mark('scene')
+    },
+    () => {
+      mark(null)
+      gpuFrames++
+    }
+  )
+
+  // Frame times, draw calls, and triangles of every pass.
+  const info = v.renderer.info
+  info.autoReset = false
+  info.reset()
+  const frames = []
+  let calls = 0
+  let tris = 0
+  let last = performance.now()
+  const end = last + seconds * 1000
+  await new Promise(done => {
+    const tick = () => {
+      const now = performance.now()
+      frames.push(now - last)
+      last = now
+      calls += info.render.calls
+      tris += info.render.triangles
+      info.reset()
+      if (ext) collect()
+      g.player.health = 100
+      if (now < end) requestAnimationFrame(tick)
+      else done()
+    }
+    requestAnimationFrame(tick)
+  })
+  for (const u of undo.reverse()) u()
+  if (open) mark(null)
+  info.autoReset = true
+  await wait(120)
+  if (ext) collect()
+  window.benchUndo?.()
+  window.benchUndo = null
+  if (drive) {
+    g.player.exit?.(true)
+    g.fleet.remove(drive.v)
+  }
+  g.police.set(0)
+
+  const n = frames.length
+  const total = frames.reduce((a, b) => a + b, 0)
+  const sorted = [...frames].sort((a, b) => b - a)
+  const worst = sorted.slice(0, Math.max(1, Math.round(n / 100)))
+  const r1 = v => +v.toFixed(1)
+  const out = {
+    fps: r1((1000 * n) / total),
+    low1: r1(1000 / (worst.reduce((a, b) => a + b, 0) / worst.length)),
+    long: frames.filter(f => f > 25).length,
+    worstMs: Math.round(sorted[0]),
+    gpuMs: ext && gpuFrames ? r1(Object.values(gpu).reduce((a, b) => a + b, 0) / gpuFrames) : null,
+    cpuMs: r1(cpu.frame / n),
+    calls: Math.round(calls / n),
+    tris: Math.round(tris / n),
+    scale: +v.output.scale.toFixed(2),
+    gpu: Object.fromEntries(Object.entries(gpu).map(([k, t]) => [k, r1(t / (gpuFrames || 1))])),
+    cpu: Object.fromEntries(
+      Object.entries(cpu)
+        .map(([k, t]) => [k, +(t / n).toFixed(2)])
+        .filter(([k, t]) => k !== 'frame' && t >= 0.05)
+        .sort((a, b) => b[1] - a[1])
+    )
+  }
+  if (drive) out.metres = Math.round(drive.gone)
+  return out
+}
+
+mkdirSync(dir, { recursive: true })
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME ?? '/usr/bin/chromium',
+  headless: 'new',
+  args: [
+    '--no-sandbox',
+    '--use-angle=gl-egl',
+    '--enable-gpu',
+    '--ignore-gpu-blocklist',
+    '--autoplay-policy=no-user-gesture-required',
+    '--mute-audio',
+    ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])
+  ],
+  defaultViewport: { width: Number(process.env.W ?? 1600), height: Number(process.env.H ?? 900) },
+  protocolTimeout: 300_000
+})
+try {
+  const page = await browser.newPage()
+  page.on('pageerror', e => console.log('[pageerror]', String(e.stack ?? e).slice(0, 600)))
+  page.on('console', m => m.type() === 'error' && console.log('[error]', m.text().slice(0, 600)))
+  await page.evaluateOnNewDocument(
+    q => localStorage.setItem('gta-udaipur-settings', JSON.stringify({ quality: q })),
+    quality
+  )
+  await page.goto(`${process.env.BASE ?? 'http://localhost:5199'}/`)
+  await page.waitForFunction('window.game', { timeout: 90_000 })
+  await page.evaluate(() => {
+    window.game.command({ do: 'start', fresh: true })
+    // Resolution stays fixed, so runs compare like for like.
+    window.game.measure = () => {}
+  })
+  await page.waitForFunction(() => window.game.input.active, { timeout: 90_000 })
+  const file = fileOf(label + (uncapped ? '-uncapped' : ''), quality)
+  const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  for (const n of names) {
+    const s = SCENARIOS[n]
+    const r = await page.evaluate(measure, s, s.to ? 12 : 6)
+    all[n] = r
+    writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`)
+    const { gpu, cpu, ...top } = r
+    console.log(n, JSON.stringify(top))
+    console.log('  gpu', JSON.stringify(gpu), 'cpu', JSON.stringify(cpu))
+  }
+} finally {
+  await browser.close()
+}
