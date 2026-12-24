@@ -263,6 +263,13 @@ None of these rows used real keys. **bench** is `tools/bench.mjs` on medium at 1
 | Press R with 4 rounds left: standing, walking, sprinting, backing off to the left, aiming, crouched, holding Ctrl, in cover, right after a shot, right after a draw, in a jeep, aiming from a jeep | The gun reloads each time | Ctrl and R reloaded the browser page, S then A then R was kept as a cheat code, and R did nothing in a vehicle. All 12 now reload | game | fixed |
 | Press R with a full clip | A click, and the count flashes | Nothing happened at all | game | fixed |
 | Run low on rounds | The count turns yellow and a small R Reload shows beside it | There was no sign | game | fixed |
+| Aim in with the pistol, rifle, and launcher | The crosshair stays on the same spot | It now stays within 0.01 degrees | game | fixed |
+| Click once while aiming at a wall 17 m away | The shot leaves at once and lands on the crosshair | 8 to 17 ms after the click, 5 pixels off at most | game | fine |
+| Turn the camera all the way round with your back to a wall, in five places | The camera stays on your side of the wall | It stood behind the wall in 56 of 180 frames. Now it is never more than 5 cm too deep | game | fixed |
+| Scroll through four guns quickly | A gun in the hand all the time | No empty hands in 207 frames | game | fine |
+| Press R on a horse | The pistol reloads | As it should | game | fixed |
+| Fire the minigun at a car, at night, while walking, and until it overheats | The car burns, the street lights up, you walk slowly, and the gun stops to cool | The car burned within a second. Overheating and cooling worked | game | fine |
+| Minigun in first person, against the helicopter, and in the hands of a five-star officer | Fair and readable | Not played yet | game | open |
 | Carry the minigun and fire it, seen from four sides | Both hands on it, belt from the box to the gun, brass, flame, glowing barrels | The straps stood up from the shoulders and the flame was too wide | game | fixed |
 | Hold and aim 12 guns, seen from both sides                          | Both hands on the gun, stock at the shoulder                        | Stocks came through the upper arm                                                         | game | fixed  |
 | Load 10 guns, frame by frame                                        | The left hand carries each magazine, shell, or rocket               | Magazines hung in the air at the belt, and the hand went into the body                    | game | fixed  |

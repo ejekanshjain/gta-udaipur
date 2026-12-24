@@ -549,7 +549,7 @@ export class Combat {
   /** The flame of a minigun lights the whole street, and flickers. D holds the direction of fire. */
   private shine(at: THREE.Vector3) {
     const room = Math.max(0.15, this.shots.reach(at, D, 2) / 2)
-    this.fx.flash(at, 0.34 + Math.random() * 0.2)
+    this.fx.flash(at, 0.55 + Math.random() * 0.3)
     this.glow(
       at.x + D.x * 0.3 * room,
       at.y + 0.35,
@@ -1063,7 +1063,8 @@ export class Combat {
     s.aim.lerp(player.pos, 1 - Math.exp(-dt * 1.7))
     const able = !!n?.alive && n.downFor === 0 && n.stunned <= 0 && s.person.playing('aim')
     if (able) s.person.lookAt(LOOK.copy(s.aim).setY(s.aim.y + 1.1))
-    const t = (s.trigger ??= { pulled: false, rounds: 99, fire: () => this.spray(s) })
+    s.trigger ??= { pulled: false, rounds: 99, fire: () => this.spray(s) }
+    const t = s.trigger
     t.pulled = able && player.state !== 'dead' && time < (s.until ?? 0)
     mini.update(dt, t)
   }

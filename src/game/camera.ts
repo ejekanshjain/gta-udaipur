@@ -200,6 +200,36 @@ export class GameCamera {
     this.shake = Math.min(1.4, this.shake + v)
   }
 
+  /** Metres to the nearest wall along a line, or reach when there is none. */
+  private feel(
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    reach: number,
+    ignore: RAPIER.RigidBody | null
+  ) {
+    const { ray } = this
+    ray.origin.x = x
+    ray.origin.y = y
+    ray.origin.z = z
+    ray.dir.x = dx
+    ray.dir.y = dy
+    ray.dir.z = dz
+    const hit = this.physics.world.castRay(
+      ray,
+      reach,
+      true,
+      undefined,
+      GROUP.rayWorld,
+      undefined,
+      ignore ?? undefined
+    )
+    return hit?.timeOfImpact ?? reach
+  }
+
   /** Finds the spot under the crosshair before the camera moves. */
   private sightOn() {
     const { mark, ray } = this
@@ -362,29 +392,22 @@ export class GameCamera {
     const oy = this.at.y + up
     const oz = this.at.z + RIGHT.z * side
 
-    // Pull in front of walls. Two rays side by side must both hit, so lamp posts and wires never make the view jump.
-    this.ray.dir.x = -fx
-    this.ray.dir.y = -fy
-    this.ray.dir.z = -fz
-    let room = 0
-    for (const k of [-0.3, 0.3]) {
-      this.ray.origin.x = ox + RIGHT.x * k
-      this.ray.origin.y = oy
-      this.ray.origin.z = oz + RIGHT.z * k
-      const hit = this.physics.world.castRay(
-        this.ray,
-        far + 0.35,
-        true,
-        undefined,
-        GROUP.rayWorld,
-        undefined,
-        ignore ?? undefined
-      )
-      room = Math.max(room, hit ? Math.max(0.35, hit.timeOfImpact - 0.3) : far)
-    }
-    // It closes in fast and eases back out.
-    this.reach +=
-      (Math.min(room, far) - this.reach) * Math.min(1, dt * (room < this.reach ? 24 : 4))
+    // Pull in front of walls. At least two of three rays must hit, so lamp posts and wires never make the view jump.
+    const away = far + 0.35
+    const mid = this.feel(ox, oy, oz, -fx, -fy, -fz, away, ignore)
+    // The outer rays start on this side of any wall beside the hero, or they would miss it from behind.
+    const right = Math.min(0.3, this.feel(ox, oy, oz, RIGHT.x, 0, RIGHT.z, 0.36, ignore) - 0.06)
+    const left = Math.min(0.3, this.feel(ox, oy, oz, -RIGHT.x, 0, -RIGHT.z, 0.36, ignore) - 0.06)
+    const a = this.feel(ox + RIGHT.x * right, oy, oz + RIGHT.z * right, -fx, -fy, -fz, away, ignore)
+    const b = this.feel(ox - RIGHT.x * left, oy, oz - RIGHT.z * left, -fx, -fy, -fz, away, ignore)
+    const hits = +(mid < away) + +(a < away) + +(b < away)
+    const wall = Math.min(mid, a, b)
+    const room = hits > 1 ? Math.max(wall - 0.3, Math.min(0.2, wall * 0.6)) : far
+    // It stops at a wall at once, and eases back out.
+    this.reach = Math.min(
+      this.reach + (Math.min(room, far) - this.reach) * Math.min(1, dt * 4),
+      room
+    )
     EYE.set(ox - fx * this.reach, oy - fy * this.reach, oz - fz * this.reach)
     // Rise over a bus or car that drives where the camera is, instead of looking out from inside it.
     let over = 0
