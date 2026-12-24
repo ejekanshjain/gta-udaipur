@@ -4,6 +4,10 @@
  * Usage:
  *   bun tools/bench.mjs --label before [--quality medium] [--uncapped] [scenario ...]
  *   bun tools/bench.mjs --table before after
+ *   bun tools/bench.mjs --check [scenario ...]
+ *
+ * --check fails when a scenario goes over its budget, and names what draws the most there. Run it before you land
+ * anything visible. It takes under two minutes.
  *
  * Results go to claude-scratchpad/bench/<label>-<quality>.json. Scenarios merge into that file, so run them in groups.
  * Run alone on the GPU, because a second browser halves every number. BASE sets the dev server address.
@@ -19,6 +23,8 @@ import puppeteer from 'puppeteer-core'
 const SCENARIOS = {
   chowk: { at: [62, -350], hour: 10 },
   bazaar: { at: [330, -470], hour: 17 },
+  delhi: { at: [1170, -1000], hour: 11 },
+  suraj: { at: [1280, -340], hour: 11 },
   fateh: { at: [-540, -2330], hour: 17.6 },
   sukhadia: { at: [808, -2700], hour: 13 },
   airport: { at: [21400, -4700], hour: 8 },
@@ -26,6 +32,17 @@ const SCENARIOS = {
   drive: { at: [420, -1190], to: [1500, 900], speed: 25, hour: 16.5 },
   highway: { at: [3300, -5600], to: [5200, 4200], speed: 33, hour: 12 },
   chase: { at: [660, -1540], to: [1280, -340], speed: 20, hour: 18.6, stars: 3 }
+}
+
+/** The most a frame may hold on medium: thousands of triangles, draw calls, and graphics card ms. */
+const BUDGETS = {
+  chowk: [1100, 400, 14],
+  bazaar: [1100, 400, 14],
+  fateh: [1100, 400, 14],
+  delhi: [1100, 400, 14],
+  suraj: [1100, 400, 14],
+  rainNight: [1100, 400, 14],
+  drive: [1100, 400, 14]
 }
 
 const args = process.argv.slice(2)
@@ -42,11 +59,16 @@ if (args[0] === '--table') {
   table(args.slice(1))
   process.exit(0)
 }
+const check = args.includes('--check')
+if (check && quality !== 'medium') throw new Error('Budgets exist for medium only.')
+if (check) args.splice(args.indexOf('--check'), 1)
 const uncapped = args.includes('--uncapped')
 if (uncapped) args.splice(args.indexOf('--uncapped'), 1)
-const label = flag('label') ?? 'run'
-const names = args.length ? args : Object.keys(SCENARIOS)
-for (const n of names) if (!SCENARIOS[n]) throw new Error(`No scenario is called ${n}.`)
+const label = flag('label') ?? (check ? 'check' : 'run')
+const names = args.length ? args : Object.keys(check ? BUDGETS : SCENARIOS)
+const known = check ? BUDGETS : SCENARIOS
+for (const n of names)
+  if (!known[n]) throw new Error(`No ${check ? 'budget' : 'scenario'} is called ${n}.`)
 
 /** Prints one row per scenario, with each label's figures side by side. */
 function table(labels) {
@@ -67,6 +89,16 @@ function table(labels) {
         .join(' / ')
     console.log(`| ${n} | ${cols.map(cell).join(' | ')} |`)
   }
+}
+
+/** Lists the budgets that a result breaks. */
+function excess(name, r) {
+  const [tris, calls, gpu] = BUDGETS[name]
+  const bad = []
+  if (r.tris > tris * 1000) bad.push(`${Math.round(r.tris / 1000 - tris)}k triangles too many`)
+  if (r.calls > calls) bad.push(`${r.calls - calls} draw calls too many`)
+  if (r.gpuMs > gpu) bad.push(`${(r.gpuMs - gpu).toFixed(1)} ms too long on the graphics card`)
+  return bad
 }
 
 /** Runs in the page. Sets a scenario up, measures it, and returns the figures. */
@@ -246,8 +278,36 @@ async function measure(s, seconds) {
     }
   )
 
-  // Frame times, draw calls, and triangles of every pass.
+  // Frame times, draw calls, and triangles of every pass, and whose they are.
   const info = v.renderer.info
+  const groups = new Map([
+    [v.streamer.group, 'city'],
+    [v.trees.group, 'trees'],
+    [v.clutter.group, 'clutter'],
+    [v.water.group, 'water'],
+    [g.fleet.group, 'vehicles'],
+    [g.people.group, 'people'],
+    [g.animals.group, 'animals'],
+    [g.life.group, 'street life'],
+    [g.debris.group, 'debris']
+  ])
+  const owners = {}
+  const buffer = v.renderer.renderBufferDirect
+  v.renderer.renderBufferDirect = function (cam, scene, geo, mat, o, part) {
+    const c = info.render.calls
+    const t = info.render.triangles
+    buffer.call(this, cam, scene, geo, mat, o, part)
+    let top = o
+    while (top && !groups.has(top)) top = top.parent
+    const who = groups.get(top) ?? 'other'
+    let e = owners[who]
+    if (!e) e = owners[who] = [0, 0]
+    e[0] += info.render.triangles - t
+    e[1] += info.render.calls - c
+  }
+  undo.push(() => {
+    v.renderer.renderBufferDirect = buffer
+  })
   info.autoReset = false
   info.reset()
   const frames = []
@@ -319,6 +379,11 @@ async function measure(s, seconds) {
     calls: Math.round(calls / n),
     tris: Math.round(tris / n),
     scale: +v.output.scale.toFixed(2),
+    owners: Object.fromEntries(
+      Object.entries(owners)
+        .map(([k, [t, c]]) => [k, [Math.round(t / n / 1000), Math.round(c / n)]])
+        .sort((a, b) => b[1][0] - a[1][0])
+    ),
     gpu: Object.fromEntries(Object.entries(gpu).map(([k, t]) => [k, r1(t / (gpuFrames || 1))])),
     cpu: Object.fromEntries(
       Object.entries(cpu)
@@ -356,6 +421,16 @@ try {
     q => localStorage.setItem('gta-udaipur-settings', JSON.stringify({ quality: q })),
     quality
   )
+  // The same dice on every run keep traffic and crowds alike, so runs compare.
+  await page.evaluateOnNewDocument(() => {
+    let a = 27
+    Math.random = () => {
+      a = (a + 0x6d2b79f5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  })
   await page.goto(`${process.env.BASE ?? 'http://localhost:5199'}/`)
   await page.waitForFunction('window.game', { timeout: 90_000 })
   await page.evaluate(() => {
@@ -366,16 +441,50 @@ try {
   await page.waitForFunction(() => window.game.input.active, { timeout: 90_000 })
   const file = fileOf(label + (uncapped ? '-uncapped' : ''), quality)
   const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  const over = []
   for (const n of names) {
     const s = SCENARIOS[n]
-    const r = await page.evaluate(measure, s, s.to ? 12 : 6)
+    const seconds = check ? (s.to ? 8 : 3) : s.to ? 12 : 6
+    let r = await page.evaluate(measure, s, seconds)
+    if (check) {
+      let bad = excess(n, r)
+      if (bad.length) {
+        // Another program may have held the graphics card, so the better of two runs counts.
+        const again = await page.evaluate(measure, s, seconds)
+        const worse = excess(n, again)
+        if (worse.length < bad.length || again.gpuMs < r.gpuMs) {
+          r = again
+          bad = worse
+        }
+      }
+      const [tris, calls, gpu] = BUDGETS[n]
+      console.log(
+        `${bad.length ? 'OVER' : 'ok  '} ${n.padEnd(10)} ${Math.round(r.tris / 1000)}k of ${tris}k triangles, ${r.calls} of ${calls} draw calls, ${r.gpuMs} of ${gpu} ms, ${r.fps} fps`
+      )
+      if (bad.length) {
+        over.push(`${n}: ${bad.join(', ')}`)
+        const list = Object.entries(r.owners).map(([k, [t, c]]) => `${k} ${t}k in ${c} draws`)
+        console.log(`     drawn: ${list.join(', ')}`)
+      }
+    }
     all[n] = r
     writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`)
-    const { gpu, cpu, hitches, ...top } = r
+    if (check) continue
+    const { gpu, cpu, hitches, owners, ...top } = r
     console.log(n, JSON.stringify(top))
     console.log('  gpu', JSON.stringify(gpu), 'cpu', JSON.stringify(cpu))
+    console.log('  owners', JSON.stringify(owners))
     for (const h of hitches) console.log('  long', JSON.stringify(h))
   }
+  if (over.length) {
+    console.log(
+      `\nFAILED. Over budget in ${over.length} of ${names.length} scenarios:\n  ${over.join('\n  ')}`
+    )
+    console.log(
+      'Find out what your change added there, and make it cheaper. Do not raise the budget.'
+    )
+    process.exitCode = 1
+  } else if (check) console.log('\nPASSED. Every scenario is inside its budget.')
 } finally {
   await browser.close()
 }

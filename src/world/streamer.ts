@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type terrainMaterial, toGeometry } from '../render/materials'
+import { Occlusion } from '../render/occlusion'
 import { solid } from '../render/shadows'
 import type { World } from './data'
 import type { LandmarkData } from './landmarks'
@@ -24,6 +25,8 @@ interface Piece {
   group: THREE.Group
   data: TileData
   parts: Part[]
+  /** Stops asking whether the houses in front cover this piece. */
+  unwatch: (() => void) | null
 }
 
 interface Slot {
@@ -73,6 +76,7 @@ const lean = (g: THREE.BufferGeometry) => {
     if (a) (a as THREE.BufferAttribute).onUpload(free)
   return g
 }
+const V = new THREE.Vector3()
 const SPECK = new THREE.BufferAttribute(new Float32Array(3), 3)
 
 /**
@@ -81,6 +85,7 @@ const SPECK = new THREE.BufferAttribute(new Float32Array(3), 3)
  */
 export class Streamer {
   readonly group = new THREE.Group()
+  readonly occlusion = new Occlusion()
   readonly landmarks: LandmarkData[] = []
   private readonly landmarkMeshes: {
     mesh: THREE.Mesh
@@ -124,6 +129,7 @@ export class Streamer {
     private readonly land: ReturnType<typeof terrainMaterial>,
     private readonly riverMat: THREE.Material
   ) {
+    this.group.add(this.occlusion.group)
     const n = Math.max(2, Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2)))
     for (let i = 0; i < n; i++) {
       const k = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
@@ -178,15 +184,41 @@ export class Streamer {
         }
         for (const d of list) {
           this.landmarks.push(d)
-          this.landmarkMeshes.push({
-            mesh: place(d.mesh, d, true),
-            coarse: d.lod ? place(d.lod, d, false) : null,
-            d
-          })
+          const mesh = place(d.mesh, d, true)
+          const coarse = d.lod ? place(d.lod, d, false) : null
+          this.landmarkMeshes.push({ mesh, coarse, d })
+          this.watch(
+            coarse ? [mesh, coarse] : [mesh],
+            [d.mesh, d.lod],
+            d.x,
+            d.z,
+            true,
+            () => mesh.visible || !!coarse?.visible
+          )
         }
         res()
       }) as never)
     })
+  }
+
+  /** Has the graphics card leave meshes out while houses cover them. x and z are where their boxes are measured from. */
+  private watch(
+    meshes: THREE.Object3D[],
+    shapes: (MeshData | null | undefined)[],
+    x: number,
+    z: number,
+    always: boolean,
+    shown: () => boolean
+  ) {
+    const b = new THREE.Box3()
+    for (const s of shapes)
+      if (s?.box) {
+        b.expandByPoint(V.fromArray(s.box))
+        b.expandByPoint(V.fromArray(s.box, 3))
+      }
+    if (b.isEmpty()) return null
+    b.translate(V.set(x, 0, z))
+    return this.occlusion.watch(meshes, b.min, b.max, always, shown)
   }
 
   private dist(x0: number, z0: number, size: number, x: number, z: number) {
@@ -261,7 +293,11 @@ export class Streamer {
     g.updateMatrixWorld()
     g.visible = false
     this.group.add(g)
-    return { group: g, data: t, parts }
+    // Detailed tiles stand around you, where little covers them.
+    const unwatch = city.patches
+      ? null
+      : this.watch(g.children, [city, terrain], g.position.x, g.position.z, false, () => g.visible)
+    return { group: g, data: t, parts, unwatch }
   }
 
   /** Sends a new piece to the graphics card over a few frames, then runs show. One big upload would stall a frame. */
@@ -309,6 +345,7 @@ export class Streamer {
 
   private drop(p: Piece | null) {
     if (!p) return
+    p.unwatch?.()
     this.group.remove(p.group)
     for (const c of p.group.children) (c as THREE.Mesh).geometry.dispose()
   }

@@ -110,7 +110,7 @@ function pack() {
   return box
 }
 
-const HEAT = {
+export const HEAT = {
   vertexShader: /* glsl */ `
     varying float vZ;
     void main() { vZ = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.0004, 1.0); }`,
@@ -126,7 +126,7 @@ const HEAT = {
 }
 
 /** The tongue of flame, drawn along the barrels and turned to face the camera. */
-const FLAME = {
+export const FLAME = {
   vertexShader: /* glsl */ `
     uniform float uLong; varying vec2 q;
     void main() {

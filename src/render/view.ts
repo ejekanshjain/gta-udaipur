@@ -337,7 +337,11 @@ export class View {
     this.output.fraction = this.pace.fraction
     const tall = this.renderer.domElement.height * this.output.scale * this.pace.fraction
     shared.uPixel.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / tall
+    const { occlusion } = this.streamer
+    occlusion.update(this.renderer, cam.position)
+    occlusion.cover(true)
     this.output.render(this.scene, cam)
+    occlusion.cover(false)
     this.pace.end(dt)
   }
 }

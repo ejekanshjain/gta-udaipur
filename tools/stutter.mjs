@@ -65,18 +65,21 @@ function recorder() {
     const now = performance.now()
     const list = window.game?.view.renderer.info.programs ?? []
     // Each new shader with its material's own key, and how it differs from an older one of the same material.
-    const fresh = list.slice(Math.min(programs, list.length)).map((p, i) => {
-      const k = p.cacheKey.split(',')
-      const twin = list
-        .slice(0, programs + i)
-        .findLast(o => o.cacheKey.split(',').at(-1) === k.at(-1) && o.type === p.type)
-      const was = twin?.cacheKey.split(',')
-      const diff = was
-        ? k.flatMap((v, j) => (v === was[j] ? [] : [`${j}:${was[j]}>${v}`]))
-        : ['new']
-      return `${p.type} ${k.at(-1).slice(0, 40)} ${diff.slice(0, 8).join(' ')}`
-    })
-    programs = list.length
+    // Ids only grow, so a new shader shows even when another one goes in the same frame.
+    const fresh = list
+      .filter(p => p.id > programs)
+      .map(p => {
+        const k = p.cacheKey.split(',')
+        const twin = list
+          .filter(o => o.id < p.id)
+          .findLast(o => o.cacheKey.split(',').at(-1) === k.at(-1) && o.type === p.type)
+        const was = twin?.cacheKey.split(',')
+        const diff = was
+          ? k.flatMap((v, j) => (v === was[j] ? [] : [`${j}:${was[j]}>${v}`]))
+          : ['new']
+        return `${p.type} ${k.at(-1).slice(0, 40)} ${diff.slice(0, 8).join(' ')}`
+      })
+    for (const p of list) programs = Math.max(programs, p.id)
     if (last) {
       const gl = fresh.length ? { shaders: fresh } : {}
       if (now - last > 20)

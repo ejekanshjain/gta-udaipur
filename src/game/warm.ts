@@ -5,6 +5,7 @@ import { patch } from '../render/shared'
 import { hangSign } from './economy/stall'
 import type { Game } from './game'
 import { prop } from './life/props'
+import { FLAME, HEAT } from './weapons/minigun'
 import { weaponModel } from './weapons/models'
 import { drawThumbs } from './weapons/thumbs'
 
@@ -27,9 +28,19 @@ function spares() {
       new THREE.MeshStandardMaterial({ map, emissiveMap: map }),
       new THREE.MeshBasicMaterial(),
       new THREE.MeshBasicMaterial({ fog: false }),
-      new THREE.MeshBasicMaterial({ transparent: true, fog: false })
+      new THREE.MeshBasicMaterial({ transparent: true, fog: false }),
+      new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ transparent: true }),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }),
+      new THREE.MeshBasicMaterial({ map, toneMapped: false }),
+      new THREE.ShaderMaterial({ ...HEAT, transparent: true }),
+      new THREE.ShaderMaterial({ ...FLAME, transparent: true, side: THREE.DoubleSide })
     ].map(m => new THREE.Mesh(box, m)),
     new THREE.Line(box, new THREE.LineBasicMaterial()),
+    new THREE.Line(box, new THREE.LineBasicMaterial({ transparent: true })),
+    new THREE.Line(box, new THREE.LineBasicMaterial({ transparent: true, fog: false })),
     makeProp('phone'),
     weaponModel('pistol', [], 'plain'),
     prop('lamp'),
@@ -50,6 +61,11 @@ export async function warmUp(g: Game) {
   cartShape('camel')
   cartShape('bullock')
   kept.push(...spares())
+  const { x, z } = view.focus
+  const unlight = g.markers.beacon(x, z, 1)
   await view.warm(kept)
+  unlight()
+  // three.js throws a shader away with the last material that uses it. One more user each keeps them all.
+  for (const p of view.renderer.info.programs ?? []) p.usedTimes++
   for (const p of cast) p.dispose()
 }

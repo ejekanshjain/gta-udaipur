@@ -15,6 +15,8 @@ export interface MeshData {
   short?: Uint16Array
   /** Centre x, y, z and radius, when a worker has already measured them. */
   sphere?: [number, number, number, number]
+  /** Lowest corner, then highest corner, measured with the sphere. */
+  box?: [number, number, number, number, number, number]
   /** Blocks of the index that draw one patch each, as start, count, centre x, y, z, and radius. Lets the renderer skip what is out of view. */
   patches?: Float32Array
   /** Indices of each patch that hold its large triangles. The rest are details too small to see from afar. */
@@ -698,6 +700,7 @@ export function packMesh(m: MeshData) {
   for (let i = 0; i < pos.length; i += 3)
     r = Math.max(r, (pos[i] - x) ** 2 + (pos[i + 1] - y) ** 2 + (pos[i + 2] - z) ** 2)
   m.sphere = [x, y, z, Math.sqrt(r)]
+  if (pos.length) m.box = [...low, ...high] as MeshData['box']
   if (pos.length / 3 < 65536) m.short = new Uint16Array(m.index)
   return m
 }
