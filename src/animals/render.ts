@@ -269,7 +269,7 @@ export class Herd {
   constructor(pack: Pack, b: Baked, texture: THREE.Texture, look: THREE.Vector4, cards: boolean) {
     const { at, index } = buffers(pack, b)
     const { lit, depth } = skinMaterials(texture, look, cards)
-    for (const [start, count] of b.lods) {
+    b.lods.forEach(([start, count], i) => {
       const g = new THREE.InstancedBufferGeometry()
       for (const [k, a] of Object.entries(at)) g.setAttribute(k, a)
       const row = new THREE.InstancedBufferAttribute(new Float32Array(BATCH), 1)
@@ -284,10 +284,14 @@ export class Herd {
       // The herd culls each animal itself.
       mesh.frustumCulled = false
       mesh.visible = false
+      // The shadow map is too coarse to show more than the next simpler level.
+      const [from, much] = b.lods[Math.min(i + 1, b.lods.length - 1)]
+      mesh.onBeforeShadow = () => g.setDrawRange(from, much)
+      mesh.onAfterShadow = () => g.setDrawRange(start, count)
       this.meshes.push(mesh)
       this.rows.push(row)
       this.counts.push(0)
-    }
+    })
   }
 
   begin() {

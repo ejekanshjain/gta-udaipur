@@ -5,7 +5,7 @@ import type { Library, Model } from './models'
 /** Most vehicles that can exist at once. */
 export const CAPACITY = 256
 /** Distances where each detail level ends, for a car-sized vehicle. Smaller and larger ones scale them. */
-const NEAR = 17
+const NEAR = 14
 const MID = 62
 /** Beyond this distance, a shadow comes from the coarsest level. */
 const CRISP = 12
@@ -331,7 +331,7 @@ export class Renderer {
     this.away[slot] = d
     this.span[slot] = radius
     // A scooter covers half as much of the screen as a car, so it changes sooner. Streets hold dozens of them.
-    const big = radius < 2 ? Math.max(0.5, radius / 2) : Math.max(1, radius / 2.7)
+    const big = radius < 2 ? Math.max(0.55, radius / 2) : Math.max(1, radius / 2.7)
     const was = this.level[slot]
     // Levels overlap a little so vehicles near a border don't flicker between two.
     const edge = (at: number, l: number) => at * (was >= 0 && was <= l ? 1.08 : 1)

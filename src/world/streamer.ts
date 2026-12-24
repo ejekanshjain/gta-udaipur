@@ -76,6 +76,8 @@ const lean = (g: THREE.BufferGeometry) => {
     if (a) (a as THREE.BufferAttribute).onUpload(free)
   return g
 }
+/** From street level, buildings past this many metres are specks in the haze. Only the hills behind them show. */
+const HAZE = 5000
 const V = new THREE.Vector3()
 const SPECK = new THREE.BufferAttribute(new Float32Array(3), 3)
 
@@ -444,6 +446,7 @@ export class Streamer {
       }
       this.queue.sort((a, b) => b.d - a.d)
       this.refine(x, eye, z)
+      this.thin(x, z, high)
     }
     this.dispatch()
     if (this.rush) for (const f of this.ready.splice(0)) f.run()
@@ -516,6 +519,17 @@ export class Streamer {
     }
   }
 
+  /** Leaves out buildings that the haze swallows. */
+  private thin(x: number, z: number, high: number) {
+    const { x0, z0 } = this.w.h
+    for (const b of this.blocks) {
+      if (!b.far || !b.coarse) continue
+      const near = high > 120 || this.dist(x0 + b.bx * 1024, z0 + b.bz * 1024, 1024, x, z) < HAZE
+      for (const m of b.far.group.children)
+        if ((m as THREE.Mesh).material === this.city) m.visible = near
+    }
+  }
+
   /**
    * Swaps detailed tiles and landmarks for their simple versions, or back.
    * The lake mirror is small and rippled, so it never shows the difference.
@@ -528,7 +542,16 @@ export class Streamer {
       return
     }
     for (const b of this.blocks) {
-      if (!b.split) continue
+      if (!b.split) {
+        // Past the horizon distance only hills show in the ripples, so the buildings stay out.
+        if (b.coarse && b.far?.group.visible)
+          for (const m of b.far.group.children)
+            if (m.visible && (m as THREE.Mesh).material === this.city) {
+              m.visible = false
+              list.push(m)
+            }
+        continue
+      }
       for (const s of b.slots)
         if (s.near?.group.visible && s.mid) {
           s.near.group.visible = false

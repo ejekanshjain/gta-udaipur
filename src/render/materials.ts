@@ -62,7 +62,7 @@ vec2 relief(vec2 uv, vec2 gx, vec2 gy, float layer) {
   bool front = (layer > ${L.HV_WIN}.0 - 0.5 && layer < ${L.SIGN_0}.0 - 0.5);
   vec3 eye = cameraPosition - vWorld;
   float dist = length(eye);
-  if (!front || dist > 30.0) return uv;
+  if (!front || dist > 24.0) return uv;
   vec3 px = dFdx(vWorld), py = dFdy(vWorld);
   float det = gx.x * gy.y - gx.y * gy.x;
   if (abs(det) < 1e-12) return uv;
@@ -72,10 +72,12 @@ vec2 relief(vec2 uv, vec2 gx, vec2 gy, float layer) {
   float vn = abs(dot(v, n));
   // Offset in tiles for each metre of depth.
   // Seen at a slant the steps would smear sideways, so the depth flattens out as the view grazes the wall.
-  vec2 slide = vec2(dot(v, T) / dot(T, T), dot(v, B) / dot(B, B)) / max(vn, 0.6) * smoothstep(30.0, 18.0, dist) * smoothstep(0.18, 0.7, vn);
+  vec2 slide = vec2(dot(v, T) / dot(T, T), dot(v, B) / dot(B, B)) / max(vn, 0.6) * smoothstep(24.0, 14.0, dist) * smoothstep(0.18, 0.7, vn);
   // A blurred depth turns every hard drop into a short ramp. A ray can then never jump over an edge and fray it.
   float lod = max(2.0, 1.0 + log2(256.0 * max(length(gx), length(gy))));
-  const float TOP = 0.12, SPAN = 0.8, STEPS = 10.0;
+  const float TOP = 0.12, SPAN = 0.8;
+  // Depth shrinks with distance, so fewer steps find it.
+  float STEPS = dist > 11.0 ? 6.0 : 10.0;
   float ray = TOP, prevRay = TOP;
   float h = 0.0;
   for (float i = 1.0; i <= STEPS; i++) {
@@ -144,7 +146,9 @@ export function cityMaterial(
       if (layer > ${L.PLASTER}.0 - 0.5 && layer < ${L.SIGN_0}.0 - 0.5 && !(layer > ${L.SH_SPICE}.0 - 0.5 && layer < ${L.SH_PUPPETS}.0 + 0.5)) {
         // Slow stains that follow the wall instead of the tile, so no two bays look alike.
         vec2 wp = vec2(vWorld.x + vWorld.z * 0.71, vWorld.y * 0.8 + vWorld.z * 0.05);
-        float m1 = texture(uAlbedo, vec3(wp / 23.0, ${L.GRASS}.0)).g, m2 = texture(uAlbedo, vec3(wp / 7.3 + 0.31, ${L.DIRT}.0)).g;
+        // They are soft, so a blurred copy picked by distance will do. It costs far less than a sharp, slanted read.
+        float away = length(vViewPosition);
+        float m1 = textureLod(uAlbedo, vec3(wp / 23.0, ${L.GRASS}.0), log2(away * 0.045 + 1.0)).g, m2 = textureLod(uAlbedo, vec3(wp / 7.3 + 0.31, ${L.DIRT}.0), log2(away * 0.14 + 1.0)).g;
         diffuseColor.rgb *= mix(vec3(0.87, 0.85, 0.81), vec3(1.09), smoothstep(0.18, 0.42, m1 * 0.6 + m2 * 0.4));
       }
       vec4 surf = textureGrad(uSurface, vec3(tile, layer), gx, gy);`,
@@ -162,8 +166,8 @@ export function cityMaterial(
         open = mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.5, r.y)), uWet);
         // A damp street hardly shines, and standing water mirrors the sky.
         float f = mix(0.12, 0.06 + 0.3 * gloss * gloss, uWet) + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), mix(4.0, 6.0, uWet));
-        // After dark the sky holds no detail worth the texture reads.
-        vec3 sky = uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
+        // After dark the sky holds no detail worth the texture reads, and neither does a reflection too faint to see.
+        vec3 sky = uNight > 0.9 || f * gloss < 0.012 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
         totalEmissiveRadiance += sky * f * open * gloss * mix(0.75, 0.85, uWet) + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
       }
       if (uNight > 0.01 && tex.a > 0.04) {

@@ -63,6 +63,10 @@ export const SHADOW_GLSL = /* glsl */ `
 uniform highp sampler2DShadow uShadowNear; uniform highp sampler2DShadow uShadowFar;
 uniform mat4 uShadowNearMat; uniform mat4 uShadowFarMat; uniform vec4 uShadowBias;
 float cityShadow(vec3 p, vec3 n, float taps) {
+  #ifndef DOUBLE_SIDED
+    // A wall that faces away from the sun gets no sunlight to shade.
+    if (taps > 1.5 && dot(n, uSunDir) < -0.05) return 0.0;
+  #endif
   // Step off the surface, further where the light only grazes it, so a wall never shades itself.
   float off = 1.5 - clamp(dot(n, uSunDir), 0.0, 1.0);
   vec3 c = (uShadowNearMat * vec4(p + n * (uShadowBias.y * off), 1.0)).xyz;
@@ -75,8 +79,10 @@ float cityShadow(vec3 p, vec3 n, float taps) {
     far = mix(texture(uShadowFar, f), 1.0, smoothstep(0.4, 0.5, max(g.x, g.y)));
     if (edge >= 0.5) return far;
   }
-  float s = texture(uShadowNear, c);
-  if (taps > 1.5) {
+  float s;
+  // Past 45 m a pixel is wider than the soft edge.
+  if (taps < 1.5 || distance(p, cameraPosition) > 45.0) s = texture(uShadowNear, c);
+  else {
     // Four taps, each already a blend of four texels, give a soft edge about 25 cm wide.
     float t = uShadowBias.x;
     s = 0.25 * (texture(uShadowNear, vec3(c.xy + vec2(-0.95, 0.35) * t, c.z)) + texture(uShadowNear, vec3(c.xy + vec2(0.35, 0.95) * t, c.z))
@@ -100,7 +106,9 @@ vec3 skyPhoto(vec3 d) {
   float v = 1.0 - clamp(0.5 - asin(clamp(d.y, 0.0, 1.0)) / 3.14159265, 0.0, 0.5) * (1024.0 / 528.0);
   // Explicit gradients stop a seam where the angle wraps.
   vec2 q = vec2(u, v), gx = dFdx(d.xz) * 0.16, gy = dFdy(d.xz) * 0.16;
-  vec3 a = textureGrad(uSkyA, q, gx, gy).rgb, b = textureGrad(uSkyB, q, gx, gy).rgb;
+  // For most of the day only one of the two skies shows.
+  vec3 a = uSkyMix < 0.995 ? textureGrad(uSkyA, q, gx, gy).rgb : vec3(0.0);
+  vec3 b = uSkyMix > 0.005 ? textureGrad(uSkyB, q, gx, gy).rgb : vec3(0.0);
   vec3 c = mix(a * a * uSkyGain.x, b * b * uSkyGain.y, uSkyMix) * 4.0;
   if (uCloudy > 0.01) {
     vec3 o = textureGrad(uSkyC, q, gx, gy).rgb;
@@ -191,7 +199,7 @@ export function patch(
         `#include <emissivemap_fragment>
         // How much sun reaches this point past buildings and trees. People and vehicles add theirs in the light loop.
         float sunShade = cityShadow(vWorld${extra.rough ? ' + uSunDir * 0.5' : ''}, inverseTransformDirection(normalize(vNormal), viewMatrix), ${extra.rough ? '1.0' : '4.0'});
-        if (uCloud.z > 0.02) sunShade *= cloudLight(vWorld);
+        if (uCloud.z > 0.02 && sunShade > 0.0) sunShade *= cloudLight(vWorld);
         ${extra.emissive ?? ''}
         ${
           extra.fill

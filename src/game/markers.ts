@@ -42,20 +42,22 @@ export class Markers {
 
   constructor(private readonly g: Game) {}
 
+  /** The light of a beacon. */
+  glow(color: string) {
+    return new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: RING,
+      uniforms: { color: { value: new THREE.Color(color).multiplyScalar(1.4) }, time: this.time },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    })
+  }
+
   /** Lights a column at a place. from is a height just above the floor, for places with several. Returns a function that puts it out. */
   beacon(x: number, z: number, radius: number, color = '#ffb02e', from?: number) {
-    const m = new THREE.Mesh(
-      this.column,
-      new THREE.ShaderMaterial({
-        vertexShader: VERT,
-        fragmentShader: RING,
-        uniforms: { color: { value: new THREE.Color(color).multiplyScalar(1.4) }, time: this.time },
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending
-      })
-    )
+    const m = new THREE.Mesh(this.column, this.glow(color))
     const wet = this.g.world.shoreAt(x, z) < 0
     const y = wet ? this.g.world.waterLevel(x, z) : this.g.surface(x, z, from)
     m.position.set(x, y - 0.1, z)

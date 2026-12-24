@@ -60,11 +60,8 @@ export async function warmUp(g: Game) {
   drawThumbs(view.renderer)
   cartShape('camel')
   cartShape('bullock')
-  kept.push(...spares())
-  const { x, z } = view.focus
-  const unlight = g.markers.beacon(x, z, 1)
+  kept.push(...spares(), new THREE.Mesh(new THREE.BoxGeometry(), g.markers.glow('#ffffff')))
   await view.warm(kept)
-  unlight()
   // three.js throws a shader away with the last material that uses it. One more user each keeps them all.
   for (const p of view.renderer.info.programs ?? []) p.usedTimes++
   for (const p of cast) p.dispose()
