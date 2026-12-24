@@ -4,9 +4,11 @@ import type { Library, Model } from './models'
 
 /** Most vehicles that can exist at once. */
 export const CAPACITY = 256
-/** Distances where each detail level ends, for a car-sized vehicle. */
+/** Distances where each detail level ends, for a car-sized vehicle. Smaller and larger ones scale them. */
 const NEAR = 17
 const MID = 62
+/** Beyond this distance, a shadow comes from the coarsest level. */
+const CRISP = 12
 
 const M = new THREE.Matrix4()
 const Q = new THREE.Quaternion()
@@ -35,6 +37,9 @@ export class Renderer {
   private readonly level = new Int8Array(CAPACITY).fill(-1)
   private readonly kind = new Array<{ solid: number[]; glass: number } | null>(CAPACITY).fill(null)
   private readonly free: number[] = []
+  /** Distance from the camera, and size, of each vehicle on screen. */
+  private readonly away = new Float32Array(CAPACITY)
+  private readonly span = new Float32Array(CAPACITY)
   private readonly origin = this.group.position
 
   constructor(readonly library: Library) {
@@ -74,19 +79,34 @@ export class Renderer {
       this.glass.setVisibleAt(i, false)
       this.free.push(CAPACITY - 1 - i)
     }
-    // Shadows use the middle detail level, which has solid windows and far fewer triangles.
-    const swap = (up: boolean) => {
-      for (let i = 0; i < CAPACITY; i++) {
-        const k = this.kind[i]
-        if (k && this.level[i] === 0) this.solid.setGeometryIdAt(i, k.solid[up ? 1 : 0])
-      }
-    }
+    // Shadows use the coarser levels, which have solid windows, and only vehicles that the shadow map reaches.
     const draw = THREE.BatchedMesh.prototype.onBeforeShadow
     this.solid.onBeforeShadow = (...a) => {
-      swap(true)
+      const sun = a[3]
+      M.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse)
+      FRUSTUM.setFromProjectionMatrix(M, sun.coordinateSystem, sun.reversedDepth)
+      for (let i = 0; i < CAPACITY; i++) {
+        const k = this.kind[i]
+        if (!k || this.level[i] < 0) continue
+        this.solid.getMatrixAt(i, M)
+        SPHERE.center.setFromMatrixPosition(M).add(this.origin)
+        SPHERE.radius = this.span[i] * 1.3
+        if (!FRUSTUM.intersectsSphere(SPHERE)) this.solid.setVisibleAt(i, false)
+        else {
+          const crisp = this.level[i] < 2 && this.away[i] < CRISP + this.span[i]
+          this.solid.setGeometryIdAt(i, k.solid[crisp ? 1 : 2])
+        }
+      }
       draw.apply(this.solid, a)
     }
-    this.solid.onAfterShadow = () => swap(false)
+    this.solid.onAfterShadow = () => {
+      for (let i = 0; i < CAPACITY; i++) {
+        const k = this.kind[i]
+        if (!k || this.level[i] < 0) continue
+        this.solid.setVisibleAt(i, true)
+        this.solid.setGeometryIdAt(i, k.solid[this.level[i]])
+      }
+    }
   }
 
   private upload(m: Model) {
@@ -308,11 +328,20 @@ export class Renderer {
     // The margin keeps shadows of vehicles behind you on screen.
     SPHERE.radius = radius * 1.2 + 9
     const seen = d < 260 + radius * 130 && FRUSTUM.intersectsSphere(SPHERE)
-    const big = Math.max(1, radius / 2.7)
+    this.away[slot] = d
+    this.span[slot] = radius
+    // A scooter covers half as much of the screen as a car, so it changes sooner. Streets hold dozens of them.
+    const big = radius < 2 ? Math.max(0.5, radius / 2) : Math.max(1, radius / 2.7)
     const was = this.level[slot]
     // Levels overlap a little so vehicles near a border don't flicker between two.
-    const edge = (at: number, l: number) => at * big * (was >= 0 && was <= l ? 1.08 : 1)
-    const level = !seen ? -1 : close || d < edge(NEAR, 0) ? 0 : d < edge(MID, 1) ? 1 : 2
+    const edge = (at: number, l: number) => at * (was >= 0 && was <= l ? 1.08 : 1)
+    const level = !seen
+      ? -1
+      : close || d < edge(NEAR * big, 0)
+        ? 0
+        : d < edge(MID * Math.sqrt(big), 1)
+          ? 1
+          : 2
     if (level !== was) {
       this.level[slot] = level
       this.solid.setVisibleAt(slot, level >= 0)

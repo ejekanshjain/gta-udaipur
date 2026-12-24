@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { LAYER } from '../render/shadows'
 import { ACTIONS, type Action, type Anchor, clipFor, type Held } from './actions'
 import { carry, type Gait, grasp, gripOf, type Hold, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
@@ -153,6 +154,8 @@ const LOD_CLOSE = 5.5
 const REACH = 0.16
 const LOD_NEAR = 11
 const LOD_FAR = 34
+/** Closer than this, a shadow uses the middle detail level. Its map is too coarse to show more. */
+const SHADE_NEAR = 9
 
 const Q = [0, 0, 0, 1]
 const Q2 = [0, 0, 0, 1]
@@ -184,6 +187,8 @@ class DirectSkeleton extends THREE.Skeleton {
 export class Person {
   readonly root = new THREE.Object3D()
   readonly mesh: THREE.SkinnedMesh
+  /** Casts the shadow with a simpler shape. No camera draws it. */
+  private readonly shade: THREE.SkinnedMesh
   /** Soft-edged hair, drawn only up close. */
   private readonly hair: THREE.SkinnedMesh
   /** Turban, glasses, and jewellery in one mesh, or null for people who wear none. */
@@ -322,7 +327,14 @@ export class Person {
     this.hair.visible = false
     this.hair.receiveShadow = true
     this.hair.boundingSphere = this.mesh.boundingSphere
-    this.root.add(this.mesh, this.hair)
+    this.shade = new THREE.SkinnedMesh(EMPTY, HIDDEN)
+    this.shade.bindMode = THREE.DetachedBindMode
+    this.shade.bind(this.bones, new THREE.Matrix4())
+    this.shade.boundingSphere = this.mesh.boundingSphere
+    this.shade.layers.set(LAYER.shade)
+    this.shade.castShadow = true
+    this.shade.visible = false
+    this.root.add(this.mesh, this.hair, this.shade)
     this.lookId = look
     this.scale = this.wear(look, r(5), r(6), r(7))
   }
@@ -419,7 +431,7 @@ export class Person {
     this.hipScale =
       rest.hipHeight /
       this.host.rest(look.info.sex === 'f' || look.info.sex === 'g' ? 'f' : 'm').hipHeight
-    this.mesh.visible = this.hair.visible = false
+    this.mesh.visible = this.hair.visible = this.shade.visible = false
     look
       .load()
       .then(() => {
@@ -834,7 +846,11 @@ export class Person {
     // A barber's cut shows from farther off, because the distant models still have their old hair.
     this.hair.visible = (close || (!!this.cut && distance < 16)) && !!this.asset.hair
     if (this.mesh.geometry !== g) this.mesh.geometry = g
-    this.mesh.castShadow = shadow
+    this.shade.visible = shadow && this.mesh.visible
+    if (shadow) {
+      this.shade.geometry = this.asset.lods[distance < SHADE_NEAR ? 1 : 2]
+      this.shade.material = this.mesh.material
+    }
     for (const s of this.shown) s.mesh.visible = distance < PROP_FAR
     if (this.extras) this.extras.castShadow = shadow
   }

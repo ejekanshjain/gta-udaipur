@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CLOUD_GLSL } from './clouds'
+import { LAYER } from './shadows'
 import { SKY_GLSL, shared } from './shared'
 import { SKIES } from './skies'
 
@@ -202,7 +203,7 @@ export class Sky {
     scene.fog = this.fog
     this.sun.castShadow = true
     // Any layer above 0 makes three.js use this list, which leaves out the static city. Its shadows are cached.
-    this.sun.shadow.camera.layers.enable(6)
+    this.sun.shadow.camera.layers.enable(LAYER.shade)
   }
 
   static async load(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {

@@ -8,7 +8,9 @@ export const LAYER = {
   /** Casts into the sharp cached map around the player. */
   nearShadow: 2,
   /** Casts into the coarse cached map that covers the district. */
-  farShadow: 3
+  farShadow: 3,
+  /** Stand-ins that only cast into the per-frame map, so shadows can use simpler shapes than the picture. */
+  shade: 6
 }
 
 /** Puts a mesh that never moves into the cached shadow maps and out of the per-frame one. */
