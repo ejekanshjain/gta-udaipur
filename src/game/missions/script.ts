@@ -240,6 +240,12 @@ export class Script {
         if (p.distanceTo(spot) < 3 || ![...g.fleet.all].every(room)) continue
         const way = at.dx * Math.sin(v.heading) + at.dz * Math.cos(v.heading) >= 0 ? 1 : -1
         v.place(at.x, g.surface(at.x, at.z, p.y) + 0.3, at.z, Math.atan2(at.dx * way, at.dz * way))
+        // One pulled out of a lake has to start again, or the mission could never go on.
+        if (v.drowned) {
+          v.drowned = false
+          v.flooded = 0
+          v.engineOn = true
+        }
         return
       }
   }
@@ -535,6 +541,7 @@ export class Script {
           out = out ? null : this.track(v, 'objective', v.spec.name)
           this.objective(out ? `Get back in the ${v.spec.name}` : (o.text ?? ''))
         }
+        if (v?.drowned && p.vehicle !== v) this.lose(`The ${v.spec.name} sank.`)
         if (v && out && v.position.distanceTo(p.pos) > 160)
           this.lose(`You left the ${v.spec.name} behind.`)
         const d = Math.hypot(p.pos.x - x, p.pos.z - z)
@@ -562,6 +569,7 @@ export class Script {
     try {
       await this.until(() => {
         const p = this.g.player
+        if (v.drowned) this.lose(`The ${v.spec.name} sank.`)
         if (v.position.distanceTo(p.pos) > 400) this.lose(`You left the ${v.spec.name} behind.`)
         return p.vehicle === v && p.inVehicle
       })
