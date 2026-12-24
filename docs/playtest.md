@@ -72,6 +72,8 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Two cows across the lane | Traffic goes round or waits | Goes round on wide streets, waits at Jagdish Chowk | rig | fine |
 | Traffic at night | Headlights on | Always dark | code | fixed |
 | Hoot behind traffic | It keeps left | Nothing | code | fixed |
+| Stand still in the lane at Jagdish Chowk and Delhi Gate in dense traffic, 38 s each | Traffic brakes or goes round you | A bike that passed within arm's reach counted as running you over: 3 hits, up to 36 health. Now none, and 6 to 8 vehicles still pass | game | fixed |
+| Cross the road back and forth, and shuffle about as in a fight, 36 s each at both places | Same | 12 hits in 144 s. Drivers judged your place along the bend of their lane and did not see you step out. They now brake for whatever is in front of the bumper and for where your next steps lead: no hits | game | fixed |
 
 ## Police
 

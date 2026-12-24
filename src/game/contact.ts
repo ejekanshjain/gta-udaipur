@@ -70,6 +70,11 @@ export class Contacts {
       const speed = Math.abs(v.speed)
       // Reach ahead of the bumper. The hero's own body would stop the vehicle like a post.
       if (speed < 2.6 || !overlap(v, player.pos, BODY + 0.1 + speed * 0.05)) continue
+      // The reach is for what lies ahead. A vehicle that passes beside you has missed.
+      const beside =
+        Math.cos(v.heading) * (player.pos.x - v.position.x) -
+        Math.sin(v.heading) * (player.pos.z - v.position.z)
+      if (Math.abs(beside) > v.spec.size.x / 2 + BODY) continue
       const way = v.heading + (v.speed < 0 ? Math.PI : 0)
       // Someone running into the side of a passing car only bounces off.
       const front =

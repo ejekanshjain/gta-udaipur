@@ -811,7 +811,24 @@ export class Traffic {
         this.reckless.tell('swerve', closing / 26, c)
       }
     }
-    if (!player.inVehicle) see(player.pos.x, player.pos.z, 0.4, 0.4, 0, LIVING)
+    // What stands right in front of the bumper, however the lane bends. Drivers brake for it whatever line they chose.
+    let bumper = 99
+    if (!player.inVehicle) {
+      const [hs, hc] = [Math.sin(c.heading), Math.cos(c.heading)]
+      // Someone who walks is seen where they are and where two more steps take them.
+      const steps = player.speed < 0.5 ? 1 : 3
+      for (let step = 0; step < steps; step++) {
+        const x = player.pos.x + (step ? player.vel.x * step * 0.45 : 0)
+        const z = player.pos.z + (step ? player.vel.z * step * 0.45 : 0)
+        see(x, z, 0.5, 0.5, 0, LIVING)
+        const ahead = (x - c.x) * hs + (z - c.z) * hc - long / 2
+        const beside = Math.abs((x - c.x) * hc - (z - c.z) * hs) - wide / 2
+        if (ahead < -0.6 || ahead > 2.5 + c.speed * 1.3 || beside > 0.7) continue
+        // Creeping still lets the driver steer round someone who will not move.
+        const gap = ahead - 0.6
+        bumper = Math.min(bumper, gap < 0.3 ? 0 : Math.max(1.3, Math.sqrt(9 * gap)))
+      }
+    }
     // Drivers stop short of the camera too, so nobody parks across your view.
     const eye = this.g.view.camera.position
     if (!player.inVehicle && eye.distanceToSquared(player.pos) < 60)
@@ -891,7 +908,7 @@ export class Traffic {
       to = k
       limit = v
     }
-    limit = Math.min(limit, here)
+    limit = Math.min(limit, here, bumper)
     if (dodging) limit *= 0.45
     if (stopped || dodging) to = Math.max(-c.half[1] - c.off[1] + wide / 2, -1.5)
     c.shiftTo = to
