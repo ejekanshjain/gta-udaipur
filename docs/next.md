@@ -31,7 +31,7 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - For the world agent: `src/world/landmarks/clear.ts` now keeps a strip clear at every stunt ramp, read from `JUMPS`.
 - For the story agent: Khamma Ghani turns the camera to the auto after Kaka's talk, one line before `m.board`.
 
-- Jagdish Chowk is thin on people for a real morning. Doubling the crowd cost 19 fps in the bazaar, so people need to get cheaper to draw first.
+- Jagdish Chowk with 74 people takes 14 ms of the graphics card on medium, and the goal is 13. Cut the points of the middle models of people and the near models of vehicles first.
 - Nobody has filmed a jump over a wide gap between two roofs.
 - The two-minute look at the crowd covered 35 s, and hands were not judged up close.
 - The women in `saree_1` and `ghagra_1` show a ragged seam round the neck in close shots, where the face skin meets the body.

@@ -57,12 +57,11 @@ Measured on medium with `bun tools/bench.mjs`, with the graphics card to itself:
 
 | Scene | fps | Slowest 1% | Graphics card ms |
 | --- | --- | --- | --- |
-| Jagdish Chowk, Bada Bazaar, Fateh Sagar, Sukhadia Circle | 60 | 46 to 55 fps | 12 to 14 |
-| Airport, highway at 120 km/h | 60 | 47 to 55 fps | 11 |
-| City drive at 90 km/h, three-star chase | 60 | 47 to 53 fps | 12 |
-| Rainy night in the bazaar | 60 | 49 fps | 14 |
-| High: Jagdish Chowk, Fateh Sagar | 55, 47 | 44, 35 fps | 15 to 17 |
-| Low: Jagdish Chowk | 60 | 54 fps | 10 |
+| Jagdish Chowk with 74 people, rainy night in the bazaar with 85 | 60 | 45, 52 fps | 14 |
+| Bada Bazaar, Fateh Sagar, Delhi Gate, Surajpole | 60 | 43 to 54 fps | 12 to 13 |
+| City drive at 90 km/h | 60 | 47 fps | 12 |
+| High: Jagdish Chowk, drive, Fateh Sagar, Bada Bazaar | 46, 49, 52, 53 | 34 to 39 fps | 17 to 20 |
+| Low: the same four | 60 | 50 to 57 fps | 11 to 12 |
 
 - Run `bun tools/bench.mjs --check` alone on the graphics card before you land anything visible. It takes under two minutes and fails when a scene goes over its budget of triangles, draw calls, or graphics card time. It names what draws the most there. Make your change cheaper, and leave the budgets alone.
 - Run `bun tools/bench.mjs --label name` before and after any change to drawing or streaming. `--table before after` compares two runs, and each long frame names the system that caused it.
@@ -72,6 +71,7 @@ Measured on medium with `bun tools/bench.mjs`, with the graphics card to itself:
 - The picture is drawn at 65 to 80 percent of the window on medium and scaled up. The size follows the graphics card time, so keep a still view under 13 ms.
 - Shadows come from simpler shapes than the picture: a vehicle's coarser levels, and a stand-in for each person on `LAYER.shade`.
 - `src/render/occlusion.ts` leaves out landmarks and distant tiles that houses cover completely. Anything new that is large, static, and far away should go through its `watch()`.
+- People cost by the points of their models, not by their pixels or draws. `src/people/skinning.ts` reads only the bones that move a point, so give each point as few bones as it needs.
 - Static meshes go through `solid()` in `src/render/shadows.ts`. Their sun shadows are cached, and only people, animals, and vehicles are drawn into the shadow map every frame.
 
 - Keep a frame under 400 draw calls and 1.5 million triangles, shadows included.
