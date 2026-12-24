@@ -269,6 +269,17 @@ export class Fauna {
     return n && !n.gone && n.alive ? n : null
   }
 
+  /** Whether a point lies on the runway or the grass beside it. */
+  private airfield(x: number, z: number) {
+    const { runway } = this.g.world.h.airport
+    const [a, b] = [runway[0], runway[runway.length - 1]]
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
+    const l = Math.hypot(dx, dz)
+    const along = ((x - a[0]) * dx + (z - a[1]) * dz) / l
+    const off = Math.abs((x - a[0]) * dz - (z - a[1]) * dx) / l
+    return off < 260 && along > -400 && along < l + 400
+  }
+
   private kindAt(cv: number): AnimalKind {
     const r = Math.random()
     if (cv === COVER.urban)
@@ -287,6 +298,8 @@ export class Fauna {
     const r = 30 + Math.random() * 60
     const x = g.player.pos.x + Math.cos(a) * r
     const z = g.player.pos.z + Math.sin(a) * r
+    // The airfield is fenced. A buffalo on the runway ends a flight before it begins.
+    if (this.airfield(x, z)) return
     if (w.shoreAt(x, z) < 4) return
     let px = x
     let pz = z
