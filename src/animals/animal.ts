@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { type AnimalKind, color, KINDS, type Kind } from './kinds'
 import { COAT, type Fold, makePose, type Pose, type Rig, ROW, solve } from './pose'
 import { bones } from './render'
-import { CHEST, PELVIS } from './rig'
+import { CHEST, HEAD, PELVIS } from './rig'
+import { type Sound, VOICES } from './voice'
 
 export interface Env {
   ground: (x: number, z: number) => number
@@ -10,8 +11,10 @@ export interface Env {
   blocked: (x: number, z: number) => boolean
 }
 
-export type Sound = 'moo' | 'bark' | 'pigeons' | 'peacock'
-export type Mode = 'idle' | 'wander' | 'lie' | 'flee' | 'follow' | 'still'
+/** chase runs a moving target down. */
+export type Mode = 'idle' | 'wander' | 'lie' | 'flee' | 'follow' | 'still' | 'chase'
+/** Where a blow or a bullet lands. */
+export type Zone = 'head' | 'body' | 'leg'
 type Act = 'stand' | 'graze' | 'lie' | 'sit' | 'sleep' | 'scratch' | 'stroll' | 'bark'
 
 /**
@@ -65,6 +68,7 @@ const wrap = (a: number) => euclideanModulo(a + Math.PI, Math.PI * 2) - Math.PI
 const step = (v: number, to: number, by: number) =>
   v < to ? Math.min(to, v + by) : Math.max(to, v - by)
 
+const SPOT = new THREE.Vector3()
 const BASIS = new THREE.Matrix4()
 const SIDE = new THREE.Vector3()
 const UP = new THREE.Vector3()
@@ -75,7 +79,8 @@ export class Animal {
   heading = 0
   readonly radius: number
   readonly height: number
-  onSound: ((id: Sound, at: THREE.Vector3) => void) | null = null
+  /** rate is the playback speed: small animals sound higher. */
+  onSound: ((id: Sound, at: THREE.Vector3, rate: number) => void) | null = null
   /** Height of a wall or roof to stand on instead of the ground. Langurs use it on parapets. */
   perch: number | null = null
 
@@ -89,6 +94,20 @@ export class Animal {
   private readonly drawn = new THREE.Vector3()
   /** Where it is in a buck, in radians. */
   private bucking = 0
+  health: number
+  dead = false
+  /** Seconds since it died. */
+  since = 0
+  /** Falls to its left or right, how fast it topples, and whether it has hit the ground. */
+  private toppleTo = 1
+  private topple = 0
+  /** A hurt leg and how badly, from 0 to 1. */
+  private lameLeg = 0
+  private lame = 0
+  /** Teeth in something, from 0 to 1. The head shakes and the body pulls back. */
+  bite = 0
+  /** Wags its tail and looks up at someone it likes. */
+  glad = false
 
   private readonly spec: Kind
   private readonly pose: Pose = makePose()
@@ -148,10 +167,11 @@ export class Animal {
     seed: number
   ) {
     this.spec = KINDS[kind]
+    this.health = this.spec.health
     this.seedState = (Math.floor(Math.abs(seed) * 7919) + 1) >>> 0
     this.scale = 1 + (this.random() * 2 - 1) * this.spec.vary
     this.clock = this.random() * 50
-    this.voiceLeft = 6 + this.random() * 40
+    this.voiceLeft = 3 + this.random() * VOICES[kind].every[1]
     this.position.set(x, this.heightAt(x, z), z)
     this.home.copy(this.position)
     this.heading = heading
@@ -318,9 +338,7 @@ export class Animal {
     const first = this.struck > 0.6
     this.struck = 0
     if (first) {
-      if (this.kind === 'cow' || this.kind === 'buffalo') this.say('moo')
-      if (this.kind === 'dog') this.say('bark')
-      if (this.kind === 'peacock') this.say('peacock')
+      this.cry(v > 5 ? 'pain' : 'scared')
     }
     if (firm) {
       this.lookAt = clamp(wrap(Math.atan2(-vx, -vz) - this.heading), -1.1, 1.1)
@@ -333,7 +351,161 @@ export class Animal {
   }
 
   private say(id: Sound) {
-    this.onSound?.(id, this.position)
+    this.onSound?.(id, this.position, VOICES[this.kind].pitch * this.scale ** -0.6)
+  }
+
+  /** Calls out in its own voice. */
+  cry(why: 'call' | 'angry' | 'scared' | 'pain') {
+    this.jaw = 0.5
+    this.say(VOICES[this.kind][why])
+  }
+
+  /**
+   * Takes damage from a blow that travels along x, z. A hurt leg limps, and an animal with no health left collapses.
+   * Returns true when this blow kills it.
+   */
+  hurt(amount: number, x: number, z: number, zone: Zone = 'body') {
+    if (this.dead) return false
+    const l = Math.hypot(x, z) || 1
+    const s = Math.sin(this.heading)
+    const c = Math.cos(this.heading)
+    const across = (x * c - z * s) / l
+    const share = amount / this.spec.health
+    this.health -= amount * (zone === 'head' ? 2.4 : zone === 'leg' ? 0.6 : 1)
+    this.rockV += across * clamp(0.5 + share * 4, 0.5, 2.4)
+    this.landing = Math.min(1, this.landing + 0.25 + share)
+    if (zone === 'leg') this.lame = Math.min(1, this.lame + 0.25 + share * 2)
+    if (this.health < this.spec.health * 0.45) this.lame = Math.max(this.lame, 0.55)
+    if (this.lame > 0 && this.lameLeg === 0) this.lameLeg = 1 + Math.floor(this.random() * 4)
+    if (this.health <= 0) {
+      this.die(across || this.random() - 0.5)
+      this.pushX += (x / l) * Math.min(2.5, share * 3)
+      this.pushZ += (z / l) * Math.min(2.5, share * 3)
+      return true
+    }
+    this.cry('pain')
+    if (this.mode === 'still' || this.mode === 'lie') this.mode = 'wander'
+    this.scared = 7 + this.random() * 5
+    this.bite = 0
+    this.runFrom(this.position.x - x / l, this.position.z - z / l)
+    return false
+  }
+
+  /** Runs from a point for a while. */
+  alarm(x: number, z: number, seconds: number) {
+    if (this.dead || this.rein) return
+    if (this.mode !== 'wander') this.behave('wander')
+    this.bite = 0
+    this.scared = seconds
+    this.runFrom(x, z)
+  }
+
+  /** Moves the place it wanders around. */
+  settleAt(p: THREE.Vector3) {
+    this.home.copy(p)
+  }
+
+  /** Drags its feet to a spot that something else decides, facing a way. */
+  lead(x: number, z: number, heading: number, dt: number) {
+    const k = Math.min(1, dt * 14)
+    if (this.free(x, z)) {
+      this.position.x += (x - this.position.x) * k
+      this.position.z += (z - this.position.z) * k
+    }
+    this.heading = wrap(this.heading + wrap(heading - this.heading) * k)
+  }
+
+  /** Puts its head down to eat for some seconds. */
+  eat(seconds: number) {
+    this.eating = seconds
+  }
+  private eating = 0
+
+  /** The legs give way and it topples onto its side. */
+  private die(across: number) {
+    this.dead = true
+    this.health = 0
+    this.since = 0
+    this.toppleTo = across > 0 ? -1 : 1
+    this.topple = 0.4 + Math.min(1, this.speed * 0.12)
+    this.pushX += Math.sin(this.heading) * this.speed * 0.6
+    this.pushZ += Math.cos(this.heading) * this.speed * 0.6
+    this.speed = this.want = this.turning = 0
+    this.bite = 0
+    this.rein = null
+    this.airTime = 0
+    this.act = 'lie'
+    this.cry('pain')
+  }
+
+  /** The fall: the knees buckle, then the weight tips over, lands, and rocks once. */
+  private collapse(dt: number) {
+    this.since += dt
+    this.down = Math.min(1, this.down + dt / (0.32 + this.height * 0.14))
+    this.seat = Math.max(0, this.seat - dt * 3)
+    if (this.since > 0.12 && (this.side < 1 || this.topple !== 0)) {
+      this.topple += (1.2 + this.side * 11) * dt * (1.15 / Math.sqrt(0.6 + this.height * 0.5))
+      this.side += this.topple * dt
+      if (this.side >= 1) {
+        this.side = 1
+        if (this.topple > 1.2) this.say('collapse')
+        this.topple = this.topple > 1 ? -this.topple * 0.16 : 0
+      }
+    }
+    const slow = Math.exp(-dt * (2 + this.side * 5))
+    this.pushX *= slow
+    this.pushZ *= slow
+    const p = this.position
+    const x = p.x + this.pushX * dt
+    const z = p.z + this.pushZ * dt
+    if (this.free(x, z)) {
+      p.x = x
+      p.z = z
+    }
+    this.settleOn(dt, 9)
+  }
+
+  /**
+   * Where a ray meets this animal: the distance and the part, or null when it passes by.
+   * Legs and body are thick lines, and the head is a ball.
+   */
+  hitBy(from: THREE.Vector3, dir: THREE.Vector3, most: number): { t: number; zone: Zone } | null {
+    const { position: p, scale, rig } = this
+    const reach = this.radius * 2 + this.height
+    const ox = p.x - from.x
+    const oy = p.y + this.height / 2 - from.y
+    const oz = p.z - from.z
+    const near = ox * dir.x + oy * dir.y + oz * dir.z
+    if (near < -reach || near > most + reach) return null
+    if (ox * ox + oy * oy + oz * oz - near * near > reach * reach) return null
+    let best: { t: number; zone: Zone } | null = null
+    const thick = this.flank * scale
+    const test = (bone: number, up: number, r: number, zone: Zone) => {
+      const at = rig.at[bone]
+      this.anchor(bone, [at.x, at.y + up, at.z], SPOT)
+      const x = SPOT.x - from.x
+      const y = SPOT.y - from.y
+      const z = SPOT.z - from.z
+      const t = x * dir.x + y * dir.y + z * dir.z
+      const miss = x * x + y * y + z * z - t * t
+      if (t < 0 || t > most || miss > r * r) return
+      const hit = t - Math.sqrt(r * r - miss)
+      if (!best || hit < best.t) best = { t: Math.max(0, hit), zone }
+    }
+    test(HEAD, 0, Math.max(0.09, thick * 0.75), 'head')
+    test(PELVIS, 0, thick * 1.15, 'body')
+    test(PELVIS + 1, 0, thick * 1.2, 'body')
+    test(CHEST, 0, thick * 1.2, 'body')
+    for (const l of [13, 17, 21, 25]) {
+      test(l + 1, 0, thick * 0.45, 'leg')
+      test(l + 2, 0, thick * 0.4, 'leg')
+    }
+    return best
+  }
+
+  /** Half the width of the barrel on the still model. */
+  private get flank() {
+    return this.spec.flank ?? this.rig.baked.size[0] * 0.36
   }
 
   /** Gets up from lying, sitting, or sleeping. */
@@ -431,7 +603,7 @@ export class Animal {
         }
         this.scared = 2.5 + this.random() * 2
         this.runFrom(threats[i * 3], threats[i * 3 + 1])
-        if (this.kind === 'peacock') this.say('peacock')
+        if (this.random() < 0.6) this.cry('scared')
         return
       }
       // Anything close and slow earns a look.
@@ -450,8 +622,9 @@ export class Animal {
     this.scared = Math.max(0, this.scared - dt)
     this.actLeft -= dt
     const p = this.position
+    this.eating = Math.max(0, this.eating - dt)
     if (this.mode === 'still' && this.scared <= 0) {
-      this.act = 'stand'
+      this.act = this.eating > 0 ? 'graze' : 'stand'
       this.want = 0
       return this.heading
     }
@@ -459,6 +632,20 @@ export class Animal {
       this.act = this.dozes ? 'sleep' : this.spec.lie ? 'lie' : this.spec.sit ? 'sit' : 'stand'
       this.want = 0
       return this.heading
+    }
+    if (this.mode === 'chase' && this.target && this.scared <= 0) {
+      const dx = this.target.x - p.x
+      const dz = this.target.z - p.z
+      const d = Math.hypot(dx, dz)
+      this.act = 'stroll'
+      this.want = this.bite > 0 ? 0 : this.spec.run * clamp(d * 0.5, 0.15, 1.1)
+      this.barkAt -= dt
+      if (this.barkAt <= 0 && this.bite <= 0) {
+        this.barkAt = 0.35 + this.random() * 0.6
+        this.jaw = 0.55
+        this.say(this.random() < 0.15 ? 'growl' : 'bark')
+      }
+      return Math.atan2(dx, dz)
     }
     if (this.mode === 'follow' && this.target && this.scared <= 0) {
       const dx = this.target.x - p.x
@@ -600,6 +787,11 @@ export class Animal {
   move(dt: number, threats: Float32Array, count: number) {
     this.clock += dt
     this.struck += dt
+    if (this.dead) {
+      this.collapse(dt)
+      return
+    }
+    this.lame = Math.max(0, this.lame - dt * 0.006)
     if (this.rein) {
       this.follow(this.rein, dt)
       return
@@ -622,7 +814,11 @@ export class Animal {
     const off = wrap(wish - this.heading)
     const want = up ? this.want * (Math.abs(off) > 1.2 ? 0.35 : 1) : 0
     const grip = this.scared > 0 ? 7 : 2.2
-    this.speed = step(this.speed, want, dt * grip * (0.4 + spec.walk * 0.5))
+    this.speed = step(
+      this.speed,
+      want * (1 - this.lame * 0.55),
+      dt * grip * (0.4 + spec.walk * 0.5)
+    )
     const swivel = up
       ? clamp(off * 2.5, -1, 1) * spec.turn * (0.45 + Math.min(1, this.speed / spec.walk) * 0.55)
       : 0
@@ -665,8 +861,20 @@ export class Animal {
       p.x += dx
       p.z += dz
     }
+    this.settleOn(dt, 11, !!(dx || dz))
+
+    this.voiceLeft -= dt
+    if (this.voiceLeft <= 0) {
+      const [low, high] = VOICES[this.kind].every
+      this.voiceLeft = low + this.random() * (high - low)
+      if (this.act !== 'sleep') this.cry('call')
+    }
+  }
+  /** Eases the hips and shoulders to the ground under them. */
+  private settleOn(dt: number, rate: number, moved = false) {
+    const p = this.position
     this.climb -= dt
-    if (dx || dz || this.climb < 0 || !this.started) {
+    if (moved || this.climb < 0 || !this.started) {
       this.climb = 0.5
       const s = Math.sin(this.heading)
       const c = Math.cos(this.heading)
@@ -680,22 +888,15 @@ export class Animal {
       this.smoothF = this.groundF
       this.smoothR = this.groundR
     }
-    this.smoothF = near(this.smoothF, this.groundF, 11, dt)
-    this.smoothR = near(this.smoothR, this.groundR, 11, dt)
+    this.smoothF = near(this.smoothF, this.groundF, rate, dt)
+    this.smoothR = near(this.smoothR, this.groundR, rate, dt)
     p.y = (this.smoothF + this.smoothR) / 2
-
-    this.voiceLeft -= dt
-    if (this.voiceLeft <= 0) {
-      this.voiceLeft = 25 + this.random() * 60
-      if (this.kind === 'cow' || this.kind === 'buffalo') {
-        this.jaw = 0.4
-        this.say('moo')
-      }
-      if (this.kind === 'peacock') {
-        this.jaw = 0.4
-        this.say('peacock')
-      }
-    }
+  }
+  private hitch = 0
+  /** Hip and shoulder heights when it lies. Animals that never rest need some to fall to. */
+  private get lieAt(): readonly [number, number] {
+    const { at } = this.rig
+    return this.spec.lie ?? [at[PELVIS].y * 0.4, at[CHEST].y * 0.42]
   }
   private groundF = 0
   private groundR = 0
@@ -752,7 +953,9 @@ export class Animal {
           // Lift when the gait clock says so, or when the leg can stretch no further.
           const behind = (p.x + hx - f.x) * s + (p.z + hz - f.z) * c
           const due =
-            phase >= duty && phase < duty + (1 - duty) * 0.6 && (f.phase < duty || behind > 0)
+            phase >= duty * (i === this.lameLeg - 1 ? 1 - this.lame * 0.5 : 1) &&
+            phase < duty + (1 - duty) * 0.6 &&
+            (f.phase < duty || behind > 0)
           if (due || off > rig.reach * scale * 1.05) {
             f.t = 0
             f.time = clamp((1 - duty) / rate, 0.09, 0.9)
@@ -839,7 +1042,7 @@ export class Animal {
         const bent = airborne
           ? hip * 0.3
           : this.side > 0
-            ? hip * 0.12 - (rig.at[PELVIS].y - (spec.lie?.[0] ?? 0)) * scale
+            ? hip * 0.12 - (rig.at[PELVIS].y - this.lieAt[0]) * scale
             : 0
         foot.x = lerp(foot.x, e.x, free)
         foot.y = lerp(foot.y, e.y + bent / scale + (swim ? 0.02 : 0), free)
@@ -864,7 +1067,7 @@ export class Animal {
     const dropF = ease(clamp(this.down / 0.55, 0, 1))
     const dropR = ease(clamp((this.down - 0.35) / 0.65, 0, 1))
     const seat = ease(this.seat)
-    const lie = spec.lie ?? [0, 0]
+    const lie = this.lieAt
     this.landing = near(this.landing, 0, 6, dt)
     const wave = this.stride * Math.PI * 4
     const go = Math.min(1, v / spec.walk)
@@ -882,6 +1085,15 @@ export class Animal {
     pose.rear -= Math.max(dropR * (hipY - lie[0]), seat * (hipY - (spec.sit ?? hipY)))
     pose.rear += (kick * 0.34 - rear * 0.06) * hip
     pose.front += (rear * 0.26 - kick * 0.05) * hip
+    if (this.lame > 0.02 && !this.dead && this.lameLeg) {
+      // It drops onto the sound leg and lifts itself off the bad one.
+      const k = this.lameLeg - 1
+      const bears = this.feet[k].t >= 1 ? 1 : -1
+      this.hitch = near(this.hitch, (v > 0.1 ? bears : 0.4) * this.lame, 12, dt)
+      if (k < 2) pose.front += this.hitch * hip * 0.045
+      else pose.rear += this.hitch * hip * 0.045
+      pose.roll += this.hitch * (k % 2 ? 0.05 : -0.05)
+    }
     // Legs lose reach on long strides, so the body sinks a little with speed.
     pose.front -= go * hip * 0.018 + (gait === 'run' ? hip * 0.05 : 0)
     pose.rear -= go * hip * 0.018 + (gait === 'run' ? hip * 0.05 : 0)
@@ -940,15 +1152,35 @@ export class Animal {
     if (this.kind === 'camel') {
       // A camel holds its head high while its hindquarters rise and fall.
       const pitch = Math.max(0, pose.rear - pose.front) / rig.back
-      pose.neck -= Math.min(1.1, pitch * 1.1) + this.down * 0.35
+      pose.neck -= Math.min(this.dead ? 0.4 : 1.1, pitch * 1.1) + this.down * 0.35
     }
     pose.head = spec.carry[1] - fast * 0.18 - nod * 0.4 + -(this.act === 'bark' ? 0.25 : 0)
 
+    if (this.lame > 0.02 && this.lameLeg && this.lameLeg < 3) pose.neck -= this.hitch * 0.2
+    if (this.bite > 0) {
+      // Teeth in, it braces its feet and shakes its head.
+      const b = this.bite
+      pose.front -= b * hip * 0.12
+      pose.rear -= b * hip * 0.2
+      pose.neck += b * 0.1
+      pose.look = Math.sin(this.clock * 21) * 0.5 * b
+      this.jaw = Math.max(this.jaw, 0.22 * b)
+    }
+    if (this.dead) {
+      const f = this.side
+      pose.neck = lerp(pose.neck, 0.12, f)
+      pose.head = lerp(pose.head, 0.1, f)
+      pose.look = -0.55 * f * this.toppleTo
+      pose.breath = 0
+      this.jaw = 0.16
+    }
     // Mouth: cattle chew sideways in bouts, and barks snap shut.
     this.jaw = near(this.jaw, 0, 9, dt)
     const bout = Math.sin(this.clock * 0.37) > -0.45 ? 1 : 0
     const chewing = (v < 0.1 ? spec.chew : 0) * bout * (this.grazing > 0.4 ? 1.3 : 1)
-    pose.jaw = this.jaw + (chewing ? Math.sin(this.clock * 6.4) * 0.075 * Math.min(1, chewing) : 0)
+    pose.jaw =
+      this.jaw +
+      (chewing && !this.dead ? Math.sin(this.clock * 6.4) * 0.075 * Math.min(1, chewing) : 0)
 
     // Ears flick one at a time.
     this.earLeft -= dt
@@ -997,6 +1229,18 @@ export class Animal {
     pose.trunkSide =
       Math.sin(this.clock * 0.83 + 1) * 0.11 + Math.sin(this.stride * Math.PI * 2) * 0.05 * go
 
+    if (this.glad) {
+      pose.tailPhase = this.clock * 15
+      pose.tailWave = 0.9
+      pose.sway += Math.sin(this.clock * 15) * hip * 0.02
+    }
+    if (this.dead) {
+      pose.tailWave = pose.tailSide = 0
+      pose.tailUp = -0.35
+      pose.tailBend = -0.1
+      pose.ears[0] = pose.ears[1] = 0.3
+      pose.trunk = pose.trunkSide = 0.1
+    }
     const F = pose.feet
     F[0].fold = F[1].fold = dropF * (1 - this.side * 0.85)
     F[2].fold = F[3].fold = Math.max(dropR, seat) * (1 - this.side * 0.75)
@@ -1013,19 +1257,21 @@ export class Animal {
       pose.look = -0.75
     }
 
-    const tip = ease(this.side) * 1.42
+    const rolled = this.dead ? this.side : ease(this.side)
+    const tip = rolled * (this.dead ? 1.5 : 1.42)
+    const way = this.dead ? this.toppleTo : 1
     let rx = p.x - ax
     let ry = p.y - ay
     let rz = p.z - az
     if (tip > 0) {
       // Rolls onto the flank and rests on half its own width.
       const high = (lie[1] + lie[0]) / 2
-      const wide = rig.baked.size[0] * 0.36
-      pose.roll += tip
-      const over = Math.sin(tip) * high * scale
+      const wide = this.flank * 0.96
+      pose.roll += tip * way
+      const over = Math.sin(tip) * high * scale * way
       rx += c * over
       rz -= s * over
-      ry += (lerp(high, wide, ease(this.side)) - high * Math.cos(tip)) * scale
+      ry += (lerp(high, wide, rolled) - high * Math.cos(tip)) * scale
     }
     this.drawn.set(ax, ay, az)
     solve(rig, pose, this.folds, this.floor, rx, ry, rz, this.heading, scale, bones, this.row)
@@ -1054,6 +1300,11 @@ export class Animal {
       AHEAD.set(m[o + 2], m[o + 6], m[o + 10]).normalize()
     )
     turn.setFromRotationMatrix(BASIS)
+  }
+
+  /** Tonnes. */
+  get mass() {
+    return this.spec.mass
   }
 
   /** Size against the still model. */

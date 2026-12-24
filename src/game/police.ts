@@ -8,11 +8,20 @@ import { other } from './roads'
 import { store } from './store'
 
 export type Crime =
-  'theft' | 'assault' | 'carjack' | 'runOver' | 'gunfire' | 'murder' | 'hitCop' | 'scripted'
+  | 'theft'
+  | 'cruelty'
+  | 'assault'
+  | 'carjack'
+  | 'runOver'
+  | 'gunfire'
+  | 'murder'
+  | 'hitCop'
+  | 'scripted'
 
 /** How much each crime adds. A star is lit for each threshold passed. */
 const HEAT: Record<Crime, number> = {
   theft: 6,
+  cruelty: 10,
   assault: 9,
   carjack: 16,
   runOver: 18,

@@ -1,11 +1,12 @@
 import * as THREE from 'three'
-import { Animal, type Env, type Rein, type Sound } from './animal'
+import { Animal, type Env, type Rein, type Zone } from './animal'
 import { Birds, Flock } from './flock'
 import { type AnimalKind, KINDS } from './kinds'
 import { Rig } from './pose'
 import { boneTexture, fetchPack, Herd, loadSkin, type Pack, ROWS } from './render'
+import type { Sound } from './voice'
 
-export type { AnimalKind, Env, Rein, Sound }
+export type { AnimalKind, Env, Rein, Sound, Zone }
 export { Animal, Flock }
 
 /** Distances in metres at which animals switch to coarser meshes, and at which they vanish. */

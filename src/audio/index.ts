@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { AnimalCalls } from './animals'
 import { Bank, download, type Space } from './bank'
 import clips from './clips.json'
 import { Engine, type EngineState, move, panner, thin } from './engine'
@@ -179,6 +180,8 @@ class Held {
  */
 export class Sound {
   readonly stations: { id: string; name: string; tagline: string }[] = STATIONS
+  /** Voices of the animals, and hooves. */
+  readonly animals = new AnimalCalls(() => (this.paused ? null : (this.bank ?? null)))
   private bank?: Bank
   private music?: Music
   private ready?: Promise<void>
@@ -206,7 +209,7 @@ export class Sound {
   private paused = false
 
   constructor() {
-    for (const f of ['effects', 'engines', 'cues']) {
+    for (const f of ['effects', 'engines', 'cues', 'animals']) {
       const p = download(f)
       // The bank reports a failed download when it decodes the file.
       p.catch(() => {})
@@ -239,7 +242,8 @@ export class Sound {
       bank.ctx.resume(),
       bank.load('effects'),
       bank.load('engines'),
-      bank.load('cues')
+      bank.load('cues'),
+      bank.load('animals')
     ]).then(() => {})
     this.volume(this.vol)
     bank.space(this.kind)

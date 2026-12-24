@@ -761,6 +761,7 @@ export class Game {
       stats: [
         ['Distance driven', `${(this.stats.drove / 1000).toFixed(1)} km`],
         ['Distance ridden', `${((this.stats.rode ?? 0) / 1000).toFixed(1)} km`],
+        ['Animals harmed', `${this.stats.beasts ?? 0}`],
         ['Thrown by animals', `${this.stats.thrown ?? 0}`],
         ['Distance on foot', `${(this.stats.walked / 1000).toFixed(1)} km`],
         ['Photo spots found', `${this.missions.photos.size} of ${this.missions.spots}`],
@@ -937,6 +938,7 @@ export class Game {
     if (v && this.player.inVehicle) {
       if (input.hit('horn')) {
         this.traffic.hooted(v)
+        this.fauna.startle(v.position, 13, 0.7)
         this.sound.play(
           v.spec.class === 'bike' || v.kind === 'auto'
             ? 'hornBike'
@@ -1125,6 +1127,7 @@ export class Game {
         text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
     } else if (player.inVehicle) text = this.missions.prompt()
     else if (player.state === 'riding') text = this.riding.prompt()
+    if (!text && player.state === 'foot' && !player.frozen) text = this.fauna.dogs.prompt()
     if (this.police.arresting) text = 'Keep still to give up, or run to escape'
     store.set({ prompt: text || this.hints.text() })
   }

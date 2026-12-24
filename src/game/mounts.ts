@@ -25,6 +25,7 @@ export interface Mount {
   turn: readonly [number, number]
   /** Upward speed of a leap. 0 for animals that never leave the ground. */
   leap: number
+  /** Takes to deep water with a stranger. The others need to trust you first. */
   swims: boolean
   /** Goes down on its knees to let the rider on. */
   kneels: boolean
@@ -55,7 +56,7 @@ export const MOUNTS: Record<Ridable, Mount> = {
     gain: 2.6,
     turn: [1.5, 1],
     leap: 0,
-    swims: false,
+    swims: true,
     kneels: false,
     temper: 0.75,
     wind: 9,

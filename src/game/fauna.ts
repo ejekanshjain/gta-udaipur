@@ -1,7 +1,9 @@
 import * as THREE from 'three'
-import type { Animal, AnimalKind, Flock } from '../animals'
+import type { Animal, AnimalKind, Flock, Zone } from '../animals'
+import type { Vehicle } from '../vehicles'
 import { COVER, ROAD } from '../world/data'
 import { pick } from '../world/rand'
+import { Dogs } from './dogs'
 import type { Game } from './game'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
@@ -51,10 +53,19 @@ export class Fauna {
   private readonly threats = new Float32Array(30)
   private at = 0
 
-  constructor(private readonly g: Game) {}
+  readonly dogs: Dogs
+  /** Fixed animals that died or left, and when their place may fill again. */
+  private readonly empty = new Map<string, number>()
+  private readonly struck = new WeakMap<Animal, number>()
+  /** What the last ray hit. */
+  readonly target: { a: Animal | null; t: number; zone: Zone } = { a: null, t: 0, zone: 'body' }
+
+  constructor(private readonly g: Game) {
+    this.dogs = new Dogs(g)
+  }
 
   private voice(a: Animal) {
-    a.onSound = (id, p) => this.g.sound.play(id, { at: p, gain: 0.7 })
+    a.onSound = (id, p, rate) => this.g.sound.animals.play(id, p, 1, rate)
     return a
   }
 
@@ -72,6 +83,165 @@ export class Fauna {
     if (i >= 0) this.loose.splice(i, 1)
     for (const [k, b] of this.fixed) if (b === a) this.fixed.delete(k)
     this.kept.add(a)
+  }
+
+  /** Takes an animal out of the world at once. */
+  drop(a: Animal) {
+    const i = this.loose.indexOf(a)
+    if (i >= 0) this.loose.splice(i, 1)
+    for (const [k, b] of this.fixed)
+      if (b === a) {
+        this.fixed.delete(k)
+        this.empty.set(k, this.g.time + 600)
+      }
+    this.kept.delete(a)
+    this.owners.delete(a)
+    this.g.animals.remove(a)
+  }
+
+  /** Finds the first animal along a ray and leaves it in target. */
+  aim(from: THREE.Vector3, dir: THREE.Vector3, most: number, skip: Animal | null = null) {
+    const { target } = this
+    target.a = null
+    target.t = most
+    for (const a of this.g.animals.all) {
+      if (a === skip) continue
+      const hit = a.hitBy(from, dir, target.t)
+      if (!hit) continue
+      target.a = a
+      target.t = hit.t
+      target.zone = hit.zone
+    }
+    return target.a
+  }
+
+  /**
+   * Harms an animal, then lets everyone react. dir is the way the blow travels.
+   * light is a scare such as a thrown stone, which nobody holds against you for long.
+   */
+  hurt(
+    a: Animal,
+    amount: number,
+    dir: THREE.Vector3,
+    zone: Zone,
+    by: 'player' | 'other',
+    light = false
+  ) {
+    if (a.dead) return
+    const { g } = this
+    const killed = a.hurt(amount, dir.x, dir.z, zone)
+    if (a === g.riding.beast) g.riding.hurt(killed)
+    if (a.kind === 'dog') this.dogs.provoked(a, by)
+    this.herd(a, killed ? 26 : 14)
+    if (light && !killed) return
+    if (killed) {
+      g.stats.beasts = (g.stats.beasts ?? 0) + (by === 'player' ? 1 : 0)
+      const { x, y, z } = a.position
+      g.later(0.7, () => {
+        for (let i = 0; i < 6; i++)
+          g.fleet.effects.puff('dust', x, y + 0.2, z, a.radius * 0.6, 0, 0.4, 0, 1.2)
+      })
+    }
+    if (by !== 'player') return
+    const owner = this.owner(a)
+    g.police.crime('cruelty', a.position)
+    if (killed && (a.kind === 'cow' || owner)) g.police.crime('cruelty', a.position)
+    if (owner) {
+      owner.person.stop()
+      owner.keep = false
+      owner.setMood('hunt')
+      g.sound.play('shout', { at: owner.pos })
+    }
+    this.outrage(a, killed)
+  }
+
+  /** Nobody in Udaipur stands by while someone harms a cow. */
+  private outrage(a: Animal, killed: boolean) {
+    const { g } = this
+    const holy = a.kind === 'cow' ? 1 : a.kind === 'elephant' || a.kind === 'camel' ? 0.6 : 0.25
+    let left = Math.round(holy * (killed ? 6 : 3))
+    let any = false
+    for (const n of g.crowd.all) {
+      if (n.mood !== 'calm' || n.team !== 'civilian' || n.keep || !n.alive || n.person.isChild)
+        continue
+      if (n.pos.distanceTo(a.position) > 24) continue
+      any = true
+      if (left <= 0) {
+        n.person.play('argue', { upper: true })
+        continue
+      }
+      left--
+      n.person.stop()
+      n.setMood('hunt')
+    }
+    if (any) g.sound.play('shout', { at: a.position })
+  }
+
+  /** Others of its kind close by take fright. */
+  private herd(a: Animal, range: number) {
+    for (const b of this.g.animals.all)
+      if (b !== a && b.kind === a.kind && b.kind !== 'dog' && !b.dead)
+        if (b.position.distanceTo(a.position) < range)
+          b.alarm(a.position.x, a.position.z, 5 + Math.random() * 5)
+  }
+
+  /** A sudden noise: a horn, a shot, or a blast. Small animals bolt, and big ones may too. */
+  startle(at: THREE.Vector3, range: number, hard = 1) {
+    for (const a of this.g.animals.all) {
+      if (a.dead || a.rein || a === this.dogs.pet) continue
+      const d = a.position.distanceTo(at)
+      const nerve = a.kind === 'cow' || a.kind === 'buffalo' || a.kind === 'elephant' ? 0.4 : 1
+      if (d > range * nerve || a.kind === 'dog') continue
+      if (Math.random() < hard) a.alarm(at.x, at.z, 3 + Math.random() * 4)
+    }
+    this.dogs.frighten(at, range * 0.7, hard * 0.6)
+    const { riding } = this.g
+    if (riding.beast && hard >= 1 && riding.beast.position.distanceTo(at) < range * 0.4)
+      riding.provoke(0.45)
+  }
+
+  /** Harms every animal near a blast. */
+  blast(at: THREE.Vector3, radius: number) {
+    for (const a of this.g.animals.all) {
+      const d = a.position.distanceTo(at)
+      if (d < radius + a.radius)
+        this.hurt(
+          a,
+          170 * (1 - d / (radius + a.radius)),
+          P.copy(a.position).sub(at).normalize(),
+          'body',
+          'other'
+        )
+    }
+    this.startle(at, 90)
+  }
+
+  /** The closest animal in front of someone, for fists and sticks. */
+  before(at: THREE.Vector3, heading: number, range: number) {
+    let best: Animal | null = null
+    let far = range
+    for (const a of this.g.animals.all) {
+      if (a.dead || a === this.g.riding.beast) continue
+      const dx = a.position.x - at.x
+      const dz = a.position.z - at.z
+      const d = Math.hypot(dx, dz) - a.radius * 0.8
+      if (d > far || Math.abs(a.position.y - at.y) > 1.3) continue
+      if ((dx * Math.sin(heading) + dz * Math.cos(heading)) / (Math.hypot(dx, dz) || 1) < 0.35)
+        continue
+      best = a
+      far = d
+    }
+    return best
+  }
+
+  /** Clears bodies once nobody can see them go. */
+  private bury() {
+    const { g } = this
+    for (const a of g.animals.all) {
+      if (!a.dead || a.since < 45) continue
+      const d = a.position.distanceTo(g.player.pos)
+      if (d > 90 || (d > 25 && !FRUSTUM.containsPoint(a.position))) this.drop(a)
+    }
   }
 
   /** Returns an animal to the street. */
@@ -155,6 +325,7 @@ export class Fauna {
         if (d > 125 || (d > 100 && !FRUSTUM.containsPoint(this.loose[i].position)))
           animals.remove(this.loose.splice(i, 1)[0])
       }
+      this.bury()
       for (const a of this.kept)
         if (!a.rein && a.position.distanceTo(player.pos) > 180) {
           animals.remove(a)
@@ -179,50 +350,82 @@ export class Fauna {
       n++
     }
     this.bumps()
+    this.dogs.update(dt)
+    if (player.state === 'foot' && !player.frozen && g.input.hit('use')) this.dogs.use()
     animals.update(dt, view.camera, t, n)
   }
 
-  /** Pushes animals out of the way of the player's vehicle. */
+  /** Vehicles that run into animals. Light ones are thrown aside, and a cow stops a car. */
   private bumps() {
-    const v = this.g.player.vehicle
-    if (!v || Math.abs(v.speed) < 0.8) return
-    const s = Math.sin(v.heading)
-    const c = Math.cos(v.heading)
-    for (const a of this.g.animals.all) {
-      const dx = a.position.x - v.position.x
-      const dz = a.position.z - v.position.z
-      // A plane that flies over a cow must not hit it.
-      if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || Math.abs(a.position.y - v.position.y) > 3)
-        continue
-      const f = dx * s + dz * c
-      const q = dx * c - dz * s
+    const { g } = this
+    const mine = g.player.vehicle
+    for (const v of g.fleet.all) {
+      const speed = Math.abs(v.speed)
+      if (speed < 0.8 || (v !== mine && (v.mode === 'rail' || speed < 3))) continue
       if (
-        Math.abs(f) > v.spec.size.z / 2 + a.radius ||
-        Math.abs(q) > v.spec.size.x / 2 + a.radius * 0.7
+        Math.abs(v.position.x - g.player.pos.x) > 90 ||
+        Math.abs(v.position.z - g.player.pos.z) > 90
       )
         continue
-      a.shove(s * v.speed, c * v.speed)
-      if (
-        Math.abs(v.speed) > 5 &&
-        (a.kind === 'cow' || a.kind === 'buffalo' || a.kind === 'elephant')
-      ) {
-        // A cow weighs as much as a small car.
-        const l = v.body.linvel()
-        v.body.setLinvel({ x: l.x * 0.35, y: l.y, z: l.z * 0.35 }, true)
-        v.damage(Math.min(0.2, Math.abs(v.speed) * 0.006))
-        this.g.sound.play('crashSmall', { at: v.position })
+      const s = Math.sin(v.heading)
+      const c = Math.cos(v.heading)
+      for (const a of g.animals.all) {
+        const dx = a.position.x - v.position.x
+        const dz = a.position.z - v.position.z
+        // A plane that flies over a cow must not hit it.
+        if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || Math.abs(a.position.y - v.position.y) > 3)
+          continue
+        const f = dx * s + dz * c
+        const q = dx * c - dz * s
+        const low = a.dead ? 0.6 : 1
+        if (
+          Math.abs(f) > v.spec.size.z / 2 + a.radius * low ||
+          Math.abs(q) > v.spec.size.x / 2 + a.radius * 0.7 * low
+        )
+          continue
+        this.ram(v, a, s, c)
       }
     }
   }
 
+  private ram(v: Vehicle, a: Animal, s: number, c: number) {
+    const { g } = this
+    const speed = Math.abs(v.speed)
+    const heavy = a.mass > 0.25
+    const bike = v.spec.class === 'bike'
+    if (a.dead) {
+      // A body slows the wheels like a speed breaker.
+      if (heavy && speed > 3) {
+        const l = v.body.linvel()
+        v.body.setLinvel({ x: l.x * 0.9, y: l.y, z: l.z * 0.9 }, true)
+      }
+      return
+    }
+    a.shove(s * v.speed, c * v.speed)
+    if (g.time < (this.struck.get(a) ?? 0)) return
+    this.struck.set(a, g.time + 0.8)
+    if (speed < 5) return
+    P.set(s * Math.sign(v.speed), 0, c * Math.sign(v.speed))
+    const harm = (speed - 4) ** 1.5 * (bike ? 1.8 : v.spec.class === 'heavy' ? 6 : 4)
+    this.hurt(a, harm, P, 'body', v === g.player.vehicle ? 'player' : 'other')
+    g.sound.play(heavy ? 'crashSmall' : 'bodyFall', { at: v.position })
+    if (!heavy) return
+    // A cow weighs as much as a small car.
+    const l = v.body.linvel()
+    v.body.setLinvel({ x: l.x * 0.35, y: l.y, z: l.z * 0.35 }, true)
+    v.damage(Math.min(0.2, speed * 0.006))
+    if (bike) v.onCrash?.(speed * 0.8, null)
+  }
+
   private places() {
-    const { player, animals } = this.g
+    const { g } = this
+    const { player, animals } = g
     FLOCKS.forEach(([x, z, n], i) => {
       const d = Math.hypot(x - player.pos.x, z - player.pos.z)
       const f = this.flocks.get(i)
       if (d < 130 && !f && this.g.view.sky.hour > 6 && this.g.view.sky.hour < 19) {
         const birds = animals.flock(x, z, n)
-        birds.onSound = (id, p) => this.g.sound.play(id, { at: p, gain: 0.8 })
+        birds.onSound = (id, p) => this.g.sound.animals.play(id, p)
         this.flocks.set(i, birds)
       } else if (d > 170 && f) {
         animals.remove(f)
@@ -239,7 +442,7 @@ export class Fauna {
     ) => {
       const d = Math.hypot(x - player.pos.x, z - player.pos.z)
       const a = this.fixed.get(key)
-      if (d < 120 && !a) {
+      if (d < 120 && !a && g.time > (this.empty.get(key) ?? 0)) {
         const b = this.voice(animals.create(k, x, z, h, 0.3))
         b.behave(mode)
         this.fixed.set(key, b)
@@ -260,7 +463,7 @@ export class Fauna {
         if (a && d > 160) {
           animals.remove(a)
           this.fixed.delete(key)
-        } else if (!a && d < 120) this.perch(key, x, z)
+        } else if (!a && d < 120 && g.time > (this.empty.get(key) ?? 0)) this.perch(key, x, z)
       }
     })
     SHOW.forEach(([k, x, z, h], i) => {
@@ -303,6 +506,8 @@ export class Fauna {
     for (const a of this.kept) animals.remove(a)
     this.kept.clear()
     this.owners.clear()
+    this.dogs.clear()
+    this.empty.clear()
     for (const a of this.loose) animals.remove(a)
     this.loose.length = 0
     for (const a of this.fixed.values()) animals.remove(a)

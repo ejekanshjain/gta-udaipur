@@ -27,6 +27,7 @@ The `.overpassql` files hold the queries that produced the OpenStreetMap extract
 - `sources.ts` lists every recording and the part we keep.
 - `fetch.ts` downloads and trims the recordings into `samples/`. Run it only after you change `sources.ts`.
 - `build.ts` composes the music, renders the effects and engines, and writes `public/audio/` and `src/audio/clips.json`. Name parts to build only those, as in `bun assets-src/audio/build.ts effects engines`.
+- `animals.ts` downloads the CC0 animal calls it lists, picks the clearest ones, and writes `public/audio/animals.ogg`.
 - `analyse.ts` measures loudness, peaks, and tempo, and draws spectrograms.
 
 ## People

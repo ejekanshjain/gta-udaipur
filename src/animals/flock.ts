@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { patch } from '../render/shared'
-import type { Env, Sound } from './animal'
+import type { Env } from './animal'
 import { buffers, LAMP_GLSL, type Pack } from './render'
+import type { Sound } from './voice'
 
 /** Most pigeons alive at once, over all flocks. */
 export const BIRDS = 512

@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Animal, Rein } from '../animals'
 import { Mounted } from '../people/mounted'
+import { ROAD } from '../world/data'
 import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { rumble } from './gamepad'
@@ -117,7 +118,7 @@ export class Riding {
   near(at: THREE.Vector3, range: number) {
     let best: { a: Animal; d: number; kind: Ridable } | null = null
     for (const a of this.g.animals.all) {
-      if (!ridable(a.kind) || a.size < 0.8 || (a.rein && a !== this.beast)) continue
+      if (!ridable(a.kind) || a.dead || a.size < 0.8 || (a.rein && a !== this.beast)) continue
       const d = Math.hypot(a.position.x - at.x, a.position.z - at.z) - a.radius
       if (d < range && Math.abs(a.position.y - at.y) < 1.5 && (!best || d < best.d))
         best = { a, d, kind: a.kind }
@@ -274,9 +275,28 @@ export class Riding {
     this.sway = (Math.random() < 0.5 ? -1 : 1) * 0.12
     this.swayV = 0
     this.kickAt = 0
-    this.g.sound.play('moo', { at: this.pos, rate: this.kind === 'horse' ? 1.5 : 0.85 })
+    this.beast?.cry('angry')
   }
   private anger = 0
+
+  /** The animal under the hero was hit. It panics, or goes down and takes the hero with it. */
+  hurt(killed: boolean) {
+    if (!killed) {
+      this.g.camera.jolt(0.3)
+      if (this.phase === 'ride' && !this.buckFor) this.provoke(0.8)
+      return
+    }
+    const { heading: h, speed } = this
+    if (!this.pose) {
+      this.let()
+      this.g.player.place(this.g.player.pos.x, this.g.player.pos.z, this.g.player.heading)
+      return
+    }
+    V.set(Math.sin(h) * speed * 0.8, 1.4, Math.cos(h) * speed * 0.8)
+    F.set(Math.sin(h) * 60, 30, Math.cos(h) * 60)
+    this.cast(V, F)
+    this.g.player.hurt(5 + speed, null)
+  }
 
   /** The skill check: lean against each throw of the back. */
   private wrestle(dt: number, mx: number) {
@@ -342,9 +362,11 @@ export class Riding {
     this.body.setEnabled(false)
     if (this.collider) this.g.physics.world.removeCollider(this.collider, false)
     this.collider = null
-    a.steerBy(null)
-    this.remember(a)
-    if (!this.g.fauna.owner(a)) this.g.fauna.keep(a)
+    if (!a.dead) {
+      a.steerBy(null)
+      this.remember(a)
+      if (!this.g.fauna.owner(a)) this.g.fauna.keep(a)
+    }
     player.person.ride(null)
     player.person.lookAt(null)
     this.pose = null
@@ -431,6 +453,8 @@ export class Riding {
     const lead = this.floor(nx, nz)
     const deep =
       !spec.swims &&
+      this.bond(this.kind) < 0.3 &&
+      !this.rein.swim &&
       g.world.shoreAt(nx, nz) < 0 &&
       g.world.waterLevel(nx, nz) - lead > spec.body[2] * size * 0.85
     if (this.speed > 0.05 && (deep || (lead - this.pos.y > STEP && !this.rein.swim))) {
@@ -462,7 +486,7 @@ export class Riding {
     const land = (this.front + this.rear) / 2
     // Afloat, the back stays just clear of the surface.
     const draught = spec.seat.at[1] * size * 0.86
-    const swim = spec.swims && water - draught > land
+    const swim = water - draught > land
     if (swim !== this.rein.swim) {
       this.rein.swim = swim
       if (swim) g.sound.play('splash', { at: this.pos })
@@ -519,7 +543,10 @@ export class Riding {
     const { g } = this
     if (g.time < this.lastShout + 8) return
     this.lastShout = g.time
-    g.notify('Too Deep', `${this.spec.name} won’t swim. A buffalo would love it.`)
+    g.notify(
+      'Too Deep',
+      `${this.spec.name} won’t swim with a stranger. Ride together a little longer.`
+    )
   }
 
   private sync(alpha: number) {
@@ -751,11 +778,12 @@ export class Riding {
     const fast = this.speed / this.spec.gallop
     const heavy = this.kind === 'elephant' ? 1 : 0.6
     this.hoofAt = fast > 0.55 ? 0.13 + Math.random() * 0.05 : 0.6 / Math.sqrt(this.speed + 0.4)
-    this.g.sound.play('step', {
-      at: this.pos,
-      gain: 0.5 + fast * 0.5,
-      rate: this.kind === 'elephant' ? 0.55 : 0.8
-    })
+    this.g.sound.animals.play(
+      this.paved() ? 'hoofStone' : 'hoofEarth',
+      this.pos,
+      0.5 + fast * 0.6,
+      this.kind === 'elephant' ? 0.55 : this.kind === 'camel' ? 0.75 : 1
+    )
     if (fast > 0.55) rumble(0.12 * heavy + fast * 0.1, 0.12, 45)
   }
 
@@ -845,6 +873,19 @@ export class Riding {
       if (store.state.subtitle?.text === text) store.set({ subtitle: null })
     })
   }
+
+  /** Whether the hooves ring on a road or thud on earth. Looks twice a second. */
+  private paved() {
+    const { g } = this
+    if (g.time < this.pavedAt) return this.hard
+    this.pavedAt = g.time + 0.5
+    const { x, z } = this.pos
+    const r = g.world.nearestRoad(x, z, 12, e => g.world.edgeClass[e] <= ROAD.service)
+    this.hard = !!r && r.d < g.world.edgeWidth[r.edge] / 2 + 1
+    return this.hard
+  }
+  private pavedAt = 0
+  private hard = true
 
   private crowdAt = 0
   /** People who stopped to stare, until when. */

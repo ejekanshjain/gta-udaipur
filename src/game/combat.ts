@@ -86,6 +86,7 @@ const O = new THREE.Vector3()
 const D = new THREE.Vector3()
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
+const FEET = new THREE.Vector3()
 const TURN = new THREE.Quaternion()
 const F = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
@@ -419,7 +420,16 @@ export class Combat {
     this.reach = stick ? 1.35 : last ? 1.2 : 1
     player.person.play(blow)
     sound.play('whoosh', { at: player.pos })
+    const beast = t ? null : this.g.fauna.before(player.pos, player.heading, w.range)
     this.g.later(contact, () => {
+      if (beast && player.state === 'foot') {
+        F.copy(beast.position).sub(player.pos).setY(0).normalize()
+        this.g.fauna.hurt(beast, w.damage * (last ? 1.35 : 1), F, last ? 'leg' : 'body', 'player')
+        sound.play(stick ? 'lathi' : 'punch', { at: beast.position })
+        this.g.camera.jolt(0.15)
+        store.set({ hit: { id: performance.now(), kill: beast.dead } })
+        return
+      }
       if (!t?.alive || t.downFor > 0 || player.state !== 'foot') return
       if (t.pos.distanceTo(player.pos) > w.range + 0.45) return
       F.copy(t.pos).sub(player.pos).setY(0).normalize()
@@ -521,6 +531,7 @@ export class Combat {
       this.bullet(O, D, w.spread * loose, w.range, w.damage, 'player', Q)
     this.g.police.crime('gunfire', player.pos)
     this.g.crowd.scare(player.pos, 45)
+    this.g.fauna.startle(player.pos, 50)
   }
 
   /** Fires for an enemy or officer. skill is 0 to 1. */
@@ -606,16 +617,29 @@ export class Combat {
       }
     }
     if (by !== 'player' && g.player.state !== 'dead' && !g.player.inVehicle) {
-      const t = capsule(from, d, g.player.pos, 1.78)
+      const feet =
+        g.player.state === 'riding'
+          ? FEET.copy(g.player.person.root.position).setY(g.player.person.root.position.y - 0.5)
+          : g.player.pos
+      const t = capsule(from, d, feet, 1.78)
       if (t !== null && t < dist) {
         g.player.hurt(damage, by?.pos ?? from)
         dist = t
         person = null
       }
     }
+    const beast = g.fauna.aim(from, d, dist, by === 'player' ? g.riding.beast : null)
+    if (beast) {
+      dist = g.fauna.target.t
+      person = null
+    }
     P.copy(from).addScaledVector(d, dist)
     this.trace(visual, P)
-    if (person) {
+    if (beast) {
+      this.dust(P, 0.16)
+      g.fauna.hurt(beast, damage, d, g.fauna.target.zone, by === 'player' ? 'player' : 'other')
+      if (by === 'player') store.set({ hit: { id: performance.now(), kill: beast.dead } })
+    } else if (person) {
       const head = height > person.person.height * 0.86
       const kill = damage * (head ? 3.4 : height < 0.8 ? 0.7 : 1)
       person.hurt(
@@ -697,6 +721,7 @@ export class Combat {
       if (g.player.health > 0) g.player.knock(F)
     }
     g.debris.blast(at, radius)
+    g.fauna.blast(at, radius)
     g.crowd.scare(at, 80)
   }
 }

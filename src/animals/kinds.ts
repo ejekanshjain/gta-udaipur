@@ -63,6 +63,10 @@ export interface Kind {
     scratch: number
     stroll: number
   }
+  /** Damage it can take. A pistol shot to the body does 26. */
+  health: number
+  /** Half the width of the barrel, for lying on its side. Leave it out to measure the model. */
+  flank?: number
   /** Mass in tonnes, for being pushed. */
   mass: number
   /** Strands per metre, strand strength, texture relief in metres, and iridescence. */
@@ -99,6 +103,8 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 1,
     shy: 1.6,
     acts: { stand: 4, graze: 2, lie: 3, sit: 0, sleep: 0, scratch: 0, stroll: 2.5 },
+    health: 170,
+    flank: 0.33,
     mass: 0.4,
     look: [230, 0.55, 0.006, 0],
     vary: 0.06,
@@ -161,6 +167,8 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 1,
     shy: 1.6,
     acts: { stand: 4, graze: 2, lie: 3, sit: 0, sleep: 0, scratch: 0, stroll: 2 },
+    health: 200,
+    flank: 0.33,
     mass: 0.55,
     look: [190, 0.4, 0.007, 0],
     vary: 0.06,
@@ -186,6 +194,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 0,
     shy: 6,
     acts: { stand: 2, graze: 1.2, lie: 2, sit: 2, sleep: 4, scratch: 1, stroll: 3 },
+    health: 42,
     mass: 0.02,
     look: [420, 0.6, 0, 0],
     vary: 0.08,
@@ -223,6 +232,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 1.6,
     shy: 5,
     acts: { stand: 3, graze: 3.5, lie: 2, sit: 0, sleep: 0, scratch: 0, stroll: 3 },
+    health: 48,
     mass: 0.04,
     look: [260, 0.6, 0.0032, 0],
     vary: 0.1,
@@ -259,6 +269,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 0.8,
     shy: 3.2,
     acts: { stand: 1, graze: 0, lie: 0, sit: 8, sleep: 0, scratch: 0.8, stroll: 2.2 },
+    health: 32,
     mass: 0.015,
     look: [300, 0.75, 0.003, 0],
     vary: 0.12,
@@ -284,6 +295,8 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 0.9,
     shy: 1.6,
     acts: { stand: 5, graze: 0, lie: 2.5, sit: 0, sleep: 0, scratch: 0, stroll: 2 },
+    health: 190,
+    flank: 0.4,
     mass: 0.6,
     look: [150, 0.5, 0.006, 0],
     vary: 0.04,
@@ -306,6 +319,8 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 0,
     shy: 1.5,
     acts: { stand: 5, graze: 0, lie: 0, sit: 0, sleep: 0, scratch: 0, stroll: 2 },
+    health: 700,
+    flank: 0.66,
     mass: 4,
     look: [0, 0, 0.012, 0],
     vary: 0.03,
@@ -328,6 +343,8 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 0.4,
     shy: 2.5,
     acts: { stand: 6, graze: 0, lie: 0, sit: 0, sleep: 0, scratch: 0, stroll: 1.5 },
+    health: 160,
+    flank: 0.3,
     mass: 0.45,
     look: [260, 0.3, 0.002, 0],
     cards: true,
@@ -351,6 +368,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 0,
     shy: 5,
     acts: { stand: 3, graze: 3, lie: 0, sit: 0, sleep: 0, scratch: 0, stroll: 3 },
+    health: 14,
     mass: 0.005,
     look: [0, 0, 0.0016, 1],
     cards: true,
@@ -374,6 +392,7 @@ export const KINDS: Record<AnimalKind, Kind> = {
     chew: 0,
     shy: 5,
     acts: { stand: 3, graze: 1.5, lie: 0, sit: 0, sleep: 0, scratch: 0, stroll: 4 },
+    health: 9,
     mass: 0.003,
     look: [0, 0, 0.0012, 0.8],
     vary: 0.08,
