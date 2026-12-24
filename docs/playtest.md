@@ -604,3 +604,17 @@ Played at normal speed with keys and mouse, in sessions of 80 s that continue fr
 | Watch the first seconds of the first mission | Only Kaka speaks | A prompt for a dog and a commentator line show while Kaka talks | game | open |
 | Fist fight in a lane while a motorbike passes | The camera keeps clear of people | A rider's head filled a third of the picture for a moment | game | open |
 
+
+## Clothing and Crowd Looks
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Stand 4.6 m from each townsperson on the people test page | Cloth shows a real weave or print, with seams, plackets, pockets, and hems | Bandhani, leheriya, block print, Kota doria, and khadi read as fabric. Kurtas show a placket, buttons, and a chest pocket | test page | fixed |
+| Look at a constable and an inspector at 4.6 m | Khaki with a name plate, whistle cord, arm badge, and rank stars | As expected | test page | fine |
+| Count the different townspeople | At least 40 | 42. Nine are new: a farmer, a merchant, a man in a sweater, a Bohra man, a young man in a printed kurta, a woman in a burqa, a stout woman in a Kota doria saree, an old woman in a ghagra, and a young woman in a kurti and jeans | test page | fixed |
+| Look at six women with a borrowed head from 1.1 m: front, side, and back | No line where the neck meets the chest | The two necks crossed in a ragged line and one rim showed at the nape. Both rims now tuck inside each other | test page | fixed |
+| Look at the old woman in a ghagra and the red-haired tourist from the front | Closed lips | The gums poked through one corner of the mouth | test page | fixed |
+| Stand at Jagdish Chowk and Bada Bazaar on medium | 60 fps, the same as before the new clothes | 60 and 60 fps. Graphics card 13.2 and 12.0 ms, against 13.5 and 12.2 before | game | fine |
+| Look at people at 13 m and 36 m after their triangles fell to 2,000 and 650 | The same outline and colours as the fuller versions | No difference in still shots. Nobody judged them while they walk | test page | fine |
+| Walk the bazaar at 2 pm | Nobody wears a sweater | Not played. The sweater is limited to 5 am to 10:30 am | code | open |
+| Open the people test page | People cast shadows on the ground | No shadows since the sun shadow cache landed. The game itself still draws them | test page | open |

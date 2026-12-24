@@ -32,9 +32,11 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - For the story agent: Khamma Ghani turns the camera to the auto after Kaka's talk, one line before `m.board`.
 
 - Jagdish Chowk with 74 people takes 14 ms of the graphics card on medium, and the goal is 13. Cut the points of the middle models of people and the near models of vehicles first.
+- The middle models of people now have 2,000 triangles, and the far ones 650, down from 3,400 and 1,400. Measure Jagdish Chowk with 74 people again. Still to do for a fuller square: stop cloth movement past 25 m and draw people past 45 m as flat pictures.
+- Clothing still missing: winter shawls, raincoats and umbrellas, anklets, rings, watches, the angarkha and bandhgala cuts, and a stoop for old people. Nobody has watched the shop outfits for clipping while Veer runs, drives, rides, and falls.
+- All 42 crowd looks loaded at once hold about 60 MB more pictures than the 33 before. Measure memory after a long walk through every area.
 - Nobody has filmed a jump over a wide gap between two roofs.
 - The two-minute look at the crowd covered 35 s, and hands were not judged up close.
-- The women in `saree_1` and `ghagra_1` show a ragged seam round the neck in close shots, where the face skin meets the body.
 
 ## Still to Build
 
