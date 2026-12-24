@@ -51,7 +51,9 @@ const WET = /* glsl */ `
           vec2 at = (vWorld.xz + ripple.xz * 6.0 + look.xz / max(-look.y, 0.07) * 5.5 - uLampRect.xy) * uLampRect.z;
           if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)))) {
             vec3 lamp = texture2D(uLamps, at).rgb;
-            totalEmissiveRadiance += lamp * lamp * lamp * gloss * pow(1.0 + look.y, 2.0) * 1.3 * uNight;
+            // Where several lamps overlap, the mirror image stays below white.
+            vec3 hot = lamp * lamp * lamp;
+            totalEmissiveRadiance += hot / (1.0 + 0.9 * max(hot.r, hot.g)) * gloss * pow(1.0 + look.y, 2.0) * 1.3 * uNight;
           }
         }
       }`
@@ -165,7 +167,7 @@ export function cityMaterial(
         vec3 r = reflect(-toEye, nw);
         open = mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.5, r.y)), uWet);
         // A damp street hardly shines, and standing water mirrors the sky.
-        float f = mix(0.12, 0.06 + 0.3 * gloss * gloss, uWet) + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), mix(4.0, 6.0, uWet));
+        float f = mix(0.12, 0.05 + 0.13 * gloss * gloss, uWet) + 0.88 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), mix(4.0, 6.0, uWet));
         // After dark the sky holds no detail worth the texture reads, and neither does a reflection too faint to see.
         vec3 sky = uNight > 0.9 || f * gloss < 0.012 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) * 0.9 + 0.05, r.z));
         totalEmissiveRadiance += sky * f * open * gloss * mix(0.75, 0.85, uWet) + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * gloss * 0.6 * sunShade;
@@ -233,7 +235,7 @@ export function terrainMaterial(
         vec3 nw = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix) + ripple);
         vec3 r = reflect(-toEye, nw);
         open = mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.5, r.y)), uWet);
-        float f = 0.03 + 0.3 * gloss * gloss * uWet + 0.55 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 6.0);
+        float f = 0.03 + 0.13 * gloss * gloss * uWet + 0.55 * pow(1.0 - clamp(dot(nw, toEye), 0.0, 1.0), 6.0);
         totalEmissiveRadiance += (uNight > 0.9 ? uHaze : skyPhoto(vec3(r.x, abs(r.y) + 0.03, r.z))) * f * open * gloss * 0.8;
       }`,
     normal: detail

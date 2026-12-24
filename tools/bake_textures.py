@@ -1133,6 +1133,21 @@ def stained(seed):
     return l
 
 
+def palace_wall(part):
+    """A third of the lake wall under Badi Mahal, 23 by 20 m, from a photo: worn plaster, bare stone, and rain runs."""
+    c = photo('94131623', (part / 3, 0, (part + 1) / 3, 1))
+    # Clears the haze of 350 m of air, then evens out the slow drift of light along the wall.
+    c = ((c - np.array([0.10, 0.09, 0.09])) / 0.87).clip(0.02, 1)
+    lum = c.mean(-1)
+    c = lum[..., None] + (c - lum[..., None]) * 0.8
+    stone_ = np.clip((0.56 - blur(lum, 3)) * 5, 0, 1)
+    # The photo holds 14 pixels a metre. Real stone and plaster grain fill in what it cannot show.
+    rub, lime = tex('rustic_stone_wall', scale=4).mean(-1), tex('painted_plaster_wall', scale=4).mean(-1)
+    grain = (rub / blur(rub, 24).clip(0.05)) * stone_ + (lime / blur(lime, 24).clip(0.05)) * (1 - stone_)
+    c = c * (0.35 + 0.65 * grain.clip(0.4, 1.5))[..., None]
+    return Layer(c.clip(0, 1), h=(lum - 0.6) * 0.06 + (grain - 1) * 0.03 * stone_, r=np.full((S, S), 0.95, np.float32))
+
+
 def pool():
     """Still water in a tank or fountain: pale so that a tint can colour it, and smooth enough to mirror the sky."""
     f = sum(noise((c, c), 900 + c) for c in (5, 9, 17)) / 3
@@ -1962,6 +1977,8 @@ LAYERS += [('SIGN_9', lambda: signs(9)), ('SIGN_10', lambda: signs(10)), ('SH_GA
 # Lake Pichola: verandas whose shade is pale against white limewash, and the faces of the bay towers.
 LAYERS += [('LK_ARCADE', lambda: hv_arcade(140, '#f3f0e8', '#cdc6b8', (0.52, 0.3), '#4a4138', '#756c60', '#f7f5ee')),
            ('LK_BAY', lambda: lk_bay(141, '#3f7f5c')), ('LK_BAY_B', lambda: lk_bay(142, '#d9d3c4', shut=(1, 2, 1))), ('LK_WIN', lambda: lk_win(143, '#3f7f5c'))]
+# The worn lake wall of the City Palace in three pieces, from north to south.
+LAYERS += [(f'WALL_{n}', lambda i=i: palace_wall(i)) for i, n in enumerate('ABC')]
 
 
 def bake(i):

@@ -1,12 +1,24 @@
 import type { Point, World } from '../data'
 import { L } from '../layers'
 import { hex, shade } from '../mesh'
+import { noise } from '../rand'
 import { TREE } from '../tile'
-import { bare, patches, shadows, weather } from './aging'
+import { mix, shadows, weather } from './aging'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, type Win } from './kit'
 import { lakeWall } from './palace'
 
 const { cream } = TONE
+
+/** Which part of the great wall's photo fills each bay of the queens' palace: sheet, u, and v. */
+const SHEER: [number, number, number][] = [
+  [L.WALL_A, 0.52, 0.5],
+  [L.WALL_B, 0.4, 0.12],
+  [L.WALL_A, 0.02, 0.46],
+  [L.WALL_B, 0.05, 0.05],
+  [L.WALL_B, 0.3, 0.46],
+  [L.WALL_A, 0.2, 0.1],
+  [L.WALL_B, 0.55, 0.52]
+]
 const gold = hex('#e9b84e')
 /** The northern lake side: the garden palace on its cliff, the boat houses, and the ranges beside it. */
 export function lakeSide(k: Kit, w: World) {
@@ -22,6 +34,7 @@ export function lakeSide(k: Kit, w: World) {
 export function queensSide(k: Kit) {
   queens(k)
   lakeRange(k)
+  marqueeHouse(k)
   for (const f of [new Line(-33, 92, -33, 8), new Line(-82, 64, -82, 20)]) k.flood(f)
 }
 
@@ -31,9 +44,10 @@ export function queensSide(k: Kit) {
  */
 function terrace(k: Kit) {
   const top = 630.8
-  const tone = hex('#d3ccbb')
-  const trim = hex('#cbc3b0')
+  const tone = hex('#e8d5bd')
+  const trim = hex('#d6c7b2')
   const stone = hex('#d9caa6')
+  const lime = hex('#dccaae')
   const ledges = [626.5, 619, 613.2, 607.4, 601.8]
   const slit: Win = {
     w: 0.8,
@@ -44,15 +58,16 @@ function terrace(k: Kit) {
     fill: 'dark',
     depth: 0.35
   }
-  k.age = weather([top, ...ledges], 599)
-  const sheer = (p: Point[], y1: number, blank: number[]) => {
+  k.age = weather([top, ...ledges], 599, 0.95)
+  /** covered is the height up to which the photo hides the wall, so it needs no painted grid there. */
+  const sheer = (p: Point[], y1: number, blank: number[], covered = 0) => {
     const y0 = k.low(grow(p, 1)) - 1
     const steps = [y0, ...ledges.filter(y => y < y1 - 3).reverse(), y1]
     const last = steps.length - 2
     const rows = steps.slice(1).map(
       (y, i): Storey => ({
         h: y - steps[i],
-        layer: L.STAINED,
+        layer: y <= covered ? L.WHITE : L.STAINED,
         band: i < last,
         win: i === last ? slit : undefined,
         eave: i === last ? 0.7 : undefined
@@ -60,7 +75,7 @@ function terrace(k: Kit) {
     )
     k.mass(p, y0, rows, { crown: 'plain', tone, trim, blank })
   }
-  sheer(rect(-88, -104, -74, -34), top, [1])
+  sheer(rect(-88, -104, -74, -34), top, [1], 613.2)
   sheer(rect(-74, -104, -46, -96), top - 2, [1, 3])
   sheer(rect(-74, -46, -46, -34), top - 7, [3])
   sheer(rect(-56, -96, -46, -46), top - 10, [0, 2])
@@ -101,54 +116,17 @@ function terrace(k: Kit) {
     k.bar(west, a - 0.18, b + 0.18, 620.7, 620.9, 0, 0.16, L.WHITE, stone)
   }
   for (const s of [6, 20, 34]) k.jharokha(north, s, 620.6, 2.4, 2.2, 1.1, stone)
-  // Plaster has fallen from the southern half and in a band along the foot. The plinth never had any.
-  bare(
-    k,
-    west,
-    0,
-    70,
-    599,
-    626.4,
-    patches(
-      [
-        [15.7, 608.6, 15.5, 6.2],
-        [50, 606.8, 19, 2.3],
-        [35, 600.4, 36, 1.9],
-        [18.1, 617.6, 2.6, 2.4],
-        [7.8, 616.7, 2.6, 1.8],
-        [63.5, 624.6, 4.5, 1.1],
-        [41, 611.4, 6, 1.5]
-      ],
-      41
-    )
-  )
-  bare(
-    k,
-    north,
-    0,
-    42,
-    599,
-    622,
-    patches(
-      [
-        [6, 604, 6, 3],
-        [30, 611.5, 6, 2.2],
-        [21, 600.4, 22, 1.9]
-      ],
-      51
-    )
-  )
-  // The top of the north corner was never plastered again: a grey block above the last ledge.
-  bare(
-    k,
-    west,
-    60,
-    70,
-    626.6,
-    top,
-    (s, y) => Math.min(s - 60.6, top - 0.1 - y) + 0.2,
-    hex('#8f897c')
-  )
+  // Below the balconies the wall wears a photo of the real one: fallen plaster, bare stone, and rain runs.
+  for (const [i, sheet] of [L.WALL_A, L.WALL_B, L.WALL_C].entries()) {
+    const s1 = 70 - (70 / 3) * i
+    k.picture(west, s1 - 70 / 3, s1, 599, 617.9, 0.05, sheet, lime, [0, 0, 1, 0.945])
+    // The rough plinth behind the boat houses.
+    k.picture(west, s1 - 70 / 3, s1, 596, 599, 0.05, L.WALL_C, lime, [0, 0.1, 1, 0.25])
+  }
+  k.picture(north, 0, 23, 599, 617.9, 0.05, L.WALL_B, lime, [0, 0, 1, 0.945])
+  k.picture(north, 23, 42, 599, 617.9, 0.05, L.WALL_A, lime, [0, 0, 0.8, 0.945])
+  // The top of the north corner was never plastered again.
+  k.picture(west, 61, 69.4, 627, top - 0.8, 0.05, L.WALL_C, lime, [0.2, 0.38, 0.56, 0.52])
   // The hanging garden: earth fills the court almost to the roof, and big trees show from the lake.
   const garden = rect(-74, -96, -56, -46)
   k.slab(garden, 600, top - 5.5, L.LUSH, hex('#cfe0a0'), L.WHITE)
@@ -354,9 +332,9 @@ function middle(k: Kit) {
 function queens(k: Kit) {
   const body = rect(-32, 8, -18, 92)
   const low = k.low(grow(body, 1)) - 1
-  const wall = hex('#d3c2a6')
-  const lace = hex('#bfb095')
-  const trim = hex('#c9bb9f')
+  const wall = hex('#d6c3b0')
+  const lace = hex('#bcaea0')
+  const trim = hex('#c9bbaa')
   const [mid, lone, sill, top] = [613, 622.4, 628.4, 638]
   const shut: Win = {
     w: 1.3,
@@ -377,9 +355,6 @@ function queens(k: Kit) {
     { h: 3.2, win: { ...rich, gap: 1.9 }, eave: 0.9, tone: lace, layer: L.STAINED }
   ]
   const lines = [top, top - 3.2, top - 6.4, sill]
-  k.age = weather([...lines, mid], low + 2, 0.9, 1.5)
-  k.mass(body, low, lofty, { crown: 'plain', tone: wall, trim })
-  const face = new Line(-32, 92, -32, 8)
   // Ribbed towers stand every ten metres. The widest carries a pavilion above the roof.
   const ribs: [number, number, number][] = [
     [3.5, 3.2, 0],
@@ -391,6 +366,19 @@ function queens(k: Kit) {
     [70, 3, 0],
     [78, 3, 0]
   ]
+  const face = new Line(-32, 92, -32, 8)
+  // Roof water comes down beside the towers and leaves black runs, wide in some corners and missing in others.
+  const old = weather([...lines, mid], low + 2, 0.5, 1)
+  k.age = (x, y, z, tone) => {
+    const c = old(x, y, z, tone)
+    if (y > sill || x > -31.5) return c
+    let d = 9
+    for (const [t, w] of ribs) d = Math.min(d, Math.abs(Math.abs(92 - z - t) - w / 2 - 0.4))
+    const wide = 0.5 + 2.2 * noise(Math.floor(z / 9), 2.5, 61) * noise(z * 0.2, y * 0.35, 62)
+    const k = Math.max(0, 1 - d / wide) * Math.min(1, 3 * noise(z * 1.3, y * 0.5, 63) - 0.5)
+    return mix(c, hex('#37322e'), Math.max(0, Math.min(0.7, k * 0.8)))
+  }
+  k.mass(body, low, lofty, { crown: 'plain', tone: wall, trim })
   for (const [t, w, up] of ribs) {
     const [i, o] = [w * 0.27, 2.1]
     const p: Point[] = [
@@ -423,6 +411,14 @@ function queens(k: Kit) {
     else k.dome(x, top + 0.7, z, 1.15, lace)
   }
   k.age = null
+  // Crops of the same photo as the great wall, a different one in every bay, cover the sheer height between towers.
+  for (let i = 0; i < ribs.length - 1; i++) {
+    const a = ribs[i][0] + ribs[i][1] / 2 - 0.1
+    const b = ribs[i + 1][0] - ribs[i + 1][1] / 2 + 0.1
+    const [sheet, u, v] = SHEER[i]
+    const part = [u, v, u + (b - a) / 23.3, v + 0.42] as const
+    k.picture(face, a, b, mid + 0.2, lone + 0.4, 0.05, sheet, hex('#cdb79f'), part)
+  }
   // Between the towers every upper floor hangs out on brackets, so each bay reads as bands of light and shade.
   for (let i = 0; i < ribs.length - 1; i++) {
     const a = ribs[i][0] + ribs[i][1] / 2 + 0.5
@@ -443,7 +439,7 @@ function queens(k: Kit) {
   const white = hex('#ebe5d6')
   const end = rect(-33, 92, -18, 107)
   const e0 = k.low(grow(end, 1)) - 1
-  k.age = weather([631.4, 622], e0 + 3, 0.7, 1.6)
+  k.age = weather([631.4, 622], e0 + 3, 0.7, 1)
   k.mass(
     end,
     e0,
@@ -464,13 +460,14 @@ function queens(k: Kit) {
 
 /** The pale yellow hotel range at the water: arched windows in pairs, domed bays, and a white terrace. */
 function lakeRange(k: Kit) {
-  const tone = hex('#e6d9b0')
-  const white = hex('#f1eee2')
+  const tone = hex('#decb9f')
+  const white = hex('#eadfc2')
   const arched: Win = {
-    w: 1,
-    h: 1.8,
-    sill: 0.9,
-    gap: 4.1,
+    w: 1.15,
+    h: 2,
+    sill: 0.8,
+    gap: 5.6,
+    pair: 1.75,
     kind: 'round',
     fill: 'shutter',
     depth: 0.3
@@ -485,7 +482,7 @@ function lakeRange(k: Kit) {
         { h: level - y0, band: true, layer: L.WHITE, tone: shade(tone, 0.94) },
         ...Array.from(
           { length: n },
-          (_, i): Storey => ({ h: 3.6, win: arched, band: true, eave: i === n - 1 ? 0.8 : 0.45 })
+          (_, i): Storey => ({ h: 3.6, win: arched, band: true, eave: i === n - 1 ? 0.95 : 0.6 })
         )
       ],
       { crown: 'rail', tone, trim: white, blank }
@@ -523,7 +520,7 @@ function lakeRange(k: Kit) {
         front.flat(t + 2.2, -0.4)
       ]
       const y0 = k.low(q) - 1
-      const three: Win = { ...arched, w: 0.72, gap: 0.95 }
+      const three: Win = { ...arched, w: 0.78, gap: 1, pair: undefined }
       const ends = i === 0 || i === bays
       const floors = ends ? n : n - 1
       k.mass(
@@ -546,6 +543,16 @@ function lakeRange(k: Kit) {
   for (let s = 0; s <= 40; s += 5)
     k.bar(shed, s - 0.07, s + 0.07, roof, roof + 2.6, -0.07, 0.07, L.PAINT, white)
   k.bar(shed, -0.5, 40.5, roof + 2.6, roof + 2.75, -9, 0.6, L.WHITE, white)
+  k.face(
+    shed.at(-0.5, roof + 2, 1.5),
+    shed.at(40.5, roof + 2, 1.5),
+    shed.at(40.5, roof + 2.7, 0.6),
+    shed.at(-0.5, roof + 2.7, 0.6),
+    [shed.dz, 0.5, -shed.dx],
+    L.STRIPE,
+    hex('#e9e6dc'),
+    1 / 2
+  )
   // The white terrace arcade that stands on the lake wall.
   const deck = 595.6
   const f = new Line(-88.5, 53, -88.5, 22)
@@ -585,6 +592,74 @@ function lakeRange(k: Kit) {
     L.WHITE,
     white
   )
+}
+
+/** The lake restaurant above Bansi Ghat: a pale base with hanging windows, a brown timber hall, and white tent roofs. */
+function marqueeHouse(k: Kit) {
+  const plan = rect(-53, 83, -42.5, 103)
+  const tone = hex('#decb9f')
+  const white = hex('#e9e4d6')
+  const timber = hex('#5a3626')
+  const y0 = k.low(grow(plan, 1)) - 1
+  const [level, floor] = [600.2, 605.6]
+  const arched: Win = { w: 1, h: 1.9, sill: 1.6, gap: 6, pair: 1.5, kind: 'round', fill: 'shutter' }
+  k.age = weather([level, floor], y0 + 1, 0.5)
+  k.mass(
+    plan,
+    y0,
+    [
+      { h: level - y0, layer: L.STAINED, band: true },
+      { h: floor - level, layer: L.STAINED, win: arched, band: true, eave: 0.6 }
+    ],
+    { crown: 'none', tone, trim: hex('#eadfc2') }
+  )
+  k.age = null
+  const top = floor + 3.3
+  const n = plan.length
+  for (let i = 0; i < n; i++) {
+    const f = new Line(...plan[i], ...plan[(i + 1) % n])
+    const bays = Math.round(f.len / 2.4)
+    // Glass stands a little behind the posts, between a rail and a carved lintel.
+    k.panel(f, 0, f.len, floor, top, -0.2, L.OF_GLASS, hex('#b9b6a8'))
+    k.bar(f, 0, f.len, floor, floor + 0.9, -0.2, -0.04, L.WOOD, timber)
+    k.bar(f, 0, f.len, top - 0.55, top, -0.25, 0.02, L.WOOD, timber)
+    for (let j = 0; j <= bays; j++) {
+      const s = (f.len * j) / bays
+      k.bar(f, s - 0.11, s + 0.11, floor, top, -0.24, 0.02, L.WOOD, timber)
+    }
+    k.eave(f, -0.2, f.len + 0.2, top + 0.1, 1.1, white, 0)
+    k.block(f, 0, f.len, floor, top, -0.25, 0)
+  }
+  // Three tents side by side: a tall one in the middle, each with a flat crown.
+  for (const [z0, z1, h] of [
+    [82.6, 89, 1.5],
+    [97, 103.4, 1.5],
+    [88.4, 97.6, 2.3]
+  ]) {
+    const [x0, x1] = [-53.4, -42.1]
+    const low = rect(x0, z0, x1, z1)
+    const mid = rect(x0 + 0.9, z0 + 0.8, x1 - 0.9, z1 - 0.8)
+    const high = rect(x0 + 2.4, z0 + 2.2, x1 - 2.4, z1 - 2.2)
+    for (const [a, b, ya, yb] of [
+      [low, mid, 0, h * 0.62],
+      [mid, high, h * 0.62, h]
+    ] as const)
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4
+        const d = new Line(...a[i], ...a[j])
+        k.face(
+          [a[j][0], top + ya, a[j][1]],
+          [a[i][0], top + ya, a[i][1]],
+          [b[i][0], top + yb, b[i][1]],
+          [b[j][0], top + yb, b[j][1]],
+          [d.dz, 1, -d.dx],
+          L.WHITE,
+          shade(white, i % 2 ? 0.93 : 1)
+        )
+      }
+    k.m.cap(high, top + h, L.WHITE, white)
+  }
+  k.s.prism(plan, top, top + 0.6)
 }
 
 /** The wooded slope between the old palace and the lake: garden walls, annexes, and kiosks in the water. */

@@ -523,71 +523,111 @@ function passage(
   k.s.prism(rect(x0, z0, x1, z1), y + h, y + total)
 }
 
-/** The lake-facing hotel wing with five arcaded floors between domed octagonal towers. */
+/** The lake-facing hotel wing: five arcaded floors on a tall plinth, between domed octagonal towers. */
 function fatehPrakash(k: Kit) {
-  const lv = 599.4
+  const [lv, step] = [605.2, 4.9]
+  const roof = lv + step * 5
   const hall = rect(-20, 134, 6, 182)
   const y0 = k.low(grow(hall, 1)) - 1.2
-  // Deep arcades on every floor: the front reads as five dark bands between pale mouldings.
-  const deep: Win = { ...close, depth: 0.9, gap: 2.6 }
-  const arcaded: Storey[] = Array.from({ length: 5 }, (_, i) => ({
-    h: 3.7,
-    win: deep,
-    band: true,
-    eave: i === 4 ? 0.9 : 0.5,
-    layer: L.STAINED
-  }))
-  const tone = hex('#dcc8a2')
-  const floors = Array.from({ length: 6 }, (_, i) => lv + i * 3.7)
-  k.age = weather(floors, y0 + 2, 0.7, 0.7)
-  k.mass(hall, y0, [{ ...base(y0, lv), layer: L.STAINED, tone }, ...arcaded], {
-    crown: 'rail',
+  const tone = hex('#dbc4a0')
+  const trim = hex('#e4d5b8')
+  const small: Win = { w: 1, h: 1.9, sill: 1.2, gap: 6.5, kind: 'round', fill: 'shutter' }
+  const floors = (win: Win): Storey[] =>
+    Array.from({ length: 5 }, (_, i) => ({
+      h: step,
+      win,
+      band: true,
+      eave: i === 4 ? 1.1 : 0.85,
+      layer: L.STAINED
+    }))
+  const lines = Array.from({ length: 6 }, (_, i) => lv + i * step)
+  k.age = weather(lines, y0 + 2, 0.6, 0.5)
+  const foot = (y: number): Storey => ({
+    ...base(y, lv, { ...small, h: 1.3, kind: 'rect', fill: 'dark', depth: 0.3 }),
+    layer: L.STAINED,
     tone
   })
-  const tall: Storey[] = [
-    ...Array.from(
-      { length: 5 },
-      (): Storey => ({
-        h: 3.7,
-        win: { ...pane, hood: false, w: 1.2 },
-        band: true,
-        tone,
-        layer: L.STAINED
-      })
-    ),
-    { h: 3.9, win: { ...close, w: 1.25, h: 2.4 }, band: true, eave: 0.8, tone }
+  // The lake front below stands 0.7 m before this body, so its deep arches have room.
+  const body = rect(-19.3, 134, 6, 182)
+  k.mass(body, y0, [foot(y0), ...floors(small)], { crown: 'rail', tone, trim, blank: [3] })
+  // The lake front: plain ends with one small window, and two runs of seven close arches beside the middle tower.
+  const west = new Line(-20, 182, -20, 134)
+  const arches: Win = { w: 1.35, h: 2.7, sill: 0.9, gap: 1.95, kind: 'round', fill: 'shutter' }
+  const plain = { tone, trim, layer: L.STAINED }
+  k.facade(west, y0, [foot(y0)], plain)
+  const cuts: [number, number, Win][] = [
+    [0, 6.6, { ...small, gap: 5 }],
+    [6.6, 20.6, { ...arches, depth: 0.55 }],
+    [20.6, 27.4, { ...small, gap: 9 }],
+    [27.4, 41.4, { ...arches, depth: 0.55 }],
+    [41.4, 48, { ...small, gap: 5 }]
   ]
-  for (const [x, z] of [
-    [-20, 134],
-    [-20, 182],
-    [6, 134],
-    [6, 182]
+  for (const [s0, s1, win] of cuts) k.facade(west, lv, floors(win), plain, s0, s1)
+  k.block(west, 0, 48, y0, roof, -0.8, 0)
+  k.bar(west, 0, 48, roof - 0.3, roof + 0.03, -0.8, 0, L.WHITE, trim)
+  shadows(k, west, 0, 48, lines.slice(1), tone)
+  // Domed towers at the corners stand one open floor above the roof.
+  const tall = (r: number): Storey[] => [
+    ...floors({ ...small, h: 2.2 }),
+    {
+      h: 4.6,
+      win: { ...arches, w: r * 0.5, h: 2.9, fill: 'dark' },
+      band: true,
+      eave: 1.1,
+      tone
+    }
+  ]
+  for (const [x, z, r] of [
+    [-20, 134, 4.2],
+    [-20, 182, 3.6],
+    [6, 134, 4],
+    [6, 182, 3.6]
   ]) {
     const b = k.g(x, z) - 1.5
-    k.tower(x, z, 3.5, b, [{ ...base(b, lv), layer: L.STAINED, tone }, ...tall], {
-      dome: pale,
-      tone
-    })
+    k.tower(x, z, r, b, [foot(b), ...tall(r)], { dome: pale, tone, trim })
   }
+  // The middle tower steps out of the front and carries a room under a curved roof.
+  const bay: Point[] = [
+    west.flat(20.8, -0.5),
+    west.flat(20.8, 1),
+    west.flat(22.2, 2.6),
+    west.flat(25.8, 2.6),
+    west.flat(27.2, 1),
+    west.flat(27.2, -0.5)
+  ]
+  const b0 = k.low(grow(bay, 1)) - 1
+  const close: Win = { ...arches, gap: 1.75, w: 1.2 }
+  k.mass(
+    bay,
+    b0,
+    [foot(b0), ...floors(close), { h: 4.6, win: close, band: true, eave: 1, layer: L.STAINED }],
+    { crown: 'none', tone, trim, blank: [5] }
+  )
   k.age = null
-  const west = new Line(-20, 182, -20, 134)
-  shadows(k, west, 0, 48, floors.slice(1), tone)
-  stack(k, west, 24, lv + 3.7, 5, 4.4, cream)
-  k.chhatri(-18.6, lv + 18.5, 158, 2, 2.6, cream, { dome: pale, hz: 2.4 })
+  const [mx, mz] = west.flat(24, 1)
+  k.dome(mx, roof + 4.6, mz, 2.9, pale)
+  // A plainer block stands back on the roof, as every photo from the lake shows.
+  k.mass(rect(-8, 142, 4, 174), roof, [{ h: 3.4, win: { ...small, gap: 4 }, eave: 0.7 }], {
+    crown: 'plain',
+    tone,
+    trim
+  })
   // The lower range runs on to the round tower.
   const range = rect(-15, 186, 4, 208)
   const r0 = k.low(grow(range, 1)) - 1.2
+  k.age = weather([609.4, 613.6, 617.4], r0 + 1, 0.6, 0.4)
   k.mass(
     range,
     r0,
     [
-      base(r0, lv - 2.4),
-      { h: 3.8, win: { ...pane, gap: 3.4, kind: 'rect' }, tone },
-      { h: 3.8, win: { ...pane, gap: 2.6 }, band: true, tone },
-      { h: 3.4, win: { ...lattice, gap: 3.2 }, band: true, eave: 0.7, tone }
+      { ...base(r0, 605.2, small), layer: L.STAINED, tone },
+      { h: 4.2, win: { ...small, pair: 1.7, gap: 5 }, band: true, layer: L.STAINED },
+      { h: 4.2, win: { ...lattice, gap: 3.2 }, band: true, eave: 0.5, layer: L.STAINED },
+      { h: 3.8, win: { ...small, gap: 3.4 }, band: true, eave: 0.9, layer: L.STAINED }
     ],
-    { crown: 'rail', batter: 0.7, tone }
+    { crown: 'rail', batter: 0.7, tone, trim }
   )
+  k.age = null
   // An entrance with a pediment, as seen from the lake road.
   const f = new Line(-15, 208, -15, 186)
   k.wall(
@@ -604,7 +644,7 @@ function fatehPrakash(k: Kit) {
   k.bar(f, 6.8, 15.2, 597.2, 597.5, 0, 1.8, L.WHITE, pale)
   for (const s of [7, 15]) k.bar(f, s - 0.02, s + 0.02, r0, 597.3, 0, 1.6, L.WHITE, pale, false)
   // Terrace restaurant on the roof.
-  for (const z of [190, 196, 202]) parasol(k, -9, 608.2, z)
+  for (const z of [190, 196, 202]) parasol(k, -9, 617.4, z)
   const b = k.g(-13, 212) - 1.5
   k.tower(
     -13,
@@ -612,10 +652,10 @@ function fatehPrakash(k: Kit) {
     5.6,
     b,
     [
-      base(b, 598),
-      { h: 4, win: pane, tone },
-      { h: 4, win: pane, band: true, tone },
-      { h: 4, win: { ...pane, hood: false }, band: true, eave: 0.8, tone }
+      base(b, 605.2, small),
+      { h: 4.2, win: { ...small, h: 1.9, w: 1 }, band: true, tone },
+      { h: 4.2, win: { ...small, h: 1.9, w: 1 }, band: true, tone },
+      { h: 5, win: { ...pane, hood: false }, band: true, eave: 1, tone }
     ],
     { sides: 16, dome: pale, domeScale: 0.98, tone }
   )
@@ -674,21 +714,22 @@ export function parasol(
 function shivNiwas(k: Kit) {
   const cx = 41
   const cz = 236
-  const tone = hex('#f3e4c2')
+  const tone = hex('#e0caa0')
   const n = 20
   const arc = (r: number, i: number): Point => {
     const a = (i / n) * Math.PI
     return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]
   }
-  const lv = 601.6
+  const lv = 604.8
   const R = 42
   const r = 30
   const y0 = 591
   const floors: Storey[] = [
     base(y0, lv - 4, small),
-    { h: 4, win: { ...pane, gap: 3.4 }, band: true },
-    { h: 4, win: pane, band: true },
-    { h: 3.8, win: { ...close, fill: 'shutter' }, band: true, eave: 0.8 }
+    { h: 4.4, win: { ...pane, gap: 3.4 }, band: true },
+    { h: 4.4, win: pane, band: true, eave: 0.5 },
+    { h: 4.2, win: { ...pane, gap: 3.4 }, band: true },
+    { h: 4, win: { ...close, fill: 'shutter' }, band: true, eave: 0.9 }
   ]
   const top = y0 + floors.reduce((h, f) => h + f.h, 0)
   const yard = lv - 1.2
@@ -702,18 +743,19 @@ function shivNiwas(k: Kit) {
     const inn = new Line(...c, ...d)
     k.facade(out, y0, floors, o)
     k.crown(out, 0, out.len, top, 'rail', cream)
-    if (i % 4 === 1) stack(k, out, out.len / 2, lv + 0.1, 2, 3, cream)
+    if (i % 4 === 1) stack(k, out, out.len / 2, lv + 4.6, 2, 3, cream)
     k.facade(
       inn,
       yard - 1,
       [
         { h: 1.2 },
         { h: 3.9, win: { ...pane, fill: 'glass', gap: 2.7 }, band: true },
-        { h: 3.7, win: { ...pane, fill: 'glass', gap: 2.7 }, band: true, eave: 0.6 }
+        { h: 3.7, win: { ...pane, fill: 'glass', gap: 2.7 }, band: true, eave: 0.6 },
+        { h: 3.7, win: { ...pane, gap: 2.7 }, band: true, eave: 0.6 }
       ],
       o
     )
-    k.panel(inn, 0, inn.len, yard + 7.8, top, 0, L.WHITE, tone)
+    k.panel(inn, 0, inn.len, yard + 11.5, top, 0, L.WHITE, tone)
     k.crown(inn, 0, inn.len, top, 'rail', cream)
     k.m.cap([a, b, c, d], top + 0.02, L.CONCRETE, TONE.grey)
     k.s.prism([a, b, c, d], y0, top)

@@ -2,17 +2,23 @@ import * as THREE from 'three'
 import type { Game } from './game'
 import type { Blip } from './store'
 
-const VERT =
-  'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
-const RING = /* glsl */ `
-varying vec2 vUv; uniform vec3 color; uniform float time;
+const VERT = /* glsl */ `
+varying vec2 vUv; varying float vFace;
 void main() {
-  // Leheriya chevrons climb a short column of light above a bright ring.
-  float fade = pow(1.0 - vUv.y, 1.8);
-  float zig = abs(fract(vUv.x * 12.0) - 0.5) * 1.1;
-  float s = fract(vUv.y * 3.6 - time * 0.45 - zig);
-  float band = smoothstep(0.0, 0.12, s) * smoothstep(0.52, 0.4, s);
-  gl_FragColor = vec4(color, fade * (0.05 + 0.34 * band) + 0.8 * exp(-vUv.y * 26.0));
+  vUv = uv;
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  vFace = dot(normalize(normalMatrix * normal), normalize(p.xyz));
+  gl_Position = projectionMatrix * p;
+}`
+const RING = /* glsl */ `
+varying vec2 vUv; varying float vFace; uniform vec3 color; uniform float time;
+void main() {
+  // Smooth light with no pattern, so it never reads as a painted block: a bright ring, and a haze that thins upward.
+  float ray = 0.85 + 0.15 * sin(vUv.x * 62.8 + time * 0.7) * sin(vUv.x * 25.1 - time * 0.4);
+  float up = max(0.0, vUv.y - 0.06);
+  // The sides dissolve, so the column has no outline.
+  float side = smoothstep(0.0, 0.7, abs(vFace));
+  gl_FragColor = vec4(color, 0.3 * pow(1.0 - vUv.y, 2.6) * ray * side + (0.6 + 0.12 * sin(time * 2.4)) * exp(-up * 34.0) * (0.3 + 0.7 * side));
 }`
 
 interface Follow {
@@ -62,6 +68,12 @@ export class Markers {
     const y = wet ? this.g.world.waterLevel(x, z) : this.g.surface(x, z, from)
     m.position.set(x, y - 0.1, z)
     m.scale.set(radius * 0.85, 1.7 + radius * 0.2, radius * 0.85)
+    // On a slope the ring leans with the ground, so it neither floats nor sinks.
+    if (!wet) {
+      const at = (dx: number, dz: number) => this.g.surface(x + dx, z + dz, from)
+      const lean = new THREE.Vector3(at(-1, 0) - at(1, 0), 2, at(0, -1) - at(0, 1)).normalize()
+      if (lean.y > 0.93) m.quaternion.setFromUnitVectors(m.up, lean)
+    }
     m.renderOrder = 5
     m.layers.set(1)
     this.beacons.add(m)

@@ -1,7 +1,8 @@
 import type { Point, World } from '../data'
 import { L } from '../layers'
-import { hex, type Rgb } from '../mesh'
+import { hex, type Rgb, shade } from '../mesh'
 import { TREE } from '../tile'
+import { weather } from './aging'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
 import { arch } from './palace'
 
@@ -93,7 +94,13 @@ function island(
   rail: 'rail' | 'merlon' | 'none',
   gaps: readonly Point[] = []
 ) {
-  k.m.prism(p, level - 5, floor, L.WHITE, tone, 1 / 4)
+  // Lake water leaves a dark tide mark on the lime plaster, and rain runs down from the coping.
+  k.age = weather([floor - 0.25], level - 0.6, 0.9)
+  for (let i = 0; i < p.length; i++) {
+    const f = new Line(...p[i], ...p[(i + 1) % p.length])
+    k.wall(f, 0, f.len, level - 1.5, floor, [], L.STAINED, tone)
+  }
+  k.age = null
   k.m.prism(grow(p, 0.12), level - 5, level + 0.3, L.RUBBLE, hex('#8b8670'))
   k.m.cap(p, floor, L.PAVER, paving, 1 / 4)
   k.s.prism(p, level - 5, floor)
@@ -137,7 +144,8 @@ export function lakePalace(k: Kit, w: World) {
     w: 1.3,
     h: 1.95,
     sill: 0.85,
-    gap: 2.6,
+    gap: 5.4,
+    pair: 1.8,
     kind: 'round',
     fill: 'dark',
     depth: 0.4
@@ -158,8 +166,22 @@ export function lakePalace(k: Kit, w: World) {
   ]
   // Ranges that face the city have wider arches above. Nothing but kiosks rises past two storeys.
   const grand: Storey[] = [...two.slice(0, 2), { h: 4.3, win: wide, band: true, eave: 0.7 }]
+  // The south end is the old part: a low terrace range, a sheer white wall behind it, and a tall block of four floors.
+  const low: Storey[] = [
+    { h: 0.7, band: true },
+    { h: 4, win: { ...wide, gap: 2.4 }, band: true, eave: 0.6 }
+  ]
+  const sheer: Storey[] = [...two.slice(0, 2), { h: 7.6, band: true }]
+  const tall: Storey[] = [
+    ...two.slice(0, 2),
+    { h: 3.6, win: wide, band: true, eave: 0.5 },
+    { h: 3.4, win: pair, band: true, eave: 0.5 },
+    { h: 3.2, win: { ...pair, h: 1.5 }, band: true, eave: 0.7 }
+  ]
   const masses: [number, number, number, number, Storey[], number[]?][] = [
-    [28, -8, 41, 71, two],
+    [28, -8, 41, 31, two],
+    [33, 31, 41, 59, low, [0]],
+    [28, 31, 33, 60, sheer, [0]],
     [24, -31, 41, -8, grand, [2]],
     [-44, -41, 6, -29, two],
     [14, -41, 24, -29, grand, [1]],
@@ -170,7 +192,7 @@ export function lakePalace(k: Kit, w: World) {
     [-14, -12, -4, 30, two, [1, 3]],
     [-17, 30, 15, 41, two, [0]],
     [-5, 41, 8, 63, two, [0]],
-    [8, 60, 28, 71, two, [1]]
+    [8, 60, 31, 71, tall]
   ]
   for (const [a, b, c, d, st, blank] of masses)
     k.mass(p.rect(a, b, c, d), y - 0.05, st, { ...o, blank })
@@ -218,11 +240,14 @@ export function lakePalace(k: Kit, w: World) {
     [5, -41.5, 2.2, 0],
     [-44, -41, 2.4, 1],
     [-44, -1, 2.4, 0],
-    [41, 71, 2.4, 1],
-    [8, 71, 2.2, 0]
+    [41, 58, 2.2, 1],
+    [41, 44, 2, 1],
+    [31, 71, 2.6, 2],
+    [8, 71, 2.4, 2]
   ]) {
     const [x, z] = p.at(u, v)
-    k.tower(x, z, r, y - 0.05, kiosk, {
+    const kind = domed === 2 ? tall : v > 40 ? low : kiosk
+    k.tower(x, z, r, y - 0.05, kind, {
       tone: white,
       trim: white,
       layer: L.WHITE,
@@ -230,13 +255,14 @@ export function lakePalace(k: Kit, w: World) {
       turn: p.a + Math.PI / 8
     })
   }
-  for (const s of [16, 60])
-    k.jharokha(p.line(41, -8, 41, 71), s, y + 5, 4.4, 2.6, 1.4, white, { roof: 'bangla' })
+  for (const s of [9, 30])
+    k.jharokha(p.line(41, -8, 41, 31), s, y + 5, 4.4, 2.6, 1.4, white, { roof: 'bangla' })
   // Roof pavilions.
   for (const [u, v, half, h] of [
     [1, 4, 2, y + 8.9],
     [34, -26, 1.7, y + 8.9],
-    [34, 64, 1.6, y + 8.4]
+    [34, 20, 1.6, y + 8.4],
+    [20, 65, 2, y + 14.8]
   ]) {
     const [x, z] = p.at(u, v)
     k.chhatri(x, h, z, half, 2.2, white, { turn: p.a, dome: white })
@@ -272,7 +298,7 @@ export function lakePalace(k: Kit, w: World) {
     [-24, 38, TREE.palm, 1],
     [-14, 50, TREE.palm, 1],
     [48, -26, TREE.palm, 0.9],
-    [30, -45, TREE.banyan, 1],
+    [37, 65.5, TREE.banyan, 1.05],
     [17, 18, TREE.neem, 1.1],
     [-20, -24, TREE.neem, 0.9]
   ])
@@ -395,6 +421,7 @@ export function jagMandir(k: Kit, w: World) {
   const y = Math.max(k.high(base), level + 2.6) + 0.1
   const stone = hex('#dcc596')
   const buff = hex('#ead9b4')
+  const ivory = hex('#d2c3a4')
   // Ghat steps on the north-east wall run down into the lake, so boats can land and swimmers can climb out.
   const dock = base.indexOf(nearest(base, -441, 935))
   const wall = new Line(...base[dock], ...base[(dock + 1) % base.length])
@@ -424,15 +451,49 @@ export function jagMandir(k: Kit, w: World) {
   for (let i = 0; i < 8; i++) {
     const s = step * (i + 0.5)
     const [x, z] = f.flat(s, 1.9)
-    k.slab(
-      turned(x, z, 1.1, 2.3, Math.atan2(f.dz, f.dx)),
-      level - 5,
-      level + 0.12,
-      L.MARBLE,
-      marble,
-      L.RUBBLE
-    )
-    k.elephant(x, level + 0.1, z, heading, 2.7, marble, { trunkUp: true, howdah: hex('#e6dfcf') })
+    // Each stands on a tall plastered block, level with the sill of the arcade, under a dark painted lip.
+    const block = turned(x, z, 1.35, 2.4, Math.atan2(f.dz, f.dx))
+    const stand = y - 0.7
+    k.age = weather([stand], level - 0.4, 0.9)
+    k.slab(block, level - 5, stand, L.MARBLE, ivory, L.STAINED, ivory)
+    k.age = null
+    k.m.prism(grow(block, 0.1), stand - 0.16, stand - 0.02, L.PAINT, hex('#4a4438'))
+    k.elephant(x, stand, z, heading, 2.7, ivory, { trunkUp: true, howdah: hex('#d9ceb4') })
+  }
+  // Curtains hang in every arch, white with a red one between, gathered to the pillars.
+  for (let i = 0; k.fine && i < n; i++) {
+    const [a, b] = [(f.len * i) / n + 0.22, (f.len * (i + 1)) / n - 0.22]
+    const reach = (b - a) * 0.42
+    for (const [s0, d] of [
+      [a, 1],
+      [b, -1]
+    ])
+      for (const [far, o, tint] of [
+        [reach, -1.02, '#e8e2d4'],
+        [reach * 0.72, -0.95, i % 2 ? '#a8242c' : '#dcd3c0']
+      ] as const) {
+        // Wide at the rail, tied in at waist height, and loose below.
+        const pleats: [number, number][] = [
+          [y + 3.1, far],
+          [y + 2.2, far * 0.62],
+          [y + 1.35, far * 0.2],
+          [y + 0.15, far * 0.36]
+        ]
+        for (let j = 0; j < 3; j++) {
+          const [y1, w1] = pleats[j]
+          const [y0, w0] = pleats[j + 1]
+          for (const out of [1, -1])
+            k.face(
+              f.at(s0, y0, o),
+              f.at(s0 + d * w0, y0, o),
+              f.at(s0 + d * w1, y1, o),
+              f.at(s0, y1, o),
+              [f.dz * out, 0, -f.dx * out],
+              L.WHITE,
+              shade(hex(tint), 1 - j * 0.06)
+            )
+        }
+      }
   }
   const flags = [hex('#d8382b'), hex('#f08a24'), hex('#f5f2ea')]
   for (let i = 0; i < 10; i++) {
@@ -534,6 +595,11 @@ export function jagMandir(k: Kit, w: World) {
   }
   const inside = (x: number, z: number) => w.shoreAt(x, z) > -1
   for (const [x, z, kind, s] of [
+    [-572, 984, TREE.banyan, 1.35],
+    [-540, 942, TREE.neem, 1.7],
+    [-516, 936, TREE.banyan, 1.2],
+    [-630, 1012, TREE.banyan, 1.3],
+    [-540, 1016, TREE.neem, 1.5],
     [-615, 950, TREE.neem, 1.3],
     [-645, 980, TREE.neem, 1.3],
     [-650, 1010, TREE.banyan, 1.1],

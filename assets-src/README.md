@@ -202,6 +202,7 @@ Each crop was colour-corrected and set into a wall texture. The results stay und
 | `75315297.jpg`  | [Street scene (5580908691)](https://commons.wikimedia.org/?curid=75315297)                                                   | Nico Crisafulli from USA            | CC BY 2.0    |
 | `93914049.jpg`  | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7068 DxO](https://commons.wikimedia.org/?curid=93914049)                   | Jakub Hałun                         | CC BY-SA 4.0 |
 | `93914050.jpg`  | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0651 7067](https://commons.wikimedia.org/?curid=93914050)                       | Jakub Hałun                         | CC BY-SA 4.0 |
+| `94131623.jpg`  | [20191207 City Palace, Udaipur, 1422 7187](https://commons.wikimedia.org/?curid=94131623), cropped to the great wall      | Jakub Hałun                         | CC BY-SA 4.0 |
 | `93914061.jpg`  | [Fresco, Bagore Ki Haveli, Udaipur, 20191207 0652 7072](https://commons.wikimedia.org/?curid=93914061)                       | Jakub Hałun                         | CC BY-SA 4.0 |
 
 ## Fonts

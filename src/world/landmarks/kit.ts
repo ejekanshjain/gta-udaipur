@@ -81,6 +81,8 @@ export interface Win {
   sill: number
   /** Metres between window centres. */
   gap: number
+  /** Sets two windows this far apart in every gap. */
+  pair?: number
   kind?: ArchKind
   fill?: Fill
   depth?: number
@@ -345,7 +347,7 @@ export class Kit {
     const age = this.age ?? aged
     // A site's own weathering draws narrow rain runs, so its cells are slim.
     const cell = this.fine ? 1 : 1.5
-    const nx = Math.max(1, Math.round((s1 - s0) / (this.age ? cell * 0.6 : cell)))
+    const nx = Math.max(1, Math.round((s1 - s0) / (this.age ? cell * 0.7 : cell)))
     const ny = Math.max(1, Math.round((y1 - y0) / (cell * 2)))
     const uv = grain(L.STAINED)
     const first = this.m.n
@@ -509,7 +511,7 @@ export class Kit {
     )
   }
 
-  /** One whole texture sheet on a wall, such as a painted or carved panel. */
+  /** One texture sheet on a wall, such as a painted or carved panel. crop picks a part of it: u0, v0, u1, v1. */
   picture(
     f: Line,
     s0: number,
@@ -518,15 +520,16 @@ export class Kit {
     y1: number,
     o: number,
     layer: number,
-    tone: Rgb = TONE.white
+    tone: Rgb = TONE.white,
+    [u0, v0, u1, v1]: readonly [number, number, number, number] = [0, 0, 1, 1]
   ) {
     this.m.quad(
       [f.at(s1, y0, o), f.at(s0, y0, o), f.at(s0, y1, o), f.at(s1, y1, o)],
       [
-        [0, 0],
-        [1, 0],
-        [1, 1],
-        [0, 1]
+        [u0, v0],
+        [u1, v0],
+        [u1, v1],
+        [u0, v1]
       ],
       layer,
       tone
@@ -718,8 +721,9 @@ export class Kit {
     const n = Math.floor((s1 - s0 - w.w * 0.5) / w.gap)
     if (n < 1) return []
     const step = (s1 - s0) / n
-    return Array.from({ length: n }, (_, i) => ({
-      s: s0 + step * (i + 0.5),
+    const p = w.pair
+    return Array.from({ length: p ? n * 2 : n }, (_, i) => ({
+      s: s0 + (p ? step * ((i >> 1) + 0.5) + (i % 2 ? p : -p) / 2 : step * (i + 0.5)),
       w: w.w,
       y: y + w.sill,
       top: y + w.sill + w.h,

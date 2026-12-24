@@ -34,18 +34,19 @@ For street fronts, Mapillary street photos are the main reference. They are CC B
 | Part, north to south | z | Roof | What shows from the lake |
 | --- | --- | --- | --- |
 | North range and white palace | -147 to -104 | 622 and 634 | Cream floors with deep eaves, two domed towers above |
-| Wall under Badi Mahal | -104 to -34 | 631 | Five ledges, rain runs, bare masonry low on the south half, two rows of balconies, a slim corner tower, garden trees |
+| Wall under Badi Mahal | -104 to -34 | 631 | Five ledges, worn plaster and bare stone from a photo of the real wall, two rows of balconies, a slim corner tower, garden trees |
 | Boat houses | -104 to -34 | 597 to 602 | Worn arcades at the water |
 | Garden palace gallery, on the old palace roof | -128 to -80 | 644 | A long gallery with four domed kiosks |
 | Glazed gallery and square-window block | -34 to 8 | 627 and 630 | Two glazed floors, then five rows of small windows |
 | Queens' palace (Zenana) | 8 to 92 | 638 | A sheer stained wall, one row of green shutters, three hanging floors, eight ribbed towers, one with a pavilion |
 | White end block | 92 to 107 | 631 | Three domes, rust at the foot |
-| Hotel range at the water | -32 to 78 | 613 | Four floors of arched windows, domed bays, a white terrace arcade, a canopy over the restaurant |
-| Fateh Prakash | 134 to 182 | 618 | Five dark arcaded floors between four domed towers |
+| Hotel range at the water | -32 to 78 | 613 | Four floors of paired arched windows, domed bays, a striped awning, a white terrace arcade, a canopy over the restaurant |
+| Fateh Prakash | 134 to 182 | 630 | Five arcaded floors, a middle tower, and four domed corner towers up to 642 |
+| Shiv Niwas and its round tower | 186 to 280 | 618 | Four floors in a crescent |
 
-Stains are painted into the mesh by wall position, so they never repeat and they show from 1 km away. The far model has painted shadow lines under its ledges.
+The great wall and the bays of the queens' palace wear crops of one photo, baked as `WALL_A` to `WALL_C`. Other stains are painted into the mesh by wall position. The far model has painted shadow lines under its ledges.
 
-**Still wrong:** Fateh Prakash is lower and plainer than the real one. The bare masonry has rounder edges than the real patches. The hotel range lacks paired windows and awnings. The queens' palace has no drainpipes.
+**Still wrong:** The great wall is soft from closer than 15 m, because the photo holds 14 pixels a metre. The queens' palace has no drainpipes. The hotel range lacks its recessed middle with two kiosks. The restaurants between the hotel range and Fateh Prakash are missing.
 
 **Viewpoints:** `citypalace_lake`, `citypalace_ambrai`, `citypalace_boat`, `citypalace_north`, `shivniwas`
 
@@ -194,9 +195,9 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 
 ## Lake Palace
 
-**Recognise it by:** A long, low, white palace that fills its island. Two storeys, flat roofs, a few small domes, and a big tree at the north end.
+**Recognise it by:** A long, low, white palace that fills its island. Two storeys with paired windows, flat roofs, and a few small domes. A tall block, a sheer white wall, and a big round banyan stand at the south end.
 
-**In the game:** A long white palace of two storeys that fills its island. It has flat roofs, three domed bays, three small kiosks, and trees at the north end.
+**In the game:** All of that, with a tide mark on the quay.
 
 **Still wrong:** The courts are guessed from the measured plan.
 
@@ -207,15 +208,16 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 - [City Palace Udaipur aryagraphy](https://commons.wikimedia.org/wiki/File:City_Palace_Udaipur_aryagraphy.jpg) (Kiran arya, CC BY-SA 4.0)
 - [Gangaur Ghat 2](https://commons.wikimedia.org/wiki/File:Gangaur_Ghat_2.jpg) (Akbarzoda, CC BY-SA 4.0)
 - [Lake Palace Udaipur (5581488764)](https://commons.wikimedia.org/wiki/File:Lake_Palace_Udaipur_(5581488764).jpg) (Nico Crisafulli from USA, CC BY 2.0)
+- [Udaïpur-VPL 01-Jag Niwas-20131013](https://commons.wikimedia.org/?curid=30722091) (Daniel VILLAFRUELA, CC BY-SA 3.0)
 - [The TAJ Lake Palace, Udaipur](https://commons.wikimedia.org/wiki/File:The_TAJ_Lake_Palace,_Udaipur.jpg) (Vishsd, CC BY-SA 4.0)
 
 ## Jag Mandir
 
 **Recognise it by:** The domed Gul Mahal in yellow sandstone, a row of stone elephants at the water, white arcades, and thick trees.
 
-**In the game:** Gul Mahal, the elephants, the arcades, the garden, and landing steps are modelled.
+**In the game:** Gul Mahal, the elephants on plastered blocks, the arcades with red and white curtains, the garden, and landing steps are modelled.
 
-**Still wrong:** The garden needs more large trees.
+**Still wrong:** The east half is open paving where the real island has courts and hedges.
 
 **Viewpoints:** `jagmandir`
 
@@ -224,6 +226,7 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 - [Dusk Over Lake Pichola - panoramio](https://commons.wikimedia.org/wiki/File:Dusk_Over_Lake_Pichola_-_panoramio.jpg) (Richard Horvath, CC BY-SA 3.0)
 - [Jagmandir, Lake Pichola, Udaipur](https://commons.wikimedia.org/wiki/File:Jagmandir,_Lake_Pichola,_Udaipur.jpg) (Sandy1950, CC BY-SA 4.0)
 - [India-7020 - Flickr - archer10 (Dennis)](https://commons.wikimedia.org/wiki/File:India-7020_-_Flickr_-_archer10_(Dennis).jpg) (Dennis G. Jarvis, CC BY-SA 2.0)
+- [Jag Mandir in Lake Pichola, Udaipur - panoramio](https://commons.wikimedia.org/?curid=54415514) (jokertrekker, CC BY 3.0)
 - [Jag Mandir Palace 02](https://commons.wikimedia.org/wiki/File:Jag_Mandir_Palace_02.jpg) (Antoine Taveneaux, CC BY-SA 3.0)
 
 ## Doodh Talai, Karni Mata, and the Ropeway
