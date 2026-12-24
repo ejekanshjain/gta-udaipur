@@ -301,6 +301,9 @@ export class Crowd {
     this.fled.delete(n)
   }
 
+  /** When a crowd may gasp together again. */
+  private gaspAt = 0
+
   /** Sends people running from a point. */
   scare(at: THREE.Vector3, range: number) {
     this.g.traffic.panic(at, range * 1.3)
@@ -321,7 +324,11 @@ export class Crowd {
       const cry = d < 16 && range > 25 && Math.random() < 0.55 ? 'scream' : 'gasp'
       if (d < 35) this.g.later(Math.random() * 0.9, () => n.gone || this.g.talk.cry(n, cry, 0.5))
     }
-    if (seen > 7) this.g.sound.play(near < 14 ? 'gasp' : 'shout', { at, gain: 0.4 })
+    // A burst of shots scares the same crowd many times, but it draws breath once.
+    if (seen > 7 && this.g.time > this.gaspAt) {
+      this.gaspAt = this.g.time + 7
+      this.g.sound.play(near < 14 ? 'gasp' : 'shout', { at, gain: 0.4 })
+    }
   }
 
   private panic(n: Npc, from: THREE.Vector3) {

@@ -127,7 +127,7 @@ export class Combat {
     this.ammo.fists.owned = true
     this.fx = new ShotFx(g.fleet.effects)
     this.fx.onRing = (at, big) =>
-      g.sound.play('dryFire', { at, gain: big ? 0.16 : 0.09, rate: big ? 1.1 : 2.4 })
+      g.sound.play('shellDrop', { at, gain: big ? 0.16 : 0.09, rate: big ? 1.1 : 2.4 })
     this.flash = new THREE.PointLight('#ffb45e', 0, 0, 1.6)
     this.blasts = new Blasts(g, this.fx, (x, y, z, s, t) => this.glow(x, y, z, s, t))
     this.shots = new Ballistics(g, this.fx, this.blasts)
