@@ -1245,9 +1245,15 @@ export function race(line: ArrayLike<number>) {
   const { x, z } = v.position
   if (track.line !== line) track = { line, at: 0 }
   const off = (i: number) => Math.hypot(line[i * 2] - x, line[i * 2 + 1] - z)
-  const [from, to] = track.at ? [Math.max(0, track.at - 8), Math.min(n, track.at + 40)] : [0, Math.ceil(n * 0.3)]
+  const [from, to] = track.at ? [Math.max(0, track.at - 1), Math.min(n, track.at + 25)] : [0, Math.ceil(n * 0.3)]
   let near = from
   for (let i = from; i < to; i++) if (off(i) < off(near)) near = i
+  // Where a course doubles back, both legs lie side by side. Take the later one, or you circle there for good.
+  for (let i = Math.min(to - 1, near + 6); i > near; i--)
+    if (off(i) < off(near) + 3) {
+      near = i
+      break
+    }
   track.at = near
   const speed = Math.max(0, v.speed)
   const reach = clamp(speed * 0.6, 5.5, 20)
