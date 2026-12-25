@@ -63,6 +63,7 @@ const DUPATTA = {
   nu: 14,
   nv: 48,
   gap: 0.012,
+  weights: /Spine|Neck|Clav/,
   path: [
     [0.09, 0.74, 0.19, 0.085, 1, 0, 0, 0.3],
     [0.095, 1.0, 0.18, 0.08, 1, 0, 0, 0.28],
@@ -82,6 +83,8 @@ const SHOULDER = {
   nv: 40,
   gap: 0.007,
   thick: 0.016,
+  // The trunk carries it, so a raised arm slides out from under it.
+  weights: /Spine|Neck|Clav/,
   path: [
     [0.1, 1.0, 0.2, 0.075, 1, 0, 0, 0.3],
     [0.105, 1.2, 0.19, 0.068, 1, 0, 0, 0.28],
@@ -146,6 +149,7 @@ const PALLU = {
   gap: 0.008,
   thick: 0.009,
   hem: 0.25,
+  weights: /Spine|Neck|Clav|Pelvis/,
   path: [
     [-0.17, 1.03, 0.02, 0.11, 0, -1, 0, 0.4],
     [-0.11, 1.08, 0.13, 0.13, 0.35, -0.94, 0, 0.46],

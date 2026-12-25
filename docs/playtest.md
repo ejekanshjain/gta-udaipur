@@ -646,6 +646,17 @@ Played at normal speed with keys and mouse, in sessions of 80 s that continue fr
 | Watch Veer and Meera walk, run, aim, kick, swim, and fall in their new clothes | Gamcha, dupatta, and jhola stay on the body | They stay on in every frame of the strips. Not played with keys | test page | open |
 | Seat Veer and Meera in a car, an auto, on a bike, and in a boat | Nothing passes through the seat | Meera's jhola sinks into the seat. Veer's gamcha lifts off his chest on the bike | test page | open |
 | Run the frame budget check with the folds and the new heroes | Every scene inside its budget | Passed. Jagdish Chowk 13.3 of 14 ms with 88 people at 60 fps | bench | fine |
+| Stand men with a shoulder cloth, a shawl, or a neck cloth, and the cook, in the street near Jagdish Chowk at 11 am, 3 m and 8 m away | Cloth lies on the body, bends over the shoulder, and hangs down | It stood off the body like a board. It now lies on the shoulder, the shawl wraps with one end thrown back, and the apron hangs from a neck strap | game, placed by script | fixed |
+| Stand the women in sarees and the widow in the same street | A pleated front, an end over the shoulder or spread across the front, and a plain widow | Every saree had the same bare waist and cone skirt, with wings at the hips. Pleats, two ways to wear the end, and a plain white widow's saree with the head covered now show | game, placed by script | fixed |
+| Look at Kaka, the sadhu, and Ustad Rahim from 1.5 m | Three different beards with loose strands at the edge | No strand hair showed on anyone in the game, because the rule that hides hair under a turban hid all of it. All three now have their own beard, and everybody has strand hair up close | test page | fixed |
+| Stand in the bazaar at 4 pm in monsoon rain and count walkers within 45 m | About half carry an umbrella, and nobody carries two | 5 of 10, then 4 of 7. Nobody had two | game | fixed |
+| Play Veer in his own clothes with real keys: run, sprint, aim and fire a pistol, drive a jeep, ride a motorbike and a horse | The shoulder cloth stays on him | It swelled into a ball behind his back when he raised his arms. It now stays on the shoulder | game | fixed |
+| Play Meera in her own clothes the same way | Dupatta and jhola stay on her | The dupatta swelled like Veer's cloth. It now hangs straight. The jhola rests on the motorbike seat beside her | game | fixed |
+| Play Meera in the saree the same way | Feet stay under the hem, and the skirt clears the motorbike | The back shoe shows behind the hem at full stride. On the motorbike the skirt passes through the tank and engine | game | open |
+| Play Meera in the lehenga the same way | The odhni hangs from head and shoulders | It spreads wide to both sides when she aims | game | open |
+| Play Veer in the dhoti and kurta the same way | Nothing passes through legs or saddle | Fine on foot and on the horse | game | fine |
+| Sit either hero on a standing motorbike | Seated, with a foot down | Both stand astride it with straight legs | game | open |
+| Swim, fall, and the other shop outfits with real keys, the elders' walk, and Kaka in a mission talk | Cloth stays on the body | Not played | none | open |
 
 ## The Second Tester: Hours Two to Five
 
