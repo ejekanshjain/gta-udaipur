@@ -994,7 +994,7 @@ export const STORY: MissionDef[] = [
       // Once you are over the line, the others may follow.
       let won = false
       m.failIf(
-        () => !won && rivals.some(v => dist(v.position, goal) < 14),
+        () => !won && rivals.some(v => dist(v.position, goal) < 11),
         'Another rider reached the top first.'
       )
       // Every gate is a checkpoint. A retry puts the pack back around you.

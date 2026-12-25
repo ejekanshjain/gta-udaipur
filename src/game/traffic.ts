@@ -1192,6 +1192,8 @@ export class Traffic {
 
   /** Fills the streets at once, behind the loading screen. */
   populate() {
+    // A retry in the middle of a race must not put traffic back on its closed road.
+    if (!this.enabled) return
     this.hidden = true
     this.berths.update(true)
     const want = this.target * this.density()
