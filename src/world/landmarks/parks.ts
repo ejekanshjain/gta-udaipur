@@ -1519,7 +1519,8 @@ export function bund(k: Kit, t: Tiler) {
           const [cx, cz] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
           const [ux, uz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
           k.m.box(cx, g - 0.5, cz, l / 2, 1, 0.2, ux, uz, L.ASHLAR, hex('#ddd0b3'))
-          k.s.box(cx, g - 0.5, cz, l / 2, 1.3, 0.2, ux, uz)
+          // Solid up to the top rail. The round belly of a horse slides over the edge of a lower wall.
+          k.s.box(cx, g - 0.5, cz, l / 2, 1.6, 0.2, ux, uz)
           for (const h of [0.75, 1]) k.m.bar([a[0], g + h, a[1]], [b[0], g + h, b[1]], 0.03, teal)
           for (const p of [a, b]) k.m.bar([p[0], g + 0.4, p[1]], [p[0], g + 1.02, p[1]], 0.03, teal)
         }

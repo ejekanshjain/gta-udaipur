@@ -199,7 +199,7 @@ Hills keep their real heights, checked against the elevation tiles: Sajjangarh r
 
 **In the game:** All of that, with a tide mark on the quay.
 
-**Still wrong:** The courts are guessed from the measured plan.
+**Still wrong:** The courts are guessed from the measured plan. All three are open on foot from the jetty.
 
 **Viewpoints:** `lakepalace`, `lakepalace_east`
 

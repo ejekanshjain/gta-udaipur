@@ -7,7 +7,6 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Listen to the game. Nobody has heard the voices, cries, effects, animals, radio, or commentary: only their length, level, pitch, and timing were measured.
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
 - Every mission has been played to its end at normal speed by the test player, most in two or more sittings. Nobody has played one in a single sitting with a real keyboard.
-- For whoever owns the lights: the slope of Bansi Ghat, where three missions start at night, is nearly black away from the lamps. Ambrai is dark but readable.
 - Fly the other trials and pass the other speed cameras. Two Lakes Tour was flown to silver, one camera was passed, and one stunt jump: Mallatalai Hop.
 - Look at the aarti at Gangaur Ghat from close by.
 - Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s. At four and five stars the test player died after 40 to 62 s, by car and on foot, most at the roadblock by Delhi Gate. Bodywork now stops 45% of police bullets. The helicopter sees you from 75 m unless a roof or a tree hides you.
@@ -22,9 +21,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 
 - Nobody has filmed boarding the open jeep over its sill.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
-- For the world agent: the opening view at Gangaur Ghat, from -122, -416 towards -112, -406 at 7:36 am, is a slope of plain grey paving. A brown strip of dirt shows where it meets the road. Colour begins only at the bazaar behind you.
 - The digger's front bucket lifts and throws cars and bikes. Its rear arm still does nothing, and the arms' shapes for collisions stay where they were.
-- A horse pushed against the railing of the lake road can end up half through it.
 - For the world agent: `src/world/landmarks/clear.ts` now keeps a strip clear at every stunt ramp, read from `JUMPS`.
 - For the story agent: Khamma Ghani turns the camera to the auto after Kaka's talk, one line before `m.board`.
 
@@ -71,11 +68,11 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Ten loved local spots stand at their mapped places, but no open photo of them was found. Compare them with real ones: Rajiv Gandhi Garden, Pratap Gaurav Kendra, the Tibetan market, the zoo gate, the rose garden, Ambrai park, the vintage car museum, the gurudwara, RK Circle, and Fatehpura market.
 - Street fronts: about 660 houses are written one per line in `src/world/houses.ts`. About 270 photographed fronts found no wall on the map, most along Mochiwada.
 - Fetching new Mapillary photos needs an access token, which this project does not have.
-- Light, measured against the two City Palace photos in `assets-src/README.md`: the day lake now averages 106 of 255 where the photo has 101, and reads navy with fine ripples. At golden hour the water under the palace is close to the photo (119 against 114), but the open water beside it is 20 levels brighter than the photo. The golden hour sky is within 20 levels of the photo's grey lilac. Sunlit palace walls are still yellower than the photo, which points at the wall tint, not the light.
+- Light, measured against the two City Palace photos in `assets-src/README.md`: the day lake averages 106 of 255 where the photo has 101. At golden hour the water under the palace is close to the photo (119 against 114), but the open water beside it is 20 levels brighter. The great wall, the queens' palace, and the ranges beside it now wear crops of these photos. Their tint was set between two measured trials, the last one by eye.
 - Light: the darkest shade on the palace is still about 20 levels of 255 lighter than in the photo. Shade far from the camera has no contact shadow, since that effect ends at 150 m.
 - Lake at night: the lamp streaks are drawn from the land cover map, not from real lamps. They stand under every built-up bank, so they do not line up with single lamps or lit windows, and a dark hotel still gets them. The mirror image of lit walls between them is faint.
 - Lake on low: by day it is a stronger blue than on medium, with flecks of one flat wall colour where medium mirrors the real skyline. From 300 m up at golden hour the lake looks olive through the haze. In a dust storm the water stays slate grey under an ochre sky.
-- Night streets were checked at the start square, Jagdish Chowk, a bazaar lane, Ambrai, a lane without shops, Hiran Magri, and Bargaon village, on low, medium, and high. The paving at the start square went from 44 to 63 of 255. For the world agent: the middles of Jagdish Chowk (47) and Ambrai (43) stay dark because no lamp stands within 20 m, and the Bargaon village road is the brightest of the seven (116), which is too many lamps for a village.
+- Lamps: `bun tools/light_places.ts` puts a lamp beside every mission, shop, home, side job, and stranger that would start in the dark, 74 in all. Run it again after you add a place. `src/world/lights.test.ts` fails when one is dark. Places that a mission only visits on its way are not in the list.
 - A white kurta under a lamp on a rainy night: the lamp light on pale cloth is now held back, but no white kurta walked through the test shots, so nobody has seen the result.
 - Sunset and sunrise: the last sunlight leaves the walls within 24 seconds of play. It is a steep fade, not a jump.
 - For the gameplay agent: jump from a moving speedboat and the hero sinks about 5 m while knocked down. The camera follows below the surface with no underwater tint, so for about two seconds the lake vanishes and you see the lake bed and the boat hanging overhead.
@@ -84,12 +81,15 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Grass has straw and green patches near the city. The mown grass at the airport is still close to one tone.
 - Lake Pichola: the banks from Lal Ghat to Gangaur Ghat, Hanuman Ghat, and Ambrai are built house by house. Still open: only one hotel copies its real front, the east bank south of Lal Ghat keeps 5 to 10 m of ghat in front of its houses, houses on the slope behind the first row keep the older fronts, and old trees between the houses are fewer than in photos. A boat close to the west bank cannot see Sajjangarh over the roofs. Strings of bulbs on the roofs show from the terrace, not from across the water at night.
 - City Palace from the lake: both restaurants with white canopies stand south of the hotel range. The second follows a photo taken from far away, so its details are guesses. Sukhadia Circle's surroundings and Saheliyon ki Bari street have no open photo to compare.
-- Newer city: 10,423 invented buildings fill the empty plots beside main and named roads. Of the frontage on built-up ground, 84% has a house within 25 m, up from 48%. `bun tools/frontage.ts --gaps` lists what is left. Streets without a name were not filled, and land behind the first row can still be open.
+- Newer city: about 33,000 invented buildings fill empty plots beside named roads, along unnamed streets, and in a second row. Of the unnamed streets on town ground, 87% have a house within 25 m, up from 80%. `bun tools/frontage.ts --gaps` lists what is left on the main roads. The drive scene of the frame check has 5,000 to 60,000 triangles to spare, so add nothing there before you make something cheaper.
 - After you add a place to the game beside a main road, run `bun tools/fill_plots.ts`, so no invented building covers it. `src/world/plots.test.ts` fails when one does.
-- Invented shops share about 90 printed boards, so the same name can show twice on one road. More boards need new layers in `tools/bake_textures.py`.
+- 128 printed boards exist. In the newer city, 13 to 19% of them have a twin within 60 m, down from 47 to 72%. In the bazaars it is still 53 to 59%, because their trades share short lists.
 - A mission that builds something only while it runs, such as Rocky's yard, must list its ground in `YARDS` in `src/world/landmarks/clear.ts`. Otherwise a wall or a house may stand in its way.
-- Lake Palace: a check of the ground finds courts of 340 to 550 square metres with no way in on foot, near -398, 86 and -330, 146. Find out whether they need doors.
-- Six circles have invented centres: Court Chouraha, Fatehpura, Shastri Circle, Udaipole, Reti Stand, and Rithas Circle. Compare them when a photo turns up.
+- Lake Palace: the three courts are open on foot. A walk with real keys went from the jetty through all of them. The closed patches in the old check were the insides of solid buildings.
+- Six circles have invented, plain centres: Court Chouraha, Fatehpura, Shastri Circle, Udaipole, Reti Stand, and Rithas Circle. Compare them when a photo turns up.
+- The passenger terminal at the airport has grass for a floor under its canopy, where Dabok Air Circus starts.
+- The railing of the lake road has an opening at -566, -2388, where two stretches of road meet. A galloping horse goes through it to the bank.
+- People sometimes stand on top of the low wall of the lake road, with the rail through their legs.
 - Door pictures on old houses: five exist. Camel, peacock, parrots, lotus, and wedding greetings need new painted textures in `tools/bake_textures.py`.
 - Jag Mandir: hedged courts lie on both sides of Gul Mahal, and grass panels line the north walk. The real restaurant wings are still missing.
 

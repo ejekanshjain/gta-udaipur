@@ -853,3 +853,11 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Nehru Island Loops, two laps | Tight turns by speedboat | Won in 3:10 for gold, ₹1,200 | game | fine |
 | Four stars in an SUV, after the bodywork fix | A longer chase | Dead after 40 s all the same: the test driver met the roadblock at Delhi Gate, was held by the door, and the car blew up | game | open |
 | Sajjangarh Hill Climb race, start to finish | A fall costs time, not the race | Won in 4:12 for gold, after a fall that cost 26% health and dropped the rider to fourth | game | fine |
+| Start every mission, side job, shop, and home at 9 pm | You see where you stand | 48 of 128 places had almost no lamp light, 12 of the 20 missions among them. Each has a lamp now, and a test guards it | count and game | fixed |
+| Midnight on Pichola and Lamps on the Lake with the new lamp poles at Bansi Ghat | They play as before | Both passed on the first try | game | fine |
+| The Sun of Mewar after the lake front was rebuilt | It plays as before | Passed in 6:46 | game | fine |
+| Khamma Ghani and Kachori Express on the new tarmac, the first with the keyboard | They play as before | Both passed | game | fine |
+| Madri Fire and The White Durbar past the new houses, with the keyboard in traffic | No house in the way | Both passed | game | fine |
+| Walk up to every counter, door, and cash machine | You reach it | Yard walls stood across a clothes shop, a barber, and two cash machines. They keep clear now, and a test guards it | count | fixed |
+| Walk the courts of the Lake Palace from the jetty | A way into each | All three are open | game | fine |
+| Gallop a horse into the railing of the lake road at six angles | It stops at the railing | Its body stood in the wall for up to 2 s. The wall is solid up to the rail now, and the middle of the horse stays 0.56 m away. On foot you still climb over | game | fixed |
