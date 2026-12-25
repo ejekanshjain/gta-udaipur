@@ -1285,6 +1285,9 @@ export class Game {
         player.shell?.body ?? null
       )
     else this.camera.update(0.016, player.focus, input, this.settings, false, null)
+    shared.uSubject.value = player.inVehicle
+      ? Math.min(16, view.camera.position.distanceTo(player.pos) - 1)
+      : 0
     view.focus.set(
       view.camera.position.x * 0.4 + player.pos.x * 0.6,
       player.pos.y,

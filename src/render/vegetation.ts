@@ -318,10 +318,16 @@ if (vLeaf.w > 0.5 && leaf.a < 0.38) discard;
 // Dust and dry air leave Udaipur's leaves a dark green that leans blue, not lime.
 diffuseColor.rgb = mix(vec3(dot(leaf.rgb, vec3(0.3, 0.59, 0.11))), leaf.rgb, 0.8) * vLeaf.rgb * mix(vec3(1.0), vec3(0.6, 0.68, 0.72), vLeaf.w);`
 
-/** Leaves right in front of the camera thin out, so a branch never blocks the view. */
+/**
+ * Leaves right in front of the camera thin out, so a branch never blocks the view.
+ * Behind a lorry the camera stands far back, so leaves between it and the lorry open up as well.
+ */
 const NEAR_FADE = /* glsl */ `
-float close = distance(vWorld, cameraPosition);
-if (vLeaf.w > 0.5 && close < 5.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(1.2, 5.0, close)) discard;`
+vec3 toLeaf = vWorld - cameraPosition;
+float close = length(toLeaf);
+float ahead = dot(toLeaf, vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]));
+float open = mix(5.0, max(5.0, uSubject), smoothstep(0.82, 0.92, ahead / close));
+if (vLeaf.w > 0.5 && close < open && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(open * 0.55 - 1.5, open, close)) discard;`
 
 /** Pixels of one species in the sheet of distant trees. */
 const CARD = { w: 512, h: 640 }
@@ -372,7 +378,8 @@ export class Vegetation {
           transformed.x += sin(uTime * 1.3 + ph + position.y * 0.4) * sw + leaf.w * sin(uTime * 3.7 + position.x * 3.0 + ph) * 0.02;
           transformed.z += cos(uTime * 1.1 + ph + position.x * 0.5) * sw;
         #endif`,
-      fragmentHead: 'uniform sampler2D uLeaf; varying vec2 vUvLeaf; varying vec4 vLeaf;',
+      fragmentHead:
+        'uniform sampler2D uLeaf; uniform float uSubject; varying vec2 vUvLeaf; varying vec4 vLeaf;',
       rough: true,
       map: LEAF_MAP + NEAR_FADE,
       // Light passes through leaves, so both sides shade from the crown's outward normal.

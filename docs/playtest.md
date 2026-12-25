@@ -837,3 +837,4 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Borrowed Uniform, first chase | A chase you can win | The test driver ran out of time 110 s after two thieves on a motorbike, too careful in traffic. Nobody has caught them yet | game | open |
 | Marble by lorry, and the tow truck | A steady hand | Both start and explain themselves. The lorry reached half way with four stars after hitting people, and the test driver cannot back up to a car | game | open |
 | Borrowed Wheels from the first marker | Find a van, take it, and bring it home | Take any vehicle to the kitchen, drive off with 200 gulab jamuns, then 4 km across the city. The delivery was not reached in two sittings | game | open |
+| Stop a lorry under a street tree | You see the road | The crown filled the whole view for ten seconds. Leaves between you and your vehicle open up now | game | fixed |
