@@ -661,10 +661,10 @@ Played at normal speed with keys and mouse, in sessions of 80 s that continue fr
 | Play Veer in his own clothes with real keys: run, sprint, aim and fire a pistol, drive a jeep, ride a motorbike and a horse | The shoulder cloth stays on him | It swelled into a ball behind his back when he raised his arms. It now stays on the shoulder | game | fixed |
 | Play Meera in her own clothes the same way | Dupatta and jhola stay on her | The dupatta swelled like Veer's cloth. It now hangs straight. The jhola rests on the motorbike seat beside her | game | fixed |
 | Play Meera in the saree the same way | Feet stay under the hem, and the skirt clears the motorbike | The back shoe shows behind the hem at full stride. On the motorbike the skirt passed through the tank and engine, and now wraps the thighs and ends at the ankles | game | open |
-| Play Meera in the lehenga the same way | The odhni hangs from head and shoulders | It spreads wide to both sides when she aims | game | open |
+| Play Meera in the lehenga the same way | The odhni hangs from head and shoulders | It spreads wide to both sides when she aims. A fix is filmed on the branch `clothes5-veil-bag` but not landed: a raised arm lifts the cloth a third of the way | game | open |
 | Play Veer in the dhoti and kurta the same way | Nothing passes through legs or saddle | Fine on foot and on the horse | game | fine |
 | Sit either hero on a standing motorbike | Seated, with a foot down | Both stood astride it with straight legs. Now the bike tips 4 degrees onto the left foot, which braces out and ahead of the hip, and the right knee stays bent on the peg | game | fixed |
-| Swim, fall, and the other shop outfits with real keys, the elders' walk, and Kaka in a mission talk | Cloth stays on the body | Not played | none | open |
+| The elders' walk as a strip in the street | A stoop and a short step | Not filmed | none | open |
 | Stand Kaka Bhanwar 2 m, 3 m, and 4.5 m from the camera at Jagdish Chowk, at 10:00 and at 21:00 | A grey beard and a white Rajput moustache at every distance | At 2 and 3 m the beard was loose dark and pale wire on bare skin. Now it is one grey mass with the moustache clear above it, and it matches the look at 4.5 m | game | fixed |
 | Look at Kaka from the front on the people test page, 0.9 m away | The parted beard lies along the jaw | Hairs stood straight out from both cheeks like spikes. Now they are combed towards the ears | test page | fixed |
 | New game: walk to Kaka's marker with W, press E, and watch the first two lines, by day and at dusk | Kaka reads as an old Rajput with a beard and a turban | As expected. The talk stays about 6 m away, so it never shows him closer | game | fine |
@@ -675,6 +675,12 @@ Played at normal speed with keys and mouse, in sessions of 80 s that continue fr
 | Seat a man in a dhoti behind Veer in his dhoti on the motorbike | Both astride, cloth over the knees | The passenger rode side-saddle like a woman. Now both sit astride with the dhoti over the thighs | game | fixed |
 | Seat a student in jeans behind Veer on the commuter bike and both scooters | Astride, feet on the rear pegs | As expected | game | fine |
 | Drive the open jeep as Meera in the saree with a woman in a ghagra beside her | Cloth stays inside the jeep | The saree lies along the thighs and ends at her feet. Nothing hangs below the floor | game | fine |
+| Play Veer in the achkan, kurta, Nehru jacket, shirt, and T-shirt with real keys and mouse: stand, run, sprint, aim and fire a pistol, jump, drive the open jeep, ride the motorbike, swim in Pichola | Cloth stays on the body in every pose | As expected in all five. Long hems flare at a sprint and lie along the thighs on a seat | game | fine |
+| Play Veer in his own clothes with a Mewari turban, shades, a mala, and ear studs the same way | Gear stays on the head and neck | As expected | game | fine |
+| Play Meera in the kurti and the salwar suit the same way | Dupatta stays on the shoulder | As expected | game | fine |
+| Play Meera in her own clothes with a borla, jhumkas, a haar, and shades, and look into the jeep from the driver's door | The jhola rests on the seat | Only the top of the bag shows above the cushion. A fix is filmed on the branch `clothes5-veil-bag` but not landed: the bag hangs 6 cm higher and its base meets the seat | game | open |
+| Swim in Pichola as Meera in the lehenga | Cloth floats with her | The odhni rides on the water as one mound over her back | game | open |
+| Drop both heroes 7 m onto the airport apron in ten outfits | They fall, lie, and rise with their cloth on | As expected. Each lost 33 health. The lehenga and saree spread on the ground and gather again | game | fine |
 | Stop a traffic two-wheeler at a junction and look at its lean | It tips onto the rider's left foot | Not watched in traffic | none | open |
 
 ## The Second Tester: Hours Two to Five
