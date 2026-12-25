@@ -659,7 +659,15 @@ export function diya(m: MeshBuilder, x: number, y: number, z: number) {
   bulb(m, x, y + 0.11, z, 0.065, 0.5, 0.44)
 }
 
-function bulb(m: MeshBuilder, x: number, y: number, z: number, r: number, u: number, v: number) {
+export function bulb(
+  m: MeshBuilder,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  u: number,
+  v: number
+) {
   const i = m.n
   m.vert(x, y + r, z, 0, 1, 0, u, v, L.BANDS, WHITE)
   for (let k = 0; k < 3; k++) {
@@ -688,7 +696,7 @@ function bulb(m: MeshBuilder, x: number, y: number, z: number, r: number, u: num
 export function glow(lamps: number[], x: number, y: number, z: number) {
   for (let i = 0; i < lamps.length; i += 3)
     if ((lamps[i] - x) ** 2 + (lamps[i + 2] - z) ** 2 < 130) return
-  lamps.push((Math.floor(x) & 3) === 0 ? x + 1 : x, y, z)
+  lamps.push(warm(x), y, z)
 }
 
 /** A bare bulb under a tin shade on a wall bracket. The spot's y is the height of the bracket. */
@@ -712,6 +720,45 @@ export function wallLamp(m: MeshBuilder, s: Spot, lamps: number[]) {
   bulb(m, x, s.y - 0.1, z, 0.085, 0.5, 0.44)
   glow(lamps, x, s.y - 0.1, z)
 }
+
+/** A street lamp on a tapered concrete pole. It leans over the ground its spot faces. */
+export function lampPole(m: MeshBuilder, s: Spot, lamps: number[], solid: Solid) {
+  m.tube(s.x, s.y - 0.3, s.z, 0.1, 0.06, 6, 6, L.CONCRETE, [178, 172, 162])
+  solid.box(s.x, s.y - 0.3, s.z, 0.12, 5, 0.12, 1, 0)
+  const [x, z] = at(s, 0, 1.3)
+  const y = s.y + 5.8
+  m.bar([s.x, s.y + 5.3, s.z], [x, y, z], 0.03, DARK)
+  m.box(x, y - 0.06, z, 0.13, 0.1, 0.32, s.dx, s.dz, L.PAINT, STEEL, 1, true, true)
+  bulb(m, x, y - 0.1, z, 0.11, 0.5, 0.44)
+  lamps.push(warm(x), y - 0.1, z)
+}
+
+/** A steel mast with six floodlights, as stands in the middle of squares and sports grounds. It lights 20 m in front of it. */
+export function highMast(m: MeshBuilder, s: Spot, lamps: number[], solid: Solid) {
+  const top = s.y + 13
+  m.box(s.x, s.y - 0.4, s.z, 0.45, 0.75, 0.45, s.dx, s.dz, L.CONCRETE, [186, 180, 170], 1 / 2)
+  solid.box(s.x, s.y - 0.4, s.z, 0.45, 6, 0.45, s.dx, s.dz)
+  m.tube(s.x, s.y + 0.3, s.z, 0.17, 0.08, 12.9, 8, L.PAINT, STEEL)
+  for (let k = 0; k < 6; k++) {
+    const [c, n] = [Math.cos((k * Math.PI) / 3), Math.sin((k * Math.PI) / 3)]
+    const [x, z] = [s.x + c * 0.85, s.z + n * 0.85]
+    m.bar([s.x, top, s.z], [x, top, z], 0.03, STEEL)
+    m.box(x, top - 0.22, z, 0.2, 0.2, 0.1, -n, c, L.PAINT, DARK, 1, true, true)
+    bulb(m, x + c * 0.08, top - 0.26, z + n * 0.08, 0.17, 0.5, 0.44)
+  }
+  // Pools lie where the beams fall. Their height is lower than the mast, so roofs round the square stay dark.
+  for (const [u, v] of [
+    [0, 4],
+    [-8, 12],
+    [8, 12]
+  ]) {
+    const [x, z] = at(s, u, v)
+    lamps.push(warm(x), s.y + 7, z)
+  }
+}
+
+/** Moves a lamp off the parts of x that the night map draws cool. */
+const warm = (x: number) => ((Math.floor(x) & 3) === 0 ? x + 1 : x)
 
 /** Festival lights: warm bulbs, or coloured ones. */
 export function lights(m: MeshBuilder, a: V3, b: V3, sag: number, coloured: boolean, gap = 1) {

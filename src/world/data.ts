@@ -791,6 +791,9 @@ export function inOldCity(x: number, z: number) {
   return c
 }
 
+/** True outside the city, where a lane has a lamp here and there and most shops shut at dusk. */
+export const inCountry = (x: number, z: number) => x < -1500 || x > 5200 || z < -4600 || z > 2700
+
 /** Lanes of the old city where nearly every ground floor is a shop: x, z of both ends and half the width. */
 const BAZAARS: readonly (readonly [number, number, number, number, number])[] = [
   [62, -365, 62, -365, 62],

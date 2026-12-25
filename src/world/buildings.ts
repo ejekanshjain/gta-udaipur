@@ -1,4 +1,4 @@
-import { BUILDING, type Building, type Point, USE, ZONE } from './data'
+import { BUILDING, type Building, inCountry, type Point, USE, ZONE } from './data'
 import { agedWall, copiedFront, roofThings, worn } from './facade'
 import { halfBuilt } from './frame'
 import { at3, type BuildContext, type Front, lerp, on, overhang, type Shape, spotOn } from './front'
@@ -1285,7 +1285,8 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
       )
     }
   }
-  if (hash(s.b.seed, 33) < 0.7) glow(c.lamps, ...at3(on(f, f.len / 2, 1.4), s.y + 2.6))
+  if (hash(s.b.seed, 33) < (inCountry(sx, sz) ? 0.2 : 0.7))
+    glow(c.lamps, ...at3(on(f, f.len / 2, 1.4), s.y + 2.6))
   if (s.b.type >= BUILDING.shop && s.floors > 1)
     // Classes, clinics, and dealers upstairs hang their boards between the windows.
     for (let i = 0; i < Math.min(3, s.floors - 1); i++) {

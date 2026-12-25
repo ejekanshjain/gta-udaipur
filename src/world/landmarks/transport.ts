@@ -1,6 +1,7 @@
 import type { Point } from '../data'
 import { L } from '../layers'
 import { hex, type Rgb } from '../mesh'
+import { bulb } from '../props'
 import { type Tiler, TREE } from '../tile'
 import { type Kit, Line, ring, type Storey, TONE, turned, type V3, type Win } from './kit'
 import { outward, Plan } from './lake'
@@ -94,6 +95,12 @@ export function airport(k: Kit, t: Tiler) {
   }
   for (const w of a.stands) strip(k, w, 0.3, y + 0.09, L.PAINT, hex('#e8bf2c'))
   terminal(k, y)
+  // Lights under the canopy, where cars set travellers down.
+  for (let i = 0; i < 6; i++) {
+    const [x, z] = [20916 + i * 14, -4847.5 - i * 1.6]
+    bulb(k.m, x, k.g(x, z) + 4.7, z, 0.2, 0.5, 0.44)
+    k.lamps.push(x, k.g(x, z) + 4.5, z)
+  }
   hangars(k, a.buildings, y)
   tower(k, 21288.5, -4941, y)
   carPark(k, y)

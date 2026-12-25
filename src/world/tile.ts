@@ -19,6 +19,7 @@ import { Ground, SIDE, STEP, sample } from './ground'
 import { byLake, facesLake, lakeFront, lakeRoof, towardsLake } from './lakeside'
 import { CIRCLES, onLandmark, underAwning } from './landmarks/clear'
 import { L } from './layers'
+import { LIGHTS } from './lights'
 import {
   hex,
   intoPatches,
@@ -31,7 +32,7 @@ import {
 } from './mesh'
 import { Occupancy } from './occupancy'
 import { doorPicture } from './paintings'
-import { BAND, bandV, cart, cellUv, mast, panel } from './props'
+import { BAND, bandV, bulb, cart, cellUv, lampPole, mast, panel } from './props'
 import { hash, noise, pick, random } from './rand'
 import { atSquare, PLAZAS, SQUARES } from './squares'
 import { Street, utilities } from './street'
@@ -251,7 +252,7 @@ const SOIL: [number, number, number] = [0, 0, 0]
 /** Turns map data into render and physics geometry. Lives in the mesh worker. */
 export class Tiler {
   readonly ground: Ground
-  private readonly built: Occupancy
+  readonly built: Occupancy
   private readonly street: Street
 
   constructor(readonly w: World) {
@@ -317,6 +318,9 @@ export class Tiler {
     const parking: number[] = []
     const stalls: number[] = []
     this.furniture(m, solid, ox, oz, lamps, parking, stalls)
+    for (const [x, z, a] of LIGHTS)
+      if (within(x, z))
+        lampPole(m, { x, y: g(x, z), z, dx: -Math.cos(a), dz: Math.sin(a) }, lamps, solid)
     const trees = this.trees(tx, tz)
     for (let i = 0; i < trees.length; i += TREE_STRIDE) {
       const k = trees[i]
@@ -1758,6 +1762,7 @@ export class Tiler {
               true,
               true
             )
+            bulb(m, hx, hy - 0.12, hz, 0.1, 0.5, 0.44)
             lamps.push(hx, hy - 0.1, hz)
           }
           if (!main)

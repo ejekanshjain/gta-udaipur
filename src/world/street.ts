@@ -1,5 +1,14 @@
 import { baseHeight, buildingHeight } from './buildings'
-import { BUILDING, type Building, COVER, inOldCity, type Point, ROAD, type World } from './data'
+import {
+  BUILDING,
+  type Building,
+  COVER,
+  inCountry,
+  inOldCity,
+  type Point,
+  ROAD,
+  type World
+} from './data'
 import type { Ground } from './ground'
 import { onLandmark, onYard } from './landmarks/clear'
 import { L } from './layers'
@@ -367,7 +376,7 @@ export class Street {
       const [a, b] = sides
       const k = a && (!b || spin < 0.5) ? 0 : 1
       const lit = sides[k]
-      if (lit && lit.top - y > 4.6 && r() < 0.75) {
+      if (lit && lit.top - y > 4.6 && r() < (inCountry(o.x, o.z) ? 0.14 : 0.75)) {
         const side = k ? 1 : -1
         const [x, , z] = point(k, 0)
         wallLamp(m, { x, y: y + 3.7, z, dx: -o.dx * side, dz: -o.dz * side }, t.lamps)

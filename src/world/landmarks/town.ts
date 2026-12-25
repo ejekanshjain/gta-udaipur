@@ -2,7 +2,18 @@ import { type Point, ROAD } from '../data'
 import { L } from '../layers'
 import { GOLD, hex, type Rgb, shade } from '../mesh'
 import { Occupancy } from '../occupancy'
-import { banner, cart, cellUv, panel, pennants, SIGN_LAYERS, signUv, teaStall } from '../props'
+import {
+  banner,
+  cart,
+  cellUv,
+  highMast,
+  lights,
+  panel,
+  pennants,
+  SIGN_LAYERS,
+  signUv,
+  teaStall
+} from '../props'
 import { random } from '../rand'
 import { type Tiler, TREE } from '../tile'
 import { grow, type Kit, Line, rect, ring, type Storey, TONE, turned, type Win } from './kit'
@@ -515,6 +526,7 @@ export function jagdishChowk(k: Kit) {
   cartAt(64.6, -374.6, 1, 0)
   cartAt(49.6, -353.2, 0.94, 0.34)
   teaStall(k.m, { x: 45.4, y: k.g(45.4, -374.9), z: -374.9, dx: 1, dz: 0 }, r, k.s)
+  highMast(k.m, { x: 56.5, y: k.g(56.5, -374.7), z: -374.7, dx: -1, dz: 0 }, k.lamps, k.s)
   if (!k.fine) return
   // Brass handrails climb the steps on ball-topped posts.
   const steps = new Line(41, -371, 41, -345.5)
@@ -552,6 +564,9 @@ export function jagdishChowk(k: Kit) {
   const g = (x: number, z: number, h: number): [number, number, number] => [x, k.g(x, z) + h, z]
   pennants(k.m, g(56, -376.4, 6.2), g(73.4, -368, 7.4), r)
   pennants(k.m, g(64, -376.4, 6.4), g(60, -348.6, 7), r)
+  // Bulbs hang over the tea stall and the fruit carts by the fence.
+  lights(k.m, g(47.8, -376.3, 4.4), g(56.5, -374.7, 4.6), 0.5, false)
+  lights(k.m, g(56.5, -374.7, 4.6), g(65.6, -376.3, 4.4), 0.5, false)
 }
 
 export function jagdish(k: Kit) {
@@ -562,6 +577,13 @@ export function jagdish(k: Kit) {
   const y = ground + 6.1
   const cz = -357.5
   const yard = rect(0, -371, 41, -345.5)
+  // Floodlights on the terrace wall wash the temple and its steps.
+  for (const [x, z] of [
+    [35, -369],
+    [19, -347],
+    [3, -369]
+  ])
+    k.lamps.push(x, y + 5, z)
   const foot = k.low(yard) - 1
   k.m.cap(yard, y, L.MARBLE, hex('#d9d2c4'), 1 / 3)
   k.s.prism(yard, foot, y)
