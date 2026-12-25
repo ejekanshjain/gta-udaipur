@@ -43,7 +43,13 @@ const HEAT: Record<Crime, number> = {
 }
 const STARS = [14, 45, 95, 170, 280]
 /** Patrol jeeps for each star count, and officers who fight on foot at once. */
-const JEEPS = [0, 1, 2, 3, 4, 5]
+const JEEPS = [0, 1, 2, 3, 4, 4]
+/** Seconds between two jeeps, and seconds out of sight that end the search. A jeep you shake off from four stars on leaves a gap. */
+const CALLS = [0, 5.7, 4.9, 4.1, 8, 7.5]
+const SEARCH = [9, 16, 23, 30, 28, 30]
+/** Seconds the helicopter stays over you before it turns back for fuel, and seconds until it returns. */
+const FUEL = 32
+const REFUEL = 34
 const SHOUTS = [
   'Ruko! Police!',
   'Haath upar! Stay where you are!',
@@ -75,8 +81,11 @@ const NEWS = [
   ],
   ['Two Stars', 'Jeeps ram you now. Armed people get shot at.'],
   ['Three Stars', 'Officers shoot on sight. Keep moving, or fight from cover.'],
-  ['Four Stars', 'The special force joins in. Roadblocks wait ahead, so take the side streets.'],
-  ['Five Stars', 'A helicopter follows you. Hide under a roof or in a narrow lane.']
+  [
+    'Four Stars',
+    'The special force joins in. Smash through the barrier beside a roadblock, or turn off.'
+  ],
+  ['Five Stars', 'A helicopter follows you. Hide under a roof, or break away while it refuels.']
 ]
 
 /** Explains a death in one sentence, with what to try next time. */
@@ -143,6 +152,8 @@ export class Police {
     at: THREE.Vector3
     heading: number
     speed: number
+    /** Seconds of fuel left over you. Below 0 it flies home and looks away. */
+    fuel: number
   } | null = null
   private heliAt = 0
   /** Whether the last hunt ended because they lost you, and not with an arrest or a death. */
@@ -300,7 +311,7 @@ export class Police {
     for (const o of this.feet())
       if (o.up && o.far < 45 * eye * this.g.combat.stealth.shown && this.g.clearView(o.n.pos, p))
         return true
-    if (this.heli) {
+    if (this.heli && this.heli.fuel > 0) {
       const h = this.heli.v.position
       if (
         Math.hypot(h.x - p.x, h.z - p.z) < 75 * eye &&
@@ -343,7 +354,7 @@ export class Police {
     v.lights = night > 0.3
     const d = new Driver(this.g, v)
     d.nerve = Math.min(1, 0.82 + this.stars * 0.05)
-    d.pace = 2.3 + this.stars * 0.3
+    d.pace = 2.3 + Math.min(3, this.stars) * 0.3
     const u: Unit = {
       driver: d,
       crew: this.stars >= 3 ? 3 : 2,
@@ -509,19 +520,14 @@ export class Police {
       )
         continue
       const across = Math.atan2(dx, dz) + Math.PI / 2
-      // On a wide road the second jeep stands a little behind the first, so they overlap from the front.
-      const wide = half > 3.6
-      const off = wide ? half * 0.5 : 0
-      for (const s of wide ? [-1, 1] : [0]) {
-        const [jx, jz] = [x + dz * off * s + dx * s * 1.3, z - dx * off * s + dz * s * 1.3]
-        this.deploy(this.jeep(jx, jz, across + s * 0.2, 'block'))
-      }
-      for (const s of [-1, 1])
-        this.g.debris.barricade(
-          x + dz * (half - 0.6) * s - dx * 4,
-          z - dx * (half - 0.6) * s - dz * 4,
-          across
-        )
+      // Jeeps close one side of the road, or both sides of a wide one. Only light barriers stand in the gap.
+      const side = Math.random() < 0.5 ? -1 : 1
+      const wide = half > 5.5
+      const off = wide ? half - 2.4 : Math.max(0.8, half - 2.2)
+      for (const s of wide ? [-1, 1] : [side])
+        this.deploy(this.jeep(x + dz * off * s, z - dx * off * s, across + s * 0.2, 'block'))
+      for (const o of wide ? [-0.9, 0.9] : [-side * (half - 0.8), -side * (half - 2.6)])
+        this.g.debris.barricade(x + dz * o - dx * 4, z - dx * o - dz * 4, across)
       return true
     }
     return false
@@ -607,7 +613,7 @@ export class Police {
     }
     const evading = this.unseen > 2
     store.set({ evading })
-    if (this.unseen > 9 + this.stars * 7 && !this.floor) {
+    if (this.unseen > SEARCH[this.stars] && !this.floor) {
       this.heat = 0
       this.count()
       store.set({ evading: false })
@@ -676,7 +682,7 @@ export class Police {
       u => u.state !== 'block' && !u.driver.v.dead && (u.crew > 0 || u.out.some(o => o.n.alive))
     ).length
     if (active < JEEPS[this.stars] && time > this.callAt) {
-      this.callAt = time + 6.5 - this.stars * 0.8
+      this.callAt = time + CALLS[this.stars]
       if (!this.afloat) this.dispatch(evading)
       else if (
         this.units.filter(u => u.driver.v.kind === 'policeBoat').length < Math.min(3, this.stars)
@@ -960,7 +966,8 @@ export class Police {
         burst: 0,
         at: v.position.clone(),
         heading: a + Math.PI,
-        speed: 20
+        speed: 20,
+        fuel: FUEL
       }
     }
     const h = this.heli
@@ -976,9 +983,29 @@ export class Police {
     }
     h.angle += dt * 0.32
     const goal = o.goal
-    const tx = goal.x + Math.sin(h.angle) * 34
-    const tz = goal.z + Math.cos(h.angle) * 34
     const { at } = h
+    const off = Math.hypot(at.x - goal.x, at.z - goal.z)
+    if (off < 60 && h.fuel > 0) {
+      h.fuel -= dt
+      if (h.fuel <= 0 && !this.g.missions.active)
+        this.g.notify(
+          'The Helicopter Turns Back',
+          'It needs fuel. Get out of sight before it returns.',
+          'good'
+        )
+    }
+    const home = h.fuel <= 0
+    if (home && off > 330) {
+      fleet.remove(h.v)
+      this.heli = null
+      this.heliAt = time + REFUEL
+      return
+    }
+    // On the way home it flies straight on, away from you.
+    const wide = home ? 420 : 34
+    const way = home ? Math.atan2(at.x - goal.x, at.z - goal.z) : h.angle
+    const tx = goal.x + Math.sin(way) * wide
+    const tz = goal.z + Math.cos(way) * wide
     const d = Math.hypot(tx - at.x, tz - at.z)
     // Fast enough to catch any car, and it slows down gently above you.
     h.speed += THREE.MathUtils.clamp(Math.min(62, d * 0.9 + 6) - h.speed, -30 * dt, 14 * dt)
@@ -992,7 +1019,7 @@ export class Police {
     at.y += (y - at.y) * Math.min(1, dt * 0.8)
     at.z += (tz - at.z) * k
     h.v.moveTo(at.x, at.y, at.z, h.heading, h.speed * 0.3)
-    if (o.seen && d < 40 && time > h.fireAt) {
+    if (o.seen && !home && d < 40 && time > h.fireAt) {
       if (h.burst <= 0) h.burst = 6
       h.burst--
       h.fireAt = time + (h.burst > 0 ? 0.12 : 3 + Math.random() * 2)

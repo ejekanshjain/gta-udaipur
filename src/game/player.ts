@@ -1556,9 +1556,11 @@ export class Player {
     if (by === 'police') {
       // However many officers fire, full health lasts long enough to turn, duck, or drive off.
       const { time, police } = this.g
-      // Doors and seats stop part of it, so a driver who keeps going can break away even from five stars.
+      // Doors and seats stop part of it, and extra officers add nothing while you keep moving, so a good driver can
+      // break away even from five stars.
       const shell = this.vehicle && this.vehicle.spec.class !== 'bike' ? 0.55 : 1
-      const drain = (this.speed > 5 ? 2 + police.stars * 0.35 : 3.5 + police.stars * 0.6) * shell
+      const drain =
+        (this.speed > 5 ? 2 + Math.min(3, police.stars) * 0.35 : 3.5 + police.stars * 0.6) * shell
       this.volley = Math.max(0, this.volley - (time - this.volleyAt) * drain)
       this.volleyAt = time
       amount = Math.min(amount, 16 - this.volley)
