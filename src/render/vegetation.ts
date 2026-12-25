@@ -89,8 +89,9 @@ class TreeShape {
             (Math.floor(cell / GRID) + (Math.floor(corner / 2) + 0.02 + p.uv[j + 1] * 0.96) / 2) /
               GRID
         )
+        // The last number marks leaves with 1. Boughs get a little, so that they fade near the camera too.
         const k = p.bough ? 0.8 : 1
-        this.col.push(k, k, k, 0)
+        this.col.push(k, k, k, p.bough ? 0.25 : 0)
       }
       for (const v of p.index) this.index.push(i0 + v)
     }
@@ -327,7 +328,7 @@ vec3 toLeaf = vWorld - cameraPosition;
 float close = length(toLeaf);
 float ahead = dot(toLeaf, vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]));
 float open = mix(5.0, max(5.0, uSubject), smoothstep(0.82, 0.92, ahead / close));
-if (vLeaf.w > 0.5 && close < open && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(open * 0.55 - 1.5, open, close)) discard;`
+if (vLeaf.w > 0.2 && close < open && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(open * 0.55 - 1.5, open, close)) discard;`
 
 /** Pixels of one species in the sheet of distant trees. */
 const CARD = { w: 512, h: 640 }

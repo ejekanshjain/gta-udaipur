@@ -838,3 +838,5 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Marble by lorry, and the tow truck | A steady hand | Both start and explain themselves. The lorry reached half way with four stars after hitting people, and the test driver cannot back up to a car | game | open |
 | Borrowed Wheels from the first marker | Find a van, take it, and bring it home | Take any vehicle to the kitchen, drive off with 200 gulab jamuns, then 4 km across the city. The delivery was not reached in two sittings | game | open |
 | Stop a lorry under a street tree | You see the road | The crown filled the whole view for ten seconds. Leaves between you and your vehicle open up now | game | fixed |
+| Udaan, find a field and land | A calm end to the story | Passed in 13:00. Down on a field south of the Monsoon Palace at 118 km/h, a short roll, and Veer’s last line, with the plane unharmed | game, four sittings | fine |
+| Drive from Hathipol to Fatehpura at 9:30 pm, 2.2 km | Life on the streets | 44 to 46 fps beside a second game on the same graphics card, no frame over 58 ms, and memory steady at 460 to 525 MB. Nothing blocked the road | game | fine |
