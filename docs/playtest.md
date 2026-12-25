@@ -800,3 +800,6 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Udaan, fly over Udai Sagar | The lake below you while Meera talks about it | The landmark stood on a hill 1.5 km past the lake. It moved to the middle of the water | game | fixed |
 | Udaan, from the railway bend to Fateh Sagar | A calm flight over the city | City Palace, Jag Mandir, Ambrai, and both lakes pass below, 30 to 40 s apart. The leg before it takes 145 s with little to see | game | fine |
 | Eyes on the Hotel, the hint for the photos | You know how to stay unseen | It only said to leave the scooter. It now says to crouch, and names the key | game | fixed |
+| Creep into people at 6, 8.5, 10, 14, and 25 km/h | A nudge, then a knock-down | Nobody falls below 11 km/h and no star comes. At 14 km/h they fall | game | fine |
+| Udaan, find a field and land | You can slow down | At 19% power the plane still flew at 242 km/h, far too fast to touch down. Holding S with the power closed now opens the flaps: 240 to 120 km/h in 12 s | game | fixed |
+| Last Bus Home, start to finish | A race through traffic to Hiran Magri | Won in 4:25 for gold and ₹1,300, after a start that lost 18 s. The other buses fell behind at the station road and never came back, so it is on the easy side | game | fine |
