@@ -32,6 +32,8 @@ export interface Ribbons {
   nrm: Int8Array
   uv: Uint16Array
   tint: Uint8Array
+  /** The colour of all the hair a strand grows among, which it takes when it is too thin to tell apart. */
+  mass: Uint8Array
   si: Uint8Array
   sw: Uint8Array
   index: Uint16Array
@@ -48,6 +50,7 @@ export function growStrands(s: StrandData | null, soft: SoftCards): Ribbons {
   const nrm = new Int8Array(n * 4)
   const uv = new Uint16Array(n * 2)
   const tint = new Uint8Array(n * 4)
+  const mass = new Uint8Array(n * 4)
   const si = new Uint8Array(n * 4)
   const sw = new Uint8Array(n * 4)
   const index = new Uint16Array(soft.index.length + (points - cards) * 6)
@@ -66,6 +69,9 @@ export function growStrands(s: StrandData | null, soft: SoftCards): Ribbons {
   }
   if (s) {
     const tones = s.tones.map(t => t.map(rgb))
+    // Scalp, beard, and brows each average their own strands.
+    const sum = tones.map(() => [0, 0, 0, 0])
+    const first = loose.size
     let p = 0
     let o = loose.size
     for (let c = 0; c < cards; c++) {
@@ -103,6 +109,10 @@ export function growStrands(s: StrandData | null, soft: SoftCards): Ribbons {
           for (let k = 0; k < 3; k++)
             tint[o * 4 + k] = Math.min(255, (dark[k] + ((pale[k] - dark[k]) * grey) / 255) * lit)
           tint[o * 4 + 3] = 255
+          mass[o * 4 + 3] = cell >> 4
+          // Light adds up, not paint: a few pale hairs lift a dark beard more than their share.
+          for (let k = 0; k < 3; k++) sum[cell >> 4][k] += (tint[o * 4 + k] / 255) ** 2.2 * w
+          sum[cell >> 4][3] += w
           si[o * 4] = s.bone[p * 3]
           si[o * 4 + 1] = s.bone[p * 3 + 1]
           sw[o * 4] = s.bone[p * 3 + 2]
@@ -116,8 +126,12 @@ export function growStrands(s: StrandData | null, soft: SoftCards): Ribbons {
         }
       }
     }
+    for (let v = first; v < n; v++) {
+      const t = sum[mass[v * 4 + 3]]
+      for (let k = 0; k < 3; k++) mass[v * 4 + k] = (t[k] / (t[3] || 1)) ** (1 / 2.2) * 255
+    }
   }
-  return { pos, nrm, uv, tint, si, sw, index }
+  return { pos, nrm, uv, tint, mass, si, sw, index }
 }
 
 const HANDS = new Set([BONE.L_Hand, BONE.R_Hand])

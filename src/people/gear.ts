@@ -197,7 +197,7 @@ export class Cuts {
       at: join(Int16Array, 'at'),
       dir: join(Int8Array, 'dir'),
       bone: join(Uint8Array, 'bone'),
-      tones: this.tones.map((t, i) => (i < 2 && DYE[dye]) || t)
+      tones: this.tones.map((t, i) => (i !== 2 && DYE[dye]) || t)
     }
     g = ribbons(growStrands(strands, BARE))
     this.grown.set(key, g)

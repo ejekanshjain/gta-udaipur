@@ -665,6 +665,10 @@ Played at normal speed with keys and mouse, in sessions of 80 s that continue fr
 | Play Veer in the dhoti and kurta the same way | Nothing passes through legs or saddle | Fine on foot and on the horse | game | fine |
 | Sit either hero on a standing motorbike | Seated, with a foot down | Both stand astride it with straight legs | game | open |
 | Swim, fall, and the other shop outfits with real keys, the elders' walk, and Kaka in a mission talk | Cloth stays on the body | Not played | none | open |
+| Stand Kaka Bhanwar 2 m, 3 m, and 4.5 m from the camera at Jagdish Chowk, at 10:00 and at 21:00 | A grey beard and a white Rajput moustache at every distance | At 2 and 3 m the beard was loose dark and pale wire on bare skin. Now it is one grey mass with the moustache clear above it, and it matches the look at 4.5 m | game | fixed |
+| Look at Kaka from the front on the people test page, 0.9 m away | The parted beard lies along the jaw | Hairs stood straight out from both cheeks like spikes. Now they are combed towards the ears | test page | fixed |
+| New game: walk to Kaka's marker with W, press E, and watch the first two lines, by day and at dusk | Kaka reads as an old Rajput with a beard and a turban | As expected. The talk stays about 6 m away, so it never shows him closer | game | fine |
+| Stand the sadhu 2 m, Ustad Rahim 3 m, and Meera 4.5 m from the camera at Jagdish Chowk at 10:00 | Beards and hair are a mass, with no sparkle | As expected | game | fine |
 
 ## The Second Tester: Hours Two to Five
 

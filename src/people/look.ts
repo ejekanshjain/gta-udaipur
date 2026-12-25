@@ -309,6 +309,7 @@ export function ribbons(r: Ribbons) {
   g.setAttribute('normal', new THREE.BufferAttribute(r.nrm, 4, true))
   g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2, true))
   g.setAttribute('tint', new THREE.BufferAttribute(r.tint, 4, true))
+  g.setAttribute('mass', new THREE.BufferAttribute(r.mass, 4, true))
   g.setAttribute('skinIndex', new THREE.BufferAttribute(r.si, 4))
   g.setAttribute('skinWeight', new THREE.BufferAttribute(r.sw, 4, true))
   g.setIndex(new THREE.BufferAttribute(r.index, 1))
@@ -347,16 +348,23 @@ function hairMaterial(map: THREE.Texture, strands: THREE.Texture, lid: { value: 
   patch(m, 'person-hair', {
     fill: true,
     uniforms: { tStrands: { value: strands }, uLid: lid },
-    vertexHead: 'attribute vec4 tint; varying vec4 vTint; varying float vUnder; uniform vec4 uLid;',
-    vertex: `vTint = tint; vUnder = dot(position / ${STEPS}.0, uLid.xyz) + uLid.w;`,
-    fragmentHead: 'uniform sampler2D tStrands; varying vec4 vTint; varying float vUnder;',
+    vertexHead:
+      'attribute vec4 tint; attribute vec3 mass; varying vec4 vTint; varying vec3 vMass; varying float vUnder; uniform vec4 uLid;',
+    vertex: `vTint = tint; vMass = mass; vUnder = dot(position / ${STEPS}.0, uLid.xyz) + uLid.w;`,
+    fragmentHead:
+      'uniform sampler2D tStrands; varying vec4 vTint; varying vec3 vMass; varying float vUnder;',
     map: `
       if (vUnder > 0.0) discard;
       vec4 lock = texture2D(tStrands, vMapUv), card = texture2D(map, vMapUv);
       // Single strands stand out from the mass: the sheet's own light and dark, pushed apart.
       float strand = lock.r * lock.r * 2.6;
       strand = mix(strand, strand * strand * 1.15, 0.6);
-      vec4 texel = vTint.a > 0.5 ? vec4(pow(vTint.rgb, vec3(2.2)) * strand, min(1.0, lock.a * 1.25)) : card;
+      // A lock under three pixels wide cannot show its strands. Dark and pale ones would sparkle like wire on the skin,
+      // so it takes the colour of all the hair around it and closes up, as hair does from a few steps away.
+      float thin = smoothstep(3.6, 1.3, 0.117 / max(fwidth(vMapUv.x), 1e-5));
+      vec3 own = mix(pow(vTint.rgb, vec3(2.2)) * strand, pow(vMass, vec3(2.2)) * 0.74, thin);
+      float cover = min(1.0, lock.a * mix(1.25, 3.2, thin));
+      vec4 texel = vTint.a > 0.5 ? vec4(own, cover) : card;
       if (texel.a < 0.02) discard;
       diffuseColor *= texel;`,
     // Cards have no back: both sides take the light of the head they lie on.
@@ -364,7 +372,7 @@ function hairMaterial(map: THREE.Texture, strands: THREE.Texture, lid: { value: 
       // Oiled hair shines in a band across the strands. Each strand tips the band a little, so it breaks up.
       roughnessFactor = 0.42;
       vec3 run = normalize(dFdx(vViewPosition) * dFdy(vMapUv.y) - dFdy(vViewPosition) * dFdx(vMapUv.y) + 1e-7);
-      normal = normalize(normal + run * (lock.g - 0.5) * 0.7 * vTint.a);`
+      normal = normalize(normal + run * (lock.g - 0.5) * 0.7 * vTint.a * (1.0 - thin));`
   })
   const compile = m.onBeforeCompile
   m.onBeforeCompile = (s, r) => {

@@ -353,6 +353,8 @@ Object.assign(window, {
   people,
   cast,
   camera,
+  scene,
+  renderer,
   THREE,
   stats: () => ({ cost, ...renderer.info.render })
 })

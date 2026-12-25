@@ -79,7 +79,7 @@ These fields in `bake_people_looks.mjs` shape a face:
 
 - `sculpt` moves the nose, jaw, cheeks, brow, and lips by millimetres.
 - `face` takes the shape of another avatar's face, and `paintFace` takes its skin.
-- `strands` picks the haircut, beard, and moustache. `greying` sets the share of pale hairs.
+- `strands` picks the haircut, beard, and moustache. `greying` sets the share of pale hairs. `beardGrey` does the same for the beard, and `moustacheGrey` for a moustache that is whiter than the beard under it.
 
 Open `dev/people.html` to check the result. `dev/people.html?view=portrait&look=retainer&hours=13,17.5,21&dist=0.75` frames faces in the game's own light.
 

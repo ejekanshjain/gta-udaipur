@@ -1066,7 +1066,8 @@ export const LOOKS = [
     },
     greying: { pale: '#d6d1c6', share: 0.7 },
     // Iron grey, parted at the chin and brushed up to the ears in the Rajput way.
-    beardGrey: { dark: '#3f3a35', pale: '#cbc5b8', share: 0.55 },
+    beardGrey: { dark: '#3f3a35', pale: '#cbc5b8', share: 0.78 },
+    moustacheGrey: { pale: '#dedad0', share: 0.94 },
     ...kurta({ color: '#e2d6bd', slot: undefined }),
     head: 'Male_Adult_05',
     face: 'Male_Adult_21',

@@ -141,14 +141,18 @@ const TASH = {
   }
 }
 
-/** Dark colour, pale colour, and share of pale hairs for the scalp, the beard, and the brows. */
+/**
+ * Dark colour, pale colour, and share of pale hairs for the scalp, the beard, and the brows. A look with
+ * moustacheGrey adds a fourth set, because a moustache often whitens before the beard under it.
+ */
 export const tones = look => {
   const hair = { dark: look.hair ?? '#3a2618', pale: '#d8d3ca', share: 0, ...look.greying }
   const beard = { ...hair, dark: look.beard ?? hair.dark, ...look.beardGrey }
   return [
     hair,
     beard,
-    { ...hair, dark: look.browColor ?? '#120d0a', share: hair.share * 0.35, ...look.browGrey }
+    { ...hair, dark: look.browColor ?? '#120d0a', share: hair.share * 0.35, ...look.browGrey },
+    ...(look.moustacheGrey ? [{ ...beard, ...look.moustacheGrey }] : [])
   ]
 }
 
@@ -495,6 +499,7 @@ export class Hair {
     if (lashes) this.lashes(lashes)
     this.tone = 1
     for (const b of [beard].flat()) if (b) this.beard(b)
+    if (this.tones.length > 3) this.tone = 3
     if (moustache) this.moustache(moustache)
   }
 
@@ -652,14 +657,12 @@ export class Hair {
         free: hang,
         turn: (p, u) => {
           const n = this.normal(p)
-          if (part)
-            return unit(
-              add(add([s * part * 1.1, -0.55 + u * 0.7 * part, -0.5 * part], n, 0.3), [
-                this.jitter(0.15),
-                0,
-                0
-              ])
-            )
+          if (part) {
+            // The comb lays the hair along the jaw towards the ear, so it may lift a little but not stand out from the cheek.
+            const sweep = [s * part * 1.1, -0.55 + u * 0.7 * part, -0.5 * part]
+            const out = sweep[0] * n[0] + sweep[1] * n[1] + sweep[2] * n[2]
+            return unit(add(add(sweep, n, 0.1 - Math.max(0, out) * 0.9), [this.jitter(0.1), 0, 0]))
+          }
           // Down the jaw, drawing together under the chin as it gets longer.
           const pull = hang ? -p[0] * 6 * u : 0
           return unit(
