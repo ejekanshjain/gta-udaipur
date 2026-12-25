@@ -894,22 +894,23 @@ export class Tiler {
       const hw = w.edgeWidth[e] / 2 + (detail < 0 ? 1 : 0)
       const one = !!(w.edgeFlags[e] & 1)
       const old = cls >= ROAD.street
+      const walled = inOldCity(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1])
       const layer =
         cls === ROAD.track
           ? L.DIRT
           : cls === ROAD.rail
             ? L.GRAVEL
-            : cls === ROAD.foot
+            : cls === ROAD.foot && !walled
               ? L.PAVER
-              : old || inOldCity(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1])
+              : old || walled
                 ? L.ROAD_OLD
                 : one
                   ? L.ROAD_ONE
                   : L.ROAD_TWO
       const col: Rgb =
         cls === ROAD.foot
-          ? inOldCity(w.nodes[w.edgeA[e] * 2], w.nodes[w.edgeA[e] * 2 + 1])
-            ? [134, 128, 120]
+          ? walled
+            ? OLD_TARMAC
             : [225, 214, 194]
           : cls === ROAD.track
             ? [235, 225, 205]

@@ -1279,8 +1279,8 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
         0.15,
         f.dx,
         f.dz,
-        L.ASHLAR,
-        [214, 204, 184],
+        L.PAVER,
+        [176, 167, 152],
         1 / 2
       )
     }

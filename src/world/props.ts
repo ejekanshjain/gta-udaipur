@@ -1082,7 +1082,7 @@ export function meters(m: MeshBuilder, s: Spot, top: number, r: () => number) {
       s.dx,
       s.dz,
       L.PAINT,
-      i ? [206, 204, 196] : [92, 98, 104],
+      i ? [158, 154, 144] : [92, 98, 104],
       1
     )
   }

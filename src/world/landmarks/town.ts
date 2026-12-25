@@ -590,7 +590,19 @@ export function jagdish(k: Kit) {
   for (let i = 0; i < 4; i++) {
     const f = new Line(...yard[i], ...yard[(i + 1) % 4])
     // Old whitewash over marble, with a heavy moulding halfway and a panelled wall above it.
-    k.panel(f, 0, f.len, foot, y, 0, L.STAINED, wash)
+    // Blind arches line the long walls, where children sell water and dogs sleep.
+    const niche: Win = {
+      w: 1.5,
+      h: 2.3,
+      sill: 0,
+      gap: 3.4,
+      kind: 'cusp',
+      fill: 'white',
+      depth: 0.22
+    }
+    const row = i === 1 || !k.fine ? [] : k.row(0.6, f.len - 0.6, ground + 0.5, niche)
+    k.wall(f, 0, f.len, foot, y - 2.9, row, L.STAINED, wash, pale2)
+    k.panel(f, 0, f.len, y - 2.9, y, 0, L.STAINED, wash)
     for (const [h, t, o] of [
       [y - 0.3, 0.3, 0.22],
       [y - 2.75, 0.22, 0.4],
@@ -633,6 +645,10 @@ export function jagdish(k: Kit) {
     )
     k.eave(f, 0, f.len, top - 0.2, 0.9, wash, 1.6, 0.1)
     k.crown(f, 0, f.len, top, 'plain', wash)
+    // A wall closes the open end of the row, or you see the awnings edge on through it.
+    const end = s0 ? f.len : 0
+    k.bar(f, end - 0.12, end + 0.12, ground - 1, top, -deep, 0.05, L.STAINED, wash)
+    k.block(f, end - 0.12, end + 0.12, ground - 1, top, -deep, 0.05)
     for (const [i, c] of ['#c8452f', '#2f7f86', '#d9a02c'].entries()) {
       const [a, b, h] = [i * w + 0.35, (i + 1) * w - 0.35, top - 0.95]
       k.face(
@@ -653,6 +669,18 @@ export function jagdish(k: Kit) {
         L.STRIPE,
         shade(hex(c), 0.6)
       )
+      // The cloth hangs down in front and at both sides, so it never shows as a bare edge.
+      k.panel(f, a, b, h - 1.02, h - 0.75, 1.7, L.STRIPE, hex(c))
+      for (const e of [a, b])
+        k.face(
+          f.at(e, h, 0.1),
+          f.at(e, h - 0.3, 0.1),
+          f.at(e, h - 1.02, 1.7),
+          f.at(e, h - 0.75, 1.7),
+          [e === a ? -f.dx : f.dx, 0, e === a ? -f.dz : f.dz],
+          L.STRIPE,
+          shade(hex(c), 0.85)
+        )
     }
   }
   for (const s of [8.5, 15.5]) {
@@ -1451,13 +1479,15 @@ function dial(k: Kit, f: Line, s: number, y: number, r: number) {
  */
 export function gangaurChowk(k: Kit) {
   const r = random(4120)
-  const worn = hex('#b9ad98')
   const old = hex('#9d9585')
-  // Paving of three ages breaks up the slope: worn slabs down the middle, cobbles at the houses.
-  k.drape(rect(-116, -416.5, -104, -399), L.PAVER, worn, 0.04)
+  // Cobbles survive at the houses and round the tree. Tarmac covers the rest.
   k.drape(rect(-104, -412, -100.6, -398.2), L.COBBLE, old, 0.04)
   k.drape(rect(-126, -402, -116, -398), L.COBBLE, old, 0.04)
   k.drape(ring(-120.3, -405.6, 5, 10), L.COBBLE, shade(old, 0.92), 0.05)
+  // The ring of floodlights that rises over the gate in photos.
+  highMast(k.m, { x: -116.6, y: k.g(-116.6, -398.3), z: -398.3, dx: 1, dz: 0 }, [], k.s)
+  // Shops and house lamps light this square already, so the mast adds one pool in the dark middle.
+  k.lamps.push(-110.5, k.g(-110, -408) + 7, -408)
   // The banyan stands on a chabutra with two steps, where people sit through the afternoon.
   const [tx, tz] = [-120.3, -405.6]
   const base = k.low(ring(tx, tz, 3.4, 8)) - 0.6

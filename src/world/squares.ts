@@ -188,6 +188,13 @@ export const SQUARES: readonly Square[] = [
 
 /** Squares with one sheet of tarmac from wall to wall, as convex outlines of x, z. Outlines may overlap. */
 export const PLAZAS: readonly (readonly Point[])[] = [
+  // The slope at the gate of Gangaur Ghat, where the story starts. Photos show tarmac right up to its walls.
+  [
+    [-128, -417],
+    [-100.6, -413],
+    [-100.6, -397.8],
+    [-128, -397.2]
+  ],
   // Jagdish Chowk, and its mouth towards Gangaur Ghat.
   [
     [44, -377],

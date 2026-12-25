@@ -216,7 +216,16 @@ export function terrainMaterial(
       vec3 c = dirt * w.x;
       if (w.y > 0.02) c += mix(mat(gp / 2.6, ${L.GRASS}.0), mat(gp / 2.3, ${L.LUSH}.0) * vec3(1.0, 0.86, 0.9), smoothstep(0.35, 0.9, w.y)) * w.y;
       if (w.z > 0.02) c += mat(gp / 6.5, ${L.ROCK}.0) * w.z;
-      if (w.w > 0.02) c += mat(gp / 2.6, ${L.PAVER}.0) * w.w;
+      if (w.w > 0.02) {
+        vec3 slab = mat(gp / 2.6, ${L.PAVER}.0);
+        // The mesher tints the old city's open ground dark. There, worn tarmac and grit have buried most of the old slabs.
+        float old = smoothstep(0.7, 0.64, vTint.r);
+        if (old > 0.0) {
+          float lost = smoothstep(0.34, 0.46, blobs(gp / 6.3) * 0.65 + blobs(gp / 1.7) * 0.35);
+          slab = mix(slab, mix(mat(gp / 9.0, ${L.SQUARE}.0), dirt * 1.1, smoothstep(0.62, 0.8, blobs(gp.yx / 4.1 + 9.0)) * 0.55) * 1.15, lost * old);
+        }
+        c += slab * w.w;
+      }
       // A second, larger sample breaks up visible tiling.
       float macro = dot(mat(gp.yx / 61.0 + 0.37, ${L.GRASS}.0), vec3(0.333));
       c *= mix(1.0, 0.55 + macro * 1.4, 0.6);
