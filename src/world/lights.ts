@@ -3,7 +3,6 @@ export type Light = readonly [x: number, z: number, heading: number]
 
 /** Written by tools/light_places.ts. Don't edit by hand. */
 export const LIGHTS: readonly Light[] = [
-  [-112, -401.5, 3.14],
   [-44.3, 126.7, 3.53],
   [787.7, -2659.8, 3.53],
   [-2486.9, -1592.4, 6.48],

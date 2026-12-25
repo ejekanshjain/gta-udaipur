@@ -10,7 +10,7 @@ import {
   type World
 } from './data'
 import type { Ground } from './ground'
-import { onLandmark, onYard } from './landmarks/clear'
+import { atDoor, onLandmark, onYard } from './landmarks/clear'
 import { L } from './layers'
 import { type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import type { Occupancy } from './occupancy'
@@ -866,7 +866,10 @@ export class Street {
         const p = (f: typeof o, k: number): Point => [f.x - f.dz * k * side, f.z + f.dx * k * side]
         const a = p(o, d)
         const b = p(q, d)
-        let clear = !onLandmark(a[0], a[1]) && !onYard(a[0], a[1]) && !this.taken(a[0], a[1])
+        const half: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+        let clear = ![a, half, b].some(
+          ([x, z]) => onLandmark(x, z) || onYard(x, z) || atDoor(x, z) || this.taken(x, z)
+        )
         for (const k of [d - 0.4, d + 2.5, d + 6]) {
           const u = p(o, k)
           const v = p(q, k)

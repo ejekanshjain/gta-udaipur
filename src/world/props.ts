@@ -542,7 +542,12 @@ export const SIGN_LAYERS = [
   L.SIGN_7,
   L.SIGN_8,
   L.SIGN_9,
-  L.SIGN_10
+  L.SIGN_10,
+  L.SIGN_11,
+  L.SIGN_12,
+  L.SIGN_13,
+  L.SIGN_14,
+  L.SIGN_15
 ]
 
 /** The part of its layer that shows board n. */
@@ -552,6 +557,31 @@ export const signUv = (n: number): Uv => [
   1,
   (8 - (n % 8)) / 8 - 0.004
 ]
+
+/** Boards that already hang in each mesh, as number, x, and z of every one. */
+const HUNG = new WeakMap<MeshBuilder, number[]>()
+/** Two boards this close with one name look like a mistake. */
+const APART = 90 ** 2
+
+/** Picks a board that hangs nowhere near x, z yet, or the one whose twin is farthest. r is 0 to 1 and sets which is asked first. */
+export function newBoard(m: MeshBuilder, list: readonly number[], x: number, z: number, r: number) {
+  const hung = HUNG.get(m) ?? []
+  HUNG.set(m, hung)
+  const from = Math.floor(r * list.length)
+  let best = list[0]
+  let far = -1
+  for (let i = 0; i < list.length && far < APART; i++) {
+    const n = list[(from + i) % list.length]
+    let d = 1e9
+    for (let k = 0; k < hung.length; k += 3)
+      if (hung[k] === n) d = Math.min(d, (hung[k + 1] - x) ** 2 + (hung[k + 2] - z) ** 2)
+    if (d <= far) continue
+    far = d
+    best = n
+  }
+  hung.push(best, x, z)
+  return best
+}
 
 /** A cloth banner on a rope from a to b. It reads from both sides. */
 export function banner(m: MeshBuilder, a: Point, b: Point, y: number, n: number) {

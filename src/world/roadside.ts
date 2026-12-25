@@ -4,6 +4,7 @@ import {
   at,
   glow,
   lights,
+  newBoard,
   panel,
   planter,
   SIGN_LAYERS,
@@ -26,15 +27,15 @@ interface Site {
 
 /** Each trade of a roadside row: its shopfront and the boards that suit it. */
 const TRADES: readonly { front: number; boards: readonly number[] }[] = [
-  { front: L.SH_GARAGE, boards: [10, 11, 41, 77, 83] },
-  { front: L.SH_GARAGE, boards: [83, 11, 41, 10] },
-  { front: L.SH_GLASS_B, boards: [73, 73, 33, 87] },
-  { front: L.SH_GLASS, boards: [84, 13, 77, 76] },
-  { front: L.SH_KIRANA, boards: [3, 5, 36, 86] },
-  { front: L.SH_SHUT_A, boards: [72, 81, 79, 15, 80] },
-  { front: L.SH_SHUT_B, boards: [79, 81, 37, 26] },
-  { front: L.SH_GLASS_B, boards: [74, 80, 82, 85] },
-  { front: L.SH_SHUT_A, boards: [33, 87, 76, 72] }
+  { front: L.SH_GARAGE, boards: [10, 112, 11, 113, 41, 118, 77, 83] },
+  { front: L.SH_GARAGE, boards: [83, 115, 11, 119, 41, 10] },
+  { front: L.SH_GLASS_B, boards: [73, 88, 33, 90, 87, 91] },
+  { front: L.SH_GLASS, boards: [84, 114, 13, 116, 77, 117, 76] },
+  { front: L.SH_KIRANA, boards: [3, 96, 5, 99, 36, 103, 86] },
+  { front: L.SH_SHUT_A, boards: [72, 104, 81, 109, 79, 15, 106, 80] },
+  { front: L.SH_SHUT_B, boards: [79, 125, 81, 37, 111, 26] },
+  { front: L.SH_GLASS_B, boards: [74, 105, 80, 107, 82, 85] },
+  { front: L.SH_SHUT_A, boards: [33, 95, 87, 89, 76, 72] }
 ]
 const PAINTS = ['#f0e4c4', '#e6e6e0', '#cfe0dc', '#f2d2b4', '#dfe3ee', '#f4ecd6', '#e3c9a0'].map(
   hex
@@ -89,7 +90,7 @@ export function shopRow(
     const u = -half + (i * 2 + 1) * w
     const [a, b] = [at(s, u - w + 0.08, 0.02), at(s, u + w - 0.08, 0.02)]
     panel(m, a, b, floor, floor + 2.6, [0, 0, 1, 0.86], t.front)
-    const board = pick(t.boards, r())
+    const board = newBoard(m, t.boards, ...a, r())
     panel(
       m,
       at(s, u - w + 0.12, 0.1),

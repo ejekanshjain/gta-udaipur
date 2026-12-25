@@ -701,6 +701,11 @@ export class Tiler {
           r *= 0.66
           gr *= 0.66
           b *= 0.68
+        } else if (look[3] > 60) {
+          // Newer streets are cement near the houses and trodden dust between them.
+          const dust = Math.min(0.92, 0.4 + noise(x / 13, z / 13, 9) * 0.75)
+          look[0] += look[3] * dust
+          look[3] *= 1 - dust
         }
         const v = 0.86 + noise(x / 37, z / 37, 5) * 0.16 + noise(x / 9, z / 9, 6) * 0.08
         // Outside parks and paving, the satellite decides how green the ground is and what colour the soil takes.

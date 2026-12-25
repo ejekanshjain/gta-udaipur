@@ -1,5 +1,5 @@
 import { JUMPS } from '../../game/activities/stunts.data'
-import { GROUNDS } from '../../game/economy/places'
+import { ATMS, BUSINESSES, GROUNDS, HOMES, SHOPS } from '../../game/economy/places'
 
 /** Islands of the newer city's circles whose centres circles.ts builds, as x, z, and radius. */
 export const CIRCLES = {
@@ -114,6 +114,15 @@ const BOXES: readonly (readonly [number, number, number, number])[] = [
   [20862, -4790, 21145, -4568],
   [21180, -4910, 21318, -4804]
 ]
+
+/** Where customers stand: 1.5 m in front of every counter, door, and cash machine. */
+const DOORS = [...SHOPS, ...HOMES, ...BUSINESSES, ...ATMS].map(
+  s => [s.x + s.dz * 1.5, s.z - s.dx * 1.5] as const
+)
+
+/** True on the ground in front of a counter, which walls and stalls must leave open. */
+export const atDoor = (x: number, z: number) =>
+  DOORS.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 16)
 
 /** True close to a shop, where a tree's crown would hang in front of the counter. */
 export const underAwning = (x: number, z: number) =>

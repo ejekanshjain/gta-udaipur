@@ -216,7 +216,7 @@ export function terrainMaterial(
       vec3 c = dirt * w.x;
       if (w.y > 0.02) c += mix(mat(gp / 2.6, ${L.GRASS}.0), mat(gp / 2.3, ${L.LUSH}.0) * vec3(1.0, 0.86, 0.9), smoothstep(0.35, 0.9, w.y)) * w.y;
       if (w.z > 0.02) c += mat(gp / 6.5, ${L.ROCK}.0) * w.z;
-      if (w.w > 0.02) {
+      if (w.w > 0.05) {
         vec3 slab = mat(gp / 2.6, ${L.PAVER}.0);
         // The mesher tints the old city's open ground dark. There, worn tarmac and grit have buried most of the old slabs.
         float old = smoothstep(0.7, 0.64, vTint.r);

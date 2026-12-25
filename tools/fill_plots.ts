@@ -164,7 +164,10 @@ const KINDS = {
 type Use = keyof typeof KINDS | 'open'
 
 /** What fills a stretch, by its road and its area. A larger share comes up more often. */
-const MIX: Record<'main' | 'side' | 'colony' | 'works', readonly (readonly [Use, number])[]> = {
+const MIX: Record<
+  'main' | 'side' | 'colony' | 'lane' | 'works',
+  readonly (readonly [Use, number])[]
+> = {
   main: [
     ['shops', 46],
     ['market', 16],
@@ -190,6 +193,14 @@ const MIX: Record<'main' | 'side' | 'colony' | 'works', readonly (readonly [Use,
     ['flats', 6],
     ['frame', 6],
     ['open', 14]
+  ],
+  // A street without a name: homes, a corner shop, and plots that still wait for their owners.
+  lane: [
+    ['home', 58],
+    ['shops', 6],
+    ['flats', 5],
+    ['frame', 7],
+    ['open', 24]
   ],
   works: [
     ['shops', 24],
@@ -243,8 +254,15 @@ function meets(p: Plot, q: Plot) {
   return true
 }
 
-/** True where the ground under a plot is free, level, and part of the city. */
-function free(p: Plot, back: number) {
+/** The same for streets without a name and for second rows. Only ground that the map calls town counts. */
+const CLOSE: Partial<Record<number, number>> = {
+  [COVER.urban]: 22,
+  [COVER.suburb]: 40,
+  [COVER.paved]: 22
+}
+
+/** True where the ground under a plot is free, level, and part of the city. close asks for more houses around. */
+function free(p: Plot, back: number, close = false) {
   const pts = plotCorners(p)
   const wide = plotCorners({ ...p, width: p.width + 0.7, depth: p.depth + 0.7 })
   let low = 1e9
@@ -252,8 +270,15 @@ function free(p: Plot, back: number) {
   const [nx, nz] = [Math.sin(p.turn), Math.cos(p.turn)]
   const hd = p.depth / 2
   const c = w.coverAt(p.x, p.z)
-  const need = TOWN[c]
+  const need = close ? CLOSE[c] : TOWN[c]
   if (need === undefined || around(p.x, p.z).n < need) return false
+  // Most places fail at a corner or on another plot, so these cheap questions come first.
+  for (const [x, z] of pts)
+    if (kept.has(cell(x, z)) || built.at(x, z) || room(x, z) < 0) return false
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++)
+      for (const q of near.get(area(p.x + i * AREA, p.z + j * AREA)) ?? [])
+        if (meets(p, q)) return false
   // The yard in front must be free as well, apart from the strip that the road keeps.
   const nu = Math.ceil((p.width + 0.7) / 0.8)
   for (let v = -hd - 0.9; v <= hd + Math.max(0, back - 3.6); v += 0.8)
@@ -287,21 +312,18 @@ function free(p: Plot, back: number) {
     low = Math.min(low, y)
     high = Math.max(high, y)
   }
-  if (high - low > 2.4) return false
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++)
-      for (const q of near.get(area(p.x + i * AREA, p.z + j * AREA)) ?? [])
-        if (meets(p, q)) return false
-  return true
+  return high - low <= 2.4
 }
 
 const o = { x: 0, z: 0, dx: 0, dz: 0 }
+const named = (e: number) => !!w.h.names[w.edgeName[e]]
 const order = [...w.edgeClass.keys()]
   .filter(e => {
     const c = w.edgeClass[e]
-    return !w.deck[e] && (c <= ROAD.tertiary || (c <= ROAD.service && !!w.h.names[w.edgeName[e]]))
+    return !w.deck[e] && (c <= ROAD.street || (c <= ROAD.service && named(e)))
   })
-  .sort((a, b) => w.edgeClass[a] - w.edgeClass[b] || a - b)
+  // Main roads choose first, then named streets, then the rest.
+  .sort((a, b) => w.edgeClass[a] - w.edgeClass[b] || Number(named(b)) - Number(named(a)) || a - b)
 
 /** The last school on each kilometre square, so that no road has two in sight of each other. */
 const schools: Point[] = []
@@ -310,6 +332,7 @@ for (const e of order) {
   const cls = w.edgeClass[e]
   const len = w.edgeLen[e]
   const hw = w.edgeWidth[e] / 2
+  const lane = cls === ROAD.street && !named(e)
   for (const side of [-1, 1]) {
     const r = random(e * 613 + side)
     let use: Use = 'open'
@@ -319,6 +342,10 @@ for (const e of order) {
     for (let s = 2; s < len - 2; ) {
       w.along(e, s, o)
       if (o.x < CITY.x0 || o.x > CITY.x1 || o.z < CITY.z0 || o.z > CITY.z1 || inOldCity(o.x, o.z)) {
+        s += 10
+        continue
+      }
+      if (lane && CLOSE[w.coverAt(o.x, o.z)] === undefined) {
         s += 10
         continue
       }
@@ -343,7 +370,9 @@ for (const e of order) {
               ? 'main'
               : cls === ROAD.tertiary
                 ? 'side'
-                : 'colony'
+                : lane
+                  ? 'lane'
+                  : 'colony'
         use = choose(MIX[mix], r())
         paint = Math.floor(r() * 256)
         if (
@@ -386,7 +415,7 @@ for (const e of order) {
               depth,
               seed: kind === 'shops' ? Math.floor(r() * 256) : (paint + Math.floor(s)) & 255
             }
-            if (!free(p, k.back + slack)) continue
+            if (!free(p, k.back + slack, lane)) continue
             plots.push(p)
             const a = near.get(area(p.x, p.z))
             if (a) a.push(p)
@@ -403,10 +432,42 @@ for (const e of order) {
         }
         if (done) break
       }
-      if (!done) s += 1
+      if (!done) s += lane ? 2.5 : 1
     }
   }
 }
+
+// Homes fill the open land behind the first row, with their backs to it. A passage of 2 m stays between them.
+const first = plots.length
+for (const q of plots.slice()) {
+  const r = random(Math.round(q.x * 31 + q.z * 17))
+  if (r() < 0.65) continue
+  const [nx, nz] = [Math.sin(q.turn), Math.cos(q.turn)]
+  const width = Math.max(7, Math.min(12, q.width - r()))
+  for (const depth of [11, 9, 7.5]) {
+    const out = q.depth / 2 + 2 + depth / 2
+    const p: Plot = {
+      type: BUILDING.house,
+      floors: pick([1, 2, 2, 3], r()),
+      zone: q.zone === ZONE.industry ? ZONE.sector : q.zone,
+      use: USE.none,
+      setback: 1,
+      x: q.x - nx * out,
+      z: q.z - nz * out,
+      turn: q.turn + Math.PI,
+      width,
+      depth,
+      seed: Math.floor(r() * 256)
+    }
+    if (!free(p, 4.6, true)) continue
+    plots.push(p)
+    const a = near.get(area(p.x, p.z))
+    if (a) a.push(p)
+    else near.set(area(p.x, p.z), [p])
+    break
+  }
+}
+console.log(`${plots.length - first} of them stand in a second row`)
 
 const count: Record<string, number> = {}
 for (const p of plots) {

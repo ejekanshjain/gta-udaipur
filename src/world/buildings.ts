@@ -4,6 +4,7 @@ import { halfBuilt } from './frame'
 import { at3, type BuildContext, type Front, lerp, on, overhang, type Shape, spotOn } from './front'
 import { parseSide } from './fronts'
 import { byLake, lakeFront, lakeRoof, facesLake as overLake, towardsLake } from './lakeside'
+import { atDoor } from './landmarks/clear'
 import { L } from './layers'
 import { hex, type MeshBuilder, type Rgb, shade, WHITE } from './mesh'
 import {
@@ -28,6 +29,7 @@ import {
   lights,
   mast,
   meters,
+  newBoard,
   panel,
   pennon,
   planter,
@@ -170,24 +172,30 @@ const MURALS = [L.HV_MURAL, L.HV_MURAL_B, L.HV_MURAL_C]
 /** Boards by number, eight to a layer, that suit what each shopfront shows. */
 const TRADE: Record<number, readonly number[]> = {
   [L.SH_SPICE]: [3, 45, 18, 5, 66, 70, 61],
-  [L.SH_KIRANA]: [3, 0, 5, 36, 45, 18],
+  [L.SH_KIRANA]: [3, 96, 0, 5, 99, 36, 103, 45, 102, 18],
   [L.SH_CRAFT]: [1, 6, 21, 22, 43, 56, 60, 67],
   [L.SH_CURIO]: [64, 63, 21, 6, 56, 1],
   [L.SH_PATCH]: [71, 1, 4, 65, 58],
   [L.SH_BANGLES]: [28, 39, 42],
-  [L.SH_SHOWROOM]: [4, 14, 24, 1],
-  [L.SH_SHOES]: [29, 12],
-  [L.SH_BAGS]: [12, 29, 60],
-  [L.SH_CLOTH]: [4, 14, 1, 24, 58, 65, 71],
+  [L.SH_SHOWROOM]: [4, 120, 14, 122, 24, 1, 126],
+  [L.SH_SHOES]: [29, 124, 12],
+  [L.SH_BAGS]: [12, 123, 29, 60],
+  [L.SH_CLOTH]: [4, 120, 14, 1, 126, 24, 58, 122, 65, 71],
   [L.SH_PUPPETS]: [21, 1],
-  [L.SH_GLASS]: [13, 35, 7, 38, 15, 31, 20, 33, 27, 9],
-  [L.SH_GLASS_B]: [73, 74, 76, 77, 80, 82, 84, 85, 87],
-  [L.SH_GARAGE]: [83, 77, 41, 11, 10],
-  [L.MD_DOOR]: [47, 34, 26, 37, 72, 75, 78, 80]
+  [L.SH_GLASS]: [13, 100, 35, 7, 114, 38, 15, 92, 31, 107, 20, 123, 33, 94, 27, 117, 9, 108, 121],
+  [L.SH_GLASS_B]: [73, 88, 74, 98, 76, 90, 77, 91, 80, 93, 82, 116, 84, 92, 85, 94, 87],
+  [L.SH_GARAGE]: [83, 112, 77, 113, 41, 118, 11, 115, 119, 10],
+  [L.MD_DOOR]: [47, 104, 34, 105, 26, 37, 106, 72, 110, 75, 78, 109, 80]
 }
-const ANY = [2, 8, 10, 11, 13, 15, 16, 19, 23, 25, 26, 30, 33, 37, 40, 41, 43, 44, 46, 59, 68]
+const ANY = [
+  2, 89, 8, 95, 111, 125, 127, 97, 10, 11, 13, 15, 16, 19, 23, 25, 26, 30, 33, 37, 40, 41, 43, 44,
+  46, 59, 68
+]
 /** Boards of the newer city, where classes, clinics, and dealers rent the upper floors. */
-const MODERN = [72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 34, 47, 13, 15, 33]
+const MODERN = [
+  72, 104, 73, 90, 74, 105, 75, 92, 76, 106, 77, 98, 78, 107, 79, 110, 80, 111, 81, 100, 82, 108,
+  84, 114, 85, 116, 86, 120, 87, 121, 34, 47, 125, 13, 15, 33, 109
+]
 /** Boards that guesthouses and cafes of the old city hang on their upper floors. */
 const UPSTAIRS = [57, 69, 62, 59, 56, 32, 51, 55, 2, 25]
 const BY_USE: Record<number, readonly number[]> = {
@@ -195,7 +203,7 @@ const BY_USE: Record<number, readonly number[]> = {
   [USE.school]: [48],
   [USE.hospital]: [49, 53],
   [USE.bank]: [17],
-  [USE.food]: [2, 19, 40, 8, 0, 30],
+  [USE.food]: [2, 98, 19, 40, 101, 8, 0, 97, 30],
   [USE.chemist]: [9],
   [USE.mall]: [52],
   [USE.office]: [50, 54],
@@ -649,7 +657,7 @@ function upstairs(
     on(f, t + half, out),
     y + 0.02,
     h,
-    pick((b.use && BY_USE[b.use]) || UPSTAIRS, r())
+    newBoard(m, (b.use && BY_USE[b.use]) || UPSTAIRS, x, z, r())
   )
 }
 
@@ -1294,8 +1302,8 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
       const half = Math.min(f.len * 0.42, 2.1 + hash(s.b.seed, 154 + i) * 1.4)
       const t = half + 0.15 + hash(s.b.seed, 158 + i) * (f.len - half * 2 - 0.3)
       const y = s.y + (i + 1) * s.fh - 0.22
-      const n = pick(MODERN, hash(s.b.seed, 162 + i))
       const [x, z] = on(f, t, 0.1)
+      const n = newBoard(m, MODERN, x, z, hash(s.b.seed, 162 + i))
       m.box(x, y, z, half, half * 0.26, 0.08, f.dx, f.dz, L.PAINT, [66, 66, 70], 1, true, true)
       board(m, on(f, t - half, 0.2), on(f, t + half, 0.2), y + 0.02, half * 0.25, n)
     }
@@ -1304,8 +1312,10 @@ function shopFront(c: BuildContext, s: Shape, f: Front, bay: number[]) {
     const span = Math.min(f.bays - k, s.r() < 0.35 ? 2 : 1)
     const mid = (k + span / 2) * w
     const half = (span * w) / 2 - 0.12
-    const sign = pick(
+    const sign = newBoard(
+      m,
       (k === 0 && BY_USE[s.b.use]) || TRADE[bay[k]] || (s.b.type > BUILDING.haveli ? MODERN : ANY),
+      ...on(f, mid, 0),
       s.r()
     )
     const h = Math.min(0.95, half * 0.32)
@@ -1488,6 +1498,8 @@ function compound(c: BuildContext, s: Shape, f: Front) {
   const gate = 0.25 + s.r() * 0.5
   const h = 1.35
   const col = s.r() < 0.5 ? s.wall : shade(s.wall, 0.9)
+  // A stall on the street side of this yard keeps its counter clear.
+  for (let t = 0; t <= f.len; t += 1.5) if (atDoor(...on(f, t, out))) return
   const seg = (u: number, v: number) => {
     if ((v - u) * f.len < 0.4) return
     const a = on(f, u * f.len, out)

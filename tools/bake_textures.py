@@ -991,7 +991,28 @@ SIGNS = [
     ('Smile Dental Care', 'Dr Clinic • 1st Floor', '#ffffff', '#1586c9'), ('Property Point', 'प्लॉट मकान दुकान', '#0f6b3c', '#ffffff'),
     ('Little Stars Play School', 'नर्सरी एडमिशन ओपन', '#ff9ec4', '#3a1d8a'), ('बालाजी टायर', 'Puncture • Nitrogen • Alignment', '#1c1c1e', '#ffd21f'),
     ('Lake City Electronics', 'TV • Fridge • Cooler', '#b80f2e', '#ffffff'), ('Pizza Adda', 'Burger • Shake • Pasta', '#f7f3e8', '#d0261c'),
-    ('सांवरिया स्वीट्स', 'Paneer • Mithai • Namkeen', '#7c1024', '#ffd97a'), ('Solar Udaipur', 'सोलर पैनल सब्सिडी', '#0d5fa6', '#ffe14d')]
+    ('सांवरिया स्वीट्स', 'Paneer • Mithai • Namkeen', '#7c1024', '#ffd97a'), ('Solar Udaipur', 'सोलर पैनल सब्सिडी', '#0d5fa6', '#ffe14d'),
+    # More of the newer city. SIGN_11 is for building trades, 12 for food, 13 for services, 14 for repairs, 15 for clothes and gifts.
+    ('Shivam Hardware', 'नल पाइप फिटिंग', '#1d3f8f', '#ffe14d'), ('नवरंग पेंट्स', 'Putty • Paint • Polish', '#f7f7f2', '#c21f3a'),
+    ('Rani Marble', 'ग्रेनाइट और टाइल्स', '#20362f', '#f2e2b0'), ('बालाजी प्लाईवुड', 'Ply • Laminate • Glass', '#e4b21a', '#4a1a0c'),
+    ('Sunrise Interiors', 'मॉड्यूलर किचन', '#f4efe4', '#d2601a'), ('सजावट कर्टेन', 'Curtain • Sofa Cloth', '#6a1f52', '#ffe6c2'),
+    ('Bright Lights', 'पंखे और वायरिंग', '#10131c', '#ffd84a'), ('महादेव स्टील', 'Steel Furniture', '#b7c4cc', '#14284f'),
+    ('Annapurna Mart', 'किराना सुपर मार्ट', '#0f7a45', '#ffffff'), ('चटपटा चाट भंडार', 'Pani Puri • Tikki', '#e0401c', '#fff3b8'),
+    ('Green Leaf Restaurant', 'शुद्ध शाकाहारी', '#f2f7e6', '#1f7a2e'), ('राधे डेयरी', 'Milk • Paneer • Ghee', '#1f7fc9', '#ffffff'),
+    ('Cake Studio', 'बर्थडे और पार्टी', '#fbd3e0', '#8c1450'), ('आदर्श भोजनालय', 'Thali • Tiffin', '#8a1a14', '#ffe08a'),
+    ('Fresh Fruit Point', 'जूस और शेक', '#ff9a1c', '#17501f'), ('ओम प्रोविज़न', 'Daily Needs', '#ffffff', '#a3181f'),
+    ('Disha Computer Classes', 'टैली और टाइपिंग', '#0c2f7a', '#ffffff'), ('Aarogya Skin Clinic', 'त्वचा रोग', '#ffffff', '#0b7f86'),
+    ('ज्ञानदीप ट्यूशन', 'Class 6 To 12', '#ffe11f', '#b01212'), ('Nayan Eye Care', 'चश्मा और जाँच', '#e8f2fb', '#1a3f8c'),
+    ('Speed Courier', 'कूरियर सेवा', '#d31a24', '#ffffff'), ('जन सेवा केंद्र', 'Forms • Print • Bill', '#f3f3ef', '#d1560f'),
+    ('Udaan Tax & Accounts', 'रिटर्न और ऑडिट', '#2a2f3a', '#f2d9a0'), ('सफ़र ट्रैवल्स', 'Taxi • Tempo • Bus', '#0b8f8a', '#fff7c9'),
+    ('Girnar Auto Care', 'डेंटिंग पेंटिंग', '#15181d', '#ff6a1f'), ('विजय बैटरी', 'Battery • Inverter', '#c9151b', '#ffe640'),
+    ('Smart Phone Hub', 'मोबाइल रिपेयर', '#5a1fa0', '#ffffff'), ('राजू साइकिल', 'Cycle • Repair', '#2f8f3c', '#fff6cf'),
+    ('Cool Point', 'फ्रिज और एसी रिपेयर', '#dff1fb', '#0f5fa8'), ('माही मोबाइल', 'Recharge • Cover', '#f0f0ee', '#7a1fa0'),
+    ('Sparkle Car Wash', 'धुलाई और पॉलिश', '#0f6fc0', '#ffffff'), ('जनता ऑटो पार्ट्स', 'Spares • Oil', '#f2c81a', '#101418'),
+    ('Nandini Collection', 'सूट और कुर्ती', '#a81a5c', '#ffeccf'), ('स्टाइल जेंट्स पार्लर', 'Hair Cut • Shave', '#1b1b1f', '#e8e2d2'),
+    ('Kids Corner', 'बच्चों के कपड़े', '#ffd23a', '#c21f6a'), ('मंगलम गिफ्ट', 'Toys • Cards • Gifts', '#f45a7a', '#ffffff'),
+    ('Comfort Footwear', 'जूते चप्पल', '#5a2f18', '#ffe9c2'), ('संगम ड्राईक्लीन', 'Wash • Press', '#eef5f8', '#17508f'),
+    ('Pratibha Uniforms', 'स्कूल ड्रेस', '#1c2f66', '#ffe9a0'), ('फूल भंडार', 'Garland • Bouquet', '#1f6b3a', '#ffc21f')]
 
 
 def fit(text, path, w, h):
@@ -1026,7 +1047,9 @@ def signs(k):
     a = np.asarray(im).astype(np.float32) / 255
     g = fbm(700 + k, 5)[..., None]
     # Boards age one by one: new, sun-faded, or chipped down to rusty tin.
-    old = np.repeat([(0.1, 0.55, 1.0)[(k * 8 + i * 5) % 3] for i in range(8)], H).astype(np.float32)[:, None]
+    # Those of the newer city hang for a few years only.
+    age = (0.1, 0.55, 1.0) if k < 11 else (0.05, 0.3, 0.55)
+    old = np.repeat([age[(k * 8 + i * 5) % 3] for i in range(8)], H).astype(np.float32)[:, None]
     grey = a.mean(-1, keepdims=True)
     a = a + ((grey * 0.6 + a * 0.4) * 0.8 + 0.14 - a) * (0.55 * old)[..., None]
     y = (np.arange(S) % H / H)[:, None]
@@ -2022,6 +2045,7 @@ LAYERS += [(f'WALL_{n}', lambda i=i: palace_wall(i)) for i, n in enumerate('ABC'
 # The fronts above and beside it, from north to south.
 LAYERS += [('WALL_TOP_A', lambda: wall_top(0)), ('WALL_TOP_B', lambda: wall_top(1)), ('QUEENS_A', lambda: queens(0)),
            ('QUEENS_B', lambda: queens(1)), ('RANGES', ranges)]
+LAYERS += [(f'SIGN_{k}', lambda k=k: signs(k)) for k in range(11, 16)]
 
 
 def bake(i):

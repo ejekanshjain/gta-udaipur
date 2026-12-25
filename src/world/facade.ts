@@ -14,6 +14,7 @@ import {
   hangings,
   hoarding,
   meters,
+  newBoard,
   panel,
   pennon,
   planter,
@@ -48,18 +49,18 @@ const STOCK: Record<string, readonly number[]> = {
 
 /** Painted boards by trade, as numbers into the sign layers. hotel is for the floors above. */
 const BOARDS: Record<string, readonly number[]> = {
-  cloth: [4, 14, 24, 58, 65, 71],
+  cloth: [4, 14, 120, 24, 58, 122, 65, 71, 126],
   craft: [1, 6, 22, 56, 64, 63],
   art: [6, 56, 21, 1, 64],
-  bags: [12, 60],
-  shoes: [29, 12],
+  bags: [12, 60, 123],
+  shoes: [29, 124, 12],
   bangles: [28, 39, 42],
-  spice: [66, 3, 45],
-  kirana: [3, 5, 36, 45],
+  spice: [66, 3, 45, 18, 70, 61],
+  kirana: [3, 96, 5, 99, 36, 103, 45, 102],
   sweets: [0, 8, 45, 44, 61, 31],
-  food: [2, 19, 30, 40, 61, 8, 18, 69],
+  food: [2, 19, 97, 30, 40, 101, 61, 8, 18, 69],
   jewel: [7, 38, 67],
-  goods: [39, 43, 15, 13, 33, 9, 27, 46, 68, 20, 59, 26, 25],
+  goods: [39, 43, 15, 95, 13, 33, 117, 9, 27, 123, 46, 68, 109, 20, 59, 125, 26, 25, 127, 89],
   hotel: [32, 51, 55, 57, 69, 62, 2]
 }
 
@@ -290,7 +291,7 @@ function groundBay(
     // Boards differ in height and hang a little out of line, as each shopkeeper ordered his own.
     const h = Math.min(0.9, Math.max(0.4, half * 0.34)) * (0.75 + r() * 0.4)
     const by = y + 2.62 + r() * 0.22
-    const n = pick(BOARDS[b.goods] ?? BOARDS.goods, r())
+    const n = newBoard(m, BOARDS[b.goods] ?? BOARDS.goods, ...on(f, mid, 0), r())
     m.box(
       ...at3(on(f, mid, 0.08), by - 0.02),
       half + 0.02,
@@ -416,7 +417,7 @@ function upperRow(
     const h = half * 0.3
     const at = half + 0.2 + r() * (f.len - half * 2 - 0.4)
     const by = y0 + (row.balcony ? 0.1 : 0.06)
-    const n = pick(BOARDS.hotel, r())
+    const n = newBoard(m, BOARDS.hotel, ...on(f, at, 0), r())
     m.box(
       ...at3(on(f, at, out - 0.02), by - 0.02),
       half + 0.03,

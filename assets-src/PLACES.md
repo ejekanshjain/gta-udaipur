@@ -573,7 +573,7 @@ Court Chouraha has a stone clock pillar on its island.
 
 ### Filled Plots
 
-`tools/fill_plots.ts` puts a building on each empty plot beside a main or named road, and writes them to `src/world/plots.ts`. The kind follows the road and the houses around it. A plot keeps clear of roads, doors, landmarks, and every place that the game's files name, and `src/world/plots.test.ts` checks that. `bun tools/frontage.ts` measures the result.
+`tools/fill_plots.ts` puts a building on empty plots beside main and named roads, along unnamed streets of the town, and in a second row behind the first. It writes about 33,000 of them to `src/world/plots.ts`, all invented. The kind follows the road and the houses around it. A plot keeps clear of roads, doors, landmarks, and every place that the game's files name, and `src/world/plots.test.ts` checks that. `bun tools/frontage.ts` measures the result.
 
 What stays open gets a wall with a gate, a tea stall, a plant seller, a builders' yard, or the gate of a wedding garden. Parks get a railing. That code is in `src/world/roadside.ts`. The shop rows follow [Commons 129135076](https://commons.wikimedia.org/?curid=129135076). No open photos of Hiran Magri main road, University Road, Saheli Marg, or Savina exist, so their buildings, shops, and boards are invented.
 
@@ -638,7 +638,7 @@ What stays open gets a wall with a gate, a tea stall, a plant seller, a builders
 
 ### Invented Circle Centres
 
-No open photo shows the centre of these circles, so each one is a guess that looks like others in Rajasthan. They are in `src/world/landmarks/circles.ts`: a clock pillar at Court Chouraha, a marble pavilion at Fatehpura, a tall flag at Shastri Circle, a bird tower at Udaipole, a banyan with a round seat at Reti Stand, and brass water pots at Rithas Circle.
+No open photo shows the centre of these circles, so each one is invented, and kept plain until a photo turns up. They are in `src/world/landmarks/circles.ts`: a clock pillar at Court Chouraha, a marble pavilion at Fatehpura, a tall flag at Shastri Circle, a bird tower at Udaipole, a banyan with a round seat at Reti Stand, and brass water pots at Rithas Circle.
 
 **Viewpoints:** `court`, `fatehpura_circle`, `shastri`, `udaipol_circle`, `retistand`, `rithas`
 
