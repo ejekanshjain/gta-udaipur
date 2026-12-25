@@ -57,7 +57,7 @@ export class Player {
   state: State = 'foot'
   /** Feet position. */
   readonly pos = new THREE.Vector3()
-  /** Set during a race. The pack may knock you down again after a fall, but it cannot kill you. */
+  /** Set during a race. Falls, crashes, and the pack behind you cost time there, not your life. */
   spared = false
   heading = 0
   /** Planar speed in m/s. */
@@ -1550,6 +1550,8 @@ export class Player {
     }
     // The lathi beats you down for an arrest. It never kills.
     if (by === 'lathi') amount = Math.min(amount, Math.max(0, this.health - 6))
+    if (this.spared && (by === 'crash' || by === 'runOver' || by === 'fall' || by === 'jump'))
+      amount = Math.min(amount, 25, Math.max(0, this.health - 12))
     this.hurtAt = this.g.time
     this.harm = by
     const soak = Math.min(this.armour, amount * 0.75)

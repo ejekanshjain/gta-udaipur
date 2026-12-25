@@ -85,12 +85,7 @@ export class Contacts {
       F.set(s, 0.32, c).multiplyScalar(Math.min(900, speed * 62))
       sound.play('crashSmall', { at: player.pos, gain: 0.35 + Math.min(0.5, speed / 30) })
       camera.jolt(Math.min(1, 0.25 + speed * 0.05))
-      const harm = Math.max(3, (speed - 3) * 4.2)
-      player.hurt(
-        player.spared ? Math.min(harm, 18, Math.max(0, player.health - 12)) : harm,
-        v.position,
-        'runOver'
-      )
+      player.hurt(Math.max(3, (speed - 3) * 4.2), v.position, 'runOver')
       if (player.health > 0)
         player.knock(F, player.vel, {
           car: { speed, out: side < 0 ? -1 : 1, by: v.body.handle }
