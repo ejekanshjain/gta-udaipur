@@ -454,9 +454,14 @@ special.climb = () => {
 // Far to go and no vehicle of your own: take the nearest one, like anybody would.
 special.tools = (_s, dt) => {
   const p = g.player
-  const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
-  if (p.state !== 'foot' || !goal || foes(42).length) return false
-  if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 200) return false
+  const goal = tracked('objective')[0]
+  if (!goal || foes(p.inVehicle ? 0 : 42).length || !objective(/^Go and find/)) return false
+  const far = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z)
+  if (p.inVehicle && far > 16) {
+    drive(goal.x, goal.z, dt, { stop: 10 })
+    return true
+  }
+  if (p.state !== 'foot' || far < 200) return false
   let best: Vehicle | null = null
   for (const v of g.fleet.all)
     if (v.mode === 'rest' && !v.dead && (v.spec.class === 'car' || v.spec.class === 'bike'))
