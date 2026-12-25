@@ -12,7 +12,7 @@ export const LIT = 0.22
 
 /** Places that nothing in the data files names, but where you wait or walk at night. */
 const WAYS = [
-  { id: 'Bansi Ghat slope', x: -50, z: 101 },
+  { id: 'Bansi Ghat slope', x: -38, z: 108 },
   { id: 'Bansi Ghat steps', x: -45, z: 136 },
   { id: 'Hanuman Ghat road', x: -354.8, z: -229.4 },
   { id: 'Hiran Magri', x: 3431, z: 1835 }

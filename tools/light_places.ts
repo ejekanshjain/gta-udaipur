@@ -21,7 +21,7 @@ const w = new World(
 const night = new Night(w)
 const { ground, built } = night.tiler
 
-/** Corners of landmark walls, by cell of 2 m, so a lamp never stands in one. */
+/** Cells of 2 m that a landmark's walls or roofs cover, so a lamp never stands in one or indoors. */
 const walls = new Set<string>()
 const cell = (x: number, z: number) => `${Math.round(x / 2)},${Math.round(z / 2)}`
 for (const { solid } of night.landmarks)
@@ -44,7 +44,7 @@ for (const { solid } of night.landmarks)
           p[a + k] + ((p[b + k] - p[a + k]) * u + (p[c + k] - p[a + k]) * v) / n
         const [x, y, z] = [at(0), at(1), at(2)]
         const g = ground.at(x, z)
-        if (y > g + 0.35 && y < g + 7) walls.add(cell(x, z))
+        if (y > g + 0.35) walls.add(cell(x, z))
       }
   }
 
