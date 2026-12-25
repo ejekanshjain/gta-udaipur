@@ -206,9 +206,9 @@ special.udaan = (_s, _dt) => {
     goal = lined ? { x: FIELD.x - fx * on, z: FIELD.z - fz * on } : gate
   }
   const low = land && lined
-  const gas = low ? (up < 9 ? 0 : v.speed > 40 ? 0.15 : 0.45) : 0.98
+  const gas = low ? (up < 9 || v.speed > 37 ? 0 : 0.4) : 0.98
   key('KeyW', lever < gas - 0.04)
-  key('KeyS', lever > gas + 0.04)
+  key('KeyS', lever > gas + 0.04 || (low && (v.speed > 37 || up < 9)))
   const h = goal ? Math.atan2(goal.x - x, goal.z - z) - v.heading : 0
   const want = Math.atan2(Math.sin(h), Math.cos(h))
   // Too close to turn onto: fly on, and come round from further out.

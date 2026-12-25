@@ -476,3 +476,18 @@ test('a plane with the key held leans into a tight turn, keeps its height, and n
   expect(Math.abs(v.heading)).toBeGreaterThan(1.2)
   expect(Math.abs(v.position.y - 300)).toBeLessThan(15)
 })
+
+test('a plane with the power closed and the brake held slows enough to land', () => {
+  const { v, world } = whole('plane', 300, { solid: false })
+  v.put(0, 300, 0, 0, 66)
+  for (let i = 0; i < 20 / H; i++) {
+    v.input.throttle = -1
+    v.step(H)
+    world.step()
+    v.smooth(1)
+  }
+  // It sinks, but it never falls out of the sky.
+  expect(v.speed).toBeLessThan(42)
+  expect(v.speed).toBeGreaterThan(22)
+  expect(v.position.y).toBeGreaterThan(180)
+})

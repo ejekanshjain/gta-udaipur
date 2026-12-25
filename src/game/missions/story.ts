@@ -1516,7 +1516,9 @@ export const STORY: MissionDef[] = [
         )
       }
       m.counter('', 0, 0)
-      m.objective('Land on any flat ground, or press {Space} to end the flight')
+      m.objective(
+        'Land on any flat ground. Hold {S|LS} to slow down, or press {Space} to end the flight'
+      )
       const down = () =>
         g.player.vehicle === plane &&
         Math.abs(plane.speed) < 3 &&

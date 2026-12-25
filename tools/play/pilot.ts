@@ -1285,12 +1285,12 @@ export function race(line: ArrayLike<number>) {
   }
   if (Math.abs(a) > 1.2) most = Math.min(most, 5)
   // Against a wall: back off with the wheel turned the other way, as anyone would.
-  if (speed < 0.8) wedged.t += g.time - wedged.last
-  else if (speed > 3) wedged.t = 0
+  if (Math.abs(v.speed) < 0.8 && most > 2) wedged.t += g.time - wedged.last
+  else wedged.t = Math.max(0, wedged.t - (g.time - wedged.last))
   wedged.last = g.time
-  if (wedged.t > 1.6) {
-    wedged.t = 0
-    wedged.until = g.time + 1.5
+  if (wedged.t > 2) {
+    wedged.t = -1
+    wedged.until = g.time + 1.3
   }
   if (g.time < wedged.until) {
     steer(clamp(a * 2, -1, 1))

@@ -75,7 +75,11 @@ export class Plane extends Wheels {
     if (taxi) lift *= 0.2
     const force = dynamic * WING * lift
     b.centre(u.x * force * h, u.y * force * h, u.z * force * h)
-    const drag = dynamic * WING * (0.024 + 0.045 * lift * lift + (a > STALL ? 0.25 : 0))
+    // In the air the same key opens the flaps, or the plane would glide over any field you pick.
+    // They fold away near the landing speed, so holding the key cannot drop you out of the sky.
+    const slows = this.grounded === 0 && input.throttle < 0 && this.lever < 0.05
+    const flaps = slows ? 0.08 * clamp((air - 28) / 16, 0, 1) : 0
+    const drag = dynamic * WING * (0.024 + flaps + 0.045 * lift * lift + (a > STALL ? 0.25 : 0))
     if (air > 0.5)
       b.centre((-v.x / air) * drag * h, (-v.y / air) * drag * h, (-v.z / air) * drag * h)
     // The keel stops the plane flying sideways.
