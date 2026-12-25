@@ -17,6 +17,10 @@ export interface MeshData {
   sphere?: [number, number, number, number]
   /** Lowest corner, then highest corner, measured with the sphere. */
   box?: [number, number, number, number, number, number]
+  /** What each step of the index adds, largest first, in square metres: a triangle size or a footprint. */
+  sizes?: Float32Array
+  /** How much of the index draws every step down to the one at the same place in sizes. */
+  ends?: Uint32Array
   /** Blocks of the index that draw one patch each, as start, count, centre x, y, z, and radius. Lets the renderer skip what is out of view. */
   patches?: Float32Array
   /** Indices of each patch that hold its large triangles. The rest are details too small to see from afar. */
@@ -49,6 +53,10 @@ export class MeshBuilder {
   private index = new Uint32Array(3 * 8192)
   n = 0
   private ni = 0
+  /** How many index entries the mesh holds so far. */
+  get filled() {
+    return this.ni
+  }
   /** Glow seed written to new vertices, so each building lights different windows. */
   seed = 0
   /** Half the thickness in mm of the wire or bar being built, or 0 for anything solid. */
@@ -686,6 +694,48 @@ export function intoPatches(d: MeshData, size: number, n: number): MeshData {
 }
 
 /** Measures a mesh and shrinks its index in the worker, so the main thread only has to hand it to the graphics card. */
+/** Triangle sizes at which a distant mesh may stop drawing, from 512 square metres down by a third each step. */
+const LIMITS = Float32Array.from({ length: 36 }, (_, i) => 512 * 0.68 ** i)
+
+/** Puts the largest triangles first, so a distant view draws only the start of the index. Call it before packMesh. */
+export function bySize(m: MeshData) {
+  const { pos, index } = m
+  const n = index.length / 3
+  const area = new Float32Array(n)
+  for (let t = 0; t < n; t++) {
+    const [a, b, c] = [index[t * 3] * 3, index[t * 3 + 1] * 3, index[t * 3 + 2] * 3]
+    const [ux, uy, uz] = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]]
+    const [vx, vy, vz] = [pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]]
+    area[t] = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2
+  }
+  const order = new Uint32Array(n).map((_, t) => t).sort((p, q) => area[q] - area[p])
+  const sorted = new Uint32Array(index.length)
+  const ends = new Uint32Array(LIMITS.length + 1)
+  let step = 0
+  for (let k = 0; k < n; k++) {
+    const t = order[k]
+    while (step < LIMITS.length && area[t] < LIMITS[step]) ends[step++] = k * 3
+    sorted.set(index.subarray(t * 3, t * 3 + 3), k * 3)
+  }
+  ends.fill(index.length, step)
+  m.index = sorted
+  // Each step holds triangles down to its own limit, so it must draw until the view passes the limit before it.
+  m.sizes = new Float32Array([Infinity, ...LIMITS])
+  m.ends = ends
+}
+
+/** How much of the index draws every step of at least this size. */
+export function upTo(sizes: Float32Array, ends: Uint32Array, size: number) {
+  let low = 0
+  let high = sizes.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (sizes[mid] >= size) low = mid + 1
+    else high = mid
+  }
+  return low ? ends[low - 1] : 0
+}
+
 export function packMesh(m: MeshData) {
   const { pos } = m
   const low = [Infinity, Infinity, Infinity]

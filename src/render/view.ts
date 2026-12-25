@@ -307,7 +307,8 @@ export class View {
     const at = this.loadAt
     if (at) this.streamer.update(at.x, at.z, 2, this.ground.at(at.x, at.z) + 2)
     else this.streamer.update(x, z, y - this.ground.at(x, z), y)
-    this.streamer.cullLandmarks(cam.position.x, cam.position.z)
+    const pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / this.renderer.domElement.height
+    this.streamer.cullLandmarks(cam.position.x, cam.position.z, pixel)
     this.trees.update(cam.position, this.streamer.trees())
     this.clutter.update(cam.position.x, cam.position.z, cam.position.y)
     this.sky.flash = this.flash

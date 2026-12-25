@@ -404,6 +404,7 @@ export class Tiler {
       }
     this.roads(m, ox, oz, 1024, grid, side, horizon ? -2 : -1, null)
     const g = (x: number, z: number) => sample(grid, side, (x - ox) / step, (z - oz) / step)
+    const picks: { b: Building; area: number }[] = []
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 4; j++)
         for (const b of this.w.buildings(bx * 4 + i, bz * 4 + j)) {
@@ -414,12 +415,23 @@ export class Tiler {
             a += p[0] * q[1] - q[0] * p[1]
           }
           if (a / 2 > (horizon ? 600 : 130) || hash(b.seed, k0) < (horizon ? 0.05 : 0.3))
-            this.simple(m, b, g, false)
+            picks.push({ b, area: a / 2 })
         }
+    // Roads come first and always draw. Buildings follow from the largest footprint down, so a far view can stop early.
+    picks.sort((p, q) => q.area - p.area)
+    const sizes = new Float32Array(picks.length + 1)
+    const ends = new Uint32Array(picks.length + 1)
+    sizes[0] = Infinity
+    ends[0] = m.filled
+    for (let i = 0; i < picks.length; i++) {
+      this.simple(m, picks[i].b, g, false)
+      sizes[i + 1] = picks[i].area
+      ends[i + 1] = m.filled
+    }
     return {
       tx: bx,
       tz: bz,
-      city: m.build(),
+      city: { ...m.build(), sizes, ends },
       // Hills need a finer mesh, or their gullies and ridges flatten out.
       terrain: this.terrain(ox, oz, 1024, high - low > 70 ? 32 : step, (x, z) =>
         this.ground.base(x, z)

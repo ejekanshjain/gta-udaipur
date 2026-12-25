@@ -1,6 +1,6 @@
 import { World } from './data'
 import { buildLandmarks } from './landmarks'
-import { type MeshData, packMesh } from './mesh'
+import { bySize, type MeshData, packMesh } from './mesh'
 import { type TileData, Tiler } from './tile'
 
 export type Job =
@@ -29,7 +29,10 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   const job = e.data
   if (job.kind === 'landmarks') {
     const list = buildLandmarks(tiler)
-    for (const l of list) for (const m of [l.mesh, l.lod]) if (m) packMesh(m)
+    for (const l of list) {
+      if (l.lod) bySize(l.lod)
+      for (const m of [l.mesh, l.lod]) if (m) packMesh(m)
+    }
     const moved = list.flatMap(l => [...buffers(l.mesh), l.solid.pos.buffer, l.solid.index.buffer])
     self.postMessage({ id: job.id, data: list }, { transfer: moved as ArrayBuffer[] })
     return

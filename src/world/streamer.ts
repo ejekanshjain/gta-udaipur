@@ -4,7 +4,7 @@ import { Occlusion } from '../render/occlusion'
 import { solid } from '../render/shadows'
 import type { World } from './data'
 import type { LandmarkData } from './landmarks'
-import type { MeshData } from './mesh'
+import { type MeshData, upTo } from './mesh'
 import type { TileData } from './tile'
 import type { Job } from './worker'
 
@@ -27,6 +27,8 @@ interface Piece {
   parts: Part[]
   /** Stops asking whether the houses in front cover this piece. */
   unwatch: (() => void) | null
+  /** The city mesh of a far block, with its buildings in order of size. */
+  sized: { geo: THREE.BufferGeometry; sizes: Float32Array; ends: Uint32Array } | null
 }
 
 interface Slot {
@@ -78,6 +80,10 @@ const lean = (g: THREE.BufferGeometry) => {
 }
 /** From street level, buildings past this many metres are specks in the haze. Only the hills behind them show. */
 const HAZE = 4000
+/** A triangle of a distant landmark that covers less of a pixel than this is left out. */
+const SPECK_AREA = 0.25
+/** From the street, a far block starts to lose its smallest houses at THIN[0] metres. At THIN[1] none under THIN[2] square metres are left. */
+const THIN = [1200, 2800, 300]
 const V = new THREE.Vector3()
 const SPECK = new THREE.BufferAttribute(new Float32Array(3), 3)
 
@@ -242,6 +248,7 @@ export class Streamer {
       g.add(mesh)
     }
     const parts: Part[] = []
+    let sized: Piece['sized'] = null
     const { city, terrain } = t
     // The shapes only need to live on the graphics card. Keeping copies costs up to 30 MB a tile.
     t.city = t.terrain = SPENT
@@ -249,6 +256,7 @@ export class Streamer {
       const geo = lean(toGeometry(city))
       const p = city.patches
       const core = city.core
+      if (city.sizes && city.ends) sized = { geo, sizes: city.sizes, ends: city.ends }
       if (!p) add(geo, this.city, true)
       else
         for (let i = 0; i < p.length; i += 6) {
@@ -299,7 +307,7 @@ export class Streamer {
     const unwatch = city.patches
       ? null
       : this.watch(g.children, [city, terrain], g.position.x, g.position.z, false, () => g.visible)
-    return { group: g, data: t, parts, unwatch }
+    return { group: g, data: t, parts, unwatch, sized }
   }
 
   /** Sends a new piece to the graphics card over a few frames, then runs show. One big upload would stall a frame. */
@@ -446,7 +454,7 @@ export class Streamer {
       }
       this.queue.sort((a, b) => b.d - a.d)
       this.refine(x, eye, z)
-      this.thin(x, z, high)
+      this.thin(x, z, eye, high)
     }
     this.dispatch()
     if (this.rush) for (const f of this.ready.splice(0)) f.run()
@@ -519,12 +527,23 @@ export class Streamer {
     }
   }
 
-  /** Leaves out buildings that the haze swallows. */
-  private thin(x: number, z: number, high: number) {
+  /** Leaves out buildings that the haze swallows, and the smallest houses of blocks you see from the street. */
+  private thin(x: number, z: number, eye: number, high: number) {
     const { x0, z0 } = this.w.h
     for (const b of this.blocks) {
-      if (!b.far || !b.coarse) continue
-      const near = high > 120 || this.dist(x0 + b.bx * 1024, z0 + b.bz * 1024, 1024, x, z) < HAZE
+      if (!b.far) continue
+      const d = this.dist(x0 + b.bx * 1024, z0 + b.bz * 1024, 1024, x, z)
+      const s = b.far.sized
+      if (!b.coarse && s) {
+        // From a hill or the air you look down on the block and see every roof, so it stays whole.
+        const land = (b.far.group.children[1] as THREE.Mesh).geometry.boundingSphere
+        const above = eye - (land?.center.y ?? eye)
+        const flat = THREE.MathUtils.clamp((110 - above) / 70, 0, 1)
+        const far = THREE.MathUtils.clamp((d - THIN[0]) / (THIN[1] - THIN[0]), 0, 1)
+        s.geo.setDrawRange(0, upTo(s.sizes, s.ends, THIN[2] * far * flat))
+      }
+      if (!b.coarse) continue
+      const near = high > 120 || d < HAZE
       for (const m of b.far.group.children)
         if ((m as THREE.Mesh).material === this.city) m.visible = near
     }
@@ -567,13 +586,22 @@ export class Streamer {
       }
   }
 
-  /** Picks the full or coarse model of each landmark by distance. */
-  cullLandmarks(x: number, z: number) {
+  /** Picks the full or coarse model of each landmark by distance. pixel is the width of a screen pixel one metre away. */
+  cullLandmarks(x: number, z: number, pixel: number) {
     for (const { mesh, coarse, d } of this.landmarkMeshes) {
       const r = Math.hypot(d.x - x, d.z - z)
       const full = !coarse || r < (d.near ?? 400)
       mesh.visible = full && r < d.range
-      if (coarse) coarse.visible = !full && r < d.range
+      if (!coarse) continue
+      coarse.visible = !full && r < d.range
+      const { sizes, ends } = d.lod ?? {}
+      const ball = coarse.geometry.boundingSphere
+      if (!coarse.visible || !sizes || !ends || !ball) continue
+      const reach = Math.max(
+        0,
+        Math.hypot(d.x + ball.center.x - x, d.z + ball.center.z - z) - ball.radius
+      )
+      coarse.geometry.setDrawRange(0, upTo(sizes, ends, SPECK_AREA * (reach * pixel) ** 2))
     }
   }
 
