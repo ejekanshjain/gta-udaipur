@@ -490,6 +490,9 @@ const ZERO = { x: 0, y: 0, z: 0 }
 const share = (v: number) => Math.max(0, Math.min(1, v))
 const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v))
 
+/** How far a stopped two-wheeler tips towards the foot its rider puts down, in radians. */
+export const REST_LEAN = 0.075
+
 /** Motorcycles and scooters: two wheels in line, held up by balance instead of width. */
 export class Bike extends Wheels {
   /** Lean to the left in radians. */
@@ -613,12 +616,14 @@ export class Bike extends Wheels {
         (burn && !i.front ? 38 : input.handbrake && !i.front && !parked ? 0 : speed / i.r) * h
     }
 
-    // Balance: lean into the turn, stand on the side stand when parked.
+    // Balance: lean into the turn, stand on the side stand when parked, and rest on the rider's left foot at a stop until the throttle opens.
     this.lean = Math.asin(clamp(-l.y, 1))
     const target = parked
       ? 0.14
       : clamp(
-          Math.atan((speed * turn) / GRAVITY) + (Math.abs(speed) < 1 ? -input.steer * 0.05 : 0),
+          Math.atan((speed * turn) / GRAVITY) +
+            (Math.abs(speed) < 1 ? -input.steer * 0.05 : 0) +
+            REST_LEAN * Math.max(0, 1 - Math.abs(speed) / 0.9 - Math.abs(input.throttle)),
           0.78
         )
     if (wheelOn || b.u.y > 0.3) {

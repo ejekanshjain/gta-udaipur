@@ -7,7 +7,7 @@ import type { Model, Part } from './models'
 import { RICKSHAWS, SPECS, TUNING, WATERLINE } from './specs'
 import type { Input, Mode, VehicleKind, VehicleSpec } from './types'
 import { Hull } from './water'
-import { Bike, Wheels } from './wheels'
+import { Bike, REST_LEAN, Wheels } from './wheels'
 
 /** Off-roaders, which clear steps that stop a low car. */
 const TALL = new Set<VehicleKind>(['thar', 'jeep', 'scorpio', 'fortuner', 'bolero', 'police'])
@@ -552,7 +552,11 @@ export class Vehicle {
     this.dip += (THREE.MathUtils.clamp(pull * 0.006, -0.035, 0.03) - this.dip) * 0.08
     const rate = Math.abs(speed) > 0.5 ? turn / h : 0
     const side = THREE.MathUtils.clamp((rate * speed) / 9.81, -0.7, 0.7)
-    this.sway += ((this.spec.class === 'bike' ? Math.atan(side) : -side * 0.07) - this.sway) * 0.12
+    const lean =
+      this.spec.class === 'bike'
+        ? Math.atan(side) + REST_LEAN * Math.max(0, 1 - Math.abs(speed) / 0.9)
+        : -side * 0.07
+    this.sway += (lean - this.sway) * 0.12
     const base = 'base' in this.sim ? this.sim.base : 2.5
     const steer = Math.abs(speed) > 0.8 ? Math.atan((rate * base) / speed) : this.railSteer
     this.railSteer += (THREE.MathUtils.clamp(steer, -0.6, 0.6) - this.railSteer) * 0.15

@@ -1062,8 +1062,9 @@ export class Person {
     this.footDown += clamp(stopped - this.footDown, -dt * 3.2, dt * 4)
     if (this.footDown > 0.01 && this.distance < 30) {
       const top = BONE.L_Thigh
-      const x = 0.3
-      const z = 0.06
+      // Out past the footboard and ahead of the hip, so the leg braces at a slant instead of standing.
+      const x = 0.33
+      const z = 0.2
       const wx = e[12] + (x * e[0] + z * e[8]) * scale
       const wz = e[14] + (x * e[2] + z * e[10]) * scale
       const floor = this.host.ground ? this.host.ground(wx, wz) : e[13] - 0.75
@@ -1353,7 +1354,12 @@ export class Person {
 
   private sitDown(w: number) {
     if (!this.seatFrom) return
-    const kind = this.seatFrom === 'pillion' && this.asset.info.skirt ? SIDE_SADDLE : this.seatFrom
+    const { skirt, sex } = this.asset.info
+    // Men in dhotis sit astride. Only women's skirts ride side-saddle.
+    const kind =
+      this.seatFrom === 'pillion' && skirt && (sex === 'f' || sex === 'g')
+        ? SIDE_SADDLE
+        : this.seatFrom
     const s = seatPose(this.host.clips, this.rig.rest, this.asset.info.sex, kind)
     const { local, hips } = this.rig
     const breath = Math.sin(this.life * 1.6) * 0.012
@@ -2136,7 +2142,8 @@ export class Person {
 
   /**
    * Hangs skirts and robes. Each of the six panels opens far enough to clear both legs, trails behind movement,
-   * and swings back on a spring. A second joint lets it fall from the knee.
+   * and swings back on a spring. A second joint lets it fall from the knee. On a seat the cloth wraps the thighs
+   * and bends once at the knees, so it neither drops through the cushion nor trails on the road.
    */
   private hang(dt: number, k: number) {
     const { rig, scale, sway } = this
@@ -2146,7 +2153,9 @@ export class Person {
     qmul(Q, 0, rot, 0, NEG(rest.rot, 0), 0)
     // A body lying down has no use for gravity, so its panels follow the legs in the hips' own frame.
     const lying = 1 - 2 * (Q[0] * Q[0] + Q[2] * Q[2]) < 0.6
-    const yaw = lying ? 0 : 2 * Math.atan2(Q[1], Q[3])
+    const seated = lying ? 0 : ease(this.seatMix)
+    const local = lying || seated > 0
+    const yaw = local ? 0 : 2 * Math.atan2(Q[1], Q[3])
     const e = this.root.matrixWorld.elements
     if (dt > 0) {
       const vx = clamp((e[12] - this.lastAt.x) / dt, -7, 7)
@@ -2170,9 +2179,47 @@ export class Person {
       LEGS[o] = pos[b * 3] - hx
       LEGS[o + 1] = pos[b * 3 + 1] - hy
       LEGS[o + 2] = pos[b * 3 + 2] - hz
-      if (lying) qrot(LEGS, o, NEG(Q, 0), 0, LEGS, o)
     }
+    if (lying) for (let o = 0; o < 12; o += 3) qrot(LEGS, o, NEG(Q, 0), 0, LEGS, o)
+    if (seated) {
+      RAW.set(LEGS)
+      for (let c = 0; c < 4; c++) HIP[c] = Q[c]
+      DOWN[0] = DOWN[2] = 0
+      DOWN[1] = -1
+      qrot(DOWN, 0, Q, 0, DOWN, 0)
+    }
+    const left = rest.pos[BONE.L_Calf * 3] > rx ? 0.75 : -0.75
     for (let i = 0; i < PANELS; i++) {
+      if (seated) {
+        // Each panel works in a frame that points down the thigh on its side, and bends at the knee as that calf does.
+        const wl = clamp(0.5 + Math.sin(panelAngle(i)) * left, 0, 1)
+        const wr = 1 - wl
+        const tx = RAW[0] * wl + RAW[3] * wr
+        const ty = RAW[1] * wl + RAW[4] * wr
+        const tz = RAW[2] * wl + RAW[5] * wr
+        const n = seated / (Math.hypot(tx, ty, tz) || 1)
+        const u = 1 - seated
+        qbetween(
+          Q2,
+          DOWN[0],
+          DOWN[1],
+          DOWN[2],
+          DOWN[0] * u + tx * n,
+          DOWN[1] * u + ty * n,
+          DOWN[2] * u + tz * n
+        )
+        qmul(Q, 0, Q2, 0, HIP, 0)
+        for (let o = 0; o < 12; o += 3) qrot(LEGS, o, NEG(Q, 0), 0, RAW, o)
+        qbetween(
+          BEND,
+          0,
+          -1,
+          0,
+          (LEGS[6] - LEGS[0]) * wl + (LEGS[9] - LEGS[3]) * wr,
+          (LEGS[7] - LEGS[1]) * wl + (LEGS[10] - LEGS[4]) * wr,
+          (LEGS[8] - LEGS[2]) * wl + (LEGS[11] - LEGS[5]) * wr
+        )
+      }
       const a = panelAngle(i) + yaw
       const dx = Math.sin(a)
       const dz = Math.cos(a)
@@ -2197,7 +2244,7 @@ export class Person {
         // A calf only pushes cloth that its knee already touches.
         lower = Math.max(lower, swing * clamp(out / 0.12 + 0.6, 0, 1))
       }
-      const trail = lying ? 0 : -(this.drift[0] * dx + this.drift[1] * dz) * 0.045
+      const trail = local ? 0 : -(this.drift[0] * dx + this.drift[1] * dz) * 0.045
       upper = clamp(upper, 0, 1.75) + Math.max(0, trail) * 0.6
       lower = clamp(lower + trail, 0, 1.3)
       const s = i * 4
@@ -2218,22 +2265,40 @@ export class Person {
       const open = Math.max(sway[s], upper * 0.8)
       // Rotation about the horizontal axis square to the panel. Positive swings it outwards.
       qaxis(Q2, -dz, 0, dx, open)
-      if (lying) qmul(Q2, 0, Q, 0, Q2, 0)
+      if (local) qmul(Q2, 0, Q, 0, Q2, 0)
       else qmul(Q2, 0, Q2, 0, Q, 0)
       put(m, NB + i, Q2[0], Q2[1], Q2[2], Q2[3], rx, ry, rz, hx, hy, hz, scale, k)
       // Knee joint of the panel.
       V[0] = Math.sin(a - yaw) * 0.14
       V[1] = kneeY - ry
       V[2] = Math.cos(a - yaw) * 0.14
-      const jx = rx + V[0]
+      const off = 1 - seated
+      const jx = rx + V[0] * off
       const jy = ry + V[1]
-      const jz = rz + V[2]
+      const jz = rz + V[2] * off
       qrot(V, 0, Q2, 0, V, 0)
-      const kx = hx + V[0]
-      const ky = hy + V[1]
-      const kz = hz + V[2]
+      let kx = hx + V[0] * off
+      let ky = hy + V[1] * off
+      let kz = hz + V[2] * off
       qaxis(Q2, -dz, 0, dx, Math.max(-0.1, sway[s + 2]))
-      if (lying) qmul(Q2, 0, Q, 0, Q2, 0)
+      if (seated) {
+        V[0] = V[2] = 0
+        V[1] = (kneeY - ry) * seated
+        qrot(V, 0, Q, 0, V, 0)
+        kx += V[0]
+        ky += V[1]
+        kz += V[2]
+        const g =
+          Q2[0] * BEND[0] + Q2[1] * BEND[1] + Q2[2] * BEND[2] + Q2[3] * BEND[3] < 0 ? -off : off
+        let n = 0
+        for (let c = 0; c < 4; c++) {
+          Q2[c] = Q2[c] * g + BEND[c] * seated
+          n += Q2[c] * Q2[c]
+        }
+        n = 1 / Math.sqrt(n)
+        for (let c = 0; c < 4; c++) Q2[c] *= n
+      }
+      if (local) qmul(Q2, 0, Q, 0, Q2, 0)
       else qmul(Q2, 0, Q2, 0, Q, 0)
       put(m, NB + PANELS + i, Q2[0], Q2[1], Q2[2], Q2[3], jx, jy, jz, kx, ky, kz, scale, k)
     }
@@ -2314,6 +2379,10 @@ const PALM = [0, -1, 0]
 const FOOT = [0, 0, 0, 1]
 /** Both knees, then both ankles, relative to the hips. */
 const LEGS = new Float32Array(12)
+const BEND = [0, 0, 0, 1]
+const HIP = [0, 0, 0, 1]
+const DOWN = [0, -1, 0]
+const RAW = new Float32Array(12)
 const AX = new THREE.Vector3()
 const HAND = new THREE.Matrix4()
 const AY = new THREE.Vector3()
