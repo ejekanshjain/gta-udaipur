@@ -1263,8 +1263,9 @@ export function race(line: ArrayLike<number>) {
   let t = 1
   while (t > 0 && Math.hypot(px + dx * t - x, pz + dz * t - z) > reach) t -= 0.05
   t = Math.max(0, t)
-  const tx = px + dx * t + (dz / l) * racing.left
-  const tz = pz + dz * t - (dx / l) * racing.left
+  const left = near > n - 6 ? 0 : racing.left
+  const tx = px + dx * t + (dz / l) * left
+  const tz = pz + dz * t - (dx / l) * left
   const a = wrap(Math.atan2(tx - x, tz - z) - v.heading)
   // Bends ahead: how sharply the line turns within about 14 m of each point.
   let most = racing.top
@@ -1284,6 +1285,9 @@ export function race(line: ArrayLike<number>) {
     most = Math.min(most, Math.sqrt(bend * bend + 2 * racing.brake * Math.max(0, way - 4)))
   }
   if (Math.abs(a) > 1.2) most = Math.min(most, 5)
+  // The last point is a gate to pass, not a place to circle.
+  if (off(n - 1) < 45 && near > n - 12)
+    most = Math.min(most, Math.abs(a) > 0.5 ? 3.5 : 6 + off(n - 1) * 0.4)
   // Against a wall: back off with the wheel turned the other way, as anyone would.
   if (Math.abs(v.speed) < 0.8 && most > 2) wedged.t += g.time - wedged.last
   else wedged.t = Math.max(0, wedged.t - (g.time - wedged.last))

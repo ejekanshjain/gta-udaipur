@@ -45,6 +45,10 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Nobody has filmed a jump over a wide gap between two roofs.
 - The two-minute look at the crowd covered 35 s, and hands were not judged up close.
 
+- For the world agent: behind a tall lorry near the kerb, the thick phone cables between the poles pass right through the camera and cover the view for a moment.
+- One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Nobody has driven it.
+- Five stars: nobody has shaken them off yet. The test player died after 49 to 62 s, by car and on foot. The helicopter sees you from 75 m unless a roof or a tree hides you.
+
 ## Still to Build
 
 - Heat haze, dogs fighting each other, langurs grooming, and egrets on buffaloes.
