@@ -226,11 +226,13 @@ export function patch(
             vec4 pool = texture2D(uLamps, luv);
             float sum = pool.r + pool.g + pool.b;
             if (sum > 0.004) {
-              // Lamps shine down: full strength below the bulb and little above it, so upper floors stay dark.
+              // Lamps shine down on the street: full strength from a man's height below the bulb, and little above it, so upper floors stay dark.
               float rise = vWorld.y - uLampBase - pool.a / sum;
-              float reach = smoothstep(3.5, 0.2, rise) * smoothstep(-16.0, -8.0, rise) * 0.95 + 0.05;
+              float reach = smoothstep(1.8, -1.5, rise) * smoothstep(-16.0, -8.0, rise) * 0.96 + 0.04;
+              // The ground takes the light head on, a wall at a slant, and the underside of a balcony barely.
+              reach *= 0.76 + 0.24 * dot(normal, viewMatrix[1].xyz);
               vec3 lit = min(pool.rgb, vec3(1.25));
-              vec3 glow = diffuseColor.rgb * lit * lit * (0.55 * uNight * reach);
+              vec3 glow = diffuseColor.rgb * lit * lit * (0.3 * uNight * reach);
               // White cloth right under a bulb keeps its folds instead of burning out.
               totalEmissiveRadiance += glow / (1.0 + 0.7 * max(glow.r, glow.g));
             }

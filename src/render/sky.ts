@@ -310,14 +310,14 @@ export class Sky {
     // A grey sky is one soft lamp as wide as the sky, so the street under it is evenly lit and never black.
     const sunny = THREE.MathUtils.smoothstep(h, -1, 8) * (1 - wet)
     this.scene.environmentIntensity =
-      1.75 * (1 + deep * 3) * (1 - 0.36 * sunny) * (1 + 0.7 * wet) +
+      1.75 * (1 + deep * 1.6) * (1 - 0.36 * sunny) * (1 + 0.7 * wet) +
       this.flash * (2 + 14 * shared.uNight.value)
     // No street is black at 9 pm. Cloud holds the city's light down, so a wet night is greyer and no darker.
-    this.glow.intensity = shared.uNight.value
+    this.glow.intensity = shared.uNight.value * 0.62
     // Over a town the glow is the warm grey of lamps on dust. Over fields it is the thin blue of the night sky.
     this.glow.color
       .setRGB(0.17, 0.22, 0.34)
-      .lerp(TMP.setRGB(0.31, 0.3, 0.35), this.town)
+      .lerp(TMP.setRGB(0.24, 0.27, 0.38), this.town)
       .lerp(TMP.setRGB(0.34, 0.31, 0.3), wet)
     this.glow.groundColor.setRGB(0.17, 0.13, 0.09)
     const now = shared.uTime.value

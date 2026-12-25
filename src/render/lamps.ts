@@ -26,7 +26,7 @@ void main() {
   float r2 = dot(vAt, vAt);
   // Light from a lamp 5 m up thins with distance. Materials square this value, so store its root.
   float i = pow(1.0 + r2 * 23.8, -0.75) * max(1.0 - r2, 0.0);
-  vec3 c = mix(vec3(1.0, 0.84, 0.62), vec3(0.88, 0.93, 1.0), vCool) * i;
+  vec3 c = mix(vec3(1.0, 0.8, 0.55), vec3(0.88, 0.93, 1.0), vCool) * i;
   gl_FragColor = vec4(c, (c.r + c.g + c.b) * vHigh);
 }`
 

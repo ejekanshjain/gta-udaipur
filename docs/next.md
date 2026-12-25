@@ -56,6 +56,25 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - The slide zones have given no medal to the test driver, who cannot drift. On the test track, half-second handbrake flicks at 50 km/h earn 1,800 to 2,400 points, and bronze needs 550 to 700.
 - Street traffic on the Sajjangarh hill road is thick with tractors and carts, which makes its slide zone slow.
 
+## First Look
+
+An art director scored fifty player views on 25 December: 5.8 of 10 on average. Faults are in order of how many views they spoil. The sheets are in `claude-scratchpad/shots/forty/`.
+
+- Night, 8 views, improved: lamp light now ends above head height and the sky's glow is 40% lower and bluer, so upper storeys go dark and shop fronts, windows, and headlights stand out. Still open: no lamp casts a shadow, and a lane full of shops is evenly lit along its length.
+- Rainy night: puddles mirror the whole pool of lamp light as pale blobs, like spilt milk. A trial that kept only the bulb turned them orange and green, so it did not land. Rain streaks do not show against lit walls.
+- Soft, empty surfaces close to the camera, 9 views: plaster walls beside the road at Surajpole and in the bazaar, the ground at Delhi Gate, the garage floor, the columns of the station, and a blank beige block on the bazaar roofs look blurred next to sharp people and boards.
+- Shade by day, 7 views: shade is navy and near black, with no light thrown back from walls. A view from under a tree is dead in its lower half.
+- Asphalt, 6 views: within 10 m the road is coarse, high-contrast pebbles, on main roads and hill roads alike.
+- Hurt wash, 3 views: below about a third of health, red covers 40% of the screen. For the fighting agent.
+- Jagdish Temple, 3 views: the temple is plain white blocks with yellow rails. The real one is carved grey stone.
+- Blank coloured boxes: red and purple cubes in the park of Sukhadia Circle, and a black box with a yellow face on Moti Magri.
+- Palace at night: the City Palace is a dim brown mass from Ambrai, with no lit windows and no floodlight.
+- Airport: from the apron, grass and tarmac are flat planes of one colour with nothing near you.
+- A new game now faces the arches of Gangaur Ghat and the lake. The first marker is 14 m behind you, so check that a new player finds it from the radar.
+- Lake colour: from a speedboat 250 m south-west of the palace at 14:30 the lake was blue, not brown-gold. Nobody has looked from closer than that.
+- The loading screen went by in under 0.7 s and was not judged.
+- Not seen: the pause menu, a talk with choices, a mission cutscene, the inside of the palace, and anything from the air.
+
 ## Still to Build
 
 - Heat haze, dogs fighting each other, langurs grooming, and egrets on buffaloes.

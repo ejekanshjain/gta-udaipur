@@ -85,8 +85,8 @@ export interface Goal {
 }
 
 /** Where a new game begins: the steps of Gangaur Ghat. */
-// A new game faces the marker of the first mission, 14 m ahead.
-const START = { x: -122, z: -416, heading: 0.79 }
+// A new game opens on the three arches of Gangaur Ghat with the lake behind them. The first marker is 14 m behind you.
+const START = { x: -122, z: -416, heading: 4.71 }
 const HOSPITAL = { x: 905, z: -1320, heading: 0 }
 const STATION = { x: 420, z: -1120, heading: 0 }
 
