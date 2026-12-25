@@ -103,8 +103,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - `tools/voices/generate.mjs` drives the ElevenLabs web app through a signed-in browser. Check that its terms allow this, or remove the script.
 - The recordings behind `public/audio/voices` and `public/audio/sfx` exist only in `claude-scratchpad/`, so nobody else can rebuild them.
 - `tools/bake_textures.py` and `tools/bake_vehicles_atlas.py` read fonts from `/usr/share/fonts/noto` and `/usr/share/fonts/liberation`. Track the fonts or take a path.
-- The game runs only from the root of a site. Sixteen loaders in `src/` ask for paths such as `/world/udaipur.bin`, and three use `import.meta.env.BASE_URL`. A project page on GitHub Pages needs all of them to use it.
-- The page has no favicon, so every visit logs one 404.
 - `meshoptimizer` is a `devDependency`, but the game imports it. Move it to `dependencies`. `bun audit` finds no known holes in 149 packages. Three packages have a newer patch: Biome 2.6.12, Vite 8.4.6, and `@vitejs/plugin-react` 6.4.0.
 
 ## Browsers

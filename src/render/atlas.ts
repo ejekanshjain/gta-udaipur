@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { ATLAS } from '../world/layers'
 
 async function bitmap(url: string) {
@@ -52,7 +53,7 @@ function array(data: Uint8Array<ArrayBuffer>, size: number, srgb: boolean, aniso
 /** Loads the shared texture arrays: colour plus night glow, and surface normal, roughness, and depth. */
 export async function loadAtlas(aniso: number) {
   const [a, s, g, d] = await Promise.all(
-    ['albedo', 'surface', 'glow', 'height'].map(n => bitmap(`/textures/${n}.webp`))
+    ['albedo', 'surface', 'glow', 'height'].map(n => bitmap(file(`textures/${n}.webp`)))
   )
   const { count, albedo: AL, surface: NL } = ATLAS
   const color = new Uint8Array(AL * AL * 4 * count)

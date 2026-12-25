@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { CLOUD_GLSL } from './clouds'
 import { LAYER } from './shadows'
 import { SKY_GLSL, shared } from './shared'
@@ -134,7 +135,7 @@ void main() {
 
 /** Loads one square-root encoded sky photo. */
 async function photo(name: string) {
-  const t = await new THREE.TextureLoader().loadAsync(`/skies/${name}.webp`)
+  const t = await new THREE.TextureLoader().loadAsync(file(`skies/${name}.webp`))
   t.wrapS = THREE.RepeatWrapping
   t.colorSpace = THREE.NoColorSpace
   t.minFilter = THREE.LinearFilter

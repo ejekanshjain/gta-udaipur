@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { patch } from '../render/shared'
 import { loadTexture } from '../render/textures'
 import type { Sex } from './clips'
@@ -37,8 +38,6 @@ export interface LookInfo {
   gear?: boolean
 }
 type Slot = 'a' | 'b' | 'c'
-
-const ROOT = '/people/'
 
 /** Henna drawn from the wrist outwards in the bind pose: fingertips and a sun, a vine, or a bridal pattern up the forearm. */
 const MEHNDI = /* glsl */ `
@@ -92,7 +91,7 @@ export function recolour(out: THREE.Matrix3, from?: string, to?: string) {
 /** The hair clumps that all looks share. */
 let sheet: Promise<THREE.Texture> | null = null
 const loadSheet = () => {
-  sheet ??= loadTexture(`${ROOT}strands.webp`, t => {
+  sheet ??= loadTexture(file('people/strands.webp'), t => {
     t.anisotropy = 4
   })
   return sheet
@@ -154,13 +153,13 @@ export class Look {
 
   private async fetch() {
     const picture = (name: string, colour = false) =>
-      loadTexture(`${ROOT}${this.id}${name}.webp`, t => {
+      loadTexture(file(`people/${this.id}${name}.webp`), t => {
         if (!colour) return
         t.colorSpace = THREE.SRGBColorSpace
         t.anisotropy = 4
       })
     const [data, map, mask, normal, strands] = await Promise.all([
-      readInWorker(`${ROOT}${this.id}.bin`),
+      readInWorker(file(`people/${this.id}.bin`)),
       picture('', true),
       picture('.mask'),
       this.info.normal ? picture('.normal') : null,

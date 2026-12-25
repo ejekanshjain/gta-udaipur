@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { file } from '../file'
 import { openBonnet } from './bonnet'
 import { freeArms } from './digger'
 
@@ -90,15 +91,15 @@ function findLamps(g: THREE.BufferGeometry) {
 /** Loads every model and both texture atlases. */
 export async function loadLibrary(): Promise<Library> {
   const [bin, color, surface] = await Promise.all([
-    fetch('/vehicles/fleet.bin').then(r => {
+    fetch(file('vehicles/fleet.bin')).then(r => {
       if (!r.ok)
         throw new Error(
           `Loading vehicles failed with status ${r.status}, so no vehicle can appear.`
         )
       return r.arrayBuffer()
     }),
-    atlas('/vehicles/color.webp', true),
-    atlas('/vehicles/surface.webp', false),
+    atlas(file('vehicles/color.webp'), true),
+    atlas(file('vehicles/surface.webp'), false),
     MeshoptDecoder.ready
   ])
   const size = new DataView(bin).getUint32(0, true)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { ACTIONS, type Action, type Move } from './actions'
 import { Clips, type Sex } from './clips'
 import { Look, type LookId, type LookInfo } from './look'
@@ -87,8 +88,8 @@ export class People {
       return v
     }
     const [clips, index] = await Promise.all([
-      Clips.load('/people/clips.bin').then(step),
-      fetch('/people/index.json')
+      Clips.load(file('people/clips.bin')).then(step),
+      fetch(file('people/index.json'))
         .then(r => r.json() as Promise<Record<LookId, LookInfo>>)
         .then(step)
     ])

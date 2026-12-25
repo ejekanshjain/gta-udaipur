@@ -57,7 +57,7 @@ bun run dev
 Open the address that Vite prints. Other scripts:
 
 ```sh
-bun run build      # production build in dist/, to serve from the root of a site
+bun run build      # production build in dist/, to serve from any folder of a site
 bun run test       # map, navigation, mission, and system tests
 bun run typecheck
 bun run check      # Biome lint and format

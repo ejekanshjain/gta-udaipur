@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { Animal, type Env, type Rein, type Zone } from './animal'
 import { Birds, Flock } from './flock'
 import { type AnimalKind, KINDS } from './kinds'
@@ -63,10 +64,10 @@ export class Animals {
 
   static async load() {
     const loader = new THREE.TextureLoader()
-    const pack = await fetchPack('/animals/animals.bin')
+    const pack = await fetchPack(file('animals/animals.bin'))
     const skins = await Promise.all(
       [...pack.kinds.values()].map(
-        async b => [b.kind, await loadSkin(loader, `/animals/${b.texture}`)] as const
+        async b => [b.kind, await loadSkin(loader, file(`animals/${b.texture}`))] as const
       )
     )
     return new Animals(pack, new Map(skins))

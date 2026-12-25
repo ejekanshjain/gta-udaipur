@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { random } from '../world/rand'
 import { TREE, TREE_STRIDE } from '../world/tile'
 import { solid } from './shadows'
@@ -337,23 +338,23 @@ export class Vegetation {
   readonly cells: Record<string, number>
 
   static async load(renderer: THREE.WebGLRenderer) {
-    const [file, leaf] = await Promise.all([
-      fetch('/trees/trees.json').then(r => r.json() as Promise<TreeFile>),
-      new THREE.TextureLoader().loadAsync('/trees/leaves.webp')
+    const [trees, leaf] = await Promise.all([
+      fetch(file('trees/trees.json')).then(r => r.json() as Promise<TreeFile>),
+      new THREE.TextureLoader().loadAsync(file('trees/leaves.webp'))
     ])
     leaf.colorSpace = THREE.SRGBColorSpace
     leaf.anisotropy = 4
-    return new Vegetation(renderer, file, leaf)
+    return new Vegetation(renderer, trees, leaf)
   }
 
   private constructor(
     renderer: THREE.WebGLRenderer,
-    file: TreeFile,
+    trees: TreeFile,
     leaf: THREE.Texture,
     private readonly farCap = 26000
   ) {
     this.sheet = leaf
-    this.cells = file.cells
+    this.cells = trees.cells
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })
     patch(mat, 'leaf', {
       uniforms: { uLeaf: { value: leaf } },
@@ -401,7 +402,7 @@ export class Vegetation {
           'if (vCut > 0.5 && texture2D(uLeaf, vUvLeaf).a < 0.38) discard;'
         )
     }
-    const shapes = Array.from({ length: KINDS }, (_, k) => buildTree(k, file))
+    const shapes = Array.from({ length: KINDS }, (_, k) => buildTree(k, trees))
     this.size = shapes.map(g => {
       g.computeBoundingBox()
       const b = g.boundingBox as THREE.Box3

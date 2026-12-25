@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { patch } from '../render/shared'
 import { loadTexture } from '../render/textures'
 import { unpack } from './clips'
@@ -15,7 +16,6 @@ export interface GearSet {
   covered?: boolean
 }
 
-const ROOT = '/people/'
 /** The strip at the top of the sheet that holds metal, beads, and glass. The rest is cloth. */
 const STRIP = 0.036
 /** Painted colour of each turban cloth, which recolouring starts from. */
@@ -54,12 +54,12 @@ export class Gear {
 
   private static async fetch(id: string) {
     const [res, map, mask] = await Promise.all([
-      fetch(`${ROOT}${id}.bin`),
-      loadTexture(`${ROOT}${id}.webp`, t => {
+      fetch(file(`people/${id}.bin`)),
+      loadTexture(file(`people/${id}.webp`), t => {
         t.colorSpace = THREE.SRGBColorSpace
         t.anisotropy = 4
       }),
-      loadTexture(`${ROOT}${id}.mask.webp`)
+      loadTexture(file(`people/${id}.mask.webp`))
     ])
     if (!res.ok)
       throw new Error(`Loading ${id} failed with status ${res.status}, so turbans stay hidden.`)
@@ -158,7 +158,7 @@ export class Cuts {
   static load(id: string) {
     let c = Cuts.loaded.get(id)
     if (!c) {
-      c = fetch(`${ROOT}${id}.bin`).then(async r => {
+      c = fetch(file(`people/${id}.bin`)).then(async r => {
         if (!r.ok)
           throw new Error(
             `Loading ${id} failed with status ${r.status}, so the hair stays as it was.`

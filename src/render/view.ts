@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { file } from '../file'
 import { COVER, fetchWorld, World } from '../world/data'
 import { Ground } from '../world/ground'
 import { Occupancy } from '../world/occupancy'
@@ -183,7 +184,7 @@ export class View {
     const preset = PRESETS[quality]
     step('Unrolling the map of Mewar', 0.05)
     const [buf, atlas] = await Promise.all([
-      fetchWorld('/world/udaipur.bin'),
+      fetchWorld(file('world/udaipur.bin')),
       loadAtlas(quality === 'low' ? 2 : 8)
     ])
     step('Laying 30,816 streets', 0.35)
