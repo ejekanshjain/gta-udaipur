@@ -831,3 +831,9 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Ambulance shift, first round | A rescue against the clock | The patient sits by the road, climbs in, and knocks cost seconds, as told. Two minutes were left half way back | game | fine |
 | Old City Auto Dash and Scooter Samaj Derby | A tight pack in the lanes | The autos race wheel to wheel through the bazaar. The test driver first looped at the junction where the course doubles back, and crashed the scooter three times | game | open |
 | Lamps on the Lake, start to end | A slow, lovely procession with something to guard | Passed in 4:24 with 76% health. Six lamps, then dark boats turn away when you come close. The lit ghats mirror in the water | game, two sittings | fine |
+| Pichola Regatta, start to finish | A boat race round the islands | Won in 2:54 for gold, ₹1,600 | game | fine |
+| Tiffin Express, four deliveries | Hot food, bumpy roads | Four doors in 1:55, ₹150. Bumps cost dal, and the banner says so | game | fine |
+| Pichola by Boat, three sights | A calm tour | Hanuman Ghat, Ambrai Ghat, and City Palace, with a story at each. Bump something, and the guests scream | game | fine |
+| Borrowed Uniform, first chase | A chase you can win | The test driver ran out of time 110 s after two thieves on a motorbike, too careful in traffic. Nobody has caught them yet | game | open |
+| Marble by lorry, and the tow truck | A steady hand | Both start and explain themselves. The lorry reached half way with four stars after hitting people, and the test driver cannot back up to a car | game | open |
+| Borrowed Wheels from the first marker | Find a van, take it, and bring it home | Take any vehicle to the kitchen, drive off with 200 gulab jamuns, then 4 km across the city. The delivery was not reached in two sittings | game | open |
