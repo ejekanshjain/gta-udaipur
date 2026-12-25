@@ -1418,6 +1418,7 @@ export class Traffic {
           // Far off, a new one is a few pixels. Closer, it would pop up before your eyes.
           const seen = this.inView(P)
           if (!this.hidden && (seen ? d < 105 : d > 90)) continue
+          if (this.stands(P)) continue
           const r = hash(t.tx * 977 + i, t.tz, 5)
           const size = a[i + 4]
           const kind: VehicleKind =
@@ -1438,6 +1439,16 @@ export class Traffic {
           made++
         }
       }
+  }
+
+  /** Whether a vehicle stands on a parking space already, such as the one you left there. */
+  private stands(at: THREE.Vector3) {
+    for (const v of this.g.fleet.all) {
+      const { size } = v.spec
+      const near = (size.x + size.z) / 4 + 2.2
+      if (v.position.distanceToSquared(at) < near * near) return true
+    }
+    return false
   }
 
   /** Removes everything, for fast travel and restarts. */
