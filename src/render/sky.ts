@@ -53,7 +53,7 @@ void main() {
 const FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uSunDir, uSunColor, uHaze, uHazeSun;
-uniform float uNight, uDisc, uMoon, uFlash, uDeep, uGold;
+uniform float uNight, uDisc, uMoon, uFlash, uDeep, uGold, uDust;
 uniform vec3 uBounce, uWall;
 ${SKY_GLSL}
 ${CLOUD_GLSL}
@@ -70,6 +70,11 @@ void main() {
   // Film holds the colour round a low sun, where the photo burns out to white.
   c /= 1.0 + 0.45 * dot(c, vec3(0.3, 0.59, 0.11)) * (1.0 - uPale.x);
   c = mix(hz, c, smoothstep(-0.01, mix(0.16, 0.05, uPale.x), d.y));
+  if (uGold > 0.0) {
+    // Dust in the low light veils the blue, so the sky away from the sun pales to a grey lilac.
+    float veil = uGold * (0.8 - 0.65 * t) * exp(-max(d.y, 0.0) * 1.2);
+    c = mix(c, dot(c, vec3(0.3, 0.59, 0.11)) * vec3(1.32, 1.28, 1.4), veil);
+  }
   if (uGold > 0.0 && d.y > 0.0) {
     // The low sun gilds the lower sky, most of all on its own side.
     float low = exp(-d.y * 3.2) * uGold * (0.45 + 0.55 * t);
@@ -117,7 +122,9 @@ void main() {
     c = mix(c, lit * (1.0 - 0.45 * k * uCloud.z), k * mix(0.92, 0.8, uPale.x));
     glow *= 1.0 - k;
   }
-  c += glow + uFlash * vec3(0.1, 0.12, 0.18);
+  // Blown dust hides the sky. Only a pale patch shows where the sun stands.
+  if (uDust > 0.0) c = mix(c, hz * (0.85 + 0.5 * pow(max(m, 0.0), 8.0)), uDust * (0.93 - 0.3 * max(d.y, 0.0)));
+  c += glow * (1.0 - uDust) + uFlash * vec3(0.1, 0.12, 0.18);
   // Only light probes see these: sunlit ground glows up into the shade, and sunlit walls glow back across the street.
   if (d.y < 0.0) c = mix(c, uBounce, smoothstep(0.0, -0.08, d.y));
   else c += uWall * smoothstep(0.3, -0.5, s) * smoothstep(0.6, 0.05, d.y);
@@ -148,12 +155,17 @@ export class Sky {
   private readonly moonPhase = { value: 0.5 }
   private readonly flashGlow = { value: 0 }
   private readonly gold = { value: 0 }
+  private readonly dusty = { value: 0 }
   private driftAt = 0
   private readonly pmrem: THREE.PMREMGenerator
   private readonly domeScene = new THREE.Scene()
   private env: THREE.WebGLRenderTarget | null = null
   private envAt = 1e9
   private envAir = 0
+  /** Brightness of the sky now, when its reflections were last drawn, and the ratio of the two. */
+  private level = 0
+  private envLevel = 0
+  private envGain = 1
   /** Local time in hours. */
   hour = 16.5
   /** Share of the sky under cloud, dry haze, low mist, and blown dust, each 0 to 1. The weather sets them. */
@@ -192,7 +204,8 @@ export class Sky {
         uWall: this.wall,
         uMoon: this.moonPhase,
         uFlash: this.flashGlow,
-        uGold: this.gold
+        uGold: this.gold,
+        uDust: this.dusty
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
@@ -335,6 +348,7 @@ export class Sky {
     // Monsoon light is a soft neutral grey, so take the blue out of it.
     this.warmth += wet * 0.3 * lit
     this.gold.value = this.warmth * (1 - wet)
+    this.dusty.value = this.dust
     const A = SKIES[p.sky]
     const B = SKIES[q.sky]
     for (const [u, k] of [
@@ -382,6 +396,11 @@ export class Sky {
     this.fog.color.copy(shared.uHaze.value)
     this.fog.density =
       mix(p.fog, q.fog) * (1 + this.haze * 3 + wet * 4 + this.mist * 2 + this.dust * this.dust * 40)
+    // Sky reflections are redrawn in steps of nine minutes. Between them the light they give follows the sky.
+    this.level =
+      high.r + high.g + high.b + shared.uHaze.value.r + shared.uHaze.value.g + shared.uHaze.value.b
+    this.envGain = this.envLevel ? THREE.MathUtils.clamp(this.level / this.envLevel, 0.5, 2) : 1
+    this.scene.environmentIntensity *= this.envGain
     if (this.murk) {
       shared.uHaze.value.setRGB(0.05, 0.085, 0.055).multiplyScalar(0.15 + 0.85 * day)
       shared.uHazeSun.value.copy(shared.uHaze.value).multiplyScalar(1.5)
@@ -416,6 +435,8 @@ export class Sky {
     const old = this.env
     this.env = this.pmrem.fromScene(this.domeScene, 0, 1, 1000, { size: 64 })
     this.scene.environment = this.env.texture
+    this.scene.environmentIntensity /= this.envGain
+    this.envLevel = this.level
     this.disc.value = 1
     this.wall.value.setScalar(0)
     old?.dispose()

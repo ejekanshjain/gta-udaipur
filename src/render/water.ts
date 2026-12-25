@@ -56,6 +56,8 @@ void main() {
   float gust = texture2D(uWaves, p / 410.0 + uTime * vec2(-0.0011, 0.0008)).b * 0.6
     + texture2D(uWaves, p.yx / 131.0 + uTime * vec2(0.0019, -0.0013)).b * 0.4;
   float sigma = mix(0.095, 0.17, smoothstep(0.36, 0.62, gust)) * (0.65 + uAir.x * 1.1) * mix(0.55, 1.0, smoothstep(2.0, 50.0, shore)) * (1.0 - uCalm) + uAir.y * 0.05;
+  // A lake this small never builds the steep seas of open water.
+  sigma = min(sigma, 0.2);
   // Seen at a low angle a pixel is far longer than it is wide. Sampling for its width keeps the ripples as fine dashes.
   float sharp = max(log2(max(v.y, 0.09)) * 0.75, -2.6);
   vec2 w = ripples(p, 11.0, 0.5, sharp) * 0.4 + ripples(p.yx + 3.7, 4.1, 0.38, sharp) * 0.8;
@@ -106,27 +108,37 @@ void main() {
     sky = sky * (1.0 - m.a) + m.rgb;
     hidden = m.a;
   }
-  if (uNight > 0.05) {
-    // Lamps and windows on a lit bank draw long streaks towards you. They are too small and bright for the mirror.
+  if (uNight > 0.05 || uMirrorOn.x < 0.5) {
     float turn = to.y / (abs(to.x) + abs(to.y));
     // The bearing as a share of the full turn, without the cost of an arc tangent.
     turn = (to.x < 0.0 ? 3.0 - turn : 1.0 + turn) * 0.25;
     vec4 bank = texture2D(uBanks, vec2(turn, 0.5));
-    // The lit city also hangs as a warm band over the far bank.
-    sky += vec3(0.04, 0.024, 0.011) * exp(-up * 8.5) * uNight * (0.25 + bank.r) * (1.0 - hidden);
     float far = bank.g * 2000.0 - dist * length(v.xz);
+    // The lit city hangs as a warm band over the far bank.
+    sky += vec3(0.04, 0.024, 0.011) * exp(-up * 8.5) * uNight * (0.25 + bank.r) * (1.0 - hidden);
     if (bank.r > 0.02 && far > 4.0) {
-      // Sideways slopes shake each streak from side to side.
-      float cellAt = turn * 520.0 + dot(w, vec2(-to.y, to.x)) / sigma * 0.22, cell = floor(cellAt);
-      vec3 rnd = fract(sin(cell * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
-      // Lamps stand in groups along a ghat, with dark stretches between them.
-      float lit = step(0.62 - 0.3 * sin(cell * 0.21) * sin(cell * 0.057 + 1.3), rnd.x);
-      // A lamp at this height shows where a facet lifts the reflected ray onto it.
-      float miss = (2.5 + rnd.y * 9.0) / far - v.y - 2.0 * lean;
-      float reach = 2.0 * sigma + 0.012;
-      float line = smoothstep(0.5, 0.1, abs(fract(cellAt) - 0.5)) * lit;
-      vec3 lamp = mix(vec3(1.0, 0.6, 0.26), vec3(0.95, 0.9, 0.8), step(0.82, rnd.z));
-      sky += lamp * line * exp(-miss * miss / (2.0 * reach * reach)) * (0.002 + 0.016 * rnd.z * rnd.z) / reach * bank.r * uNight;
+      if (uMirrorOn.x < 0.5) {
+        // Without the mirror, houses on the bank still show as a band of wall in the facets that look low enough.
+        float top = bank.b * 64.0 / far;
+        float seen = bank.r * smoothstep(top + 1.5 * sigma, top - 1.5 * sigma, v.y + 2.0 * lean + lift);
+        vec3 wall = vec3(0.6, 0.53, 0.44) * (uSunColor * max(dot(uSunDir.xz, to), 0.0) * 0.3 + uHaze * 0.5 + vec3(0.03, 0.022, 0.014) * uNight);
+        sky = mix(sky, wall, seen);
+        hidden = seen;
+      }
+      if (uNight > 0.05) {
+        // Lamps and windows draw long streaks towards you. They are too small and bright for the mirror.
+        // Sideways slopes shake each streak from side to side.
+        float cellAt = turn * 520.0 + dot(w, vec2(-to.y, to.x)) / sigma * 0.22, cell = floor(cellAt);
+        vec3 rnd = fract(sin(cell * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
+        // Lamps stand in groups along a ghat, with dark stretches between them.
+        float lit = step(0.62 - 0.3 * sin(cell * 0.21) * sin(cell * 0.057 + 1.3), rnd.x);
+        // A lamp at this height shows where a facet lifts the reflected ray onto it.
+        float miss = (2.5 + rnd.y * 9.0) / far - v.y - 2.0 * lean;
+        float reach = 2.0 * sigma + 0.012;
+        float line = smoothstep(0.5, 0.1, abs(fract(cellAt) - 0.5)) * lit;
+        vec3 lamp = mix(vec3(1.0, 0.6, 0.26), vec3(0.95, 0.9, 0.8), step(0.82, rnd.z));
+        sky += lamp * line * exp(-miss * miss / (2.0 * reach * reach)) * (0.002 + 0.016 * rnd.z * rnd.z) / reach * bank.r * uNight;
+      }
     }
   }
   // Clear navy in the middle, and green-brown over silt and weed by the banks.
@@ -270,7 +282,7 @@ export class Water {
   /** Height of the lake surface nearest the camera, which is where mist settles. */
   level = 0
   private readonly on = { value: new THREE.Vector3() }
-  /** For each bearing from the camera: how brightly the bank there is lit, then its distance over 2 km. */
+  /** For each bearing from the camera: how brightly the bank is lit, its distance over 2 km, and its skyline over 64 m. */
   private readonly banks = new Uint8Array(BEARINGS * 4)
   private readonly bankMap = new THREE.DataTexture(this.banks, BEARINGS, 1)
   private readonly scanned = new THREE.Vector2(1e9, 1e9)
@@ -415,14 +427,21 @@ export class Water {
         d += Math.max(6, Math.abs(s) * 0.9)
       }
       let lit = 0
-      if (wet && d < 2000)
-        for (const inland of [12, 40, 90])
-          lit = Math.max(
-            lit,
-            LIT[w.coverAt(from.x + dx * (d + inland), from.z + dz * (d + inland))] ?? 0
-          )
+      let rise = 0
+      if (wet && d < 2000) {
+        const near = w.waterLevel(from.x + dx * (d - 4), from.z + dz * (d - 4))
+        const level = Number.isFinite(near) ? near : this.level
+        for (const inland of [12, 40, 90, 160]) {
+          const x = from.x + dx * (d + inland)
+          const z = from.z + dz * (d + inland)
+          lit = Math.max(lit, LIT[w.coverAt(x, z)] ?? 0)
+          rise = Math.max(rise, w.rawHeight(x, z) - level)
+        }
+      }
       this.banks[i * 4] = lit * 255
       this.banks[i * 4 + 1] = Math.min(255, (d / 2000) * 255)
+      // Houses stand about 12 m above the slope they are built on.
+      this.banks[i * 4 + 2] = THREE.MathUtils.clamp(rise + 12, 0, 63) * 4
     }
     this.bankMap.needsUpdate = true
   }
@@ -457,7 +476,7 @@ export class Water {
       (reach * 0.48) / lens
     )
     this.lens.value.set(cam.projectionMatrix.elements[0] / 2, lens)
-    if (best < 900 && shared.uNight.value > 0.05) this.scan(cam.position)
+    if (best < 900 && (!this.mirror || shared.uNight.value > 0.05)) this.scan(cam.position)
     if (!this.on.value.x || !this.visible(renderer)) return
     const c = this.camera
     c.copy(cam, false)
