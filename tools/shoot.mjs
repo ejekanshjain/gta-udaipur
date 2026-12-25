@@ -25,7 +25,7 @@ const browser = await puppeteer.launch({
     '--mute-audio'
   ],
   defaultViewport: { width: Number(process.env.W ?? 1600), height: Number(process.env.H ?? 900) },
-  protocolTimeout: 300_000
+  protocolTimeout: 900_000
 })
 const page = await browser.newPage()
 const seen = new Set()

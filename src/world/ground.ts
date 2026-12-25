@@ -170,14 +170,14 @@ export class Ground {
     return top * smooth(0, ramp, s) * smooth(0, ramp, len - s)
   }
 
-  /** Bridge abutments and junction decks sit at least 1.6 m above a lake. */
+  /** Bridge ends sit as high above a lake as the embankment that meets them, so no step or grass shows at the joint. */
   nodeY(n: number) {
     const x = this.w.nodes[n * 2]
     const z = this.w.nodes[n * 2 + 1]
     const d = this.w.shoreAt(x, z)
     let y = this.w.rawHeight(x, z)
     const l = this.w.waterLevel(x, z)
-    if (d < 70 && l > -1e6) y = Math.max(d < 6 ? l + 1.6 : this.bank(x, z), l + 1.2)
+    if (d < 70 && l > -1e6) y = Math.max(this.bank(x, z), l + (d < 20 ? 1.9 : 1.2))
     return y
   }
 
