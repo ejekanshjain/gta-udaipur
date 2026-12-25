@@ -168,6 +168,22 @@ function crown(
   })
 }
 
+/** Thin stems from the foot of a bush into its leaves. The scanned ones are flat scraps that read as brown shards. */
+function stems(t: TreeShape, m: Model, scale: number, cell: number) {
+  for (let i = 0; i < m.cards.length; i += 3) {
+    const [x, y, z] = m.cards[i]
+    const a = i * 2.4
+    t.tube(
+      v3(Math.cos(a) * 0.06 * scale, -0.15, Math.sin(a) * 0.06 * scale),
+      v3((x - m.at[0]) * scale, y * scale, (z - m.at[1]) * scale),
+      0.028 * scale,
+      0.01 * scale,
+      cell,
+      5
+    )
+  }
+}
+
 function buildTree(kind: number, f: TreeFile) {
   const t = new TreeShape()
   const r = random(kind * 97 + 11)
@@ -256,8 +272,7 @@ function buildTree(kind: number, f: TreeFile) {
       break
     }
     case TREE.bush:
-      // The scanned bush has flat twigs that read as brown shards up close, so bushes keep only the stem.
-      t.wood(m.searsia_lucida, 0.85, bark, 0, false)
+      stems(t, m.searsia_lucida, 0.85, bark)
       crown(
         t,
         m.searsia_lucida,
@@ -269,7 +284,7 @@ function buildTree(kind: number, f: TreeFile) {
       )
       break
     case TREE.flower:
-      t.wood(m.searsia_lucida, 1.25, bark, 0, false)
+      stems(t, m.searsia_lucida, 1.25, bark)
       crown(
         t,
         m.searsia_lucida,
@@ -281,7 +296,7 @@ function buildTree(kind: number, f: TreeFile) {
       )
       break
     default:
-      t.wood(m.searsia_lucida, 0.6, bark, 0, false)
+      stems(t, m.searsia_lucida, 0.6, bark)
       crown(t, m.searsia_lucida, 0.6, [cells.searsia_lucida1], '#f0d8a0', r, 0.9)
   }
   return t.geometry()

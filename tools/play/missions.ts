@@ -408,6 +408,15 @@ special.recce = (s, dt) => {
     }
     return true
   }
+  // Back round the wall to the scooter, the way you came.
+  if (objective(/^Leave before/) && p.state === 'foot') {
+    const own = s.vehicles.find(v => v.kind === 'scooter')
+    if (!own) return false
+    if (p.pos.x < -2018) walk(p.pos.z > -1481 ? -2050 : -2010, -1486, dt, { run: true, near: 1 })
+    else if (own.gap(p.pos) > 3) walk(own.position.x, own.position.z, dt, { run: true, near: 2 })
+    else return false
+    return true
+  }
   if (!objective(/^Walk close/) || !goal) return false
   if (p.inVehicle) {
     if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) > 45) return false
