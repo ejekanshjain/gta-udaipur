@@ -90,7 +90,11 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - All 2,620 lines have a recording in `public/audio/voices/`, and 16 kinds of people have a second or third actor. A test fails when a line has none.
 - 69 pieces of the missions Very Small Letters, The Camel Decides, and Horn OK Please wait for recordings. They have words in `story.json` and show in English until then. Then remove them from `waiting` in `src/game/talk/script.test.ts`.
 - `tools/voices/generate.mjs` records missing lines in the web app. `tools/bake_voices.py` packs them.
-- Before a public release, check in the ElevenLabs terms that library voices, the v4 model, and generated sound effects may ship in an open-source game.
+- Before a public release, settle the ElevenLabs terms, read on 25 December 2026. Ask their support in writing where they are unclear:
+  - Speech: paid plans may use it commercially and outside the service. Nothing says that others may copy or relicense it, which an open repository implies.
+  - Sound effects ([Exhibit 4](https://elevenlabs.io/creative-terms)): games are allowed, but not isolated audio files or sound collections. The packs in `public/audio/sfx/` may count as one.
+  - Beta models ([addendum](https://elevenlabs.io/bsa)): no commercial use, production, or distribution. Check whether the model used for the voices was a beta.
+  - Scripts: the [use policy](https://elevenlabs.io/use-policy) limits automated tools, so record no more lines with `tools/voices/generate.mjs` until this is settled. The official API is the safe way.
 - Songs, beds, and calls in `assets-src/audio/extra` need the MIT licence notice of the project they come from. Add it when that project is out.
 
 ## Before You Publish
