@@ -96,4 +96,36 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 ## Before You Publish
 
 - Choose a licence. The code has none yet. Map data stays under the ODbL, and some assets are CC BY or CC BY-SA.
-- The Git history is large. Run `git gc`, and decide whether built assets should use Git LFS.
+- The Git history is large. Run `git gc`, and decide whether built assets should use Git LFS. The files of one commit weigh 316 MB, and all refs of the working repository pack to 446 MB.
+- Every commit carries the author's private email address. Publishing the history publishes it.
+- The working repository holds 536 local `refs/t3/` checkpoint refs with `node_modules` and a server log in them. A plain `git push` leaves them behind. `git push --mirror` would publish them.
+- `assets-src/voices/casting.json` names the ElevenLabs library voice behind each character. Some of those names look like real people. Decide whether to publish the file.
+- `tools/voices/generate.mjs` drives the ElevenLabs web app through a signed-in browser. Check that its terms allow this, or remove the script.
+- The recordings behind `public/audio/voices` and `public/audio/sfx` exist only in `claude-scratchpad/`, so nobody else can rebuild them.
+- `tools/bake_textures.py` and `tools/bake_vehicles_atlas.py` read fonts from `/usr/share/fonts/noto` and `/usr/share/fonts/liberation`. Track the fonts or take a path.
+- The game runs only from the root of a site. Sixteen loaders in `src/` ask for paths such as `/world/udaipur.bin`, and three use `import.meta.env.BASE_URL`. A project page on GitHub Pages needs all of them to use it.
+- The page has no favicon, so every visit logs one 404.
+- `meshoptimizer` is a `devDependency`, but the game imports it. Move it to `dependencies`. `bun audit` finds no known holes in 149 packages. Three packages have a newer patch: Biome 2.6.12, Vite 8.4.6, and `@vitejs/plugin-react` 6.4.0.
+
+## Browsers
+
+- Only Chromium was tested. Nobody has opened the game in Firefox or Safari.
+- All sound is Ogg Opus. Safari before 18.4 cannot decode it, so the game is silent there. The picture still works.
+- A lost graphics context ends the session with a reload card. Rebuilding the city in place is the larger fix: tiles, landmarks, people, and render targets all need to be made again.
+- A download that stalls without failing still leaves the loading bar up, because no request has a time limit. A failed download shows the reload card.
+- Phone messages are not in the save. They are gone after a reload.
+
+## Code to Tidy
+
+The ten that cost a newcomer the most, worst first:
+
+1. `bun run typecheck` skips the tests, the pages in `dev/`, `tools/`, and `assets-src/`. With them it reports 19 errors: `dev/ui.tsx`, `dev/audio.ts`, and `dev/animals.ts` pass shapes the game no longer has, and `src/world/street.test.ts` and `water.test.ts` do too.
+2. `Game` in `src/game/game.ts` owns 35 systems, the save, travel, the teleport cheat, the route line, prompts, and engine sound in 1,600 lines. Systems reach each other through it, so almost every file depends on almost every other.
+3. Six files pass 2,000 lines or come close: `world/buildings.ts`, `people/person.ts`, `world/tile.ts`, `world/houses.ts`, `game/player.ts`, and `missions/story.ts`.
+4. Two classes are called `Contacts`: one keeps bodies apart (`game/contact.ts`), one is the phone book (`missions/contacts.ts`). `Gang` is mission enemies and `Gangs` is street crews. Rename one of each pair.
+5. `street.ts` exists in `game/`, `world/`, and `audio/`, `props.ts` in `world/`, `people/`, and `game/life/`, `horns.ts` in `game/` and `game/economy/`, and riding is split over `riding.ts`, `mounts.ts`, `moods.ts`, `missions/mounted.ts`, and `people/mounted.ts`.
+6. Small helpers are copied: `wrap` for angles 8 times, `ease` 6, `step` 5, and `clamp` 5. `three` already has `MathUtils` for most of them.
+7. The game imports `assets-src/voices/lines.json` and `story.json`, although `assets-src/` is meant to hold build inputs only.
+8. The asset scripts are split over Python, Bun TypeScript, and plain `.mjs`, and one bake often needs two of them in a fixed order that only `assets-src/README.md` records. Nothing checks that `public/` matches its inputs.
+9. `tools/` scripts call private parts of the game, such as `game.command` in five scripts and `game.measure`, so renaming them breaks the tools without a type error.
+10. Hints keep their own storage key beside the save, and the phone messages live only in the interface store. Both bypass the save registry.

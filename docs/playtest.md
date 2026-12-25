@@ -237,6 +237,14 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Paused with nine tabs in the header | One line that fits | The clock and place wrapped off the top | game | fixed |
 | Read subtitles in a film scene | They sit inside the black bar | They lay across its edge | game | fixed |
 | Paused and resumed after a notice | The notice stays gone | It came back each time | game | fixed |
+| Blocked the map file while the game loaded | A message says why and offers to reload | The loading bar stayed at 5% for ever | game | fixed |
+| Stored settings with a volume of 1e999 and a negative look speed, then started a new game | Bad values fall back and the game starts | The sound failed and Waking the City never ended | game | fixed |
+| Made browser storage refuse every save | A notice says progress is not saved | Progress was lost in silence, and Continue still showed | game | fixed |
+| Saved in a second tab, then saved and closed the first | The first tab leaves the newer save alone until you play in it again, and says so | The older tab wrote its game over the newer one | game | fixed |
+| Took the graphics card away during play, then gave it back | The game saves and asks for a reload | The city was gone, people were black, and play went on | game | fixed |
+| Left each of the ten story missions 4 s after its start | Free roam as before: controls, police, traffic, camera, and no mission text | Works | game | fine |
+| Fast travelled between four districts three times | No broken positions, and nothing that keeps growing | No broken positions. Physics, textures, and scene stay level. Models held rise by 13 to 24 each round and slow down | game | fine |
+| Finished a mission, quit within a minute, and started a new game | No messages about the old game | The old game's messages could still arrive | code | fixed |
 
 ## Missions
 
