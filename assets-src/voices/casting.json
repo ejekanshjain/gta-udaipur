@@ -75,5 +75,12 @@
   "touristWoman@b": { "id": "gca9zKRcnpHMMeocqAay", "name": "Livia - Warm, Clear & Natural" },
   "touristWoman@c": { "id": "wvy9cZf97unambpU8hFd", "name": "Ellen - London accent" },
   "child@b": { "id": "4iqKdEXMW8NRF8USiS3Q", "name": "Bittu - Heavy Kid Cartoon Character" },
-  "child@c": { "id": "uyv82ARGSiPieXDxTMOc", "name": "Kavya - Expressive Kid Narrator" }
+  "child@c": { "id": "uyv82ARGSiPieXDxTMOc", "name": "Kavya - Expressive Kid Narrator" },
+  "villageMan@b": { "id": "ieK9uu7QHaX0OgXchWbD", "name": "Guddu - Raw Bhojpuri Conversation" },
+  "truckDriver@b": { "id": "K24eC7JpUgk8zMtQYrpV", "name": "Viraj - Intimidating and Suspenseful" },
+  "uncle@b": { "id": "NhwTI3t2DXME1ogDNGJX", "name": "Hemant M - Bhojpuri Sales & Telecalling" },
+  "villageWoman@b": { "id": "NU0iY2ULYR4TzJYPOm31", "name": "Manoj Kumari - Mature" },
+  "auto2@b": { "id": "0LYOfRJKHz3pxHvP9Q2G", "name": "Chandan - Bhojpuri Outbound Sales Agent" },
+  "sadhu@b": { "id": "9vN3aVB6vsHsfV89uhvc", "name": "Raju Baba - Soothing Devotional Narrator" },
+  "guide@b": { "id": "vf3p5UC9qKBOiaOYxUDl", "name": "Kabir - Polite, Calm and Reassuring" }
 }

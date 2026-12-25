@@ -135,8 +135,8 @@ An art director scored fifty player views on 25 December: 5.8 of 10 on average. 
 ## Voices
 
 - `assets-src/voices/lines.json` holds the script and `casting.json` the ElevenLabs voice for each type.
-- All 2,620 lines have a recording in `public/audio/voices/`, and 16 kinds of people have a second or third actor. A test fails when a line has none.
-- 69 pieces of the missions Very Small Letters, The Camel Decides, and Horn OK Please wait for recordings. They have words in `story.json` and show in English until then. Then remove them from `waiting` in `src/game/talk/script.test.ts`.
+- All 2,799 lines have a recording in `public/audio/voices/`, and 23 kinds of people have a second or third actor. A test fails when a line has none.
+- Friends on an outing and the strangers on the street speak since 25 December. Only the boat tour welcome and the shouts of raiders at a business are silent.
 - `tools/voices/generate.mjs` records missing lines in the web app. `tools/bake_voices.py` packs them.
 - Before a public release, settle the ElevenLabs terms, read on 25 December 2026. Ask their support in writing where they are unclear:
   - Speech: paid plans may use it commercially and outside the service. Nothing says that others may copy or relicense it, which an open repository implies.

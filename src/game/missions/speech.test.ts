@@ -19,6 +19,26 @@ test('every line that a mission speaks has words for the voices', async () => {
   expect(missing).toEqual([])
 })
 
+test('friends and strangers have words for the voices', async () => {
+  const missing: string[] = []
+  for (const file of ['friends.ts', '../activities/tales.ts']) {
+    const code = await Bun.file(`${import.meta.dir}/${file}`).text()
+    const calls =
+      file === 'friends.ts'
+        ? code.matchAll(/hello: ('.*')|(?:talk|reply): \[([^\]]*)\]/g)
+        : code.matchAll(/\bsay\((?:[^()]|\([^()]*\))*\)/g)
+    for (const [call] of calls)
+      for (const [, text] of call.matchAll(/'-?([^']*[.!?])'/g))
+        if (!speech.find('', text)) missing.push(text)
+  }
+  expect(missing).toEqual([])
+})
+
+test('the hero you play asks in their own voice', () => {
+  expect(speech.find('Veer', 'What did you learn?')?.[0].voice as string).toBe('veer')
+  expect(speech.find('Meera', 'What did you learn?')?.[0].voice as string).toBe('meera')
+})
+
 test('ids are new, voices exist, and pieces are short', () => {
   const ids = new Set(city.lines.map(l => l.id))
   for (const l of lines) {
