@@ -34,9 +34,9 @@ export function Loading() {
           role="alert"
           className="bg-raat absolute top-1/2 left-1/2 w-[34rem] max-w-[86vw] -translate-1/2 p-6"
         >
-          <h2 className="font-sign text-haldi text-[2rem] leading-none">The Game Did Not Load</h2>
+          <h2 className="font-sign text-haldi text-[2rem] leading-none">The Game Stopped</h2>
           <p className="mt-3 text-[1.3rem] leading-[1.3]">
-            Reload the page to try again. If that fails too, check your connection or use Chrome or
+            Reload the page to carry on. If it stops again, check your connection or use Chrome or
             Edge. Your saved game is safe.
           </p>
           <p className="mt-2 text-[1rem] break-words opacity-70">{failed}</p>

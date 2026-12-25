@@ -510,9 +510,9 @@ class Store {
 
 export const store = new Store()
 
-/** Shows on the loading screen that the game could not load, instead of a bar that never fills. */
+/** Shows that the game cannot go on and offers to reload the page, instead of a bar that never fills or a broken picture. */
 export function loadFailed(e: unknown) {
-  console.error('The game stopped loading.', e)
+  console.error('The game stopped.', e)
   const failed = e instanceof Error ? e.message : String(e)
   store.set({ screen: 'loading', loading: { ...store.state.loading, failed } })
 }

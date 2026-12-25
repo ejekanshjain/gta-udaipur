@@ -9,8 +9,15 @@ createRoot(document.getElementById('root') as HTMLElement).render(<App />)
 // The game loads after the first paint, so the loading screen shows at once.
 try {
   const { Game } = await import('./game/game')
-  const game = await Game.create(document.getElementById('view') as HTMLCanvasElement)
+  const canvas = document.getElementById('view') as HTMLCanvasElement
+  const game = await Game.create(canvas)
   setWorld(game.world)
+  // The browser can take the graphics card away, after sleep or a driver crash. The city does not come back by itself.
+  canvas.addEventListener('webglcontextlost', () => {
+    if (!['loading', 'title'].includes(store.state.screen)) game.save()
+    game.sound.hush(true)
+    loadFailed(new Error('The browser lost the graphics card.'))
+  })
   window.addEventListener('resize', () => {
     game.view.resized = true
   })
