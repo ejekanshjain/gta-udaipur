@@ -57,7 +57,8 @@ const HINTS: Hint[] = [
   },
   {
     id: 'walk',
-    text: 'Use {W A S D} to walk and {Mouse} to look around',
+    // A new game opens with your back to the first marker.
+    text: 'Use {W A S D} to walk. Move {Mouse} to turn around: Kaka waits behind you',
     when: g => g.player.state === 'foot'
   },
   { id: 'run', text: 'Hold {Shift} to sprint', when: g => g.player.state === 'foot' },
