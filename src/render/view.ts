@@ -186,7 +186,7 @@ export class View {
       fetchWorld('/world/udaipur.bin'),
       loadAtlas(quality === 'low' ? 2 : 8)
     ])
-    step('Laying 30,798 streets', 0.35)
+    step('Laying 30,816 streets', 0.35)
     const world = new World(buf)
     const water = new Water(world)
     const city = cityMaterial(atlas, preset.detail)

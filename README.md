@@ -1,6 +1,6 @@
 # GTA Udaipur
 
-An open-world action game set in Udaipur, Rajasthan, that runs in your browser. The whole city is there at full size, built from real map data: 33 km from the Monsoon Palace to the airport at Dabok, with 163,000 buildings, 30,816 street segments, and every lake.
+An open-world action game set in Udaipur, Rajasthan, that runs in your browser. The whole city is there at full size, built from real map data: 33 km from the Monsoon Palace to the airport at Dabok, with 280,000 buildings, 30,816 street segments, and every lake.
 
 Play as Veer, an auto driver, and Meera, who restores paintings and steals back what others stole first. Drive, ride, sail, fly, fight, and run from the police through ten story missions, or ignore them and go for a ride around Fateh Sagar.
 
@@ -67,7 +67,7 @@ The game picks medium graphics. On integrated graphics, try **Settings**, then *
 
 ## How It Works
 
-- **The map** comes from OpenStreetMap roads and lakes, Microsoft building outlines, and SRTM elevation. A Python script cleans and packs it into one 6 MB file.
+- **The map** comes from OpenStreetMap roads and lakes, Google Open Buildings outlines and heights, Sentinel-2 ground colour, and SRTM elevation. A Python script cleans and packs it into one 9 MB file.
 - **The city** is meshed in web workers as you move. Near tiles get full detail, tiles further out become painted boxes, and distant hills load as 1 km blocks.
 - **The look** uses photographed skies for light, scanned trees, real wall paintings from Bagore ki Haveli, and depth-mapped facades drawn with one shared material.
 - **The rest** is TypeScript, three.js, Rapier for physics, and React for the interface.
@@ -76,7 +76,14 @@ The game picks medium graphics. On integrated graphics, try **Settings**, then *
 
 ## Rebuild the Assets
 
-The repository includes every built asset, so you only need this to change them. The scripts need Python 3 with NumPy and Pillow. Some also need Chromium for headless baking.
+The repository includes every built asset, so you only need this to change them. The scripts need:
+
+- Python 3 with NumPy and Pillow.
+- Chromium for headless baking and for `tools/shoot.mjs`, `tools/bench.mjs`, and `tools/stutter.mjs`. They look for `/usr/bin/chromium`. Set `CHROME` to another path.
+- ffmpeg for the audio scripts.
+- Noto Sans and Noto Sans Devanagari in `/usr/share/fonts/noto`, and Liberation Serif in `/usr/share/fonts/liberation`, for the painted signs.
+
+Run every script from the project root. They keep downloads and working files in `claude-scratchpad/`, which Git ignores.
 
 | To change                        | Run                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -87,12 +94,22 @@ The repository includes every built asset, so you only need this to change them.
 
 [assets-src/README.md](assets-src/README.md) lists the inputs, their licences, and the scripts for people, vehicles, animals, and audio.
 
+Two kinds of asset cannot be rebuilt from this repository. The spoken lines in `public/audio/voices` and the effects in `public/audio/sfx` were generated with ElevenLabs, and their recordings are not tracked. To change them, record new takes as [assets-src/voices/README.md](assets-src/voices/README.md) describes.
+
 ## Credits
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License.
-- Building outlines from [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), also under the Open Database License.
+- Building outlines and heights from [Google Open Buildings](https://sites.research.google/gr/open-buildings/), CC BY 4.0.
+- Ground colour from [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, which contains modified Copernicus Sentinel data 2016, CC BY 4.0.
+- Elevation from [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), SRTM public domain data.
 - Textures, skies, and tree scans from [Poly Haven](https://polyhaven.com/), CC0.
 - Base bodies and motion from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT) and the [Quaternius Universal Animation Library](https://quaternius.com/) (CC0).
-- Shop and fresco photographs from Wikimedia Commons, credited in [assets-src/README.md](assets-src/README.md).
+- Vehicle and animal models by Sketchfab authors, CC BY 4.0 and one CC BY-SA 4.0, each credited in [assets-src/README.md](assets-src/README.md).
+- Shop and fresco photographs from Wikimedia Commons, credited in the same file.
+- Recorded instruments and street sounds from Freesound, Versilian Studios, and Karoryfer Samples, CC0, listed in [assets-src/audio/CREDITS.md](assets-src/audio/CREDITS.md).
+- Voices and some sound effects generated with [ElevenLabs](https://elevenlabs.io/) under its terms.
+- Anek and Rozha One typefaces by Ek Type and Indian Type Foundry, and Shrikhand by Jonny Pinhorn, under the SIL Open Font License.
 
-The map file `public/world/udaipur.bin` is a derived database under the ODbL. Wall and shop textures built from CC BY-SA photographs stay under CC BY-SA 4.0.
+The game shows every credit under **Credits** on the title screen. `bun tools/bake_credits.ts` rebuilds that page from [assets-src/README.md](assets-src/README.md).
+
+The map file `public/world/udaipur.bin` is a derived database under the ODbL. Wall and shop textures built from CC BY-SA photographs stay under CC BY-SA 4.0, and so does the Nagina SX model in `public/vehicles/fleet.bin`.
