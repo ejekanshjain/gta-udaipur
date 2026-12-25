@@ -10,7 +10,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - For whoever owns the lights: the slope of Bansi Ghat, where three missions start at night, is nearly black away from the lamps. Ambrai is dark but readable.
 - Fly the other trials and pass the other speed cameras. Two Lakes Tour was flown to silver, one camera was passed, and one stunt jump: Mallatalai Hop.
 - Look at the aarti at Gangaur Ghat from close by.
-- Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s. At five stars the test player died after 49 to 62 s, by car and on foot. The helicopter sees you from 75 m unless a roof or a tree hides you.
+- Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s. At four and five stars the test player died after 40 to 62 s, by car and on foot, most at the roadblock by Delhi Gate. Bodywork now stops 45% of police bullets. The helicopter sees you from 75 m unless a roof or a tree hides you.
 - See a passing rider come close to the camera.
 - Hit the other 15 stunt jumps. Their run-ups were cleared of walls and trees, but only Mallatalai Hop was driven afterwards.
 - Play these fixes, which nobody has seen in the game yet: a fist fight beside a constable stays at one star, one arrest costs one bail, closing the tab on the Busted card still costs bail, and no handcart blocks the lane to Kaka's auto.
@@ -48,7 +48,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - For the world agent: behind a tall lorry near the kerb, the thick phone cables between the poles pass right through the camera and cover the view for a moment.
 - One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Nobody has driven it.
 
-- Win or lose these races at their finish line: the lake circuit (led through 44 of 45 gates), Nehru Island Loops (17 of 18), Badi Farm Rally (11 of 15), and Scooter Samaj Derby.
+- Win or lose these races at their finish line: Seven Gates (seen up to gate 22 of 28), the lake circuit (led through 44 of 45), Sajjangarh Hill Climb (20 of 21), Old City Auto Dash (6 of 15), Badi Farm Rally (11 of 15), Scooter Samaj Derby, and the tractor race.
 - The slide zones have given no medal to the test driver, who cannot drift. On the test track, half-second handbrake flicks at 50 km/h earn 1,800 to 2,400 points, and bronze needs 550 to 700.
 - Street traffic on the Sajjangarh hill road is thick with tractors and carts, which makes its slide zone slow.
 

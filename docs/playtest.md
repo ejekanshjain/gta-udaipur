@@ -844,3 +844,7 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Four stars in a sports car | A chance to outrun them | Dead after 54 s. Police bullets hurt as much in a car as on foot. A closed vehicle now takes 45% of them | game | fixed |
 | Drive in monsoon rain from Hathipol over the Swaroop Sagar bridges to Mallatalai, 1.8 km | Wet, busy, and clear | Nothing blocked the way. 44 to 49 fps beside a second game, no frame over 79 ms, memory between 451 and 601 MB | game | fine |
 | Scooter in rain at 8:30 pm, from the hospital to Sector 4, 1.9 km | The same | 42 to 48 fps, memory between 469 and 661 MB. Three falls after crashes in traffic, none for no reason | game | fine |
+| Dusk drive through the bazaar, Surajpole, and past Gulab Bagh, 1.6 km | Lamps, shop lights, and your own beams | Lovely in the bazaar. The road past the park is dark once a crash has broken both of your headlights. 41 to 46 fps with 75 people around and a second game running | game | fine |
+| Steal a car near Sector 5 and drive it to Kabadi Kalu | Quick money | Two tries ran out of time after 140 and 200 s. The railway stands between, so the way is 2 km round. The sale itself was done before, over the counter | game | open |
+| Nehru Island Loops, two laps | Tight turns by speedboat | Won in 3:10 for gold, ₹1,200 | game | fine |
+| Four stars in an SUV, after the bodywork fix | A longer chase | Dead after 40 s all the same: the test driver met the roadblock at Delhi Gate, was held by the door, and the car blew up | game | open |
