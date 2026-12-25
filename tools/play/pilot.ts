@@ -820,7 +820,7 @@ export const tracked = (kind: string) => store.state.blips.filter(b => b.kind ==
 
 /** Drives away from the police along the roads until the stars clear. */
 let refuge: { x: number; z: number; at: number } | null = null
-function flee(dt: number) {
+export function flee(dt: number) {
   const p = g.player.pos
   if (!refuge || Math.hypot(refuge.x - p.x, refuge.z - p.z) < 60 || g.time > refuge.at) {
     // Head for the junction, out of eight round the compass, that is furthest from every police vehicle.

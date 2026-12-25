@@ -124,6 +124,13 @@ describe('driving', () => {
     expect(body.isSleeping()).toBe(true)
   })
 
+  test('a small car pulls away up the steepest street in the city', () => {
+    const { frame, run } = rig('alto', 0.4)
+    run(0.5)
+    run(3, { throttle: 1 })
+    expect(frame.speed * 3.6).toBeGreaterThan(25)
+  })
+
   test('steering right turns towards -x', () => {
     for (const kind of ['sedan', 'bullet', 'auto'] as const) {
       const { body, run } = rig(kind)

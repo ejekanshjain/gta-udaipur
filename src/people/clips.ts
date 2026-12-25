@@ -94,7 +94,8 @@ export class Clips {
       let y = rot[a + o + 1] * u + rot[b + o + 1] * v
       let z = rot[a + o + 2] * u + rot[b + o + 2] * v
       let w = rot[a + o + 3] * u + rot[b + o + 3] * v
-      if (keep > 0) {
+      // Below 0 the pose is pushed past the clip, for wider steps.
+      if (keep !== 0) {
         const s =
           x * local[o] + y * local[o + 1] + z * local[o + 2] + w * local[o + 3] < 0 ? -keep : keep
         x += local[o] * s

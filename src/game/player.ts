@@ -794,14 +794,20 @@ export class Player {
       }
     }
     const was = this.grounded
+    const x = this.vel.x * h + this.pushX
+    const z = this.vel.z * h + this.pushZ
+    this.pushX = this.pushZ = 0
     this.mover.computeColliderMovement(
       this.collider,
-      { x: this.vel.x * h + this.pushX, y: this.vy * h, z: this.vel.z * h + this.pushZ },
+      { x, y: this.vy * h, z },
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       GROUP.person
     )
-    this.pushX = this.pushZ = 0
-    const m = this.mover.computedMovement()
+    let m: { x: number; y: number; z: number } = this.mover.computedMovement()
+    // Far from the origin the ground itself can hold a walker for one step, which stops the legs dead for a frame.
+    const want = x * x + z * z
+    if (was && want > 1e-4 && m.x * m.x + m.z * m.z < want * 0.04 && !this.walled())
+      m = { x, y: 0, z }
     this.pos.x += m.x
     this.pos.y += m.y
     this.pos.z += m.z
@@ -825,6 +831,15 @@ export class Player {
       y: this.pos.y + HALF + RADIUS,
       z: this.pos.z
     })
+  }
+
+  /** Whether anything but the ground stopped the last movement. */
+  private walled() {
+    for (let i = 0; i < this.mover.numComputedCollisions(); i++) {
+      const c = this.mover.computedCollision(i)
+      if (c?.normal1 && Math.abs(c.normal1.y) < 0.8) return true
+    }
+    return false
   }
 
   /** Seconds left of a turn right round at a run, and how many of them the body spends turning. */

@@ -386,6 +386,11 @@ export class Wheels implements Drive {
         b.centre(-v.x * r, -v.y * r, -v.z * r)
       }
     }
+    // The engine also carries part of the weight up a hill, or front wheels would only spin on the steepest lanes.
+    if (this.grounded > 1 && drive * f.y > 0.04) {
+      const k = Math.abs(drive) * fade * b.mass * GRAVITY * f.y * CLIMB * h
+      b.centre(f.x * k, f.y * k, f.z * k)
+    }
     // Once the handbrake is off, the body turns no faster than the wheels ask for, so you can always drive out of a slide.
     if (!input.handbrake && !parked && this.grounded > 1) {
       const yaw = b.about(u)
@@ -486,6 +491,8 @@ const CURVE = 0.5
 const SIDE = 1.6
 /** Share of a loose surface's grip loss that counts sideways. Dirt costs traction and braking first, or nothing would turn off the road. */
 const LOOSE = 0.3
+/** Share of a hill's pull that never reaches the tyres while you drive up it. */
+const CLIMB = 0.6
 const ZERO = { x: 0, y: 0, z: 0 }
 const share = (v: number) => Math.max(0, Math.min(1, v))
 const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v))

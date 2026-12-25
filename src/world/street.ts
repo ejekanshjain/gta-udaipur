@@ -609,7 +609,7 @@ export class Street {
     }
   }
 
-  /** Painted speed breakers near the ends of side streets. */
+  /** Speed breakers near the ends of side streets, high enough to feel at any speed. */
   private bumps(t: Dressing, e: number, o: { x: number; z: number; dx: number; dz: number }) {
     const { w, ground } = this
     if (w.edgeLen[e] < 60 || hash(e, 81) > 0.35) return
@@ -623,9 +623,16 @@ export class Street {
       return [x, ground.at(x, z) + h, z]
     }
     for (let k = -1; k < 1; k++) {
-      const [a, b] = k < 0 ? [0.015, 0.075] : [0.075, 0.015]
+      const [a, b] = k < 0 ? [0.015, 0.12] : [0.12, 0.015]
+      const slab = [
+        p(-hw, k * 0.42, a),
+        p(hw, k * 0.42, a),
+        p(hw, (k + 1) * 0.42, b),
+        p(-hw, (k + 1) * 0.42, b)
+      ] as const
+      t.solid.quad(...slab)
       t.m.quad(
-        [p(-hw, k * 0.4, a), p(hw, k * 0.4, a), p(hw, (k + 1) * 0.4, b), p(-hw, (k + 1) * 0.4, b)],
+        slab,
         [
           [0, v0],
           [hw * 1.2, v0],

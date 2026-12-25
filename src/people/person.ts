@@ -166,6 +166,9 @@ const AIRBORNE = new Set<Action>(
 )
 /** How far a planted foot may stay behind or ahead of its clip, in metres. */
 const REACH = 0.16
+/** Metres two steps cover in a crouch, and how much wider than in the clip the legs swing. */
+const CREEP = 1.2
+const SWING = 1.1
 const LOD_NEAR = 9
 const LOD_FAR = 24
 /** Closer than this, a shadow uses the middle detail level. Its map is too coarse to show more. */
@@ -1119,7 +1122,7 @@ export class Person {
     this.crouching += clamp((this.crouch ? 1 : 0) - this.crouching, -dt * 4, dt * 4)
     const low = ease(this.crouching)
     const sneak = list.sneak
-    const rate = v / (stride * (1 - low) + (sneak.stride ?? 1) * low)
+    const rate = v / (stride * (1 - low) + CREEP * low)
     // Side steps turn the legs towards the way of travel. Past a right angle they walk backwards instead.
     let side = Math.atan2(Math.sin(this.side), Math.cos(this.side))
     let back = this.speed < 0
@@ -1158,7 +1161,8 @@ export class Person {
         false,
         this.hipScale
       )
-      const go = clamp(v / 0.5, 0, 1) * low
+      // Beyond 1 the legs swing wider than in the clip, to keep up with a quick creep.
+      const go = clamp(v / 0.5, 0, SWING) * low
       if (go > 0.001)
         clips.sample(
           sneak,
@@ -1905,14 +1909,17 @@ export class Person {
       const q = FOOT
       for (let k = 0; k < 4; k++) q[k] = rig.rot[o + k]
       const w = 1 - own
+      // The knee keeps the way it bends, which is sideways in a side step. A straight leg bends towards the travel.
+      const a = this.sidling + (i ? -0.12 : 0.12)
+      const [hip, knee] = [top * 3, (top + 1) * 3]
       rig.reach(
         top,
         pos[f] + dx * w,
         pos[f + 1] + dy * w,
         pos[f + 2] + dz * w,
-        i ? -0.12 : 0.12,
-        0,
-        1
+        pos[knee] - (pos[hip] + pos[f]) / 2 + Math.sin(a) * 0.04,
+        pos[knee + 1] - (pos[hip + 1] + pos[f + 1]) / 2,
+        pos[knee + 2] - (pos[hip + 2] + pos[f + 2]) / 2 + Math.cos(a) * 0.04
       )
       qaxis(Q2, 1, 0, 0, -s.tilt * w)
       qmul(rig.rot, o, Q2, 0, q, 0)
