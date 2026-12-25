@@ -880,6 +880,7 @@ export const STORY: MissionDef[] = [
     run: async m => {
       const { g } = m
       // The road is closed to traffic for the race, and the police look the other way.
+      g.player.spared = true
       g.traffic.enabled = false
       g.traffic.clear()
       g.police.enabled = false

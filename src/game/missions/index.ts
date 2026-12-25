@@ -402,6 +402,7 @@ export class Missions {
     this.g.police.floor = 0
     this.g.police.enabled = true
     this.g.traffic.enabled = true
+    this.g.player.spared = false
     this.g.traffic.share = 1
     this.g.sound.tension(0)
     this.refresh()

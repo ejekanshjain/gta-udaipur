@@ -233,6 +233,7 @@ export async function race(m: Script, r: RaceSpec): Promise<Outcome> {
   g.sound.tension(1)
   // Officers look away from a race. They come back when it ends.
   g.police.enabled = false
+  p.spared = true
   // Narrow streets jam when a whole field meets ordinary traffic.
   const crowd = g.traffic.target
   g.traffic.target = Math.round(crowd * (wide || course.at(20, A).half < 3.2 ? 0.2 : 0.55))

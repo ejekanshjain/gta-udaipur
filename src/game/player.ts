@@ -57,6 +57,8 @@ export class Player {
   state: State = 'foot'
   /** Feet position. */
   readonly pos = new THREE.Vector3()
+  /** Set during a race. The pack may knock you down again after a fall, but it cannot kill you. */
+  spared = false
   heading = 0
   /** Planar speed in m/s. */
   speed = 0
