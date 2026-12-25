@@ -848,3 +848,4 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Steal a car near Sector 5 and drive it to Kabadi Kalu | Quick money | Two tries ran out of time after 140 and 200 s. The railway stands between, so the way is 2 km round. The sale itself was done before, over the counter | game | open |
 | Nehru Island Loops, two laps | Tight turns by speedboat | Won in 3:10 for gold, ₹1,200 | game | fine |
 | Four stars in an SUV, after the bodywork fix | A longer chase | Dead after 40 s all the same: the test driver met the roadblock at Delhi Gate, was held by the door, and the car blew up | game | open |
+| Sajjangarh Hill Climb race, start to finish | A fall costs time, not the race | Won in 4:12 for gold, after a fall that cost 26% health and dropped the rider to fourth | game | fine |

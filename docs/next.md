@@ -48,7 +48,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - For the world agent: behind a tall lorry near the kerb, the thick phone cables between the poles pass right through the camera and cover the view for a moment.
 - One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Nobody has driven it.
 
-- Win or lose these races at their finish line: Seven Gates (seen up to gate 22 of 28), the lake circuit (led through 44 of 45), Sajjangarh Hill Climb (20 of 21), Old City Auto Dash (6 of 15), Badi Farm Rally (11 of 15), Scooter Samaj Derby, and the tractor race.
+- Win or lose these races at their finish line: Seven Gates (seen up to gate 22 of 28), the lake circuit (led through 44 of 45), Old City Auto Dash (6 of 15), Badi Farm Rally (11 of 15), Scooter Samaj Derby, and the tractor race.
 - The slide zones have given no medal to the test driver, who cannot drift. On the test track, half-second handbrake flicks at 50 km/h earn 1,800 to 2,400 points, and bronze needs 550 to 700.
 - Street traffic on the Sajjangarh hill road is thick with tractors and carts, which makes its slide zone slow.
 
