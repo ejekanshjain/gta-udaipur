@@ -264,12 +264,29 @@ export class World {
     this.embank()
     for (let e = 0; e < m; e++)
       if (!this.deck[e] && this.edgeFlags[e] & 2 && this.edgeClass[e] <= ROAD.secondary)
-        if (this.edgeLen[e] > 160) this.deck[e] = 2
+        if (this.edgeLen[e] > 160 && this.hump(e) < 5) this.deck[e] = 2
+  }
+
+  /** How far the land rises above, or falls below, a straight line between the ends of a road, away from water. */
+  private hump(e: number) {
+    const o = { x: 0, z: 0, dx: 0, dz: 0 }
+    const [a, b] = [this.edgeA[e] * 2, this.edgeB[e] * 2]
+    const from = this.rawHeight(this.nodes[a], this.nodes[a + 1])
+    const rise = this.rawHeight(this.nodes[b], this.nodes[b + 1]) - from
+    let most = 0
+    for (let s = 0; s <= this.edgeLen[e]; s += 5) {
+      this.along(e, s, o)
+      if (this.shoreAt(o.x, o.z) < 0.5) continue
+      const line = from + (rise * s) / this.edgeLen[e]
+      most = Math.max(most, Math.abs(this.rawHeight(o.x, o.z) - line))
+    }
+    return most
   }
 
   /**
    * Roads mapped a few metres out in a lake run along its shore, on an embankment, not on a bridge.
    * Their strip becomes land. Roads that cross from one shore to another keep their decks.
+   * A long road that meets water for a few metres follows the land instead. A straight deck would run through the hills.
    */
   private embank() {
     const o = { x: 0, z: 0, dx: 0, dz: 0 }
@@ -279,16 +296,26 @@ export class World {
       let wet = 0
       let hugs = 0
       let river = false
+      let touch = 0
       const mine: number[] = []
+      const ford: number[] = []
       for (let s = 0; s <= this.edgeLen[e]; s += 5) {
         this.along(e, s, o)
-        if (this.coverAt(o.x, o.z) === COVER.river) river = true
+        const stream = this.coverAt(o.x, o.z) === COVER.river
+        if (stream) river = true
         const d = this.shoreAt(o.x, o.z)
         mine.push(o.x, o.z)
+        if (stream || d < 0.5) touch += 5
+        if (d < 8) ford.push(o.x, o.z)
         if (d >= 0.5) continue
         wet++
         const side = (k: number) => this.shoreAt(o.x - o.dz * k, o.z + o.dx * k)
         if (d > -15 && Math.max(side(20), side(-20), side(10), side(-10)) > 3) hugs++
+      }
+      if (this.edgeLen[e] > 90 && touch < this.edgeLen[e] * 0.35 && this.hump(e) > 1.5) {
+        this.deck[e] = 0
+        strips.push(...ford)
+        continue
       }
       if (river || hugs < wet * 0.8) continue
       this.deck[e] = 0

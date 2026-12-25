@@ -69,6 +69,9 @@ const DREDGED: readonly Point[] = [
   [-196, -350]
 ]
 
+/** How deep a stream lies below its banks, in metres. */
+const STREAM = 2.6
+
 /** Metres from a point to an outline, 0 inside it. */
 function away(x: number, z: number, p: readonly Point[]) {
   if (inside(x, z, p)) return 0
@@ -118,8 +121,13 @@ export class Ground {
         h = bank + (Math.max(h, l + 1) - bank) * smooth(4, 70, d)
       }
     }
-    if (w.coverAt(x, z) === COVER.river) h -= 2.6
+    if (w.coverAt(x, z) === COVER.river) h -= STREAM
     return h
+  }
+
+  /** The same as base, with streams filled up to their banks. Roads and bridges start from here. */
+  private bank(x: number, z: number) {
+    return this.base(x, z) + (this.w.coverAt(x, z) === COVER.river ? STREAM : 0)
   }
 
   /** Height of the paving where a point lies on a ghat, or null elsewhere. */
@@ -169,7 +177,7 @@ export class Ground {
     const d = this.w.shoreAt(x, z)
     let y = this.w.rawHeight(x, z)
     const l = this.w.waterLevel(x, z)
-    if (d < 70 && l > -1e6) y = Math.max(d < 6 ? l + 1.6 : this.base(x, z), l + 1.2)
+    if (d < 70 && l > -1e6) y = Math.max(d < 6 ? l + 1.6 : this.bank(x, z), l + 1.2)
     return y
   }
 
@@ -189,7 +197,7 @@ export class Ground {
           const k = 1 - smooth(9, 42, d)
           if (k <= 0) continue
           const g = k / (d * d + 0.01)
-          sum += (this.nodeY(n) - this.base(nx, nz)) * g
+          sum += (this.nodeY(n) - this.bank(nx, nz)) * g
           wt += g
           most = Math.max(most, k)
         }
@@ -209,7 +217,8 @@ export class Ground {
     h = new Float32Array(n + 1)
     for (let i = 0; i <= n; i++) {
       w.along(e, (len * i) / n, AT)
-      h[i] = this.base(AT.x, AT.z) + this.lift(AT.x, AT.z)
+      // Where there is no bridge, a stream runs through a pipe under the road.
+      h[i] = this.bank(AT.x, AT.z) + this.lift(AT.x, AT.z)
       // Lakeside roads run on an embankment well clear of the water.
       const l = w.shoreAt(AT.x, AT.z) < 20 ? w.waterLevel(AT.x, AT.z) : -1e9
       if (l > -1e6 && w.edgeClass[e] < ROAD.foot && this.quay(AT.x, AT.z) === null)

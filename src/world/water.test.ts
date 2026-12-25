@@ -27,3 +27,19 @@ test('no main road runs under a lake', () => {
   }
   expect(wet).toEqual([])
 })
+
+test('no street runs through a hill or drops into a stream', () => {
+  const w = new World(buf)
+  const ground = new Ground(w)
+  const at = { x: 0, z: 0, dx: 0, dz: 0 }
+  const bad: string[] = []
+  for (let e = 0; e < w.edgeClass.length; e++) {
+    if (w.deck[e] !== 1 || w.edgeClass[e] > 5) continue
+    for (let s = 0; s <= w.edgeLen[e]; s += 4) {
+      w.along(e, s, at)
+      const under = ground.at(at.x, at.z) - ground.roadY(e, at.x, at.z, s)
+      if (under > 1) bad.push(`${at.x.toFixed(0)}, ${at.z.toFixed(0)}: ${under.toFixed(1)} m`)
+    }
+  }
+  expect(bad).toEqual([])
+})
