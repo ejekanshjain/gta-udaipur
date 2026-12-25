@@ -142,14 +142,25 @@ export function repair(raw: unknown): Save | null {
   }
 }
 
+/** Stores the game. Returns false when the browser refuses, as it does when storage is full or blocked. */
 export const storeSave = (s: Save) => write(KEY, s)
+
+/** Calls back when another tab of this browser stores a game. */
+export const watchSave = (changed: () => void) =>
+  window.addEventListener('storage', e => {
+    if (e.key === KEY) changed()
+  })
 
 export function loadSettings(): Settings {
   const s = read(PREFS) as Partial<Settings> | null
   if (!s) return defaults
   const out: Settings = { ...defaults }
-  for (const k of Object.keys(defaults) as (keyof Settings)[])
-    if (typeof s[k] === typeof defaults[k]) Object.assign(out, { [k]: s[k] })
+  for (const k of Object.keys(defaults) as (keyof Settings)[]) {
+    const or = defaults[k]
+    if (typeof s[k] !== typeof or) continue
+    // Every number is a slider from 0 to 1. Stored text can hold larger ones, such as 1e999.
+    Object.assign(out, { [k]: typeof or === 'number' ? within(s[k], or, 0, 1) : s[k] })
+  }
   if (!['low', 'medium', 'high'].includes(out.quality)) out.quality = defaults.quality
   if (!['off', 'some', 'all'].includes(out.commentary)) out.commentary = defaults.commentary
   return out

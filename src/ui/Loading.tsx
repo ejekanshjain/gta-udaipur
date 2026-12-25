@@ -7,7 +7,7 @@ import { Skyline } from './Skyline'
 import { TIPS } from './text'
 
 export function Loading() {
-  const { label, done } = useGame(s => s.loading)
+  const { label, done, failed } = useGame(s => s.loading)
   const [i, setI] = useState(() => Math.floor(Math.random() * TIPS.length))
   useEffect(() => {
     const t = setInterval(() => setI(n => (n + 1) % TIPS.length), 6500)
@@ -29,6 +29,26 @@ export function Loading() {
           </p>
         </div>
       </div>
+      {failed && (
+        <div
+          role="alert"
+          className="bg-raat absolute top-1/2 left-1/2 w-[34rem] max-w-[86vw] -translate-1/2 p-6"
+        >
+          <h2 className="font-sign text-haldi text-[2rem] leading-none">The Game Did Not Load</h2>
+          <p className="mt-3 text-[1.3rem] leading-[1.3]">
+            Reload the page to try again. If that fails too, check your connection or use Chrome or
+            Edge. Your saved game is safe.
+          </p>
+          <p className="mt-2 text-[1rem] break-words opacity-70">{failed}</p>
+          <button
+            type="button"
+            onClick={() => location.reload()}
+            className="focusable bg-haldi text-raat focus:bg-rani focus:text-chuna mt-4 px-6 py-2 text-[1.4rem] font-extrabold"
+          >
+            Reload
+          </button>
+        </div>
+      )}
       <div className="bg-raat absolute inset-x-0 bottom-0">
         <div className="flex items-baseline justify-between px-[2.6rem] py-1.5 text-[1.2rem]">
           <span role="status">{label}</span>

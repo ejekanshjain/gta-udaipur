@@ -205,7 +205,8 @@ export interface CounterView {
 /** Everything the interface shows. The game writes it, and React reads it. */
 export interface GameState {
   screen: Screen
-  loading: { label: string; done: number }
+  /** failed says why loading stopped. The screen then offers to reload the page. */
+  loading: { label: string; done: number; failed?: string }
   hero: HeroId
   /** 0 to 1. */
   health: number
@@ -508,6 +509,13 @@ class Store {
 }
 
 export const store = new Store()
+
+/** Shows on the loading screen that the game could not load, instead of a bar that never fills. */
+export function loadFailed(e: unknown) {
+  console.error('The game stopped loading.', e)
+  const failed = e instanceof Error ? e.message : String(e)
+  store.set({ screen: 'loading', loading: { ...store.state.loading, failed } })
+}
 
 /** Reads one field. Return primitives or stable references from the selector. */
 export function useGame<T>(pick: (s: GameState) => T) {

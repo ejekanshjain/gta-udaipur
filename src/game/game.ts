@@ -43,8 +43,24 @@ import { Radio } from './radio'
 import { Riding } from './riding'
 import { areaAt, drivable, Navigator, streetAt } from './roads'
 import { Ropeway } from './ropeway'
-import { loadSave, loadSettings, type Save, Saves, storeSave, storeSettings } from './save'
-import { type Blip, type Command, type HeroId, type Settings, store, taxiFare } from './store'
+import {
+  loadSave,
+  loadSettings,
+  type Save,
+  Saves,
+  storeSave,
+  storeSettings,
+  watchSave
+} from './save'
+import {
+  type Blip,
+  type Command,
+  type HeroId,
+  loadFailed,
+  type Settings,
+  store,
+  taxiFare
+} from './store'
 import { Street } from './street'
 import { Talk } from './talk/talk'
 import {
@@ -142,6 +158,10 @@ export class Game {
   private publishAt = 0
   private promptAt = 0
   private saveAt = 0
+  /** True after a save failed, until one works again. */
+  private unsaved = false
+  /** True while another tab holds newer progress than this one. */
+  private elsewhere = false
   private blipsAt = 0
   private loading = true
   private last = 0
@@ -246,6 +266,11 @@ export class Game {
       this.sound.play('splashCar', { at: v.position, gain: Math.min(1.4, 0.4 + speed * 0.08) })
     if (save) this.restore(save)
     this.economy.dress()
+    // Two tabs share one save. The one you play in last keeps its progress, so an older tab must not write over it.
+    watchSave(() => {
+      this.elsewhere = true
+      store.set({ hasSave: true })
+    })
   }
 
   /** Loads every asset and builds the game behind the loading screen. */
@@ -414,6 +439,7 @@ export class Game {
   }
 
   save() {
+    if (this.elsewhere) return
     const p = this.player
     const v = p.inVehicle ? p.vehicle : null
     const flying = v?.spec.class === 'air' && v.position.y - this.surface(p.pos.x, p.pos.z) > 4
@@ -424,7 +450,7 @@ export class Game {
     const away =
       this.missions.anchor ??
       (card === 'busted' ? STATION : p.state === 'dead' ? HOSPITAL : this.economy.homes.doorstep)
-    storeSave({
+    const stored = storeSave({
       version: 1,
       hero: p.hero,
       x: away?.x ?? p.pos.x,
@@ -446,7 +472,14 @@ export class Game {
       stats: this.stats,
       systems: this.saves.collect()
     })
-    store.set({ hasSave: true })
+    if (stored) store.set({ hasSave: true })
+    else if (!this.unsaved)
+      this.notify(
+        'Progress Not Saved',
+        'Your browser storage is full or blocked. Free some space or leave private browsing.',
+        'bad'
+      )
+    this.unsaved = !stored
   }
 
   /** 0 by day, 1 at night. */
@@ -799,7 +832,7 @@ export class Game {
   private command(c: Command) {
     switch (c.do) {
       case 'start':
-        void this.begin(c.fresh)
+        this.begin(c.fresh).catch(loadFailed)
         break
       case 'resume':
         this.resume()
@@ -913,7 +946,11 @@ export class Game {
 
   private async begin(fresh: boolean) {
     store.set({ screen: 'loading', loading: { label: 'Waking the city', done: 0 } })
-    await this.sound.unlock()
+    // Sound files that are slow to arrive, or a computer without speakers, must not hold up the game.
+    const sound = (async () => this.sound.unlock())().catch(e =>
+      console.error('Sound could not start, so the game stays silent.', e)
+    )
+    await Promise.race([sound, new Promise(r => setTimeout(r, 4000))])
     this.sound.titleTheme(false)
     if (fresh) {
       this.money = 250
@@ -941,6 +978,10 @@ export class Game {
 
   /** Goes back to play from any card or menu. */
   resume() {
+    if (this.elsewhere) {
+      this.elsewhere = false
+      this.notify('Open in Another Tab', 'The tab you play in last keeps its progress.')
+    }
     this.sound.pause(false)
     this.input.clear()
     this.input.active = true

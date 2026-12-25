@@ -67,6 +67,8 @@ export class Missions {
   private readonly best = new Map<string, boolean[]>()
   private readonly lights = new Map<string, () => void>()
   private messageId = 0
+  /** Counts the games started or loaded, so a new game gets no messages meant for the last one. */
+  private game = 0
   /** True while a mission is setting itself up. */
   busy = false
   private nearAt = 0
@@ -130,6 +132,8 @@ export class Missions {
   }
 
   restore(done: string[], photos: string[]) {
+    // Messages still on their way belong to the game that was open before.
+    this.game++
     this.done.clear()
     this.photos.clear()
     for (const d of done) if (STORY.some(m => m.id === d)) this.done.add(d)
@@ -441,12 +445,13 @@ export class Missions {
       }
     })
     g.save()
+    const { game } = this
     if (!again)
       for (const n of NOTES[def.id] ?? [])
         if (n.munna === undefined || n.munna === this.choices.get('munna'))
           g.later(n.after, () => {
             // Nobody writes to themselves.
-            if (n.from !== g.player.hero) this.text(n.from, n.text)
+            if (n.from !== g.player.hero && game === this.game) this.text(n.from, n.text)
           })
     for (const next of STORY)
       if (next.after.includes(def.id) && this.open(next))
