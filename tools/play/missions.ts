@@ -2,7 +2,9 @@
 import * as THREE from 'three'
 import { live } from '../../src/game/activities/types'
 import type { Npc } from '../../src/game/npc'
+import type { Vehicle } from '../../src/vehicles'
 import {
+  board,
   dash,
   drive,
   fight,
@@ -447,4 +449,19 @@ special.climb = () => {
   hill ??= lane(-2493, -1596, Math.atan2(-1, 0.2), -4420, -1892)
   if (hill) race(hill)
   return !!hill
+}
+
+// Far to go and no vehicle of your own: take the nearest one, like anybody would.
+special.tools = (_s, dt) => {
+  const p = g.player
+  const goal = (g as unknown as { goal: { x: number; z: number } | null }).goal
+  if (p.state !== 'foot' || !goal || foes(42).length) return false
+  if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 200) return false
+  let best: Vehicle | null = null
+  for (const v of g.fleet.all)
+    if (v.mode === 'rest' && !v.dead && (v.spec.class === 'car' || v.spec.class === 'bike'))
+      if (v.gap(p.pos) < 70 && (!best || v.gap(p.pos) < best.gap(p.pos))) best = v
+  if (!best) return false
+  board(best, dt)
+  return true
 }
