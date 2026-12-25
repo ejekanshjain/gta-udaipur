@@ -821,6 +821,13 @@ const WEAR = {
       blur: 3,
       weight: p => {
         const m = w.weigh(p, /Spine|Neck|Head|Clav|UpperArm/)
+        // A raised arm lifts the cloth a third of the way and slides out from under it, so aiming does not spread a tent.
+        for (const arm of [BONE.L_UpperArm, BONE.R_UpperArm]) {
+          const v = m.get(arm)
+          if (!v) continue
+          m.set(arm, v * 0.3)
+          m.set(BONE.Spine2, (m.get(BONE.Spine2) ?? 0) + v * 0.7)
+        }
         const h = smooth(head[1] - 0.12, head[1] + 0.03, p[1])
         const o = new Map([...m].map(([k, v]) => [k, v * (1 - h)]))
         o.set(BONE.Head, (o.get(BONE.Head) ?? 0) + h)
@@ -1502,7 +1509,8 @@ const WEAR = {
   /** A cloth pouch that hangs at the left hip. Its strap is a sash over the right shoulder. */
   jhola(w, { tile = 'jhola', size = 1 }) {
     const hip = w.joint('Pelvis', false)
-    const c = [0, hip[1] - 0.03, -0.035]
+    // High enough that its base meets a seat cushion, which lies 10 cm under the hip joint.
+    const c = [0, hip[1] + 0.03, -0.035]
     c[0] = w.reachBind(c, [1, 0, 0], /Hand|Finger|Arm|Forearm/) + 0.028 * size
     const weight = new Map([
       [BONE.Pelvis, 0.75],
