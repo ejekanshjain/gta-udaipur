@@ -52,12 +52,6 @@ export function festivalOn(played: number, today?: Date): Festival {
   return null
 }
 
-/** Summer sun, from March to June. */
-export const isSummer = (played: number) => {
-  const d = dayOfYear(played)
-  return d > 75 && d < 180
-}
-
 /** Share of the usual crowd that is out, from 0 to 1.25. */
 export function bustle(hour: number, festival: Festival, shelter: number) {
   // Empty before dawn, offices and schools by nine, a quiet hot noon, and a full bazaar in the evening.

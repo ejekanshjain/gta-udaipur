@@ -534,5 +534,3 @@ function dress(b: Business, m: MeshBuilder, s: Spot, solid: Solid) {
     }
   else wares(m, spot(-b.half + 1.1, -b.depth + HOUSE_DEEP), 0.9, 0.7, 4, r)
 }
-
-export const bossOf = (b: Business) => BOSS[b.style][0]
