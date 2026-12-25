@@ -1,21 +1,21 @@
 # What Comes Next
 
-Where work stopped on 24 December 2026, in the order it matters to a player. [playtest.md](playtest.md) holds every case that was tried, and [mechanics.md](mechanics.md) the status of every mechanic.
+Where work stopped on 25 December 2026, in the order it matters to a player. [playtest.md](playtest.md) holds every case that was tried, and [mechanics.md](mechanics.md) the status of every mechanic.
 
 ## Check First
 
 - Listen to the game. Nobody has heard the voices, cries, effects, animals, radio, or commentary: only their length, level, pitch, and timing were measured.
 - Play with a real PS5 or Xbox controller. Only simulated ones were used.
-- Play missions 11 to 20 by hand at normal speed, except the three newest. Missions 4, 5, 7, 8, and 9 and the three newest were played to their end, most in two sittings. The finish of Monsoon Climb and the second half of Udaan with its landing were not reached.
+- Every mission has been played to its end at normal speed by the test player, most in two or more sittings. Nobody has played one in a single sitting with a real keyboard.
 - For whoever owns the lights: the slope of Bansi Ghat, where three missions start at night, is nearly black away from the lamps. Ambrai is dark but readable.
 - Fly the other trials and pass the other speed cameras. Two Lakes Tour was flown to silver, one camera was passed, and one stunt jump: Mallatalai Hop.
 - Look at the aarti at Gangaur Ghat from close by.
-- Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s.
+- Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s. At five stars the test player died after 49 to 62 s, by car and on foot. The helicopter sees you from 75 m unless a roof or a tree hides you.
 - See a passing rider come close to the camera.
 - Hit the other 15 stunt jumps. Their run-ups were cleared of walls and trees, but only Mallatalai Hop was driven afterwards.
 - Play these fixes, which nobody has seen in the game yet: a fist fight beside a constable stays at one star, one arrest costs one bail, closing the tab on the Busted card still costs bail, and no handcart blocks the lane to Kaka's auto.
 - Drive into the counter of a stall. The keeper shouts at a crash within 5 m, but nobody has filmed a hit on the counter itself.
-- Drive in rain and at night. Drive for 10 minutes across the whole map and watch for stuck cars, slowdowns, and growing memory.
+- Catch the thieves of Borrowed Uniform, deliver marble by lorry, and tow a car. The test driver could start all three and finish none.
 - Ride while the police chase you, and stay on an animal that bucks.
 
 ## Known Faults
@@ -47,7 +47,10 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 
 - For the world agent: behind a tall lorry near the kerb, the thick phone cables between the poles pass right through the camera and cover the view for a moment.
 - One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Nobody has driven it.
-- Five stars: nobody has shaken them off yet. The test player died after 49 to 62 s, by car and on foot. The helicopter sees you from 75 m unless a roof or a tree hides you.
+
+- Win or lose these races at their finish line: the lake circuit (led through 44 of 45 gates), Nehru Island Loops (17 of 18), Badi Farm Rally (11 of 15), and Scooter Samaj Derby.
+- The slide zones have given no medal to the test driver, who cannot drift. On the test track, half-second handbrake flicks at 50 km/h earn 1,800 to 2,400 points, and bronze needs 550 to 700.
+- Street traffic on the Sajjangarh hill road is thick with tractors and carts, which makes its slide zone slow.
 
 ## Still to Build
 
@@ -79,7 +82,6 @@ Where work stopped on 24 December 2026, in the order it matters to a player. [pl
 - Invented shops share about 90 printed boards, so the same name can show twice on one road. More boards need new layers in `tools/bake_textures.py`.
 - A mission that builds something only while it runs, such as Rocky's yard, must list its ground in `YARDS` in `src/world/landmarks/clear.ts`. Otherwise a wall or a house may stand in its way.
 - Lake Palace: a check of the ground finds courts of 340 to 550 square metres with no way in on foot, near -398, 86 and -330, 146. Find out whether they need doors.
-- Play Eyes on the Hotel by hand. The test player reached all three photo spots, but the guards saw it on its last try, so the ride away was not checked after the new houses.
 - Six circles have invented centres: Court Chouraha, Fatehpura, Shastri Circle, Udaipole, Reti Stand, and Rithas Circle. Compare them when a photo turns up.
 - Door pictures on old houses: five exist. Camel, peacock, parrots, lotus, and wedding greetings need new painted textures in `tools/bake_textures.py`.
 - Jag Mandir: hedged courts lie on both sides of Gul Mahal, and grass panels line the north walk. The real restaurant wings are still missing.
