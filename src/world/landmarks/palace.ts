@@ -714,7 +714,7 @@ export function parasol(
 function shivNiwas(k: Kit) {
   const cx = 41
   const cz = 236
-  const tone = hex('#e0caa0')
+  const tone = hex('#dac7a4')
   const n = 20
   const arc = (r: number, i: number): Point => {
     const a = (i / n) * Math.PI

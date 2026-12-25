@@ -305,12 +305,14 @@ function buildTree(kind: number, f: TreeFile) {
 
 /** Smaller copies of a cut-out lose their thin parts, which makes far leaves sparkle. This wins the coverage back. */
 const cover = (uv: string, w: number, h: number) => /* glsl */ `
+// Reads a sharper copy than the distance asks for. A soft one closes the gaps between leaves, and crowns turn into blobs.
+#define SHARP 1.4
 vec2 texels = vec2(${w}.0, ${h}.0) * max(fwidth(${uv}), vec2(1e-6));
-float keep = 1.0 + 0.12 * max(0.0, log2(max(texels.x, texels.y)));`
+float keep = 1.0 + 0.12 * max(0.0, log2(max(texels.x, texels.y)) - SHARP);`
 
 const LEAF_MAP = /* glsl */ `
 ${cover('vUvLeaf', 2048, 2048)}
-vec4 leaf = texture2D(uLeaf, vUvLeaf);
+vec4 leaf = texture2D(uLeaf, vUvLeaf, -SHARP);
 leaf.a *= keep;
 if (vLeaf.w > 0.5 && leaf.a < 0.38) discard;
 // Dust and dry air leave Udaipur's leaves a dark green that leans blue, not lime.
@@ -320,6 +322,9 @@ diffuseColor.rgb = mix(vec3(dot(leaf.rgb, vec3(0.3, 0.59, 0.11))), leaf.rgb, 0.8
 const NEAR_FADE = /* glsl */ `
 float close = distance(vWorld, cameraPosition);
 if (vLeaf.w > 0.5 && close < 5.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(1.2, 5.0, close)) discard;`
+
+/** Pixels of one species in the sheet of distant trees. */
+const CARD = { w: 512, h: 640 }
 
 /** Instanced trees: scanned leaf clusters close by, and lit billboards further out. */
 export class Vegetation {
@@ -443,8 +448,8 @@ export class Vegetation {
       fragmentHead:
         'uniform sampler2D uSheet; varying vec2 vSheet; varying float vRnd; varying float vAcross;',
       map: /* glsl */ `
-        ${cover('vSheet', 256 * KINDS, 320)}
-        vec4 s = texture2D(uSheet, vSheet);
+        ${cover('vSheet', CARD.w * KINDS, CARD.h)}
+        vec4 s = texture2D(uSheet, vSheet, -SHARP);
         if (s.a * keep < 0.38) discard;
         diffuseColor.rgb = s.rgb / max(s.a, 0.6) * (0.86 + vRnd * 0.28);`,
       // Bend the flat card's normal into a rounded crown, so sun and shade sides differ.
@@ -462,18 +467,19 @@ export class Vegetation {
 
   /** Draws each species once into a sheet, so distant copies match the near models. */
   private bake(renderer: THREE.WebGLRenderer, shapes: THREE.BufferGeometry[], leaf: THREE.Texture) {
-    const W = 256
-    const H = 320
+    const { w: W, h: H } = CARD
+    // Drawn larger than it shows, because its smaller copies keep the gaps between leaves that make an edge ragged.
     const rt = new THREE.WebGLRenderTarget(W * KINDS, H, {
       generateMipmaps: true,
-      minFilter: THREE.LinearMipmapLinearFilter,
-      samples: 4
+      minFilter: THREE.LinearMipmapLinearFilter
     })
     const mat = new THREE.ShaderMaterial({
       uniforms: { uLeaf: { value: leaf } },
       vertexShader:
         'attribute vec4 leaf; varying vec2 vUvLeaf; varying vec4 vLeaf; varying vec3 vN; void main() { vUvLeaf = uv; vLeaf = leaf; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D uLeaf; varying vec2 vUvLeaf; varying vec4 vLeaf; varying vec3 vN; void main() { vec4 diffuseColor = vec4(1.0); ${LEAF_MAP} gl_FragColor = vec4(diffuseColor.rgb * (0.8 + 0.25 * vN.y), 1.0); }`,
+      fragmentShader: `uniform sampler2D uLeaf; varying vec2 vUvLeaf; varying vec4 vLeaf; varying vec3 vN; void main() { vec4 diffuseColor = vec4(1.0); ${LEAF_MAP} // Leaves shade each other, so the crown darkens towards its underside and its middle.
+        float open = clamp(0.35 + 0.75 * vN.y, 0.0, 1.0) * smoothstep(0.2, 1.0, vLeaf.g);
+        gl_FragColor = vec4(diffuseColor.rgb * mix(1.0, 0.45 + 0.75 * open, vLeaf.w), 1.0); }`,
       side: THREE.DoubleSide
     })
     const scene = new THREE.Scene()

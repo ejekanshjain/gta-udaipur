@@ -9,8 +9,8 @@ type Pair = readonly [number, number]
 
 /** Shared stone, plaster, and metal colours, sampled from daylight photos of the city. */
 export const TONE = {
-  buff: hex('#e2c896'),
-  cream: hex('#efdfbd'),
+  buff: hex('#dcc69f'),
+  cream: hex('#ebdcc0'),
   pale: hex('#f3ead6'),
   ochre: hex('#deb068'),
   white: hex('#fbfaf5'),

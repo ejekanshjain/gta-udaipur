@@ -34,19 +34,19 @@ For street fronts, Mapillary street photos are the main reference. They are CC B
 | Part, north to south | z | Roof | What shows from the lake |
 | --- | --- | --- | --- |
 | North range and white palace | -147 to -104 | 622 and 634 | Cream floors with deep eaves, two domed towers above |
-| Wall under Badi Mahal | -104 to -34 | 631 | Five ledges, worn plaster and bare stone from a photo of the real wall, two rows of balconies, a slim corner tower, garden trees |
+| Wall under Badi Mahal | -104 to -34 | 628 | Five grey ledges, worn plaster and bare stone from a photo of the real wall, two rows of balconies from the same photo, garden trees |
 | Boat houses | -104 to -34 | 597 to 602 | Worn arcades at the water |
 | Garden palace gallery, on the old palace roof | -128 to -80 | 644 | A long gallery with four domed kiosks |
-| Glazed gallery and square-window block | -34 to 8 | 627 and 630 | Two glazed floors, then five rows of small windows |
-| Queens' palace (Zenana) | 8 to 92 | 638 | A sheer stained wall, one row of green shutters, three hanging floors, eight ribbed towers, one with a pavilion |
+| Glazed gallery and square-window block | -34 to 8 | 627 and 630 | Two glazed floors, then four floors of small square windows from the photo |
+| Queens' palace (Zenana) | 8 to 92 | 638 | A sheer stained wall, one row of arched windows, two lattice floors on brackets, six ribbed towers, the widest with a pavilion |
 | White end block | 92 to 107 | 631 | Three domes, rust at the foot |
 | Hotel range at the water | -32 to 78 | 613 | Four floors of paired arched windows, domed bays, a striped awning, a white terrace arcade, a canopy over the restaurant |
 | Fateh Prakash | 134 to 182 | 630 | Five arcaded floors, a middle tower, and four domed corner towers up to 642 |
 | Shiv Niwas and its round tower | 186 to 280 | 618 | Four floors in a crescent |
 
-The great wall and the bays of the queens' palace wear crops of one photo, baked as `WALL_A` to `WALL_C`. Other stains are painted into the mesh by wall position. The far model has painted shadow lines under its ledges.
+The great wall, the queens' palace, the square-window block, and the upper floors of the north range wear crops of two photos, baked as `WALL_A` to `WALL_C`, `WALL_TOP_A` and `_B`, `QUEENS_A` and `_B`, and `RANGES`. `skin()` in `lakefront.ts` lays each crop over the real shape of the wall, so towers and balconies stand out where the photo shows them. Other stains are painted into the mesh by wall position.
 
-**Still wrong:** The great wall is soft from closer than 15 m, because the photo holds 14 pixels a metre. The queens' palace has no drainpipes. The hotel range lacks its recessed middle with two kiosks. The second canopied restaurant south of the hotel range is missing.
+**Still wrong:** The photographed walls are soft from closer than 15 m, because the photos hold 11 to 15 pixels a metre. Their windows stay dark at night, and the shadows in them do not move with the sun. The north range shows only its top two floors from the photo, because trees hide the rest. The hotel range lacks its recessed middle with two kiosks. The second canopied restaurant south of the hotel range is missing.
 
 **Viewpoints:** `citypalace_lake`, `citypalace_ambrai`, `citypalace_boat`, `citypalace_north`, `shivniwas`
 

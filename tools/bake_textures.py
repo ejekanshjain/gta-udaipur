@@ -1148,6 +1148,46 @@ def palace_wall(part):
     return Layer(c.clip(0, 1), h=(lum - 0.6) * 0.06 + (grain - 1) * 0.03 * stone_, r=np.full((S, S), 0.95, np.float32))
 
 
+def cut_out(key, quad, size=(S, S)):
+    """The part of a photo between four corners in pixels, clockwise from the top left, pulled straight."""
+    im = Image.open(PHOTOS / f'{key}.jpg').convert('RGB')
+    (ax, ay), (bx, by), (cx, cy), (dx, dy) = quad
+    im = im.transform(size, Image.QUAD, (ax, ay, dx, dy, cx, cy, bx, by), Image.BICUBIC)
+    return np.asarray(im).astype(np.float32) / 255
+
+
+def palace_front(c, fine=0.35):
+    """A palace front from a photo of it, with the haze taken out and the grain of plaster put back."""
+    c = ((c - np.array([0.10, 0.09, 0.09])) / 0.87).clip(0.02, 1)
+    lum = c.mean(-1)
+    c = lum[..., None] + (c - lum[..., None]) * 0.85
+    lime = tex('painted_plaster_wall', scale=4).mean(-1)
+    c = c * (1 - fine + fine * (lime / blur(lime, 24).clip(0.05)).clip(0.4, 1.5))[..., None]
+    return Layer(c.clip(0, 1), r=np.full((S, S), 0.95, np.float32))
+
+
+def wall_top(part):
+    """Half of the balconies and small windows that crown the lake wall, 35 by 11 m."""
+    x = 499 + part * 491
+    return palace_front(cut_out('94131623-upper', [(x, 20), (x + 491, 20), (x + 491, 174), (x, 174)]))
+
+
+def queens(part):
+    """Half of the queens' palace, 42 by 26.7 m. Evening light in the photo is turned back to daylight."""
+    at = lambda t: (13.3 + 1063.4 * t, 42 + 40 * t, 380 + 10 * t)
+    (x0, a0, b0), (x1, a1, b1) = at(part / 2), at((part + 1) / 2)
+    c = cut_out('87780276', [(x0, a0), (x1, a1), (x1, b1), (x0, b0)])
+    return palace_front((c * np.array([0.89, 1.0, 1.22])).clip(0, 1))
+
+
+def ranges():
+    """Two ranges beside the lake wall: small square windows on four floors above, the cream service wing below."""
+    c = np.zeros((S, S, 3), np.float32)
+    c[:S // 2] = cut_out('94131623-upper', [(1711, 92), (2105, 92), (2105, 275), (1711, 275)], (S, S // 2))
+    c[S // 2:] = cut_out('94131623-upper', [(13, 170), (497, 170), (497, 293), (13, 293)], (S, S // 2))
+    return palace_front(c)
+
+
 def pool():
     """Still water in a tank or fountain: pale so that a tint can colour it, and smooth enough to mirror the sky."""
     f = sum(noise((c, c), 900 + c) for c in (5, 9, 17)) / 3
@@ -1979,6 +2019,9 @@ LAYERS += [('LK_ARCADE', lambda: hv_arcade(140, '#f3f0e8', '#cdc6b8', (0.52, 0.3
            ('LK_BAY', lambda: lk_bay(141, '#3f7f5c')), ('LK_BAY_B', lambda: lk_bay(142, '#d9d3c4', shut=(1, 2, 1))), ('LK_WIN', lambda: lk_win(143, '#3f7f5c'))]
 # The worn lake wall of the City Palace in three pieces, from north to south.
 LAYERS += [(f'WALL_{n}', lambda i=i: palace_wall(i)) for i, n in enumerate('ABC')]
+# The fronts above and beside it, from north to south.
+LAYERS += [('WALL_TOP_A', lambda: wall_top(0)), ('WALL_TOP_B', lambda: wall_top(1)), ('QUEENS_A', lambda: queens(0)),
+           ('QUEENS_B', lambda: queens(1)), ('RANGES', ranges)]
 
 
 def bake(i):
