@@ -868,3 +868,26 @@ Played with `tools/play/session.mjs` at normal speed, unless the row says otherw
 | Walk up to every counter, door, and cash machine | You reach it | Yard walls stood across a clothes shop, a barber, and two cash machines. They keep clear now, and a test guards it | count | fixed |
 | Walk the courts of the Lake Palace from the jetty | A way into each | All three are open | game | fine |
 | Gallop a horse into the railing of the lake road at six angles | It stops at the railing | Its body stood in the wall for up to 2 s. The wall is solid up to the rail now, and the middle of the horse stays 0.56 m away. On foot you still climb over | game | fixed |
+
+## Game Feel, in Strips
+
+Played with real key events in the running game, one picture every 60 to 240 ms, unless the row says otherwise.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Tap keys like a person, late and uneven, for 45 s through the city: small car, auto, motorbike, bus | You keep your lane | 0.3 m off the line on average by car, auto, and bus, and 0.8 to 1.1 m by motorbike. It hit things at the kerb now and then | game | fine |
+| Time to 60 km/h, braking from 80, and yaw after a key is released | Close to real, a little eager | Small car 3.9 s, 26 m, and straight within 0.1 s. Bus 9.2 s, 36 m, and 0.13 s | rig | fine |
+| Start on the 23 degree street from a standstill | It climbs | A small car spun its wheels and reached 8 km/h in 2 s. Now 28 km/h in 2.5 s, a bus 22 | game | fixed |
+| Drive over a speed breaker at 20, 45, and 75 km/h | You feel it | It was only paint. Now it is 12 cm high, with a thud, and nobody falls off a motorbike | game | fixed |
+| Get in and out of six vehicles, on the flat and on the 23 degree street | It stays where it is | Moves less than 2 cm up or down and never rolls away | game | fine |
+| Get out at 12 and 22 km/h: small car, auto, motorbike, bus | It stops, and you stand beside it | Stops within 0.7 to 3.2 m and stays there | game | fine |
+| Aim and step sideways with a pistol, rifle, shotgun, or minigun | Smooth legs | A knee jumped 28 to 30 cm in one frame as a foot came down | game | fixed |
+| Walk and aim far from the old city | An even pace | The hero stopped dead for one step, up to four times a second | game | fixed |
+| Creep in a crouch | Feet stay where they are planted | They slid at 0.7 to 1.1 m/s. Now 0.03 at a steady creep | game | fixed |
+| Swap pistol, shotgun, rifle, and minigun at a jog | The hand travels to the new weapon | It jumped up to 65 cm in one frame. It moves there in 0.12 s now | game | fixed |
+| Hands on a long gun: jog, sprint, stop, turn, crouch, aim, fire | They never leave it | The distance between them does not change | game | fine |
+| Stand up from a crouch | No jump | One foot jumps about 30 cm in some tries | game | open |
+| Drive at a walker with late key taps: 20 times at 30 km/h, 30 at 50, 20 at 80 | Aim well and you hit most of them | Hit 13, 23, and 10. At 30, six jumped a second early. At 80, four misses were bad aim | game | fine |
+| Flee at four stars by car, before and after the change | One in three for a good driver | 0 of 6 got away. Now 2 of 8 by a test driver who crashes often | game, sped up | fixed |
+| Flee at five stars by car, before and after | The same | 0 of 6. Now 2 of 8 | game, sped up | fixed |
+| Drive through a roadblock at 59 km/h | There is a weak side | Jeeps closed the whole road. Now a light barrier stands in a gap, and it costs the car 1% | game | fixed |

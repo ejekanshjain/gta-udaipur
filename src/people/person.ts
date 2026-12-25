@@ -756,6 +756,12 @@ export class Person {
   hold(o: THREE.Object3D | null, hand: 'r' | 'l' = 'r') {
     const i = hand === 'r' ? 0 : 1
     const old = this.held[i]
+    if (i === 0 && old !== o && !this.seat && this.distance < 25) {
+      // The arms travel from where they were instead of jumping to the new weapon.
+      this.swap = 1
+      this.swapFrom.set(this.rig.local)
+    }
+    if (old) old.visible = true
     // The same model may already hang elsewhere, such as in a holster.
     if (old && old !== o && old.parent === this.anchors.get(hand === 'r' ? 'handR' : 'handL'))
       old.removeFromParent()
@@ -986,6 +992,10 @@ export class Person {
         if (this.host.ground && this.distance < 14 && !up && this.afoot) this.stand(dt)
         this.footwork.follow(rig, e, this.scale)
       }
+    }
+    if (!near && this.swap > 0) {
+      this.swap = 0
+      if (this.held[0]) this.held[0].visible = true
     }
     this.pull(dt)
     this.write(dt)
@@ -1504,6 +1514,36 @@ export class Person {
     else if (right?.kind === 'hip') this.curl('L', 1.25)
     else if (right?.kind === 'long' || right?.kind === 'shoulder') this.curl('L', 0.85)
     else if (right?.kind === 'pistol' && this.aiming > 0.5) this.curl('L', 1.1)
+    if (this.swap > 0) this.swapArms(dt)
+  }
+
+  /** Share of a weapon swap that is left, and the pose it began in. */
+  private swap = 0
+  private readonly swapFrom = new Float32Array(NB * 4)
+
+  /** Carries both arms over to the new weapon, which shows once the hand is there. */
+  private swapArms(dt: number) {
+    this.swap = Math.max(0, this.swap - dt * 8)
+    const { rig, swapFrom: from } = this
+    const w = ease(this.swap)
+    for (const top of [BONE.L_Clavicle, BONE.R_Clavicle]) {
+      for (let o = top * 4; o < (top + 4) * 4; o += 4) {
+        let d = 0
+        for (let k = 0; k < 4; k++) d += rig.local[o + k] * from[o + k]
+        const g = d < 0 ? -w : w
+        let n = 0
+        for (let k = 0; k < 4; k++) {
+          rig.local[o + k] = rig.local[o + k] * (1 - w) + from[o + k] * g
+          n += rig.local[o + k] ** 2
+        }
+        n = 1 / Math.sqrt(n)
+        for (let k = 0; k < 4; k++) rig.local[o + k] *= n
+      }
+      // Up to the end of the fingers.
+      rig.fk(top, top + 14)
+    }
+    const [gun] = this.held
+    if (gun) gun.visible = this.swap < 0.35
   }
 
   /** Height of the hips, smoothed, so a carried gun lags behind each bounce of a run. */

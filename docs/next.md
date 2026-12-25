@@ -9,7 +9,6 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Every mission has been played to its end at normal speed by the test player, most in two or more sittings. Nobody has played one in a single sitting with a real keyboard.
 - Fly the other trials and pass the other speed cameras. Two Lakes Tour was flown to silver, one camera was passed, and one stunt jump: Mallatalai Hop.
 - Look at the aarti at Gangaur Ghat from close by.
-- Reach five stars and shake the police off by hand. Three stars were lost by car, by scooter, and on foot, each in under 50 s. At four and five stars the test player died after 40 to 62 s, by car and on foot, most at the roadblock by Delhi Gate. Bodywork now stops 45% of police bullets. The helicopter sees you from 75 m unless a roof or a tree hides you.
 - See a passing rider come close to the camera.
 - Hit the other 15 stunt jumps. Their run-ups were cleared of walls and trees, but only Mallatalai Hop was driven afterwards.
 - Play these fixes, which nobody has seen in the game yet: a fist fight beside a constable stays at one star, one arrest costs one bail, closing the tab on the Busted card still costs bail, and no handcart blocks the lane to Kaka's auto.
@@ -50,11 +49,28 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - The two-minute look at the crowd covered 35 s, and hands were not judged up close.
 
 - For the world agent: behind a tall lorry near the kerb, the thick phone cables between the poles pass right through the camera and cover the view for a moment.
-- One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Nobody has driven it.
+- One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Every kind of vehicle climbs it from a standstill now.
 
-- Win or lose these races at their finish line: Seven Gates (seen up to gate 22 of 28), the lake circuit (led through 44 of 45), Old City Auto Dash (6 of 15), Badi Farm Rally (11 of 15), Scooter Samaj Derby, and the tractor race.
 - The slide zones have given no medal to the test driver, who cannot drift. On the test track, half-second handbrake flicks at 50 km/h earn 1,800 to 2,400 points, and bronze needs 550 to 700.
 - Street traffic on the Sajjangarh hill road is thick with tractors and carts, which makes its slide zone slow.
+
+- Standing up from a crouch, one foot jumps about 30 cm in one frame. The cause is in the standing feet of `src/people/footwork.ts`. Turning round at a run still moves a toe 15 to 20 cm in one frame.
+- In a sprint the feet cover 85% of the ground the body does, so they slide a little.
+- A test driver who crashes often shook off four stars in 2 of 8 tries by car and 1 of 4 by motorbike, and five stars in 2 of 8 by car and 0 of 4 by motorbike. Nobody has tried it by hand, and five stars by motorbike may still be too hard.
+
+## Left for the Next Game Feel Round
+
+- Seven Gates: the test driver was last at gate 12 of 28 after 7 minutes, after five resets. Not played to its end.
+- Lake circuit: look at the finish gate, which counts only within 9 to 11 m of the middle of the road. Not driven in this round.
+- Old City Auto Dash: a result card came after 348 s, but the run sat at gate 6 of 15 for four minutes. Find what holds it up there.
+- Scooter Samaj Derby: ended after 162 s and four falls. Not played to its end by a clean driver.
+- Tractor Tamasha: E at its marker did not open the start card in one try.
+- Badi Farm Rally: not driven.
+- Side jobs to their end: ambulance, police work, lorry, tow truck, tiffin, boat tour, and a taxi on the new roads.
+- A stolen car sold at the scrap yard, the airport highway, and the junction by Fateh Sagar.
+- The pass cards of Eyes on the Hotel and Not One Auto.
+- Dull stretches: the last five minutes of Borrowed Wheels, and 2.5 quiet minutes in Udaan.
+- Taking cover, and riding a bus after the hill and speed breaker changes, were not looked at in strips.
 
 ## First Look
 
