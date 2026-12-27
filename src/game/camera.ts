@@ -83,6 +83,9 @@ export class GameCamera {
   private readonly mark = new THREE.Vector3()
   private filming: object | null = null
   private lift = 0
+  /** How far the view must tip down to find room behind the hero, and how far it has, in radians. */
+  private steep = 0
+  private tilt = 0
   private readonly ball = new RAPIER.Ball(0.35)
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
 
@@ -314,7 +317,7 @@ export class GameCamera {
     this.trail = t.speed
     // Start at full length. A wall behind the hero still pulls the view in at once.
     this.reach = 99
-    this.lift = 0
+    this.lift = this.tilt = this.steep = 0
   }
 
   /** Swings the view softly to a heading, unless you look around yourself. */
@@ -414,10 +417,10 @@ export class GameCamera {
     }
     this.facing = null
     const yaw = this.yaw + this.back * Math.PI
-    const cp = Math.cos(this.pitch)
-    const fx = Math.sin(yaw) * cp
-    const fy = Math.sin(this.pitch)
-    const fz = Math.cos(yaw) * cp
+    let cp = Math.cos(this.pitch)
+    let fx = Math.sin(yaw) * cp
+    let fy = Math.sin(this.pitch)
+    let fz = Math.cos(yaw) * cp
     RIGHT.set(-Math.cos(yaw), 0, Math.sin(yaw))
     // The view swings a little to the outside of a bend, and hangs back when you pull away.
     // A crash stops the vehicle at once, but the view closes in softly.
@@ -463,7 +466,39 @@ export class GameCamera {
     const b = this.feel(ox - RIGHT.x * left, oy, oz - RIGHT.z * left, -fx, -fy, -fz, away, ignore)
     const hits = +(mid < away) + +(a < away) + +(b < away)
     const wall = Math.min(mid, a, b)
-    const room = hits > 1 ? Math.max(wall - 0.3, Math.min(0.2, wall * 0.6)) : far
+    let room = hits > 1 ? Math.max(wall - 0.3, Math.min(0.2, wall * 0.6)) : far
+    // With a wall close behind, the view climbs and looks down on the hero instead of ending up inside them.
+    const tight = room < (this.steep > 0 ? 1.9 : 1.3) && this.aim < 0.05 && this.pitch < 0.25
+    let steep = 0
+    if (tight)
+      for (const down of [0.45, 0.8, 1.1]) {
+        const p = Math.max(this.pitch - down, -1.25)
+        const c = Math.cos(p)
+        const open = this.feel(
+          ox,
+          oy,
+          oz,
+          -Math.sin(yaw) * c,
+          -Math.sin(p),
+          -Math.cos(yaw) * c,
+          away,
+          ignore
+        )
+        if (open < 2.1) continue
+        steep = this.pitch - p
+        break
+      }
+    this.steep = steep
+    this.tilt += (steep - this.tilt) * Math.min(1, dt * (steep > this.tilt ? 9 : aiming ? 16 : 4))
+    if (this.tilt > 0.01) {
+      const p = this.pitch - this.tilt
+      cp = Math.cos(p)
+      fx = Math.sin(yaw) * cp
+      fy = Math.sin(p)
+      fz = Math.cos(yaw) * cp
+      const open = this.feel(ox, oy, oz, -fx, -fy, -fz, away, ignore)
+      room = open < away ? Math.max(open - 0.3, Math.min(0.2, open * 0.6)) : far
+    }
     // It stops at a wall at once, and eases back out.
     this.reach = Math.min(
       this.reach + (Math.min(room, far) - this.reach) * Math.min(1, dt * 4),
@@ -508,7 +543,7 @@ export class GameCamera {
       EYE.y += Math.sin(this.bump * 0.83) * Math.sin(this.bump * 0.31) * hum
     }
     c.position.copy(EYE)
-    const to = this.back ? null : this.forward
+    const to = this.back || this.tilt > 0.01 ? null : this.forward
     c.lookAt(
       EYE.x + (to?.x ?? fx) * 10,
       // The hero stays in the picture while the lake holds the view up.
