@@ -146,11 +146,12 @@ export class Ladders {
       dx: number,
       dy: number,
       dz: number,
-      l: number
+      l: number,
+      group = GROUP.rayWorld
     ) => {
       Object.assign(ray.origin, { x: ox, y: oy, z: oz })
       Object.assign(ray.dir, { x: dx, y: dy, z: dz })
-      const hit = g.physics.world.castRay(ray, l, true, undefined, GROUP.rayWorld)
+      const hit = g.physics.world.castRay(ray, l, true, undefined, group)
       return hit ? hit.timeOfImpact : null
     }
     const [ox, oz] = [x + nx * 1.1, z + nz * 1.1]
@@ -170,6 +171,21 @@ export class Ladders {
     if (!top || top - foot < 2.6) return null
     // The foot stands on the wall that the rays met, not on the mapped outline.
     const [wx, wz] = [ox - nx * face, oz - nz * face]
+    // A thin ledge can lie between two of those rays. The climber would pass through it.
+    for (const out of [0.2, OFF, OFF + 0.25])
+      if (
+        cast(
+          wx + nx * out,
+          foot + 0.4,
+          wz + nz * out,
+          0,
+          1,
+          0,
+          top - foot - 0.4,
+          GROUP.rayCamera
+        ) !== null
+      )
+        return null
     const down = cast(wx - nx * 0.9, top + 1.6, wz - nz * 0.9, 0, -1, 0, 3.4)
     if (down === null || down < 0.8) return null
     return { x: wx, z: wz, nx, nz, foot, top, roof: top + 1.6 - down }

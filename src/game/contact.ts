@@ -67,6 +67,7 @@ export class Contacts {
     const { player, fleet, sound, camera } = this.g
     for (const v of fleet.all) {
       const speed = Math.abs(v.speed)
+      if (v === player.bailed) continue
       // Reach ahead of the bumper. The hero's own body would stop the vehicle like a post.
       if (speed < 2.6 || !overlap(v, player.pos, BODY + 0.1 + speed * 0.05)) continue
       // The reach is for what lies ahead. A vehicle that passes beside you has missed.

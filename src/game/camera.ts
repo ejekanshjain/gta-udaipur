@@ -312,6 +312,9 @@ export class GameCamera {
     if (t.heading !== null) this.yaw = t.heading
     this.pitch = -0.1
     this.trail = t.speed
+    // Start at full length. A wall behind the hero still pulls the view in at once.
+    this.reach = 99
+    this.lift = 0
   }
 
   /** Swings the view softly to a heading, unless you look around yourself. */

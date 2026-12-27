@@ -243,7 +243,8 @@ export class Player {
   /** Where the camera should orbit. */
   get focus(): CameraTarget {
     const t = this.target
-    t.dive = this.state === 'swim' ? this.depth : 0
+    const { x, y, z } = this.pos
+    t.dive = this.state === 'swim' ? this.g.world.waterLevel(x, z) - this.float - y : 0
     if (this.g.camera.first) {
       this.person.bone('head').getWorldPosition(t.eye)
       const a = this.vehicle ? this.vehicle.heading : this.heading
@@ -821,14 +822,12 @@ export class Player {
         this.pos.y = floor + 0.005
         this.grounded = true
       }
-    } else if (this.state === 'swim') {
-      // A diver who touches the bed would stick to it and never come up.
-      this.pos.y = Math.max(this.pos.y, this.g.ground.at(this.pos.x, this.pos.z) + 0.05)
     }
     if (this.grounded) {
       if (!was) this.land()
       this.airFrom = this.pos.y
-      if (this.vy < 0) this.vy = -1
+      // A diver who touches the bed must be free to rise again.
+      if (this.vy < 0) this.vy = this.state === 'swim' ? 0 : -1
     } else this.airFrom = Math.max(this.airFrom, this.pos.y)
     this.speed = Math.hypot(this.pos.x - this.last.x, this.pos.z - this.last.z) / h
     this.body.setNextKinematicTranslation({
@@ -945,7 +944,13 @@ export class Player {
       this.pos.copy(p.position)
       // You are up again as soon as the body lies still, and sooner still when you push to move.
       const wait = this.eager ? 0.55 : 1.1
-      if (this.health > 0 && this.down > 0.3 && this.sunk > 0.25) {
+      const hull = this.bailed
+      if (
+        this.health > 0 &&
+        this.down > 0.3 &&
+        this.sunk > 0.25 &&
+        (!hull || hull.gap(this.pos) > 0.4)
+      ) {
         // Water wakes you. You come up and swim from where you went in.
         p.recover(3)
         this.place(this.pos.x, this.pos.z, this.heading, this.pos.y - 0.9)
@@ -1444,7 +1449,9 @@ export class Player {
       // Out of a boat, the hero takes the side that is closer to land.
       if (best && world.shoreAt(p.x, p.z) <= world.shoreAt(best.x, best.z)) continue
       best = p.clone()
-      if (v.spec.class !== 'boat') return { at: best, door: !flat && sz === 0 }
+      // A boat at rest lets you off towards the bank. A moving one must never drop you before its bow.
+      if (v.spec.class !== 'boat' || Math.abs(v.speed) > 3)
+        return { at: best, door: !flat && sz === 0 }
     }
     if (best) return { at: best, door: true }
     // Hemmed in on all sides: the nearest gap further off, or the roof.
@@ -1499,11 +1506,22 @@ export class Player {
     }
     this.place(at.x, at.z, h, y)
     if (fast) {
+      this.jumped = v
+      this.jumpedAt = this.g.time
       this.hurt(Math.abs(v.speed) * 0.9, null, 'jump')
       const out = V.set(at.x - from.x, 0, at.z - from.z).normalize()
       vel.addScaledVector(out, 1.5)
       if (this.health > 0) this.knock(vel.clone().multiplyScalar(12), vel, { spill: v.body.handle })
     }
+  }
+
+  /** The vehicle the hero jumped from at speed, and when. */
+  private jumped: Vehicle | null = null
+  private jumpedAt = -9
+
+  /** The vehicle the hero jumped from a moment ago. It must not run over its own driver. */
+  get bailed() {
+    return this.g.time - this.jumpedAt < 3 ? this.jumped : null
   }
 
   /** An officer hauls the hero out of the driver's seat and onto the road. from is where the officer stands. */

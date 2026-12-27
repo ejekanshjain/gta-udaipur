@@ -824,6 +824,7 @@ export class Game {
     this.player.revive(x, z, heading)
     store.set({ screen: 'loading' })
     await this.travel(x, z, heading)
+    this.faceOpen()
     store.set({ screen: 'play' })
     this.input.active = true
     this.notify(
@@ -1164,6 +1165,31 @@ export class Game {
     this.camera.snap({ ...player.focus, heading: at.heading })
   }
 
+  /** Turns the hero, after a trip, to the nearest direction that leaves room for the view behind them. */
+  private faceOpen() {
+    const { player, camera, ray, physics } = this
+    const { x, y, z } = player.pos
+    ray.origin.x = x
+    ray.origin.y = y + 1.5
+    ray.origin.z = z
+    ray.dir.y = 0.12
+    let best = player.heading
+    let most = 0
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const a = player.heading + turn
+      ray.dir.x = -Math.sin(a)
+      ray.dir.z = -Math.cos(a)
+      const hit = physics.world.castRay(ray, 4, true, undefined, GROUP.rayCamera)
+      const room = hit?.timeOfImpact ?? 4
+      if (room > most + 0.3) {
+        most = room
+        best = a
+      }
+    }
+    player.heading = best
+    camera.snap({ ...player.focus, heading: best })
+  }
+
   /** Waits until everything solid near the hero has its collision, landmarks included. */
   private async settled() {
     const t0 = performance.now()
@@ -1182,6 +1208,7 @@ export class Game {
     const n = this.nav.nodeNear(x, z, 1500)
     const at = n < 0 ? { x, z } : { x: this.world.nodes[n * 2], z: this.world.nodes[n * 2 + 1] }
     await this.travel(at.x + 3, at.z, this.player.heading)
+    this.faceOpen()
     this.resume()
   }
 
@@ -1212,6 +1239,7 @@ export class Game {
       24
     store.set({ screen: 'play' })
     await this.travel(at.x + 3, at.z, this.player.heading)
+    this.faceOpen()
     this.resume()
     this.notify('You Have Arrived', `${areaAt(at.x, at.z)}. The ride cost ₹${fare}.`, 'info')
   }
