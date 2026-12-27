@@ -59,6 +59,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Kick a bystander | A recorded kick with force | The first recording landed at shin height with the arms hanging. A recorded karate front kick replaced it: knee up, foot into the belly, guard held | film | fixed |
 | Jump from a standstill and at a sprint | Push off, tuck, and reach | As expected. The running jump holds its last pose until the feet land | film | fine |
 | Knock the hero onto the back and onto the face, then wait | A recorded get-up for each side | Sits up and stands, or pushes up through all fours. Flat ground only | film | fine |
+| Knock a man in a kurta onto his back and a woman in a saree onto her face | They get up the same recorded way | As expected. The saree tents over the hips for the first 0.3 s | film | fine |
 | Press W, S, A, jump, and punch at normal speed | First movement within 80 ms | 5 to 17 ms, the same before and after the recorded moves went in | game | fine |
 | Throw a sutli bomb | A recorded overhand throw that lets go as the arm comes over | Winds up, lets go overhead, and bows after it. The legs stay still | film | fine |
 | Stand with a rifle | Low ready close to the body, elbows bent | Gun pointed at the ground far ahead with straight arms | game | fixed |

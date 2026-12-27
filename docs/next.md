@@ -81,18 +81,18 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 
 ## Hero Moves Still Drawn by Hand
 
-Punches, the hook, the kick, bat and blade swings, both jumps, the fall, the overhand throw, and both get-ups play recorded motion now. The rest is still posed by hand.
+Punches, the hook, both kicks, bat and blade swings, both jumps, the fall, the overhand throw, and both get-ups play recorded motion now. Walking, running, crouching, rolling, landing, swimming, flinching, and the pistol did already. The rest is still posed by hand.
 
 - Start, stop, turn on the spot, and the pivot blend walk cycles in code. No recorded start or stop exists yet.
-- Guard stance, block, dodge, stomp, grab, knee, and takedown.
-- Hit reactions and the stagger. A recorded knock-back is converted and waits in the raw folder.
-- Vault, wall climb, hang, pull-up, ladder, roll, and dive. A recorded 1 m climb was tried and dropped: no plain wall could be found to film it on.
-- Aiming, recoil, reloads, and drawing a weapon.
-- Idle life: weight shifts, looking around, the phone, and breathing after a sprint.
+- Guard stance, block, stomp, grab, knee, and takedown.
+- The stagger that leans a body away from a blow. The flinch under it is recorded, and a recorded knock-back waits unused.
+- Vault, wall climb, hang, pull-up, ladder, and dive. A recorded 1 m climb was tried and dropped: no plain wall could be found to film it on. The free sources hold no vault with the hands and no real ladder.
+- Aiming, recoil, and reloads beyond the pistol, and drawing a weapon. Code places the hands on long guns.
+- Idle life: weight shifts, looking around, and breathing after a sprint. None was added.
 
 Check these, which nobody has seen:
 
-- Get-ups on a slope, against a wall, and by street people. The body now stands up 0.85 m behind where a face-down body lay.
+- Get-ups on a slope and against a wall. The body now stands up 0.85 m behind where a face-down body lay.
 - The uppercut does not exist. The free boxing capture has one, but nobody cut it out.
 
 ## First Look
