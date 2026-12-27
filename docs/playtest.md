@@ -948,8 +948,8 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Get knocked down and call a taxi before you are up | You step out of it | You arrived invisible, and the body stayed behind | game | fixed |
 | Die, and wake up at the hospital | You stand there | No hero for the first second | game | fixed |
 | Save in a white car and load | The same car | It came back blue | game | fixed |
-| Turn round with your back to a wall | You see yourself | The view ended up in the hero's head. It now climbs and looks down where there is room. Flat against a wall there is none, and the hero still leaves the picture | game | open |
-| Let the view close in on the hero with a rifle in hand | Both hide, or neither | The body hid and the rifle hung in the air | game | fixed, not seen again |
+| Turn round with your back to a wall | You see yourself | The view ended up in the hero's head. It now slides to the hero's side and looks past them, or climbs where 2 m are free. The hero stayed in the picture against three walls | game | fixed |
+| Let the view close in on the hero with a rifle in hand | Both hide, or neither | The body hid and the rifle hung in the air | game | fixed |
 | Crouch and aim | The hero kneels in the left third | Only the top of the head showed | game | fixed |
 | Climb a ladder on a house with a ledge | A free climb | The hero passed through the ledge, and the view jumped into the wall. Such walls get no ladder now | game | fixed |
 | Drive a lorry down a lane with cables | A clear view | Thick cables crossed it. They thin out close to the camera now | game | fixed |
@@ -963,11 +963,11 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Look for cows and goats near parked vehicles at 22 places | They stand beside them | Two cows and a goat stood inside one. They now walk round | game | fixed |
 | Start every story mission from the menu, quit it after 1 to 5 seconds, and walk | Free hands, a free view, nothing left over | As it should, in all of them | game | fine |
 | Scan 22 places for people in walls, in vehicles, in each other, or off the ground | None | One parked scooter in a shop's goods, and one person inside a parked jeep at Udaipole | game | open |
-| Park across a busy road and wait | A queue | Collisions halve too, from 6.3 pairs to 3.8, but whoever stands right behind your car waits up to a minute | the real traffic code at speed | open |
-| Get arrested while crouched | You stand at the police station | You came out crouched | game | fixed, not seen again |
+| Park across a busy road and wait | They get past | Whoever stood behind your car waited up to a minute. They now hoot, roll back, and go round over the kerb or turn. The longest wait is 24 s, and at two of five places 10 s | game, and the real traffic code at speed | fixed, 10 s not reached everywhere |
+| Get arrested while crouched | You stand at the police station | You came out crouched | game | fixed |
 | Crash a helicopter into a house and bail out 12 m up, dig on a platform, walk to the train | Falls, bumps, no odd states | As it should. The 12 m fall costs only 6 points, because the body tumbles | game | fine |
 | Shoot beside an auto stand or a row of market carts | The drivers and keepers run | They ran, and a new one appeared on the spot every second, took fright, and ran too. The post now stays empty for 45 s, and nobody takes one while you watch | game | fixed |
-| Get arrested while an officer holds your door, then walk on | No old prompts | "An officer has your door" stayed on screen after the release | game | fixed, not seen again |
+| Get arrested while an officer holds your door, then walk on | No old prompts | "An officer has your door" stayed on screen after the release | game | fixed |
 
 
 ## Frame Rate and Input Delay at 1920x960
@@ -984,3 +984,6 @@ Measured in the running game at a 60 Hz cap on medium, with real mouse moves eve
 | Walk the first 21 s of a new game | No frame over 22 ms | None. The longest took 19 ms | game | fine |
 | Drive through the old city for 16 s | No frame over 22 ms | 3 to 6 frames of 23 to 32 ms. One built the new depth shader, which is now built behind the loading screen. The longest one left lays traffic and ground on arrival | game | open |
 | Play on the real 75 Hz screen | 75 fps | Not played. The screen was asleep and gave the test window no frames | game | open |
+| Turn the view along a row of shops with sarees outside | A clear view | A red saree filled the picture. Cloth now lifts like a curtain within a metre of the lens | game | fixed |
+| Wait for a police jeep to stop beside you | The crew gets out | Constables appeared beside the doors in one frame. They now open the doors and climb out, one after the other | game | fixed |
+| Old City Auto Dash, driven by the test pilot | The result card | All 15 gates in 4:14, fifth of five | game, sped up | fine |
