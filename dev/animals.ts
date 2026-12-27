@@ -66,7 +66,8 @@ const animals = await Animals.load()
 animals.setWorld({
   ground: (x, z) => ground(x, z) - (lake ? 2 : 0),
   water: () => (lake ? base.y : Number.NEGATIVE_INFINITY),
-  blocked: (x, z) => Math.hypot(x - base.x, z - base.z) > 55
+  blocked: (x, z) => Math.hypot(x - base.x, z - base.z) > 55,
+  parked: () => false
 })
 scene.add(animals.group)
 

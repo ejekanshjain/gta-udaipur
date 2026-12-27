@@ -9,6 +9,8 @@ export interface Env {
   ground: (x: number, z: number) => number
   water: (x: number, z: number) => number
   blocked: (x: number, z: number) => boolean
+  /** Whether a vehicle stands at a point. */
+  parked: (x: number, z: number) => boolean
 }
 
 /** chase runs a moving target down. */
@@ -583,6 +585,9 @@ export class Animal {
 
   private free(x: number, z: number) {
     if (this.env.blocked(x, z)) return false
+    // One that a vehicle parked beside must still be able to walk off.
+    const { x: px, z: pz } = this.position
+    if (!this.rein && this.env.parked(x, z) && !this.env.parked(px, pz)) return false
     const wet = this.env.water(x, z) > this.env.ground(x, z) + 0.15
     return this.kind === 'duck' ? wet || !this.afloat : !wet || this.afloat
   }

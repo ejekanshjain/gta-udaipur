@@ -257,7 +257,8 @@ export class Game {
       ground: (x, z) => this.surface(x, z),
       water: (x, z) =>
         this.world.shoreAt(x, z) < 0 ? this.world.waterLevel(x, z) : Number.NEGATIVE_INFINITY,
-      blocked: (x, z) => this.occupancy.blocked(x, z)
+      blocked: (x, z) => this.occupancy.blocked(x, z),
+      parked: (x, z) => this.parkedAt(x, z, 0.35)
     })
     fleet.onExplode = (v, at) => {
       if (v === this.player.vehicle) this.player.exit(true)
@@ -593,6 +594,23 @@ export class Game {
         return this.ground.roadY(hit.edge, hit.x, hit.z, hit.s) + 0.05
       }
     return null
+  }
+
+  /** Whether a point lies in a vehicle that stands still, or less than room metres beside it. */
+  parkedAt(x: number, z: number, room: number) {
+    for (const v of this.fleet.all) {
+      const dx = x - v.position.x
+      const dz = z - v.position.z
+      if (dx * dx + dz * dz > 80 || Math.abs(v.speed) > 0.5) continue
+      const [s, c] = [Math.sin(v.heading), Math.cos(v.heading)]
+      const { x: wide, z: long } = v.spec.size
+      if (
+        Math.abs(dx * s + dz * c) < long / 2 + room &&
+        Math.abs(dx * c - dz * s) < wide / 2 + room
+      )
+        return true
+    }
+    return false
   }
 
   /** Whether a person at a point would be inside something solid. */

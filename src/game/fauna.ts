@@ -316,6 +316,7 @@ export class Fauna {
     P.set(px, g.ground.at(px, pz) + 0.7, pz)
     if (
       g.occupancy.blocked(px, pz) ||
+      g.parkedAt(px, pz, 0.8) ||
       (FRUSTUM.containsPoint(P) && r < 80) ||
       g.solidAt(px, pz, P.y - 0.7)
     )
@@ -332,7 +333,11 @@ export class Fauna {
       const a = i * 2.4 + px
       const x = px + Math.sin(a) * gap * (1 + i * 0.3)
       const z = pz + Math.cos(a) * gap * (1 + i * 0.3)
-      return g.occupancy.blocked(x, z) || g.solidAt(x, z, g.ground.at(x, z)) ? null : { x, z }
+      return g.occupancy.blocked(x, z) ||
+        g.parkedAt(x, z, 0.8) ||
+        g.solidAt(x, z, g.ground.at(x, z))
+        ? null
+        : { x, z }
     }
     if (k === 'cow' && road && Math.random() < 0.3 && w.edgeWidth[road.edge] > 5.5) {
       // Some cows own the middle of the road.

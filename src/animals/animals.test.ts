@@ -12,7 +12,7 @@ const raw = gunzipSync(readFileSync('public/animals/animals.bin'))
 const size = raw.readUInt32LE(0)
 const list = JSON.parse(raw.subarray(4, 4 + size).toString()) as Baked[]
 const rigs = new Map(list.map(b => [b.kind, new Rig(b)]))
-const env: Env = { ground: () => 600, water: () => -1e9, blocked: () => false }
+const env: Env = { ground: () => 600, water: () => -1e9, blocked: () => false, parked: () => false }
 const NONE = new Float32Array(3)
 
 const make = (kind: AnimalKind, row = 0) => {

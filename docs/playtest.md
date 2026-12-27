@@ -73,7 +73,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Turn right round at a jog and at a sprint | Brake, pivot, run back | Spun on the spot in about 0.15 s. Now brakes, turns over 0.25 s, and runs back in 0.5 s | game | fixed |
 | Aim a rifle, shotgun, or submachine gun | Cheek down on the stock, eye behind the sights | The head stayed upright above the gun | game | fixed |
 | Swap rifle, pistol, and stick while jogging and standing | The new weapon comes off the back or hip while the legs keep going | The draw takes 0.3 s and the legs keep running. The old weapon jumps to its holster in one frame | game | open |
-| Crouch and aim a rifle, then walk | Kneels, stock at the shoulder, shuffles | The pose is right, but the camera shows only the head at the bottom left corner | game | open |
+| Crouch and aim a rifle, then walk | Kneels, stock at the shoulder, shuffles | The pose is right, but the camera shows only the head at the bottom left corner | game | fixed |
 | Aim, push forwards, and jump with a rifle | Dives into a roll and comes up kneeling with the gun | As expected | game | fine |
 | Run off a 3.2 m drop with a rifle | Rolls out of the landing and keeps the gun | As expected. The fall itself is a stiff standing pose | game | open |
 | Take cover behind a car with a rifle, slide along it, aim, and let go | Crouches with the back to the car, rises to aim over the roof, drops again | As expected | game | fine |
@@ -920,3 +920,30 @@ Played with real key events in the running game, one picture every 60 to 240 ms,
 | Flee at four stars by car, before and after the change | One in three for a good driver | 0 of 6 got away. Now 2 of 8 by a test driver who crashes often | game, sped up | fixed |
 | Flee at five stars by car, before and after | The same | 0 of 6. Now 2 of 8 | game, sped up | fixed |
 | Drive through a roadblock at 59 km/h | There is a weak side | Jeeps closed the whole road. Now a light barrier stands in a gap, and it costs the car 1% | game | fixed |
+
+## Fooling About
+
+Played the way a person fools around: into walls, off boats, half a boarding, two keys at once, a menu in the middle of it, and ten minutes of random keys. The picture was recorded 5 times a second, and `tools/watch.js` listed what jumped, sank, or stood inside something.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Dive and look up | Green water all round | Blue sky with clouds under the lake | game | fixed |
+| Come up under a boat, or board one from the water, with the view low | The lake stays | The water vanished: a dry bed, the boat hanging overhead, and the hero standing in the air | game | fixed |
+| Swim down to the bed of the lake and let go | You come up | You stuck to the bed for good | game | fixed |
+| Jump from a speedboat at 60 km/h | You swim | Your own boat ran you over: "A vehicle ran you over". Now it costs 15 points, and you swim after half a second | game | fixed |
+| Leave a boat by the steps with its bow over the bank | It floats | It sank to its seats, with the lake inside | game | fixed |
+| Stand in the way on the lake road, and at five other busy places | Traffic queues | Vehicles drove into each other: an auto's roof stuck out of a red car. 2.6 pairs at a time over five places, now 0.3. Streets keep 92% of their flow, and the longest wait at Delhi Gate is 25 s | game, and the real traffic code at speed | fixed |
+| Get knocked down and call a taxi before you are up | You step out of it | You arrived invisible, and the body stayed behind | game | fixed |
+| Die, and wake up at the hospital | You stand there | No hero for the first second | game | fixed |
+| Save in a white car and load | The same car | It came back blue | game | fixed |
+| Turn round with your back to a wall | You see yourself | The view ended up in the hero's head. It now climbs and looks down where there is room. Flat against a wall there is none, and the hero still leaves the picture | game | open |
+| Let the view close in on the hero with a rifle in hand | Both hide, or neither | The body hid and the rifle hung in the air | game | fixed |
+| Crouch and aim | The hero kneels in the left third | Only the top of the head showed | game | fixed |
+| Climb a ladder on a house with a ledge | A free climb | The hero passed through the ledge, and the view jumped into the wall. Such walls get no ladder now | game | fixed |
+| Drive a lorry down a lane with cables | A clear view | Thick cables crossed it. They thin out close to the camera now | game | fixed |
+| Drive the jeep down the ghat steps into the lake | A splash | It bounced off a tour boat and stood upright in the air for a second | game | fine |
+| Hold the walk key and open the map, lose the focus, open the phone while aiming, pause with the weapon wheel open | You stop, and nothing sticks | As it should | game | fine |
+| Quit a mission halfway, go to the title and back, switch hero in a car | You carry on | As it should | game | fine |
+| Shops, the cash machine, a home, food, a business: open with E, press keys at random, leave with Escape | You get out again | As it should | game | fine |
+| Tractor Tamasha: E at its marker | The start card | It opens, and the race starts | game | fine |
+| Walk a camel along a row of shops | It keeps to the street | The rider goes through the awnings, and the view jumps into the shop | game | open |

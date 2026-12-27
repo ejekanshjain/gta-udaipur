@@ -36,7 +36,8 @@ export class Animals {
   private env: Env = {
     ground: () => 0,
     water: () => Number.NEGATIVE_INFINITY,
-    blocked: () => false
+    blocked: () => false,
+    parked: () => false
   }
 
   /** Birds overhead. */

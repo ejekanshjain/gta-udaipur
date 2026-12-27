@@ -55,7 +55,6 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Nobody has filmed a jump over a wide gap between two roofs.
 - The two-minute look at the crowd covered 35 s, and hands were not judged up close.
 
-- For the world agent: behind a tall lorry near the kerb, the thick phone cables between the poles pass right through the camera and cover the view for a moment.
 - One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Every kind of vehicle climbs it from a standstill now.
 
 - The slide zones have given no medal to the test driver, who cannot drift. On the test track, half-second handbrake flicks at 50 km/h earn 1,800 to 2,400 points, and bronze needs 550 to 700.
@@ -71,7 +70,6 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Lake circuit: look at the finish gate, which counts only within 9 to 11 m of the middle of the road. Not driven in this round.
 - Old City Auto Dash: a result card came after 348 s, but the run sat at gate 6 of 15 for four minutes. Find what holds it up there.
 - Scooter Samaj Derby: ended after 162 s and four falls. Not played to its end by a clean driver.
-- Tractor Tamasha: E at its marker did not open the start card in one try.
 - Badi Farm Rally: not driven.
 - Side jobs to their end: ambulance, police work, lorry, tow truck, tiffin, boat tour, and a taxi on the new roads.
 - A stolen car sold at the scrap yard, the airport highway, and the junction by Fateh Sagar.
@@ -133,7 +131,6 @@ An art director scored fifty player views on 25 December: 5.8 of 10 on average. 
 - Lamps: `bun tools/light_places.ts` puts a lamp beside every mission, shop, home, side job, and stranger that would start in the dark, 74 in all. Run it again after you add a place. `src/world/lights.test.ts` fails when one is dark. Places that a mission only visits on its way are not in the list.
 - A white kurta under a lamp on a rainy night: the lamp light on pale cloth is now held back, but no white kurta walked through the test shots, so nobody has seen the result.
 - Sunset and sunrise: the last sunlight leaves the walls within 24 seconds of play. It is a steep fade, not a jump.
-- For the gameplay agent: jump from a moving speedboat and the hero sinks about 5 m while knocked down. The camera follows below the surface with no underwater tint, so for about two seconds the lake vanishes and you see the lake bed and the boat hanging overhead.
 - Light: rain by day, rain at night, and night were judged by eye. No open photo of Udaipur at those hours was compared.
 - Frame check: Fateh Sagar measured 919k, 1059k, and 951k triangles in three runs of the same code, against a budget of 1050k. The count follows how many people and vehicles the scene happens to spawn, so the check can fail by chance there.
 - Grass has straw and green patches near the city. The mown grass at the airport is still close to one tone.
