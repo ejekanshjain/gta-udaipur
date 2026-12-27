@@ -330,7 +330,7 @@ export class Police {
 
   /** What to press while an arrest is under way. */
   get prompt() {
-    if (this.grip)
+    if (this.grip && this.g.player.inVehicle)
       return this.g.player.vehicle?.spec.class === 'bike'
         ? 'An officer has hold of your bike. Hold {W} to ride off'
         : 'An officer has your door. Hold {W} to drive off'
@@ -1177,6 +1177,7 @@ export class Police {
     this.floor = 0
     this.unseen = 0
     this.cuffs = 0
+    this.grip = 0
     for (const u of this.units) this.scrap(u)
     this.units = []
     for (const o of [...this.loose, ...this.beat]) if (!o.n.gone) this.g.crowd.drop(o.n)
