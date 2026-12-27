@@ -86,6 +86,23 @@ test('a frame too heavy for 60 Hz settles on an even 30', () => {
   expect(flips).toBe(0)
 })
 
+test('a frame that makes three refreshes in four still gets an even rhythm', () => {
+  const p = new Pace(renderer)
+  p.least = 0.8
+  p.reset()
+  p.clock(1, 1.7)
+  let now = 0
+  for (let i = 0; i < 60 * 6; i++) {
+    now += 1000 / 60
+    if (p.beat(now)) continue
+    // Every fourth picture comes one refresh late.
+    if (p.every === 1 && i % 4 === 0) now += 1000 / 60
+    p.clock(13.5, 1.7)
+    p.steer(true)
+  }
+  expect(p.every).toBe(2)
+})
+
 test('a light frame keeps its full size and every refresh', () => {
   const { p } = play(60, 3, 6, 0.8)
   expect(p.every).toBe(1)

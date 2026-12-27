@@ -240,7 +240,7 @@ export class Streamer {
    * Points the stand-ins at every city mesh that reaches within FIRST metres of the camera. Call once the frame's
    * visibility is settled. depth is the material from cityDepthMaterial.
    */
-  occluders(eye: THREE.Vector3, depth: THREE.Material, reach = FIRST) {
+  occluders(eye: THREE.Vector3, depth: THREE.Material) {
     let n = 0
     let triangles = 0
     const take = (o: THREE.Object3D, x: number, z: number) => {
@@ -249,10 +249,10 @@ export class Streamer {
       if (m.material !== this.city || !m.visible || !s) return
       const d = Math.hypot(x + s.center.x - eye.x, s.center.y - eye.y, z + s.center.z - eye.z)
       // A wide mesh counts by its nearer half, or a landmark across the lake would be drawn twice for nothing.
-      if (d - s.radius * 0.6 > reach) return
+      if (d - s.radius * 0.6 > FIRST) return
       const range = m.geometry.drawRange.count
       const size = (Number.isFinite(range) ? range : (m.geometry.index?.count ?? 0)) / 3
-      if (triangles + size > FIRST_MOST && reach === FIRST) return
+      if (triangles + size > FIRST_MOST) return
       triangles += size
       let t = this.firsts[n]
       if (!t) {

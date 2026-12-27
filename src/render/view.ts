@@ -278,8 +278,10 @@ export class View {
     this.sky.update(this.focus)
     this.sky.refreshReflections()
     await this.output.compile(scene, camera)
-    // Any city mesh will do to build the depth shader, however far away it stands.
-    this.streamer.occluders(camera.position, this.depth, 1e9)
+    // No house may stand close yet, and the depth shader needs a mesh to be built for.
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(), this.depth)
+    stand.frustumCulled = false
+    this.streamer.first.add(stand)
     await this.output.compile(this.streamer.first, camera)
     // Shadow shaders are only built by drawing, and a mesh counts as drawn even with no instances to show.
     const old: [THREE.Object3D, boolean, boolean][] = []
@@ -299,6 +301,8 @@ export class View {
       o.frustumCulled = culled
     }
     scene.remove(group)
+    this.streamer.first.remove(stand)
+    stand.geometry.dispose()
   }
 
   /** Streams tiles and draws one frame. focus must already be set to the player's position. */

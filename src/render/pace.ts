@@ -223,7 +223,7 @@ export class Pace {
     const second = this.hertz / this.every
     if (this.hold > 0) this.hold--
     // A rhythm that has held for a while earns back a quick return to the faster one.
-    if (++this.calm > second * 20) this.patience = 4
+    if (++this.calm > second * 60) this.patience = 4
     if (this.wait-- > 0 || (this.gpuMs && !fresh)) return false
     const was = this.fraction
     const late = this.late > 0.3
@@ -254,8 +254,10 @@ export class Pace {
     } else this.under = 0
     // Frames that keep coming late count whatever the timer says: the processor or another program may be the cause.
     if (late) step = Math.min(step, -0.05)
-    // Only frames that really come late slow the rhythm. The timer alone may misjudge a card it has not seen at full speed.
-    this.over = this.fraction <= this.least + 1e-3 && late ? this.over + 1 : 0
+    // Only frames that really come late slow the rhythm: many of them, or some while the timer also reads too long.
+    // The timer alone may misjudge a card it has not seen at full speed.
+    const heavy = this.gpuMs > this.budget + 0.5 && this.late > 0.06
+    this.over = this.fraction <= this.least + 1e-3 && (late || heavy) ? this.over + 1 : 0
     if (this.over > second && this.every < 4) {
       // The smallest size is still too slow, so each picture stays up for one more refresh.
       this.hold = second * this.patience
