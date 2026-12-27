@@ -11,6 +11,7 @@ export type Action =
   | 'swingBack'
   | 'swingDown'
   | 'counter'
+  | 'throw'
   | 'aim'
   | 'shoot'
   | 'reload'
@@ -126,6 +127,8 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   swingBack: { clips: ['swingBack'], fade: 0.06, contact: 0.21, violent: true },
   swingDown: { clips: ['swingDown'], fade: 0.06, contact: 0.26, violent: true },
   counter: { clips: ['counter'], fade: 0.06, contact: 0.24, violent: true },
+  // Overhand, for grenades and bottles. The hand lets go after 0.38 seconds.
+  throw: { clips: ['throw'], fade: 0.08, violent: true },
   aim: { clips: ['aim'], loop: true, fade: 0.14, violent: true },
   shoot: { clips: ['shoot'], rate: 1.6, fade: 0.03, violent: true },
   reload: { clips: ['reload'], fade: 0.15, violent: true },

@@ -126,6 +126,11 @@ const leg = (p, s) =>
   p(BONE[`${s}_Foot`]).distanceTo(p(BONE[`${s}_Calf`]))
 const scale = leg(at, 'L') / leg(where, 'L')
 
+// The capture's hip joints sit lower under its root than ours do, so the pelvis goes where it puts our hip joints on theirs.
+const middle = p => p(BONE.L_Thigh).add(p(BONE.R_Thigh)).multiplyScalar(0.5)
+const drop = middle(at)
+  .sub(at(0))
+  .applyQuaternion(new THREE.Quaternion().fromArray(bind, 3).invert())
 const start = +from
 const end = Math.min(+to, (frames.length - 1) * step)
 const n = Math.round((end - start) * FPS) + 1
@@ -134,7 +139,7 @@ pose(start)
 const across = where(BONE.L_Thigh).sub(where(BONE.R_Thigh))
 scene.rotation.y = Math.atan2(across.z, across.x)
 pose(start)
-const home = where(0)
+const home = middle(where)
 
 const rot = new Int16Array(n * BONES.length * 4)
 const hips = new Float32Array(n * 3)
@@ -142,8 +147,14 @@ const q = new THREE.Quaternion()
 let low = 1e9
 for (let f = 0; f < n; f++) {
   pose(start + f / FPS)
-  const p = where(0)
-  hips.set([(p.x - home.x) * scale, p.y * scale, (p.z - home.z) * scale], f * 3)
+  const p = middle(where).sub(home).multiplyScalar(scale)
+  p.y += home.y * scale
+  // Our pelvis turns as theirs does, away from the rest pose.
+  q.copy(src[0].getWorldQuaternion(new THREE.Quaternion()))
+    .multiply(rest[0].clone().invert())
+    .multiply(fit[0])
+  p.sub(drop.clone().applyQuaternion(q))
+  hips.set([p.x, p.y, p.z], f * 3)
   for (const s of ['L', 'R']) low = Math.min(low, where(BONE[`${s}_Foot`]).y * scale)
   BONES.forEach((_, i) => {
     if (src[i])

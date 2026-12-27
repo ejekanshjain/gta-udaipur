@@ -101,6 +101,17 @@ export function hero({ put, u, read, at, make, rig, nlerp, NB, clips }) {
     return make(poses, c.fps)
   }
 
+  /** Moves a clip so that it ends over the root, for moves that end standing where the game puts the person. */
+  const stood = c => {
+    const hips = c.hips.slice()
+    const last = (c.frames - 1) * 3
+    for (let f = 0; f < c.frames; f++) {
+      hips[f * 3] -= c.hips[last]
+      hips[f * 3 + 2] -= c.hips[last + 2]
+    }
+    return { ...c, hips }
+  }
+
   const stance = at(clips.guard, 0)
 
   // The left hand leaves the guard in the first frame and lands after 0.12 seconds.
@@ -291,5 +302,41 @@ export function hero({ put, u, read, at, make, rig, nlerp, NB, clips }) {
       ],
       15
     )
+  )
+
+  // Overhand: the arm draws back past the ear and comes over. The hand is farthest forward after 0.37 seconds,
+  // when the game lets go.
+  put(
+    'throw',
+    warp(u('OverhandThrow'), [
+      [0, 0],
+      [0.55, 0.55],
+      [1.33, 1]
+    ]),
+    once
+  )
+
+  // Getting up for everyone, read by src/people/rise.ts. Both start lying and end standing over the root, facing +z.
+  // From the back: sit up, tuck the feet, and stand.
+  put(
+    'riseBack',
+    stood(
+      warp(u('LayToIdle'), [
+        [0, 0],
+        [1.53, 1.53]
+      ])
+    ),
+    once
+  )
+  // CMU 140_01, from 0.2 seconds: face down, push up to all fours, bring the feet under, and stand. Played 1.7 times as fast.
+  put(
+    'riseFront',
+    stood(
+      warp(read('c_front'), [
+        [1.5, 0],
+        [4.6, 1.85]
+      ])
+    ),
+    once
   )
 }

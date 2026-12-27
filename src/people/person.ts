@@ -831,9 +831,13 @@ export class Person {
     const at = d.hips(P)
     const y = d.floor() ?? at.y - 0.12
     const yaw = d.heading()
-    // The feet end up ahead of the hips.
-    at.x += Math.sin(yaw) * LYING
-    at.z += Math.cos(yaw) * LYING
+    const { clips } = this.host
+    const clip = clips.list[d.faceUp ? 'riseBack' : 'riseFront']
+    // The person stands where the recorded move ends: ahead of hips that lie face up, behind hips that lie face down.
+    clips.sample(clip, 0, this.rig.local, this.rig.hips, 1, false, this.hipScale)
+    const ahead = -this.rig.hips[2] * this.scale
+    at.x += Math.sin(yaw) * ahead
+    at.z += Math.cos(yaw) * ahead
     const floor = this.host.ground?.(at.x, at.z) ?? y
     const parent = this.root.parent
     this.root.position.set(at.x, Math.abs(floor - y) < 0.4 ? floor : y, at.z)
@@ -846,7 +850,7 @@ export class Person {
     this.root.updateWorldMatrix(true, false)
     // The lying pose, seen from the new root.
     d.write(this.rig, this.root.matrixWorld, this.scale)
-    const time = this.rise.start(this.rig, d.faceUp, world.x, world.y, world.z, yaw, rate)
+    const time = this.rise.start(this.rig, d.faceUp, world.x, world.y, world.z, yaw, rate, clip)
     d.remove()
     const i = this.host.ragdolls.indexOf(d)
     if (i >= 0) this.host.ragdolls.splice(i, 1)
@@ -979,7 +983,8 @@ export class Person {
     this.seatMix = clamp(this.seatMix + (dt / this.seatTime) * (this.seat ? 1 : -1), 0, 1)
     if (this.seatMix > 0 && this.seatFrom) this.sitDown(ease(this.seatMix))
     const up = this.rise.active
-    if (up) this.rise.apply(rig, dt, e, this.scale, this.host.ground)
+    if (up)
+      this.rise.apply(rig, dt, e, this.scale, this.host.ground, this.host.clips, this.hipScale)
     const reeling = !up && this.reeling.active && this.reeling.tick(dt)
     if (reeling) this.reel(e)
     rig.fk()
@@ -1506,6 +1511,9 @@ export class Person {
   /** Brings the hands to whatever is held and closes the fingers around it. */
   private handle(dt: number) {
     const [right, left] = this.grips
+    // The game counts a throw up from 0. The body starts its throw with it.
+    const toss = right?.work?.toss ?? 0
+    if (toss > 0 && toss < 0.6 && !this.playing('throw')) this.play('throw', { upper: true })
     if (right && !this.seat) {
       let busy = 0
       for (const t of this.tracks) if (!ARMED.has(t.action)) busy = Math.max(busy, ease(t.weight))
@@ -2491,8 +2499,6 @@ const LIMBS = ['handL', 'handR', 'footL', 'footR'] as const
 export type Limb = (typeof LIMBS)[number]
 /** Speeds in m/s where a driver changes gear. */
 const GEARS = [0.5, 4.5, 9, 14, 20, 1e9]
-/** Metres from the hips of someone lying down to where their feet will stand. */
-const LYING = 0.3
 /** Bones that a fall leaves limp: hands, fingers, neck, and collarbones. */
 const LOOSE = new Uint8Array(NB)
 for (const [n, b] of Object.entries(BONE)) if (/Hand|Finger|Neck|Clavicle|Toe/.test(n)) LOOSE[b] = 1

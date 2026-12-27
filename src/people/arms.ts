@@ -195,37 +195,6 @@ function leftHand(rig: Rig, g: Hold, out: number, weight: number) {
   place(rig, 'L', G[0], G[1], G[2], out, weight)
 }
 
-/** Swings the throwing arm: back past the ear, then over and down. t runs 0 to 2. */
-function toss(rig: Rig, t: number) {
-  const r = BONE.R_UpperArm * 3
-  const { pos } = rig
-  const back = Math.min(1, t)
-  const over = Math.max(0, t - 1)
-  const k = back * back * (3 - 2 * back)
-  // An arc in the plane of the throw, about the shoulder.
-  const a = 0.35 + k * 2.6 - over * 3.4
-  const reach = 0.36 + 0.2 * Math.sin(Math.min(1, over * 1.6) * Math.PI)
-  const y = -Math.cos(a) * reach
-  const z = Math.sin(a) * reach * (over > 0.15 || k < 0.35 ? 1 : 0.4) - k * 0.24 * (1 - over)
-  F[0] = 0.05
-  F[1] = Math.sin(a) * 0.8 + 0.3
-  F[2] = Math.cos(a) * 0.9 * (over ? -1 : 1) + over
-  N[0] = 0.5
-  N[1] = -0.2
-  N[2] = 0.8
-  const w = Math.min(1, t * 5, (2 - t) * 4)
-  place(rig, 'R', pos[r] - 0.1, pos[r + 1] + y, pos[r + 2] + z, 0.9, w)
-  // The free hand points at the target while the other draws back.
-  const l = BONE.L_UpperArm * 3
-  F[0] = -0.15
-  F[1] = 0.25
-  F[2] = 1
-  N[0] = -0.3
-  N[1] = -1
-  N[2] = 0
-  place(rig, 'L', pos[l] + 0.02, pos[l + 1] + 0.02, pos[l + 2] + 0.42, 0.5, w * k * (1 - over))
-}
-
 /** Takes hold of two points in root space, such as someone's collar. */
 export function grasp(rig: Rig, l: ArrayLike<number>, r: ArrayLike<number>, weight: number) {
   for (const s of ['L', 'R'] as const) {
@@ -288,10 +257,8 @@ function hands(
 ) {
   const { pos } = rig
   const { kind, work } = grip
-  if (work && work.toss > 0) {
-    toss(rig, work.toss)
-    return
-  }
+  // The throw clip owns both arms from the wind-up to the follow-through.
+  if (work && work.toss > 0) return
   if (kind === 'throw') return
   const near = work ? work.near : 0
   const weight = Math.max(free, aim, near)

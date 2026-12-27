@@ -76,6 +76,23 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Dull stretches: the last five minutes of Borrowed Wheels, and 2.5 quiet minutes in Udaan.
 - Taking cover, and riding a bus after the hill and speed breaker changes, were not looked at in strips.
 
+## Hero Moves Still Drawn by Hand
+
+Punches, the hook, the kick, bat and blade swings, both jumps, the fall, the overhand throw, and both get-ups play recorded motion now. The rest is still posed by hand.
+
+- Start, stop, turn on the spot, and the pivot blend walk cycles in code. No recorded start or stop exists yet.
+- Guard stance, block, dodge, stomp, grab, knee, and takedown.
+- Hit reactions and the stagger. A recorded knock-back is converted and waits in the raw folder.
+- Vault, wall climb, hang, pull-up, ladder, roll, and dive. A recorded 1 m climb was tried and dropped: no plain wall could be found to film it on.
+- Aiming, recoil, reloads, and drawing a weapon.
+- Idle life: weight shifts, looking around, the phone, and breathing after a sprint.
+
+Check these, which nobody has seen:
+
+- Get-ups on a slope, against a wall, and by street people. The body now stands up 0.85 m behind where a face-down body lay.
+- The third bat swing, and a kick filmed in the game after its hips were lowered 7 cm.
+- The uppercut does not exist. The free boxing capture has one, but nobody cut it out.
+
 ## First Look
 
 An art director scored fifty player views on 25 December: 5.8 of 10 on average. Faults are in order of how many views they spoil. The sheets are in `claude-scratchpad/shots/forty/`.

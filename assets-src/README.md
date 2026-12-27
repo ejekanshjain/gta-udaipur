@@ -15,8 +15,8 @@ These files are the inputs to the build scripts in `tools/`. The game loads only
 | `audio/`                        | Recorded instruments, engines, and street sounds                    | Freesound, Versilian Studios, and Karoryfer Samples, all CC0. See [audio/CREDITS.md](audio/CREDITS.md).                                                         | `assets-src/audio/build.ts`   |
 | `people/bodies/`, `people/tex/` | 28 character models with colour and normal maps                     | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation                                                   | `tools/bake_people_*`         |
 | `people/clips/`                 | Walks, idles, talking, and dancing (`m_*`, `f_*`)                   | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation                                                   | `tools/bake_people_clips.mjs` |
-| `people/clips/`                 | Combat, jumping, driving, and swimming (`u_*`)                      | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 and 2, CC0                                              | `tools/bake_people_clips.mjs` |
-| `people/clips/`                 | Motion capture of a kick and a running jump (`c_*`)                 | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/), free for all uses, credited under Motion Capture                                          | `tools/clips/hero.mjs`        |
+| `people/clips/`                 | Combat, jumping, throwing, getting up, driving, swimming (`u_*`)    | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 and 2, CC0                                              | `tools/bake_people_clips.mjs` |
+| `people/clips/`                 | Motion capture of a kick, a running jump, and getting up (`c_*`)    | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/), free for all uses, credited under Motion Capture                                          | `tools/clips/hero.mjs`        |
 | `people/clips/` | Walks with character: old, stout, hurried, drunk, and more (`w_*`) | [100STYLE](https://zenodo.org/records/8127870) by Ian Mason, Sebastian Starke, and Taku Komura, CC BY 4.0. We fitted the motion to our skeleton and cut single strides. | `tools/clips/street_mocap.mjs` |
 | `people/clips/` | Ducking, cowering, limping, sweeping, stirring, sewing, buying, and sitting on the ground (`s_*`, `w_child`, `w_leg`, `w_elder`) | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/), free for research and commercial projects, in the BVH conversion by Bruce Hahne | `tools/clips/street_mocap.mjs` |
 | `animals/`                      | Animal models and their textures                                    | Sketchfab authors, all CC BY 4.0, credited under Animals                                                                                                        | `tools/bake_animals.ts`       |
@@ -89,7 +89,7 @@ Open `dev/people.html` to check the result. `dev/people.html?view=portrait&look=
 
 ### Hero Moves
 
-`tools/clips/hero.mjs` holds the hero's blows, jumps, and climbs. The clip bake calls it last, so a name there replaces a clip keyed by hand in `bake_people_clips.mjs`.
+`tools/clips/hero.mjs` holds the hero's blows, jumps, and throw, and the two ways anyone gets up. The clip bake calls it last, so a name there replaces a clip keyed by hand in `bake_people_clips.mjs`.
 
 - Quaternius clips come in through `bun tools/bake_people_extract.mjs library path/to/library.glb Clip_Name ...`. It reads both libraries.
 - CMU captures come in through `bun tools/clips/mocap.mjs path/to/file.bvh name from_seconds to_seconds`. It writes `c_name.bin.gz`, facing +z and standing on the ground.
@@ -103,6 +103,7 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | -------- | ----------------------- | ----------------------------------------------------------------- |
 | `c_kick` | Subject 74, trial 3     | [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), B. Hahne |
 | `c_leap` | Subject 127, trial 25   | [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), B. Hahne |
+| `c_front` | Subject 140, trial 1   | [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), B. Hahne |
 
 The street clips (`s_*`, `w_child`, `w_leg`, and `w_elder`) come from the same database and conversion. `tools/clips/takes.mjs` names each capture.
 

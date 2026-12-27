@@ -52,6 +52,13 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Hold the dive key, let go, and come up | Goes down head first, surfaces, and keeps swimming | Dives 2.6 m, comes up in 1.5 s, and settles without popping out | game | fixed |
 | Knock someone down | Bodies lie in different poses | Everyone lay flat as a plank. Now ten poses, and people stay down for 2.4 to 4.6 s | game | fixed |
 | Jog and sprint with a rifle or a shotgun | Gun low in both hands, swaying with each step, tight to the chest in a sprint | The upper body was one frozen block | game | fixed |
+| Jab, cross, and hook at a bystander, at a fifth of the speed | Recorded punches with a wind-up and a recovery that land on the head | As expected from the side. Seen from behind the hero, the blows read smaller than the drawn ones did | film | fine |
+| Three bat swings in a row | Three different recorded swings | The first two are recorded sword cuts with a deep lunge. Nobody filmed the third | film | open |
+| Kick a bystander | A recorded kick | It lands at shin height with an upright body | film | open |
+| Jump from a standstill and at a sprint | Push off, tuck, and reach | As expected. The running jump holds its last pose until the feet land | film | fine |
+| Knock the hero onto the back and onto the face, then wait | A recorded get-up for each side | Sits up and stands, or pushes up through all fours. Flat ground only | film | fine |
+| Press W, S, A, jump, and punch at normal speed | First movement within 80 ms | 5 to 17 ms, the same before and after the recorded moves went in | game | fine |
+| Throw a sutli bomb | A recorded overhand throw that lets go as the arm comes over | Winds up, lets go overhead, and bows after it. The legs stay still | film | fine |
 | Stand with a rifle | Low ready close to the body, elbows bent | Gun pointed at the ground far ahead with straight arms | game | fixed |
 | Jump with a rifle | Gun stays in both hands | It pointed at the sky | game | fixed |
 | Crouch with a rifle | Gun in front of the chest | It dropped to the ground beside the knee | game | fixed |

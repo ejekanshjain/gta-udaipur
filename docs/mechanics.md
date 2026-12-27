@@ -12,6 +12,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Climb, vault, mantle, ladders, roof to roof jumps | done | animation |
 | Swim, dive, underwater breath, climb out | done | animation |
 | Fall damage, ragdoll, get up, limp when hurt | done | animation |
+| Punches, kick, bat and blade swings, jumps, throw, and get-ups from recorded motion | done | animation |
 | Riders sit with bent knees and feet on the pegs, put the left foot down at a stop as the bike tips onto it, and carry passengers astride or side-saddle | played | animation |
 | Sarees, ghagras, and dhotis wrap the thighs and fall from the knees on any seat | played | animation |
 | Stealth: quiet walk, sight cones, takedowns, hiding | done | weapons |

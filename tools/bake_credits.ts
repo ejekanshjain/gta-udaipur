@@ -23,7 +23,7 @@ const rows = [
   ['Poly Haven', 'Ground, walls, trees, and skies', 'CC0'],
   ['Microsoft Rocketbox', 'Character models and motion', 'MIT'],
   ['Ian Mason, Sebastian Starke, and Taku Komura, 100STYLE', 'Walks with character', 'CC BY 4.0'],
-  ['Quaternius', 'Combat, jumping, driving, and swimming motion', 'CC0'],
+  ['Quaternius', 'Combat, jumping, throwing, getting up, driving, and swimming motion', 'CC0'],
   [
     'Carnegie Mellon University Graphics Lab, mocap.cs.cmu.edu',
     'Motion capture',

@@ -1,3 +1,4 @@
+import type { Clip, Clips } from './clips'
 import { qaxis, qbetween, qlocal, qmul, type Rig } from './rig'
 import { BONE, NB } from './skeleton'
 
@@ -246,6 +247,8 @@ export class Rise {
   time = 0
   private rate = 1
   private keys = WAYS.back
+  /** The recorded way up. Without one the keyed poses play. */
+  private clip: Clip | null = null
   /** The lying pose. */
   private readonly from = new Float32Array(NB * 4)
   private readonly hips = [0, 0, 0]
@@ -261,11 +264,21 @@ export class Rise {
     return this.length > 0
   }
 
-  /** The rig must hold the lying pose, seen from the root that the person will stand on. */
-  start(rig: Rig, faceUp: boolean, x: number, y: number, z: number, yaw: number, rate = 1) {
+  /** The rig must hold the lying pose, seen from the root that the person will stand on. clip is the recorded way up. */
+  start(
+    rig: Rig,
+    faceUp: boolean,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    rate = 1,
+    clip: Clip | null = null
+  ) {
     this.rate = rate
+    this.clip = clip
     this.keys = faceUp ? WAYS.back : WAYS.front
-    this.length = this.keys[this.keys.length - 1][0]
+    this.length = clip ? (clip.n - 1) / clip.fps : this.keys[this.keys.length - 1][0]
     this.time = 0
     this.from.set(rig.local)
     for (let k = 0; k < 3; k++) this.hips[k] = rig.hips[k]
@@ -282,20 +295,25 @@ export class Rise {
     dt: number,
     e: ArrayLike<number>,
     scale: number,
-    ground: ((x: number, z: number) => number) | undefined
+    ground: ((x: number, z: number) => number) | undefined,
+    clips: Clips,
+    hipScale: number
   ) {
     this.time += dt * this.rate
-    const { time: t, keys, place } = this
+    const { time: t, keys, place, clip } = this
     if (t >= this.length) {
       this.length = 0
       return
     }
     STAND.set(rig.local)
     for (let k = 0; k < 3; k++) STAND_AT[k] = rig.hips[k]
-    read(keys, Math.max(t, keys[0][0]))
-    this.pose(rig, scale, ground)
+    if (clip) clips.sample(clip, t * clip.fps, rig.local, rig.hips, 1, false, hipScale)
+    else {
+      read(keys, Math.max(t, keys[0][0]))
+      this.pose(rig, scale, ground)
+    }
     // Out of the lying pose, and at the end into the standing one.
-    const lie = 1 - ease(t / (keys[0][0] * 1.1))
+    const lie = 1 - ease(t / (clip ? 0.3 : keys[0][0] * 1.1))
     if (lie > 0) mix(rig, this.from, this.hips, lie)
     const stand = ease((t - this.length + 0.34) / 0.34)
     if (stand > 0) mix(rig, STAND, STAND_AT, stand)
