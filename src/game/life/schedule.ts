@@ -24,6 +24,11 @@ export type SceneKind =
   | 'photo'
   | 'gangaur'
   | 'holi'
+  | 'haggle'
+  | 'mechanic'
+  | 'tailor'
+  | 'resters'
+  | 'shrine'
 
 /** Calendar days that pass in one day of play, so a whole year takes about 36 of them. */
 const PACE = 10
@@ -92,7 +97,26 @@ interface Rule {
 }
 
 export const RULES: Record<SceneKind, Rule> = {
-  sweeper: { hours: [[4.8, 8]], odds: 6 },
+  sweeper: {
+    hours: [
+      [4.8, 11],
+      [16, 19]
+    ],
+    odds: 4,
+    dry: true
+  },
+  haggle: { hours: [[8, 21.5]], odds: 5, dry: true, where: ['old', 'tourist', 'village'] },
+  mechanic: { hours: [[9, 20]], odds: 3, dry: true, where: ['old', 'modern'] },
+  tailor: { hours: [[9, 20.5]], odds: 4, dry: true, where: ['old', 'village', 'tourist'] },
+  resters: { hours: [[9, 22]], odds: 5, dry: true, where: ['old', 'village', 'tourist'] },
+  shrine: {
+    hours: [
+      [5.5, 11],
+      [17, 21]
+    ],
+    odds: 3,
+    where: ['old', 'tourist', 'village']
+  },
   milkman: { hours: [[5, 8.5]], odds: 4 },
   school: {
     hours: [

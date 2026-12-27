@@ -111,14 +111,17 @@ const lead = (s: Stage, p: Procession, back: number, dt: number) => {
 export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
   sweeper: s => {
     const n = s.person('ghagra_1', 0, 0.3, Math.PI / 2, 'villageWoman')
-    s.give(n, 'broom')
     const way = Math.random() < 0.5 ? 1 : -1
     let x = 0
     s.acts.set(n, dt => {
-      x += dt * 0.38 * way
-      const p = s.at(x, 0.35 + Math.sin(s.t * 0.8) * 0.3)
-      n.moveTo(p.x, p.z, 0.45, dt)
-      if (!n.person.playing('work')) n.person.play('work', { loop: true, upper: true, rate: 1.2 })
+      // Bends to a patch of ground, then moves on to the next.
+      const go = s.t % 6.5 > 5
+      if (go) x += dt * 0.7 * way
+      const p = s.at(x, 0.35 + Math.sin(x * 1.7) * 0.3)
+      if (go) n.moveTo(p.x, p.z, 0.8, dt)
+      else n.halt(dt)
+      if (go && n.person.playing('sweep')) n.person.stop('sweep', 0.35)
+      else if (!go && !n.person.playing('sweep')) n.person.play('sweep', { loop: true })
     })
   },
 
@@ -127,7 +130,7 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
     const wife = s.person('saree_1', 0.9, -0.5, -1.2, 'housewife')
     s.put('can', -0.6, 0.2)
     s.put('can', -0.95, 0.05)
-    man.person.play('work', { loop: true, upper: true, rate: 0.8 })
+    man.person.play('pour', { loop: true })
     const say = chatter(s, 6, () => (Math.random() < 0.5 ? [wife, 'haggle'] : [man, 'haggle']))
     s.tick = () => {
       say()
@@ -154,7 +157,7 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
     const cook = s.person('kurta_2', 0, -0.55, 0)
     s.g.talk.cast(cook, 'chaiwala', { goods: { name: 'chai', price: 10, heal: 12 } })
     s.put('crate', 0, 0.15)
-    cook.person.play('work', { loop: true, upper: true, rate: 0.8 })
+    cook.person.play('pour', { loop: true })
     const cast = s.g.talk.casting('old')
     const looks = cast && cast.looks.length < 4 ? cast.looks : [some(MEN), some(ELDERS)]
     const guests = looks.map((l, i) => {
@@ -172,13 +175,26 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
         () => mid.x,
         () => mid.z
       )
+    if (!cast || looks !== cast.looks)
+      for (const n of guests) {
+        n.person.hold(null)
+        n.person.play('chai', { loop: true, upper: true })
+      }
     let clink = 3
+    // The cook pours, then stirs the pan, by turns.
+    let stirs = false
     const flame = s.at(0, 0.15)
     const pot = new THREE.Vector3(flame.x, s.g.ground.at(flame.x, flame.z) + 0.8, flame.z)
     const who = `chai ${flame.x}`
     s.ends.push(() => s.g.sound.loop('stove', who, 0, pot))
     s.tick = () => {
       s.g.sound.loop('stove', who, 0.7, pot)
+      const stir = s.t % 14 > 7
+      if (stir !== stirs && s.free(cook)) {
+        stirs = stir
+        cook.person.stop(stir ? 'pour' : 'fry', 0.4)
+        cook.person.play(stir ? 'fry' : 'pour', { loop: true })
+      }
       if (s.t > clink) {
         clink = s.t + between(4, 11)
         s.g.sound.play(Math.random() < 0.3 ? 'chaiPour' : 'chaiGlass', { at: guests[0].pos })
@@ -379,7 +395,7 @@ export const SCENES: Partial<Record<SceneKind, (s: Stage) => void>> = {
     const v = g.fleet.spawn(some(kinds), p.x, g.surface(p.x, p.z), p.z, s.facing(1.1))
     const crowd = onlookers(s, 5, 2.2, 0, 1.2)
     const kneel = s.person('shirt_1', -0.7, 1.2)
-    kneel.person.play('work', { loop: true, rate: 0.6 })
+    kneel.person.play('fix', { loop: true })
     watch(
       s,
       kneel,

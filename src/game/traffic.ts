@@ -1313,6 +1313,11 @@ export class Traffic {
     return true
   }
 
+  /** Hands over a parked vehicle that a street scene no longer needs. It goes once nobody sees it. */
+  leave(v: Vehicle) {
+    this.loose.add(v)
+  }
+
   /** Turns a vehicle's occupants into people on the street. */
   private abandon(c: Car, scared = false, angry = false, keep = 0) {
     c.riders.forEach((p, k) => {

@@ -314,6 +314,7 @@ export class Fleet {
     let mine: Vehicle | null = null
     let near = 900
     for (const v of this.list) {
+      v.spring(dt)
       v.smooth(alpha)
       const far = v.position.distanceToSquared(EYE)
       if (v.mode === 'driven' && !v.dazed && far < near) {
@@ -489,8 +490,11 @@ export class Fleet {
           draw.carried(slot, p.index, p.pivot, v.hitchSpin, HITCH, 0, 1, 0, v.hitch)
           continue
         }
-        if (rail) spin = v.railSpin / p.r
-        else if (wheels) {
+        if (rail) {
+          spin = v.railSpin / p.r
+          if (v.spec.class !== 'bike') lift = p.pivot[0] * v.roll - p.pivot[2] * v.nod
+        }
+        if (!rail && wheels) {
           const w = wheels.find((q: Wheel) => q.part === p.index)
           if (w) {
             spin = w.spin
@@ -625,7 +629,9 @@ export class Fleet {
     let fold = 0
     for (const d of v.doors.values())
       if (d.part === p.index) {
-        d.now += THREE.MathUtils.clamp(d.want - d.now, -dt * 2.6, dt * 2.6)
+        // Hinged doors swing open in 0.3s and shut in 0.25s. Folding ones are slower.
+        const rate = dt * (d.twin >= 0 ? 2.6 : d.want ? 3.4 : 4)
+        d.now += THREE.MathUtils.clamp(d.want - d.now, -rate, rate)
         open = d.now
         if (d.twin >= 0) fold = 1
       } else if (d.twin === p.index) {

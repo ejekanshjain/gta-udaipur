@@ -5,7 +5,7 @@ const now = (o = {}) => ({ hour: 12, rain: 0, area: 'old', festival: null, ...o 
 
 test('scenes keep to their hours, even past midnight', () => {
   expect(fits('sweeper', now({ hour: 5.5 }))).toBe(true)
-  expect(fits('sweeper', now())).toBe(false)
+  expect(fits('sweeper', now({ hour: 14 }))).toBe(false)
   expect(fits('guard', now({ hour: 23 }))).toBe(true)
   expect(fits('guard', now({ hour: 3 }))).toBe(true)
   expect(fits('guard', now({ hour: 6 }))).toBe(false)

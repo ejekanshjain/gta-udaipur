@@ -904,7 +904,7 @@ export class Riding {
     this.pose = new Mounted(this.spec.saddle)
     person.stop()
     person.ride(this.pose)
-    this.pose.mount(this.side, high, this.kind === 'elephant' ? 1.6 : 1.15)
+    this.pose.mount(this.side, high, this.kind === 'elephant' ? 1.4 : 0.85)
     g.combat.arm(person, 'hero', 'fists')
     g.sound.play('jump', { at: g.player.pos })
     this.phase = 'up'
@@ -937,7 +937,7 @@ export class Riding {
     if (g.solidAt(V.x, V.z, V.y) || this.steep(V)) this.side = -1
     this.spot(this.side, V)
     this.seat(W, Q)
-    this.pose?.dismount(this.side, W.y - V.y, this.kind === 'elephant' ? 1.4 : 0.95)
+    this.pose?.dismount(this.side, W.y - V.y, this.kind === 'elephant' ? 1.2 : 0.75)
   }
 
   /** Runs once a frame after the animals move: seats the hero on the moving back. */

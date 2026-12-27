@@ -74,6 +74,16 @@ export type Action =
   | 'tread'
   | 'startle'
   | 'dodge'
+  | 'duck'
+  | 'unduck'
+  | 'fright'
+  | 'dust'
+  | 'nail'
+  | 'haggle'
+  | 'quarrel'
+  | 'ponder'
+  | 'refuse'
+  | 'sitKnees'
   | 'stomp'
   | 'beatDown'
 
@@ -124,34 +134,34 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   land: { clips: ['land'], rate: 1.4, fade: 0.07 },
   climb: { clips: ['climb'], fade: 0.08, holds: true },
   roll: { clips: ['roll'], rate: 1.35, fade: 0.08, violent: true },
-  talk: { clips: ['_talk', '_talk2'], loop: true, fade: 0.4, speaks: true },
+  talk: { clips: ['_talk', '_talk2', '_talk3'], loop: true, fade: 0.4, speaks: true },
   listen: { clips: ['_listen'], loop: true, fade: 0.5 },
-  argue: { clips: ['argue'], loop: true, fade: 0.35, speaks: true },
-  laugh: { clips: ['laugh'], loop: true, fade: 0.35, speaks: true },
+  argue: { clips: ['argue', 'row'], loop: true, fade: 0.35, speaks: true },
+  laugh: { clips: ['laugh', 'chuckle'], loop: true, fade: 0.35, speaks: true },
   phone: { clips: ['_phone'], loop: true, fade: 0.4, speaks: true, props: [['phone', 'handR']] },
   text: { clips: ['_text'], loop: true, fade: 0.4, props: [['phone', 'handR']] },
   wave: { clips: ['wave'], fade: 0.25 },
   clap: { clips: ['_clap'], loop: true, fade: 0.3 },
   cheer: { clips: ['cheer'], loop: true, fade: 0.3 },
   dance: { clips: ['_dance', 'dance2'], loop: true, fade: 0.4 },
-  sit: { clips: ['_sit'], loop: true, fade: 0.35 },
+  sit: { clips: ['_sit', '_sit2'], loop: true, fade: 0.35 },
   drive: { clips: ['drive'], loop: true, fade: 0.3 },
   ride: { clips: ['drive'], loop: true, fade: 0.3 },
   enterCar: { clips: ['enter'], rate: 1.3, fade: 0.15, holds: true },
-  cower: { clips: ['_cower'], loop: true, fade: 0.25, violent: true },
+  cower: { clips: ['cower2', 'cower3'], loop: true, fade: 0.25, violent: true },
   handsUp: { clips: ['_handsUp'], loop: true, fade: 0.25, violent: true },
   swim: { clips: ['swim'], loop: true, fade: 0.3 },
   namaste: { clips: ['_namaste'], fade: 0.25 },
   work: { clips: ['work'], loop: true, fade: 0.35 },
   photo: { clips: ['photo'], fade: 0.3, props: [['phone', 'handR']] },
-  eat: { clips: ['chai'], loop: true, rate: 1.3, fade: 0.3 },
+  eat: { clips: ['munch'], loop: true, fade: 0.3 },
   shrug: { clips: ['shrug'], fade: 0.25 },
   take: { clips: ['pickup'], fade: 0.2 },
 
   // Street life. Each one brings its own props, and the crowd plays them by name.
   // Work, standing: sweep (broom), pour (chai pan and glass), fry (ladle), weigh (hand balance), push (a cart).
   // Work, low: hammer (squatting), fix (kneeling). Work, seated: play sew with upper set on someone who sits.
-  // Rest: squat, sitGround (cross-legged, root on the seat), lounge (legs out, root on the seat), pray, chai, paper.
+  // Rest: squat, sitKnees (knees up), sitGround (cross-legged, root on the seat), lounge (legs out, root on the seat), pray, chai, paper.
   // On the move, with upper set: carryPot, carryBasket, carryTray, cane (also set Person.stoop).
   // Others: selfie, knock, cuff and cuffed for an arrest, bitten and shakeOff for a dog on the right leg.
   sweep: { clips: ['sweep'], loop: true, fade: 0.4, props: [['broom', 'handR']] },
@@ -192,7 +202,7 @@ export const ACTIONS: Record<Action, ActionInfo> = {
     props: [['tray', 'spine', [0, -0.2, 0.36]]]
   },
   cane: { clips: ['cane'], loop: true, fade: 0.4, props: [['stick', 'handR']] },
-  chai: { clips: ['chai'], loop: true, fade: 0.4, props: [['glass', 'handR']] },
+  chai: { clips: ['chai', 'sip'], loop: true, fade: 0.4, props: [['glass', 'handR']] },
   umbrella: {
     clips: ['chai'],
     loop: true,
@@ -216,6 +226,20 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   // In front of a vehicle: a flinch that holds, and a headlong dive that ends on the ground.
   startle: { clips: ['startle'], fade: 0.08, holds: true },
   dodge: { clips: ['dodge'], fade: 0.06, holds: true },
+  // Under fire: a drop into a crouch that cower goes on from, the way back up, and a tremble on both feet.
+  duck: { clips: ['duck'], fade: 0.08, holds: true, violent: true },
+  unduck: { clips: ['unduck'], fade: 0.15 },
+  fright: { clips: ['fright'], loop: true, fade: 0.15, violent: true },
+  // After a fall: a hand brushes the clothes.
+  dust: { clips: ['_dust'], fade: 0.3 },
+  // Trade: nail (hammering at a bench), haggle (counting out money), quarrel, ponder, refuse.
+  nail: { clips: ['nail'], loop: true, fade: 0.35, props: [['hammer', 'handR']] },
+  haggle: { clips: ['buy', 'pay'], fade: 0.35 },
+  quarrel: { clips: ['row'], loop: true, fade: 0.35, speaks: true },
+  ponder: { clips: ['ponder'], loop: true, fade: 0.4 },
+  refuse: { clips: ['deny'], fade: 0.3 },
+  // On the ground with the knees up, the root on the surface.
+  sitKnees: { clips: ['sitKnees'], loop: true, fade: 0.45 },
   // On someone who lies on the ground.
   stomp: { clips: ['stomp', 'kickLow'], fade: 0.06, contact: 0.27, violent: true },
   beatDown: { clips: ['beatDown'], fade: 0.06, contact: 0.25, violent: true },

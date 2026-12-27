@@ -162,7 +162,7 @@ export class Mounted {
   /** Overrides the right hand while it aims a gun, from the seat. */
   aim: THREE.Vector3 | null = null
   /** Seconds the climb takes. */
-  time = 1.15
+  time = 0.85
   private phase: 'up' | 'sit' | 'down' | 'gone' = 'sit'
   private t = 0
   private side = 1
@@ -208,12 +208,12 @@ export class Mounted {
   }
 
   /** Starts the climb. side is 1 from the animal's left and -1 from its right, and height is the seat above the ground. */
-  mount(side: number, height: number, time = 1.15) {
+  mount(side: number, height: number, time = 0.85) {
     this.plan(side, height, time)
     this.phase = 'up'
   }
 
-  dismount(side: number, height: number, time = 0.95) {
+  dismount(side: number, height: number, time = 0.75) {
     this.plan(side, height, time)
     this.phase = 'down'
   }

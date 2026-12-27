@@ -9,6 +9,7 @@ import { Rest } from './rig'
 import { leanSkinning } from './skinning'
 
 export type { Anchor } from './actions'
+export * from './gaits'
 export type { GearSet } from './gear'
 export { makeProp, type Prop } from './props'
 export type { Zone } from './stagger'

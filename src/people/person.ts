@@ -5,6 +5,7 @@ import { ACTIONS, type Action, type Anchor, clipFor, type Held } from './actions
 import { carry, type Gait, grasp, gripOf, type Hold, PALM_AT } from './arms'
 import type { Clip, Clips } from './clips'
 import { Footwork } from './footwork'
+import type { Manner } from './gaits'
 import { Cuts, Gear, type GearSet } from './gear'
 import type { Look, LookId } from './look'
 import type { Mounted } from './mounted'
@@ -28,6 +29,9 @@ export interface Host {
   /** Head size for everyone. 1 is normal. */
   headSize: number
 }
+
+/** Actions that keep the hips low. */
+const LOW = new Set<Action>(['sit', 'squat', 'sitKnees', 'sitGround', 'lounge', 'hammer', 'fix'])
 
 interface Track {
   action: Action
@@ -440,6 +444,11 @@ export class Person {
     return (this.asset.eyes[0]?.[1] ?? 1.65) * this.scale
   }
 
+  /** What the clothes say about them: sex, age, and whether they are a child. */
+  get info() {
+    return this.asset.info
+  }
+
   get isChild() {
     return !!this.asset.info.child
   }
@@ -494,6 +503,11 @@ export class Person {
   }
   private readonly goals = LIMBS.map(() => ({ at: new THREE.Vector3(), w: 0, want: 0, grip: 0 }))
   private reaching = false
+
+  /** The walk of someone in the crowd. Without one, the clothes decide. */
+  gait: Manner | null = null
+  /** Stands in the second of two ways, so neighbours do not share a pose. */
+  easy = false
 
   /** Bends the trunk forward, in radians, to duck under a roof or into a car. */
   stoop = 0
@@ -643,6 +657,11 @@ export class Person {
 
   playing(a: Action) {
     return this.tracks.some(t => t.action === a && !t.leaving)
+  }
+
+  /** Whether they sit, squat, or lounge, so a gesture moves only the arms and the head. */
+  get down() {
+    return this.tracks.some(t => !t.leaving && !t.upper && LOW.has(t.action))
   }
 
   /** Sets the expression. It eases in, and speech plays on top of it. */
@@ -911,7 +930,8 @@ export class Person {
     // Sharp speed changes ease in over a few steps.
     const gap = this.wanted - this.speed
     // The first step from standing starts as a foot leaves the ground.
-    if (this.speed === 0 && gap > 0.2) this.phase = 0.04
+    if (this.speed === 0 && gap > 0.2)
+      this.phase = this.gait && (this.seed * 57) % 1 > 0.5 ? 0.54 : 0.04
     this.speed += clamp(gap, -dt * 14, dt * 9)
     if (Math.abs(this.speed) < 0.02 && this.wanted === 0) this.speed = 0
     this.locomotion(dt, e)
@@ -961,7 +981,8 @@ export class Person {
     rig.fk()
     if (this.seatMix > 0 && this.hands) this.steer(ease(this.seatMix))
     if (this.seatMix > 0) this.drive(dt, ease(this.seatMix), e)
-    const bend = this.stoop + this.aged * (1 - this.seatMix)
+    const bent = this.gait?.bent ? Math.min(1, Math.abs(this.speed) * 3) : 0
+    const bend = this.stoop + this.aged * (1 - this.seatMix) * (1 - bent)
     if (bend) this.bow(bend)
     const riding = this.mount?.apply(rig, dt, this.root, this.scale)
     if (riding) for (const s of SIDES) this.curl(s, 0.95)
@@ -1098,12 +1119,13 @@ export class Person {
     // Children and short people take shorter steps.
     const legs = this.hipScale * this.scale
     const v = Math.abs(this.speed) / legs
-    const slow = list[`${s}_slow`]
-    const walk = list[info.gait ?? `${s}_walk`]
-    const run = list[`${s}_run`]
+    const { gait } = this
+    const walk = list[gait?.walk ?? info.gait ?? `${s}_walk`]
+    const slow = gait ? walk : list[`${s}_slow`]
+    const run = list[gait?.run ?? `${s}_run`]
     const sprint = list[`${s}_sprint`]
     const pace = (c: Clip) => ((c.stride ?? 1) * c.fps) / (c.n - 1)
-    const idle = list[info.idle ?? `${s}_idle`]
+    const idle = list[info.idle ?? (this.easy ? `${s}_idle2` : `${s}_idle`)]
     this.idleTime += dt
     let a: Clip = idle
     let b: Clip = slow
@@ -1119,7 +1141,9 @@ export class Person {
       a = walk
       b = run
       // People break into a run at about 2 m/s instead of half walking.
-      t = ease(clamp((v - walkPace * 1.25) / (pace(run) * 0.86 - walkPace * 1.25), 0, 1))
+      const jog = pace(run) * 0.86
+      const from = gait ? Math.min(Math.max(walkPace * 1.5, 2.1), jog * 0.85) : walkPace * 1.25
+      t = ease(clamp((v - from) / (jog - from), 0, 1))
     } else {
       a = run
       b = sprint

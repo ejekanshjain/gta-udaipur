@@ -1,5 +1,13 @@
 import * as THREE from 'three'
-import type { Area, LookId } from '../people'
+import {
+  type Action,
+  type Area,
+  DRUNK,
+  gaitOf,
+  type LookId,
+  type Manner,
+  WITH_CHILD
+} from '../people'
 import { ACTIONS } from '../people/actions'
 import { COVER, inBazaar, inOldCity, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
@@ -17,8 +25,16 @@ interface Walk {
   s: number
   side: number
   pace: number
+  /** The grown-up whose hand a child holds, and the child who holds theirs. */
+  with?: Npc
+  child?: Npc
 }
 
+/** The steady walk under a load, for men and for women. */
+const CARRY: Manner[] = [
+  { walk: 'w_easy', pace: 1.05 },
+  { walk: 'wf_proud', pace: 0.95 }
+]
 /** Most bodies in the scene at once, drivers and passengers included. */
 export const MOST = 180
 const O = { x: 0, z: 0, dx: 0, dz: 0 }
@@ -116,8 +132,97 @@ export class Crowd {
       node: Math.random() < 0.5 ? w.edgeA[hit.edge] : w.edgeB[hit.edge],
       s: hit.s,
       side: (n.pos.x - hit.x) * hit.dz - (n.pos.z - hit.z) * hit.dx > 0 ? -1 : 1,
-      pace: 1.2 + Math.random() * 0.3
+      pace: this.manner(n)
     })
+  }
+
+  /** Gives a walker their own way of walking, and returns the pace that suits it. */
+  private manner(n: Npc) {
+    const { person } = n
+    const { hour } = this.g.view.sky
+    const { sex } = person.info
+    const late = hour > 21.5 || hour < 4
+    person.gait =
+      late && sex === 'm' && person.seed % 1 < 0.1 ? DRUNK : gaitOf(person.info, person.seed)
+    return person.gait.pace * (0.9 + Math.random() * 0.2)
+  }
+
+  /** What some walkers carry: a pot or a basket on the head, a tray, or the stick of old age. */
+  private load(n: Npc, k: Walk) {
+    const { info } = n.person
+    if (info.child) return
+    const r = Math.random()
+    if (info.elder) {
+      if (r < 0.4) n.person.play('cane', { loop: true, upper: true })
+      return
+    }
+    const old = inOldCity(n.pos.x, n.pos.z)
+    const what =
+      info.sex === 'f'
+        ? r < (old ? 0.05 : 0.1)
+          ? 'carryPot'
+          : r < 0.13
+            ? 'carryBasket'
+            : null
+        : r < 0.05
+          ? 'carryBasket'
+          : r < 0.08
+            ? 'carryTray'
+            : null
+    if (!what) return
+    n.person.gait = CARRY[info.sex === 'f' ? 1 : 0]
+    k.pace = n.person.gait.pace
+    n.person.play(what, { loop: true, upper: true })
+  }
+
+  /** Puts a child at the left hand of a walker. */
+  private bring(n: Npc, k: Walk, looks: LookId[]) {
+    if (!looks.length) return
+    const look = pick(looks, Math.random())
+    const child = this.spawnNpc(look, n.pos.x + 0.45, n.pos.z, n.heading)
+    child.person.gait = gaitOf(child.person.info, child.person.seed)
+    n.person.gait = WITH_CHILD
+    k.pace = WITH_CHILD.pace
+    k.child = child
+    this.walks.set(child, { ...k, with: n, child: undefined })
+  }
+
+  /** Walks a child beside the grown-up who holds their hand. Returns false once the two have parted. */
+  private lead(n: Npc, k: Walk, dt: number) {
+    const adult = k.with
+    if (!adult) return false
+    const s = Math.sin(adult.heading)
+    const c = Math.cos(adult.heading)
+    const near = n.pos.distanceTo(adult.pos)
+    if (adult.gone || adult.mood !== 'calm' || adult.downFor > 0 || near > 6) {
+      this.letGo(n, adult)
+      k.with = undefined
+      const own = this.walks.get(adult)
+      if (own) own.child = undefined
+      return false
+    }
+    n.moveTo(
+      adult.pos.x + c * 0.46 + s * 0.9,
+      adult.pos.z - s * 0.46 + c * 0.9,
+      Math.max(0.4, adult.speed * (near > 0.75 ? 1.25 : 1)),
+      dt
+    )
+    if (near > 0.95 || adult.pos.distanceTo(this.g.player.pos) > 30) this.letGo(n, adult)
+    else {
+      // The hands meet between the two, at the height of the child's shoulder.
+      P.addVectors(n.pos, adult.pos).multiplyScalar(0.5)
+      P.y = n.pos.y + n.person.height * 0.72
+      P.x += s * 0.05
+      P.z += c * 0.05
+      adult.person.reachFor('handL', P, 0.6)
+      n.person.reachFor('handR', P, 0.6)
+    }
+    return true
+  }
+
+  private letGo(child: Npc, adult: Npc) {
+    adult.person.reachFor('handL', null)
+    child.person.reachFor('handR', null)
   }
 
   private offset(e: number) {
@@ -177,13 +282,18 @@ export class Crowd {
       const n = this.spawnNpc(look, P.x, P.z, Math.atan2(hit.dx, hit.dz))
       const roll = Math.random()
       if (roll < 0.74) {
-        this.walks.set(n, {
+        const k: Walk = {
           edge: hit.edge,
           node: this.towards(hit.edge, Math.random() < 0.7),
           s: hit.s,
           side,
-          pace: (1.05 + Math.random() * 0.5) * (people.info(look).elder ? 0.76 : 1)
-        })
+          pace: this.manner(n)
+        }
+        this.walks.set(n, k)
+        const kids = out.filter(l => people.info(l).child)
+        if (roll > 0.3) this.load(n, k)
+        else if (roll > (n.person.info.sex === 'f' ? 0.14 : 0.24) && !n.person.isChild)
+          this.bring(n, k, kids)
         if (roll < 0.08) n.person.play(roll < 0.04 ? 'phone' : 'text', { loop: true, upper: true })
       } else this.loiter(n, hit.dx, hit.dz, side)
       return
@@ -225,8 +335,27 @@ export class Crowd {
     if (cast) {
       this.ring(cast, n.pos.x, n.pos.z, n.heading)
       this.drop(n)
-    } else
-      n.person.play(r < 0.8 ? 'text' : r < 0.9 ? 'phone' : 'photo', { loop: true, upper: true })
+      return
+    }
+    if (n.person.isChild) return
+    // Alone: on the phone, over a glass of tea or the paper, or down on the kerb.
+    const old = this.areaKind(n.pos.x, n.pos.z) !== 'modern' && n.person.info.sex === 'm'
+    const upper = r < 0.86 || !old
+    const what: Action =
+      r < 0.7
+        ? 'text'
+        : r < 0.76
+          ? 'phone'
+          : !old
+            ? 'ponder'
+            : r < 0.82
+              ? 'chai'
+              : r < 0.86
+                ? 'paper'
+                : r < 0.93
+                  ? 'squat'
+                  : 'sitKnees'
+    n.person.play(what, { loop: true, upper })
   }
 
   /** Stands everyone in a chat in a ring, facing the middle. */
@@ -312,7 +441,7 @@ export class Crowd {
               : { name: 'a lassi', price: 40, heal: 25 },
           tag: k
         })
-        n.person.play(hash(i, t.tx) < 0.5 ? 'work' : 'clap', { loop: true, upper: true, rate: 0.7 })
+        n.person.play(tea ? 'pour' : 'fry', { loop: true })
         this.posts.set(k, n)
       }
   }
@@ -373,7 +502,17 @@ export class Crowd {
     n.person.stop()
     const cower = n.person.seed % 1 < 0.22 && n.pos.distanceTo(from) < 16
     n.setMood(cower ? 'cower' : 'flee')
-    if (cower) n.person.play('cower', { loop: true })
+    if (cower) {
+      const { person } = n
+      // Some drop and cover their heads. Others stand and shake.
+      if (person.seed % 1 < 0.08) person.play('fright')
+      else person.play('duck', { onDone: () => n.mood === 'cower' && person.play('cower') })
+    } else if (this.freeze(n) > 0.25) n.person.play('startle')
+  }
+
+  /** Seconds that someone stands rooted before they run. Nobody starts at the same moment as their neighbour. */
+  private freeze(n: Npc) {
+    return ((n.person.seed * 31.7) % 1) ** 2 * 0.9
   }
 
   /** Makes someone run away from a point. */
@@ -403,6 +542,7 @@ export class Crowd {
 
   private walk(n: Npc, k: Walk, dt: number) {
     const { world: w } = this.g
+    if (k.with && this.lead(n, k, dt)) return
     const toB = k.node === w.edgeB[k.edge]
     k.s += (toB ? 1 : -1) * k.pace * dt
     const len = w.edgeLen[k.edge]
@@ -430,6 +570,7 @@ export class Crowd {
       const dx = n.pos.x - p.pos.x
       const dz = n.pos.z - p.pos.z
       const near = Math.hypot(dx, dz)
+      if (near < 0.62 && Math.abs(p.speed) > 1.2) this.bump(n, dx / near, dz / near)
       if (near < 1.1 && near > 0.01) {
         const push = ((1.1 - near) * 2.6 * dt) / near
         n.pos.x += dx * push - dz * push
@@ -439,10 +580,23 @@ export class Crowd {
     // Aim a little ahead on the pavement, so corners are cut naturally.
     const ahead = THREE.MathUtils.clamp(k.s + (toB ? 1.8 : -1.8), 0, w.edgeLen[k.edge])
     w.along(k.edge, ahead, O)
-    const off = this.offset(k.edge) * k.side
+    let off = this.offset(k.edge) * k.side
+    // A drunk weaves across half the pavement.
+    if (n.person.gait === DRUNK) off += Math.sin(this.g.time * 0.8 + n.person.seed * 40) * 0.55
     const d = n.moveTo(O.x - O.dz * off, O.z + O.dx * off, k.pace, dt)
     if (d > 6) k.s -= (toB ? 1 : -1) * k.pace * dt
   }
+
+  /** The hero shoulders into someone in passing: they stagger aside, and look back at who it was. */
+  private bump(n: Npc, x: number, z: number) {
+    if (this.g.time < (this.bumped.get(n) ?? 0) || n.person.isChild) return
+    this.bumped.set(n, this.g.time + 2.5)
+    n.stunned = n.person.stagger(P.set(x, 0, z), 0.12, 'chest') * 0.7
+    n.person.glance(this.g.player.pos)
+    this.g.later(1.8, () => n.gone || n.person.glance(null))
+    this.g.talk.cry(n, 'gasp', 0.3)
+  }
+  private readonly bumped = new WeakMap<Npc, number>()
 
   /**
    * What someone decided when a vehicle came at them: when they jump, to which side, and whether they dive, which
@@ -633,7 +787,8 @@ export class Crowd {
         else if (n.mood === 'cower') {
           n.halt(dt)
           if (n.since > 9) {
-            n.person.stop('cower')
+            n.person.stop('fright')
+            if (n.person.playing('cower')) n.person.play('unduck')
             n.setMood('flee')
           }
         } else if (n.mood === 'hunt' && n.team === 'civilian') this.brawl(n, dt)
@@ -653,6 +808,12 @@ export class Crowd {
 
   private flee(n: Npc, dt: number) {
     const from = this.fled.get(n) ?? this.g.player.pos
+    if (n.since < this.freeze(n)) {
+      n.halt(dt)
+      n.face(from.x, from.z, dt)
+      return
+    }
+    if (n.person.playing('startle')) n.person.stop('startle', 0.15)
     const dx = n.pos.x - from.x
     const dz = n.pos.z - from.z
     const l = Math.hypot(dx, dz) || 1

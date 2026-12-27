@@ -8,6 +8,7 @@ import { Rainwear } from './rainwear'
 import { aarti, SCENES } from './scenes'
 import { bustle, choose, type Festival, festivalOn, type SceneKind } from './schedule'
 import { type Spot, Stage } from './stage'
+import { TRADES } from './trades'
 import { Visitors } from './visitors'
 
 /** Scenes that fill a whole street. Only one of them runs at a time. */
@@ -78,7 +79,7 @@ export class Life {
 
   /** Starts a scene at a spot. Tests and events call it directly. */
   start(kind: SceneKind, spot: Spot) {
-    const make = kind === 'aarti' ? aarti : SCENES[kind]
+    const make = kind === 'aarti' ? aarti : (SCENES[kind] ?? TRADES[kind])
     if (!make) return null
     if (BLOCKS.has(kind)) this.g.traffic.makeRoom(spot.x, spot.z, 24)
     const s = new Stage(this.g, kind, spot)
@@ -243,8 +244,8 @@ export class Life {
     }
     // A mission needs the road.
     if (g.missions.active) for (const s of scenes) if (BLOCKS.has(s.kind)) s.tick = () => true
-    if (time < this.nextAt || scenes.length >= 4 || !g.crowd.enabled) return
-    this.nextAt = time + 5 + Math.random() * 9
+    if (time < this.nextAt || scenes.length >= 6 || !g.crowd.enabled) return
+    this.nextAt = time + 3 + Math.random() * 6
     this.plan()
   }
 }

@@ -9,6 +9,7 @@ import path from 'node:path'
 import { qbetween, qlocal, qmul, Rest, Rig } from '../src/people/rig.ts'
 import { BONE, load, NB, OUT, PARENT, pack, SRC } from './bake_people_lib.mjs'
 import { hero } from './clips/hero.mjs'
+import { street } from './clips/street.mjs'
 
 const rest = {
   m: new Rest(load(path.join(SRC, 'bodies/Male_Adult_15.bin.gz')).bind),
@@ -254,7 +255,8 @@ put('drive', thin(u('Driving_Loop'), 2))
 put('enter', u('Sitting_Enter'), once)
 put('interact', thin(u('Interact'), 2), once)
 put('pickup', u('PickUp_Table'), once)
-put('fix', thin(u('Fixing_Kneeling'), 2))
+// Only the kneeling part: the recording also goes down and gets up again.
+put('fix', thin(loop(cut(u('Fixing_Kneeling'), 0.85, 4.25), 2.6), 2))
 put('push', thin(u('Push_Loop'), 2))
 put('crouch', thin(u('Crouch_Idle_Loop'), 3))
 put('sneak', { ...thin(u('Crouch_Fwd_Loop'), 1), stride: 1.3 })
@@ -1069,6 +1071,7 @@ put(
 
 // The hero's moves live in their own file and replace clips of the same name above.
 hero({ put, u, read, at, make, rig, nlerp, NB, clips })
+street({ clips, put, read, make, at, loop, thin, gait, cut, author, pitch })
 
 const meta = {}
 const rot = []

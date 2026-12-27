@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { LookId, Person } from '../people'
+import { HURT_MAN, HURT_WOMAN, type LookId, type Person } from '../people'
 import type { Cause } from '../people/ragdoll'
 import type { Game } from './game'
 
@@ -51,6 +51,7 @@ export class Npc {
     body?: Person
   ) {
     this.person = body ?? g.people.create(look, seed)
+    this.person.easy = (this.person.seed * 91) % 1 > 0.5
     this.pos.set(x, g.surface(x, z), z)
     this.heading = heading
     this.sync()
@@ -219,6 +220,10 @@ export class Npc {
         this.pos.y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
         // They take part again only once they are back on their feet.
         this.stunned = this.person.recover()
+        // Back on their feet, they brush off the dust before they walk on.
+        this.g.later(this.stunned + 0.3, () => {
+          if (!this.gone && this.mood === 'calm') this.person.play('dust', { upper: true })
+        })
         this.slideX = this.slideZ = 0
         this.pos.copy(this.person.root.position)
         this.heading = this.person.root.rotation.y
@@ -229,6 +234,9 @@ export class Npc {
     // Look down from their own height, so people keep to their floor when you stand on another.
     const y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
     this.pos.y += (y - this.pos.y) * Math.min(1, dt * 14)
+    // Whoever is badly hurt drags a leg, or holds their side as they run.
+    if (this.health < 34 && this.alive && !this.keep)
+      this.person.gait = this.person.info.sex === 'f' ? HURT_WOMAN : HURT_MAN
     this.person.locomote(this.speed)
     this.sync()
   }

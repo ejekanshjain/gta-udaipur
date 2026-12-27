@@ -267,6 +267,8 @@ export class Vehicle {
     along: 0,
     side: 0
   }
+  /** Rocking of the drawn body when someone gets on or off. Physics knows nothing of it. */
+  private readonly heft = { nod: 0, roll: 0, nodSpeed: 0, rollSpeed: 0, hold: 0 }
   railSpin = 0
   railSteer = 0
   /** Set while nobody controls a vehicle that was knocked off its rail. */
@@ -549,17 +551,18 @@ export class Vehicle {
     const h = 1 / 60
     const turn = Math.atan2(Math.sin(heading - t.heading), Math.cos(heading - t.heading))
     const pull = (speed - t.speed) / h
-    this.dip += (THREE.MathUtils.clamp(pull * 0.006, -0.035, 0.03) - this.dip) * 0.08
     const rate = Math.abs(speed) > 0.5 ? turn / h : 0
     const side = THREE.MathUtils.clamp((rate * speed) / 9.81, -0.7, 0.7)
     const lean =
       this.spec.class === 'bike'
         ? Math.atan(side) + REST_LEAN * Math.max(0, 1 - Math.abs(speed) / 0.9)
         : -side * 0.07
-    this.sway += (lean - this.sway) * 0.12
+    this.carry(h, pull, lean, speed)
     const base = 'base' in this.sim ? this.sim.base : 2.5
     const steer = Math.abs(speed) > 0.8 ? Math.atan((rate * base) / speed) : this.railSteer
-    this.railSteer += (THREE.MathUtils.clamp(steer, -0.6, 0.6) - this.railSteer) * 0.15
+    // The handlebar steers into every wobble of a slow two-wheeler.
+    const wobble = this.spec.class === 'bike' ? this.wobble(speed) * 2.2 : 0
+    this.railSteer += (THREE.MathUtils.clamp(steer + wobble, -0.6, 0.6) - this.railSteer) * 0.15
     const way = Math.hypot(x - t.x, z - t.z)
     this.lie(x, y, z, heading, way > 0.01 ? Math.atan2(y - t.y, way) : this.slope.pitch, 0.14)
     t.x = x
@@ -568,6 +571,35 @@ export class Vehicle {
     t.heading = heading
     t.speed = speed
     this.moved = true
+  }
+
+  /** How far a two-wheeler at walking pace tips from side to side, in radians. */
+  private wobble(speed: number) {
+    const slow = THREE.MathUtils.clamp((4.2 - speed) / 2.5, 0, 1) * Math.min(1, speed / 0.8)
+    if (slow <= 0) return 0
+    const t = this.railSpin * 1.5 + this.seed * 9
+    return slow * (0.05 * Math.sin(t) + 0.025 * Math.sin(t * 1.9))
+  }
+
+  /**
+   * Rocks a traffic vehicle on its springs: the nose dives as it stops and swings back once, the body leans out of
+   * bends, and an uneven road shakes it.
+   */
+  private carry(h: number, pull: number, lean: number, speed: number) {
+    const r = this.rock
+    const bike = this.spec.class === 'bike'
+    const w = 2 * Math.PI * (this.spec.class === 'heavy' ? 1 : 1.45)
+    r.along += (THREE.MathUtils.clamp(pull, -7, 5) - r.along) * 0.2
+    const rough = Math.min(1, Math.abs(speed) / 7) * (bike ? 0.004 : 0.0055)
+    const d = this.railSpin
+    const nod = r.along * (bike ? 0.005 : 0.0062) + rough * Math.sin(d * 1.31 + this.seed)
+    const tip = bike
+      ? lean + this.wobble(Math.abs(speed))
+      : lean + rough * Math.sin(d * 0.83 + this.seed * 3)
+    r.dipSpeed += ((nod - this.dip) * w * w - 0.75 * w * r.dipSpeed) * h
+    r.swaySpeed += ((tip - this.sway) * w * w - (bike ? 1.5 : 0.6) * w * r.swaySpeed) * h
+    this.dip += r.dipSpeed * h
+    this.sway += r.swaySpeed * h
   }
 
   /** Before each physics step. */
@@ -1234,10 +1266,11 @@ export class Vehicle {
   /** Blends the last two physics poses for drawing. */
   smooth(alpha: number) {
     if (this.kind === 'airliner') return
+    const { heft } = this
     if (this.state === 'rail') {
       this.position.lerpVectors(this.before, this.now, alpha)
       this.quaternion.slerpQuaternions(this.turnBefore, this.quaternionStep, alpha)
-      this.tilt(this.dip, this.sway)
+      this.tilt(this.dip + heft.nod, this.sway + heft.roll)
       return
     }
     const { body, now, turnNow } = this
@@ -1246,12 +1279,43 @@ export class Vehicle {
     if (body.isSleeping()) {
       this.position.copy(now)
       this.quaternion.copy(turnNow)
+      this.tilt(heft.nod, heft.roll)
       return
     }
     this.position.lerpVectors(this.before, now, alpha)
     this.quaternion.slerpQuaternions(this.turnBefore, turnNow, alpha)
     const { rock: r } = this
-    this.tilt(r.dip + (this.dip - r.dip) * alpha, r.sway + (this.sway - r.sway) * alpha)
+    this.tilt(
+      r.dip + (this.dip - r.dip) * alpha + heft.nod,
+      r.sway + (this.sway - r.sway) * alpha + heft.roll
+    )
+  }
+
+  /** Someone's weight arrives or leaves: a push towards one side, 1 for the left, and a dip of the nose. */
+  jolt(roll: number, nod = 0) {
+    this.heft.rollSpeed += roll
+    this.heft.nodSpeed += nod
+  }
+
+  /** Holds the drawn body at a lean in radians until the next call. Positive leans left. Pass 0 to let it swing upright. */
+  lug(roll: number) {
+    this.heft.hold = roll
+  }
+
+  /** Swings the body back after a jolt. Call it once a frame, before smooth(). */
+  spring(dt: number) {
+    const s = this.heft
+    if (!(s.hold || s.roll || s.nod || s.rollSpeed || s.nodSpeed)) return
+    const w = this.spec.class === 'bike' ? 13 : 10
+    for (let left = Math.min(dt, 0.1); left > 0; left -= 0.01) {
+      const h = Math.min(left, 0.01)
+      s.rollSpeed += ((s.hold - s.roll) * w * w - 0.8 * w * s.rollSpeed) * h
+      s.nodSpeed += (-s.nod * w * w - 0.8 * w * s.nodSpeed) * h
+      s.roll += s.rollSpeed * h
+      s.nod += s.nodSpeed * h
+    }
+    if (!s.hold && Math.abs(s.roll) + Math.abs(s.nod) < 2e-4 && Math.abs(s.rollSpeed) < 4e-3)
+      s.roll = s.nod = s.rollSpeed = s.nodSpeed = 0
   }
 
   /** Leans the drawn body on its springs. The wheels stay on the road, which Fleet.pose() sees to. */

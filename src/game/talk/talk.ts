@@ -297,7 +297,7 @@ export class Talk {
     const t = s ? this.say(s, situation, main, loud) : 0
     if (!t) return 0
     const a = GESTURE[situation] ?? 'talk'
-    const moving = n.speed > 0.5 || n.person.playing('sit')
+    const moving = n.speed > 0.5 || n.person.down
     n.person.play(a, { loop: ACTIONS[a].loop, upper: moving || a !== 'laugh' })
     if (ACTIONS[a].loop) this.later(t, () => n.person.stop(a, 0.35))
     n.person.feel(a === 'argue' ? 'angry' : a === 'laugh' || a === 'namaste' ? 'happy' : 'neutral')

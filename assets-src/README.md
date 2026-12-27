@@ -17,6 +17,8 @@ These files are the inputs to the build scripts in `tools/`. The game loads only
 | `people/clips/`                 | Walks, idles, talking, and dancing (`m_*`, `f_*`)                   | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation                                                   | `tools/bake_people_clips.mjs` |
 | `people/clips/`                 | Combat, jumping, driving, and swimming (`u_*`)                      | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 and 2, CC0                                              | `tools/bake_people_clips.mjs` |
 | `people/clips/`                 | Motion capture of a kick and a running jump (`c_*`)                 | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/), free for all uses, credited under Motion Capture                                          | `tools/clips/hero.mjs`        |
+| `people/clips/` | Walks with character: old, stout, hurried, drunk, and more (`w_*`) | [100STYLE](https://zenodo.org/records/8127870) by Ian Mason, Sebastian Starke, and Taku Komura, CC BY 4.0. We fitted the motion to our skeleton and cut single strides. | `tools/clips/street_mocap.mjs` |
+| `people/clips/` | Ducking, cowering, limping, sweeping, stirring, sewing, buying, and sitting on the ground (`s_*`, `w_child`, `w_leg`, `w_elder`) | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/), free for research and commercial projects, in the BVH conversion by Bruce Hahne | `tools/clips/street_mocap.mjs` |
 | `animals/`                      | Animal models and their textures                                    | Sketchfab authors, all CC BY 4.0, credited under Animals                                                                                                        | `tools/bake_animals.ts`       |
 
 The `.overpassql` files hold the queries that produced the OpenStreetMap extracts. Send them to an Overpass server to refresh the map.
@@ -51,6 +53,7 @@ bun tools/bake_people_mesh.mjs veer meera
 python3 tools/bake_people_textures.py veer meera
 ```
 
+- `clips/street.mjs` lists the clips of street life, and `clips/takes.mjs` the seconds we keep of each CMU and 100STYLE recording. `bun tools/clips/street_mocap.mjs folder_with_bvh_files` fits them to the skeleton again. You need the recordings only to change a take.
 - `bake_people_mesh.mjs` mixes a body, head, and face, reshapes the face, simulates the cloth, and writes three detail levels.
 - `bake_people_hair.mjs` grows moustaches, beards, brows, lashes, and scalp hair as cards on the skin. The mesh script calls it.
 - `bake_people_textures.py` paints the atlas and the mask that lets each person wear different colours. The mesh script also runs it with `--hair` to find the hairline.
@@ -100,6 +103,10 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | -------- | ----------------------- | ----------------------------------------------------------------- |
 | `c_kick` | Subject 74, trial 3     | [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), B. Hahne |
 | `c_leap` | Subject 127, trial 25   | [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), B. Hahne |
+
+The street clips (`s_*`, `w_child`, `w_leg`, and `w_elder`) come from the same database and conversion. `tools/clips/takes.mjs` names each capture.
+
+100STYLE: Ian Mason, Sebastian Starke, and Taku Komura, "Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases", 2022.
 
 ### Hero Wardrobe
 

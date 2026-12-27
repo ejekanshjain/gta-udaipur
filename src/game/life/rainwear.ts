@@ -1,3 +1,4 @@
+import { WET } from '../../people'
 import type { Game } from '../game'
 import type { Npc } from '../npc'
 
@@ -21,7 +22,7 @@ export class Rainwear {
       open.delete(n)
       if (n.gone) continue
       n.person.stop('umbrella')
-      if (n.mood === 'calm') g.crowd.pace(n, 1.25)
+      if (n.mood === 'calm') g.crowd.pace(n, n.person.gait?.pace ?? 1.25)
     }
     if (!raining) return
     const { x, z } = g.player.pos
@@ -33,7 +34,12 @@ export class Rainwear {
       if (open.size < MOST && !n.person.isChild && n.person.seed % 1 < 0.55) {
         n.person.play('umbrella', { loop: true, upper: true })
         open.add(n)
-      } else g.crowd.pace(n, 2.9 + (n.person.seed % 1) * 0.8)
+      } else {
+        // Some lower their heads and hurry. The rest run with their arms over their heads.
+        const runs = n.person.isChild || (n.person.seed * 13) % 1 < 0.5
+        if (!n.person.isChild) n.person.gait = WET
+        g.crowd.pace(n, runs ? 3.1 + (n.person.seed % 1) * 0.6 : WET.pace)
+      }
     }
   }
 }

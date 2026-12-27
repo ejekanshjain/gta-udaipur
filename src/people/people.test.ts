@@ -6,6 +6,7 @@ import { BoxGeometry, Matrix3, Matrix4, Mesh, Vector3 } from 'three'
 import { ACTIONS, clipFor } from './actions'
 import { gripOf } from './arms'
 import { Clips, type Sex, unpack } from './clips'
+import { DRUNK, gaitOf, HURT_MAN, HURT_WOMAN, WET, WITH_CHILD } from './gaits'
 import { type LookInfo, recolour } from './look'
 import { type Host, Person } from './person'
 import { Ragdoll } from './ragdoll'
@@ -20,6 +21,21 @@ const index: Record<string, LookInfo> = JSON.parse(
   readFileSync(path.join(dir, 'index.json'), 'utf8')
 )
 const at = (r: Rig, n: string) => [...r.pos.slice(BONE[n] * 3, BONE[n] * 3 + 3)]
+
+test('every way of walking has its clips, and each person keeps theirs', () => {
+  const infos = [{ sex: 'm' }, { sex: 'f' }, { sex: 'm', elder: true }, { sex: 'f', elder: true }]
+  const seen = new Set<string>()
+  for (const info of infos as LookInfo[])
+    for (let seed = 0; seed < 1; seed += 0.01) {
+      const g = gaitOf(info, seed)
+      expect(gaitOf(info, seed)).toEqual(g)
+      seen.add(g.walk)
+      for (const c of [g.walk, g.run]) if (c) expect(clips.list[c]?.stride, c).toBeGreaterThan(0)
+    }
+  expect(seen.size).toBeGreaterThan(15)
+  for (const g of [DRUNK, WET, WITH_CHILD, HURT_MAN, HURT_WOMAN])
+    for (const c of [g.walk, g.run]) if (c) expect(clips.list[c]?.stride, c).toBeGreaterThan(0)
+})
 
 test('every action has a clip for every body', () => {
   for (const [name, info] of Object.entries(ACTIONS))
