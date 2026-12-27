@@ -22,7 +22,12 @@ const rows = [
   ['AWS Terrain Tiles, SRTM', 'Hills and elevation', 'Public domain'],
   ['Poly Haven', 'Ground, walls, trees, and skies', 'CC0'],
   ['Microsoft Rocketbox', 'Character models and motion', 'MIT'],
-  ['Quaternius', 'Combat, driving, and swimming motion', 'CC0'],
+  ['Quaternius', 'Combat, jumping, driving, and swimming motion', 'CC0'],
+  [
+    'Carnegie Mellon University Graphics Lab, mocap.cs.cmu.edu',
+    'Motion capture',
+    'Free for all uses'
+  ],
   ['Freesound, Versilian Studios, and Karoryfer Samples', 'Instruments and recordings', 'CC0'],
   ['ElevenLabs', 'Generated voices', 'ElevenLabs terms'],
   ['Ek Type', 'Anek Devanagari typeface', 'SIL OFL'],

@@ -3,7 +3,8 @@
  * Run it only to change the set of avatars or clips, because the outputs are tracked in Git.
  *
  * Usage: bun tools/bake_people_extract.mjs body|clip path/to/a.fbx ...
- *        bun tools/bake_people_extract.mjs library path/to/AnimationLibrary_Godot_Standard.glb
+ *        bun tools/bake_people_extract.mjs library path/to/AnimationLibrary_Godot_Standard.glb [clip names]
+ *        The second Quaternius library names its bones as Unreal does. Pass clip names to keep only those.
  */
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -202,15 +203,46 @@ for (const s of ['L', 'R']) {
   })
 }
 
+/** The same bones under the Unreal names of the second Quaternius library. */
+const UNREAL = {
+  Pelvis: 'pelvis',
+  Spine: 'spine_01',
+  Spine1: 'spine_02',
+  Spine2: 'spine_03',
+  Neck: 'neck_01',
+  Head: 'Head'
+}
+for (const s of ['L', 'R']) {
+  const e = s.toLowerCase()
+  const limbs = {
+    Clavicle: 'clavicle',
+    UpperArm: 'upperarm',
+    Forearm: 'lowerarm',
+    Hand: 'hand',
+    Thigh: 'thigh',
+    Calf: 'calf',
+    Foot: 'foot',
+    Toe0: 'ball'
+  }
+  for (const [a, b] of Object.entries(limbs)) UNREAL[`${s}_${a}`] = `${b}_${e}`
+  ;['thumb', 'index', 'middle', 'ring', 'pinky'].forEach((f, i) => {
+    UNREAL[`${s}_Finger${i}`] = `${f}_01_${e}`
+    UNREAL[`${s}_Finger${i}1`] = `${f}_02_${e}`
+  })
+}
+
 /**
  * Retargets the Quaternius library. Each source rotation is applied as a world-space change from the rest pose,
  * after the Rocketbox bind pose is turned into the same T-pose as the source.
  */
-async function library(file) {
+async function library(file, only) {
   globalThis.self = globalThis
   const g = await new GLTFLoader().parseAsync(await Bun.file(file).arrayBuffer(), '')
   g.scene.updateMatrixWorld(true)
-  const src = BONES.map(([n]) => g.scene.getObjectByName(`DEF-${LIBRARY[n]}`))
+  const unreal = !g.scene.getObjectByName('DEF-hips')
+  const src = BONES.map(([n]) =>
+    g.scene.getObjectByName(unreal ? (UNREAL[n] ?? '') : `DEF-${LIBRARY[n]}`)
+  )
   const bind = load(path.join(SRC, 'bodies/Male_Adult_15.bin.gz')).bind
   const at = i => new THREE.Vector3().fromArray(bind, i * 7)
   const from = i => new THREE.Vector3().setFromMatrixPosition(src[i].matrixWorld)
@@ -257,6 +289,7 @@ async function library(file) {
   const mixer = new THREE.AnimationMixer(g.scene)
   const home = from(0)
   for (const c of g.animations) {
+    if (only.length && !only.includes(c.name)) continue
     mixer.stopAllAction()
     mixer.clipAction(c).play()
     const frames = Math.round(c.duration * FPS) + 1
@@ -309,7 +342,7 @@ async function library(file) {
 
 mkdirSync(path.join(SRC, 'bodies'), { recursive: true })
 mkdirSync(path.join(SRC, 'clips'), { recursive: true })
-if (kind === 'library') await library(files[0])
+if (kind === 'library') await library(files[0], files.slice(1))
 else
   for (const f of files) {
     const g = new FBXLoader().parse(await Bun.file(f).arrayBuffer(), '')

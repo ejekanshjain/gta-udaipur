@@ -31,8 +31,13 @@
   },
   {
     "name": "Quaternius",
-    "work": "Combat, driving, and swimming motion",
+    "work": "Combat, jumping, driving, and swimming motion",
     "licence": "CC0"
+  },
+  {
+    "name": "Carnegie Mellon University Graphics Lab, mocap.cs.cmu.edu",
+    "work": "Motion capture",
+    "licence": "Free for all uses"
   },
   {
     "name": "Freesound, Versilian Studios, and Karoryfer Samples",

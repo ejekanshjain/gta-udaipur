@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { qbetween, qlocal, qmul, Rest, Rig } from '../src/people/rig.ts'
 import { BONE, load, NB, OUT, PARENT, pack, SRC } from './bake_people_lib.mjs'
+import { hero } from './clips/hero.mjs'
 
 const rest = {
   m: new Rest(load(path.join(SRC, 'bodies/Male_Adult_15.bin.gz')).bind),
@@ -1065,6 +1066,9 @@ put(
   ),
   once
 )
+
+// The hero's moves live in their own file and replace clips of the same name above.
+hero({ put, u, read, at, make, rig, nlerp, NB, clips })
 
 const meta = {}
 const rot = []

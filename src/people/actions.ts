@@ -8,6 +8,9 @@ export type Action =
   | 'punchR'
   | 'kick'
   | 'swing'
+  | 'swingBack'
+  | 'swingDown'
+  | 'counter'
   | 'aim'
   | 'shoot'
   | 'reload'
@@ -104,10 +107,14 @@ interface ActionInfo {
 }
 
 export const ACTIONS: Record<Action, ActionInfo> = {
-  punchL: { clips: ['punchL'], fade: 0.05, contact: 0.17, violent: true },
-  punchR: { clips: ['punchR'], fade: 0.05, contact: 0.18, violent: true },
-  kick: { clips: ['kick'], fade: 0.06, contact: 0.22, violent: true },
+  punchL: { clips: ['punchL'], fade: 0.05, contact: 0.12, violent: true },
+  punchR: { clips: ['punchR'], fade: 0.05, contact: 0.15, violent: true },
+  kick: { clips: ['kick'], fade: 0.06, contact: 0.2, violent: true },
   swing: { clips: ['swing'], fade: 0.06, contact: 0.21, violent: true },
+  // The second and third blows of a combo with a stick or a blade, and the hook that answers a blocked blow.
+  swingBack: { clips: ['swingBack'], fade: 0.06, contact: 0.21, violent: true },
+  swingDown: { clips: ['swingDown'], fade: 0.06, contact: 0.26, violent: true },
+  counter: { clips: ['counter'], fade: 0.06, contact: 0.24, violent: true },
   aim: { clips: ['aim'], loop: true, fade: 0.14, violent: true },
   shoot: { clips: ['shoot'], rate: 1.6, fade: 0.03, violent: true },
   reload: { clips: ['reload'], fade: 0.15, violent: true },

@@ -15,7 +15,8 @@ These files are the inputs to the build scripts in `tools/`. The game loads only
 | `audio/`                        | Recorded instruments, engines, and street sounds                    | Freesound, Versilian Studios, and Karoryfer Samples, all CC0. See [audio/CREDITS.md](audio/CREDITS.md).                                                         | `assets-src/audio/build.ts`   |
 | `people/bodies/`, `people/tex/` | 28 character models with colour and normal maps                     | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation                                                   | `tools/bake_people_*`         |
 | `people/clips/`                 | Walks, idles, talking, and dancing (`m_*`, `f_*`)                   | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT, copyright Microsoft Corporation                                                   | `tools/bake_people_clips.mjs` |
-| `people/clips/`                 | Combat, driving, and swimming (`u_*`)                               | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), CC0                                                      | `tools/bake_people_clips.mjs` |
+| `people/clips/`                 | Combat, jumping, driving, and swimming (`u_*`)                      | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 and 2, CC0                                              | `tools/bake_people_clips.mjs` |
+| `people/clips/`                 | Motion capture of a kick and a running jump (`c_*`)                 | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/), free for all uses, credited under Motion Capture                                          | `tools/clips/hero.mjs`        |
 | `animals/`                      | Animal models and their textures                                    | Sketchfab authors, all CC BY 4.0, credited under Animals                                                                                                        | `tools/bake_animals.ts`       |
 
 The `.overpassql` files hold the queries that produced the OpenStreetMap extracts. Send them to an Overpass server to refresh the map.
@@ -82,6 +83,23 @@ These fields in `bake_people_looks.mjs` shape a face:
 - `strands` picks the haircut, beard, and moustache. `greying` sets the share of pale hairs. `beardGrey` does the same for the beard, and `moustacheGrey` for a moustache that is whiter than the beard under it.
 
 Open `dev/people.html` to check the result. `dev/people.html?view=portrait&look=retainer&hours=13,17.5,21&dist=0.75` frames faces in the game's own light.
+
+### Hero Moves
+
+`tools/clips/hero.mjs` holds the hero's blows, jumps, and climbs. The clip bake calls it last, so a name there replaces a clip keyed by hand in `bake_people_clips.mjs`.
+
+- Quaternius clips come in through `bun tools/bake_people_extract.mjs library path/to/library.glb Clip_Name ...`. It reads both libraries.
+- CMU captures come in through `bun tools/clips/mocap.mjs path/to/file.bvh name from_seconds to_seconds`. It writes `c_name.bin.gz`, facing +z and standing on the ground.
+- Keep `contact` in `src/people/actions.ts` equal to the time a blow lands in its clip.
+
+### Motion Capture
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. CMU allows use in research and commercial projects and asks only that the data itself is not resold.
+
+| Clip     | Capture                 | BVH conversion                                                    |
+| -------- | ----------------------- | ----------------------------------------------------------------- |
+| `c_kick` | Subject 74, trial 3     | [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), B. Hahne |
+| `c_leap` | Subject 127, trial 25   | [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap), B. Hahne |
 
 ### Hero Wardrobe
 
