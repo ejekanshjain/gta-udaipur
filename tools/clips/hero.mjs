@@ -214,17 +214,18 @@ export function hero({ put, u, read, at, make, rig, nlerp, NB, clips }) {
     once
   )
 
-  // CMU 74_03, 1.1 to 2.7 seconds: the right leg swings back, then through at shin height. It lands after 0.2 seconds.
+  // CMU 135_04, 2.6 to 3.5 seconds: a front kick. The right knee comes up and the foot snaps out at belly height after 0.2 seconds.
   put(
     'kick',
     settle(
       rooted(
-        warp(read('c_kick'), [
-          [0.5, 0],
-          [0.73, 0.13],
-          [0.87, 0.24],
-          [1, 0.36],
-          [1.27, 0.66]
+        warp(read('c_frontkick'), [
+          [0.25, 0],
+          [0.38, 0.1],
+          [0.515, 0.2],
+          [0.56, 0.27],
+          [0.67, 0.42],
+          [0.85, 0.66]
         ])
       ),
       stance,
@@ -234,7 +235,8 @@ export function hero({ put, u, read, at, make, rig, nlerp, NB, clips }) {
     once
   )
 
-  // The same kick at someone on the ground. It lands after 0.27 seconds, like the stomp it alternates with.
+  // CMU 74_03, 1.1 to 2.7 seconds: the right leg swings back, then through at shin height, at someone on the ground.
+  // It lands after 0.27 seconds, like the stomp it alternates with.
   put(
     'kickLow',
     settle(

@@ -93,7 +93,6 @@ Punches, the hook, the kick, bat and blade swings, both jumps, the fall, the ove
 Check these, which nobody has seen:
 
 - Get-ups on a slope, against a wall, and by street people. The body now stands up 0.85 m behind where a face-down body lay.
-- The third bat swing, and a kick filmed in the game after its hips were lowered 7 cm.
 - The uppercut does not exist. The free boxing capture has one, but nobody cut it out.
 
 ## First Look
