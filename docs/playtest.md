@@ -954,3 +954,6 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Park across a busy road and wait | A queue | Collisions halve too, from 6.3 pairs to 3.8, but whoever stands right behind your car waits up to a minute | the real traffic code at speed | open |
 | Get arrested while crouched | You stand at the police station | You came out crouched | game | fixed |
 | Crash a helicopter into a house and bail out 12 m up, dig on a platform, walk to the train | Falls, bumps, no odd states | As it should. The 12 m fall costs only 6 points, because the body tumbles | game | fine |
+| Shoot beside an auto stand or a row of market carts | The drivers and keepers run | They ran, and a new one appeared on the spot every second, took fright, and ran too. The post now stays empty for 45 s, and nobody takes one while you watch | game | fixed |
+| Get arrested while an officer holds your door, then walk on | No old prompts | "An officer has your door" stayed on screen after the release | game | fixed |
+
