@@ -905,6 +905,9 @@ export class Person {
     this.mesh.visible = !this.inLens
     this.hair.visible =
       !this.inLens && (close || (!!this.cut && distance < 16)) && !!this.asset.hair
+    // Weapons, bags, and tools go with the body, or a rifle hangs in the air.
+    for (const a of this.anchors.values()) a.visible = !this.inLens
+    if (this.extras) this.extras.layers.mask = this.inLens ? 0 : 1
     if (this.mesh.geometry !== g) this.mesh.geometry = g
     this.shade.visible = shadow
     if (shadow) {
