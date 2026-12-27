@@ -346,7 +346,7 @@ const browser = await puppeteer.launch({
     // A disk cache of compiled shaders would hide what a first visit feels like.
     '--disable-gpu-shader-disk-cache'
   ],
-  defaultViewport: { width: Number(process.env.W ?? 1600), height: Number(process.env.H ?? 900) },
+  defaultViewport: { width: Number(process.env.W ?? 1920), height: Number(process.env.H ?? 960) },
   protocolTimeout: 300_000
 })
 const out = path.resolve(import.meta.dirname, '../claude-scratchpad/bench')

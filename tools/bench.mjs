@@ -113,6 +113,8 @@ function excess(name, r) {
 async function measure(s, seconds) {
   const g = window.game
   const wait = ms => new Promise(r => setTimeout(r, ms))
+  // Every run draws at the full drawing size, so runs compare like for like.
+  g.view.pace.fraction = 1
   // A scenario with a yaw stays where it is, such as on the water, and looks that way.
   const road =
     s.yaw === undefined &&
@@ -402,7 +404,7 @@ async function measure(s, seconds) {
     cpuMs: r1(cpu.frame / n),
     calls: Math.round(calls / n),
     tris: Math.round(tris / n),
-    scale: +v.output.scale.toFixed(2),
+    scale: +(v.output.scale * v.pace.fraction).toFixed(2),
     owners: Object.fromEntries(
       Object.entries(owners)
         .map(([k, [t, c]]) => [k, [Math.round(t / n / 1000), Math.round(c / n)]])
@@ -459,7 +461,7 @@ try {
   await page.waitForFunction('window.game', { timeout: 90_000 })
   await page.evaluate(() => {
     window.game.command({ do: 'start', fresh: true })
-    // Resolution stays fixed, so runs compare like for like. The pacer's own timer would also clash with the one here.
+    // The pacer's own timer would clash with the one here.
     window.game.view.pace.fixed = true
   })
   await page.waitForFunction(() => window.game.input.active, { timeout: 90_000 })

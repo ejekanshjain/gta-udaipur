@@ -1267,6 +1267,8 @@ export class Game {
     requestAnimationFrame(this.frame)
     // The browser can stamp a frame a little before the clock that set last. A frame without time would drop its key presses.
     if (now <= this.last) return
+    // A screen faster than the graphics card gets a new picture on every second or third refresh, at an even rhythm.
+    if (this.view.pace.beat(now)) return
     const real = Math.min(0.1, (now - this.last) / 1000)
     this.last = now
     const screen = store.state.screen

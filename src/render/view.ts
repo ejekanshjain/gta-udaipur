@@ -8,7 +8,7 @@ import { type Atlas, loadAtlas } from './atlas'
 import { Blobs } from './blobs'
 import { Clutter } from './clutter'
 import { Lamps } from './lamps'
-import { cityMaterial, terrainMaterial } from './materials'
+import { cityDepthMaterial, cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
 import { Pace } from './pace'
 import { Rain } from './rain'
@@ -92,7 +92,7 @@ export const PRESETS: Record<Quality, Preset> = {
 }
 
 /** Smallest drawing size as a share of the window. The pacer never goes below it. */
-const LEAST: Record<Quality, number> = { low: 0.5, medium: 0.65, high: 0.8 }
+const LEAST: Record<Quality, number> = { low: 0.5, medium: 0.6, high: 0.8 }
 
 /** Most pixels the city is drawn at before it is scaled up, so big monitors stay smooth. */
 const PIXELS: Record<Quality, number> = { low: 6e5, medium: 1.05e6, high: 1.9e6 }
@@ -115,6 +115,7 @@ export class View {
   /** Lightning brightness, 0 to 1. */
   flash = 0
   private readonly lamps = new Lamps()
+  private readonly depth = cityDepthMaterial()
   private readonly lampAt = new THREE.Vector2(1e9, 0)
   lampsDirty = true
   /** Lamps of the room you are in, as x, y, z of each. They replace the street lamps. */
@@ -124,6 +125,8 @@ export class View {
   /** Set when the window changes size. The next frame then resizes and draws in one go, so a drag never flashes. */
   resized = false
   private frame = 0
+  /** Set when the window or the quality changed, so the pacer times the card afresh after the next frame. */
+  private tune = true
   preset: Preset
 
   private constructor(
@@ -146,6 +149,7 @@ export class View {
     this.output = new Output(renderer, this.preset.samples)
     this.shadows = new Shadows(renderer, scene)
     this.pace = new Pace(renderer)
+    this.output.onLast = () => this.pace.split()
     this.clutter = new Clutter(world, ground, new Occupancy(world), trees.sheet, trees.cells)
     this.noMirror.push(this.clutter.group, sky.mesh)
     this.scene.add(
@@ -220,8 +224,6 @@ export class View {
       cityMaterial(this.atlas, p.detail, this.cityMaterial)
       terrainMaterial(this.atlas, p.detail, this.landMaterial)
     }
-    // High trades some speed for its sharpness, down to about 45 fps. The others hold 60.
-    this.pace.budget = q === 'high' ? 19 : 13.2
     this.preset = p
     this.output.bloom = p.bloom
     this.output.occlusion = q !== 'low'
@@ -231,7 +233,6 @@ export class View {
     this.trees.nearRange = q === 'low' ? 60 : 105
     this.trees.dirty = true
     this.clutter.enabled = q !== 'low'
-    this.pace.reset()
     this.sky.setShadow(p.shadow, p.reach)
     this.shadows.resize(...p.shadowNear, ...p.shadowFar)
     this.resize()
@@ -246,6 +247,8 @@ export class View {
     const most = Math.sqrt(PIXELS[this.quality] / (w * h * dpr * dpr))
     this.output.scale = Math.min(this.preset.scale, most)
     this.pace.least = Math.min(0.85, Math.max(0.62, LEAST[this.quality] / this.output.scale))
+    this.pace.reset()
+    this.tune = true
     this.output.resize(w * dpr, h * dpr, this.preset.samples)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -275,6 +278,9 @@ export class View {
     this.sky.update(this.focus)
     this.sky.refreshReflections()
     await this.output.compile(scene, camera)
+    // Any city mesh will do to build the depth shader, however far away it stands.
+    this.streamer.occluders(camera.position, this.depth, 1e9)
+    await this.output.compile(this.streamer.first, camera)
     // Shadow shaders are only built by drawing, and a mesh counts as drawn even with no instances to show.
     const old: [THREE.Object3D, boolean, boolean][] = []
     const show = (o: THREE.Object3D) => {
@@ -287,7 +293,7 @@ export class View {
     show(scene)
     sendTextures(this.renderer, true)
     this.lamps.paint(this.renderer, this.focus, [])
-    this.output.render(scene, camera)
+    this.output.render(scene, camera, this.streamer.first)
     for (const [o, visible, culled] of old) {
       o.visible = visible
       o.frustumCulled = culled
@@ -351,9 +357,14 @@ export class View {
     const { occlusion } = this.streamer
     occlusion.update(this.renderer, cam.position)
     occlusion.cover(true)
-    this.output.render(this.scene, cam)
+    this.streamer.occluders(cam.position, this.depth)
+    this.output.render(this.scene, cam, this.streamer.first)
     occlusion.cover(false)
-    this.pace.end(dt)
+    this.pace.end()
+    if (this.tune) {
+      this.tune = false
+      this.pace.calibrate(() => this.output.last())
+    }
   }
 }
 

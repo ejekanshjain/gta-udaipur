@@ -34,6 +34,8 @@ export class Output {
   private readonly edge = { value: new THREE.Vector2(1, 1) }
   occlusion = true
   bloom = true
+  /** Runs before the last pass, which costs the same every frame. The pacer times it apart from the rest. */
+  onLast: (() => void) | null = null
   /** Largest drawing size as a share of the window. */
   scale = 1
   /** Share of that size drawn this frame, 0.5 to 1. Changing it costs nothing. */
@@ -181,10 +183,12 @@ export class Output {
         uWarm: { value: 0 }
       }
     )
-    // Edge smoothing at drawing size, so stair steps are gone before the picture is stretched.
+    // Edge smoothing and the colour grade at drawing size, so stair steps are gone before the picture is stretched, and
+    // the grade is worked out for the pixels drawn instead of for every pixel of the window.
     this.smooth = pass(
       `varying vec2 vUv;
-      uniform sampler2D t; uniform vec2 px, uEdge;
+      uniform sampler2D t; uniform vec2 px, uEdge, uUse; uniform float uGrey, uRed;
+      float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
       vec4 at(vec2 p) { return texture2D(t, min(p, uEdge)); }
       void main() {
         vec4 mid = at(vUv);
@@ -200,15 +204,31 @@ export class Output {
           vec4 B = A * 0.5 + 0.25 * (at(vUv - dir * 0.5) + at(vUv + dir * 0.5));
           c = (B.a < lo || B.a > hi) ? A.rgb : B.rgb;
         }
+        // A warm lift in the highlights and a faint teal in the shadows.
+        float l = lum(c);
+        c = mix(vec3(l), c, 1.06);
+        c += mix(vec3(-0.006, 0.002, 0.01), vec3(0.012, 0.005, -0.01), smoothstep(0.1, 0.8, l));
+        // Neem and banyan crowns are a dark, dusty green, never lime.
+        float leaf = max(c.g - max(c.r, c.b), 0.0);
+        c += vec3(-0.02, -0.26, 0.04) * leaf;
+        c = (c - 0.5) * 1.05 + 0.5;
+        vec2 q = vUv / uUse - 0.5;
+        c *= 1.0 - dot(q, q) * 0.24;
+        c = mix(c, vec3(lum(c)) * vec3(1.0, 0.94, 0.88), uGrey);
+        c = mix(c, vec3(0.45, 0.0, 0.0), uRed * smoothstep(0.12, 0.5, dot(q, q) * 1.6));
         gl_FragColor = vec4(c, 1.0);
       }`,
-      { t: { value: this.flat.texture }, px: { value: new THREE.Vector2() } }
+      {
+        t: { value: this.flat.texture },
+        px: { value: new THREE.Vector2() },
+        uGrey: { value: 0 },
+        uRed: { value: 0 }
+      }
     )
-    // Stretches the picture to the window along smooth curves, sharpens within the local range, and grades it.
+    // Stretches the picture to the window along smooth curves, and sharpens within the local range.
     this.final = pass(
       `varying vec2 vUv;
-      uniform sampler2D t; uniform vec2 size, uEdge, uUse; uniform float uSharp, uGrey, uRed, uSeed;
-      float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+      uniform sampler2D t; uniform vec2 size, uEdge; uniform float uSharp, uSeed;
       vec3 at(vec2 p) { return texture2D(t, min(p / size, uEdge)).rgb; }
       void main() {
         // Catmull-Rom weights. The two middle taps of each axis merge into one filtered read.
@@ -222,18 +242,6 @@ export class Output {
         c += (c - 0.25 * (n + s + w + e)) * uSharp;
         // Staying inside what the neighbours hold keeps small lights from growing halos and sparkles.
         c = clamp(c, min(m, min(min(n, s), min(w, e))), max(m, max(max(n, s), max(w, e))));
-        // A warm lift in the highlights and a faint teal in the shadows.
-        float l = lum(c);
-        c = mix(vec3(l), c, 1.06);
-        c += mix(vec3(-0.006, 0.002, 0.01), vec3(0.012, 0.005, -0.01), smoothstep(0.1, 0.8, l));
-        // Neem and banyan crowns are a dark, dusty green, never lime.
-        float leaf = max(c.g - max(c.r, c.b), 0.0);
-        c += vec3(-0.02, -0.26, 0.04) * leaf;
-        c = (c - 0.5) * 1.05 + 0.5;
-        vec2 q = vUv / uUse - 0.5;
-        c *= 1.0 - dot(q, q) * 0.24;
-        c = mix(c, vec3(lum(c)) * vec3(1.0, 0.94, 0.88), uGrey);
-        c = mix(c, vec3(0.45, 0.0, 0.0), uRed * smoothstep(0.12, 0.5, dot(q, q) * 1.6));
         float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715))));
         gl_FragColor = vec4(c + (g - 0.5) / 160.0, 1.0);
       }`,
@@ -241,8 +249,6 @@ export class Output {
         t: { value: this.soft.texture },
         size: { value: new THREE.Vector2() },
         uSharp: { value: 0.2 },
-        uGrey: { value: 0 },
-        uRed: { value: 0 },
         uSeed: { value: 0 }
       }
     )
@@ -265,12 +271,12 @@ export class Output {
 
   /** Fades the picture to grey, for the Wasted and Busted screens. */
   set grey(v: number) {
-    this.final.uniforms.uGrey.value = v
+    this.smooth.uniforms.uGrey.value = v
   }
 
   /** Red edge glow when you're hurt. */
   set hurt(v: number) {
-    this.final.uniforms.uRed.value = v
+    this.smooth.uniforms.uRed.value = v
   }
 
   set exposure(v: number) {
@@ -328,14 +334,21 @@ export class Output {
    * Builds the shaders of everything in the scene on the browser's own threads, for the target the scene is drawn to.
    * three.js makes another shader for each kind of target, so compiling for the window would build the wrong ones.
    */
-  async compile(scene: THREE.Scene, camera: THREE.Camera) {
+  async compile(scene: THREE.Object3D, camera: THREE.Camera) {
     this.renderer.setRenderTarget(this.target)
     const ready = this.renderer.compileAsync(scene, camera)
     this.renderer.setRenderTarget(null)
     await ready
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  /** Draws the last pass again from the picture of the last frame, for the pacer to time. */
+  last() {
+    this.edge.value.set((this.dw - 0.5) / this.w, (this.dh - 0.5) / this.h)
+    this.draw(this.final, null)
+  }
+
+  /** first holds what to draw as depth alone before the picture, or nothing. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, first: THREE.Scene | null = null) {
     const r = this.renderer
     const { w, h } = this
     const dw = GRID * Math.max(1, Math.round((w * this.fraction) / GRID))
@@ -347,7 +360,10 @@ export class Output {
     this.target.scissor.set(0, 0, dw, dh)
     r.setRenderTarget(this.target)
     r.clear()
+    if (first) r.render(first, camera)
+    r.autoClear = false
     r.render(scene, camera)
+    r.autoClear = true
     // render.info resets per call, so keep the scene's own figures.
     this.calls = r.info.render.calls
     this.triangles = r.info.render.triangles
@@ -404,6 +420,7 @@ export class Output {
     // A stretched picture takes a little more sharpening, but never enough to ring.
     u.uSharp.value = 0.1 + 0.3 * Math.max(0, 1 - this.scale * this.fraction)
     u.uSeed.value = (u.uSeed.value + 1.7) % 100
+    this.onLast?.()
     this.draw(this.final, null)
   }
 }

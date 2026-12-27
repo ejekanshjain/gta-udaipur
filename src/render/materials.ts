@@ -2,9 +2,11 @@ import * as THREE from 'three'
 import { L } from '../world/layers'
 import type { MeshData } from '../world/mesh'
 import type { Atlas } from './atlas'
-import { patch } from './shared'
+import { patch, shared } from './shared'
 
 const VERT_HEAD = /* glsl */ `
+// The depth-first pass and the picture must put every corner in the same place, to the last bit.
+invariant gl_Position;
 attribute vec4 tint;
 attribute vec4 meta;
 varying vec4 vTint;
@@ -26,6 +28,33 @@ vec3 bump(vec3 n, vec2 uv, vec2 xy) {
 }
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 `
+
+/** Widens wires, waves flags, and hands the tint and layer on. */
+const CITY_VERTEX = /* glsl */ `
+      vTint = tint; vTile = uv; vMeta = meta;
+      if (meta.w > 0.5) {
+        // A wire thinner than a pixel breaks into dots that crawl. Keep it a pixel wide, and paler for being thinner.
+        float r = meta.w / 1000.0;
+        vec3 eye = cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz;
+        float least = 0.55 * uPixel * length(eye);
+        float wide = max(least, r);
+        // A wire is a flat ribbon, marked by its v, with its slope in u. It turns about its length to face you.
+        if (uv.y > 0.5) {
+          vec3 along = vec3(-normal.z, 0.0, normal.x) * sign(normal.y) + vec3(0.0, 0.7 * uv.x, 0.0);
+          vec3 across = cross(along, eye) + vec3(0.0, 1e-4, 0.0);
+          // Behind a tall lorry the view rises among the cables. One that comes close thins away instead of crossing it.
+          wide *= smoothstep(0.7, 2.6, length(across) / length(along));
+          transformed += normalize(across) * sign(normal.y) * wide - normal * r * 1.4;
+        } else transformed += normal * (wide - r);
+        if (least > r) {
+          vTint.rgb = mix(vTint.rgb, vec3(0.72), 0.5 * (1.0 - r / least));
+        }
+      }
+      if (meta.z > 0.5) {
+        float w = meta.z / 255.0;
+        transformed.y += sin(uTime * 5.0 + position.x * 2.0) * 0.12 * w;
+        transformed.z += sin(uTime * 6.3 + position.x) * 0.2 * w;
+      }`
 
 /** Rain darkens flat ground, fills its dips with water, drops rings into the puddles, and mirrors street lamps. */
 const WET = /* glsl */ `
@@ -110,31 +139,7 @@ export function cityMaterial(
   patch(m, `city-${detail}`, {
     uniforms: { uAlbedo: { value: atlas.color }, uSurface: { value: atlas.surface } },
     vertexHead: VERT_HEAD,
-    vertex: /* glsl */ `
-      vTint = tint; vTile = uv; vMeta = meta;
-      if (meta.w > 0.5) {
-        // A wire thinner than a pixel breaks into dots that crawl. Keep it a pixel wide, and paler for being thinner.
-        float r = meta.w / 1000.0;
-        vec3 eye = cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz;
-        float least = 0.55 * uPixel * length(eye);
-        float wide = max(least, r);
-        // A wire is a flat ribbon, marked by its v, with its slope in u. It turns about its length to face you.
-        if (uv.y > 0.5) {
-          vec3 along = vec3(-normal.z, 0.0, normal.x) * sign(normal.y) + vec3(0.0, 0.7 * uv.x, 0.0);
-          vec3 across = cross(along, eye) + vec3(0.0, 1e-4, 0.0);
-          // Behind a tall lorry the view rises among the cables. One that comes close thins away instead of crossing it.
-          wide *= smoothstep(0.7, 2.6, length(across) / length(along));
-          transformed += normalize(across) * sign(normal.y) * wide - normal * r * 1.4;
-        } else transformed += normal * (wide - r);
-        if (least > r) {
-          vTint.rgb = mix(vTint.rgb, vec3(0.72), 0.5 * (1.0 - r / least));
-        }
-      }
-      if (meta.z > 0.5) {
-        float w = meta.z / 255.0;
-        transformed.y += sin(uTime * 5.0 + position.x * 2.0) * 0.12 * w;
-        transformed.z += sin(uTime * 6.3 + position.x) * 0.2 * w;
-      }`,
+    vertex: CITY_VERTEX,
     fragmentHead: /* glsl */ `
       precision highp sampler2DArray;
       uniform sampler2DArray uAlbedo; uniform sampler2DArray uSurface;
@@ -186,6 +191,23 @@ export function cityMaterial(
         totalEmissiveRadiance += lamp * tex.a * lit * uNight * 0.55;
       }`
   })
+  return m
+}
+
+/**
+ * Writes the depth of city meshes and no colour, with the same vertex motion as cityMaterial. Drawn first for the
+ * houses around you, it spares the shading of everything they hide.
+ */
+export function cityDepthMaterial() {
+  const m = new THREE.MeshBasicMaterial({ colorWrite: false })
+  m.onBeforeCompile = s => {
+    s.uniforms.uTime = shared.uTime
+    s.uniforms.uPixel = shared.uPixel
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uTime;\n${VERT_HEAD}`)
+      .replace('#include <project_vertex>', `${CITY_VERTEX}\n#include <project_vertex>`)
+  }
+  m.customProgramCacheKey = () => 'city-depth'
   return m
 }
 

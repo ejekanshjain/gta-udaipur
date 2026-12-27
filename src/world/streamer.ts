@@ -59,6 +59,10 @@ export interface StreamOptions {
   horizon: number
 }
 
+/** Houses this close hide enough behind them to be worth drawing twice, in metres. */
+const FIRST = 70
+/** Most triangles to draw twice in a frame. A mesh that would go over it is left out. */
+const FIRST_MOST = 90_000
 const PRIMER = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 const NOWHERE = new THREE.Sphere()
 const SPENT: MeshData = {
@@ -129,6 +133,9 @@ export class Streamer {
   options: StreamOptions = { near: 150, mid: 1150, far: 15000, horizon: 3000 }
   /** Slots and landmarks swapped to their simple versions while the lake mirror is drawn. */
   private readonly swapped: THREE.Object3D[] = []
+  /** Stand-ins for the city meshes around the camera. Their depth is drawn before the picture. */
+  readonly first = new THREE.Scene()
+  private readonly firsts: THREE.Mesh[] = []
 
   constructor(
     private readonly w: World,
@@ -227,6 +234,43 @@ export class Streamer {
     if (b.isEmpty()) return null
     b.translate(V.set(x, 0, z))
     return this.occlusion.watch(meshes, b.min, b.max, always, shown)
+  }
+
+  /**
+   * Points the stand-ins at every city mesh that reaches within FIRST metres of the camera. Call once the frame's
+   * visibility is settled. depth is the material from cityDepthMaterial.
+   */
+  occluders(eye: THREE.Vector3, depth: THREE.Material, reach = FIRST) {
+    let n = 0
+    let triangles = 0
+    const take = (o: THREE.Object3D, x: number, z: number) => {
+      const m = o as THREE.Mesh
+      const s = m.geometry?.boundingSphere
+      if (m.material !== this.city || !m.visible || !s) return
+      const d = Math.hypot(x + s.center.x - eye.x, s.center.y - eye.y, z + s.center.z - eye.z)
+      // A wide mesh counts by its nearer half, or a landmark across the lake would be drawn twice for nothing.
+      if (d - s.radius * 0.6 > reach) return
+      const range = m.geometry.drawRange.count
+      const size = (Number.isFinite(range) ? range : (m.geometry.index?.count ?? 0)) / 3
+      if (triangles + size > FIRST_MOST && reach === FIRST) return
+      triangles += size
+      let t = this.firsts[n]
+      if (!t) {
+        t = this.firsts[n] = new THREE.Mesh(m.geometry, depth)
+        t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false
+        this.first.add(t)
+      }
+      n++
+      t.geometry = m.geometry
+      t.matrixWorld.copy(m.matrixWorld)
+      t.visible = true
+    }
+    for (const o of this.group.children) {
+      if (!o.visible) continue
+      if ((o as THREE.Mesh).isMesh) take(o, o.position.x, o.position.z)
+      else for (const c of o.children) take(c, o.position.x, o.position.z)
+    }
+    for (let i = n; i < this.firsts.length; i++) this.firsts[i].visible = false
   }
 
   private dist(x0: number, z0: number, size: number, x: number, z: number) {
