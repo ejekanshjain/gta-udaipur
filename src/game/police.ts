@@ -536,34 +536,22 @@ export class Police {
   /** Puts a unit's officers on the street. */
   private deploy(u: Unit) {
     const v = u.driver.v
-    // Those with a body in their seat climb out by the door, so nobody appears from nowhere.
-    const out = u.bodies.splice(0)
-    for (let i = 0; i < u.crew; i++) {
-      if (out[i]) {
-        const n = this.g.owners.alight(out[i], v, i)
-        u.out.push(this.enlist(n))
-        continue
+    // They climb out from their seats by the doors, so nobody appears from nowhere.
+    const inside = u.bodies.splice(0)
+    const leave = (i: number) => {
+      const seat = Math.min(i, 1, v.spec.seats.length - 1)
+      let p = inside[i]
+      if (!p) {
+        p = this.g.people.create(this.stars >= 4 ? 'armed' : 'constable')
+        v.seatMatrix(seat, M)
+        M.decompose(p.root.position, p.root.quaternion, SCALE)
       }
-      const door = P.copy(v.spec.seats[Math.min(i, v.spec.seats.length - 1)].door)
-        .applyQuaternion(v.quaternion)
-        .add(v.position)
-      if (i > 1) {
-        // The third one follows by the same door once it is free.
-        const seat = Math.min(1, v.spec.seats.length - 1)
-        if (out.length) {
-          this.g.later(0.9, () => {
-            if (!this.units.includes(u) || v.dead) return
-            const p = this.g.people.create(this.stars >= 4 ? 'armed' : 'constable')
-            v.seatMatrix(seat, M)
-            M.decompose(p.root.position, p.root.quaternion, SCALE)
-            u.out.push(this.enlist(this.g.owners.alight(p, v, seat)))
-          })
-          continue
-        }
-        door.x += 0.8
-      }
-      u.out.push(this.officer(door.x, door.z, v.heading))
+      u.out.push(this.enlist(this.g.owners.alight(p, v, seat)))
     }
+    for (let i = 0; i < u.crew; i++)
+      if (i < 2) leave(i)
+      // The third one follows by the same door once it is free.
+      else this.g.later(0.9, () => this.units.includes(u) && !v.dead && leave(i))
     u.crew = 0
     if (u.state !== 'block') u.state = 'out'
     u.since = this.g.time
