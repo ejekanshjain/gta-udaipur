@@ -298,6 +298,8 @@ export class Talk {
     const s = this.of(n)
     const t = s ? this.say(s, situation, main, loud) : 0
     if (!t) return 0
+    // Whoever crouches or runs in fear only shouts.
+    if (n.mood === 'cower' || n.mood === 'flee') return t
     const a = GESTURE[situation] ?? 'talk'
     const moving = n.speed > 0.5 || n.person.down
     n.person.play(a, { loop: ACTIONS[a].loop, upper: moving || a !== 'laugh' })

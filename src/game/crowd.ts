@@ -25,9 +25,10 @@ interface Walk {
   s: number
   side: number
   pace: number
-  /** The grown-up whose hand a child holds, and the child who holds theirs. */
+  /** Whom this person walks beside: a child holds their hand, and a friend talks with them. */
   with?: Npc
-  child?: Npc
+  /** Which of two friends talks with their hands now. */
+  says?: Npc | null
 }
 
 /** The steady walk under a load, for men and for women. */
@@ -175,19 +176,21 @@ export class Crowd {
     n.person.play(what, { loop: true, upper: true })
   }
 
-  /** Puts a child at the left hand of a walker. */
+  /** Puts someone at the left side of a walker: a child who holds their hand, or a friend. */
   private bring(n: Npc, k: Walk, looks: LookId[]) {
     if (!looks.length) return
-    const look = pick(looks, Math.random())
-    const child = this.spawnNpc(look, n.pos.x + 0.45, n.pos.z, n.heading)
-    child.person.gait = gaitOf(child.person.info, child.person.seed)
-    n.person.gait = WITH_CHILD
-    k.pace = WITH_CHILD.pace
-    k.child = child
-    this.walks.set(child, { ...k, with: n, child: undefined })
+    const other = this.spawnNpc(pick(looks, Math.random()), n.pos.x, n.pos.z, n.heading)
+    const { isChild } = other.person
+    const side = isChild ? 0.46 : 0.8
+    other.pos.x += Math.cos(n.heading) * side
+    other.pos.z -= Math.sin(n.heading) * side
+    this.manner(other)
+    if (isChild) n.person.gait = WITH_CHILD
+    k.pace = isChild ? WITH_CHILD.pace : Math.min(k.pace, 1.1)
+    this.walks.set(other, { ...k, with: n })
   }
 
-  /** Walks a child beside the grown-up who holds their hand. Returns false once the two have parted. */
+  /** Walks a child or a friend beside a walker. Returns false once the two have parted. */
   private lead(n: Npc, k: Walk, dt: number) {
     const adult = k.with
     if (!adult) return false
@@ -197,16 +200,21 @@ export class Crowd {
     if (adult.gone || adult.mood !== 'calm' || adult.downFor > 0 || near > 6) {
       this.letGo(n, adult)
       k.with = undefined
-      const own = this.walks.get(adult)
-      if (own) own.child = undefined
+      k.says?.person.stop('talk')
       return false
     }
+    const { isChild } = n.person
+    const side = isChild ? 0.46 : 0.8
     n.moveTo(
-      adult.pos.x + c * 0.46 + s * 0.9,
-      adult.pos.z - s * 0.46 + c * 0.9,
-      Math.max(0.4, adult.speed * (near > 0.75 ? 1.25 : 1)),
+      adult.pos.x + c * side + s * 0.9,
+      adult.pos.z - s * side + c * 0.9,
+      Math.max(0.4, adult.speed * (near > side + 0.3 ? 1.25 : 1)),
       dt
     )
+    if (!isChild) {
+      this.converse(n, adult, k)
+      return true
+    }
     if (near > 0.95 || adult.pos.distanceTo(this.g.player.pos) > 30) this.letGo(n, adult)
     else {
       // The hands meet between the two, at the height of the child's shoulder.
@@ -218,6 +226,20 @@ export class Crowd {
       n.person.reachFor('handR', P, 0.6)
     }
     return true
+  }
+
+  /** Two friends on the move: one talks with their hands for some seconds, then the other, then neither. */
+  private converse(a: Npc, b: Npc, k: Walk) {
+    const says = [a, b, null][Math.floor(this.g.time / 6 + a.person.seed * 9) % 3]
+    if (says) {
+      const hears = says === a ? b : a
+      hears.person.glance(P.copy(says.pos).setY(says.pos.y + says.person.eyeHeight))
+    }
+    if (says === k.says) return
+    k.says?.person.stop('talk', 0.4)
+    k.says = says
+    for (const n of [a, b]) n.person.glance(null)
+    says?.person.play('talk', { loop: true, upper: true })
   }
 
   private letGo(child: Npc, adult: Npc) {
@@ -290,10 +312,21 @@ export class Crowd {
           pace: this.manner(n)
         }
         this.walks.set(n, k)
-        const kids = out.filter(l => people.info(l).child)
-        if (roll > 0.3) this.load(n, k)
-        else if (roll > (n.person.info.sex === 'f' ? 0.14 : 0.24) && !n.person.isChild)
-          this.bring(n, k, kids)
+        const { info } = n.person
+        const brings =
+          roll > (info.sex === 'f' ? 0.14 : 0.24) ? (roll < 0.3 ? 'child' : 'friend') : ''
+        if (!brings || roll > 0.44) this.load(n, k)
+        else if (!info.child && !info.elder)
+          this.bring(
+            n,
+            k,
+            out.filter(l => {
+              const o = people.info(l)
+              return brings === 'child'
+                ? o.child
+                : l !== look && !o.child && !o.elder && o.sex === info.sex
+            })
+          )
         if (roll < 0.08) n.person.play(roll < 0.04 ? 'phone' : 'text', { loop: true, upper: true })
       } else this.loiter(n, hit.dx, hit.dz, side)
       return

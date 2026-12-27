@@ -145,7 +145,7 @@ export function street({ clips, put, read, make, at, loop, thin, gait, cut, auth
   const [d, e, f] = ['s_duck', 's_duck2', 's_fright'].map(read)
   put('duck', cut(d, 0.05, 1.05), once)
   put('cower2', sway(thin(cut(d, 0.9, 1.75), 2)))
-  put('cower3', sway(thin(cut(e, 0.75, 1.5), 2)))
+  put('cower3', sway(thin(cut(e, 0.2, 1.25), 2)))
   put('unduck', cut(d, 1.75, 3), once)
   put('fright', thin(sway(cut(f, 2.6, 5)), 2))
   for (const s of ['m', 'f'])

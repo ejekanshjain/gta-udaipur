@@ -235,7 +235,7 @@ export class Npc {
     const y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
     this.pos.y += (y - this.pos.y) * Math.min(1, dt * 14)
     // Whoever is badly hurt drags a leg, or holds their side as they run.
-    if (this.health < 34 && this.alive && !this.keep)
+    if (this.health < 40 && this.alive && !this.keep)
       this.person.gait = this.person.info.sex === 'f' ? HURT_WOMAN : HURT_MAN
     this.person.locomote(this.speed)
     this.sync()

@@ -22,6 +22,9 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Chase camera beside a bus in traffic | Never inside another vehicle | Filled the picture with the inside of the bus | game | fixed |
 | Bus and truck driver's door | The hero opens a door and climbs in | He gets to the seat, but slides through the closed panel | game | open, boarding |
 | First-person view in a car | Hands on the wheel, clear road ahead | As expected | game | fine |
+| Get into 16 setups with the enter key, hold forward at once, brake, get out | Quick, never stuck, and the door shuts while you roll | Car 0.78s in and 0.78s out (was 1.2s and 1.0s), two-wheelers 0.58s (was 0.92s), rickshaws, jeep, and tractor 0.66s (was 0.84s), truck and minibus 1.26s (was 1.7s). All rolled within 0.5s, and every door was shut 0.8s later | game | fine |
+| Pull the driver out of a car, a motorbike, and a rickshaw | A struggle | The driver clings to the wheel, is hauled back once, then comes out bent double and falls. 1.68s for a car, 0.92s for a bike, 1.56s for a rickshaw | game | fine |
+| Traffic brakes from 25 km/h to a stop | The nose dips and swings back | The first try dipped 5 degrees, which was too much. It now stays near 3 | game | fixed |
 
 ## Animation
 

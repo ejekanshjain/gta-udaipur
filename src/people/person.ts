@@ -925,6 +925,7 @@ export class Person {
     if (this.doll) {
       this.syncDoll(this.doll)
       this.slacken(dt)
+      if (this.distance < 25) this.ache(dt)
       this.write()
       return
     }
@@ -2114,6 +2115,54 @@ export class Person {
       steps[i].down = false
     }
   }
+
+  /** Someone hurt who lies on the ground rocks, holds their belly, and drags a knee up. Physics lies still under it. */
+  private ache(dt: number) {
+    const { rig, doll } = this
+    const live = doll && !doll.dead
+    this.aching = clamp(this.aching + (live && doll.resting ? dt * 1.4 : -dt * 4), 0, 1)
+    if (!live || this.aching <= 0) return
+    const w = ease(this.aching)
+    const { pos } = rig
+    const [hip, neck] = [BONE.Pelvis * 3, BONE.Neck * 3]
+    const n = Math.hypot(
+      pos[neck] - pos[hip],
+      pos[neck + 1] - pos[hip + 1],
+      pos[neck + 2] - pos[hip + 2]
+    )
+    const [x, y, z] = [0, 1, 2].map(k => (pos[neck + k] - pos[hip + k]) / (n || 1))
+    const t = this.life + this.seed * 20
+    qaxis(Q2, x, y, z, w * (0.13 * Math.sin(t * 1.9) + 0.05 * Math.sin(t * 4.3)))
+    rig.turn(BONE.Spine1, Q2, 1, NB)
+    const left = this.seed % 1 > 0.5
+    const leg = left ? BONE.L_Thigh : BONE.R_Thigh
+    const foot = (leg + 2) * 3
+    // The heel slides towards the hip along the ground, and the knee goes up or out to the side.
+    const pull = w * (0.3 + 0.12 * Math.sin(t * 1.3))
+    rig.reach(
+      leg,
+      pos[foot] + (pos[hip] - pos[foot]) * pull,
+      pos[foot + 1],
+      pos[foot + 2] + (pos[hip + 2] - pos[foot + 2]) * pull,
+      (left ? 1 : -1) * z,
+      doll.faceUp ? 1 : 0.2,
+      (left ? -1 : 1) * x
+    )
+    if (!doll.faceUp) return
+    const belly = BONE.Spine1 * 3
+    const arm = left ? BONE.R_UpperArm : BONE.L_UpperArm
+    rig.reach(
+      arm,
+      pos[belly],
+      pos[belly + 1] + 0.17,
+      pos[belly + 2],
+      z * (left ? -1 : 1),
+      0.3,
+      x * (left ? 1 : -1),
+      w * 0.9
+    )
+  }
+  private aching = 0
 
   /** Opens fists, loosens the neck and wrists, and shows pain or death in the face of a falling body. */
   private slacken(dt: number) {
