@@ -181,6 +181,13 @@ export class Player {
 
   /** Puts the hero on the ground at a point, on foot. */
   place(x: number, z: number, heading: number, y = this.g.surface(x, z)) {
+    // A trip can start while you lie on the street. The fallen body must come along.
+    if (this.person.ragdolling) this.person.recover(9)
+    this.stand(x, z, heading, y)
+  }
+
+  /** The same for a hero whose body gets up by itself. */
+  private stand(x: number, z: number, heading: number, y: number) {
     this.leave()
     this.pos.set(x, y + 0.05, z)
     this.last.copy(this.pos)
@@ -956,7 +963,7 @@ export class Player {
         this.place(this.pos.x, this.pos.z, this.heading, this.pos.y - 0.9)
       } else if (this.health > 0 && ((p.resting && this.down > wait) || this.down > 6)) {
         this.unwedge()
-        this.place(
+        this.stand(
           this.pos.x,
           this.pos.z,
           this.heading,
