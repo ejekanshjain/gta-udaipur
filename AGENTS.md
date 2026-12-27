@@ -54,25 +54,29 @@ Judge motion in strips, not single shots. Slow the game down, take a frame every
 
 ## Performance Budget
 
-The reference machine has Intel UHD 730 graphics and a 1920x1080 screen at 75 Hz. The target on medium is 75 fps in a 1920x960 window, which leaves 13.3 ms a frame. The aim for every scene is 10 ms of graphics card time.
+The reference machine has Intel UHD 730 graphics and a 1920x1080 screen at 75 Hz. The target on medium is a steady 75 fps in a 1920x960 window, which leaves 13.3 ms a frame. The aim for every scene is 10 ms of graphics card time at full drawing size.
 
-`bun tools/bench.mjs` measures at 1920x960 with no refresh cap. A capped run hides the true cost, because the graphics card slows its clock whenever it has time to spare.
+`bun tools/bench.mjs` measures at 1920x960 with no refresh cap and at full drawing size. A capped run hides the true cost, because the graphics card slows its clock whenever it has time to spare.
 
-Measured on medium at full drawing size, with the graphics card to itself:
+Measured on medium with the graphics card to itself:
 
 | Scene | Graphics card ms | Uncapped fps |
 | --- | --- | --- |
-| Jagdish Chowk with 74 people | 14.6 | 66 |
-| Rainy night in the bazaar | 14.3 | 66 |
-| Bada Bazaar, Fateh Sagar, city drive at 90 km/h | 12.3 to 12.9 | 72 to 75 |
-| Delhi Gate, Surajpole, on the lake | 10.5 to 11 | 89 to 90 |
+| Jagdish Chowk with 85 to 92 people | 12.9 to 13.7 | 70 to 73 |
+| Rainy night in the bazaar | 13.8 to 14.2 | 62 to 63 |
+| Fateh Sagar | 12.5 to 13 | 71 to 73 |
+| Bada Bazaar, city drive at 90 km/h | 10.5 to 11.5 | 80 to 93 |
+| Delhi Gate, Surajpole, on the lake | 9.8 to 10.6 | 89 to 101 |
 
-- Run `bun tools/bench.mjs --check` alone on the graphics card before you land anything visible. It takes under two minutes and fails when a scene goes over its budget of triangles, draw calls, or graphics card time. It names what draws the most there. Make your change cheaper, and leave the budgets alone.
+In play the pacer in `src/render/pace.ts` holds the rhythm. It measures the screen's refresh rate, allows 78 percent of a refresh for the graphics card, and draws at 60 to 76 percent of the window to stay inside that. A screen too fast for the card gets a picture on every second refresh. At a 60 Hz cap every budget scene holds 60 fps with no frame over 20 ms, and a mouse move reaches the picture in 30 to 32 ms.
+
+- Run `bun tools/bench.mjs --check` alone on the graphics card before you land anything visible. It takes under two minutes and fails when a scene goes over its budget of triangles, draw calls, or graphics card time. It names what draws the most there. A scene over its budget runs up to three times and the best run counts, because the crowd differs between runs. Make your change cheaper, and leave the budgets alone.
 - Run `bun tools/bench.mjs --label name` before and after any change to drawing or streaming. `--table before after` compares two runs, and each long frame names the system that caused it.
 - Run `bun tools/stutter.mjs --label name` after you add anything that appears during play. It plays with real keys and names the functions behind every frame over 22 ms.
 - A new material needs a line in `src/game/warm.ts`, or its shader freezes the picture for 100 ms or more when it first shows.
 - Load pictures with `loadTexture` in `src/render/textures.ts`. `THREE.TextureLoader` decodes them on the main thread.
-- The picture is drawn at 65 to 80 percent of the window on medium and scaled up. The size follows the graphics card time, so keep a still view under 13 ms.
+- Houses within 70 m write their depth before the picture is drawn, up to 90,000 triangles, so what they hide is never shaded. Anything that moves a city vertex must do the same in `cityDepthMaterial`.
+- Card times from a capped run mislead. The pacer divides them by the card's clock speed, which it reads from the time of the last pass.
 - Shadows come from simpler shapes than the picture: a vehicle's coarser levels, and a stand-in for each person on `LAYER.shade`.
 - `src/render/occlusion.ts` leaves out landmarks and distant tiles that houses cover completely. Anything new that is large, static, and far away should go through its `watch()`.
 - People cost by the points of their models, not by their pixels or draws. `src/people/skinning.ts` reads only the bones that move a point, so give each point as few bones as it needs.

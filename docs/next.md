@@ -200,3 +200,13 @@ The ten that cost a newcomer the most, worst first:
 8. The asset scripts are split over Python, Bun TypeScript, and plain `.mjs`, and one bake often needs two of them in a fixed order that only `assets-src/README.md` records. Nothing checks that `public/` matches its inputs.
 9. `tools/` scripts call private parts of the game, such as `game.command` in five scripts and `game.measure`, so renaming them breaks the tools without a type error.
 10. Hints keep their own storage key beside the save, and the phone messages live only in the interface store. Both bypass the save registry.
+
+## Frame Rate And Input Delay
+
+- Play on the real 75 Hz screen and watch the pacer. It was only tested at a 60 Hz cap and with simulated screens.
+- Heavy scenes cost 13 to 14 ms at full drawing size, against an aim of 10 ms. The pacer holds 75 fps by drawing at 60 to 68 percent of the window there.
+- Houses farther than 70 m are not drawn depth first, because the triangle budgets leave no room. A reach of 130 m saved another 1 to 2 ms in the bazaars.
+- Vehicles that fill the screen cost up to 5 ms. Their paint shader is heavy and draws both sides of every panel.
+- The hero's body moves one physics step of 16.7 ms behind the keys. A 120 Hz step would halve that.
+- `tools/stutter.mjs` ran only its first beat at 1920x960. Run the drives and the rain.
+
