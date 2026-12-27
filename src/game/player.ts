@@ -1056,6 +1056,7 @@ export class Player {
         const fwd = this.vel.x * sn + this.vel.z * cs
         const left = this.vel.x * cs - this.vel.z * sn
         p.locomote(this.speed, aim && this.speed > 0.2 ? Math.atan2(left, fwd) : 0)
+        p.pullUp = this.wantSpeed === 0 && this.grounded
         p.crouch = this.g.combat.stealth.low && this.grounded
         // Behind cover the view stays high enough to see over the wall.
         const knees = p.crouch && !this.g.combat.cover.active ? 1 : 0

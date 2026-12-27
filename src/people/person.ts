@@ -170,6 +170,9 @@ const AIRBORNE = new Set<Action>(
 )
 /** How far a planted foot may stay behind or ahead of its clip, in metres. */
 const REACH = 0.16
+/** A stop clip covers HALT_REACH metres evenly over its first HALT_BRAKE frames. Keep both equal to tools/clips/hero.mjs. */
+const HALT_REACH = 0.75
+const HALT_BRAKE = 24
 /** Metres two steps cover in a crouch, and how much wider than in the clip the legs swing. */
 const CREEP = 1.2
 const SWING = 1.1
@@ -480,6 +483,13 @@ export class Person {
     this.aged = look.info.elder ? 0.12 + (1 - tall) * 0.16 : 0
     return (look.info.size ?? 1) * (look.info.variants ? 0.95 + tall * 0.1 : 1)
   }
+
+  /** Set while the person means to stand still, so a recorded stop plays over the slowing legs. */
+  pullUp = false
+  /** The recorded stop that plays now, its frame, and its weight. */
+  private halt: Clip | null = null
+  private haltAt = 0
+  private haltMix = 0
 
   /**
    * Sets the speed over the ground in m/s. Negative walks backwards. side is the angle from the way the body faces to
@@ -1227,6 +1237,8 @@ export class Person {
       qaxis(Q, 0, 0, 1, -on * 0.11 * w)
       qmul(rig.local, 0, Q, 0, rig.local, 0)
     }
+    if (this.halt || (this.pullUp && this.speed > 1.4 && low < 0.05 && this.afoot && this.onFeet))
+      this.brake(dt)
     this.balance(dt, e, v)
     if (Math.abs(this.sidling) > 0.01) {
       qaxis(Q, 0, 1, 0, this.sidling)
@@ -1236,6 +1248,45 @@ export class Person {
       rig.hips[0] = x * cs + z * sn
       rig.hips[2] = z * cs - x * sn
     }
+  }
+
+  /**
+   * Plays a recorded stop over the legs while the body pulls up. The frame follows the distance left to the stop,
+   * so a braking foot holds the ground. It fades at once when the person moves on.
+   */
+  private brake(dt: number) {
+    const { rig } = this
+    const { clips } = this.host
+    if (!this.halt) {
+      // The take that brakes on the foot in front.
+      const left = rig.pos[BONE.L_Foot * 3 + 2] > rig.pos[BONE.R_Foot * 3 + 2]
+      this.halt = left ? clips.list.haltL : clips.list.haltR
+      this.haltAt = this.haltMix = 0
+    }
+    const c = this.halt
+    const v = Math.min(Math.abs(this.wanted), 6.4)
+    // Metres still to cover: the game slows a walker by 11 a second and a sprinter by 5.5.
+    const left =
+      Math.min(v, 1.7) / 11 + (v > 1.7 ? 0.855 * Math.log(11 / (11 - 1.17 * (v - 1.7))) : 0)
+    if (left > 0.015 && this.haltAt < HALT_BRAKE)
+      this.haltAt = Math.max(this.haltAt, HALT_BRAKE * (1 - left / HALT_REACH))
+    else this.haltAt += dt * c.fps
+    // The last pose holds while the stop fades into standing.
+    const out = !this.pullUp || this.haltAt >= c.n - 1
+    this.haltMix = clamp(this.haltMix + dt * (out ? (this.pullUp ? -3.3 : -10) : 12), 0, 1)
+    if (out && this.haltMix === 0) {
+      this.halt = null
+      return
+    }
+    clips.sample(
+      c,
+      Math.min(this.haltAt, c.n - 1),
+      rig.local,
+      rig.hips,
+      ease(this.haltMix),
+      false,
+      this.hipScale
+    )
   }
 
   /** Reads how the game moves the root: velocity, acceleration, and turn rate over the ground. */

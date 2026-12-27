@@ -341,4 +341,57 @@ export function hero({ put, u, read, at, make, rig, nlerp, NB, clips }) {
     ),
     once
   )
+
+  // CMU 16_57, 0.3 to 2.24 seconds: a jogger pulls up in two braking steps and stands. The clip stays over the root.
+  // src/people/person.ts picks the frame of the first HALT_BRAKE frames by the distance left to the stop, so they
+  // cover HALT_REACH metres evenly and a braking foot holds the ground. The rest plays by time.
+  {
+    const HALT_REACH = 0.75
+    const HALT_BRAKE = 24
+    const c = read('c_stop')
+    const last = c.frames - 1
+    // Where a steadily slowing root would be under the hips.
+    const path = []
+    for (let f = 0; f <= last; f++) {
+      let z = 0
+      let n = 0
+      for (let k = Math.max(0, f - 4); k <= Math.min(last, f + 4); k++, n++) z += c.hips[k * 3 + 2]
+      path.push(Math.max(z / n, path.at(-1) ?? -1e9))
+    }
+    const still = f => {
+      const p = at(c, f)
+      const i = Math.min(Math.floor(f), last - 1)
+      p.hips[0] -= c.hips[last * 3]
+      p.hips[2] -= path[i] + (path[i + 1] - path[i]) * (f - i)
+      return p
+    }
+    // The last 3 cm of travel hold half a second of settling, so the frames from here on play by time.
+    let end = last
+    while (path[last] - path[end - 1] < 0.03) end--
+    const poses = []
+    for (let g = 0; g <= HALT_BRAKE; g++) {
+      const want = path[end] - HALT_REACH * (1 - g / HALT_BRAKE)
+      let f = 0
+      while (f < end - 1 && path[f + 1] < want) f++
+      const span = path[f + 1] - path[f]
+      poses.push(still(f + (span > 1e-6 ? Math.min(1, Math.max(0, (want - path[f]) / span)) : 0)))
+    }
+    for (let f = end + 1; f <= last; f++) poses.push(still(f))
+    const halt = make(poses, c.fps)
+    const feet = rig('m', poses[0]).pos
+    const left = feet[BONE.L_Foot * 3 + 2] > feet[BONE.R_Foot * 3 + 2]
+    console.log(
+      'halt',
+      poses.length,
+      'frames, travel',
+      (path[end] - path[0]).toFixed(2),
+      'end',
+      end,
+      left ? 'left' : 'right',
+      'foot leads'
+    )
+    // haltL brakes on the left foot first.
+    put(left ? 'haltL' : 'haltR', halt, once)
+    put(left ? 'haltR' : 'haltL', mirror(halt), once)
+  }
 }

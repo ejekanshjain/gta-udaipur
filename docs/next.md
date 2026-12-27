@@ -84,7 +84,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 
 Punches, the hook, both kicks, bat and blade swings, both jumps, the fall, the overhand throw, and both get-ups play recorded motion now. Walking, running, crouching, rolling, landing, swimming, flinching, and the pistol did already. The rest is still posed by hand.
 
-- Start, stop, turn on the spot, and the pivot blend walk cycles in code. No recorded start or stop exists yet.
+- Start, turn on the spot, and the pivot blend walk cycles in code. The hero's stop plays a recorded one (CMU 16_57) by the distance left, and the same take serves a walk, a jog, and a sprint. No recorded start exists: the free libraries hold none, and CMU walks begin mid-stride. CMU 16_33 is a slow walk to a stop, and CMU 69_16 to 69_19 turn on the spot. One foot still shuffles 7 to 14 cm when the stop fades into the idle stance.
 - Guard stance, block, stomp, grab, knee, and takedown. Next after hit reactions and the starts and stops, in that order.
 - The stagger that leans a body away from a blow, by direction and strength. Two recorded flinches play under it, for the head and for the chest. The free libraries hold nothing larger: their knock-back is a fall to the ground, which the game does with physics. The CMU captures 22_12, 91_59, and 104_13 are stumbles and could carry the feet next.
 - Vault, wall climb, hang, pull-up, ladder, and dive. A recorded 1 m climb was tried and dropped: no plain wall could be found to film it on. The free sources hold no vault with the hands and no real ladder.
