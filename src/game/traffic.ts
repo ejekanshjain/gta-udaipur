@@ -70,6 +70,8 @@ export interface Car {
   bold: number
   /** Keeps left for someone who hoots behind, until this time. */
   yields: number
+  /** Pushes through whatever is in the way until this time. */
+  pushes: number
 }
 
 const M = new THREE.Matrix4()
@@ -78,6 +80,9 @@ const P = new THREE.Vector3()
 const FWD = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
+
+/** Seconds that a driver waits for a gap. After that a knot has no way out, and they push through whatever is in the way. */
+const PATIENCE = 14
 
 /** What drives where, with how common each kind is. Two of every three vehicles in Udaipur have two wheels. */
 type Mix = Partial<Record<VehicleKind, number>>
@@ -325,6 +330,31 @@ const LINES = {
 const SEEN: number[] = []
 const CROSSING = 1
 const LIVING = 2
+
+/**
+ * Whether a car would touch another vehicle once it has rolled some metres further round its present bend. later is
+ * how many seconds the other one drives on meanwhile.
+ */
+export function meets(c: Car, v: Vehicle, on: number, later = 0) {
+  const { x: wide, z: long } = c.v.spec.size
+  const { size, class: kind } = v.spec
+  const bend = c.turn * on
+  const [as, ac] = [Math.sin(c.heading + bend), Math.cos(c.heading + bend)]
+  const [bs, bc] = [Math.sin(v.heading), Math.cos(v.heading)]
+  const dx = v.position.x + bs * v.speed * later - c.x - Math.sin(c.heading + bend / 2) * on
+  const dz = v.position.z + bc * v.speed * later - c.z - Math.cos(c.heading + bend / 2) * on
+  // Handlebars and riders stick out less than a body does.
+  const [w, l] = [size.x / 2 - (kind === 'bike' ? 0.15 : 0), size.z / 2]
+  const same = Math.abs(as * bs + ac * bc)
+  const over = Math.abs(as * bc - ac * bs)
+  // Two boxes are apart when any side of either one separates them.
+  return (
+    Math.abs(dx * as + dz * ac) < long / 2 + l * same + w * over &&
+    Math.abs(dx * ac - dz * as) < wide / 2 + l * over + w * same &&
+    Math.abs(dx * bs + dz * bc) < l + (long / 2) * same + (wide / 2) * over &&
+    Math.abs(dx * bc - dz * bs) < w + (long / 2) * over + (wide / 2) * same
+  )
+}
 
 /** Everyday traffic and parked vehicles around the player. */
 export class Traffic {
@@ -589,7 +619,8 @@ export class Traffic {
         flash: 0,
         angry: 0,
         bold: 0,
-        yields: 0
+        yields: 0,
+        pushes: 0
       }
       this.lay(c, hit.edge, start)
       if (c.path.length < 9) {
@@ -752,6 +783,7 @@ export class Traffic {
     c.thinkAt = time + (far ? 0.28 : 0.13) + Math.random() * 0.07
     const reach = 9 + c.speed * 2.3
     if (c.blocked > 6) c.bold = time + 5
+    if (c.blocked > PATIENCE) c.pushes = time + 4
     const bold = time < c.bold
     SEEN.length = 0
     this.sample(c, c.s, P, FWD)
@@ -784,7 +816,9 @@ export class Traffic {
         // The one that was made first goes first when two wait for each other.
         Math.abs(v.speed) < 1.2 &&
           v.mode === 'rail' &&
-          (bold ? v.seed > me.seed || c.blocked > 22 : along < 0.93 && v.seed > me.seed)
+          (bold ? v.seed > me.seed || c.blocked > 22 : along < 0.93 && v.seed > me.seed) &&
+          // They squeeze past only where they fit. After a long wait nobody can see a way out, so they push through.
+          (time < c.pushes || !meets(c, v, 1) || meets(c, v, 0))
           ? CROSSING
           : 0
       )
@@ -910,7 +944,7 @@ export class Traffic {
       to = k
       limit = v
     }
-    limit = Math.min(limit, here, bumper)
+    limit = Math.min(limit, here, bumper, this.room(c))
     if (dodging) limit *= 0.45
     if (stopped || dodging) to = Math.max(-c.half[1] - c.off[1] + wide / 2, -1.5)
     c.shiftTo = to
@@ -924,6 +958,37 @@ export class Traffic {
       // Indian drivers hoot to say they are there, most of all when they pass someone.
       if (Math.random() < (limit < c.cruise ? 0.012 : 0.004)) this.honk(c)
     }
+  }
+
+  /** Fastest speed that still stops short of every body in the way the vehicle really points, whatever its lane says. */
+  private room(c: Car) {
+    if (this.g.time < c.pushes) return 99
+    let most = 99
+    for (const v of this.g.fleet.all) {
+      if (v === c.v || v.position.distanceToSquared(c.v.position) > 200) continue
+      if (Math.abs(v.position.y - c.y) > 3) continue
+      if (meets(c, v, 0)) {
+        // Touching already: whoever has the other in front waits, and the other rolls clear.
+        const [dx, dz] = [v.position.x - c.x, v.position.z - c.z]
+        const front = dx * Math.sin(c.heading) + dz * Math.cos(c.heading)
+        const back = -dx * Math.sin(v.heading) - dz * Math.cos(v.heading)
+        if (front > 0.4 && (back <= 0.4 || v.seed < c.v.seed)) return 0
+        continue
+      }
+      const reach = 0.8 + c.speed * 0.25 + (c.speed * c.speed) / 10
+      for (let on = 0.4; on < reach; on += 0.7) {
+        const now = meets(c, v, on)
+        const then = meets(c, v, on, on / Math.max(1.5, c.speed))
+        const moves = Math.abs(v.speed) > 0.8 && v.mode === 'rail'
+        // Whoever is in the way now but drives on will be gone.
+        if (!then && (!now || moves)) continue
+        // Two that would meet do not both wait. The one made first goes, unless the other is there already.
+        if (!now && moves && v.seed > c.v.seed) break
+        most = Math.min(most, on < 0.5 ? 0 : Math.sqrt(8 * (on - 0.4)))
+        break
+      }
+    }
+    return most
   }
 
   /** Turns round in the street, when it is wide enough and not one-way. */
@@ -1007,6 +1072,7 @@ export class Traffic {
       c.halt = Math.min(c.halt, time)
       c.stopAt = Math.max(c.stopAt, time + 30)
       c.bold = Math.max(c.bold, time + 3)
+      if (c.blocked > 1) c.blocked += 0.7
       if (Math.cos(c.heading - v.heading) > 0.4) c.yields = time + 3
     }
   }
@@ -1067,12 +1133,15 @@ export class Traffic {
 
   /** Runs before each fixed physics step. */
   step(h: number) {
-    const { time } = this.g
+    const { time, player } = this.g
     for (const c of this.cars) {
       if (c.v.mode !== 'rail') continue
       if (time > c.thinkAt) this.think(c)
       const hurry = time < c.scared || time < c.angry ? 1.7 : time < c.yields ? 1.25 : 1
-      const want = time < c.halt ? 0 : Math.min(c.cruise * hurry, c.limit, this.bend(c) * hurry)
+      // Close to you every step counts. Further off a look now and then will do.
+      const room = c.v.position.distanceToSquared(player.pos) < 8100 ? this.room(c) : 99
+      const want =
+        time < c.halt ? 0 : Math.min(c.cruise * hurry, c.limit, room, this.bend(c) * hurry)
       const rate =
         want < c.speed ? (time < c.halt ? 3 : 7) : (TWO.has(c.v.kind) ? 2.6 : 1.9) * hurry
       c.speed += THREE.MathUtils.clamp(want - c.speed, -rate * h, rate * h)
@@ -1150,7 +1219,7 @@ export class Traffic {
           Math.min(1, dt)
         if (
           (!ok && this.pathLength(c) - c.s < 3) ||
-          (c.blocked > 12 && !this.inView(c.v.position))
+          (c.blocked > 6 && !this.inView(c.v.position))
         ) {
           this.drop(i)
           continue

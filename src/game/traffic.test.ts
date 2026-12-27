@@ -7,7 +7,7 @@ import { World } from '../world/data'
 import { Ground } from '../world/ground'
 import type { Game } from './game'
 import type { Fright } from './reckless'
-import { type Car, rush, Traffic } from './traffic'
+import { type Car, meets, rush, Traffic } from './traffic'
 
 const H = 1 / 30
 let w: World
@@ -158,4 +158,19 @@ describe('traffic', () => {
     beside(c.speed + 14)
     expect(heard.filter(k => k === 'pass')).toHaveLength(1)
   })
+})
+
+test('a car knows which bodies it would touch further on', () => {
+  const { size } = SPECS.hatch
+  const at = (x: number, z: number, heading = 0, speed = 0) =>
+    ({ spec: SPECS.hatch, position: new THREE.Vector3(x, 0, z), heading, speed }) as Vehicle
+  const c = { v: at(0, 0), x: 0, z: 0, heading: 0, turn: 0 } as Car
+  const ahead = at(0, size.z + 2)
+  expect(meets(c, ahead, 1.5)).toBe(false)
+  expect(meets(c, ahead, 2.5)).toBe(true)
+  // One that drives on at the same pace leaves room, and one beside the car never counts.
+  expect(meets(c, at(0, size.z + 2, 0, 5), 2.5, 0.5)).toBe(false)
+  expect(meets(c, at(size.x + 0.2, 0), 3)).toBe(false)
+  // A car parked across the road reaches further into the lane than its width.
+  expect(meets(c, at(size.x + 0.2, size.z, Math.PI / 2), 2)).toBe(true)
 })
