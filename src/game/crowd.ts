@@ -357,7 +357,8 @@ export class Crowd {
   populate() {
     this.hidden = true
     const want = this.target * this.density()
-    this.ranks()
+    this.vacant.clear()
+    this.stalls()
     for (let i = 0; i < 140 && this.all.length < want; i++) this.spawn()
     this.hidden = false
   }
@@ -415,7 +416,7 @@ export class Crowd {
       for (const [x, z] of q.drivers) {
         const k = `rank:${x}:${z}`
         const d = Math.hypot(x - player.pos.x, z - player.pos.z)
-        if (this.posts.has(k) || d > 70 || (d < 12 && !this.hidden)) continue
+        if (this.posts.has(k) || d > 70 || !this.takes(k, x, z, d)) continue
         // At a square with one free spot, a chat and a lone driver take turns.
         const alone = q.drivers.length > 1 ? x === q.drivers[1][0] : Math.random() < 0.5
         const cast = alone ? null : this.g.talk.casting('old', true)
@@ -442,12 +443,25 @@ export class Crowd {
     return null
   }
 
+  /** Posts that someone ran from, and when the next person may take each. */
+  private readonly vacant = new Map<string, number>()
+
+  /** Whether someone may take up a post d metres away now: nobody just fled it, and you would not see them appear. */
+  private takes(k: string, x: number, z: number, d: number) {
+    if (this.g.time < (this.vacant.get(k) ?? 0)) return false
+    if (this.hidden) return true
+    P.set(x, this.g.surface(x, z) + 1, z)
+    return d >= 12 && (d > 55 || !this.inView(P) || !this.seen(P))
+  }
+
   /** Vendors behind the market carts. */
   private stalls() {
     const { streamer, player, people } = this.g
     for (const [k, n] of this.posts)
       if (n.gone || n.pos.distanceTo(player.pos) > 95 || n.mood !== 'calm') {
         if (n.mood === 'calm') this.drop(n)
+        // Whoever fled stays away for a while. Another one at once would only run too.
+        else this.vacant.set(k, this.g.time + 45)
         this.posts.delete(k)
       }
     if (this.g.view.sky.hour < 7 || this.g.view.sky.hour > 22) return
@@ -458,7 +472,7 @@ export class Crowd {
         const k = `${t.tx}:${t.tz}:${i}`
         if (this.posts.has(k)) continue
         const d = Math.hypot(t.stalls[i] - player.pos.x, t.stalls[i + 2] - player.pos.z)
-        if (d > 70 || d < 12) continue
+        if (d > 70 || !this.takes(k, t.stalls[i], t.stalls[i + 2], d)) continue
         const list = people.crowdFor('old').filter(l => people.info(l).sex === 'm')
         const n = this.spawnNpc(
           pick(list, hash(t.tx, t.tz, i)),

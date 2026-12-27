@@ -490,13 +490,15 @@ export class GameCamera {
     let room = hits > 1 ? Math.max(wall - 0.3, Math.min(0.2, wall * 0.6)) : far
     // With a wall close behind, the view climbs and looks down on the hero instead of ending up inside them.
     const tight = room < (this.steep > 0 ? 1.9 : 1.3) && this.aim < 0.05 && this.pitch < 0.25
+    // It takes less room to stay up than to climb, so the view never flips between the two.
+    const least = this.steep > 0 ? 1.7 : 2.1
     let steep = 0
     if (tight)
       for (const down of [0.45, 0.8, 1.1]) {
         const p = Math.max(this.pitch - down, -1.25)
         const c = Math.cos(p)
         const [dx, dy, dz] = [-Math.sin(yaw) * c, -Math.sin(p), -Math.cos(yaw) * c]
-        if (this.clear(ox, oy, oz, dx, dy, dz, away, left, right, ignore) < 2.1) continue
+        if (this.clear(ox, oy, oz, dx, dy, dz, away, left, right, ignore) < least) continue
         steep = this.pitch - p
         break
       }
