@@ -947,3 +947,7 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Shops, the cash machine, a home, food, a business: open with E, press keys at random, leave with Escape | You get out again | As it should | game | fine |
 | Tractor Tamasha: E at its marker | The start card | It opens, and the race starts | game | fine |
 | Walk a camel along a row of shops | It keeps to the street | The rider goes through the awnings, and the view jumps into the shop | game | open |
+| Watch the street where the causeway starts at Dudh Talai | Cars on the road | Cars and bikes drove with only their roofs above the tarmac | game | fixed |
+| Look for cows and goats near parked vehicles at 22 places | They stand beside them | Two cows and a goat stood inside one. They now walk round | game | fixed |
+| Start every story mission from the menu, quit it after 1 to 5 seconds, and walk | Free hands, a free view, nothing left over | As it should, in all of them | game | fine |
+| Scan 22 places for people in walls, in vehicles, in each other, or off the ground | None | One parked scooter in a shop's goods, and one person inside a parked jeep at Udaipole | game | open |
