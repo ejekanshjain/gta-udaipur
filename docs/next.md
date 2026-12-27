@@ -205,7 +205,9 @@ The ten that cost a newcomer the most, worst first:
 - Play on the real 75 Hz screen and watch the pacer. It was only tested at a 60 Hz cap and with simulated screens.
 - Heavy scenes cost 13 to 14 ms at full drawing size, against an aim of 10 ms. The pacer holds 75 fps by drawing at 60 to 68 percent of the window there.
 - Houses farther than 70 m are not drawn depth first, because the triangle budgets leave no room. A reach of 130 m saved another 1 to 2 ms in the bazaars.
-- Vehicles that fill the screen cost up to 5 ms. Their paint shader is heavy and draws both sides of every panel.
+- A bus and a jeep that fill the screen cost 2.3 ms at 1920x960. Skipping the dust pattern and the sky reflection on inner panel faces saved nothing measurable, so it was dropped. Drawing one side only still needs a pass over every model for panels that are one sheet thick.
+- The passes after the scene cost about 3.2 ms: the last one to the window 1.7, contact shade 0.8, the resolve 0.5, edge smoothing 0.35, glow 0.2. The last pass costs 1 ms more than its lookups explain. Find out why first.
+- The budget check still flips between runs. Surajpole draws 530,000 to 557,000 triangles against a budget of 550,000, and Fateh Sagar takes 12.3 to 13.5 ms against 13.2. Fix the crowd and traffic of a run, so that two runs draw the same street.
 - The hero's body moves one physics step of 16.7 ms behind the keys. A 120 Hz step would halve that.
 - `tools/stutter.mjs` ran only its first beat at 1920x960. Run the drives and the rain.
 
