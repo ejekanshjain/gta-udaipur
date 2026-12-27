@@ -200,7 +200,7 @@
         () => `${y.toFixed(2)} m, ${at(v.position)}`
       )
       const o = was.get(v)
-      const still = Math.abs(v.speed) < 0.4 && v !== p.vehicle
+      const still = Math.abs(v.speed) < 0.4 && v !== p.vehicle && v.mode === 'rest'
       if (o && still) {
         o.path = (o.path ?? 0) * Math.exp(-dt) + (o.was ? o.was.distanceTo(v.position) : 0)
         if (o.path > 0.12)

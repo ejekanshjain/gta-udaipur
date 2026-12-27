@@ -273,6 +273,27 @@ export class GameCamera {
     return hit?.timeOfImpact ?? reach
   }
 
+  /** Metres of free space along a line and beside it, wide enough for the whole view. */
+  private clear(
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    reach: number,
+    left: number,
+    right: number,
+    ignore: RAPIER.RigidBody | null
+  ) {
+    const [rx, rz] = [RIGHT.x, RIGHT.z]
+    return Math.min(
+      this.feel(x, y, z, dx, dy, dz, reach, ignore),
+      this.feel(x + rx * right, y, z + rz * right, dx, dy, dz, reach, ignore),
+      this.feel(x - rx * left, y, z - rz * left, dx, dy, dz, reach, ignore)
+    )
+  }
+
   /** Finds the spot under the crosshair before the camera moves. */
   private sightOn() {
     const { mark, ray } = this
@@ -474,17 +495,8 @@ export class GameCamera {
       for (const down of [0.45, 0.8, 1.1]) {
         const p = Math.max(this.pitch - down, -1.25)
         const c = Math.cos(p)
-        const open = this.feel(
-          ox,
-          oy,
-          oz,
-          -Math.sin(yaw) * c,
-          -Math.sin(p),
-          -Math.cos(yaw) * c,
-          away,
-          ignore
-        )
-        if (open < 2.1) continue
+        const [dx, dy, dz] = [-Math.sin(yaw) * c, -Math.sin(p), -Math.cos(yaw) * c]
+        if (this.clear(ox, oy, oz, dx, dy, dz, away, left, right, ignore) < 2.1) continue
         steep = this.pitch - p
         break
       }
@@ -496,7 +508,7 @@ export class GameCamera {
       fx = Math.sin(yaw) * cp
       fy = Math.sin(p)
       fz = Math.cos(yaw) * cp
-      const open = this.feel(ox, oy, oz, -fx, -fy, -fz, away, ignore)
+      const open = this.clear(ox, oy, oz, -fx, -fy, -fz, away, left, right, ignore)
       room = open < away ? Math.max(open - 0.3, Math.min(0.2, open * 0.6)) : far
     }
     // It stops at a wall at once, and eases back out.
