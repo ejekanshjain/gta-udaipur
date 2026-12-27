@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Animal } from '../animals'
-import type { Person } from '../people'
+import type { Action, Person } from '../people'
 import type { Cause } from '../people/ragdoll'
 import type { Vehicle } from '../vehicles'
 import { lip } from '../vehicles/digger'
@@ -377,6 +377,7 @@ export class Player {
     if (this.state === 'swim') this.wantSpeed = push * (sprint ? 2.6 : 1.7) * this.g.cheats.swim
     else if (sprint) this.wantSpeed *= this.g.cheats.run
     this.breathe(dt, input.held('crouch') && !this.frozen)
+    this.pastime(dt)
     this.haul(dt)
     const { cover } = this.g.combat
     if (cover.active) {
@@ -520,6 +521,43 @@ export class Player {
       this.person.stop('ladder', 0.15)
       const [x, z] = [l.x - l.nx * 0.75, l.z - l.nz * 0.75]
       this.swingOver(this.heading, x, l.roof + 0.03, z, 0.72, l.top + 0.3)
+    }
+  }
+
+  private waited = 0
+  private pastimes = 0
+  private hobby: Action | null = null
+
+  /** Left standing for a while, the hero reads the phone, dusts off, or takes a photo. Any key ends it at once. */
+  private pastime(dt: number) {
+    const { combat, input, police } = this.g
+    const calm =
+      this.state === 'foot' &&
+      this.grounded &&
+      this.wantSpeed === 0 &&
+      !this.frozen &&
+      !this.aiming &&
+      !combat.busy &&
+      combat.current === 'fists' &&
+      !combat.stealth.sneaking &&
+      !combat.cover.active &&
+      !police.stars &&
+      !input.hit('use')
+    if (!calm) {
+      this.waited = 0
+      if (this.hobby) this.person.stop(this.hobby, 0.15)
+      this.hobby = null
+      return
+    }
+    this.waited += dt
+    if (this.hobby && this.waited > 7) {
+      this.person.stop(this.hobby, 0.4)
+      this.hobby = null
+      this.waited = 0
+    } else if (!this.hobby && this.waited > 14) {
+      this.hobby = (['text', 'dust', 'photo'] as const)[this.pastimes++ % 3]
+      this.person.play(this.hobby, { upper: true })
+      this.waited = 0
     }
   }
 

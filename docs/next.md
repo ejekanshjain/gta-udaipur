@@ -90,7 +90,7 @@ Punches, the hook, both kicks, bat and blade swings, both jumps, the fall, the o
 - The stagger that leans a body away from a blow, by direction and strength. Two recorded flinches play under it, for the head and for the chest. The free libraries hold nothing larger: their knock-back is a fall to the ground, which the game does with physics. The CMU captures 22_12, 91_59, and 104_13 are stumbles and could carry the feet next.
 - Vault, wall climb, hang, pull-up, ladder, and dive. A recorded 1 m climb was tried and dropped: no plain wall could be found to film it on. The free sources hold no vault with the hands and no real ladder.
 - Aiming, recoil, and reloads beyond the pistol, and drawing a weapon. Code places the hands on long guns.
-- Idle life: weight shifts, looking around, and breathing after a sprint. None was added.
+- Idle life after a sprint and in rain. Left standing for 14 s, the hero reads the phone, dusts off, or takes a photo.
 
 Check these, which nobody has seen:
 
