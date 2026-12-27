@@ -37,7 +37,9 @@ export class Officer {
   ) {}
 
   get up() {
-    return this.n.alive && !this.n.gone && this.n.downFor === 0 && this.n.stunned <= 0
+    const { n } = this
+    // One who still climbs out of the jeep has no hands free.
+    return n.alive && !n.gone && n.downFor === 0 && n.stunned <= 0 && !n.act
   }
 
   /** Distance to the player. */
