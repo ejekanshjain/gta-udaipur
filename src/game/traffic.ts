@@ -82,7 +82,7 @@ const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
 
 /** Seconds that a driver waits for a gap. After that a knot has no way out, and they push through whatever is in the way. */
-const PATIENCE = 14
+const PATIENCE = 9
 
 /** What drives where, with how common each kind is. Two of every three vehicles in Udaipur have two wheels. */
 type Mix = Partial<Record<VehicleKind, number>>
@@ -784,7 +784,7 @@ export class Traffic {
     c.thinkAt = time + (far ? 0.28 : 0.13) + Math.random() * 0.07
     const reach = 9 + c.speed * 2.3
     if (c.blocked > 6) c.bold = time + 5
-    if (c.blocked > PATIENCE) c.pushes = time + 4
+    if (c.blocked > PATIENCE) c.pushes = time + 7
     const bold = time < c.bold
     SEEN.length = 0
     this.sample(c, c.s, P, FWD)
@@ -1014,6 +1014,8 @@ export class Traffic {
     c.s = at
     c.node = other(w, c.edge, c.node)
     c.blocked = c.shift = c.shiftTo = 0
+    // Nobody turns round on the spot without brushing past the ones beside them.
+    c.pushes = this.g.time + 5
     c.wrong = false
     return true
   }
