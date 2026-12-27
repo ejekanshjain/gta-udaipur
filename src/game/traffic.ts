@@ -945,9 +945,9 @@ export class Traffic {
         const gap = Math.max(0, f - long / 2 - l - (two ? 0.7 : 1.3))
         if (their < -0.8) {
           // Both use up the gap. Nobody pulls out when it will close within three seconds.
-          const closing = c.speed + 1.5 - their
+          const closing = Math.max(0, c.speed) + 1.5 - their
           if (across && raw && !stay && gap < closing * 3) shut = true
-          v = Math.min(v, Math.sqrt((6.4 * gap * (c.speed + 1)) / closing))
+          v = Math.min(v, Math.sqrt((6.4 * gap * (Math.max(0, c.speed) + 1)) / closing))
         } else v = Math.min(v, Math.sqrt(Math.max(0, their) ** 2 + 6.4 * gap))
       }
       if (shut) continue
@@ -1198,7 +1198,7 @@ export class Traffic {
     const { time, player } = this.g
     for (const c of this.cars) {
       if (c.v.mode !== 'rail') continue
-      if (time > c.thinkAt) this.think(c)
+      if (time > c.thinkAt && time >= c.backs) this.think(c)
       const hurry = time < c.scared || time < c.angry ? 1.7 : time < c.yields ? 1.25 : 1
       // Close to you every step counts. Further off a look now and then will do.
       const room = c.v.position.distanceToSquared(player.pos) < 8100 ? this.room(c) : 99

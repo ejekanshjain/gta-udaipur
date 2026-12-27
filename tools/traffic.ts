@@ -150,6 +150,7 @@ for (const [name, x, z] of PLACES) {
       traffic.step(H / 2)
       traffic.update(H)
       for (const c of traffic.cars) {
+        if (!Number.isFinite(c.x + c.z + c.speed)) throw new Error(`A ${c.v.kind} left the map.`)
         const t = c.speed < 0.3 ? (still.get(c.v) ?? 0) + H : 0
         still.set(c.v, t)
         worst = Math.max(worst, t)
