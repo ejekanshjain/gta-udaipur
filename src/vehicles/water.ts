@@ -46,6 +46,7 @@ export class Hull implements Drive {
     this.time += h
     const speed = b.speed
     let wet = 0
+    const here = env.water(p.x, p.z)
     for (const [x, z] of this.points) {
       const y = this.line
       const [px, py, pz] = [
@@ -53,7 +54,8 @@ export class Hull implements Drive {
         p.y + l.y * x + u.y * y + f.y * z,
         p.z + l.z * x + u.z * y + f.z * z
       ]
-      const top = env.water(px, pz)
+      // The bow can reach over the bank while the boat lies in shallow water. Without this it would sink to its seats.
+      const top = Math.max(here, env.water(px, pz))
       if (top === -Infinity) continue
       const deep = top + swell(px, pz, this.time) - py
       if (deep < -0.45) continue

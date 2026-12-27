@@ -34,6 +34,8 @@ export interface CameraTarget {
   nod: number
   /** Which way is up inside the vehicle. Null on foot. */
   up: THREE.Vector3 | null
+  /** Metres that a diver is below the surface of a lake. 0 for everybody else. */
+  dive: number
 }
 
 /** Third-person camera: orbit, over-the-shoulder aim, chase, and wall avoidance. */
@@ -86,8 +88,22 @@ export class GameCamera {
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
-    private readonly physics: Physics
+    private readonly physics: Physics,
+    /** Height of the lake at a point, or -Infinity on land. */
+    private readonly water: (x: number, z: number) => number
   ) {}
+
+  /**
+   * How far the view must move up or down to stay out of a lake, or to follow a diver under it. Over water it stops
+   * just above the surface. It passes through as the hero does, so you never see a lake from inside without diving.
+   */
+  private wade(eye: THREE.Vector3, dive: number) {
+    const level = this.water(eye.x, eye.z)
+    const under = THREE.MathUtils.smoothstep(dive, 0.35, 1.1)
+    const least = level + 0.22 - under * 4
+    const most = under > 0 ? level - 0.3 + (1 - under) * 4 : Number.POSITIVE_INFINITY
+    return THREE.MathUtils.clamp(eye.y, least, Math.max(least, most)) - eye.y
+  }
 
   /** Holds a film shot with a slow handheld drift. */
   private film(dt: number, s: { eye: THREE.Vector3; look: THREE.Vector3; fov: number }) {
@@ -470,6 +486,8 @@ export class GameCamera {
     }
     this.lift += (over - this.lift) * Math.min(1, dt * (over > this.lift ? 14 : 2.5))
     EYE.y += this.lift
+    const wade = this.wade(EYE, t.dive)
+    EYE.y += wade
     if (closing && !this.back) this.stayOn(EYE, yaw0, pitch0)
 
     this.shake *= Math.exp(-dt * 7)
@@ -490,7 +508,8 @@ export class GameCamera {
     const to = this.back ? null : this.forward
     c.lookAt(
       EYE.x + (to?.x ?? fx) * 10,
-      EYE.y + (to?.y ?? fy) * 10 - this.lift * 1.6,
+      // The hero stays in the picture while the lake holds the view up.
+      EYE.y + (to?.y ?? fy) * 10 - this.lift * 1.6 - (wade * 10) / Math.max(1.2, this.reach),
       EYE.z + (to?.z ?? fz) * 10
     )
     const tilt = this.roll + this.sway * 0.32

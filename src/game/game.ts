@@ -199,7 +199,9 @@ export class Game {
     this.input.onAway = () => this.pause('pause')
     document.addEventListener('visibilitychange', () => this.sound.hush(document.hidden))
     people.ground = (x, z) => this.surface(x, z)
-    this.camera = new GameCamera(view.camera, physics)
+    this.camera = new GameCamera(view.camera, physics, (x, z) =>
+      this.world.shoreAt(x, z) < 0 ? this.world.waterLevel(x, z) : Number.NEGATIVE_INFINITY
+    )
     this.crowd = new Crowd(this)
     this.traffic = new Traffic(this)
     this.owners = new Owners(this)
@@ -408,7 +410,10 @@ export class Game {
           this.fleet.remove(v)
         }
       const y = this.surface(s.x, s.z, s.y ?? undefined)
-      const v = this.fleet.spawn(s.ride, s.x, y + 0.5, s.z, s.heading, { mode: 'rest' })
+      const v = this.fleet.spawn(s.ride, s.x, y + 0.5, s.z, s.heading, {
+        mode: 'rest',
+        color: s.rideColor ?? undefined
+      })
       this.traffic.loose.add(v)
       p.sit(v)
       return
@@ -464,6 +469,7 @@ export class Game {
         v && !this.economy.rides.of(v) && !away && !flying && !v.wrecked && v.health > 0.3
           ? v.kind
           : null,
+      rideColor: v?.color ?? null,
       hour: this.view.sky.hour,
       money: this.money - (card ? this.economy.bill(card).fee : 0),
       done: [...this.missions.done],
@@ -1285,6 +1291,9 @@ export class Game {
         player.shell?.body ?? null
       )
     else this.camera.update(0.016, player.focus, input, this.settings, false, null)
+    const eye = view.camera.position
+    const lake = this.world.shoreAt(eye.x, eye.z) < 0 && this.world.waterLevel(eye.x, eye.z)
+    view.sky.murk = lake !== false && eye.y < lake ? 1 : 0
     shared.uSubject.value = player.inVehicle
       ? Math.min(16, view.camera.position.distanceTo(player.pos) - 1)
       : 0

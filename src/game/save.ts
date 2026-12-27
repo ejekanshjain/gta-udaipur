@@ -20,6 +20,8 @@ export interface Save {
   armour: number
   /** What you were driving. */
   ride: VehicleKind | null
+  /** Its colour. Null in older saves. */
+  rideColor: number | null
   hour: number
   money: number
   done: string[]
@@ -132,6 +134,7 @@ export function repair(raw: unknown): Save | null {
     health: within(s.health, 100, 1, 100),
     armour: within(s.armour, 0, 0, 100),
     ride: typeof s.ride === 'string' && Object.hasOwn(SPECS, s.ride) ? s.ride : null,
+    rideColor: typeof s.rideColor === 'number' ? within(s.rideColor, 0, 0, 0xffffff) : null,
     hour: within(s.hour, 9, 0, 23.99),
     money: Math.round(within(s.money, 0, 0, 1e12)),
     done: texts(s.done),

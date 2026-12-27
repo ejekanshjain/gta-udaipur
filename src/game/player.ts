@@ -149,7 +149,8 @@ export class Player {
     lean: 0,
     nod: 0,
     eye: new THREE.Vector3(),
-    up: null
+    up: null,
+    dive: 0
   }
   private readonly cabinUp = new THREE.Vector3()
 
@@ -242,6 +243,7 @@ export class Player {
   /** Where the camera should orbit. */
   get focus(): CameraTarget {
     const t = this.target
+    t.dive = this.state === 'swim' ? this.depth : 0
     if (this.g.camera.first) {
       this.person.bone('head').getWorldPosition(t.eye)
       const a = this.vehicle ? this.vehicle.heading : this.heading
@@ -282,7 +284,7 @@ export class Player {
     t.pedal = false
     t.distance = this.carried?.distance ?? (this.glide ? 10 : 3.5)
     // The view rises with the hero as they get to their feet.
-    const low = 0.8 * Math.min(1, this.person.getUpTime / 0.9)
+    const low = 0.8 * Math.min(1, this.person.getUpTime / 0.9) + 0.42 * this.stoop
     const lying = this.state === 'down' || this.state === 'dead'
     t.height = this.carried?.height ?? (lying ? 0.7 : 1.5 - low)
     // The view stays outside a bus or a lorry until the hero stands on the street.
@@ -819,6 +821,9 @@ export class Player {
         this.pos.y = floor + 0.005
         this.grounded = true
       }
+    } else if (this.state === 'swim') {
+      // A diver who touches the bed would stick to it and never come up.
+      this.pos.y = Math.max(this.pos.y, this.g.ground.at(this.pos.x, this.pos.z) + 0.05)
     }
     if (this.grounded) {
       if (!was) this.land()
@@ -931,7 +936,6 @@ export class Player {
   /** Places the body between physics steps and drives the animation. */
   update(dt: number, alpha: number) {
     const p = this.person
-    this.g.view.sky.murk = 0
     if (this.settling?.finish(dt)) this.settling = null
     if (this.state === 'boarding') this.board(dt)
     else if (this.state === 'riding') this.g.riding.update(dt, alpha)
@@ -941,7 +945,11 @@ export class Player {
       this.pos.copy(p.position)
       // You are up again as soon as the body lies still, and sooner still when you push to move.
       const wait = this.eager ? 0.55 : 1.1
-      if (this.health > 0 && ((p.resting && this.down > wait) || this.down > 6)) {
+      if (this.health > 0 && this.down > 0.3 && this.sunk > 0.25) {
+        // Water wakes you. You come up and swim from where you went in.
+        p.recover(3)
+        this.place(this.pos.x, this.pos.z, this.heading, this.pos.y - 0.9)
+      } else if (this.health > 0 && ((p.resting && this.down > wait) || this.down > 6)) {
         this.unwedge()
         this.place(
           this.pos.x,
@@ -986,9 +994,6 @@ export class Player {
       p.root.position.lerpVectors(this.last, this.pos, alpha)
       p.root.rotation.set(0, this.heading, 0)
       const swims = this.state === 'swim'
-      const eye = this.g.view.camera.position
-      const wet = swims && this.depth > 0.1 && eye.y < this.g.world.waterLevel(eye.x, eye.z)
-      if (wet) this.g.view.sky.murk = 1
       const under = swims && this.depth > 0.2
       // Head first on the way down, and nose up on the way back to the air.
       const tip = under ? THREE.MathUtils.clamp(-this.vy * 0.55, -0.7, 1.05) : 0
@@ -1036,6 +1041,9 @@ export class Player {
         const left = this.vel.x * cs - this.vel.z * sn
         p.locomote(this.speed, aim && this.speed > 0.2 ? Math.atan2(left, fwd) : 0)
         p.crouch = this.g.combat.stealth.low && this.grounded
+        // Behind cover the view stays high enough to see over the wall.
+        const knees = p.crouch && !this.g.combat.cover.active ? 1 : 0
+        this.stoop += (knees - this.stoop) * Math.min(1, dt * 9)
         p.limp = THREE.MathUtils.clamp((40 - this.health) / 40, 0, 0.9)
         this.notice(dt)
         this.footsteps()
@@ -1044,6 +1052,18 @@ export class Player {
     if (this.health > 0 && this.health < 45 && this.g.time - this.hurtAt > 7)
       this.health = Math.min(45, this.health + dt * 3)
   }
+
+  /** Metres that the hips of a fallen hero lie under a lake too deep to stand in, or a negative number. */
+  private get sunk() {
+    const { x, y, z } = this.pos
+    const { world, ground } = this.g
+    if (world.shoreAt(x, z) >= 0) return -1
+    const level = world.waterLevel(x, z)
+    return level - ground.at(x, z) > 1.3 ? level - y : -1
+  }
+
+  /** 0 to 1 as the view sinks with bent knees. */
+  private stoop = 0
 
   private noticeAt = 0
   private noticed: Npc | Vehicle | null = null

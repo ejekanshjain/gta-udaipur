@@ -54,13 +54,18 @@ void main() {
 const FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uSunDir, uSunColor, uHaze, uHazeSun;
-uniform float uNight, uDisc, uMoon, uFlash, uDeep, uGold, uDust;
+uniform float uNight, uDisc, uMoon, uFlash, uDeep, uGold, uDust, uMurk;
 uniform vec3 uBounce, uWall;
 ${SKY_GLSL}
 ${CLOUD_GLSL}
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main() {
   vec3 d = normalize(vDir);
+  if (uMurk > 0.0) {
+    // From inside a lake there is only green water, brighter towards the surface.
+    gl_FragColor = vec4(uHaze * (1.0 + 2.2 * smoothstep(0.0, 1.0, d.y)), 0.0);
+    return;
+  }
   vec3 c = skyPhoto(d);
   // A low sun deepens the colours.
   c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, mix(1.15, 1.0, max(uPale.x, max(smoothstep(0.5, 1.0, uNight), uCloudy)))));
@@ -182,6 +187,7 @@ export class Sky {
   flash = 0
   /** 1 while the camera is under the surface of a lake, which is green and hides everything past a few metres. */
   murk = 0
+  private readonly murky = { value: 0 }
   /** Height of the nearest lake, where mist settles. */
   mistLevel = 0
   exposure = 0.5
@@ -206,7 +212,8 @@ export class Sky {
         uMoon: this.moonPhase,
         uFlash: this.flashGlow,
         uGold: this.gold,
-        uDust: this.dusty
+        uDust: this.dusty,
+        uMurk: this.murky
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
@@ -402,6 +409,7 @@ export class Sky {
       high.r + high.g + high.b + shared.uHaze.value.r + shared.uHaze.value.g + shared.uHaze.value.b
     this.envGain = this.envLevel ? THREE.MathUtils.clamp(this.level / this.envLevel, 0.5, 2) : 1
     this.scene.environmentIntensity *= this.envGain
+    this.murky.value = this.murk
     if (this.murk) {
       shared.uHaze.value.setRGB(0.05, 0.085, 0.055).multiplyScalar(0.15 + 0.85 * day)
       shared.uHazeSun.value.copy(shared.uHaze.value).multiplyScalar(1.5)
@@ -414,6 +422,8 @@ export class Sky {
 
   /** Re-renders reflections for cars and glass when the light has clearly changed. Returns true when it did. */
   refreshReflections() {
+    // From inside a lake the sky is only water.
+    if (this.murk) return false
     const air = this.cloud + this.dust
     if (Math.abs(this.hour - this.envAt) < 0.15 && Math.abs(air - this.envAir) < 0.12) return false
     this.envAt = this.hour

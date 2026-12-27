@@ -121,7 +121,10 @@ export function cityMaterial(
         // A wire is a flat ribbon, marked by its v, with its slope in u. It turns about its length to face you.
         if (uv.y > 0.5) {
           vec3 along = vec3(-normal.z, 0.0, normal.x) * sign(normal.y) + vec3(0.0, 0.7 * uv.x, 0.0);
-          transformed += normalize(cross(along, eye) + vec3(0.0, 1e-4, 0.0)) * sign(normal.y) * wide - normal * r * 1.4;
+          vec3 across = cross(along, eye) + vec3(0.0, 1e-4, 0.0);
+          // Behind a tall lorry the view rises among the cables. One that comes close thins away instead of crossing it.
+          wide *= smoothstep(0.7, 2.6, length(across) / length(along));
+          transformed += normalize(across) * sign(normal.y) * wide - normal * r * 1.4;
         } else transformed += normal * (wide - r);
         if (least > r) {
           vTint.rgb = mix(vTint.rgb, vec3(0.72), 0.5 * (1.0 - r / least));
