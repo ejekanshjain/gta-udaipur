@@ -160,7 +160,12 @@ export class Life {
       if (!big && this.parked(s.x, s.z)) continue
       if (this.scenes.some(o => Math.hypot(o.x - s.x, o.z - s.z) < (big ? 24 : 14))) continue
       // Where you see it once you turn round, if there is such a place.
-      if (i < 9 && !g.clearView(player.pos, V.set(s.x, g.surface(s.x, s.z) + 1.4, s.z))) continue
+      if (
+        i < 9 &&
+        g.night < 0.5 &&
+        !g.clearView(player.pos, V.set(s.x, g.surface(s.x, s.z) + 1.4, s.z))
+      )
+        continue
       return s
     }
     return null
