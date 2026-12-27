@@ -51,6 +51,8 @@ interface Chat {
   lines: Line[]
   next: number
   at: number
+  /** When the next one takes a turn at talking with their hands, out of earshot. */
+  turn: number
 }
 
 export interface Casting {
@@ -651,7 +653,7 @@ export class Talk {
       people[i].person.speech = 0
       cast.set(v, people[i])
     })
-    this.chats.push({ cast, lines: c.lines, next: 0, at: 0 })
+    this.chats.push({ cast, lines: c.lines, next: 0, at: 0, turn: 0 })
   }
 
   /** Whether someone stands in a chat, where their eyes follow whoever speaks. */
@@ -676,7 +678,10 @@ export class Talk {
         chats.splice(i, 1)
         continue
       }
-      if (near > 9 || g.time < c.at || this.talking || store.state.cinema) continue
+      const quiet = near > 9 || g.time < c.at || this.talking || store.state.cinema
+      // Out of earshot, or between two talks, they go on with their hands.
+      if (quiet && near < 60 && g.time > c.turn && g.time > c.at - 88) this.gesticulate(c)
+      if (quiet) continue
       if (c.next >= c.lines.length) {
         // They have said it all. Much later they find something to talk about again.
         c.next = 0
@@ -691,6 +696,7 @@ export class Talk {
       const t = this.utter(s, line, false, 1)
       c.at = g.time + t + 0.35
       const a: Action = /laugh/.test(line.emotion) ? 'laugh' : 'talk'
+      c.turn = c.at + 3
       n.person.play(a, { loop: true })
       // The others stop talking with their hands, watch the speaker, and nod now and then.
       for (const o of c.cast.values()) {
@@ -700,6 +706,27 @@ export class Talk {
         this.later(t * (0.5 + Math.random() * 0.5), () => o.person.agree())
       }
       n.person.lookAt(null)
+    }
+  }
+
+  /** Someone in a group takes the next turn, too far off to hear, and the others watch and nod. */
+  private gesticulate(c: Chat) {
+    const all = [...c.cast.values()]
+    const n = all[Math.floor(Math.random() * all.length)]
+    const t = 3 + Math.random() * 4
+    c.turn = this.g.time + t
+    const r = Math.random()
+    n.person.play(r < 0.1 ? 'laugh' : r < 0.2 ? 'quarrel' : 'talk', { loop: true })
+    n.person.lookAt(null)
+    for (const o of all) {
+      if (o === n) continue
+      o.person.play('listen', { loop: true })
+      o.person.lookAt(V.copy(n.pos).setY(n.pos.y + n.person.eyeHeight))
+      const say = Math.random()
+      this.later(t * (0.3 + Math.random() * 0.6), () => {
+        if (say < 0.45 && o.person.playing('listen'))
+          o.person.play(say < 0.35 ? 'nod' : 'refuse', { upper: true })
+      })
     }
   }
 

@@ -83,6 +83,7 @@ export type Action =
   | 'quarrel'
   | 'ponder'
   | 'refuse'
+  | 'nod'
   | 'sitKnees'
   | 'stomp'
   | 'beatDown'
@@ -238,6 +239,7 @@ export const ACTIONS: Record<Action, ActionInfo> = {
   quarrel: { clips: ['row'], loop: true, fade: 0.35, speaks: true },
   ponder: { clips: ['ponder'], loop: true, fade: 0.4 },
   refuse: { clips: ['deny'], fade: 0.3 },
+  nod: { clips: ['_nod'], fade: 0.3 },
   // On the ground with the knees up, the root on the surface.
   sitKnees: { clips: ['sitKnees'], loop: true, fade: 0.45 },
   // On someone who lies on the ground.
