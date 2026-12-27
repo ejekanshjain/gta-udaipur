@@ -173,9 +173,9 @@ export function street({ clips, put, read, make, at, loop, thin, gait, cut, auth
     thin(
       author(above(loop(read('s_stir'), 4)), 'm', g => {
         pitch(g, BONE.Spine, 0.14)
-        shift(g, 'R', 0, -0.2, 0.05)
+        shift(g, 'R', -0.16, -0.2, 0.05)
         shift(g, 'L', 0.06, -0.24, -0.12)
-        tool(g, [0.12, -0.55, 0.83], [0, 0.83, 0.55])
+        tool(g, [0.04, -0.62, 0.78], [0, 0.78, 0.62])
       }),
       2
     )

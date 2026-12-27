@@ -371,23 +371,21 @@ export class Crowd {
       return
     }
     if (n.person.isChild) return
-    // Alone: on the phone, over a glass of tea or the paper, or down on the kerb.
+    // Alone: on the phone, over a glass of tea, or down on the kerb.
     const old = this.areaKind(n.pos.x, n.pos.z) !== 'modern' && n.person.info.sex === 'm'
-    const upper = r < 0.86 || !old
+    const upper = r < 0.8 || !old
     const what: Action =
-      r < 0.7
+      r < 0.67
         ? 'text'
-        : r < 0.76
+        : r < 0.71
           ? 'phone'
           : !old
             ? 'ponder'
-            : r < 0.82
+            : r < 0.8
               ? 'chai'
-              : r < 0.86
-                ? 'paper'
-                : r < 0.93
-                  ? 'squat'
-                  : 'sitKnees'
+              : r < 0.9
+                ? 'squat'
+                : 'sitKnees'
     n.person.play(what, { loop: true, upper })
   }
 
