@@ -19,6 +19,10 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 ## Known Faults
 
 - Nobody has filmed boarding the open jeep over its sill.
+- Getting into vehicles, praying, pouring tea, squatting, sitting cross-legged, weighing, and hammering on the ground are still keyed by hand. No free recording of them was found. `tools/clips/takes.mjs` lists what is recorded.
+- Nobody has filmed boarding a boat, or the climb into a high cab, since both got faster.
+- The recordings hold no fingers, so hands in the recorded clips keep one loose pose.
+- A man who reads the paper shows no paper in his hand, so the crowd does not use that pose.
 - A minibus or bus seen from 30 m shows its doors shut even while someone climbs in.
 - The digger's front bucket lifts and throws cars and bikes. Its rear arm still does nothing, and the arms' shapes for collisions stay where they were.
 - For the world agent: `src/world/landmarks/clear.ts` now keeps a strip clear at every stunt ramp, read from `JUMPS`.

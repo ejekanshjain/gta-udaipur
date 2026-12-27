@@ -284,6 +284,8 @@ export class Crowd {
         this.g.solidAt(P.x, P.z, P.y - 1)
       )
         continue
+      // The first tries look for a place in the open around you, not behind the houses.
+      if (i < 3 && !this.seen(P)) continue
       // shirt_3 comes in Veer's colours, so it stays out of the crowd.
       const list = people.crowdFor(this.areaKind(P.x, P.z)).filter(l => l !== 'shirt_3')
       const hour = this.g.view.sky.hour

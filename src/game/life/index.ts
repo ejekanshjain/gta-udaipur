@@ -20,6 +20,7 @@ const PRAYERS: [number, number, number][] = [
   [52, -352, -1.57],
   [-138, -404, -1.57]
 ]
+const V = new THREE.Vector3()
 /** How far a scene lives from you before it goes away. */
 const FAR = 115
 
@@ -127,9 +128,9 @@ export class Life {
     const big = BIG.has(kind)
     const { g } = this
     const { world: w, player, crowd } = g
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 14; i++) {
       const a = Math.random() * Math.PI * 2
-      const r = (big ? 48 : 28) + Math.random() * 42
+      const r = (big ? 48 : 16) + Math.random() * 40
       const hit = w.nearestRoad(
         player.pos.x + Math.sin(a) * r,
         player.pos.z + Math.cos(a) * r,
@@ -154,10 +155,12 @@ export class Life {
         side
       }
       const d = Math.hypot(s.x - player.pos.x, s.z - player.pos.z)
-      if (d < (big ? 40 : 22) || (d < 75 && crowd.sees(s.x, s.z))) continue
+      if (d < (big ? 40 : 13) || (d < 75 && crowd.sees(s.x, s.z))) continue
       if (!big && g.solidAt(s.x, s.z, g.surface(s.x, s.z))) continue
       if (!big && this.parked(s.x, s.z)) continue
-      if (this.scenes.some(o => Math.hypot(o.x - s.x, o.z - s.z) < 24)) continue
+      if (this.scenes.some(o => Math.hypot(o.x - s.x, o.z - s.z) < (big ? 24 : 14))) continue
+      // Where you see it once you turn round, if there is such a place.
+      if (i < 9 && !g.clearView(player.pos, V.set(s.x, g.surface(s.x, s.z) + 1.4, s.z))) continue
       return s
     }
     return null
