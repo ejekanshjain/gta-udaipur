@@ -747,7 +747,7 @@ export class Traffic {
     c.s += THREE.MathUtils.clamp(gone, 0, c.speed * h * 1.6 + 0.02)
     const ground = this.g.ground.at(c.x, c.z) + 0.012
     // A bridge lies above the ground. Where it meets a street its height can fall below the tarmac.
-    const y = P.y > ground + 0.5 ? P.y : ground
+    const y = P.y > ground + 0.25 ? P.y : ground
     // The flying traffic cheat lifts every lane to its own height.
     const up = this.lift * (5 + ((c.x * 0.013 + c.z * 0.017) % 1) * 2 + (c.v.seed % 7))
     const rise = up ? h * 0.8 : c.y - y > 1 ? h * 2 : h * 14
