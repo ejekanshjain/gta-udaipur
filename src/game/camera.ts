@@ -432,7 +432,7 @@ export class GameCamera {
     this.climb += (t.climb - this.climb) * Math.min(1, dt * 3)
     this.trail += (t.speed - this.trail) * Math.min(1, dt * 2.2)
     this.back = input.held('lookBack') ? 1 : 0
-    const follow = 1 - Math.exp(-dt * (16 + Math.abs(t.speed) * 30))
+    const follow = 1 - Math.exp(-dt * (22 + Math.abs(t.speed) * 30))
     this.at.x += (t.x - this.at.x) * follow
     this.at.z += (t.z - this.at.z) * follow
     this.at.y += (t.y - this.at.y) * (1 - Math.exp(-dt * 10))

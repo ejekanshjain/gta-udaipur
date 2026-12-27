@@ -157,7 +157,7 @@ export class Wheels implements Drive {
     const v = Math.max(1, Math.abs(speed))
     const to = Math.max(-1, Math.min(1, input.steer))
     const back = to * this.hand < 0 || Math.abs(to) < Math.abs(this.hand)
-    this.hand += clamp(to - this.hand, (back ? 13 : Math.max(5.4, 8.4 - v * 0.14) * this.wrist) * h)
+    this.hand += clamp(to - this.hand, (back ? 13 : Math.max(4.6, 8.8 - v * 0.17) * this.wrist) * h)
     // The first moments of a press turn gently, more so at speed. A tap is a small correction and a hold is a bend.
     // The stick of a controller already knows small from large, so it only gets the gentle start near its middle.
     const soft = Math.abs(this.hand) ** (1 + Math.min(CURVE, v * 0.06))

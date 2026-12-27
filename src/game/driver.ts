@@ -551,7 +551,7 @@ export class Driver {
     const { v } = this
     const i = v.input
     // Steer right is positive, and heading grows to the left.
-    i.steer = clamp(-a * 2, -1, 1)
+    i.steer = clamp(-a * (v.spec.class === 'bike' ? 3 : 2), -1, 1)
     i.throttle = clamp((want - v.speed) * 0.35, -1, 1)
     i.handbrake = (want < 0.2 && Math.abs(v.speed) < 2) || (Math.abs(a) > 1.1 && v.speed > 9)
     if (want < 0) {
