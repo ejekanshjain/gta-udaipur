@@ -990,3 +990,6 @@ Measured in the running game at a 60 Hz cap on medium, with real mouse moves eve
 | Tractor Tamasha to its end, with keys, along the yellow line | A line to the finish | The line stopped at the last bend, 73 m before the finish. It now ends at the finish in every race. Gold, first of four, in 3:36 | game, sped up | fixed |
 | Aim beside a bus, on every side of you | The view stays at the shoulder | As it should | game | fine |
 | Aim with your back flat against a wall | The hero stays in the picture | The aiming view is too close, and the hero leaves it until you let go | game | open |
+| Jog on open ground, release W | A braking step and a settle, feet that hold the ground | The recorded stop plays. Both feet hold within 2 cm for 0.7 s, then one shuffles 7 to 14 cm into the idle stance | game | open |
+| Sprint, release W and Shift | The same, over a longer distance | The lean snaps upright in one 60 ms frame, then the recorded settle plays. One run of two measured a 33 cm foot slide | game | open |
+| Release W at a jog, press W, S, or A 150 ms later | The stop breaks off and the hero moves | The stop is gone within 140 ms and the hero moves at 2.7 to 3 m/s | game | fine |
