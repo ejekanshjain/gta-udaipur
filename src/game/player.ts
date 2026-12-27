@@ -181,7 +181,7 @@ export class Player {
 
   /** Puts the hero on the ground at a point, on foot. */
   place(x: number, z: number, heading: number, y = this.g.surface(x, z)) {
-    // A trip can start while you lie on the street. The fallen body must come along.
+    // A trip can start while you lie on the street, and after a death it always does. The body must come along at once.
     if (this.person.ragdolling) this.person.recover(9)
     this.stand(x, z, heading, y)
   }
@@ -1660,7 +1660,6 @@ export class Player {
   revive(x: number, z: number, heading: number) {
     this.health = 100
     this.armour = 0
-    this.person.recover()
     this.place(x, z, heading)
   }
 

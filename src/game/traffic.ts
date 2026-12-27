@@ -1219,7 +1219,7 @@ export class Traffic {
           Math.min(1, dt)
         if (
           (!ok && this.pathLength(c) - c.s < 3) ||
-          (c.blocked > 6 && !this.inView(c.v.position))
+          (c.blocked > 6 && d > 40 && !this.inView(c.v.position))
         ) {
           this.drop(i)
           continue
