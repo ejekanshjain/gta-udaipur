@@ -937,7 +937,7 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Die, and wake up at the hospital | You stand there | No hero for the first second | game | fixed |
 | Save in a white car and load | The same car | It came back blue | game | fixed |
 | Turn round with your back to a wall | You see yourself | The view ended up in the hero's head. It now climbs and looks down where there is room. Flat against a wall there is none, and the hero still leaves the picture | game | open |
-| Let the view close in on the hero with a rifle in hand | Both hide, or neither | The body hid and the rifle hung in the air | game | fixed |
+| Let the view close in on the hero with a rifle in hand | Both hide, or neither | The body hid and the rifle hung in the air | game | fixed, not seen again |
 | Crouch and aim | The hero kneels in the left third | Only the top of the head showed | game | fixed |
 | Climb a ladder on a house with a ledge | A free climb | The hero passed through the ledge, and the view jumped into the wall. Such walls get no ladder now | game | fixed |
 | Drive a lorry down a lane with cables | A clear view | Thick cables crossed it. They thin out close to the camera now | game | fixed |
@@ -952,8 +952,8 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Start every story mission from the menu, quit it after 1 to 5 seconds, and walk | Free hands, a free view, nothing left over | As it should, in all of them | game | fine |
 | Scan 22 places for people in walls, in vehicles, in each other, or off the ground | None | One parked scooter in a shop's goods, and one person inside a parked jeep at Udaipole | game | open |
 | Park across a busy road and wait | A queue | Collisions halve too, from 6.3 pairs to 3.8, but whoever stands right behind your car waits up to a minute | the real traffic code at speed | open |
-| Get arrested while crouched | You stand at the police station | You came out crouched | game | fixed |
+| Get arrested while crouched | You stand at the police station | You came out crouched | game | fixed, not seen again |
 | Crash a helicopter into a house and bail out 12 m up, dig on a platform, walk to the train | Falls, bumps, no odd states | As it should. The 12 m fall costs only 6 points, because the body tumbles | game | fine |
 | Shoot beside an auto stand or a row of market carts | The drivers and keepers run | They ran, and a new one appeared on the spot every second, took fright, and ran too. The post now stays empty for 45 s, and nobody takes one while you watch | game | fixed |
-| Get arrested while an officer holds your door, then walk on | No old prompts | "An officer has your door" stayed on screen after the release | game | fixed |
+| Get arrested while an officer holds your door, then walk on | No old prompts | "An officer has your door" stayed on screen after the release | game | fixed, not seen again |
 
