@@ -50,6 +50,10 @@ const CITY_VERTEX = /* glsl */ `
           vTint.rgb = mix(vTint.rgb, vec3(0.72), 0.5 * (1.0 - r / least));
         }
       }
+      if (abs(meta.x - ${L.GOODS}.0) < 0.5 && transformed.y > cameraPosition.y - 0.9) {
+        // Cloth that hangs before a shop lifts like a curtain while the lens passes, or it would fill the picture.
+        transformed.y += 1.7 * smoothstep(1.3, 0.75, length(transformed.xz - cameraPosition.xz));
+      }
       if (meta.z > 0.5) {
         float w = meta.z / 255.0;
         transformed.y += sin(uTime * 5.0 + position.x * 2.0) * 0.12 * w;
