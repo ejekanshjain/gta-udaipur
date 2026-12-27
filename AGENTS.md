@@ -51,17 +51,18 @@ Judge motion in strips, not single shots. Slow the game down, take a frame every
 
 ## Performance Budget
 
-The reference machine has Intel UHD 730 graphics. The target is 60 fps at 1600x900 on medium, and 45 on high.
+The reference machine has Intel UHD 730 graphics and a 1920x1080 screen at 75 Hz. The target on medium is 75 fps in a 1920x960 window, which leaves 13.3 ms a frame. The aim for every scene is 10 ms of graphics card time.
 
-Measured on medium with `bun tools/bench.mjs`, with the graphics card to itself:
+`bun tools/bench.mjs` measures at 1920x960 with no refresh cap. A capped run hides the true cost, because the graphics card slows its clock whenever it has time to spare.
 
-| Scene | fps | Slowest 1% | Graphics card ms |
-| --- | --- | --- | --- |
-| Jagdish Chowk with 74 people, rainy night in the bazaar with 85 | 60 | 45, 52 fps | 14 |
-| Bada Bazaar, Fateh Sagar, Delhi Gate, Surajpole | 60 | 43 to 54 fps | 12 to 13 |
-| City drive at 90 km/h | 60 | 47 fps | 12 |
-| High: Jagdish Chowk, drive, Fateh Sagar, Bada Bazaar | 46, 49, 52, 53 | 34 to 39 fps | 17 to 20 |
-| Low: the same four | 60 | 50 to 57 fps | 11 to 12 |
+Measured on medium at full drawing size, with the graphics card to itself:
+
+| Scene | Graphics card ms | Uncapped fps |
+| --- | --- | --- |
+| Jagdish Chowk with 74 people | 14.6 | 66 |
+| Rainy night in the bazaar | 14.3 | 66 |
+| Bada Bazaar, Fateh Sagar, city drive at 90 km/h | 12.3 to 12.9 | 72 to 75 |
+| Delhi Gate, Surajpole, on the lake | 10.5 to 11 | 89 to 90 |
 
 - Run `bun tools/bench.mjs --check` alone on the graphics card before you land anything visible. It takes under two minutes and fails when a scene goes over its budget of triangles, draw calls, or graphics card time. It names what draws the most there. Make your change cheaper, and leave the budgets alone.
 - Run `bun tools/bench.mjs --label name` before and after any change to drawing or streaming. `--table before after` compares two runs, and each long frame names the system that caused it.
