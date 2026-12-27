@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { gamepad } from '../game/gamepad'
 import { type Blip, store, useGame } from '../game/store'
-import { fitCanvas, reducedMotion, useFrame } from './frame'
+import { boxOf, fitCanvas, reducedMotion, useFrame } from './frame'
 import { BLIPS, blipSprite, Icon } from './icons'
 import { Cap, PadCap } from './Keys'
 import { sound, usePad } from './nav'
@@ -141,9 +141,9 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     if (!w || !c) return 24
     const wide = w.h.nx * w.h.tile
     const tall = w.h.nz * w.h.tile
-    if (compact) return Math.min(wide / c.clientWidth, tall / c.clientHeight)
+    if (compact) return Math.min(wide / boxOf(c)[0], tall / boxOf(c)[1])
     const e = edge.current
-    return Math.max(wide / (c.clientWidth - e.l - e.r), tall / (c.clientHeight - e.t - e.b))
+    return Math.max(wide / (boxOf(c)[0] - e.l - e.r), tall / (boxOf(c)[1] - e.t - e.b))
   }
 
   /** Zooms while the world point under (sx, sy) stays put. Coordinates are CSS pixels from the centre. */
@@ -182,8 +182,8 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
     if (at)
       store.send({
         do: 'teleport',
-        x: m.x + (at.x - c.clientWidth / 2) * m.mpp,
-        z: m.z + (at.y - c.clientHeight / 2) * m.mpp
+        x: m.x + (at.x - boxOf(c)[0] / 2) * m.mpp,
+        z: m.z + (at.y - boxOf(c)[1] / 2) * m.mpp
       })
     else store.send({ do: 'teleport', x: w?.x ?? m.x, z: w?.z ?? m.z })
   }
@@ -216,7 +216,7 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
   useFrame(dt => {
     const c = canvas.current
     const w = getWorld()
-    if (!c || !w || !c.clientWidth) return
+    if (!c || !w || !boxOf(c)[0]) return
     const m = cam.current
     const s = store.state
     const oldWidth = c.width
@@ -250,7 +250,7 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
       if (x && !m.lastX && s.waypoint) store.send({ do: 'clearWaypoint' })
       m.lastX = x
       const y = !!p.buttons[3]?.pressed
-      if (y && !m.lastY) jump({ x: c.clientWidth / 2, y: c.clientHeight / 2 })
+      if (y && !m.lastY) jump({ x: boxOf(c)[0] / 2, y: boxOf(c)[1] / 2 })
       m.lastY = y
     }
     if (kx || ky) {
@@ -268,8 +268,8 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
       m.vz *= slow
     }
     m.tmpp = Math.max(CLOSEST, Math.min(widest(), m.tmpp))
-    const hx = (c.clientWidth / 2) * m.tmpp
-    const hz = (c.clientHeight / 2) * m.tmpp
+    const hx = (boxOf(c)[0] / 2) * m.tmpp
+    const hz = (boxOf(c)[1] / 2) * m.tmpp
     const { x0, z0, nx, nz, tile } = w.h
     const e = edge.current
     const keep = (v: number, lo: number, hi: number) =>
@@ -530,8 +530,8 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
             if (d.gap)
               zoom(
                 d.gap / gap,
-                (a.x + b.x) / 2 - c.clientWidth / 2,
-                (a.y + b.y) / 2 - c.clientHeight / 2
+                (a.x + b.x) / 2 - boxOf(c)[0] / 2,
+                (a.y + b.y) / 2 - boxOf(c)[1] / 2
               )
             d.gap = gap
           }
@@ -543,7 +543,7 @@ export function MapView({ compact, start }: { compact?: boolean; start?: boolean
           const alone = d.pointers.size === 1
           d.pointers.delete(e.pointerId)
           d.gap = 0
-          if (alone && d.moved < 6) place(p.x - c.clientWidth / 2, p.y - c.clientHeight / 2)
+          if (alone && d.moved < 6) place(p.x - boxOf(c)[0] / 2, p.y - boxOf(c)[1] / 2)
         }}
         onDoubleClick={e => {
           const r = e.currentTarget.getBoundingClientRect()

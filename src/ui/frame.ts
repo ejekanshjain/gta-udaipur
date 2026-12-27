@@ -44,14 +44,20 @@ const watch = new ResizeObserver(list => {
   for (const e of list) boxes.set(e.target, [e.contentRect.width, e.contentRect.height])
 })
 
-/** Sizes a canvas to its box. Returns the pixel ratio. */
-export function fitCanvas(c: HTMLCanvasElement, max = 2) {
+/** Width and height of an element's box in CSS pixels, as the page last laid it out. Reading it costs no layout. */
+export function boxOf(c: Element) {
   let box = boxes.get(c)
   if (!box) {
     box = [c.clientWidth, c.clientHeight]
     boxes.set(c, box)
     watch.observe(c)
   }
+  return box
+}
+
+/** Sizes a canvas to its box. Returns the pixel ratio. */
+export function fitCanvas(c: HTMLCanvasElement, max = 2) {
+  const box = boxOf(c)
   const ratio = Math.min(max, devicePixelRatio || 1)
   const w = Math.round(box[0] * ratio)
   const h = Math.round(box[1] * ratio)
