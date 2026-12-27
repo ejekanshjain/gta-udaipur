@@ -14,9 +14,12 @@ bun run test
 bun run check       # Biome lint and format. Run it on files you touch.
 bun run build
 bun tools/shoot.mjs my_script.mjs   # headless screenshots on the real GPU
+bun tools/traffic.ts                # counts traffic that drives into itself, without a browser
 ```
 
 Look at your work. After any visual change, take screenshots with `tools/shoot.mjs` and view them. Fix what looks wrong before you call it done.
+
+Load `tools/watch.js` into the page while you play. It lists what jumps, sinks, pops in, or stands inside something.
 
 Judge motion in strips, not single shots. Slow the game down, take a frame every 60 ms, and lay the frames side by side. A test that says a punch connected does not show that it looks right.
 

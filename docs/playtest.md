@@ -932,7 +932,7 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Swim down to the bed of the lake and let go | You come up | You stuck to the bed for good | game | fixed |
 | Jump from a speedboat at 60 km/h | You swim | Your own boat ran you over: "A vehicle ran you over". Now it costs 15 points, and you swim after half a second | game | fixed |
 | Leave a boat by the steps with its bow over the bank | It floats | It sank to its seats, with the lake inside | game | fixed |
-| Stand in the way on the lake road, and at five other busy places | Traffic queues | Vehicles drove into each other: an auto's roof stuck out of a red car. 2.6 pairs at a time over five places, now 0.3. Streets keep 92% of their flow, and the longest wait at Delhi Gate is 25 s | game, and the real traffic code at speed | fixed |
+| Stand in the way on the lake road, and at five other busy places | Traffic queues | Vehicles drove into each other: an auto's roof stuck out of a red car. 4.5 pairs at a time over five places together, now 0.9. 87 to 94% of the vehicles keep moving, and the longest wait is 24 s, about as before. `bun tools/traffic.ts` counts it in ten seconds | game, and the real traffic code at speed | fixed |
 | Get knocked down and call a taxi before you are up | You step out of it | You arrived invisible, and the body stayed behind | game | fixed |
 | Die, and wake up at the hospital | You stand there | No hero for the first second | game | fixed |
 | Save in a white car and load | The same car | It came back blue | game | fixed |
@@ -951,3 +951,6 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Look for cows and goats near parked vehicles at 22 places | They stand beside them | Two cows and a goat stood inside one. They now walk round | game | fixed |
 | Start every story mission from the menu, quit it after 1 to 5 seconds, and walk | Free hands, a free view, nothing left over | As it should, in all of them | game | fine |
 | Scan 22 places for people in walls, in vehicles, in each other, or off the ground | None | One parked scooter in a shop's goods, and one person inside a parked jeep at Udaipole | game | open |
+| Park across a busy road and wait | A queue | Collisions halve too, from 6.3 pairs to 3.8, but whoever stands right behind your car waits up to a minute | the real traffic code at speed | open |
+| Get arrested while crouched | You stand at the police station | You came out crouched | game | fixed |
+| Crash a helicopter into a house and bail out 12 m up, dig on a platform, walk to the train | Falls, bumps, no odd states | As it should. The 12 m fall costs only 6 points, because the body tumbles | game | fine |
