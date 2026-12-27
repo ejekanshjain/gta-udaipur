@@ -839,6 +839,7 @@ export class Game {
     const { fee, strip } = this.economy.bill(kind)
     this.pay(-fee)
     if (strip) this.combat.strip()
+    this.combat.stealth.sneaking = false
     this.player.revive(x, z, heading)
     store.set({ screen: 'loading' })
     await this.travel(x, z, heading)
