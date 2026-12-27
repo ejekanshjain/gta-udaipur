@@ -34,7 +34,8 @@ export class Rainwear {
       if (open.size < MOST && !n.person.isChild && n.person.seed % 1 < 0.55) {
         n.person.play('umbrella', { loop: true, upper: true })
         open.add(n)
-      } else {
+      } else if (n.person.info.elder) g.crowd.pace(n, (n.person.gait?.pace ?? 0.7) * 1.25)
+      else {
         // Some lower their heads and hurry. The rest run with their arms over their heads.
         const runs = n.person.isChild || (n.person.seed * 13) % 1 < 0.5
         if (!n.person.isChild) n.person.gait = WET
