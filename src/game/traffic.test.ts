@@ -5,6 +5,7 @@ import type { Vehicle, VehicleKind } from '../vehicles'
 import { SPECS } from '../vehicles/specs'
 import { World } from '../world/data'
 import { Ground } from '../world/ground'
+import { Occupancy } from '../world/occupancy'
 import type { Game } from './game'
 import type { Fright } from './reckless'
 import { type Car, meets, rush, Traffic } from './traffic'
@@ -72,6 +73,7 @@ function city(x: number, z: number, hour: number) {
   const g = {
     world: w,
     ground,
+    occupancy: new Occupancy(w),
     time: 0,
     night: 0,
     player,

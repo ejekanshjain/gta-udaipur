@@ -13,6 +13,7 @@ import type { Vehicle, VehicleKind } from '../src/vehicles'
 import { SPECS } from '../src/vehicles/specs'
 import { World } from '../src/world/data'
 import { Ground } from '../src/world/ground'
+import { Occupancy } from '../src/world/occupancy'
 
 const seconds = Number(process.argv[2] ?? 100)
 const jam = process.env.JAM === '1'
@@ -38,6 +39,7 @@ const world = new World(
   raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer
 )
 const ground = new Ground(world)
+const occupancy = new Occupancy(world)
 
 const stub = (kind: VehicleKind, seed: number, x: number, z: number, heading: number) => ({
   kind,
@@ -103,6 +105,7 @@ for (const [name, x, z] of PLACES) {
     const g = {
       world,
       ground,
+      occupancy,
       time: 0,
       night: 0,
       player,

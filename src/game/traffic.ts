@@ -72,17 +72,24 @@ export interface Car {
   yields: number
   /** Pushes through whatever is in the way until this time. */
   pushes: number
+  /** Whether something that will not move bars the street, such as a car left across it, alone or at the head of a queue. */
+  barred: boolean
+  /** Rolls back until this time, to make room for a way round. */
+  backs: number
 }
 
 const M = new THREE.Matrix4()
 const S = new THREE.Vector3()
 const P = new THREE.Vector3()
 const FWD = new THREE.Vector3()
+const B = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
 
 /** Seconds that a driver waits for a gap. After that a knot has no way out, and they push through whatever is in the way. */
 const PATIENCE = 9
+/** Lines that drivers try as well once the street is barred. They lead over the kerb on either side. */
+const AROUND = [-1.6, -2.5, 4.2, 5]
 
 /** What drives where, with how common each kind is. Two of every three vehicles in Udaipur have two wheels. */
 type Mix = Partial<Record<VehicleKind, number>>
@@ -620,7 +627,9 @@ export class Traffic {
         angry: 0,
         bold: 0,
         yields: 0,
-        pushes: 0
+        pushes: 0,
+        barred: false,
+        backs: 0
       }
       this.lay(c, hit.edge, start)
       if (c.path.length < 9) {
@@ -632,6 +641,7 @@ export class Traffic {
       c.speed = c.cruise * 0.7
       this.board(c)
       this.cars.push(c)
+      this.waits.set(v, c)
       v.engineOn = true
       return
     }
@@ -734,7 +744,7 @@ export class Traffic {
     // The wheel takes a moment to turn.
     const rate = (spec.class === 'heavy' ? 0.35 : 0.9) * h
     c.turn += THREE.MathUtils.clamp(
-      (Math.abs(miss) > 1.5 ? Math.sign(miss) * lock : want) - c.turn,
+      (c.speed < 0 ? 0 : Math.abs(miss) > 1.5 ? Math.sign(miss) * lock : want) - c.turn,
       -rate,
       rate
     )
@@ -744,7 +754,10 @@ export class Traffic {
     // Progress is how far along the lane the vehicle really got.
     this.sample(c, c.s, P, FWD)
     const gone = (c.x - P.x) * FWD.x + (c.z - P.z) * FWD.z
-    c.s += THREE.MathUtils.clamp(gone, 0, c.speed * h * 1.6 + 0.02)
+    c.s = Math.max(
+      0,
+      c.s + THREE.MathUtils.clamp(gone, Math.min(0, c.speed * h * 1.6), c.speed * h * 1.6 + 0.02)
+    )
     const ground = this.g.ground.at(c.x, c.z) + 0.012
     // A bridge lies above the ground. Where it meets a street its height can fall below the tarmac.
     const y = P.y > ground + 0.25 ? P.y : ground
@@ -787,6 +800,8 @@ export class Traffic {
     if (c.blocked > PATIENCE) c.pushes = time + 7
     const bold = time < c.bold
     SEEN.length = 0
+    // It stays barred until the driver really gets away.
+    c.barred = this.bars(c) || (c.barred && c.blocked > 0.5)
     this.sample(c, c.s, P, FWD)
     const [px, pz, sx, sz] = [P.x, P.z, FWD.x, FWD.z]
     const see = (x: number, z: number, r: number, l: number, speed: number, flags: number) => {
@@ -906,12 +921,15 @@ export class Traffic {
       else here = Math.min(here, Math.max(1.3, Math.sqrt(Math.max(0, their) ** 2 + 6.4 * raw)))
     }
     // The last choice is to stay on the present line, which needs no gap in the mirrors.
-    for (let n = 0; n <= lines.length; n++) {
+    const round = c.barred && c.blocked > 1.5
+    const most = round ? AROUND.length : 0
+    for (let n = -most; n <= lines.length; n++) {
       const stay = n === lines.length
-      const raw = stay ? c.shiftTo : lines[n]
+      const raw = stay ? c.shiftTo : n < 0 ? AROUND[n + most] : lines[n]
       const k = raw + (raw || stay ? 0 : c.habit)
       const place = Math.max(Math.abs(c.off[0] + k) - c.half[0], Math.abs(c.off[1] + k) - c.half[1])
-      if (raw && !stay && place > 0.3 - wide / 2) continue
+      if (raw && !stay && place > (round ? 1.3 : 0.3) - wide / 2) continue
+      if (n < 0 && this.walled(c, k)) continue
       // Over the middle of a two-way road, or against it, you meet people head-on.
       const across = c.off[0] < 0 && c.off[0] + k + wide / 2 > 0.25
       let v = 99
@@ -953,6 +971,12 @@ export class Traffic {
     if (limit < 1 && !stopped) {
       c.blocked += c.thinkAt - time
       if (c.blocked > 1.2 && Math.random() < 0.05) this.honk(c)
+      if (c.barred && c.blocked > 2 && time > c.backs + 2.5) {
+        // Hoot, roll back, and try the ways round. Whoever still finds none turns back.
+        if (c.backs && this.turnBack(c, true)) return
+        c.backs = time + 1.8
+        this.honk(c)
+      }
       if (c.blocked > 9 && this.turnBack(c, c.blocked > 25)) return
     } else {
       c.blocked = Math.max(0, c.blocked - 0.3)
@@ -963,11 +987,11 @@ export class Traffic {
 
   /** Fastest speed that still stops short of every body in the way the vehicle really points, whatever its lane says. */
   private room(c: Car) {
-    if (this.g.time < c.pushes) return 99
+    const pushes = this.g.time < c.pushes
     let most = 99
     for (const v of this.g.fleet.all) {
       if (v === c.v || v.position.distanceToSquared(c.v.position) > 200) continue
-      if (Math.abs(v.position.y - c.y) > 3) continue
+      if (Math.abs(v.position.y - c.y) > 3 || (pushes && v.mode === 'rail')) continue
       if (meets(c, v, 0)) {
         // Touching already: whoever has the other in front waits, and the other rolls clear.
         const [dx, dz] = [v.position.x - c.x, v.position.z - c.z]
@@ -992,27 +1016,62 @@ export class Traffic {
     return most
   }
 
+  /** Whether a vehicle that will not move stands close in front, or one that waits for such a vehicle itself. */
+  private bars(c: Car) {
+    const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)]
+    for (const v of this.g.fleet.all) {
+      if (v === c.v || Math.abs(v.speed) > 0.5) continue
+      const [dx, dz] = [v.position.x - c.x, v.position.z - c.z]
+      const ahead = dx * s + dz * k - (c.v.spec.size.z + v.spec.size.z) / 2
+      if (ahead < -v.spec.size.z || ahead > 4.5 || dx * s + dz * k < 0) continue
+      if (Math.abs(dx * k - dz * s) > (c.v.spec.size.x + v.spec.size.z) / 2 + 1) continue
+      if (v.mode !== 'rail' || this.waits.get(v)?.barred) return true
+    }
+    return false
+  }
+  private readonly waits = new WeakMap<Vehicle, Car>()
+
+  /** Whether a line beside the lane runs into a house within the next few metres. */
+  private walled(c: Car, shift: number) {
+    for (const on of [2, 5, 8]) {
+      this.sample(c, c.s + on, S, B)
+      if (this.g.occupancy.blocked(S.x - B.z * shift, S.z + B.x * shift)) return true
+    }
+    return false
+  }
+
+  /** Whether a vehicle or the hero stands right behind. */
+  private behind(c: Car) {
+    const { player, fleet } = this.g
+    for (const v of fleet.all) if (v !== c.v && meets(c, v, -0.6) && !meets(c, v, 0)) return true
+    const [dx, dz] = [player.pos.x - c.x, player.pos.z - c.z]
+    const back = -(dx * Math.sin(c.heading) + dz * Math.cos(c.heading)) - c.v.spec.size.z / 2
+    return !player.inVehicle && back > -0.5 && back < 1.5 && Math.hypot(dx, dz) < c.v.spec.size.z
+  }
+
   /** Turns round in the street, when it is wide enough and not one-way. */
   private turnBack(c: Car, anyway = false) {
     const { world: w } = this.g
     if (
       c.v.spec.class === 'heavy' ||
-      w.edgeFlags[c.edge] & 1 ||
+      (w.edgeFlags[c.edge] & 1 && !c.barred) ||
       (w.edgeWidth[c.edge] < 5 && !anyway)
     )
       return false
-    if (!canEnter(w, c.edge, c.node) || !(anyway || this.gapAt(c, 2.4))) return false
+    if ((!canEnter(w, c.edge, c.node) && !c.barred) || !(anyway || this.gapAt(c, 2.4))) return false
     const old = c.path
     c.path = []
     this.lay(c, c.edge, c.node)
     const long = this.pathLength(c)
     const { s: at, d: best } = this.closest(c, 0, long, c.x, c.z)
-    if (best > 9 || at > long - 4) {
+    if (best > 9 || (at > long - 4 && !c.barred) || c.path.length < 6) {
       c.path = old
       return false
     }
-    c.s = at
+    c.s = Math.min(at, long - 1)
     c.node = other(w, c.edge, c.node)
+    c.backs = 0
+    c.barred = false
     c.blocked = c.shift = c.shiftTo = 0
     // Nobody turns round on the spot without brushing past the ones beside them.
     c.pushes = this.g.time + 5
@@ -1143,6 +1202,13 @@ export class Traffic {
       const hurry = time < c.scared || time < c.angry ? 1.7 : time < c.yields ? 1.25 : 1
       // Close to you every step counts. Further off a look now and then will do.
       const room = c.v.position.distanceToSquared(player.pos) < 8100 ? this.room(c) : 99
+      if (time < c.backs) {
+        // Rolls back in a straight line.
+        c.speed += ((this.behind(c) ? 0 : -1.9) - c.speed) * Math.min(1, h * 5)
+        this.steer(c, h)
+        continue
+      }
+      if (c.speed < 0) c.speed = Math.min(0, c.speed + h * 6)
       const want =
         time < c.halt ? 0 : Math.min(c.cruise * hurry, c.limit, room, this.bend(c) * hurry)
       const rate =
