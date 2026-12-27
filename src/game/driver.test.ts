@@ -73,3 +73,14 @@ test('a route to where you already are still gives a place and a direction', () 
   expect(Object.values(a).every(Number.isFinite)).toBe(true)
   expect(r.find(MALL.x, MALL.z, -20, 10).s).toBe(0)
 })
+
+test('the line on the map ends where the course does', () => {
+  const r = new Route()
+  r.plan(w, nav, MALL, -2.07, GATE)
+  const a = spot()
+  for (const s of [500, 1234.5, r.length]) {
+    const line = r.line(s)
+    r.at(s, a)
+    expect(Math.hypot(line[line.length - 2] - a.x, line[line.length - 1] - a.z)).toBeLessThan(0.01)
+  }
+})

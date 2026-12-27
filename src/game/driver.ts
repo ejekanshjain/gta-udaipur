@@ -167,6 +167,11 @@ export class Route {
     const out: number[] = []
     for (let i = 0; i < this.p.length && this.p[i + 2] <= to; i += 5)
       out.push(this.p[i], this.p[i + 1])
+    // The end lies between two points on most courses. Without it the line stops at the bend before the finish.
+    if (to < this.length) {
+      this.at(to, A)
+      out.push(A.x, A.z)
+    }
     return new Float32Array(out)
   }
 
