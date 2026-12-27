@@ -87,7 +87,7 @@ export class Dogs {
 
   /** Someone or something running past that a dog can't resist, with how tempting it is. */
   private tempt(d: Dog): Prey | null {
-    const { player, fleet, crowd, time } = this.g
+    const { player, fleet, crowd, time, missions } = this.g
     const { position: p } = d.a
     const near = (q: THREE.Vector3, r: number) =>
       Math.abs(q.x - p.x) < r && Math.abs(q.z - p.z) < r && Math.abs(q.y - p.y) < 3
@@ -99,7 +99,14 @@ export class Dogs {
         const s = Math.abs(v.speed)
         if (s > 3 && s < 14 && v.spec.class !== 'air' && v.spec.class !== 'boat')
           if (Math.random() < bold * (v.spec.class === 'bike' ? 0.9 : 0.4)) return { at: 'player' }
-      } else if (angry || (player.speed > 3 && d.fond < 1 && Math.random() < bold * 0.55))
+        // A newcomer still learns to walk. Nobody bites them before the first mission, unless they start it.
+      } else if (
+        angry ||
+        ((missions.done.size > 0 || time > 600) &&
+          player.speed > 3 &&
+          d.fond < 1 &&
+          Math.random() < bold * 0.55)
+      )
         return { at: 'player' }
     }
     for (const v of fleet.all) {
