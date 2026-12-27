@@ -30,6 +30,15 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
+| Ten walks side by side, filmed every 80 ms | Each reads as a different person, and the feet hold | Old, stout, hurried, drunk, and limping read at a glance. The foot that carries slips 1 to 7 cm a step, and 9 cm in the walk everyone had before | game and rig | fine |
+| A shot's scare among ten people | They react one after the other | All started at once before. Now they flinch, run, crouch, or shake, up to 0.9s apart | game | fixed |
+| Someone crouches in fear and shouts | Stays bent with the arms over the head | The shout straightened the back | game | fixed |
+| Friends on the ground laugh | They stay seated | One stood up to laugh | game | fixed |
+| A mechanic works for a minute | Stays on his knee | He got up and knelt again every 5s, as the recording does | game | fixed |
+| Sweep with the short broom | Its end brushes the ground | It pointed at the sky, because the recorded broom is long | game | fixed |
+| Knock someone down | They lie hurt and get up in stages | They lay still as a stone. Now they rock and draw a knee up | game | fixed |
+| Run past someone and touch their shoulder | They stagger and look back | Staggers aside and turns | game | fine |
+| A child by the hand, and two friends abreast | Hands meet, and friends take turns to talk | As planned over 5s of walking | game | fine |
 | Start, stop, and turn at a jog and a sprint | Leans into it and takes steps to pull up | Stopped dead and turned like a tank | game | fixed |
 | Get in and out of a hatchback, a Bullet, a scooter, and an auto | Opens the door by the handle, steps in, swings a leg over | Slid through closed doors and rose through the roof | game | fixed |
 | Steer left and right, then reverse | Hands turn the wheel, head looks back | Hands stayed still | game | fixed |

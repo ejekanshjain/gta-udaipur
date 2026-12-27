@@ -109,7 +109,6 @@ export function street({ clips, put, read, make, at, loop, thin, gait, cut, auth
   for (const [name, file] of [
     ['w_brisk', 'm_walk_fast_02'],
     ['w_easy', 'm_walk_neutral_02'],
-    ['w_calm', 'm_walk_neutral_03'],
     ['wf_brisk', 'f_walk_fast_02'],
     ['wf_easy', 'f_walk_stroll_01'],
     ['wf_calm', 'f_walk_stroll_02'],

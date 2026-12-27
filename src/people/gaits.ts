@@ -11,8 +11,7 @@ export interface Manner {
 
 const MEN: [share: number, gait: Manner][] = [
   [3, { walk: 'm_walk', pace: 1.3 }],
-  [3, { walk: 'w_easy', pace: 1.25 }],
-  [3, { walk: 'w_calm', pace: 1.3 }],
+  [4, { walk: 'w_easy', pace: 1.25 }],
   [2, { walk: 'm_stroll', pace: 0.85 }],
   [2, { walk: 'w_plain', pace: 1 }],
   [2, { walk: 'w_behind', pace: 0.85 }],
