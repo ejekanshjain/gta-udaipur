@@ -11,6 +11,8 @@ const SEEN = new THREE.Vector3()
 const RIGHT = new THREE.Vector3()
 const SPOT = { x: 0, y: 0, z: 0 }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+/** The ways round the hero that a view against a wall tries, nearest first, in radians. */
+const ASIDE = [-0.9, 0.9, -1.2, 1.2, -1.5, 1.5]
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
 
 export interface CameraTarget {
@@ -90,6 +92,9 @@ export class GameCamera {
   /** How far the view must tip down to find room behind the hero, and how far it has, in radians. */
   private steep = 0
   private tilt = 0
+  /** How far round the hero the view must stand where there is no room behind or above, and how far it does, in radians. */
+  private aside = 0
+  private swung = 0
   private readonly ball = new RAPIER.Ball(0.35)
   private readonly bead = new RAPIER.Ball(0.12)
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
@@ -279,6 +284,37 @@ export class GameCamera {
     return hit?.timeOfImpact ?? reach
   }
 
+  /** Metres of free space behind the hero for a view that looks along a heading. */
+  private open(yaw: number, height: number) {
+    const { x, y, z } = this.at
+    return this.feel(x, y + height, z, -Math.sin(yaw), 0, -Math.cos(yaw), 3, null)
+  }
+
+  /** The view from the hero's side, for a hero with their back to a wall. yaw is where it would look with room behind. */
+  private beside(dt: number, t: CameraTarget, yaw: number) {
+    const a = yaw + this.swung
+    const room = Math.min(2.5, Math.max(0.2, this.open(a, t.height) - 0.35))
+    this.reach = Math.min(this.reach + (room - this.reach) * Math.min(1, dt * 12), room)
+    EYE.set(
+      this.at.x - Math.sin(a) * this.reach,
+      this.at.y + t.height + 0.1,
+      this.at.z - Math.cos(a) * this.reach
+    )
+    // Keep the lens off the wall that the hero leans on.
+    const wall = this.feel(EYE.x, EYE.y, EYE.z, -Math.sin(yaw), 0, -Math.cos(yaw), 0.3, null)
+    EYE.x += Math.sin(yaw) * (0.3 - wall)
+    EYE.z += Math.cos(yaw) * (0.3 - wall)
+    const look = yaw + this.swung * 0.62
+    const cp = Math.cos(this.pitch)
+    this.camera.position.copy(EYE)
+    this.camera.lookAt(
+      EYE.x + Math.sin(look) * cp * 10,
+      EYE.y + Math.sin(this.pitch) * 10,
+      EYE.z + Math.cos(look) * cp * 10
+    )
+    this.widen(dt, 62)
+  }
+
   /** Metres of free space along a line and beside it, wide enough for the whole view. */
   private clear(
     x: number,
@@ -344,7 +380,7 @@ export class GameCamera {
     this.trail = t.speed
     // Start at full length. A wall behind the hero still pulls the view in at once.
     this.reach = 99
-    this.lift = this.tilt = this.steep = 0
+    this.lift = this.tilt = this.steep = this.swung = this.aside = 0
   }
 
   /** Swings the view softly to a heading, unless you look around yourself. */
@@ -521,6 +557,23 @@ export class GameCamera {
       fz = Math.cos(yaw) * cp
       const open = this.clear(ox, oy, oz, -fx, -fy, -fz, away, left, right, ignore)
       room = open < away ? Math.max(open - 0.3, Math.min(0.2, open * 0.6)) : far
+    }
+    if (t.heading === null) {
+      // Flat against a wall the view slides round to the hero's side, and looks past them into the open.
+      if (!tight || steep) this.aside = 0
+      else if (!this.aside || this.open(yaw + this.aside, t.height) < 1.5) {
+        this.aside = 0
+        for (const w of ASIDE) {
+          if (this.open(yaw + w, t.height) < 2.2) continue
+          this.aside = w
+          break
+        }
+      }
+      this.swung += (this.aside - this.swung) * Math.min(1, dt * (this.aside ? 12 : 5))
+      if (Math.abs(this.swung) > 0.02 && !aiming) {
+        this.beside(dt, t, yaw)
+        return
+      }
     }
     // It stops at a wall at once, and eases back out.
     this.reach = Math.min(
