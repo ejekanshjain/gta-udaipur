@@ -987,3 +987,6 @@ Measured in the running game at a 60 Hz cap on medium, with real mouse moves eve
 | Turn the view along a row of shops with sarees outside | A clear view | A red saree filled the picture. Cloth now lifts like a curtain within a metre of the lens | game | fixed |
 | Wait for a police jeep to stop beside you | The crew gets out | Constables appeared beside the doors in one frame. They now open the doors and climb out, one after the other | game | fixed |
 | Old City Auto Dash, driven by the test pilot | The result card | All 15 gates in 4:14, fifth of five | game, sped up | fine |
+| Tractor Tamasha to its end, with keys, along the yellow line | A line to the finish | The line stopped at the last bend, 73 m before the finish. It now ends at the finish in every race. Gold, first of four, in 3:36 | game, sped up | fixed |
+| Aim beside a bus, on every side of you | The view stays at the shoulder | As it should | game | fine |
+| Aim with your back flat against a wall | The hero stays in the picture | The aiming view is too close, and the hero leaves it until you let go | game | open |

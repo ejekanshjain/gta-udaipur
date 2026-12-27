@@ -56,6 +56,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - The two-minute look at the crowd covered 35 s, and hands were not judged up close.
 
 - Buses and lorries never turn round behind a car left across the street. Knots at the junctions of Delhi Gate hold some drivers for up to 24 s, with or without that car. `JAM=1 bun tools/traffic.ts` shows it.
+- Aim with your back flat against a wall: the hero leaves the picture until you let go. Repeat: walk into a house front, turn round, and hold the right mouse button.
 - A rider on a camel passes through the awnings of shops. Repeat: ride along the shops near 80, -315.
 - Stand close beside a bus without aiming: the view sits over its roof or behind it, and seats hide the hero. Aiming is fixed. Treating parked buses as walls for the view would fix it, but passing traffic must not pull the view about.
 - When a bus or a lorry stands against a wall on its door side, the view passes through its ceiling while the hero gets out.
