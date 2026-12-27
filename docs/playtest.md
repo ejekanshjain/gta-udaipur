@@ -32,6 +32,9 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | A driver who sees 0.2 s late and taps unevenly follows a winding lane, 24 drives each | A motorbike holds its line like a car | At 30 km/h the Bullet strayed 1.7 m at worst in a usual drive, and now 1.2 m. The small car went from 0.9 to 0.7 m | rig | fixed |
 | Steer a speedboat with single presses | Turns within a quarter of a second | Half of the turn came after 0.53 s and now 0.22 s. It straightens in 0.45 s, which was 1.2 s | rig | fixed |
 | Raise and lower a gun | The view closes in within 0.15 s | 90% of the zoom took 0.30 s in and 0.47 s out. Now 0.13 s each way | rig | fixed |
+| Aim beside a bus from 80 places and directions, and in the game from four | The view stays by the hero's shoulder | It jumped over the roof in 15 of 80, and now rises in 1. In the game it never rose | rig, game | fixed |
+| Watch rivals in a scooter race and a car race for 42 s, and traffic at Jagdish Chowk | They drive as before | 10 rivals drove 395 to 705 m with no fall and no dent, and all 15 vehicles kept moving | game | fine |
+| Press F at a small car, a Bullet, and a rickshaw, and E beside a passer-by | Starts at once | The hero starts within 30 ms, and the talk within 40 ms | game | fine |
 | Press W, D, Space, and S once each in a small car and a Bullet, filmed from the game camera | Each press shows within a few frames | Turns and slides show sooner. The view hid the launch, so the car now pulls 0.25 m ahead of it in 0.3 s, which was 0.1 m | game | fixed |
 | Ride a horse with W, D, and S | Answers the reins at once | Half of the turn after 0.17 s, now 0.13 s. Trot at 12 km/h after 0.57 s, now 0.47 s | game | fixed |
 

@@ -91,6 +91,7 @@ export class GameCamera {
   private steep = 0
   private tilt = 0
   private readonly ball = new RAPIER.Ball(0.35)
+  private readonly bead = new RAPIER.Ball(0.12)
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
 
   constructor(
@@ -270,7 +271,8 @@ export class GameCamera {
       reach,
       true,
       undefined,
-      GROUP.rayCamera,
+      // An aiming view stays low beside a bus and closes in, instead of rising over the roof.
+      this.aimed ? GROUP.rayCamera : GROUP.rayAim,
       undefined,
       ignore ?? undefined
     )
@@ -475,7 +477,8 @@ export class GameCamera {
       ray.dir.x = RIGHT.x * way
       ray.dir.y = 0
       ray.dir.z = RIGHT.z * way
-      const wall = this.physics.world.castRay(ray, 1.2, true, undefined, GROUP.rayWorld)
+      const solid = this.aimed ? GROUP.rayWorld : GROUP.rayAim
+      const wall = this.physics.world.castRay(ray, 1.2, true, undefined, solid)
       if (wall) side = way * Math.min(Math.abs(side), Math.max(0, wall.timeOfImpact - 0.28))
     }
     const up = t.height + 0.12 * this.aim
@@ -535,7 +538,7 @@ export class GameCamera {
       const inside = this.physics.world.intersectionWithShape(
         SPOT,
         UPRIGHT,
-        this.ball,
+        this.aimed ? this.ball : this.bead,
         undefined,
         GROUP.rayVehicle,
         undefined,

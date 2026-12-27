@@ -58,7 +58,6 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - With your back flat against a wall, the view goes through the hero, who leaves the picture until you step away or turn. Repeat: walk into any house front and turn round. The view climbs over the shoulder where 2 m are free there.
 - Cloth that hangs in front of shops does not stop the view, so a red saree can fill the picture for a moment. A rider on a camel also passes through the awnings. Repeat: ride along the shops near 80, -315.
 - Police jeeps let their crew out in one frame: two constables appear beside the doors, 13 m from you.
-- Aim with your back or side against a bus: the view jumps over its roof and drops again when you let go. The rule that lifts the view out of vehicles in `src/game/camera.ts` does it, because the aiming spot lies inside the bus. Repeat: stand at -118.8, -420.2 beside a bus and tap the right mouse button.
 - When a bus or a lorry stands against a wall on its door side, the view passes through its ceiling while the hero gets out.
 - One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Every kind of vehicle climbs it from a standstill now.
 
