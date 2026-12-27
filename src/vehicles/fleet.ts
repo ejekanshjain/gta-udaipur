@@ -805,7 +805,8 @@ export class Fleet {
           .add(v.position)
         F.set(0, 0, 1)
           .applyQuaternion(v.quaternion)
-          .multiplyScalar(speed * 0.6 - 0.9)
+          // Smoke that kept more of the speed would overtake a rider who brakes.
+          .multiplyScalar(speed * 0.25 - 0.9)
         effects.puff(
           diesel && push > 0.4 ? 'diesel' : 'exhaust',
           V.x,
