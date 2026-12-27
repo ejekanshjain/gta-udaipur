@@ -33,7 +33,8 @@ function town() {
   const env: Env = {
     ground: (x, z) => ground.at(x, z),
     water: () => -1e9,
-    blocked: () => false
+    blocked: () => false,
+    parked: () => false
   }
   const all = new Set<Animal>()
   const person = () => ({
