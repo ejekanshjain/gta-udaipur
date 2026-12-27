@@ -26,6 +26,14 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Climb into a boat from the water beside a ghat, and out again | Legs go over the side | The leg went through the hull. It now swings over the top, in 0.66s | game | fixed |
 | Pull the driver out of a car, a motorbike, and a rickshaw | A struggle | The driver clings to the wheel, is hauled back once, then comes out bent double and falls. 1.68s for a car, 0.92s for a bike, 1.56s for a rickshaw | game | fine |
 | Traffic brakes from 25 km/h to a stop | The nose dips and swings back | The first try dipped 5 degrees, which was too much. It now stays near 3 | game | fixed |
+| Press the throttle once from rest in a small car, sports car, rickshaw, Bullet, scooter, and bus | Moves at once | 5 km/h came after 0.12 to 0.33 s. Now 0.07 to 0.20 s, with top speeds unchanged | rig | fixed |
+| Hold the brake from 60 km/h, and hold it on until you roll back | Bites at once, then reverses | A small car stopped in 14.5 m and now in 12.4 m. From 30 km/h forward to rolling back took 1.1 s and now 0.9 s. A Bullet took 1.4 s and now 0.95 s | rig | fixed |
+| Hand brake and full steering at 50 km/h | The tail steps out | 0.42 s for a small car and 1.25 s for a bus. Now 0.32 and 0.73 s. No land vehicle tips or spins past half a turn at 30, 60, or 100 km/h | rig | fixed |
+| A driver who sees 0.2 s late and taps unevenly follows a winding lane, 24 drives each | A motorbike holds its line like a car | At 30 km/h the Bullet strayed 1.7 m at worst in a usual drive, and now 1.2 m. The small car went from 0.9 to 0.7 m | rig | fixed |
+| Steer a speedboat with single presses | Turns within a quarter of a second | Half of the turn came after 0.53 s and now 0.22 s. It straightens in 0.45 s, which was 1.2 s | rig | fixed |
+| Raise and lower a gun | The view closes in within 0.15 s | 90% of the zoom took 0.30 s in and 0.47 s out. Now 0.13 s each way | rig | fixed |
+| Press W, D, Space, and S once each in a small car and a Bullet, filmed from the game camera | Each press shows within a few frames | Turns and slides show sooner. The view hid the launch, so the car now pulls 0.25 m ahead of it in 0.3 s, which was 0.1 m | game | fixed |
+| Ride a horse with W, D, and S | Answers the reins at once | Half of the turn after 0.17 s, now 0.13 s. Trot at 12 km/h after 0.57 s, now 0.47 s | game | fixed |
 
 ## Animation
 
@@ -232,6 +240,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
+| Press the keys for the phone, map, pause menu, weapon wheel, and hero wheel | Open and usable within 0.15 s | Phone 0.23 to 0.36 s and menus 0.18 s. Now all within 0.15 s. Time also stayed slow for 0.3 s after a wheel closed, and now for 0.12 s | game | fixed |
 | Opened every title and pause page by mouse, keys, and controller | Every page opens, closes, and hands focus back | Works | game | fine |
 | Read the Controls page at 1280x720 without a mouse | The page scrolls with the arrow keys or the D-pad | The Driving part was out of reach | game | fixed |
 | Pressed right in the mission list with a controller | Focus moves to Start Mission | It jumped to the Settings tab | game | fixed |

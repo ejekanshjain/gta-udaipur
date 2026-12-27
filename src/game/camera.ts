@@ -451,11 +451,12 @@ export class GameCamera {
     // The view swings a little to the outside of a bend, and hangs back when you pull away.
     // A crash stops the vehicle at once, but the view closes in softly.
     const hang = THREE.MathUtils.clamp(
-      Math.sign(t.speed) * (t.speed - this.trail) * 0.22,
+      Math.sign(t.speed) * (t.speed - this.trail) * 0.32,
       -0.9,
       1.6
     )
-    this.hang += (hang - this.hang) * Math.min(1, dt * 5)
+    // The vehicle leaves the view behind at once, so you see the throttle bite.
+    this.hang += (hang - this.hang) * Math.min(1, dt * (hang > this.hang ? 12 : 5))
     this.sway += ((t.heading === null ? 0 : t.lean) - this.sway) * Math.min(1, dt * 4)
     const far =
       t.distance * this.zoom * (1 - this.aim) +
