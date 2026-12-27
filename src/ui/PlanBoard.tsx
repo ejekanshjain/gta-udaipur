@@ -60,7 +60,7 @@ export function PlanBoard() {
       ref={root}
       role="dialog"
       aria-label="Plan the robbery"
-      className="bg-neel absolute inset-0 animate-[appear_.2s]"
+      className="bg-neel absolute inset-0 animate-[appear_.09s]"
     >
       <Frieze className="absolute inset-x-0 bottom-[3.4rem] h-[13rem] w-full" />
       <header className="bg-raat absolute inset-x-0 top-0">

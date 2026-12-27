@@ -366,7 +366,7 @@ export function Pause() {
   return (
     <div
       ref={root}
-      className="bg-neel absolute inset-0 animate-[appear_.14s]"
+      className="bg-neel absolute inset-0 animate-[appear_.09s]"
       role="dialog"
       aria-label="Pause menu"
     >

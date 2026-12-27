@@ -134,7 +134,7 @@ export function Shop() {
       ref={root}
       role="dialog"
       aria-label="Bheru Hardware"
-      className="bg-neel absolute inset-0 animate-[appear_.15s]"
+      className="bg-neel absolute inset-0 animate-[appear_.09s]"
     >
       <header className="bg-raat flex h-[5.4rem] items-center gap-6 px-[2.4rem]">
         <h2 className="font-sign text-haldi text-[2.6rem] leading-none">Bheru Hardware</h2>

@@ -34,6 +34,8 @@ export interface CameraTarget {
   nod: number
   /** Which way is up inside the vehicle. Null on foot. */
   up: THREE.Vector3 | null
+  /** 0 on tarmac to 1 on dirt, while the wheels roll over it. */
+  rough: number
   /** Metres that a diver is below the surface of a lake. 0 for everybody else. */
   dive: number
 }
@@ -52,6 +54,8 @@ export class GameCamera {
   private recoil = 0
   private kickedFor = 9
   private zoom = 1
+  /** Seconds since you last aimed. */
+  private aimed = 9
   /** Tilts the horizon, in radians. */
   roll = 0
   /** Looks through the hero's eyes. */
@@ -403,7 +407,8 @@ export class GameCamera {
         ((k === 'side' ? shoulder : this.sights[k]) - this.now[k]) * (this.aim < 0.1 ? 1 : ease)
     // A nudge of the mouse is no wish to look around.
     this.idle = Math.abs(dx) + Math.abs(dy) > 0.004 ? 0 : this.idle + dt
-    this.aim += ((aiming ? 1 : 0) - this.aim) * Math.min(1, dt * 11)
+    this.aim += ((aiming ? 1 : 0) - this.aim) * (1 - Math.exp(-dt * 24))
+    this.aimed = aiming ? 0 : this.aimed + dt
     if (t.heading === null) this.course = null
     else {
       const spun = this.course === null ? 0 : wrap(t.heading - this.course)
@@ -433,7 +438,7 @@ export class GameCamera {
     this.at.y += (t.y - this.at.y) * (1 - Math.exp(-dt * 10))
 
     if (this.first) {
-      this.inside(dt, t)
+      this.inside(dt, t, s.shake)
       return
     }
     this.facing = null
@@ -515,7 +520,8 @@ export class GameCamera {
     }
     // It stops at a wall at once, and eases back out.
     this.reach = Math.min(
-      this.reach + (Math.min(room, far) - this.reach) * Math.min(1, dt * 4),
+      this.reach +
+        (Math.min(room, far) - this.reach) * Math.min(1, dt * (this.aimed < 0.5 ? 14 : 4)),
       room
     )
     EYE.set(ox - fx * this.reach, oy - fy * this.reach, oz - fz * this.reach)
@@ -544,14 +550,19 @@ export class GameCamera {
 
     this.shake *= Math.exp(-dt * 7)
     const c = this.camera
-    if (this.shake > 0.002) {
+    const jar = this.shake * s.shake * 0.12
+    if (jar > 2e-4) {
       const q = performance.now() * 0.05
-      EYE.x += Math.sin(q * 1.7) * this.shake * 0.12
-      EYE.y += Math.sin(q * 2.3 + 1) * this.shake * 0.12
-      EYE.z += Math.sin(q * 1.9 + 2) * this.shake * 0.12
+      EYE.x += Math.sin(q * 1.7) * jar
+      EYE.y += Math.sin(q * 2.3 + 1) * jar
+      EYE.z += Math.sin(q * 1.9 + 2) * jar
     }
-    // The road hums through the camera from about 90 km/h.
-    const hum = THREE.MathUtils.clamp((Math.abs(t.speed) - 25) / 45, 0, 1) * 0.022
+    // The road hums through the camera from about 90 km/h, and dirt does so from walking speed.
+    const pace = Math.abs(t.speed)
+    const hum =
+      s.shake *
+      (THREE.MathUtils.clamp((pace - 25) / 45, 0, 1) * 0.022 +
+        t.rough * Math.min(1, pace / 14) * 0.02)
     if (hum > 0 && t.heading !== null) {
       this.bump += dt * 60
       EYE.y += Math.sin(this.bump * 0.83) * Math.sin(this.bump * 0.31) * hum
@@ -566,19 +577,19 @@ export class GameCamera {
     )
     const tilt = this.roll + this.sway * 0.32
     if (tilt) c.rotateZ(tilt)
-    if (t.nod) c.rotateX(t.nod * 0.22)
+    if (t.nod) c.rotateX(t.nod * 0.22 * s.shake)
     this.widen(dt, 62 - this.aim * (62 - this.now.fov) + Math.min(20, Math.abs(t.speed) * 0.42))
   }
 
   private widen(dt: number, fov: number) {
     const c = this.camera
     if (Math.abs(fov - c.fov) < 0.05) return
-    c.fov += (fov - c.fov) * Math.min(1, dt * (this.aim > 0.5 ? 13 : 6))
+    c.fov += (fov - c.fov) * (1 - Math.exp(-dt * (this.aim > 0.02 ? 34 : 7)))
     c.updateProjectionMatrix()
   }
 
   /** The view through the hero's eyes. In a vehicle it turns, tilts, and leans with the cabin. */
-  private inside(dt: number, t: CameraTarget) {
+  private inside(dt: number, t: CameraTarget, shake: number) {
     if (t.heading !== null) {
       const d = this.facing === null ? 0 : t.heading - this.facing
       this.yaw += Math.atan2(Math.sin(d), Math.cos(d))
@@ -591,7 +602,7 @@ export class GameCamera {
     this.shake *= Math.exp(-dt * 7)
     const c = this.camera
     c.position.copy(t.eye)
-    c.position.y += Math.sin(performance.now() * 0.11) * this.shake * 0.05
+    c.position.y += Math.sin(performance.now() * 0.11) * this.shake * shake * 0.05
     if (t.up) c.up.copy(t.up)
     c.lookAt(EYE.copy(c.position).add(V))
     c.up.set(0, 1, 0)

@@ -309,7 +309,7 @@ export class Riding {
     // The keys pull the reins as a wheel turns a car, whatever the camera looks at. Back slows it, then steps it back.
     const to = wild ? 0 : clamp(mx, -1, 1)
     const eases = to * this.hand < 0 || Math.abs(to) < Math.abs(this.hand)
-    this.hand += clamp(to - this.hand, -dt * (eases ? 11 : 5.5), dt * (eases ? 11 : 5.5))
+    this.hand += clamp(to - this.hand, -dt * (eases ? 14 : 8), dt * (eases ? 14 : 8))
     const go = my > 0.1
     const back = my < -0.3
     const spur = input.held('sprint') && my > 0.4 && this.wind > 0.02 && !wild
@@ -545,7 +545,7 @@ export class Riding {
     const rate =
       Math.abs(want) > Math.abs(this.speed) && want * this.speed >= 0
         ? // The first step comes at once, and the long strides follow.
-          spec.gain * (this.speed < spec.walk ? 2.2 : 1)
+          spec.gain * (this.speed < spec.walk ? 3 : 1.15)
         : this.braking || ease
           ? 9
           : 3.2 + this.speed * 0.5
@@ -559,7 +559,7 @@ export class Riding {
     if (this.guide && (swing * this.guide <= 0 || Math.abs(swing) < Math.abs(this.guide)))
       swing = this.guide
     if (ease) swing = this.easeTo * 1.5
-    this.turning += (swing - this.turning) * Math.min(1, h * 13)
+    this.turning += (swing - this.turning) * Math.min(1, h * 20)
     this.startled -= h
     if (this.startled <= 0) this.guide = 0
     const next = this.heading + this.turning * h
@@ -1287,6 +1287,7 @@ export class Riding {
     t.speed = this.phase === 'ride' ? this.speed : 0
     // Once the hero is up, the view comes round behind them without a key.
     t.pedal = this.phase === 'ride' && (this.want !== 0 || this.t < 2)
+    t.rough = 0
     t.lean = this.phase === 'ride' ? clamp(-this.turning * this.speed * 0.006, -0.08, 0.08) : 0
     return t
   }

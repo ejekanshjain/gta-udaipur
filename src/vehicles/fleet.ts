@@ -868,7 +868,8 @@ export class Fleet {
       }
       const loose = w.loose > 0.5
       const slip = w.slip
-      if (slip > 0.25 && Math.random() < dt * 34 * slip)
+      // The first slip always smokes, and a long slide does so at random.
+      if (slip > 0.25 && (!t.dark || Math.random() < dt * 34 * slip))
         effects.puff(
           loose ? 'dust' : 'tyre',
           w.at.x,

@@ -147,6 +147,9 @@ export class Wheels implements Drive {
 
   /** The driver's hands, from -1 to 1. A held key winds the wheel on over a few frames, and letting go unwinds it faster. */
   protected hand = 0
+  /** How quickly the hands wind on, against a car, and the extra angle that covers the slip of the tyres. */
+  protected readonly wrist: number = 1
+  protected readonly slack: number = SLACK
 
   /** Moves the hands and returns the front wheel angle they ask for: whatever makes the tightest bend this vehicle can take. */
   protected hands(h: number, input: Input, speed: number, loose: number) {
@@ -154,7 +157,7 @@ export class Wheels implements Drive {
     const v = Math.max(1, Math.abs(speed))
     const to = Math.max(-1, Math.min(1, input.steer))
     const back = to * this.hand < 0 || Math.abs(to) < Math.abs(this.hand)
-    this.hand += clamp(to - this.hand, (back ? 11 : Math.max(4.4, 7.8 - v * 0.16)) * h)
+    this.hand += clamp(to - this.hand, (back ? 13 : Math.max(5.4, 8.4 - v * 0.14) * this.wrist) * h)
     // The first moments of a press turn gently, more so at speed. A tap is a small correction and a hold is a bend.
     // The stick of a controller already knows small from large, so it only gets the gentle start near its middle.
     const soft = Math.abs(this.hand) ** (1 + Math.min(CURVE, v * 0.06))
@@ -164,7 +167,7 @@ export class Wheels implements Drive {
     return (
       -Math.sign(this.hand) *
       soft *
-      Math.min(t.lock, Math.atan((this.base * bend) / (v * v)) + SLACK)
+      Math.min(t.lock, Math.atan((this.base * bend) / (v * v)) + this.slack)
     )
   }
 
@@ -375,7 +378,7 @@ export class Wheels implements Drive {
       i.spin += locked ? 0 : ((roll + i.whirl * Math.sign(drive)) / i.r) * h
       if (i.flat) i.rolled += Math.abs(roll) * h
     }
-    this.slip += (worst - this.slip) * Math.min(1, h * 12)
+    this.slip += (worst - this.slip) * Math.min(1, h * (worst > this.slip ? 30 : 12))
 
     // Rolling and air resistance set the top speed.
     if (this.grounded && !idle) {
@@ -406,9 +409,23 @@ export class Wheels implements Drive {
         b.centre(f.x * fwd, 0, f.z * fwd)
       }
     }
+    // The clutch bites at once: the first metre comes quicker than the engine alone would give it.
+    if (this.grounded > 1 && drive && !burn) this.shove(drive, speed, h)
+    // The handbrake throws the tail out the way you steer, until the slide carries itself. Long vehicles swing slower.
+    if (input.handbrake && !parked && speed > 5 && this.grounded > 1) {
+      const more = -this.hand * FLICK * Math.min(1, 3.2 / this.base) - b.about(u)
+      if (more * this.hand < 0 && Math.abs(drift) < 0.45) b.spin(0, more * Math.min(1, 5 * h), 0)
+    }
     this.balance(h, input, parked)
     this.engine(h, speed, Math.abs(drive), parked)
     this.settle(h, idle)
+  }
+
+  /** Extra push along the nose in the first moments of a pull, which fades out by walking speed. */
+  protected shove(drive: number, speed: number, h: number) {
+    const { f, mass } = this.frame
+    const k = drive * this.tuning.pull * SHOVE * share(1 - Math.abs(speed) / 4) * mass * h
+    this.frame.centre(f.x * k, f.y * k, f.z * k)
   }
 
   /** Keeps small bumps from flipping the car, damps tumbling, and rights it when it's stuck on its roof. */
@@ -461,7 +478,7 @@ export class Wheels implements Drive {
     const want = v < 1.5 ? 0.16 + pedal * 0.5 : Math.max(0.16, turn * (0.72 + 0.28 * pedal))
     // Between gears the revs fall off, and spinning wheels let them run up.
     const free = this.shift > 0 ? -0.22 : this.slip * pedal * 0.4
-    this.rpm += (Math.max(0.16, Math.min(1, want + free)) - this.rpm) * Math.min(1, h * 9)
+    this.rpm += (Math.max(0.16, Math.min(1, want + free)) - this.rpm) * Math.min(1, h * 15)
     this.gear = this.reversing ? 'R' : v < 0.4 && pedal < 0.05 ? 'N' : String(gear)
   }
 
@@ -493,6 +510,9 @@ const SIDE = 1.6
 const LOOSE = 0.3
 /** Share of a hill's pull that never reaches the tyres while you drive up it. */
 const CLIMB = 0.6
+/** Share of the engine's pull that the clutch adds at a standstill, and how fast the handbrake swings the tail, in rad/s. */
+const SHOVE = 0.8
+const FLICK = 1.9
 const ZERO = { x: 0, y: 0, z: 0 }
 const share = (v: number) => Math.max(0, Math.min(1, v))
 const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v))
@@ -507,6 +527,9 @@ export class Bike extends Wheels {
   /** Down after a crash, until someone picks it up. */
   fallen = false
   private rear = 0
+  // A two-wheeler leans instead of slipping, so its bars need no extra angle. With it, a light touch already gave a full turn.
+  protected readonly wrist = 0.95
+  protected readonly slack = 0.01
 
   step(h: number, input: Input, parked: boolean, boost: number) {
     const { frame: b, tuning: t, wheels } = this
@@ -529,7 +552,7 @@ export class Bike extends Wheels {
       else drive = input.throttle
     } else if (input.throttle < 0) {
       if (speed > 0.5) brake = -input.throttle
-      else drive = input.throttle * 0.28
+      else drive = input.throttle * 0.45
     }
     const idle = parked || (Math.abs(input.throttle) < 0.03 && Math.abs(speed) < 0.7)
     if (idle) brake = 1
@@ -562,7 +585,7 @@ export class Bike extends Wheels {
     if (wheelOn) {
       const kick = input.handbrake && !parked && Math.abs(speed) > 4 ? 1.5 : 1
       // It turns about the vertical, whatever the lean.
-      const more = (turn * kick - b.w.y) * Math.min(1, h * (frontOn ? 16 : 4))
+      const more = (turn * kick - b.w.y) * Math.min(1, h * (frontOn ? 24 : 4))
       b.spin(more * l.y, more * u.y, 0)
       // Side grip cancels the slide. A locked rear wheel lets the tail step out.
       const flat = Math.hypot(l.x, l.z) || 1
@@ -584,6 +607,7 @@ export class Bike extends Wheels {
       // With the front brake held, power spins the rear wheel on the spot.
       burn = input.handbrake && !parked && drive > 0.5 && Math.abs(speed) < 3
       let force = rearOn && !burn ? drive * pull * fade * b.mass : 0
+      if (force) this.shove(drive, speed, h)
       const roll = v.x * fx + v.z * fz
       const stopping = Math.max(brake * t.brake, input.handbrake && !parked ? t.brake * 0.55 : 0)
 

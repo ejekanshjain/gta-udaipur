@@ -348,6 +348,8 @@ export interface Settings {
   /** Small health bars over whoever you fight. */
   foeBars: boolean
   vibration: boolean
+  /** How much crashes, rough roads, and shots shake the view, from 0 to 1. */
+  shake: number
 }
 
 /** Price of a taxi ride in rupees, from metres as the crow flies. */
@@ -365,7 +367,8 @@ export const defaults: Settings = {
   curses: true,
   commentary: 'some',
   foeBars: true,
-  vibration: true
+  vibration: true,
+  shake: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 1
 }
 
 const initial: GameState = {

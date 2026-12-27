@@ -35,7 +35,7 @@ function Overlay() {
     }
   }, [])
   return (
-    <div className="bg-raat/70 absolute inset-0 grid animate-[appear_.12s] place-items-center">
+    <div className="bg-raat/70 absolute inset-0 grid animate-[appear_.07s] place-items-center">
       <div
         className="flex items-end gap-[48px]"
         style={{ zoom: Math.max(0.62, innerHeight / 900) }}

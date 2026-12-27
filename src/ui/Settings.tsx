@@ -147,6 +147,9 @@ export function Settings() {
             set={invertY => change({ invertY })}
           />
         </Row>
+        <Row label="Camera shake" help="From crashes, shots, and rough roads">
+          <Slider label="Camera shake" value={s.shake} set={shake => change({ shake })} />
+        </Row>
         <h3 className="font-sign text-haldi mt-6 mb-1 text-[1.7rem]">Controller</h3>
         <Row label="Vibration">
           <Switch label="Vibration" on={s.vibration} set={vibration => change({ vibration })} />

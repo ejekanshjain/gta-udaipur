@@ -19,6 +19,8 @@ export class Hull implements Drive {
   reversing = false
   afloat = false
   time = 0
+  /** The engine's pull as the hull feels it, so the bow lifts for a moment when you open the throttle. */
+  private surge = 0
   private readonly points: [number, number][]
 
   constructor(
@@ -70,12 +72,14 @@ export class Hull implements Drive {
     const pull = this.tuning.pull * (1 + boost * 0.35)
     if (this.afloat) {
       const share = wet / this.points.length
-      const push = throttle * (throttle < 0 ? 0.45 : 1) * pull * b.mass * share
       const flat = Math.hypot(f.x, f.z) || 1
       const [fx, fz] = [f.x / flat, f.z / flat]
       const [lx, lz] = [fz, -fx]
       const along = v.x * fx + v.z * fz
       const across = v.x * lx + v.z * lz
+      // Reverse gear stops a moving boat harder than it drives one backwards.
+      const back = along > 0.5 ? 0.9 : 0.5
+      const push = throttle * (throttle < 0 ? back : 1) * pull * b.mass * share
       const drag =
         Math.sign(along) * (this.tuning.pull / this.top ** 2) * along * along * b.mass +
         along * b.mass * 0.02
@@ -85,10 +89,10 @@ export class Hull implements Drive {
       // The rudder only bites with water moving past it.
       const flow = Math.min(1, Math.abs(along) / 5 + Math.max(0, throttle) * 0.45)
       const rate = this.kind === 'tourBoat' ? 0.42 : 0.95
-      this.steer += (-input.steer * 0.5 * (parked ? 0 : 1) - this.steer) * Math.min(1, h * 4)
+      this.steer += (-input.steer * 0.5 * (parked ? 0 : 1) - this.steer) * Math.min(1, h * 10)
       const most = Math.min(rate, 8.5 / Math.max(1, Math.abs(along)))
       const turn = this.steer * 2 * most * flow * (along < -0.3 ? -1 : 1)
-      b.spin(0, (turn - b.about(u)) * Math.min(1, h * 2.2), 0)
+      b.spin(0, (turn - b.about(u)) * Math.min(1, h * (this.kind === 'tourBoat' ? 2.6 : 6)), 0)
       const plane = Math.min(1, Math.max(0, along / this.top - 0.12) * 2.2)
       const nose = Math.asin(Math.max(-1, Math.min(1, f.y)))
       const lean = Math.asin(Math.max(-1, Math.min(1, -l.y)))
@@ -96,7 +100,7 @@ export class Hull implements Drive {
       const hump = Math.sin(Math.min(1, along / this.top / 0.75) * Math.PI) * 0.06
       const wantNose =
         (plane * 0.045 + Math.max(0, hump)) * quick +
-        (Math.max(0, throttle) - this.rpm * 0.6) * 0.05 * quick
+        (Math.max(0, throttle) - this.surge * 0.6) * 0.05 * quick
       const wantLean = turn * plane * 0.34 * quick
       b.spin(
         -((wantNose - nose) * 12 - b.about(l) * -3) * h,
@@ -115,7 +119,8 @@ export class Hull implements Drive {
     const want = parked
       ? 0
       : 0.14 + Math.abs(throttle) * 0.55 + Math.min(0.3, (Math.abs(speed) / this.top) * 0.3)
-    this.rpm += (want - this.rpm) * Math.min(1, h * 2.4)
+    this.surge += (want - this.surge) * Math.min(1, h * 2.4)
+    this.rpm += (want - this.rpm) * Math.min(1, h * 7)
     this.gear = parked
       ? 'P'
       : throttle < 0 && speed < 0.5

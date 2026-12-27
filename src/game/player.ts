@@ -150,6 +150,7 @@ export class Player {
     nod: 0,
     eye: new THREE.Vector3(),
     up: null,
+    rough: 0,
     dive: 0
   }
   private readonly cabinUp = new THREE.Vector3()
@@ -275,6 +276,9 @@ export class Player {
       t.pedal = Math.abs(v.input.throttle) > 0.1
       t.lean = v.spec.class === 'bike' ? 0 : v.roll
       t.nod = v.nod
+      t.rough = 0
+      if ('wheels' in v.sim)
+        for (const w of v.sim.wheels) if (w.touching) t.rough += w.loose / v.sim.wheels.length
       return t
     }
     if (this.state === 'riding') return this.g.riding.focus(t)
@@ -288,7 +292,7 @@ export class Player {
     t.z = p.z
     t.heading = null
     t.up = null
-    t.climb = t.lean = t.nod = 0
+    t.climb = t.lean = t.nod = t.rough = 0
     t.pedal = false
     t.distance = this.carried?.distance ?? (this.glide ? 10 : 3.5)
     // The view rises with the hero as they get to their feet.

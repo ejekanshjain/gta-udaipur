@@ -121,7 +121,7 @@ function Wheel() {
   const s = spec(pick)
   const list = mine(s.class)
   return (
-    <div className="bg-raat/55 absolute inset-0 grid animate-[appear_.12s] place-items-center">
+    <div className="bg-raat/55 absolute inset-0 grid animate-[appear_.07s] place-items-center">
       <div className="relative size-[44rem] max-h-[96vh] max-w-[96vh]">
         <svg viewBox="-280 -280 560 560" className="size-full" aria-hidden="true">
           {CLASSES.map((c, i) => {

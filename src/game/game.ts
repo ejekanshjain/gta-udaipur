@@ -1279,7 +1279,7 @@ export class Game {
       screen === 'wasted' ||
       screen === 'busted'
     const { view, player, input } = this
-    this.slow += (this.slowTo - this.slow) * Math.min(1, real * 6)
+    this.slow += (this.slowTo - this.slow) * Math.min(1, real * (this.overAt ? 6 : 18))
     this.stop = Math.max(0, this.stop - real)
     const dt = live && !this.loading ? real * this.slow * (this.stop > 0 ? 0.08 : 1) : 0
     this.time += dt

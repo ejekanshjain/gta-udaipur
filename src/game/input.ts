@@ -87,6 +87,8 @@ export class Input {
   private readonly down = new Set<Button>()
   private readonly edge = new Set<Button>()
   private readonly keys = new Set<string>()
+  /** Keys that went down since the last frame. A tap shorter than a frame still counts for one. */
+  private readonly taps = new Set<string>()
   private readonly padDown = new Set<Button>()
   /** Look movement since the last frame, in radians before sensitivity. */
   lookX = 0
@@ -182,8 +184,10 @@ export class Input {
         // Typed codes keep only the letters that open or board things. Walking and reloading always work.
         return
     if (e.code === 'Tab' || e.code === 'Space' || e.code === 'Slash') e.preventDefault()
-    if (on) this.keys.add(e.code)
-    else this.keys.delete(e.code)
+    if (on) {
+      this.keys.add(e.code)
+      this.taps.add(e.code)
+    } else this.keys.delete(e.code)
     if (!e.repeat) for (const b of KEYS[e.code] ?? []) this.set(b, on)
   }
 
@@ -197,6 +201,7 @@ export class Input {
 
   clear() {
     this.keys.clear()
+    this.taps.clear()
     this.down.clear()
     this.edge.clear()
     this.lookX = this.lookY = this.wheel = 0
@@ -206,7 +211,7 @@ export class Input {
   /** Polls the gamepad and merges both devices. Call once at the start of a frame. */
   poll(dt: number) {
     const k = this.keys
-    const on = (...c: string[]) => (c.some(x => k.has(x)) ? 1 : 0)
+    const on = (...c: string[]) => (c.some(x => k.has(x) || this.taps.has(x)) ? 1 : 0)
     this.moveX = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft')
     this.moveY = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')
     this.gas = on('KeyW', 'ArrowUp')
@@ -264,6 +269,7 @@ export class Input {
   /** Forgets presses and look movement. Call at the end of a frame. */
   end() {
     this.edge.clear()
+    this.taps.clear()
     this.lookX = this.lookY = this.wheel = 0
   }
 

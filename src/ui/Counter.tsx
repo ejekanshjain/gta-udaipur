@@ -156,7 +156,7 @@ function Panel({ view }: { view: CounterView }) {
           drag.current = null
         }}
       />
-      <div className="board absolute top-[2.4rem] bottom-[2.4rem] left-[2.4rem] flex w-[27rem] animate-[rise_.2s] flex-col p-[1.1rem]">
+      <div className="board absolute top-[2.4rem] bottom-[2.4rem] left-[2.4rem] flex w-[27rem] animate-[rise_.11s_ease-out] flex-col p-[1.1rem]">
         <header className="flex items-center gap-3 pb-3">
           {view.keeper && (
             <Portrait

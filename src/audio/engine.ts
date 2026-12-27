@@ -21,7 +21,7 @@ const LEVEL: Record<EngineKind, [gain: number, near: number]> = {
   electric: [0.2, 4]
 }
 const MAX_VOICES = 12
-const TAU = 0.045
+const TAU = 0.03
 
 export interface EngineState {
   /** Engine speed from idle at 0 to the red line at 1. */

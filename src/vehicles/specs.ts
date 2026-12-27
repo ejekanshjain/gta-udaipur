@@ -36,8 +36,8 @@ export interface Tuning {
   rock: number
 }
 
-/** Vehicles pull and grip harder than their real twins, so driving feels eager. Top speeds stay real. */
-const EAGER = { pull: 1.5, power: 1.5, grip: 1.25 }
+/** Vehicles pull, stop, and grip harder than their real twins, so driving feels eager. Top speeds stay real. */
+const EAGER = { pull: 1.5, power: 1.5, grip: 1.25, brake: 1.18 }
 
 const tune = (t: Partial<Tuning>): Tuning => {
   const full: Tuning = {

@@ -107,7 +107,8 @@ describe('driving', () => {
     run(0.5)
     body.setLinvel({ x: 0, y: 0, z: 60 / 3.6 }, true)
     const from = body.translation().z
-    run(3, { throttle: -1 })
+    // Held any longer, the key drives it backwards.
+    run(1.7, { throttle: -1 })
     const long = body.translation().z - from
     expect(long).toBeGreaterThan(10)
     expect(long).toBeLessThan(24)
@@ -271,6 +272,37 @@ describe('steering with keys', () => {
         expect(after[Math.round((slow ? 0.45 : 0.3) / H)]).toBeLessThan(steady * 0.12)
       }
     })
+
+  test('every pedal answers at once', () => {
+    // Seconds to 5 km/h, from rest to rolling back, and until the handbrake throws the tail out at 50 km/h.
+    const most: [VehicleKind, number, number, number][] = [
+      ['alto', 0.2, 0.2, 0.4],
+      ['sports', 0.12, 0.15, 0.5],
+      ['auto', 0.2, 0.2, 0.4],
+      ['bullet', 0.2, 0.2, 0.35],
+      ['bus', 0.28, 0.2, 0.8]
+    ]
+    for (const [kind, go, back, tail] of most) {
+      const after = (kmh: number, input: Partial<Input>, done: (v: Vehicle) => boolean) => {
+        const { v, world } = keys(kind, kmh)
+        Object.assign(v.input, { throttle: 0, steer: 0 }, input)
+        for (let i = 1; i < 120; i++) {
+          v.step(H)
+          world.step()
+          v.smooth(1)
+          if (done(v)) return i * H
+        }
+        return 99
+      }
+      expect(after(0, { throttle: 1 }, v => v.speed > 5 / 3.6)).toBeLessThan(go)
+      expect(after(0, { throttle: -1 }, v => v.speed < -0.4)).toBeLessThan(back)
+      const slides = (v: Vehicle) => {
+        const { x, z } = v.body.linvel()
+        return Math.abs(Math.atan2(x, z) - v.heading) > 0.14
+      }
+      expect(after(50, { steer: 1, handbrake: true }, slides)).toBeLessThan(tail)
+    }
+  })
 
   test('a hold of 0.9 s turns you in town, on asphalt and on dirt', () => {
     // Degrees turned with the throttle down, from 30 and from 45 km/h.

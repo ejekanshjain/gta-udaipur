@@ -396,7 +396,7 @@ export function Phone() {
       ref={root}
       role="dialog"
       aria-label="Phone"
-      className="absolute right-[2.4rem] bottom-[1.6rem] h-[39rem] max-h-[calc(100vh-1.6rem)] w-[20.5rem] animate-[rise_.2s]"
+      className="absolute right-[2.4rem] bottom-[1.6rem] h-[39rem] max-h-[calc(100vh-1.6rem)] w-[20.5rem] animate-[rise_.11s_ease-out]"
     >
       {/* The case: leheriya, a painted border, and a cut-out for the screen. */}
       <div

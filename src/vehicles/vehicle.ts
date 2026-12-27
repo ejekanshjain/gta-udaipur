@@ -911,7 +911,7 @@ export class Vehicle {
     ]
     r.x = f.v.x
     r.z = f.v.z
-    const soft = Math.min(1, h * 14)
+    const soft = Math.min(1, h * 22)
     r.along += ((rolls ? ax * f.f.x + az * f.f.z : 0) - r.along) * soft
     r.side += ((rolls && spec.class !== 'bike' ? ax * f.l.x + az * f.l.z : 0) - r.side) * soft
     const w = 2 * Math.PI * t.rock
