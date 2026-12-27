@@ -969,3 +969,18 @@ Played the way a person fools around: into walls, off boats, half a boarding, tw
 | Shoot beside an auto stand or a row of market carts | The drivers and keepers run | They ran, and a new one appeared on the spot every second, took fright, and ran too. The post now stays empty for 45 s, and nobody takes one while you watch | game | fixed |
 | Get arrested while an officer holds your door, then walk on | No old prompts | "An officer has your door" stayed on screen after the release | game | fixed, not seen again |
 
+
+## Frame Rate and Input Delay at 1920x960
+
+Measured in the running game at a 60 Hz cap on medium, with real mouse moves every 90 to 130 ms. Delay runs from the mouse event to the moment the graphics card has finished the first picture that shows it.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Stand in the rainy bazaar at night and turn the view | 60 fps, and the view follows the mouse at once | 57 fps with 16 frames over 20 ms in 5 s, and a delay of 70 ms. The card took 14.3 ms of a 13.2 ms allowance. Now 60 fps, no long frame, and 33 ms | game | fixed |
+| The same at Fateh Sagar at dusk | The same | 58 fps with 12 long frames, and a delay of 41 ms, 78 ms at worst. Now 60 fps, no long frame, 32 ms, 39 ms at worst | game | fixed |
+| The same at Jagdish Chowk and in Bada Bazaar | The same | 60 fps before and after, with a delay of 30 to 34 ms | game | fine |
+| Move the mouse once | The very next picture is turned | The camera turned in the frame that read the mouse in 169 of 171 moves. The other two moved the pointer by nothing | game | fine |
+| Set the quality to high at Jagdish Chowk | An even rhythm | 47 fps with every fourth frame held for two refreshes, and a delay of 85 ms. Now an even 30 fps at full sharpness, and 57 ms | game | fixed |
+| Walk the first 21 s of a new game | No frame over 22 ms | None. The longest took 19 ms | game | fine |
+| Drive through the old city for 16 s | No frame over 22 ms | 3 to 6 frames of 23 to 32 ms. One built the new depth shader, which is now built behind the loading screen. The longest one left lays traffic and ground on arrival | game | open |
+| Play on the real 75 Hz screen | 75 fps | Not played. The screen was asleep and gave the test window no frames | game | open |
