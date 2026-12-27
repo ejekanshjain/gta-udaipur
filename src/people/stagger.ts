@@ -22,7 +22,7 @@ export class Stagger {
   /** Direction of the blow over the ground, in the world. */
   x = 0
   z = 0
-  private zone: Zone = 'chest'
+  zone: Zone = 'chest'
   private side = 1
 
   get active() {
@@ -38,6 +38,11 @@ export class Stagger {
     this.time = 0
     this.side = Math.random() < 0.5 ? -1 : 1
     return this.length
+  }
+
+  /** How strongly the recorded flinch of a given length shows, from 0 to 1. It leads the reaction and fades as it ends. */
+  flinch(length: number) {
+    return (0.4 + 0.6 * this.power) * (1 - smooth(length * 0.55, length, this.time))
   }
 
   /** How strongly the arms come up to guard, from 0 to 1. */
@@ -87,14 +92,21 @@ export class Stagger {
       lean(BONE.Neck, 0.3 * head - 0.3 * slow, FACE_END)
       spin(BONE.Spine1, 0.15 * twist * slow, NB)
     } else {
-      const high = zone === 'head' ? 1 : 0.55
       lean(BONE.Pelvis, 0.12 * slow, NB)
-      lean(BONE.Spine1, (zone === 'head' ? 0.22 : 0.34) * chest, NB)
-      spin(BONE.Spine1, 0.3 * twist * chest, NB)
-      spin(BONE.Spine2, 0.3 * twist * chest, NB)
-      lean(BONE.Neck, 0.42 * high * head, FACE_END)
-      lean(BONE.Head, 0.4 * high * head, FACE_END)
-      spin(BONE.Head, 0.75 * high * twist * head, FACE_END)
+      if (zone === 'head') {
+        lean(BONE.Spine1, 0.22 * chest, NB)
+        spin(BONE.Spine1, 0.3 * twist * chest, NB)
+        spin(BONE.Spine2, 0.3 * twist * chest, NB)
+        lean(BONE.Neck, 0.42 * head, FACE_END)
+        lean(BONE.Head, 0.4 * head, FACE_END)
+        spin(BONE.Head, 0.75 * twist * head, FACE_END)
+      } else {
+        // A blow to the chest drives the trunk back under a head that stays behind, chin down.
+        lean(BONE.Spine1, 0.34 * chest, NB)
+        spin(BONE.Spine1, 0.12 * twist * chest, NB)
+        lean(BONE.Neck, -0.3 * chest + 0.12 * slow, FACE_END)
+        lean(BONE.Head, -0.25 * chest, FACE_END)
+      }
     }
     // Arms fly out before they come up.
     for (const s of [-1, 1]) {

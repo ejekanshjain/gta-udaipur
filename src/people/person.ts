@@ -2042,7 +2042,22 @@ export class Person {
   /** Bends the body to a blow that it stays up from. */
   private reel(e: ArrayLike<number>) {
     const { rig, reeling, host } = this
-    host.clips.sample(host.clips.list.guard, 0, rig.local, rig.hips, reeling.arms, true, 1)
+    const { list } = host.clips
+    // The recorded flinch for where the blow landed plays under the lean.
+    const hit = reeling.zone === 'head' ? list.hit2 : list.hit
+    const flinch = reeling.flinch(hit.n / hit.fps)
+    if (flinch > 0)
+      host.clips.sample(hit, reeling.time * hit.fps, rig.local, rig.hips, flinch, true, 1)
+    // Only someone who fights brings the fists back up. Anyone else comes back to how they stood.
+    host.clips.sample(
+      list.guard,
+      0,
+      rig.local,
+      rig.hips,
+      reeling.arms * (this.guard ? 1 : 0.25),
+      true,
+      1
+    )
     reeling.apply(rig, reeling.x * e[0] + reeling.z * e[2], reeling.x * e[8] + reeling.z * e[10])
     const old = 1 - ease(clamp(reeling.time / 0.11, 0, 1))
     if (old > 0) mix(rig, this.struck.local, this.struck.hips, old)

@@ -61,6 +61,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Knock the hero onto the back and onto the face, then wait | A recorded get-up for each side | Sits up and stands, or pushes up through all fours. Flat ground only | film | fine |
 | Knock a man in a kurta onto his back and a woman in a saree onto her face | They get up the same recorded way | As expected. The saree tents over the hips for the first 0.3 s | film | fine |
 | Press W, S, A, jump, and punch at normal speed | First movement within 80 ms | 5 to 17 ms, the same before and after the recorded moves went in | game | fine |
+| Punch a bystander twice and watch them, not the hero | They rock back from the blow and come back to how they stood | They snapped to the same hunched guard after every blow. Now the recorded flinch plays under the lean, only fighters raise their fists, and a blow to the chest no longer turns the face aside | film | fixed |
 | Throw a sutli bomb | A recorded overhand throw that lets go as the arm comes over | Winds up, lets go overhead, and bows after it. The legs stay still | film | fine |
 | Stand with a rifle | Low ready close to the body, elbows bent | Gun pointed at the ground far ahead with straight arms | game | fixed |
 | Jump with a rifle | Gun stays in both hands | It pointed at the sky | game | fixed |

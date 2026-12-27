@@ -84,8 +84,8 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 Punches, the hook, both kicks, bat and blade swings, both jumps, the fall, the overhand throw, and both get-ups play recorded motion now. Walking, running, crouching, rolling, landing, swimming, flinching, and the pistol did already. The rest is still posed by hand.
 
 - Start, stop, turn on the spot, and the pivot blend walk cycles in code. No recorded start or stop exists yet.
-- Guard stance, block, stomp, grab, knee, and takedown.
-- The stagger that leans a body away from a blow. The flinch under it is recorded, and a recorded knock-back waits unused.
+- Guard stance, block, stomp, grab, knee, and takedown. Next after hit reactions and the starts and stops, in that order.
+- The stagger that leans a body away from a blow, by direction and strength. Two recorded flinches play under it, for the head and for the chest. The free libraries hold nothing larger: their knock-back is a fall to the ground, which the game does with physics. The CMU captures 22_12, 91_59, and 104_13 are stumbles and could carry the feet next.
 - Vault, wall climb, hang, pull-up, ladder, and dive. A recorded 1 m climb was tried and dropped: no plain wall could be found to film it on. The free sources hold no vault with the hands and no real ladder.
 - Aiming, recoil, and reloads beyond the pistol, and drawing a weapon. Code places the hands on long guns.
 - Idle life: weight shifts, looking around, and breathing after a sprint. None was added.
