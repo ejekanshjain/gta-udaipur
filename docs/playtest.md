@@ -23,6 +23,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Bus and truck driver's door | The hero opens a door and climbs in | He gets to the seat, but slides through the closed panel | game | open, boarding |
 | First-person view in a car | Hands on the wheel, clear road ahead | As expected | game | fine |
 | Get into 16 setups with the enter key, hold forward at once, brake, get out | Quick, never stuck, and the door shuts while you roll | Car 0.78s in and 0.78s out (was 1.2s and 1.0s), two-wheelers 0.58s (was 0.92s), rickshaws, jeep, and tractor 0.66s (was 0.84s), truck and minibus 1.26s (was 1.7s). All rolled within 0.5s, and every door was shut 0.8s later | game | fine |
+| Climb into a boat from the water beside a ghat, and out again | Legs go over the side | The leg went through the hull. It now swings over the top, in 0.66s | game | fixed |
 | Pull the driver out of a car, a motorbike, and a rickshaw | A struggle | The driver clings to the wheel, is hauled back once, then comes out bent double and falls. 1.68s for a car, 0.92s for a bike, 1.56s for a rickshaw | game | fine |
 | Traffic brakes from 25 km/h to a stop | The nose dips and swings back | The first try dipped 5 degrees, which was too much. It now stays near 3 | game | fixed |
 
@@ -31,6 +32,7 @@ Every case someone played, with what happened. Result is **fixed**, **open**, or
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
 | Ten walks side by side, filmed every 80 ms | Each reads as a different person, and the feet hold | Old, stout, hurried, drunk, and limping read at a glance. The foot that carries slips 1 to 7 cm a step, and 9 cm in the walk everyone had before | game and rig | fine |
+| Stand still in Jagdish Chowk for a minute, old game against new | People do different things | Before, 3 in 10 people stood and listened in silence, and nearly all others shared three walks. Now fewer than 1 in 10 only listen, and 20 walks, 6 trades, and people at rest share the street | game | fixed |
 | A shot's scare among ten people | They react one after the other | All started at once before. Now they flinch, run, crouch, or shake, up to 0.9s apart | game | fixed |
 | Someone crouches in fear and shouts | Stays bent with the arms over the head | The shout straightened the back | game | fixed |
 | Friends on the ground laugh | They stay seated | One stood up to laugh | game | fixed |

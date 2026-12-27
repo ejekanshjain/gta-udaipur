@@ -17,6 +17,7 @@ const B = new THREE.Vector3()
 const C = new THREE.Vector3()
 const Q = new THREE.Quaternion()
 const TURN = new THREE.Quaternion()
+const RAIL = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 const clamp = THREE.MathUtils.clamp
 const ease = (t: number) => {
@@ -1003,6 +1004,14 @@ export class Boarding {
     return 'in'
   }
 
+  /** A point well above the side of a boat, for legs that swing over it. Null for anything on wheels. */
+  private rail() {
+    const { spec } = this.vehicle
+    if (spec.class !== 'boat') return undefined
+    const y = spec.seats[this.via].pos.y
+    return RAIL.set(this.side * (spec.size.x / 2), y + 0.6, this.stand.z)
+  }
+
   /** Into an open cab or a boat: one foot up, then the rest. */
   private stepIn() {
     if (this.wet) return this.heaveIn()
@@ -1013,12 +1022,15 @@ export class Boarding {
     const [, first] = this.near
     const second = this.far[1]
     const k = span(t, 0.12, 0.72)
-    this.pose(k, k, span(t, 0.3, 0.8), 0, span(t, 0, 0.2))
+    const over = this.rail()
+    // Up first and then across, where there is a side to clear.
+    this.pose(k, k, over ? span(t, 0.04, 0.5) : span(t, 0.3, 0.8), 0, span(t, 0, 0.2))
     person.stoop = 0.45 * Math.sin(span(t, 0.1, 0.8) * Math.PI)
     if (t > 0.3) this.sit(0.36)
-    if (t < 0.66) this.swing(first, this.foot(first), this.rest(first, C), span(t, 0.04, 0.4), 0.22)
+    if (t < 0.66)
+      this.swing(first, this.foot(first), this.rest(first, C), span(t, 0.04, 0.4), 0.22, over)
     else person.reachFor(first, null)
-    this.swing(second, this.foot(second), this.rest(second, C), span(t, 0.5, 0.8), 0.18)
+    this.swing(second, this.foot(second), this.rest(second, C), span(t, 0.5, 0.8), 0.18, over)
     if (t < 0.84) return null
     this.release()
     if (!this.via) return 'in'
@@ -1042,12 +1054,14 @@ export class Boarding {
       this.plant()
     }
     const k = 1 - span(t, 0.1, 0.62)
-    this.pose(k, k, 1 - span(t, 0.1, 0.55), 0, 1)
+    const over = this.rail()
+    this.pose(k, k, 1 - (over ? span(t, 0.36, 0.72) : span(t, 0.1, 0.55)), 0, 1)
     person.stoop = 0.4 * Math.sin(span(t, 0, 0.6) * Math.PI)
     if (t > 0.16) this.rise(0.4)
-    if (t < 0.5) this.swing(first, this.rest(first, C), this.foot(first), span(t, 0.02, 0.36), 0.16)
+    if (t < 0.5)
+      this.swing(first, this.rest(first, C), this.foot(first), span(t, 0.02, 0.36), 0.16, over)
     else person.reachFor(first, null)
-    this.swing(last, this.rest(last, C), this.foot(last), span(t, 0.36, 0.68), 0.18)
+    this.swing(last, this.rest(last, C), this.foot(last), span(t, 0.36, 0.68), 0.18, over)
     if (t < 0.72) return null
     this.release()
     return 'out'
