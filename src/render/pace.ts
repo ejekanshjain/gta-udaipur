@@ -108,6 +108,9 @@ export class Pace {
     this.sorted.set(this.gaps)
     this.sorted.sort()
     const hz = rateOf(this.sorted[GAPS >> 3])
+    // No screen is this slow. Such a reading means that every frame ran long, as on a loading screen. Believing it
+    // would allow frames so heavy that the screen's true rate never shows again.
+    if (hz < 48) return
     if (hz >= this.hertz * 0.97) {
       this.slower = 0
       if (hz > this.hertz * 1.03) this.retime(hz)

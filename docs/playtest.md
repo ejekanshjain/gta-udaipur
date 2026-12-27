@@ -979,7 +979,7 @@ Measured in the running game at a 60 Hz cap on medium, with real mouse moves eve
 | Stand in the rainy bazaar at night and turn the view | 60 fps, and the view follows the mouse at once | 57 fps with 16 frames over 20 ms in 5 s, and a delay of 70 ms. The card took 14.3 ms of a 13.2 ms allowance. Now 60 fps, no long frame, and 33 ms | game | fixed |
 | The same at Fateh Sagar at dusk | The same | 58 fps with 12 long frames, and a delay of 41 ms, 78 ms at worst. Now 60 fps, no long frame, 32 ms, 39 ms at worst | game | fixed |
 | The same at Jagdish Chowk and in Bada Bazaar | The same | 60 fps before and after, with a delay of 30 to 34 ms | game | fine |
-| Move the mouse once | The very next picture is turned | The camera turned in the frame that read the mouse in 169 of 171 moves. The other two moved the pointer by nothing | game | fine |
+| Move the mouse once | The very next picture is turned | The camera turned in the frame that read the mouse in 171 of 172 moves. The other one moved the pointer by nothing | game | fine |
 | Set the quality to high at Jagdish Chowk | An even rhythm | 47 fps with every fourth frame held for two refreshes, and a delay of 85 ms. Now an even 30 fps at full sharpness, and 57 ms | game | fixed |
 | Walk the first 21 s of a new game | No frame over 22 ms | None. The longest took 19 ms | game | fine |
 | Drive through the old city for 16 s | No frame over 22 ms | 3 to 6 frames of 23 to 32 ms. One built the new depth shader, which is now built behind the loading screen. The longest one left lays traffic and ground on arrival | game | open |

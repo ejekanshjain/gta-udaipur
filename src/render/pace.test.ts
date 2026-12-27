@@ -103,6 +103,33 @@ test('a frame that makes three refreshes in four still gets an even rhythm', () 
   expect(p.every).toBe(2)
 })
 
+test('ten seconds of long frames on a loading screen do not hide a 75 Hz screen', () => {
+  const p = new Pace(renderer)
+  p.least = 0.8
+  p.reset()
+  p.clock(1, 1.7)
+  const gap = 1000 / 75
+  let now = 0
+  // Loading: every frame takes two or three refreshes.
+  for (let i = 0; i < 400; i++) {
+    now += gap * (2 + (i % 2))
+    p.beat(now)
+  }
+  expect(p.hertz).toBe(60)
+  // Play: a frame of 4 + 9 * size squared ms, with 1.5 ms for the browser.
+  for (let i = 0; i < 75 * 8; i++) {
+    now += gap
+    if (p.beat(now)) continue
+    const cost = 4 + 9 * p.fraction ** 2
+    now += Math.max(0, Math.ceil((cost + 1.5) / gap) * gap - gap * p.every)
+    p.clock(cost - 1.7, 1.7)
+    p.steer(true)
+  }
+  expect(p.hertz).toBe(75)
+  expect(p.every).toBe(1)
+  expect(p.gpuMs).toBeLessThan(p.budget + 0.4)
+})
+
 test('a light frame keeps its full size and every refresh', () => {
   const { p } = play(60, 3, 6, 0.8)
   expect(p.every).toBe(1)
