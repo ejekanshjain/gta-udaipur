@@ -49,7 +49,7 @@ export class Space {
   }
 
   fill() {
-    const { player, crowd, animals, street, life, seats, fleet } = this.g
+    const { player, crowd, animals, street, life, seats, fleet, view } = this.g
     this.n = 0
     for (const a of animals.all) {
       if (a.radius < 0.2) continue
@@ -72,8 +72,14 @@ export class Space {
       if (size.z > 3)
         this.put(x, y, z, r, Math.sin(v.heading) * v.speed, Math.cos(v.heading) * v.speed)
     }
-    if (!player.inVehicle)
-      this.put(player.pos.x, player.pos.y, player.pos.z, WIDE, player.vel.x, player.vel.z)
+    if (!player.inVehicle) {
+      const { x, y, z } = player.pos
+      this.put(x, y, z, WIDE, player.vel.x, player.vel.z)
+      // Nobody walks up to the lens either, or a head fills the picture.
+      const eye = view.camera.position
+      if (Math.hypot(eye.x - x, eye.z - z) > 1.5 && Math.abs(eye.y - y - 1.5) < 1.5)
+        this.put(eye.x, y, eye.z, 0.55, player.vel.x, player.vel.z)
+    }
     for (const n of crowd.all) {
       if (!n.alive || n.downFor > 0 || seats.has(n)) continue
       const { x, y, z } = n.pos
