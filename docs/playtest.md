@@ -1054,11 +1054,14 @@ Counts are from `bun tools/crowd.ts`: six places, 57 s each, calm and after shot
 
 | Played | Should happen | Happened | How | Result |
 | --- | --- | --- | --- | --- |
-| Stand in a busy street | Nobody walks through anybody | 93 cases a round before, 4 after | fast | fixed |
-| Cows and dogs at the kerb | People walk round them | 133 people inside an animal before, 5 after | fast | fixed |
+| Stand in a busy street | Nobody walks through anybody | 93 cases a round before, 1 after | fast | fixed |
+| Cows and dogs at the kerb | People walk round them | 133 people inside an animal before, 6 after | fast | fixed |
 | Traffic in a full bazaar | Drivers brake for people on foot | 49 people run over for no reason before, 0 after | fast | fixed |
-| Walk on against a stall, a cart, or a parked scooter | They go round it, or stop | 123 marched on the spot or paced to and fro before, 53 after. Legs now match the way they really cover | fast | fixed |
+| Walk on against a stall, a cart, or a parked scooter | They go round it, or stop | 123 marched on the spot or paced to and fro before, 38 after. Legs now match the way they really cover | fast | fixed |
 | Someone steps out of the way of a car, again and again | They stay clear once they are clear | They stepped back in front of the next car, every few seconds | fast | fixed |
 | Shots in the street | A mixed reaction | Runners at 3.4 to 6.1 m/s, some down, crouched, behind cover, or filming. Most walk again after 25 s | fast | fine |
 | Sprint through a group in the bazaar | They dodge or go down, and others look | Some step aside, two went down, and seven people stared | game | fine |
 | Drive fast through crowds with shots | Nobody inside a house | 0 of 6,023 looks | game | fine |
+| Bump into a car in traffic at low speed | The driver does something about it | He sat still for 1.5 s and drove on. Most who drive alone now get out, shout, argue for about 8 s, and get back in | game | fixed |
+| Crash into traffic at 50 km/h | People react | The riders climb out and run, and passers-by stare | game | fine |
+| Shots beside a keeper or a vendor | They take notice | They stood calmly. They duck, look, and go on after 5 to 9 s. Not seen on screen yet | code | open |
