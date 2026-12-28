@@ -28,7 +28,7 @@ export class Officer {
   private relocating = false
   /** Seconds of sprinting left. Someone who ran out jogs until most of it is back. */
   private winded = false
-  private breath = 5 + Math.random() * 3
+  private breath = 2.5 + Math.random() * 3
   private wander = Math.random() * 6.28
 
   constructor(
