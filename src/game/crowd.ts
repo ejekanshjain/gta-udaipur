@@ -750,7 +750,9 @@ export class Crowd {
     this.fled.set(n, from.clone())
     n.person.guard = false
     n.person.stop()
-    const cower = !told && n.person.seed % 1 < 0.22 && n.pos.distanceTo(from) < 16
+    // Children have no such pose, so they always run.
+    const cower =
+      !told && !n.person.isChild && n.person.seed % 1 < 0.22 && n.pos.distanceTo(from) < 16
     n.setMood(cower ? 'cower' : 'flee')
     if (cower) {
       const { person } = n
