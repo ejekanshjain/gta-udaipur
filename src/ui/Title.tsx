@@ -1,5 +1,9 @@
-/** The title screen. The live city shows behind it, so the menu keeps to the left edge. */
+/**
+ * The title screen, with the menu on the left edge. A picture of the palace fills the rest. After a game, the live city
+ * does.
+ */
 import { useState } from 'react'
+import { file } from '../file'
 import { store, useGame } from '../game/store'
 import CREDITS from './credits.json'
 import { Cap } from './Keys'
@@ -91,6 +95,7 @@ function Sheet({ page, close }: { page: Page; close: () => void }) {
 
 export function Title() {
   const hasSave = useGame(s => s.hasSave)
+  const city = useGame(s => s.city)
   const [page, setPage] = useState<Page | null>(null)
   const root = useMenu<HTMLDivElement>(() => false)
   const items: [string, () => void][] = [
@@ -103,6 +108,13 @@ export function Title() {
   return (
     <>
       <div ref={root} className="absolute inset-0">
+        {!city && (
+          <img
+            src={file('ui/title.webp')}
+            alt=""
+            className="absolute inset-0 size-full object-cover"
+          />
+        )}
         {/* A painted edge of dusk keeps the menu readable over a bright street. */}
         <div className="absolute inset-0 bg-[linear-gradient(100deg,rgba(11,16,52,.94)_0%,rgba(11,16,52,.78)_24%,rgba(11,16,52,.28)_46%,transparent_62%)]" />
         <div className="absolute inset-y-0 left-[4rem] flex flex-col justify-center gap-[2.4rem]">

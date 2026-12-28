@@ -291,6 +291,8 @@ export interface GameState {
   fps: number
   /** The values the menus show. The game loads them from the save and applies `settings` commands. */
   settings: Settings
+  /** Whether the city stands behind the title. Before that, a picture of it does. */
+  city: boolean
   /** Turns on Continue on the title screen. */
   hasSave: boolean
   missions: MissionInfo[]
@@ -416,6 +418,7 @@ const initial: GameState = {
   route: null,
   fps: 0,
   settings: defaults,
+  city: false,
   hasSave: false,
   missions: [],
   stats: [],

@@ -276,7 +276,7 @@ export class Game {
     })
   }
 
-  /** Loads every asset and builds the game behind the loading screen. */
+  /** Loads every asset and builds the game behind the loading screen. The streets follow with the start command. */
   static async create(canvas: HTMLCanvasElement) {
     const settings = loadSettings()
     store.set({ settings })
@@ -323,8 +323,7 @@ export class Game {
     await warmUp(g)
     g.last = performance.now()
     requestAnimationFrame(g.frame)
-    await g.ready((label, done) => step(label, 0.8 + done * 0.2))
-    store.set({ screen: 'title' })
+    store.set({ city: true })
     return g
   }
 
@@ -373,7 +372,10 @@ export class Game {
     const back = store.state.screen
     const flying = behind === 'switch'
     if (!flying)
-      store.set({ screen: 'loading', loading: { label: `Heading to ${areaAt(x, z)}`, done: 0 } })
+      store.set({
+        screen: 'loading',
+        loading: { label: `Heading to ${areaAt(x, z)}`, done: this.filled }
+      })
     this.view.loadAt = flying ? { x, z } : null
     this.input.active = false
     this.street.clear()
@@ -389,7 +391,9 @@ export class Game {
     if (!flying) this.camera.shot = null
     this.player.place(x, z, heading)
     if (!flying) this.camera.snap({ ...this.player.focus, heading })
-    await this.ready((label, done) => store.set({ loading: { label, done } }))
+    await this.ready((label, done) =>
+      store.set({ loading: { label, done: this.filled + done * (1 - this.filled) } })
+    )
     this.view.loadAt = null
     if (flying) return
     store.set({ screen: back === 'loading' ? 'play' : back })
@@ -970,8 +974,11 @@ export class Game {
     }
   }
 
+  /** Share of the loading bar that building the game has filled. Only the first start has one. */
+  private filled = 0.8
+
   private async begin(fresh: boolean) {
-    store.set({ screen: 'loading', loading: { label: 'Waking the city', done: 0 } })
+    store.set({ screen: 'loading', loading: { label: 'Waking the city', done: this.filled } })
     // Sound files that are slow to arrive, or a computer without speakers, must not hold up the game.
     const sound = (async () => this.sound.unlock())().catch(e =>
       console.error('Sound could not start, so the game stays silent.', e)
@@ -997,6 +1004,7 @@ export class Game {
     // The title camera flew elsewhere, so load the streets around the hero before showing them.
     const at = save ?? START
     await this.travel(at.x, at.z, at.heading)
+    this.filled = 0
     if (save) this.settleIn(save)
     this.resume()
     this.missions.refresh()
