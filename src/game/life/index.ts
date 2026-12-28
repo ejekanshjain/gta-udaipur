@@ -156,7 +156,8 @@ export class Life {
       }
       const d = Math.hypot(s.x - player.pos.x, s.z - player.pos.z)
       if (d < (big ? 40 : 13) || (d < 75 && crowd.sees(s.x, s.z))) continue
-      if (!big && g.solidAt(s.x, s.z, g.surface(s.x, s.z))) continue
+      if (!big && (g.occupancy.blocked(s.x, s.z) || g.solidAt(s.x, s.z, g.surface(s.x, s.z))))
+        continue
       if (!big && this.parked(s.x, s.z)) continue
       if (this.scenes.some(o => Math.hypot(o.x - s.x, o.z - s.z) < (big ? 24 : 14))) continue
       // Where you see it once you turn round, if there is such a place.

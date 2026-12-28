@@ -64,12 +64,18 @@ export class Stage {
 
   person(look: LookId, along: number, out: number, turn = 0, voice?: VoiceId) {
     let p = this.at(along, out)
-    // Step out from the wall towards the road until there is room to stand.
+    // Step out towards the road, or back from it, to the nearest place with room to stand.
     const full = (x: number, z: number) =>
       this.g.occupancy.blocked(x, z) ||
       this.g.solidAt(x, z, this.g.surface(x, z)) ||
       this.g.crowd.space.taken(x, z, 0.25)
-    for (let k = 1; k < 5 && full(p.x, p.z); k++) p = this.at(along, out + k * 0.5)
+    if (full(p.x, p.z)) {
+      const step = [0.5, -0.5, 1, -1, 1.5, -1.5, 2, 2.5, 3].find(k => {
+        const q = this.at(along, out + k)
+        return !full(q.x, q.z)
+      })
+      p = step === undefined ? { x: this.spot.x, z: this.spot.z } : this.at(along, out + step)
+    }
     const n = this.g.crowd.spawnNpc(look, p.x, p.z, this.facing(turn))
     if (voice) this.g.talk.cast(n, voice)
     this.people.push(n)

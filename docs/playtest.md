@@ -1064,4 +1064,4 @@ Counts are from `bun tools/crowd.ts`: six places, 57 s each, calm and after shot
 | Drive fast through crowds with shots | Nobody inside a house | 0 of 6,023 looks | game | fine |
 | Bump into a car in traffic at low speed | The driver does something about it | He sat still for 1.5 s and drove on. Most who drive alone now get out, shout, argue for about 8 s, and get back in | game | fixed |
 | Crash into traffic at 50 km/h | People react | The riders climb out and run, and passers-by stare | game | fine |
-| Shots beside a keeper or a vendor | They take notice | They stood calmly. They duck, look, and go on after 5 to 9 s. Not seen on screen yet | code | open |
+| Shots beside a keeper or a vendor | They take notice | They stood calmly. They duck, cower for about 6 s, and get up. Read from the running game, not judged by eye | game | open |
