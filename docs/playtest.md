@@ -1035,3 +1035,18 @@ Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one con
 | Ride the scooter into a house at 30 km/h | A crash you can read | The scooter tips over, the hero falls off and gets up. It lies dented by the door | game | fine |
 | Ask a woman a question | She stays to answer | She walks on while her answer is still on the screen | game | open |
 | Read the prompt at the auto | The same name as the goal | The goal says "Kaka's auto" and the prompt says "Gangaur Auto" | game | open |
+
+## A Crowd That Behaves
+
+Counts are from `bun tools/crowd.ts`: six places, 57 s each, calm and after shots, three throws of the dice, before and after.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| Stand in a busy street | Nobody walks through anybody | 93 cases a round before, 4 after | fast | fixed |
+| Cows and dogs at the kerb | People walk round them | 133 people inside an animal before, 5 after | fast | fixed |
+| Traffic in a full bazaar | Drivers brake for people on foot | 49 people run over for no reason before, 0 after | fast | fixed |
+| Walk on against a stall, a cart, or a parked scooter | They go round it, or stop | 123 marched on the spot or paced to and fro before, 53 after. Legs now match the way they really cover | fast | fixed |
+| Someone steps out of the way of a car, again and again | They stay clear once they are clear | They stepped back in front of the next car, every few seconds | fast | fixed |
+| Shots in the street | A mixed reaction | Runners at 3.4 to 6.1 m/s, some down, crouched, behind cover, or filming. Most walk again after 25 s | fast | fine |
+| Sprint through a group in the bazaar | They dodge or go down, and others look | Some step aside, two went down, and seven people stared | game | fine |
+| Drive fast through crowds with shots | Nobody inside a house | 0 of 6,023 looks | game | fine |

@@ -181,6 +181,15 @@ export class Npc {
     return (this.mood === 'calm' || this.mood === 'flee') && !this.act && g.parkedAt(x, z, 0.2)
   }
 
+  /** Whether a step leads from the street through the wall of a house. Nothing ever excuses that. */
+  private enters(x: number, z: number) {
+    const { occupancy, ground } = this.g
+    const { pos } = this
+    return (
+      occupancy.blocked(x, z) && pos.y - ground.at(x, z) < 2.2 && !occupancy.blocked(pos.x, pos.z)
+    )
+  }
+
   /** Whether a point lies in a house or in something else that never moves. */
   private walled(x: number, z: number) {
     const { g, pos } = this
@@ -207,9 +216,15 @@ export class Npc {
       }
     }
     if (this.blind > 0) {
-      pos.x += Math.sin(heading) * step
-      pos.z += Math.cos(heading) * step
-      return
+      const x = pos.x + Math.sin(heading) * step
+      const z = pos.z + Math.cos(heading) * step
+      // Someone who brushes along a house may still graze its outline.
+      if (!this.g.occupancy.blocked(x, z)) {
+        pos.x = x
+        pos.z = z
+        return
+      }
+      this.blind = 0
     }
     // Someone who is already inside, such as a man at the back of his shop, may walk out.
     let inside: boolean | null = null
@@ -218,7 +233,7 @@ export class Npc {
       const z = pos.z + Math.cos(heading + a) * step * Math.cos(a)
       if (this.barred(x, z)) {
         inside ??= this.barred(pos.x, pos.z)
-        if (!inside) continue
+        if (!inside || this.enters(x, z)) continue
       }
       pos.x = x
       pos.z = z
@@ -230,6 +245,7 @@ export class Npc {
   /** Pushes someone aside, but never into a wall. */
   shove(dx: number, dz: number) {
     const { pos } = this
+    if (this.enters(pos.x + dx, pos.z + dz)) return
     if (this.walled(pos.x + dx, pos.z + dz) && !this.walled(pos.x, pos.z)) return
     pos.x += dx
     pos.z += dz

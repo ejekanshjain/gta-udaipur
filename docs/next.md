@@ -73,6 +73,8 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - `m_run_neutral` and `f_run_neutral` in `assets-src/people/clips` are no longer baked: everyone jogs as CMU subject 35 does. Delete them once nobody misses the old run.
 - Only one fleeing runner was filmed after the change to the crowd's run. Film a whole street in fright, from the side.
 - A test driver who crashes often shook off four stars in 2 of 8 tries by car and 1 of 4 by motorbike, and five stars in 2 of 8 by car and 0 of 4 by motorbike. Nobody has tried it by hand, and five stars by motorbike may still be too hard.
+- People who are in each other's way in a narrow lane still pace a few steps to and fro, about once a minute in each busy street.
+- Some two-wheelers in traffic still touch each other at Jagdish Chowk and in Bada Bazaar.
 
 ## Left for the Next Game Feel Round
 
