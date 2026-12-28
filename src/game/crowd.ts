@@ -380,7 +380,7 @@ export class Crowd {
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2
       // Most people belong to the streets round you, not to the far end of the quarter.
-      const r = (this.hidden ? 5 : 18) + Math.random() ** 1.7 * 58
+      const r = (this.hidden ? 5 : 18) + Math.random() ** 1.45 * 58
       const hit = w.nearestRoad(
         player.pos.x + Math.cos(a) * r,
         player.pos.z + Math.sin(a) * r,
@@ -993,7 +993,8 @@ export class Crowd {
       const h = Math.atan2(-c * w.way, s * w.way)
       if (time < w.jump) {
         n.halt(dt)
-        n.face(v.position.x, v.position.z, dt)
+        // The head follows the vehicle at once. The body turns only when there is time to turn back.
+        if (w.jump - time > 0.4) n.face(v.position.x, v.position.z, dt)
         // Only those who wait long enough to be seen flinch.
         if (!w.shown && w.jump - time > 0.15) {
           w.shown = 1
@@ -1002,7 +1003,10 @@ export class Crowd {
       } else if (!w.dive) {
         if (w.shown) n.person.stop('startle', 0.12)
         w.shown = 0
-        n.moveTo(n.pos.x + Math.sin(h) * 3, n.pos.z + Math.cos(h) * 3, 4.2, dt)
+        // Part of the way they were going stays in the jump, so nobody spins on their heel.
+        const x = Math.sin(h) + Math.sin(n.heading) * 0.6
+        const z = Math.cos(h) + Math.cos(n.heading) * 0.6
+        n.moveTo(n.pos.x + x * 3, n.pos.z + z * 3, 4.2, dt)
       } else if (w.shown < 2) {
         if (w.shown) n.person.stop('startle', 0.08)
         w.shown = 2
@@ -1092,11 +1096,7 @@ export class Crowd {
         } else if (n.mood === 'flee') this.flee(n, dt)
         else if (n.mood === 'cower') {
           n.halt(dt)
-          if (n.since > 9) {
-            n.person.stop('fright')
-            if (n.person.playing('cower')) n.person.play('unduck')
-            n.setMood('flee')
-          }
+          if (n.since > 9) this.rise(n)
         } else if (n.mood === 'hunt' && n.team === 'civilian') this.brawl(n, dt)
       }
       n.update(dt)
@@ -1306,6 +1306,23 @@ export class Crowd {
     return Math.hypot(P2.x - from.x, P2.z - from.z)
   }
 
+  /** Gets someone up again. Whoever had found cover walks off, and the others run while they can. */
+  private rise(n: Npc) {
+    const hid = !!this.flights.get(n)?.hide
+    this.flights.delete(n)
+    // They are on their feet before they set off.
+    n.stunned = 0.7
+    n.person.stop('fright')
+    if (n.person.playing('cower')) n.person.play('unduck')
+    if (!hid) {
+      n.setMood('flee')
+      return
+    }
+    this.fled.delete(n)
+    n.setMood('calm')
+    this.stroll(n)
+  }
+
   /** The far side of a cart or a parked vehicle close by, for someone who would rather hide than run. */
   private shelter(n: Npc, from: THREE.Vector3) {
     let best: { x: number; z: number } | null = null
@@ -1489,11 +1506,11 @@ export class Crowd {
           : cv === COVER.park
             ? 0.8
             : 0.25
-    // The bazaars are the fullest streets in the city, and the rest of the old city comes close.
+    // The lanes of the bazaar are narrow, so they look just as full with a few people less than the old city's squares.
     return (
       busy *
       this.g.life.bustle *
-      (inBazaar(x, z) ? 2.15 : inOldCity(x, z) ? 2 : 1) *
+      (inBazaar(x, z) ? 1.85 : inOldCity(x, z) ? 1.9 : 1) *
       (this.g.settings.quality === 'low' ? 0.65 : 1)
     )
   }
