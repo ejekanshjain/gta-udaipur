@@ -30,6 +30,12 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
   - Bail takes all your money at one star: ₹250 of ₹250, then ₹75 of ₹75.
   - The prompt offers **F** for a motorbike that rides past. Press it and nothing happens (015).
   - Getting out of the mini-truck froze the picture twice for 367 ms (031).
+  - On foot beside the mosque fence south-west of Hathipol, at about (349, -1148), **W** and **Shift** move the hero 0 cm for 6 s. The street ahead looks free. **S**, **A**, **D**, and a jump free him (032, 033, 037).
+  - Camera: after you get out of a vehicle beside that fence the view drops to the ground and looks up, and it stays there in the open square (031 to 044). On Continue at that spot the fence fills half the screen (045, 046).
+  - "The rascal got away" and "You Lost Them" come while a constable and a jeep stand 5 to 8 m away in plain view (038, 039). A constable ignores punches thrown at the air 3 m behind him (040, 041).
+  - Standing still for 3 s beside a constable is an arrest, also when you only stopped to look round (012).
+  - Not seen in play yet: the hands stay down for one second after a blow at an officer. Before, they went up between every two punches (021).
+  - After Continue on a busy computer the title menu showed again for about 3 s between the loading card and play (045).
 - Boarding the open jeep over its sill was filmed from the side only, not from the game camera.
 - Getting into vehicles, praying, pouring tea, squatting, sitting cross-legged, weighing, and hammering on the ground are still keyed by hand. No free recording of them was found. `tools/clips/takes.mjs` lists what is recorded.
 - The recordings hold no fingers, so hands in the recorded clips keep one loose pose.
