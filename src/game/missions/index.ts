@@ -3,6 +3,7 @@ import { shared } from '../../render/shared'
 import type { Vehicle, VehicleKind } from '../../vehicles'
 import { clearSky } from '../clock'
 import type { Game } from '../game'
+import type { Npc } from '../npc'
 import { fields } from '../save'
 import { type Blip, type Message, store } from '../store'
 import { Contacts } from './contacts'
@@ -72,6 +73,8 @@ export class Missions {
   /** True while a mission is setting itself up. */
   busy = false
   private nearAt = 0
+  /** Whoever stands by the marker of an open mission, and that mission. */
+  private waiter: { id: string; n: Npc } | null = null
 
   /** The recorded words of the story, once they are loaded. */
   speech: Speech | null = null
@@ -211,6 +214,12 @@ export class Missions {
     }
   }
 
+  /** Sends away whoever waits by a marker. The mission brings its own cast. */
+  private dismiss() {
+    if (this.waiter && !this.waiter.n.gone) this.g.crowd.drop(this.waiter.n)
+    this.waiter = null
+  }
+
   private here() {
     const p = this.g.player
     if (p.inVehicle || this.active) return null
@@ -295,6 +304,19 @@ export class Missions {
       const { x, z } = g.player.pos
       for (const m of STORY)
         if (this.lights.has(m.id) && Math.hypot(m.x - x, m.z - z) < 90) this.listen(m)
+      const m = STORY.find(
+        m => m.waits && this.lights.has(m.id) && Math.hypot(m.x - x, m.z - z) < 70
+      )
+      if (this.waiter?.id !== m?.id) this.dismiss()
+      if (m?.waits && !this.waiter) {
+        const [look, wx, wz] = m.waits
+        // They look to the marker, where you will come to stand.
+        const n = g.crowd.spawnNpc(look, wx, wz, Math.atan2(m.x - wx, m.z - wz))
+        n.keep = true
+        n.mood = 'scripted'
+        n.team = 'friend'
+        this.waiter = { id: m.id, n }
+      }
     }
     this.site.update(dt)
     this.light(dt)
@@ -365,6 +387,7 @@ export class Missions {
     this.active = { def, script }
     this.busy = false
     this.refresh()
+    this.dismiss()
     store.set({ mission: { title: def.title } })
     g.sound.play('missionStart')
     g.later(4.5, () => {

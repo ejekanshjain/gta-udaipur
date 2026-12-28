@@ -538,7 +538,8 @@ export class GameCamera {
     // It takes less room to stay up than to climb, so the view never flips between the two.
     const least = this.steep > 0 ? 1.7 : 2.1
     let steep = 0
-    if (tight)
+    // Under an awning or a balcony the view from above would show its cloth and hide the hero.
+    if (tight && this.feel(ox, oy, oz, 0, 1, 0, 3.5, ignore) >= 3.5)
       for (const down of [0.45, 0.8, 1.1]) {
         const p = Math.max(this.pitch - down, -1.25)
         const c = Math.cos(p)

@@ -90,8 +90,8 @@ export class Markers {
     const c = new THREE.Color(COLORS[kind] ?? '#ffc93c').multiplyScalar(1.8)
     const arrow = new THREE.Mesh(this.cone, new THREE.MeshBasicMaterial({ color: c, fog: false }))
     arrow.layers.set(1)
-    // Some marks show through walls.
-    if (through) {
+    // The arrow over your goal shows through houses, or a lane's bend hides where to go. So do some other marks.
+    if (through || kind === 'objective') {
       ;(arrow.material as THREE.Material).depthTest = false
       arrow.renderOrder = 9
     }
@@ -117,9 +117,12 @@ export class Markers {
     for (const f of this.follows) {
       // Small up close and still easy to spot from afar. In a fight the health bars take over.
       const d = eye.distanceTo(f.at)
-      f.arrow.scale.setScalar(THREE.MathUtils.clamp(d / 24, 0.45, 2.2))
+      const far = f.kind === 'objective' ? THREE.MathUtils.clamp(d / 8, 0.7, 9) : 0
+      f.arrow.scale.setScalar(Math.max(far, THREE.MathUtils.clamp(d / 24, 0.45, 2.2)))
       f.arrow.visible = f.kind !== 'enemy' || d > 12
-      f.arrow.position.set(f.at.x, f.at.y + 2.35 + Math.sin(this.time.value * 3) * 0.08, f.at.z)
+      // A large arrow far away hangs higher, so its tip still ends above the roof of a bus.
+      const up = 2.35 + Math.max(0, f.arrow.scale.y - 1) * 0.2
+      f.arrow.position.set(f.at.x, f.at.y + up + Math.sin(this.time.value * 3) * 0.08, f.at.z)
       f.arrow.rotation.y = this.time.value * 1.6
     }
   }

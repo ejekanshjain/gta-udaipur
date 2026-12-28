@@ -264,6 +264,7 @@ export const STORY: MissionDef[] = [
     z: -406,
     hour: 8.2,
     after: [],
+    waits: ['retainer', -110.2, -404.6],
     goals: [minutes(5), gentle('Kaka’s auto'), unhurt(10)],
     run: async m => {
       const { g } = m

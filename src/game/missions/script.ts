@@ -45,6 +45,8 @@ export interface MissionDef {
   hour?: number
   /** Missions that must be finished first. */
   after: string[]
+  /** Who stands by the marker until you start, so you see whom you came to meet: look, x, z. */
+  waits?: [LookId, number, number]
   goals?: MissionGoal[]
   run: (m: Script) => Promise<void>
   /** Takes over the ending, so no story card shows. failed is the reason, or null when it ran to its end. */
