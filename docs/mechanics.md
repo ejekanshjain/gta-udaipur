@@ -126,6 +126,8 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Overheard conversations with turn taking | done | city life |
 | Lips that follow recorded voices, listeners who nod, posture by mood | done | animation |
 | Owners who chase, bang on, and fight for a stolen vehicle | done | animation |
+| People walk round each other, animals, handcarts, and parked vehicles, step aside for you and for waiting drivers, and go back to their place | done | city life |
+| Fear that spreads, with runners at their own pace, side lanes, falls, hiding behind carts, and people who watch or film | done | city life |
 | Walks with character for the crowd: old, stout, hurried, strolling, proud, drunk at night, hurt, loaded, with a child by the hand, and head down in rain | done | animation |
 | Fear: people flinch at different moments, then run in several ways, drop into a crouch, or stand and shake | done | animation |
 | Trades at the kerb: bargaining, a mechanic at a motorbike, a tailor, a cobbler, a carpenter, friends sitting on the ground, and prayer at a lamp | done | city life |
