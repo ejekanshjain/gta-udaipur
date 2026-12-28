@@ -35,7 +35,7 @@ export class Life {
   private readonly festive: Festive
   private readonly parts = new Map<Npc, Stage>()
   /** Things left by scenes that ended, until nobody sees them go. */
-  private readonly litter: Stage[] = []
+  readonly litter: Stage[] = []
   private nextAt = 3
   private checkAt = 0
   private lastKind: SceneKind | null = null

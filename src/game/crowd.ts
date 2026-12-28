@@ -16,6 +16,7 @@ import type { Game } from './game'
 import { fallSound } from './noises'
 import { Npc } from './npc'
 import { other } from './roads'
+import { Space } from './space'
 import type { Casting } from './talk/talk'
 
 /** Pavement walk along a street. */
@@ -31,7 +32,47 @@ interface Walk {
   says?: Npc | null
   /** How far beside the middle of the street they keep, and when to look again. Houses can stand in the usual line. */
   off?: number
+  /** The same, eased, so nobody zigzags along a row of houses. */
+  now?: number
   lookAt?: number
+  /** Share of that distance they really keep. People who run spread over the whole street. */
+  wide?: number
+  /** Where they were at the last check of whether they get on, when that was, and how many checks found them held up. */
+  px?: number
+  pz?: number
+  checkAt?: number
+  held?: number
+}
+
+/** Something people stop to look at: a fight, a body, a crash, or a stir further up the street. */
+interface Sight {
+  at: THREE.Vector3
+  /** From how far passers-by notice it. */
+  range: number
+  until: number
+}
+/** What someone does about a sight: stand and stare, film it, or hurry past. */
+interface Gaze {
+  s: Sight
+  from: number
+  until: number
+  how: 'stare' | 'film' | 'pass'
+}
+
+/** How someone runs from danger. */
+interface Flight {
+  /** The street they take, or null in the open. */
+  k: Walk | null
+  pace: number
+  /** Where they go to hide instead, and when they give up on it. */
+  hide: { x: number; z: number } | null
+  until: number
+  /** When they trip and fall. */
+  trip: number
+  /** Seconds after which they calm down, once they are far enough. */
+  stop: number
+  told: number
+  tellAt: number
 }
 
 /** The steady walk under a load, for men and for women. */
@@ -66,10 +107,19 @@ export function leapDelay(speed: number, left: number, r: number) {
 export class Crowd {
   readonly all: Npc[] = []
   private readonly walks = new Map<Npc, Walk>()
-  /** The streets that people who run have taken. Null for those in the open. */
-  private readonly flights = new Map<Npc, Walk | null>()
+  /** How those who run get away. */
+  private readonly flights = new Map<Npc, Flight>()
+  /** How many people the news of a danger went through before it reached someone. */
+  private readonly heard = new WeakMap<Npc, number>()
   private readonly posts = new Map<string, Npc>()
   private readonly fled = new Map<Npc, THREE.Vector3>()
+  /** Who stands where, so that someone pushed aside can go back. */
+  private readonly places = new Map<Npc, { x: number; z: number; h: number; since: number }>()
+  private readonly sights: Sight[] = []
+  private readonly gazes = new Map<Npc, Gaze>()
+  /** The last sight that each person made up their mind about. */
+  private readonly noticed = new WeakMap<Npc, Sight>()
+  readonly space: Space
   target = 26
   enabled = true
   /** True while the world is hidden, so people may appear close by and in view. */
@@ -77,7 +127,9 @@ export class Crowd {
   private spawnAt = 0
   private stallAt = 0
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly g: Game) {
+    this.space = new Space(g)
+  }
 
   /** Registers someone so bullets, vehicles, and clean-up know about them. */
   add(n: Npc) {
@@ -191,6 +243,7 @@ export class Crowd {
     other.pos.x += Math.cos(n.heading) * side
     other.pos.z -= Math.sin(n.heading) * side
     this.manner(other)
+    other.mate = n
     if (isChild) n.person.gait = WITH_CHILD
     k.pace = isChild ? WITH_CHILD.pace : Math.min(k.pace, 1.1)
     this.walks.set(other, { ...k, with: n })
@@ -206,17 +259,33 @@ export class Crowd {
     if (adult.gone || adult.mood !== 'calm' || adult.downFor > 0 || near > 6) {
       this.letGo(n, adult)
       k.with = undefined
+      n.mate = null
       k.says?.person.stop('talk')
       return false
     }
     const { isChild } = n.person
-    const side = isChild ? 0.46 : 0.8
-    n.moveTo(
-      adult.pos.x + c * side + s * 0.9,
-      adult.pos.z - s * side + c * 0.9,
-      Math.max(0.4, adult.speed * (near > side + 0.3 ? 1.25 : 1)),
-      dt
-    )
+    // Where the street is too narrow for two, a friend falls in behind.
+    if (!isChild && this.g.time > (k.lookAt ?? 0)) {
+      k.lookAt = this.g.time + 0.4
+      const x = adult.pos.x + c * 0.95 + s * 0.8
+      const z = adult.pos.z - s * 0.95 + c * 0.8
+      const tight =
+        this.g.occupancy.blocked(x, z) ||
+        this.g.solidAt(x, z, n.pos.y) ||
+        this.g.parkedAt(x, z, 0.2)
+      k.off = tight ? 0 : 0.8
+    }
+    const side = isChild ? 0.46 : (k.off ?? 0.8)
+    const back = side ? 0 : 0.95
+    const dx = adult.pos.x + c * side - s * back - n.pos.x
+    const dz = adult.pos.z - s * side - c * back - n.pos.z
+    // How far they lag behind their place. A point well ahead of it keeps their way as straight as that of the other.
+    const lag = dx * s + dz * c
+    const pace = adult.speed + THREE.MathUtils.clamp(lag * 1.2, -0.6, 0.8)
+    if (pace < 0.25 && Math.hypot(dx, dz) < 0.5) {
+      n.halt(dt)
+      n.turn(adult.heading, dt, 3)
+    } else n.moveTo(n.pos.x + dx + s * 1.8, n.pos.z + dz + c * 1.8, Math.max(0.35, pace), dt, true)
     if (!isChild) {
       this.converse(n, adult, k)
       return true
@@ -266,10 +335,10 @@ export class Crowd {
   }
 
   /** How far beside the middle of a street someone can walk at a place without brushing the houses. */
-  private room(e: number, s: number, side: number) {
+  private room(e: number, s: number, side: number, wide = 1) {
     const { world: w, occupancy } = this.g
     w.along(e, s, P2)
-    let off = this.offset(e)
+    let off = this.offset(e) * wide
     for (; off > 0.3; off -= 0.35) {
       const o = (off + 0.4) * side
       if (!occupancy.blocked(P2.x - P2.dz * o, P2.z + P2.dx * o)) break
@@ -388,8 +457,10 @@ export class Crowd {
     const r = Math.random()
     const cast =
       r < 0.62 && !n.person.isChild ? this.g.talk.casting(this.areaKind(n.pos.x, n.pos.z)) : null
-    if (cast) {
-      this.ring(cast, n.pos.x, n.pos.z, n.heading)
+    const spot =
+      cast && this.corner(n.pos.x, n.pos.z, n.heading, cast.looks.length > 2 ? 0.75 : 0.53)
+    if (cast && spot) {
+      this.ring(cast, spot.x, spot.z, n.heading)
       this.drop(n)
       return
     }
@@ -412,12 +483,34 @@ export class Crowd {
     n.person.play(what, { loop: true, upper })
   }
 
+  /**
+   * The middle of a free round patch beside a street, as far from the road as the houses allow. heading looks towards
+   * the road. Null when a chat there would block the way.
+   */
+  private corner(px: number, pz: number, heading: number, ring: number) {
+    const { g } = this
+    const [s, c] = [Math.sin(heading), Math.cos(heading)]
+    for (const out of [-1.4, -0.8, -0.3, 0.2]) {
+      const x = px + s * out
+      const z = pz + c * out
+      let open = !this.space.taken(x, z, ring + 0.3) && !g.parkedAt(x, z, ring + 0.2)
+      for (let i = 0; open && i < 8; i++) {
+        const qx = x + Math.sin(i * 0.785) * (ring + 0.15)
+        const qz = z + Math.cos(i * 0.785) * (ring + 0.15)
+        open = !g.occupancy.blocked(qx, qz) && !g.solidAt(qx, qz, g.surface(qx, qz))
+      }
+      if (!open) continue
+      // Traffic and other people still have to get past.
+      const r = g.world.nearestRoad(x, z, 9, e => g.world.edgeClass[e] <= ROAD.foot)
+      if (!r || Math.hypot(r.x - x, r.z - z) > ring + 1) return { x, z }
+    }
+    return null
+  }
+
   /** Stands everyone in a chat in a ring, facing the middle. */
-  private ring(cast: Casting, px: number, pz: number, heading: number) {
+  private ring(cast: Casting, x: number, z: number, heading: number) {
     const k = cast.looks.length
     const ring = k > 2 ? 0.75 : 0.53
-    const x = px + Math.sin(heading) * ring
-    const z = pz + Math.cos(heading) * ring
     const group = cast.looks.map((look, i) => {
       const a = heading + Math.PI + (i / k) * Math.PI * 2
       return this.spawnNpc(look, x + Math.sin(a) * ring, z + Math.cos(a) * ring, a + Math.PI)
@@ -525,9 +618,16 @@ export class Crowd {
 
   /** Takes someone off their usual walk, so another system can lead them. */
   take(n: Npc) {
+    this.forgetPlans(n)
+  }
+
+  /** Drops whatever someone was about to do. */
+  private forgetPlans(n: Npc) {
     this.walks.delete(n)
     this.fled.delete(n)
     this.flights.delete(n)
+    this.places.delete(n)
+    this.gazes.delete(n)
   }
 
   /** When a crowd may gasp together again. */
@@ -537,6 +637,8 @@ export class Crowd {
   scare(at: THREE.Vector3, range: number, mild = false) {
     this.g.traffic.panic(at, range * 1.3)
     if (range > 60) this.g.talk.commentary.say('explosion')
+    // Those too far off to run turn round to see what it was.
+    if (range > 5) this.draw(at, range + 22, 6)
     let near = 999
     let seen = 0
     for (const n of this.all) {
@@ -563,13 +665,14 @@ export class Crowd {
     }
   }
 
-  private panic(n: Npc, from: THREE.Vector3) {
-    this.walks.delete(n)
+  private panic(n: Npc, from: THREE.Vector3, told = 0) {
+    this.forgetPlans(n)
+    this.heard.set(n, told)
+    n.person.glance(null)
     this.fled.set(n, from.clone())
-    this.flights.delete(n)
     n.person.guard = false
     n.person.stop()
-    const cower = n.person.seed % 1 < 0.22 && n.pos.distanceTo(from) < 16
+    const cower = !told && n.person.seed % 1 < 0.22 && n.pos.distanceTo(from) < 16
     n.setMood(cower ? 'cower' : 'flee')
     if (cower) {
       const { person } = n
@@ -611,26 +714,52 @@ export class Crowd {
 
   private walk(n: Npc, k: Walk, dt: number) {
     if (k.with && this.lead(n, k, dt)) return
-    // Step round the player instead of walking through them.
     const p = this.g.player
     if (!p.inVehicle) {
       const dx = n.pos.x - p.pos.x
       const dz = n.pos.z - p.pos.z
       const near = Math.hypot(dx, dz)
       if (near < 0.62 && Math.abs(p.speed) > 1.2) this.bump(n, dx / near, dz / near)
-      if (near < 1.1 && near > 0.01) {
-        const push = ((1.1 - near) * 2.6 * dt) / near
-        n.shove(dx * push - dz * push, dz * push + dx * push)
-      }
     }
     this.follow(n, k, dt, list => pick(list, Math.random()))
+    this.getOn(n, k)
+  }
+
+  /** Someone who does not get on turns back, and if that does not help either, stops for a while. */
+  private getOn(n: Npc, k: Walk) {
+    const { time } = this.g
+    if (time < (k.checkAt ?? 0)) return
+    const went = Math.hypot(n.pos.x - (k.px ?? 1e9), n.pos.z - (k.pz ?? 1e9))
+    k.checkAt = time + 1.4
+    k.px = n.pos.x
+    k.pz = n.pos.z
+    if (went > k.pace * 0.45) {
+      k.held = 0
+      return
+    }
+    k.held = (k.held ?? 0) + 1
+    if (k.held < 2 || k.with) return
+    const { world: w } = this.g
+    if (k.held === 2) {
+      // The other way, on the other side of the street.
+      k.node = other(w, k.edge, k.node)
+      k.side = -k.side
+      k.lookAt = 0
+      return
+    }
+    this.walks.delete(n)
+    n.person.play(n.person.seed % 1 < 0.5 ? 'text' : 'ponder', { loop: true, upper: true })
+    this.g.later(6 + Math.random() * 8, () => {
+      if (n.gone || n.mood !== 'calm' || this.walks.has(n) || this.g.life.owns(n)) return
+      n.person.stop()
+      this.stroll(n)
+    })
   }
 
   /** Moves someone along the edge of the streets. choose picks the street to take at a crossing. */
   private follow(n: Npc, k: Walk, dt: number, choose: (edges: number[]) => number) {
     const { world: w } = this.g
     const toB = k.node === w.edgeB[k.edge]
-    k.s += (toB ? 1 : -1) * k.pace * dt
     const len = w.edgeLen[k.edge]
     if (k.s > len || k.s < 0) {
       const list = w.edgesAt(k.node).filter(e => w.edgeClass[e] <= ROAD.foot)
@@ -641,21 +770,29 @@ export class Crowd {
         return
       }
       k.s = w.edgeA[next] === k.node ? 0.5 : w.edgeLen[next] - 0.5
+      // Keep to the same side as seen by the walker, not by the map.
+      if ((w.edgeA[next] === k.node) !== toB) k.side = -k.side
       k.edge = next
       k.node = other(w, next, k.node)
+      k.lookAt = 0
     }
+    const on = k.node === w.edgeB[k.edge] ? 1 : -1
     // Aim a little ahead on the pavement, so corners are cut naturally.
-    const ahead = THREE.MathUtils.clamp(k.s + (toB ? 1.8 : -1.8), 0, w.edgeLen[k.edge])
-    w.along(k.edge, ahead, O)
+    const lead = 1.5 + k.pace * 0.35
+    const ahead = THREE.MathUtils.clamp(k.s + on * lead, 0, w.edgeLen[k.edge])
     if (this.g.time > (k.lookAt ?? 0)) {
       k.lookAt = this.g.time + 0.3
-      k.off = this.room(k.edge, ahead, k.side)
+      k.off = this.room(k.edge, ahead, k.side, k.wide)
     }
-    let off = k.off ?? 0
+    w.along(k.edge, ahead, O)
+    k.now ??= k.off ?? 0
+    k.now += ((k.off ?? 0) - k.now) * Math.min(1, dt * 2.5)
+    let off = k.now
     // A drunk weaves across half the pavement.
     if (n.person.gait === DRUNK) off += Math.sin(this.g.time * 0.8 + n.person.seed * 40) * 0.55
-    const d = n.moveTo(O.x - O.dz * off, O.z + O.dx * off, k.pace, dt)
-    if (d > 6) k.s -= (toB ? 1 : -1) * k.pace * dt
+    const d = n.moveTo(O.x - O.dz * off, O.z + O.dx * off, k.pace, dt, true)
+    // The mark waits for whoever falls behind, so nobody heads for a point round the next corner through a house.
+    k.s += on * k.pace * dt * THREE.MathUtils.clamp(lead + 2 - d, 0, 1.4)
   }
 
   /** The hero shoulders into someone in passing: they stagger aside, and look back at who it was. */
@@ -723,6 +860,20 @@ export class Crowd {
           this.g.talk.cry(n, 'gasp', 0.02)
           return true
         }
+        if (!mine && v.mode === 'rail' && sp < 8) {
+          // Drivers stand on the brakes, and whoever was in the way stumbles clear of the bumper.
+          const out = Math.min(0.3, hx - Math.abs(side) + 0.1)
+          n.shove((side > 0 ? -c : c) * out, (side > 0 ? s : -s) * out)
+          this.g.traffic.brake(v)
+          if (n.stunned <= 0 && !n.person.isChild)
+            n.stunned = n.person.stagger(
+              P.set(side > 0 ? -c : c, 0, side > 0 ? s : -s),
+              0.25,
+              'chest'
+            )
+          this.g.talk.cry(n, 'gasp', 0.5)
+          return true
+        }
         if (n.person.isChild) {
           // Children always leap aside.
           n.shove((side > 0 ? -c : c) * 0.4, (side > 0 ? s : -s) * 0.4)
@@ -753,7 +904,14 @@ export class Crowd {
         return true
       }
       if (f <= 0 || f > 2 + sp * 1.1 || Math.abs(side) > hx + 0.6) continue
-      if (n.mood !== 'calm' || sp < 4) continue
+      if (n.mood !== 'calm') continue
+      if (sp < 4) {
+        // Someone in front of a vehicle that creeps along steps out of its way without a fuss.
+        if (v === player.vehicle || f > hz + 3 || Math.abs(side) > hx + 0.15 || playing) continue
+        const way = side > 0 ? 1 : -1
+        n.moveTo(n.pos.x - c * way * 2 + s * 0.6, n.pos.z + s * way * 2 + c * 0.6, 1.5, dt)
+        return true
+      }
       // People make up their mind once, so you can read them and hit those who freeze.
       let w = this.wits.get(n)
       if (!w || time > w.until) {
@@ -809,6 +967,8 @@ export class Crowd {
       THREE.WebGLCoordinateSystem,
       view.camera.reversedDepth
     )
+    this.space.fill()
+    this.look()
     for (let i = this.all.length - 1; i >= 0; i--) {
       const n = this.all[i]
       if (n.gone) {
@@ -847,8 +1007,11 @@ export class Crowd {
         }
         if (n.mood === 'calm') {
           if (this.g.police.phoning(n.pos)) n.halt(dt)
-          else if (k) this.walk(n, k, dt)
-          else n.halt(dt)
+          else if (this.gaze(n, k, dt)) {
+            n.update(dt)
+            continue
+          } else if (k) this.walk(n, k, dt)
+          else this.stay(n, dt)
           if (d < 3.2 && player.speed < 0.4 && !k)
             n.person.lookAt(P.copy(player.pos).setY(player.pos.y + 1.6))
           else if (!this.g.talk.chatting(n)) n.person.lookAt(null)
@@ -875,15 +1038,147 @@ export class Crowd {
     }
   }
 
-  /** The way out for someone who runs: along the street they stand in, away from the danger. Null out in the open. */
-  private escape(n: Npc, from: THREE.Vector3, pace: number): Walk | null {
+  /** Whoever stands about keeps their place. Pushed out of it, they step back once there is room. */
+  private stay(n: Npc, dt: number) {
+    const { time } = this.g
+    let p = this.places.get(n)
+    if (!p) {
+      if (n.speed < 0.1) this.places.set(n, { x: n.pos.x, z: n.pos.z, h: n.heading, since: time })
+      n.halt(dt)
+      return
+    }
+    const off = Math.hypot(p.x - n.pos.x, p.z - n.pos.z)
+    if (off < 0.22) p.since = time
+    if (off > 6) {
+      // Someone else has led them away.
+      p = { x: n.pos.x, z: n.pos.z, h: n.heading, since: time }
+      this.places.set(n, p)
+    } else if (time - p.since > 1.1 && !this.space.taken(p.x, p.z, 0.05)) {
+      n.moveTo(p.x, p.z, 0.9, dt)
+      return
+    }
+    n.halt(dt)
+    if (time - p.since < 0.1) n.turn(p.h, dt, 4)
+  }
+
+  /** Puts something in the street that people stop to look at. */
+  draw(at: THREE.Vector3, range: number, seconds: number) {
+    const { time } = this.g
+    const old = this.sights.find(s => s.at.distanceTo(at) < 4)
+    if (old) {
+      old.at.copy(at)
+      old.range = Math.max(old.range, range)
+      old.until = Math.max(old.until, time + seconds)
+    } else if (this.sights.length < 8)
+      this.sights.push({ at: at.clone(), range, until: time + seconds })
+  }
+
+  private lookAt = 0
+  /** A few times a second, everyone calm takes in what goes on near them. */
+  private look() {
+    const { time, player, life, seats, police } = this.g
+    if (time < this.lookAt) return
+    this.lookAt = time + 0.3
+    // Whoever lies on the ground draws a crowd, and so does a fight with you.
+    for (const n of this.all)
+      if (n.pos.distanceToSquared(player.pos) < 3600) {
+        if (!n.alive || n.downFor > 1) this.draw(n.pos, 11, 3)
+        else if (n.mood === 'hunt' && n.pos.distanceTo(player.pos) < 4) this.draw(n.pos, 15, 1.5)
+      }
+    for (let i = this.sights.length - 1; i >= 0; i--)
+      if (time > this.sights[i].until) this.sights.splice(i, 1)
+    if (!this.sights.length) return
+    for (const n of this.all) {
+      if (n.mood !== 'calm' || n.team !== 'civilian' || n.keep || n.act || n.downFor > 0) continue
+      if (seats.has(n) || life.owns(n) || this.g.talk.partner === n) continue
+      for (const s of this.sights) {
+        const d = n.pos.distanceTo(s.at)
+        const old = this.noticed.get(n)
+        if (d > s.range || d < 0.5 || old === s) continue
+        this.noticed.set(n, s)
+        if (police.phoning(n.pos)) break
+        const r = Math.random()
+        const how = n.person.isChild || r < 0.3 ? 'pass' : r < 0.52 ? 'film' : 'stare'
+        const from = time + 0.1 + Math.random() * 0.8
+        this.gazes.set(n, { s, from, until: from + 4 + Math.random() * 7, how })
+        break
+      }
+    }
+  }
+
+  /** Runs what someone does about a sight. Returns false when they carry on with their day. */
+  private gaze(n: Npc, k: Walk | undefined, dt: number) {
+    const q = this.gazes.get(n)
+    if (!q) return false
+    const { time } = this.g
+    if (time < q.from) return false
+    const d = n.pos.distanceTo(q.s.at)
+    P.copy(q.s.at).setY(q.s.at.y + 1)
+    if (time > q.until || (time > q.s.until && time > q.from + 2.5)) {
+      this.gazes.delete(n)
+      n.person.glance(null)
+      if (q.how === 'film') n.person.stop('photo')
+      // Nobody who comes upon a body walks on right through it. Most go back the way they came.
+      if (k && d < 9 && !k.with && this.ahead(k, q.s.at, n))
+        k.node = other(this.g.world, k.edge, k.node)
+      return false
+    }
+    n.person.glance(P)
+    if (q.how === 'pass' && (!k || d > 2.4)) return false
+    if (d < 2.4) {
+      // Too close for comfort.
+      n.moveTo(n.pos.x * 2 - q.s.at.x, n.pos.z * 2 - q.s.at.z, 1.3, dt)
+      return true
+    }
+    n.halt(dt)
+    n.face(q.s.at.x, q.s.at.z, dt)
+    if (q.how === 'film' && !n.person.playing('photo'))
+      n.person.play('photo', { upper: true, loop: true, rate: 0.6 })
+    return true
+  }
+
+  /** Whether a walk leads towards a point. */
+  private ahead(k: Walk, at: THREE.Vector3, n: Npc) {
     const { world: w } = this.g
+    w.along(k.edge, THREE.MathUtils.clamp(k.s, 0, w.edgeLen[k.edge]), P2)
+    const on = k.node === w.edgeB[k.edge] ? 1 : -1
+    return ((at.x - n.pos.x) * P2.dx + (at.z - n.pos.z) * P2.dz) * on > 0
+  }
+
+  /** How someone gets away: into hiding, or along the street they stand in. Out in the open they run straight. */
+  private escape(n: Npc, from: THREE.Vector3): Flight {
+    const { world: w, time } = this.g
+    // Everyone has their own legs and their own fear.
+    const fit = n.person.info.elder ? 0 : n.person.isChild ? 0.4 : (n.person.seed * 57) % 1
+    const f: Flight = {
+      k: null,
+      pace: 3.4 + fit * 2.7,
+      hide: Math.random() < 0.2 ? this.shelter(n, from) : null,
+      until: time + 6,
+      trip: Math.random() < 0.06 ? time + 0.6 + Math.random() * 3 : 1e9,
+      stop: 8 + Math.random() * 8,
+      told: this.heard.get(n) ?? 0,
+      tellAt: time
+    }
     const hit = w.nearestRoad(n.pos.x, n.pos.z, 14, e => w.edgeClass[e] <= ROAD.foot)
-    if (!hit) return null
+    if (f.hide || !hit) return f
     const away = (n.pos.x - from.x) * hit.dx + (n.pos.z - from.z) * hit.dz
     const side = (n.pos.x - hit.x) * hit.dz - (n.pos.z - hit.z) * hit.dx > 0 ? -1 : 1
     const node = away > 0 ? w.edgeB[hit.edge] : w.edgeA[hit.edge]
-    return { edge: hit.edge, node, s: hit.s, side, pace }
+    f.k = { edge: hit.edge, node, s: hit.s, side, pace: f.pace, wide: 0.15 + Math.random() * 0.85 }
+    return f
+  }
+
+  /** Which street someone who runs takes: any that leads away will do, so a crowd breaks up at every crossing. */
+  private flight(edges: number[], k: Walk, from: THREE.Vector3) {
+    const { world: w } = this.g
+    const here = Math.hypot(w.nodes[k.node * 2] - from.x, w.nodes[k.node * 2 + 1] - from.z)
+    const good = edges.filter(e => this.leads(e, k, from) > here + 3)
+    if (good.length) return pick(good, Math.random())
+    return edges.reduce(
+      (a, b) => (this.leads(b, k, from) > this.leads(a, k, from) ? b : a),
+      edges[0]
+    )
   }
 
   /** How far from the danger a street ends when someone takes it from the crossing they have reached. */
@@ -897,6 +1192,52 @@ export class Crowd {
     return Math.hypot(P2.x - from.x, P2.z - from.z)
   }
 
+  /** The far side of a cart or a parked vehicle close by, for someone who would rather hide than run. */
+  private shelter(n: Npc, from: THREE.Vector3) {
+    let best: { x: number; z: number } | null = null
+    let near = 13
+    const consider = (x: number, z: number, room: number) => {
+      const away = Math.hypot(x - from.x, z - from.z)
+      const d = Math.hypot(x - n.pos.x, z - n.pos.z)
+      if (d > near || away < 6) return
+      const hx = x + ((x - from.x) / away) * room
+      const hz = z + ((z - from.z) / away) * room
+      if (this.space.taken(hx, hz, 0.35) || this.g.parkedAt(hx, hz, 0.25)) return
+      if (this.g.solidAt(hx, hz, this.g.surface(hx, hz)) || this.g.occupancy.blocked(hx, hz)) return
+      near = d
+      best = { x: hx, z: hz }
+    }
+    for (const v of this.g.fleet.all)
+      if (v.mode === 'rest' && v.spec.class !== 'bike' && Math.abs(v.speed) < 0.5)
+        consider(v.position.x, v.position.z, v.spec.size.x / 2 + 0.55)
+    for (const t of this.g.streamer.nearTiles())
+      for (let i = 0; i < t.stalls.length; i += 4) consider(t.stalls[i], t.stalls[i + 2], 0.5)
+    return best as { x: number; z: number } | null
+  }
+
+  /** Fear jumps from whoever runs past to those who saw nothing, but not for ever. */
+  private spread(n: Npc, f: Flight, from: THREE.Vector3) {
+    if (f.told > 1 || n.since > 6 || this.g.time < f.tellAt) return
+    f.tellAt = this.g.time + 0.35
+    for (const o of this.all) {
+      if (o.mood !== 'calm' || o.team !== 'civilian' || o.keep || o.act || !o.alive) continue
+      if (o.downFor > 0 || o.pos.distanceToSquared(n.pos) > 20 || this.g.life.owns(o)) continue
+      if (this.g.seats.has(o)) continue
+      if (Math.random() < 0.3) {
+        this.panic(o, from, f.told + 1)
+      } else if (!this.gazes.has(o)) {
+        // Others stop and wonder what is going on over there.
+        const t = this.g.time
+        this.gazes.set(o, {
+          s: { at: from, range: 0, until: t + 9 },
+          from: t + Math.random() * 0.5,
+          until: t + 3 + Math.random() * 5,
+          how: Math.random() < 0.3 ? 'film' : 'stare'
+        })
+      }
+    }
+  }
+
   private flee(n: Npc, dt: number) {
     const from = this.fled.get(n) ?? this.g.player.pos
     if (n.since < this.freeze(n)) {
@@ -905,25 +1246,51 @@ export class Crowd {
       return
     }
     if (n.person.playing('startle')) n.person.stop('startle', 0.15)
-    const dx = n.pos.x - from.x
-    const dz = n.pos.z - from.z
-    const l = Math.hypot(dx, dz) || 1
-    const pace = 4.9 + (n.person.seed % 1) * 0.9
-    let k = this.flights.get(n)
-    if (k === undefined) {
-      k = this.escape(n, from, pace)
-      this.flights.set(n, k)
+    const { time } = this.g
+    let f = this.flights.get(n)
+    if (!f) {
+      f = this.escape(n, from)
+      this.flights.set(n, f)
     }
-    if (k)
-      this.follow(n, k, dt, edges =>
-        // Whatever leads farthest from the danger.
-        edges.reduce((a, b) => (this.leads(b, k, from) > this.leads(a, k, from) ? b : a))
-      )
-    else {
-      const a = Math.atan2(dx / l, dz / l) + Math.sin(n.person.seed * 91) * 0.7
-      n.moveTo(n.pos.x + Math.sin(a) * 8, n.pos.z + Math.cos(a) * 8, pace, dt)
+    this.spread(n, f, from)
+    const l = n.pos.distanceTo(from)
+    if (f.hide) {
+      if (n.moveTo(f.hide.x, f.hide.z, f.pace, dt) < 0.45 || time > f.until) {
+        n.setMood('cower')
+        n.person.play('duck', { onDone: () => n.mood === 'cower' && n.person.play('cower') })
+      }
+      return
     }
-    if (n.since > 11 && l > 40) {
+    // Now and then somebody trips.
+    if (time > f.trip && n.speed > 3.5) {
+      f.trip = 1e9
+      n.fall()
+      this.g.sound.play(fallSound(this.g, n.pos.x, n.pos.z), { at: n.pos, gain: 0.5 })
+      return
+    }
+    const tired = n.since > 9 ? 0.72 : 1
+    const { k } = f
+    if (k) {
+      k.pace = f.pace * tired
+      this.follow(n, k, dt, edges => this.flight(edges, k, from))
+      // Whoever does not get on tries the other way, and then ducks where they are.
+      if (time > (k.checkAt ?? 0)) {
+        const went = Math.hypot(n.pos.x - (k.px ?? 1e9), n.pos.z - (k.pz ?? 1e9))
+        k.checkAt = time + 0.9
+        k.px = n.pos.x
+        k.pz = n.pos.z
+        k.held = went > 1.3 ? 0 : (k.held ?? 0) + 1
+        if (k.held === 1) {
+          k.wide = 0.2
+          k.lookAt = 0
+        } else if (k.held > 2) n.setMood('cower')
+        if (n.mood === 'cower') n.person.play('cower')
+      }
+    } else {
+      const a = Math.atan2(n.pos.x - from.x, n.pos.z - from.z) + Math.sin(n.person.seed * 91) * 0.7
+      n.moveTo(n.pos.x + Math.sin(a) * 8, n.pos.z + Math.cos(a) * 8, f.pace * tired, dt)
+    }
+    if (n.since > f.stop && l > 32) {
       n.mood = 'calm'
       this.fled.delete(n)
       this.flights.delete(n)
@@ -1020,9 +1387,7 @@ export class Crowd {
   private forget(n: Npc) {
     const i = this.all.indexOf(n)
     if (i >= 0) this.all.splice(i, 1)
-    this.walks.delete(n)
-    this.fled.delete(n)
-    this.flights.delete(n)
+    this.forgetPlans(n)
   }
 
   drop(n: Npc) {

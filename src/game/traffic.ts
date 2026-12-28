@@ -885,9 +885,21 @@ export class Traffic {
     const eye = this.g.view.camera.position
     if (!player.inVehicle && eye.distanceToSquared(player.pos) < 60)
       see(eye.x, eye.z, 0.7, 0.7, 0, 0)
-    for (const n of crowd.all)
-      if (Math.abs(n.pos.x - px) < reach && Math.abs(n.pos.z - pz) < reach)
-        see(n.pos.x, n.pos.z, 0.35, 0.35, 0, LIVING)
+    const [hs, hc] = [Math.sin(c.heading), Math.cos(c.heading)]
+    for (const n of crowd.all) {
+      if (Math.abs(n.pos.x - px) > reach || Math.abs(n.pos.z - pz) > reach) continue
+      if (!n.alive || Math.abs(n.pos.y - P.y) > 3) continue
+      see(n.pos.x, n.pos.z, 0.35, 0.35, 0, LIVING)
+      // Drivers also brake for whoever walks out in front of them, up to a second from now.
+      for (let t = 0; t < (n.speed > 0.4 ? 1.1 : 0.1); t += 0.5) {
+        const x = n.pos.x + Math.sin(n.heading) * n.speed * t - c.x
+        const z = n.pos.z + Math.cos(n.heading) * n.speed * t - c.z
+        const ahead = x * hs + z * hc - long / 2 - c.speed * t * 0.5
+        if (ahead < -0.4 || ahead > 1 + c.speed * 1.2) continue
+        if (Math.abs(x * hc - z * hs) - wide / 2 > 0.28) continue
+        bumper = Math.min(bumper, ahead < 0.5 ? 0 : Math.max(1.2, Math.sqrt(8 * (ahead - 0.4))))
+      }
+    }
     const { blockers } = this
     for (let i = 0; i < blockers.length; i += 3)
       if (Math.abs(blockers[i] - px) < reach && Math.abs(blockers[i + 1] - pz) < reach)
@@ -983,6 +995,15 @@ export class Traffic {
       // Indian drivers hoot to say they are there, most of all when they pass someone.
       if (Math.random() < (limit < c.cruise ? 0.012 : 0.004)) this.honk(c)
     }
+  }
+
+  /** Someone is right in front of the bumper, so the driver stops at once. */
+  brake(v: Vehicle) {
+    const c = this.waits.get(v)
+    if (!c) return
+    c.speed = Math.min(c.speed, 1.2)
+    c.limit = 0
+    c.thinkAt = Math.max(c.thinkAt, this.g.time + 0.25)
   }
 
   /** Fastest speed that still stops short of every body in the way the vehicle really points, whatever its lane says. */

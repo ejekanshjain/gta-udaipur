@@ -7,8 +7,11 @@ export type Mood = 'calm' | 'flee' | 'cower' | 'hunt' | 'dead' | 'scripted'
 
 const V = new THREE.Vector3()
 const V2 = new THREE.Vector3()
-/** Turns to try when something stands in the way, the smallest first. */
-const DETOURS = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]
+/** Turns to try when something stands in the way, the smallest first. People in India pass on the left. */
+const TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.15, -1.15, 1.7, -1.7, 2.4, -2.4]
+
+/** Ways to go on along a wall, as angles from the straight step. */
+const SLIDES = [0, 0.5, -0.5, 1, -1, 1.4, -1.4]
 
 /** One person in the world who isn't the player: a body with health, simple steering, and a mood. */
 export class Npc {
@@ -39,8 +42,16 @@ export class Npc {
   act: ((dt: number) => boolean) | null = null
   /** Runs when this person is hurt or killed. */
   onHurt: ((by: 'player' | 'other', dead: boolean) => void) | null = null
+  /** Walks hand in hand or side by side with them, so the two never step round each other. */
+  mate: Npc | null = null
+  /** How far they turn from the straight way to get round something, how much of their pace that leaves, and when to look again. */
   private wall = 0
+  private bend = 0
+  private ease = 1
   private wallAt = 0
+  /** The pace the legs show, which follows how far the body really gets. */
+  private stride = 0
+  private readonly was = new THREE.Vector3()
 
   constructor(
     private readonly g: Game,
@@ -56,6 +67,7 @@ export class Npc {
     this.person.easy = (this.person.seed * 91) % 1 > 0.5
     this.pos.set(x, g.surface(x, z), z)
     this.heading = heading
+    this.was.copy(this.pos)
     this.sync()
   }
 
@@ -73,8 +85,11 @@ export class Npc {
     this.since = 0
   }
 
-  /** Walks or runs towards a point, sliding along walls. Returns the distance left. */
-  moveTo(x: number, z: number, speed: number, dt: number) {
+  /**
+   * Walks or runs towards a point, round whatever stands in the way. Returns the distance left. past says the point is
+   * only a mark on the way, so a body there is walked round like any other.
+   */
+  moveTo(x: number, z: number, speed: number, dt: number, past = false) {
     const dx = x - this.pos.x
     const dz = z - this.pos.z
     const d = Math.hypot(dx, dz)
@@ -82,21 +97,62 @@ export class Npc {
       this.speed *= Math.exp(-dt * 10)
       return d
     }
-    let want = Math.atan2(dx, dz)
-    // Look a stride ahead every few frames and steer round whatever is there.
+    const want = Math.atan2(dx, dz)
+    // Look ahead every few frames and steer round whatever is there.
     if (this.g.time > this.wallAt) {
       this.wallAt = this.g.time + 0.12 + this.person.seed * 0.05
-      const reach = 0.7 + speed * 0.25
-      this.wall = 0
-      const { x: px, z: pz } = this.pos
-      const shut = (a: number) => this.barred(px + Math.sin(a) * reach, pz + Math.cos(a) * reach)
-      if (shut(want)) this.wall = DETOURS.find(a => !shut(want + a)) ?? 0
+      this.steer(want, Math.min(speed, d * 3), past ? 1e9 : x, z)
     }
-    want += this.wall
-    this.turn(want, dt, 9)
-    this.speed += (Math.min(speed, d * 3) - this.speed) * Math.min(1, dt * 6)
+    // Walkers bend their way gently. Only those who run change it at once.
+    this.bend += (this.wall - this.bend) * Math.min(1, dt * (speed > 2.5 ? 9 : 5))
+    this.turn(want + this.bend, dt, speed > 2.5 ? 7 : 5)
+    this.speed += (Math.min(speed, d * 3) * this.ease - this.speed) * Math.min(1, dt * 6)
     this.advance(dt)
     return d
+  }
+
+  /** Picks the smallest turn that leads past walls and bodies, and slows down when none does. */
+  private steer(want: number, speed: number, x: number, z: number) {
+    const { g, pos, mood } = this
+    const reach = 0.6 + speed * 0.25
+    this.ease = 1
+    if (this.walled(pos.x, pos.z)) {
+      // Whoever is inside a wall leaves by the shortest way.
+      for (let r = 0.5; r < 3; r += 0.5)
+        for (let i = 0; i < 8; i++) {
+          const a = want + i * 0.785
+          if (this.walled(pos.x + Math.sin(a) * r, pos.z + Math.cos(a) * r)) continue
+          this.wall = Math.atan2(Math.sin(a - want), Math.cos(a - want))
+          return
+        }
+    }
+    const minds = (mood === 'calm' || mood === 'flee') && !this.act
+    let least = 99
+    let risk = 0
+    let best = 0
+    for (const a of TURNS) {
+      // Whoever has begun to pass on one side keeps to it.
+      let cost = Math.abs(a) + Math.abs(a - this.wall) * 0.5
+      if (cost >= least) continue
+      const s = Math.sin(want + a)
+      const c = Math.cos(want + a)
+      const bad = minds ? g.crowd.space.risk(this, s * speed, c * speed, x, z) : 0
+      cost += bad * 6
+      // Two looks, because a parked scooter fits between one step and the next.
+      if (
+        cost < least &&
+        (this.barred(pos.x + s * 0.38, pos.z + c * 0.38) ||
+          this.barred(pos.x + s * reach, pos.z + c * reach))
+      )
+        cost += 7
+      if (cost >= least) continue
+      least = cost
+      best = a
+      risk = bad
+    }
+    this.wall = best
+    if (risk > 0.35) this.ease = 1.25 - risk
+    if (least > 6) this.ease = Math.min(this.ease, 0.4)
   }
 
   /** Turns smoothly towards a heading. */
@@ -111,34 +167,44 @@ export class Npc {
 
   /** Whether a wall, a house, or a parked vehicle takes up a point. Whoever has business with a vehicle may touch it. */
   private barred(x: number, z: number) {
+    if (this.walled(x, z)) return true
+    const { g } = this
+    if (g.player.pos.distanceToSquared(this.pos) > 1600) return false
+    return (this.mood === 'calm' || this.mood === 'flee') && !this.act && g.parkedAt(x, z, 0.2)
+  }
+
+  /** Whether a point lies in a house or in something else that never moves. */
+  private walled(x: number, z: number) {
     const { g, pos } = this
     // Walls are hollow, so the outline of a house tells whether a point is indoors. Roofs and terraces are fine.
     if (g.occupancy.blocked(x, z) && pos.y - g.ground.at(x, z) < 2.2) return true
     const { x: px, z: pz } = g.player.pos
     // Far from you nobody can tell whether someone brushes a stall.
     if ((x - px) ** 2 + (z - pz) ** 2 > 1600) return false
-    if (g.solidAt(x, z, pos.y)) return true
-    return (this.mood === 'calm' || this.mood === 'flee') && !this.act && g.parkedAt(x, z, 0.15)
+    return g.solidAt(x, z, pos.y)
   }
 
   /** Takes a step. A wall stops it, and what is left of the step slides along. */
   private advance(dt: number) {
-    const { pos } = this
-    const x = pos.x + Math.sin(this.heading) * this.speed * dt
-    const z = pos.z + Math.cos(this.heading) * this.speed * dt
+    const { pos, heading } = this
+    const step = this.speed * dt
     // Someone who is already inside, such as a man at the back of his shop, may walk out.
-    if (!this.barred(x, z) || this.barred(pos.x, pos.z)) {
+    const inside = this.barred(pos.x, pos.z)
+    for (const a of SLIDES) {
+      const x = pos.x + Math.sin(heading + a) * step * Math.cos(a)
+      const z = pos.z + Math.cos(heading + a) * step * Math.cos(a)
+      if (!inside && this.barred(x, z)) continue
       pos.x = x
       pos.z = z
-    } else if (!this.barred(x, pos.z)) pos.x = x
-    else if (!this.barred(pos.x, z)) pos.z = z
-    else this.speed *= Math.exp(-dt * 12)
+      return
+    }
+    this.speed *= Math.exp(-dt * 12)
   }
 
   /** Pushes someone aside, but never into a wall. */
   shove(dx: number, dz: number) {
     const { pos } = this
-    if (this.barred(pos.x + dx, pos.z + dz) && !this.barred(pos.x, pos.z)) return
+    if (this.walled(pos.x + dx, pos.z + dz) && !this.walled(pos.x, pos.z)) return
     pos.x += dx
     pos.z += dz
   }
@@ -182,7 +248,7 @@ export class Npc {
     const fade = Math.exp(-dt * 4)
     const x = this.pos.x + this.slideX * dt
     const z = this.pos.z + this.slideZ * dt
-    if (!this.g.solidAt(x, z, this.pos.y)) {
+    if (!this.walled(x, z)) {
       this.pos.x = x
       this.pos.z = z
     }
@@ -229,7 +295,7 @@ export class Npc {
     this.since += dt
     if (this.downFor > 0) {
       this.downFor += dt
-      this.pos.copy(this.person.position)
+      this.was.copy(this.pos.copy(this.person.position))
       if (this.alive && this.downFor > this.lie && (this.person.resting || this.downFor > 7)) {
         this.downFor = 0
         this.pos.y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
@@ -252,7 +318,11 @@ export class Npc {
     // Whoever is badly hurt drags a leg, or holds their side as they run.
     if (this.health < 40 && this.alive && !this.keep)
       this.person.gait = this.person.info.sex === 'f' ? HURT_WOMAN : HURT_MAN
-    this.person.locomote(this.speed)
+    // Legs never march on the spot: whoever is held up walks only as fast as they get on.
+    const went = Math.hypot(this.pos.x - this.was.x, this.pos.z - this.was.z) / Math.max(dt, 1e-3)
+    this.was.copy(this.pos)
+    this.stride += (Math.min(this.speed, went * 1.1) - this.stride) * Math.min(1, dt * 12)
+    this.person.locomote(this.stride)
     this.sync()
   }
 

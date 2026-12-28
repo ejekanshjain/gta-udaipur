@@ -263,6 +263,7 @@ export function prop(k: PropKind): THREE.Object3D {
     patch(paint, 'street-prop')
   }
   const m = new THREE.Mesh(shape(k, MAKE[k]), paint)
+  m.name = k
   m.receiveShadow = true
   const shine = SHINE[k]
   if (shine) {

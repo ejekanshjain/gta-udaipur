@@ -58,6 +58,7 @@ export class Contacts {
       if (n.mood === 'scripted') continue
       if (foot) this.clearView(n)
       this.parked(n)
+      crowd.space.part(n)
       for (let j = i + 1; j < all.length; j++) this.jostle(n, all[j])
     }
   }
@@ -125,8 +126,7 @@ export class Contacts {
       player.push(-ux * gap, -uz * gap)
       return
     }
-    n.pos.x += ux * gap * 0.7
-    n.pos.z += uz * gap * 0.7
+    n.shove(ux * gap * 0.7, uz * gap * 0.7)
     player.push(-ux * gap * 0.3, -uz * gap * 0.3)
     if (closing < 1.2 || time < (this.bumped.get(n) ?? 0)) return
     this.bumped.set(n, time + 2.5)
@@ -146,11 +146,10 @@ export class Contacts {
     const dz = n.pos.z - eye.z
     const d = Math.hypot(dx, dz)
     if (d > 0.9 || d < 0.01 || Math.abs(eye.y - n.pos.y - 1) > 1.4) return
-    n.pos.x += (dx / d) * (0.9 - d) * 0.3
-    n.pos.z += (dz / d) * (0.9 - d) * 0.3
+    n.shove((dx / d) * (0.9 - d) * 0.3, (dz / d) * (0.9 - d) * 0.3)
   }
 
-  /** Two people never share a spot. */
+  /** Two people never share a spot. Whoever walks makes room for those who stand. */
   private jostle(a: Npc, b: Npc) {
     const dx = b.pos.x - a.pos.x
     const dz = b.pos.z - a.pos.z
@@ -159,26 +158,25 @@ export class Contacts {
     const d = Math.hypot(dx, dz)
     if (d > min || Math.abs(a.pos.y - b.pos.y) > 1.2) return
     if (b.downFor > 0 || !b.alive || this.g.seats.has(b)) return
+    // A child holds the hand of whoever they walk with.
+    if (d > 0.4 && (a.mate === b || b.mate === a)) return
     // Exact overlaps have no direction, so pick one.
     const [ux, uz] = d > 0.01 ? [dx / d, dz / d] : [1, 0]
-    const gap = (min - d) * 0.25
-    const fixed = b.mood === 'scripted'
-    a.pos.x -= ux * gap * (fixed ? 2 : 1)
-    a.pos.z -= uz * gap * (fixed ? 2 : 1)
-    if (fixed) return
-    b.pos.x += ux * gap
-    b.pos.z += uz * gap
+    const gap = (min - d) * 0.6
+    const [am, bm] = [a.speed > 0.3, b.speed > 0.3]
+    const share = b.mood === 'scripted' || (am && !bm) ? 1 : bm && !am ? 0 : 0.5
+    // Two who meet head-on slip past each other to the left instead of leaning on each other.
+    const slip = am ? 0.5 : 0
+    if (share) a.shove((-ux + uz * slip) * gap * share, (-uz - ux * slip) * gap * share)
+    if (share < 1)
+      b.shove((ux - uz * slip) * gap * (1 - share), (uz + ux * slip) * gap * (1 - share))
   }
 
   /** Walks people round parked and slow vehicles. Fast ones knock them down instead. */
   private parked(n: Npc) {
     for (const v of this.g.fleet.all) {
-      if (Math.abs(v.speed) > 2.2 || !overlap(v, n.pos, 0.2)) continue
-      n.pos.x += OUT.x * 0.5
-      n.pos.z += OUT.z * 0.5
-      // Sliding along the side keeps a walker moving instead of marching on the spot.
-      n.pos.x += OUT.z * 0.12
-      n.pos.z -= OUT.x * 0.12
+      if (Math.abs(v.speed) > 2.2 || !overlap(v, n.pos, 0.12)) continue
+      n.shove(OUT.x * 0.5, OUT.z * 0.5)
       return
     }
   }
