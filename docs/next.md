@@ -71,7 +71,8 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - The hero's first step blends in from standing. A recorded start with a weight shift would read better, for a walk and for a run.
 - The hero's walk and run were chosen from the Rocketbox clips, the first Quaternius library, and 12 CMU captures. 100STYLE's neutral run and the second Quaternius library were not tried, because the raw downloads are gone.
 - `m_run_neutral` and `f_run_neutral` in `assets-src/people/clips` are no longer baked: everyone jogs as CMU subject 35 does. Delete them once nobody misses the old run.
-- Only one fleeing runner was filmed after the change to the crowd's run. Film a whole street in fright, from the side.
+- Someone who cowers instead of fleeing stands upright for the first 1.5 s and looks calm. Seen at the foot of the Jagdish Chowk steps, near x 56, z -360.
+- The film helper's slow motion does not hold, because the game sets its time scale every frame. The locomotion strips are 100 to 250 ms apart, not 60 ms.
 - A test driver who crashes often shook off four stars in 2 of 8 tries by car and 1 of 4 by motorbike, and five stars in 2 of 8 by car and 0 of 4 by motorbike. Nobody has tried it by hand, and five stars by motorbike may still be too hard.
 - People who are in each other's way in a narrow lane still pace a few steps to and fro, about once a minute in each busy street.
 - Some two-wheelers in traffic still touch each other at Jagdish Chowk and in Bada Bazaar.

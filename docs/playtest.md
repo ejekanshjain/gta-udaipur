@@ -1005,6 +1005,9 @@ Measured in the running game at a 60 Hz cap on medium, with real mouse moves eve
 | Jog on open ground, release W | A braking step and a settle, feet that hold the ground | The recorded stop plays. Both feet hold within 2 cm for 0.7 s, then one shuffles 7 to 14 cm into the idle stance | game | open |
 | Sprint, release W and Shift | The same, over a longer distance | The lean snapped upright in one 60 ms frame. The hero now brakes over 1.16 m and comes upright across 300 ms. A new key after 120 ms gives 2.4 m/s within 150 ms | game | fixed |
 | Stand, then press W | A push into the first step | The body tips 4 degrees into its way and sinks 2 cm, with a peak after 150 ms. The key is not delayed | game | fine |
+| Stand, then press the opposite way | A turn on the spot, then a walk | The body turned at 12 radians a second. Now 9 while it stands: 1.8 radians in 0.2 s, and 1 m/s after 0.27 s | game | fixed |
+| Walk and run up the Jagdish Chowk steps, seen from the side | A lifted, bent knee and a foot on each tread | As it should. The hero climbs 1 m at a walk and 2.5 m at a run | game | fine |
+| Frighten the crowd at the foot of the Jagdish Chowk steps | Everyone near you runs or ducks | 13 of 14 people within 12 m ran. One at 5 m, set to cower, stood upright for 1.5 s and looked calm | game | open |
 | Release W at a jog, press W, S, or A 150 ms later | The stop breaks off and the hero moves | The stop is gone within 140 ms and the hero moves at 2.7 to 3 m/s | game | fine |
 
 ## Played by Hand, First Hour of a New Player

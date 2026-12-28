@@ -30,6 +30,8 @@ const RUN_UP = 0.9
 const PULL_UP = 18
 /** The fastest the body turns on foot, in radians a second: right round takes a quarter of a second. */
 const TURN_RATE = 12
+/** The same for a hero who stands and turns on the spot. */
+const SPOT_RATE = 9
 
 const V = new THREE.Vector3()
 const M = new THREE.Matrix4()
@@ -1089,13 +1091,16 @@ export class Player {
             : Math.atan2(this.wantX, this.wantZ))
         const d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
         // In a turn right round the body holds its line while the feet brake, then swings about at a steady rate.
-        if (!turning)
+        if (!turning) {
+          // From standing the body takes a third of a second to turn right round, so the feet can step with it.
+          const most =
+            dt * (this.grounded && Math.hypot(this.vel.x, this.vel.z) < 0.6 ? SPOT_RATE : TURN_RATE)
           this.heading += THREE.MathUtils.clamp(
             d * Math.min(1, dt * (this.grounded ? 11 : 3)),
-            -dt * TURN_RATE,
-            dt * TURN_RATE
+            -most,
+            most
           )
-        else if (this.pivoting < this.pivotTurn)
+        } else if (this.pivoting < this.pivotTurn)
           this.heading += THREE.MathUtils.clamp(d, -dt * 14, dt * 14)
       }
       p.root.position.lerpVectors(this.last, this.pos, alpha)
