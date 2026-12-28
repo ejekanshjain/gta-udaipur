@@ -9,6 +9,7 @@ import {
   WITH_CHILD
 } from '../people'
 import { ACTIONS } from '../people/actions'
+import type { Vehicle } from '../vehicles'
 import { COVER, inBazaar, inOldCity, ROAD } from '../world/data'
 import { hash, pick } from '../world/rand'
 import { SQUARES } from '../world/squares'
@@ -828,6 +829,24 @@ export class Crowd {
     this.g.sound.play(fallSound(this.g, n.pos.x, n.pos.z), { at: n.pos, gain: 0.5 })
   }
 
+  /** Steps out of the way of a driver who has waited for a moment. */
+  private clearWay(n: Npc, v: Vehicle, dt: number) {
+    if (n.mood !== 'calm' || n.act || n.keep) return false
+    const dx = n.pos.x - v.position.x
+    const dz = n.pos.z - v.position.z
+    if (dx * dx + dz * dz > 36 || this.g.traffic.patience(v) < 1) return false
+    const s = Math.sin(v.heading)
+    const c = Math.cos(v.heading)
+    const f = dx * s + dz * c - v.spec.size.z / 2
+    const side = -dx * c + dz * s
+    if (f < -0.3 || f > 2.6 || Math.abs(side) > v.spec.size.x / 2 + 0.45) return false
+    const way = side > 0 ? 1 : -1
+    this.places.delete(n)
+    n.moveTo(n.pos.x - c * way * 2, n.pos.z + s * way * 2, 1.2, dt)
+    n.person.glance(P.copy(v.position).setY(v.position.y + 1))
+    return true
+  }
+
   /** Freezes or jumps clear of vehicles, and gets knocked down. Returns true while it moves the person. */
   private road(n: Npc, dt: number) {
     const { fleet, player, time } = this.g
@@ -836,7 +855,11 @@ export class Crowd {
       // Drivers wait for a wedding or an accident. Only you can break it up.
       if (playing && v !== player.vehicle) continue
       const sp = Math.abs(v.speed)
-      if (sp < 2.2) continue
+      if (sp < 2.2) {
+        if (v.mode === 'rail' && this.clearWay(n, v, dt)) return true
+        continue
+      }
+
       const dx = n.pos.x - v.position.x
       const dz = n.pos.z - v.position.z
       if (Math.abs(dx) > 16 || Math.abs(dz) > 16 || Math.abs(n.pos.y - v.position.y) > 3) continue
@@ -1379,7 +1402,7 @@ export class Crowd {
     return (
       busy *
       this.g.life.bustle *
-      (inBazaar(x, z) ? 2.5 : inOldCity(x, z) ? 2 : 1) *
+      (inBazaar(x, z) ? 2.15 : inOldCity(x, z) ? 2 : 1) *
       (this.g.settings.quality === 'low' ? 0.65 : 1)
     )
   }

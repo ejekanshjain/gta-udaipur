@@ -392,6 +392,27 @@ for (const [name, x, z] of PLACES) {
         hit('stands in the road', id, n)
     })
   }
+  const still = new Map<Stub, number>()
+  let [rolls, wheels] = [0, 0]
+  const watch = () => {
+    for (const c of g.traffic.cars) {
+      const v = c.v as unknown as Stub
+      if (v.position.distanceTo(player.pos) > NEAR * 1.5) continue
+      wheels++
+      if (Math.abs(c.speed) > 0.6) rolls++
+      if (Math.abs(c.speed) > 0.25 || g.time < c.halt) still.delete(v)
+      else if (!still.has(v)) still.set(v, g.time)
+      const since = still.get(v)
+      if (since === undefined || g.time - since < 12) continue
+      still.set(v, 1e9)
+      const k = `${phase} vehicle stands 12 s`
+      total[k] = (total[k] ?? 0) + 1
+      where[k] ??= []
+      where[k].push(
+        `${name} ${v.position.x.toFixed(1)},${v.position.z.toFixed(1)} ${v.kind} blocked ${c.blocked.toFixed(0)} barred ${c.barred}`
+      )
+    }
+  }
   const run = (time: number) => {
     for (let i = 0; i < time / H; i++) {
       g.time += H
@@ -407,6 +428,7 @@ for (const [name, x, z] of PLACES) {
       spent += performance.now() - t
       g.traffic.update(H)
       if (i % 3 === 0) look()
+      if (i % 6 === 0) watch()
     }
   }
   run(4)
@@ -417,7 +439,7 @@ for (const [name, x, z] of PLACES) {
   run(seconds / 3)
   const steps = (4 + seconds + seconds / 3) / H
   console.log(
-    `${name.padEnd(9)} ${people} people, ${g.traffic.cars.length} vehicles, ${(spent / steps).toFixed(2)} ms a frame`
+    `${name.padEnd(9)} ${people} people, ${g.traffic.cars.length} vehicles, ${(spent / steps).toFixed(2)} ms a frame, ${((rolls / wheels) * 100).toFixed(0)}% of vehicles roll`
   )
   spent = 0
 }

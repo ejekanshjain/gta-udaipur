@@ -997,6 +997,11 @@ export class Traffic {
     }
   }
 
+  /** Seconds that a driver in traffic has waited for whatever is in the way. */
+  patience(v: Vehicle) {
+    return this.waits.get(v)?.blocked ?? 0
+  }
+
   /** Someone is right in front of the bumper, so the driver stops at once. */
   brake(v: Vehicle) {
     const c = this.waits.get(v)

@@ -49,6 +49,9 @@ export class Npc {
   private bend = 0
   private ease = 1
   private wallAt = 0
+  /** Metres of ground right ahead that are known to be free, and the way they faced when they looked. */
+  private blind = 0
+  private faced = 0
   /** The pace the legs show, which follows how far the body really gets. */
   private stride = 0
   private readonly was = new THREE.Vector3()
@@ -188,12 +191,30 @@ export class Npc {
   private advance(dt: number) {
     const { pos, heading } = this
     const step = this.speed * dt
+    // One look covers the next hand's breadth, as long as they walk straight.
+    this.blind -= step
+    if (Math.abs(heading - this.faced) > 0.2) this.blind = 0
+    if (this.blind <= 0) {
+      const far = Math.max(0.12, step * 2)
+      if (!this.barred(pos.x + Math.sin(heading) * far, pos.z + Math.cos(heading) * far)) {
+        this.blind = far - step
+        this.faced = heading
+      }
+    }
+    if (this.blind > 0) {
+      pos.x += Math.sin(heading) * step
+      pos.z += Math.cos(heading) * step
+      return
+    }
     // Someone who is already inside, such as a man at the back of his shop, may walk out.
-    const inside = this.barred(pos.x, pos.z)
+    let inside: boolean | null = null
     for (const a of SLIDES) {
       const x = pos.x + Math.sin(heading + a) * step * Math.cos(a)
       const z = pos.z + Math.cos(heading + a) * step * Math.cos(a)
-      if (!inside && this.barred(x, z)) continue
+      if (this.barred(x, z)) {
+        inside ??= this.barred(pos.x, pos.z)
+        if (!inside) continue
+      }
       pos.x = x
       pos.z = z
       return
@@ -207,6 +228,7 @@ export class Npc {
     if (this.walled(pos.x + dx, pos.z + dz) && !this.walled(pos.x, pos.z)) return
     pos.x += dx
     pos.z += dz
+    this.blind = 0
   }
 
   halt(dt: number) {
@@ -314,7 +336,8 @@ export class Npc {
     }
     // Look down from their own height, so people keep to their floor when you stand on another.
     const y = this.g.surface(this.pos.x, this.pos.z, this.pos.y)
-    this.pos.y += (y - this.pos.y) * Math.min(1, dt * 14)
+    // Feet climb stairs at once, and come down softly.
+    this.pos.y += (y - this.pos.y) * Math.min(1, dt * (y > this.pos.y ? 30 : 14))
     // Whoever is badly hurt drags a leg, or holds their side as they run.
     if (this.health < 40 && this.alive && !this.keep)
       this.person.gait = this.person.info.sex === 'f' ? HURT_WOMAN : HURT_MAN
