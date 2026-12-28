@@ -51,6 +51,7 @@ export class Foes {
     slot.until = until
     slot.alpha = 0
     slot.open = true
+    slot.up = 0
   }
 
   update(dt: number) {
@@ -76,7 +77,11 @@ export class Foes {
       }
       const car = t instanceof Vehicle
       const at = car ? t.position : t.pos
-      AT.set(at.x, at.y + (car ? t.spec.size.y + 0.35 : t.tall), at.z)
+      // Over someone who lies on the ground the bar comes down to them, instead of hanging where their head was.
+      const flat = !car && 'downFor' in t && ((t as Npc).downFor > 0 || !(t as Npc).alive)
+      const up = car ? t.spec.size.y + 0.35 : flat ? 0.75 : t.tall
+      b.up = b.up ? b.up + (up - b.up) * Math.min(1, dt * 7) : up
+      AT.set(at.x, at.y + b.up, at.z)
       b.far = AT.distanceTo(camera.position)
       AT.project(camera)
       b.x = AT.x * 0.5 + 0.5

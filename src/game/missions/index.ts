@@ -309,7 +309,11 @@ export class Missions {
       )
       if (this.waiter?.id !== m?.id) this.dismiss()
       if (m?.waits && !this.waiter) {
-        const [look, wx, wz] = m.waits
+        let [look, wx, wz] = m.waits
+        // With the camera on their side of the marker, their back would fill the picture. They take the far side.
+        const eye = g.view.camera.position
+        if (Math.hypot(eye.x - wx, eye.z - wz) < Math.hypot(eye.x - m.x, eye.z - m.z))
+          [wx, wz] = [2 * m.x - wx, 2 * m.z - wz]
         // They look to the marker, where you will come to stand.
         const n = g.crowd.spawnNpc(look, wx, wz, Math.atan2(m.x - wx, m.z - wz))
         n.keep = true

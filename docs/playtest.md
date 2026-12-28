@@ -1005,3 +1005,33 @@ Measured in the running game at a 60 Hz cap on medium, with real mouse moves eve
 | Jog on open ground, release W | A braking step and a settle, feet that hold the ground | The recorded stop plays. Both feet hold within 2 cm for 0.7 s, then one shuffles 7 to 14 cm into the idle stance | game | open |
 | Sprint, release W and Shift | The same, over a longer distance | The lean snaps upright in one 60 ms frame, then the recorded settle plays. One run of two measured a 33 cm foot slide | game | open |
 | Release W at a jog, press W, S, or A 150 ms later | The stop breaks off and the hero moves | The stop is gone within 140 ms and the hero moves at 2.7 to 3 m/s | game | fine |
+
+## Played by Hand, First Hour of a New Player
+
+Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one contact sheet per move, no teleports and no reading of game state to decide what to press.
+
+| Played | Should happen | Happened | How | Result |
+| --- | --- | --- | --- | --- |
+| New Game, turn round, look for Kaka | You see whom to meet | The ring stood empty and Kaka appeared from nowhere after E. He waits by the ring now, on the side away from the camera | game | fixed |
+| Press E in the ring | The scene starts | Nothing happened for 2 s, because a time-lapse of 20 minutes ran first. Gaps under 90 minutes are set at once | game | fixed |
+| "Get in Kaka's auto" after the scene | You see where the auto is | It stands 20 m away round a corner. Its arrow was 30 cm tall and hidden by houses, and I searched for 90 s. The arrow shows through houses and grows with distance | game | fixed |
+| Stand under the banyan at the start | Leaves near the camera stay out of the way | Half-faded leaves lay as speckles over a quarter of the screen, also in the first scene. They are whole or gone now, with a thin speckled rim | game | fixed |
+| Walk along a shop front with an awning, turn the view | The hero stays in the picture | The view climbed over the awning and showed its cloth for 1.3 s. No view from above under a roof now. Not seen again in four tries, not proven | game | fixed |
+| Knock a man down in a fist fight | His health bar stays on him | It hung 2 m above him, where his head had been. It sits 75 cm over him now | game | fixed |
+| Turn the view under the banyan with the trunk behind | The camera stays outside the trunk | Bark filled the screen for half a second | game | open |
+| Space to skip the last line of a scene, one press too many | Nothing odd | The hero leaps with arms and legs spread like a star | game | open |
+| Walk into heaps of colour powder, cardboard boxes, a parked scooter | They are in the way or give way sensibly | The hero stands inside the heaps, kicks boxes up to chest height, and tips scooters that then lie half in the ground | game | open |
+| Hold W into the corner by Haldighati Dhaba | A sensible view | The view ends in a blank nook behind the shop front, with a smeared wall texture | game | open |
+| Stand with a wall behind and an awning above, turn the view | The hero stays in the picture | The hero leaves the picture and the view looks out from the shoulder | game | open |
+| Drive Kaka's auto up the lane holding only W | It follows the lane | It does, at 30 km/h, and it feels right. Against a wall, shop boards fill half the screen | game | fine |
+| F on the camel in the square | Something happens | The keeper shouts, the camel kneels, throws you after 5 s, the keeper fights you, a constable jokes, one star. The best minute of the hour | game | fine |
+| Ride the camel | The view shows the ride | The view sits 8 m back behind a cart umbrella, with two heads at the bottom edge | game | open |
+| Punch the keeper four times | A fight you can read | Punches and a kick land and he goes down. Readable | game | fine |
+| Run through the arch and off the ghat into the lake | You fall in and swim | You do. Pigeons scatter, the star fades, and you climb out by the steps | game | fine |
+| H after the ride | The camel comes | The hero waves and the camel trots over | game | fine |
+| Passers-by near the camera | They stay out of the lens | A head or a back fills a quarter of the screen about once a minute | game | open |
+| Continue after closing the browser | You carry on | Outside a mission you stand where you stopped, with your health and no stars. Inside the first mission you stand in its ring to start it over | game | fine |
+| F on a parked scooter while its owner watches | Theft with a reaction | A notice says someone is calling the police, then one star. A constable runs up, shouts "Haath upar!" and hits you with his stick | game | fine |
+| Ride the scooter into a house at 30 km/h | A crash you can read | The scooter tips over, the hero falls off and gets up. It lies dented by the door | game | fine |
+| Ask a woman a question | She stays to answer | She walks on while her answer is still on the screen | game | open |
+| Read the prompt at the auto | The same name as the goal | The goal says "Kaka's auto" and the prompt says "Gangaur Auto" | game | open |
