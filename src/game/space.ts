@@ -11,8 +11,8 @@ export const WIDE = 0.25
 const SMALL = 0.17
 
 /**
- * Where everybody and everything that people walk round stands now: people, the hero, animals, handcarts, and the
- * things of street scenes. The crowd fills it once a frame, and walkers ask it which way is clear.
+ * Where everybody and everything that people walk round stands now: people, the hero, animals, handcarts,
+ * vehicles on the move, and the things of street scenes. The crowd fills it once a frame, and walkers ask it which way is clear.
  */
 export class Space {
   private readonly x = new Float32Array(MOST)
@@ -49,7 +49,7 @@ export class Space {
   }
 
   fill() {
-    const { player, crowd, animals, street, life, seats } = this.g
+    const { player, crowd, animals, street, life, seats, fleet } = this.g
     this.n = 0
     for (const a of animals.all) {
       if (a.radius < 0.2) continue
@@ -62,6 +62,16 @@ export class Space {
     for (const s of life.scenes) this.props(s.things)
     for (const s of life.litter) this.props(s.things)
     this.things = this.n
+    // Parked vehicles count as walls. The others are on their way, and people keep clear of where they will be.
+    for (const v of fleet.all) {
+      if (Math.abs(v.speed) <= 0.5) continue
+      const { x, y, z } = v.position
+      const { size } = v.spec
+      const r = Math.min(1.1, size.x / 2)
+      this.long(x, y, z, v.heading, size.z / 2 - r, r, v.speed)
+      if (size.z > 3)
+        this.put(x, y, z, r, Math.sin(v.heading) * v.speed, Math.cos(v.heading) * v.speed)
+    }
     if (!player.inVehicle)
       this.put(player.pos.x, player.pos.y, player.pos.z, WIDE, player.vel.x, player.vel.z)
     for (const n of crowd.all) {

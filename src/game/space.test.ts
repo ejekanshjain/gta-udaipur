@@ -20,6 +20,7 @@ const street = (all: Npc[], animals: object[] = []) => {
     crowd: { all },
     animals: { all: animals },
     street: { carts: [] },
+    fleet: { all: [] },
     life: { scenes: [], litter: [] },
     seats: new Map()
   } as unknown as Game)

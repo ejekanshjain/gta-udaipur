@@ -3,7 +3,7 @@
  * what a person would find silly: bodies inside bodies, people who march on the spot, turn in circles, or face a wall.
  *
  * Usage: bun tools/crowd.ts [seconds]
- * OUT=file saves the counts as JSON, so that places can run side by side.
+ * SEED=number throws other dice. OUT=file saves the counts as JSON, so that places can run side by side.
  * It prints how many times each fault began for every place, calm and after shots. PLACE=name runs one place, and
  * WHERE=1 lists examples.
  */
@@ -42,7 +42,7 @@ const blank: unknown = new Proxy(() => blank, {
 })
 Object.assign(globalThis, { document: { createElement: () => blank } })
 
-let dice = 7
+let dice = Number(process.env.SEED ?? 7)
 Math.random = () => {
   dice = (Math.imul(dice, 1664525) + 1013904223) >>> 0
   let t = dice

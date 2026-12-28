@@ -361,7 +361,7 @@ export class Crowd {
     w.along(e, s, P2)
     const most = this.offset(e) * wide
     const near = Math.hypot(P2.x - player.pos.x, P2.z - player.pos.z) < 45
-    const y = near ? this.g.ground.at(P2.x, P2.z) : 0
+    const y = near ? this.g.surface(P2.x, P2.z) : 0
     let open = 0
     for (let off = most; off > -most; off -= 0.4) {
       const o = (off + (off > 0 ? 0.35 : -0.35)) * side
@@ -780,15 +780,16 @@ export class Crowd {
       return
     }
     k.held = (k.held ?? 0) + 1
-    if (k.held < 2 || k.with) return
+    if (k.held < 3 || k.with) return
     const { world: w } = this.g
-    if (k.held === 2) {
+    if (k.held === 3) {
       // The other way, on the other side of the street.
       k.node = other(w, k.edge, k.node)
       k.side = -k.side
       k.lookAt = 0
       return
     }
+    if (k.held < 5) return
     this.walks.delete(n)
     n.person.play(n.person.seed % 1 < 0.5 ? 'text' : 'ponder', { loop: true, upper: true })
     this.g.later(6 + Math.random() * 8, () => {

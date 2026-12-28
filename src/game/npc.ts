@@ -103,7 +103,8 @@ export class Npc {
     const want = Math.atan2(dx, dz)
     // Look ahead every few frames and steer round whatever is there.
     if (this.g.time > this.wallAt) {
-      this.wallAt = this.g.time + 0.12 + this.person.seed * 0.05
+      // Whoever runs keeps to a decision for longer, or they would zigzag.
+      this.wallAt = this.g.time + (speed > 2.5 ? 0.24 : 0.14) + (this.person.seed % 1) * 0.05
       this.steer(want, Math.min(speed, d * 3), past ? 1e9 : x, z)
     }
     // Walkers bend their way gently. Only those who run change it at once.
