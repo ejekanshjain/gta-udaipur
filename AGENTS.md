@@ -75,6 +75,7 @@ In play the pacer in `src/render/pace.ts` holds the rhythm. It measures the scre
 - Run `bun tools/stutter.mjs --label name` after you add anything that appears during play. It plays with real keys and names the functions behind every frame over 22 ms.
 - The title menu loads 1.5 MB and nothing of the city. The rest starts with **New Game** or **Continue** in `src/main.tsx`, so keep `three`, `Game`, and assets out of what the menu imports. On the dev server, scripts under automation get `window.game` without the menu.
 - A new material needs a line in `src/game/warm.ts`, or its shader freezes the picture for 100 ms or more when it first shows.
+- After you change a shader or add a material, run `bun tools/shoot.mjs tools/bake_shaders.mjs` with the dev server up. The graphics card starts on that list while the city downloads, which saves a first visit 1 to 3 s. An old list only costs time.
 - Load pictures with `loadTexture` in `src/render/textures.ts`. `THREE.TextureLoader` decodes them on the main thread.
 - Houses within 70 m write their depth before the picture is drawn, up to 90,000 triangles, so what they hide is never shaded. Anything that moves a city vertex must do the same in `cityDepthMaterial`.
 - Card times from a capped run mislead. The pacer divides them by the card's clock speed, which it reads from the time of the last pass.

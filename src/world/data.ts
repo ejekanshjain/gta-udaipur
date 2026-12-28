@@ -1,4 +1,5 @@
 /** Loads and indexes the packed world map built by tools/build_map.py. Runs on the main thread and in the mesh worker. */
+import { bytes } from '../file'
 import type { Look } from './fronts'
 import { LOOKS } from './houses'
 import { INFILL } from './infill'
@@ -827,17 +828,11 @@ function spline(t: number, o: Float64Array) {
   return o
 }
 
-/** Downloads and unpacks the gzip map file. */
-export async function fetchWorld(url: string) {
+/** Downloads and unpacks the gzip map file. arrived runs once the file is here, before it is unpacked. */
+export async function fetchWorld(url: string, arrived?: () => void) {
   const r = await fetch(url)
-  if (!r.ok || !r.body)
-    throw new Error(`World map failed to load: ${r.status}. The game can't start.`)
-  const head = r.headers.get('content-encoding')
-  // Some hosts already unpack .bin.gz responses, so only unpack when the bytes are still compressed.
-  const raw = await r.arrayBuffer()
-  const packed = new Uint8Array(raw, 0, 2)
-  if (packed[0] !== 0x1f || packed[1] !== 0x8b || head === 'never') return raw
-  return new Response(
-    new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
-  ).arrayBuffer()
+  if (!r.ok) throw new Error(`World map failed to load: ${r.status}. The game can't start.`)
+  const packed = await r.blob()
+  arrived?.()
+  return bytes(new Response(packed))
 }

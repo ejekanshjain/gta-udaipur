@@ -9,10 +9,12 @@
  * Source models download on first use from the links in assets-src/vehicles/models.json into
  * claude-scratchpad/vehicles/cache. Each vehicle is cleaned, tagged, given occlusion, and cut into three detail levels.
  */
+
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { gzipSync } from 'node:zlib'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import {
@@ -1172,7 +1174,10 @@ if (!isMainThread) {
   lead.set(json, 4)
   const out = path.join(root, 'public/vehicles')
   mkdirSync(out, { recursive: true })
-  await Bun.write(path.join(out, 'fleet.bin'), Buffer.concat([lead, ...chunks]))
+  await Bun.write(
+    path.join(out, 'fleet.bin'),
+    gzipSync(Buffer.concat([lead, ...chunks]), { level: 9 })
+  )
   console.log(
     `Wrote fleet.bin, ${((lead.length + at) / 1e6).toFixed(1)} MB, ${list.size} pictures.`
   )

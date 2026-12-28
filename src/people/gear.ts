@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { file } from '../file'
+import { bytes, file } from '../file'
 import { patch } from '../render/shared'
 import { loadTexture } from '../render/textures'
 import { unpack } from './clips'
@@ -66,7 +66,7 @@ export class Gear {
     const { meta, array } = unpack<{
       pieces: Record<string, [number, number]>
       lid: [number, number, number, number]
-    }>(await res.arrayBuffer())
+    }>(await bytes(res))
     const g = new THREE.BufferGeometry()
     const surface = new THREE.InterleavedBuffer(array('nrm') as Int8Array, 4)
     g.setAttribute('position', new THREE.BufferAttribute(array('pos'), 4))
@@ -163,7 +163,7 @@ export class Cuts {
           throw new Error(
             `Loading ${id} failed with status ${r.status}, so the hair stays as it was.`
           )
-        const { meta, array } = unpack<{ tones: [string, string][] }>(await r.arrayBuffer())
+        const { meta, array } = unpack<{ tones: [string, string][] }>(await bytes(r))
         return new Cuts(meta.tones, array)
       })
       c.catch(() => Cuts.loaded.delete(id))

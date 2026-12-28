@@ -1,3 +1,4 @@
+import { bytes } from '../file'
 import { NB, UPPER } from './skeleton'
 
 export interface Clip {
@@ -51,7 +52,7 @@ export class Clips {
     const r = await fetch(url)
     if (!r.ok)
       throw new Error(`Loading ${url} failed with status ${r.status}, so people cannot appear.`)
-    return Clips.parse(await r.arrayBuffer())
+    return Clips.parse(await bytes(r))
   }
 
   static parse(buf: ArrayBuffer) {

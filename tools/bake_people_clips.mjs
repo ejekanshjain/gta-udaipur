@@ -4,8 +4,10 @@
  *
  * Usage: bun tools/bake_people_clips.mjs
  */
+
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { qbetween, qlocal, qmul, Rest, Rig } from '../src/people/rig.ts'
 import { BONE, load, NB, OUT, PARENT, pack, SRC } from './bake_people_lib.mjs'
 import { hero } from './clips/hero.mjs'
@@ -1110,7 +1112,7 @@ const bin = pack(
   { clips: meta },
   { rot: Int16Array.from(rot), hips: Int16Array.from(hips), ...binds }
 )
-writeFileSync(path.join(OUT, 'clips.bin'), bin)
+writeFileSync(path.join(OUT, 'clips.bin'), gzipSync(bin, { level: 9 }))
 console.log(
   Object.keys(clips).length,
   'clips',

@@ -35,7 +35,8 @@ const CAR = [
 const BIKE = [wheel('wheelF', 0, 0.7, 0.32), wheel('wheelR', 0, -0.7, 0.32)]
 
 /** The real wheels and size of every model, read from the file the game loads. */
-const file = await Bun.file('public/vehicles/fleet.bin').arrayBuffer()
+const packed = await Bun.file('public/vehicles/fleet.bin').bytes()
+const file = new Uint8Array(Bun.gunzipSync(packed)).buffer
 const kinds: Record<string, Pick<Model, 'box' | 'parts'>> = JSON.parse(
   new TextDecoder().decode(new Uint8Array(file, 4, new DataView(file).getUint32(0, true)))
 ).kinds

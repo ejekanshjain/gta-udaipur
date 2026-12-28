@@ -4,8 +4,10 @@
  *
  * Usage: bun tools/bake_people_mesh.mjs [look ...]
  */
+
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js'
 import { Rest, Rig } from '../src/people/rig.ts'
 import { SLOTS } from '../src/people/skeleton.ts'
@@ -36,7 +38,7 @@ const avatar = n => {
   if (!bodies.has(n)) bodies.set(n, load(path.join(SRC, 'bodies', `${n}.bin.gz`)))
   return bodies.get(n)
 }
-const clips = unpack(readFileSync(path.join(OUT, 'clips.bin')))
+const clips = unpack(gunzipSync(readFileSync(path.join(OUT, 'clips.bin'))))
 const smooth = (a, b, v) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
   return t * t * (3 - 2 * t)
@@ -2139,7 +2141,7 @@ function buildCuts(w, look) {
     for (const [k, n] of kept) w.b[k].length = n
   }
   const bin = pack({ id: look.id, tones: tones(look).map(t => [t.dark, t.pale]) }, arrays)
-  writeFileSync(path.join(OUT, `${look.id}_cuts.bin`), bin)
+  writeFileSync(path.join(OUT, `${look.id}_cuts.bin`), gzipSync(bin, { level: 9 }))
   console.log(`${look.id} cuts ${JSON.stringify(names)} ${(bin.length / 1024).toFixed(0)} KB`)
 }
 
@@ -2196,7 +2198,7 @@ function buildGear(w, look) {
       index: Uint16Array.from(tri)
     }
   )
-  writeFileSync(path.join(OUT, `${look.id}.bin`), bin)
+  writeFileSync(path.join(OUT, `${look.id}.bin`), gzipSync(bin, { level: 9 }))
   writeFileSync(
     path.join(CACHE, `${look.id}.mesh.bin`),
     pack(
@@ -2400,7 +2402,7 @@ function build(look) {
     },
     { pos: qp, nrm: qn, uv: qu, si: qs, sw: qw, index: Uint16Array.from(index), ...hair?.pack() }
   )
-  writeFileSync(path.join(OUT, `${look.id}.bin`), bin)
+  writeFileSync(path.join(OUT, `${look.id}.bin`), gzipSync(bin, { level: 9 }))
   // The texture painter needs positions per texel for the clothes it paints on skin.
   writeFileSync(
     path.join(CACHE, `${look.id}.mesh.bin`),

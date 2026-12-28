@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { file } from '../file'
-import { COVER, fetchWorld, World } from '../world/data'
+import { COVER, World } from '../world/data'
 import { Ground } from '../world/ground'
 import { Occupancy } from '../world/occupancy'
 import { Streamer } from '../world/streamer'
@@ -11,6 +10,7 @@ import { Lamps } from './lamps'
 import { cityDepthMaterial, cityMaterial, terrainMaterial } from './materials'
 import { Output } from './output'
 import { Pace } from './pace'
+import { prelink } from './prelink'
 import { Rain } from './rain'
 import { LAYER, Shadows } from './shadows'
 import { shared } from './shared'
@@ -173,6 +173,7 @@ export class View {
   static async load(
     canvas: HTMLCanvasElement,
     quality: Quality,
+    map: Promise<ArrayBuffer>,
     step: (label: string, done: number) => void
   ) {
     const renderer = new THREE.WebGLRenderer({
@@ -186,11 +187,14 @@ export class View {
     renderer.shadowMap.type = THREE.PCFShadowMap
     renderer.info.autoReset = true
     const preset = PRESETS[quality]
+    const halt = prelink(renderer.getContext() as WebGL2RenderingContext, quality)
+    const scene = new THREE.Scene()
     step('Unrolling the map of Mewar', 0.05)
-    const [buf, atlas] = await Promise.all([
-      fetchWorld(file('world/udaipur.bin')),
-      loadAtlas(quality === 'low' ? 2 : 8)
-    ])
+    // Trees and skies need no map, so they load beside it.
+    const green = Promise.all([Vegetation.load(renderer), Sky.load(scene, renderer)])
+    // A failure shows where the result is awaited, and the browser must not report it twice.
+    green.catch(() => {})
+    const [buf, atlas] = await Promise.all([map, loadAtlas(quality === 'low' ? 2 : 8)])
     step('Laying 30,816 streets', 0.35)
     const world = new World(buf)
     const water = new Water(world)
@@ -200,9 +204,8 @@ export class View {
     step('Raising palaces', 0.5)
     await streamer.loadLandmarks()
     step('Planting neem and palms', 0.6)
-    const trees = await Vegetation.load(renderer)
-    const scene = new THREE.Scene()
-    return new View(
+    const [trees, sky] = await green
+    const view = new View(
       renderer,
       world,
       new Ground(world),
@@ -210,13 +213,19 @@ export class View {
       water,
       trees,
       scene,
-      await Sky.load(scene, renderer),
+      sky,
       city,
       land,
       atlas,
       quality
     )
+    view.halt = halt
+    return view
   }
+
+  /** Ends the building of shaders ahead of time. */
+  private halt = () => {}
+
   setQuality(q: Quality) {
     this.quality = q
     const p = PRESETS[q]
@@ -270,6 +279,7 @@ export class View {
    * picture. extra holds one of each thing that only appears later.
    */
   async warm(extra: THREE.Object3D[]) {
+    this.halt()
     const { scene, camera } = this
     const group = new THREE.Group()
     group.add(...extra)

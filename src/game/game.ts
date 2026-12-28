@@ -2,13 +2,14 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { Animals } from '../animals'
 import { Sound } from '../audio'
+import { file } from '../file'
 import { People, type Person } from '../people'
 import { shared } from '../render/shared'
 import { View } from '../render/view'
 import { Fleet, type Vehicle } from '../vehicles'
 import { SPECS } from '../vehicles/specs'
 import { SPILL } from '../vehicles/vehicle'
-import { COVER, type World } from '../world/data'
+import { COVER, fetchWorld, type World } from '../world/data'
 import type { Ground } from '../world/ground'
 import { onLandmark } from '../world/landmarks/clear'
 import { Occupancy } from '../world/occupancy'
@@ -281,12 +282,34 @@ export class Game {
     const settings = loadSettings()
     store.set({ settings })
     const step = (label: string, done: number) => store.set({ loading: { label, done } })
-    const [view, physics] = await Promise.all([
-      View.load(canvas, settings.quality, step),
-      Physics.create()
+    // You have just pressed a button, which is when browsers let sound start.
+    const sound = new Sound()
+    void sound.unlock().catch(() => {})
+    // The map goes first, so the workers can build streets while the rest downloads.
+    let arrived = () => {}
+    const free = new Promise<void>(r => {
+      arrived = r
+    })
+    const map = fetchWorld(file('world/udaipur.bin'), () => arrived())
+    const cast = free.then(() => People.load())
+    const dressed = cast.then(p => p.preload(p.streetLooks()))
+    const rest = Promise.all([
+      cast,
+      free.then(() => Animals.load()),
+      Physics.create(),
+      free.then(() => Fleet.load()),
+      dressed
     ])
+    rest.catch(() => {})
+    const view = await View.load(canvas, settings.quality, map, step)
+    // The workers build the first streets, and the graphics card its shaders, while the rest arrives.
+    const start = savedGame(view.world) ?? START
+    const ahead = () =>
+      view.streamer.update(start.x, start.z, 2, view.ground.at(start.x, start.z) + 2)
+    const pump = setInterval(ahead, 30)
+    void view.output.compile(view.scene, view.camera)
     step('Calling the people of Udaipur', 0.66)
-    const [people, , animals] = await Promise.all([People.load(), Fleet.load(), Animals.load()])
+    const [people, animals, physics] = await rest
     step('Fuelling autos and Bullets', 0.78)
     const w = view.world
     const fleet = new Fleet(physics.world, {
@@ -309,7 +332,7 @@ export class Game {
     // The evening express waits at platform 1, nose to the north.
     fleet.addTrain(1650, view.ground.at(1650, 840) + 0.24, 840, Math.atan2(5, -74), 4)
     const save = savedGame(w)
-    const g = new Game(view, physics, people, fleet, animals, new Sound(), canvas, save)
+    const g = new Game(view, physics, people, fleet, animals, sound, canvas, save)
     store.send = c => g.command(c)
     store.set({ hasSave: !!save })
     // Browsers allow sound only after the first press, which on the title also starts its music.
@@ -321,6 +344,7 @@ export class Game {
       window.addEventListener(e, wake, { once: true, capture: true })
     g.sound.volume({ master: settings.master, music: settings.music, effects: settings.effects })
     await warmUp(g)
+    clearInterval(pump)
     g.last = performance.now()
     requestAnimationFrame(g.frame)
     store.set({ city: true })
@@ -336,7 +360,7 @@ export class Game {
     // Load the looks this area needs now, so nobody pops in later.
     let dressed = false
     people
-      .preload([...new Set((['old', 'modern'] as const).flatMap(a => people.crowdFor(a)))])
+      .preload(people.streetLooks())
       .catch(e => console.error('Some people could not load, so the streets are emptier.', e))
       .finally(() => {
         dressed = true
@@ -979,11 +1003,10 @@ export class Game {
 
   private async begin(fresh: boolean) {
     store.set({ screen: 'loading', loading: { label: 'Waking the city', done: this.filled } })
-    // Sound files that are slow to arrive, or a computer without speakers, must not hold up the game.
-    const sound = (async () => this.sound.unlock())().catch(e =>
+    // The game never waits for its sound, which slow files or a computer without speakers can hold up.
+    void (async () => this.sound.unlock())().catch(e =>
       console.error('Sound could not start, so the game stays silent.', e)
     )
-    await Promise.race([sound, new Promise(r => setTimeout(r, 4000))])
     this.sound.titleTheme(false)
     if (fresh) {
       this.money = 250

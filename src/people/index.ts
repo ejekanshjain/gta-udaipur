@@ -122,6 +122,11 @@ export class People {
     return this.crowd.filter(id => this.info(id).areas.includes(area))
   }
 
+  /** Everyone the streets of the city need, so nobody pops in later. */
+  streetLooks() {
+    return [...new Set([...this.crowdFor('old'), ...this.crowdFor('modern')])]
+  }
+
   create(look: LookId, seed = Math.random()) {
     const p = new Person(this.host, look, seed)
     this.people.push(p)

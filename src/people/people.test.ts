@@ -15,7 +15,7 @@ import { type Seat, seatPose } from './seats'
 import { BONE, NB, SLOTS } from './skeleton'
 
 const dir = path.resolve(import.meta.dirname, '../../public/people')
-const read = (f: string) => new Uint8Array(readFileSync(path.join(dir, f))).buffer
+const read = (f: string) => new Uint8Array(Bun.gunzipSync(readFileSync(path.join(dir, f)))).buffer
 const clips = Clips.parse(read('clips.bin'))
 const index: Record<string, LookInfo> = JSON.parse(
   readFileSync(path.join(dir, 'index.json'), 'utf8')

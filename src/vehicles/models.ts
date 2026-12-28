@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { file } from '../file'
+import { bytes, file } from '../file'
 import { openBonnet } from './bonnet'
 import { freeArms } from './digger'
 
@@ -96,7 +96,7 @@ export async function loadLibrary(): Promise<Library> {
         throw new Error(
           `Loading vehicles failed with status ${r.status}, so no vehicle can appear.`
         )
-      return r.arrayBuffer()
+      return bytes(r)
     }),
     atlas(file('vehicles/color.webp'), true),
     atlas(file('vehicles/surface.webp'), false),
