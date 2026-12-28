@@ -1136,7 +1136,12 @@ export class Crowd {
 
   /** Whoever had to make room for a vehicle goes on from there, instead of stepping back in front of the next one. */
   private settle(n: Npc) {
-    this.places.delete(n)
+    const p = this.places.get(n)
+    if (p) {
+      p.x = n.pos.x
+      p.z = n.pos.z
+      p.since = this.g.time
+    }
     const k = this.walks.get(n)
     if (!k || k.with) return
     const { world: w } = this.g
@@ -1167,7 +1172,7 @@ export class Crowd {
       return
     }
     n.halt(dt)
-    if (time - p.since < 0.1) n.turn(p.h, dt, 4)
+    if (time - p.since < 0.1 || off < 0.5) n.turn(p.h, dt, 4)
   }
 
   /** Puts something in the street that people stop to look at. */
