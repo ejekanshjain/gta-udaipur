@@ -25,11 +25,14 @@ const AT = new THREE.Vector3()
 /** Shows small health bars over whoever you hit or aim at. */
 export class Foes {
   private lookAt = 0
+  private seeAt = 0
 
   constructor(private readonly g: Game) {}
 
   /** Call when the player hurts a person, vehicle, or animal. */
   hit(t: Foe | Vehicle) {
+    // Someone you ran over is no opponent, so a drive through a crowd leaves no trail of bars.
+    if (this.g.player.inVehicle && !this.g.player.aiming) return
     this.show(t, AFTER_HIT)
   }
 
@@ -47,6 +50,7 @@ export class Foes {
     slot.on = t
     slot.until = until
     slot.alpha = 0
+    slot.open = true
   }
 
   update(dt: number) {
@@ -57,6 +61,9 @@ export class Foes {
       if (n) this.show(n, AFTER_AIM)
     }
     const { camera } = g.view
+    // Nobody's bar shows through a wall. A few looks a second are enough to tell.
+    const look = g.time > this.seeAt
+    if (look) this.seeAt = g.time + 0.2
     for (const b of BARS) {
       if (!b.on) continue
       const t = b.on as Foe | Vehicle
@@ -77,7 +84,8 @@ export class Foes {
       b.value = Math.max(0, car ? t.health : t.health / t.full)
       // A finished fight needs only a short look at the empty bar.
       if (b.value <= 0) b.until = Math.min(b.until, g.time + 1.2)
-      const seen = AT.z < 1 && b.far < REACH ? Math.min(1, left / FADE) : 0
+      if (look) b.open = this.g.clearView(this.g.player.pos, at as THREE.Vector3)
+      const seen = b.open && AT.z < 1 && b.far < REACH ? Math.min(1, left / FADE) : 0
       b.alpha += (seen - b.alpha) * Math.min(1, dt * 14)
     }
   }

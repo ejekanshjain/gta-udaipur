@@ -11,6 +11,8 @@ export interface FoeBar {
   /** 0 hides the bar. */
   alpha: number
   until: number
+  /** Whether nothing stands between you and them. */
+  open: boolean
 }
 
 /** A fixed pool. It lives apart from the game code, so the interface loads without the 3D engine. */
@@ -21,5 +23,6 @@ export const BARS: FoeBar[] = Array.from({ length: 6 }, () => ({
   value: 1,
   far: 0,
   alpha: 0,
-  until: 0
+  until: 0,
+  open: true
 }))
