@@ -1272,7 +1272,15 @@ export class Traffic {
         if (!c.hitAt && player.inVehicle && d < 9)
           this.reckless.tell('bump', 0.3 + player.speed / 25, c)
         // Knocked off its lane. The driver brakes, recovers, and drives on if the vehicle still can.
-        c.hitAt ||= time
+        if (!c.hitAt) {
+          c.hitAt = time
+          // The whole street turns round, and the driver looks for whoever did it.
+          this.g.crowd.draw(c.v.position, 18, 4)
+          if (d < 25) {
+            c.riders[0]?.glance(player.pos)
+            this.g.later(1, () => this.hoot(c, 0.8))
+          }
+        }
         c.v.input.throttle = 0
         c.v.input.handbrake = true
         const since = time - c.hitAt

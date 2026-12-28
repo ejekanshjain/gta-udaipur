@@ -1005,7 +1005,7 @@ export class Crowd {
     }
     const go = this.aside.get(n)
     if (!go || time > go.until || n.mood !== 'calm') return false
-    n.moveTo(n.pos.x + go.x * 2, n.pos.z + go.z * 2, 1.4, dt)
+    n.moveTo(n.pos.x + go.x * 2, n.pos.z + go.z * 2, 1.7, dt)
     return true
   }
 
@@ -1038,6 +1038,7 @@ export class Crowd {
         continue
       }
       if (n.downFor === 0 && n.alive) {
+        if (d < 3.5) this.flinch(n)
         if (this.road(n, dt)) {
           this.settle(n)
           n.update(dt)
@@ -1091,6 +1092,28 @@ export class Crowd {
       this.stalls()
     }
   }
+
+  /** Whoever you run straight at sees it coming, and steps out of your way at the last moment. */
+  private flinch(n: Npc) {
+    const { player: p, time } = this.g
+    if (p.inVehicle || p.speed < 3.2 || n.mood !== 'calm' || n.keep || n.act) return
+    if (time < (this.dodged.get(n) ?? 0) || this.g.life.owns(n)) return
+    const dx = n.pos.x - p.pos.x
+    const dz = n.pos.z - p.pos.z
+    const v = Math.hypot(p.vel.x, p.vel.z) || 1
+    const ahead = (dx * p.vel.x + dz * p.vel.z) / v
+    const side = (dx * p.vel.z - dz * p.vel.x) / v
+    if (ahead < 0.3 || ahead > 1 + v * 0.35 || Math.abs(side) > 0.7) return
+    this.dodged.set(n, time + 3)
+    // Some see you too late.
+    if (Math.random() < 0.2) return
+    const way = side > 0 ? 1 : -1
+    this.aside.set(n, { until: time + 0.45, x: (p.vel.z / v) * way, z: (-p.vel.x / v) * way })
+    n.person.glance(P.copy(p.pos).setY(p.pos.y + 1.6))
+    this.g.later(1.6, () => n.gone || n.person.glance(null))
+    this.g.talk.cry(n, 'gasp', 0.35)
+  }
+  private readonly dodged = new WeakMap<Npc, number>()
 
   /** Whoever had to make room for a vehicle goes on from there, instead of stepping back in front of the next one. */
   private settle(n: Npc) {
