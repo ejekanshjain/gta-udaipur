@@ -115,8 +115,8 @@ export class Officer {
     // Officers keep pace with a runner. Each one can sprint for a while and then needs to catch their breath.
     const run = inside ? 0 : player.speed
     const hurry = d > 6 || run > 2.5
-    const pace = hurry ? (this.winded ? 5.1 : 6.9) : 3.2
-    this.breath = Math.min(8, this.breath + (hurry && !this.winded ? -dt : dt))
+    const pace = hurry ? (this.winded ? 4.8 : 6.6) : 3.2
+    this.breath = Math.min(5.5, this.breath + (hurry && !this.winded ? -dt : dt))
     if (this.breath < 0) this.winded = true
     else if (this.breath > 5) this.winded = false
     if (left > 0.45 && !(front && d < ring + 0.35)) n.moveTo(x, z, pace, dt)
