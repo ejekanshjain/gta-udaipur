@@ -522,7 +522,7 @@ export class GameCamera {
     const oy = this.at.y + up
     const oz = this.at.z + RIGHT.z * side
 
-    // Pull in front of walls. At least two of three rays must hit, so lamp posts and wires never make the view jump.
+    // Pull in front of walls. At least two rays must hit, so lamp posts and wires never make the view jump.
     const away = far + 0.35
     const mid = this.feel(ox, oy, oz, -fx, -fy, -fz, away, ignore)
     // The outer rays start on this side of any wall beside the hero, or they would miss it from behind.
@@ -530,8 +530,26 @@ export class GameCamera {
     const left = Math.min(0.3, this.feel(ox, oy, oz, -RIGHT.x, 0, -RIGHT.z, 0.36, ignore) - 0.06)
     const a = this.feel(ox + RIGHT.x * right, oy, oz + RIGHT.z * right, -fx, -fy, -fz, away, ignore)
     const b = this.feel(ox - RIGHT.x * left, oy, oz - RIGHT.z * left, -fx, -fy, -fz, away, ignore)
-    const hits = +(mid < away) + +(a < away) + +(b < away)
-    const wall = Math.min(mid, a, b)
+    // The view stands off to one side, so an awning that ends at the hero's shoulder leaves those rays free and still hides them.
+    // Only an awning on the line from their head to the lens counts, so no lamp post makes the view jump.
+    let cover = away
+    if (t.heading === null && side) {
+      const { ray } = this
+      ray.origin.x = this.at.x
+      ray.origin.y = oy
+      ray.origin.z = this.at.z
+      const dx = RIGHT.x * side - fx * away
+      const dy = -fy * away
+      const dz = RIGHT.z * side - fz * away
+      const len = Math.hypot(dx, dy, dz)
+      ray.dir.x = dx / len
+      ray.dir.y = dy / len
+      ray.dir.z = dz / len
+      const hit = this.physics.world.castRay(ray, len, true, undefined, GROUP.rayShade)
+      if (hit) cover = Math.min(hit.timeOfImpact, away - 0.01)
+    }
+    const hits = +(mid < away) + +(a < away) + +(b < away) + (cover < away ? 2 : 0)
+    const wall = Math.min(mid, a, b, cover)
     let room = hits > 1 ? Math.max(wall - 0.3, Math.min(0.2, wall * 0.6)) : far
     // With a wall close behind, the view climbs and looks down on the hero instead of ending up inside them.
     const tight = room < (this.steep > 0 ? 1.9 : 1.3) && this.aim < 0.05 && this.pitch < 0.25
@@ -539,7 +557,11 @@ export class GameCamera {
     const least = this.steep > 0 ? 1.7 : 2.1
     let steep = 0
     // Under an awning or a balcony the view from above would show its cloth and hide the hero.
-    if (tight && this.feel(ox, oy, oz, 0, 1, 0, 3.5, ignore) >= 3.5)
+    if (
+      tight &&
+      this.feel(ox, oy, oz, 0, 1, 0, 3.5, ignore) >= 3.5 &&
+      this.feel(this.at.x, oy, this.at.z, 0, 1, 0, 3.5, ignore) >= 3.5
+    )
       for (const down of [0.45, 0.8, 1.1]) {
         const p = Math.max(this.pitch - down, -1.25)
         const c = Math.cos(p)

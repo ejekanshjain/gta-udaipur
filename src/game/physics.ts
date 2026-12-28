@@ -17,9 +17,11 @@ export const GROUP = {
   rayCover: bits(0xffff, 0x0003),
   /** For the camera: buildings and awnings. */
   rayCamera: bits(0xffff, 0x0021),
-  /** For the camera: vehicles only. */
+  /** For the camera: awnings only. */
+  rayShade: bits(0xffff, 0x0020),
   /** What the view keeps clear of while you aim: the same, and vehicles. */
   rayAim: bits(0xffff, 0x0023),
+  /** For the camera: vehicles only. */
   rayVehicle: bits(0xffff, 0x0002),
   /** For bullets: buildings, vehicles, and props. People are tested separately. */
   rayShot: bits(0xffff, 0x0013)

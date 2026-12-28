@@ -1020,10 +1020,15 @@ Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one con
 | Press E in the ring | The scene starts | Nothing happened for 2 s, because a time-lapse of 20 minutes ran first. Gaps under 90 minutes are set at once | game | fixed |
 | "Get in Kaka's auto" after the scene | You see where the auto is | It stands 20 m away round a corner. Its arrow was 30 cm tall and hidden by houses, and I searched for 90 s. The arrow shows through houses and grows with distance | game | fixed |
 | Stand under the banyan at the start | Leaves near the camera stay out of the way | Half-faded leaves lay as speckles over a quarter of the screen, also in the first scene. They are whole or gone now, with a thin speckled rim | game | fixed |
-| Walk along a shop front with an awning, turn the view | The hero stays in the picture | The view climbed over the awning and showed its cloth for 1.3 s. No view from above under a roof now. Not seen again in four tries, not proven | game | fixed |
+| Walk along a shop front with an awning, turn the view | The hero stays in the picture | The view climbed over the awning and showed its cloth for 1.3 s. No view from above under a roof now | game | fixed |
+| Run into the corner of Haldighati Dhaba, under the end of its awning | The hero stays in the picture | The tin roof covered a third of the screen and the hero down to the chest for 3 s, while he stood stuck on a pillar. The view stands 40 cm to his right, where the awning has ended, so it saw no roof. It tests the line from his head to the lens against awnings now, and takes no view from above when a roof is over him. Replayed with the same keys: the view sits close behind his shoulder and shows the pillar | game | fixed |
+| Run under an awning along a lane | The hero stays in the picture | For half a second the awning hides him from the chest down | game | open |
+| Walk away from a pillar of the ghat arches | A steady view | The view jumps to straight above the hero for one moment and back | game | open |
+| Find the ring again from 60 m away | You see where to go | Only the small map shows it. The ring has no mark you can see over the square, and the banyan hides it | game | open |
+| Skip the first scene with Space | You stand ready | One press too many makes the hero jump twice beside Kaka | game | open |
+| Pass a cart with an umbrella | The view stays clear | The umbrella fills the top half of the screen for a moment | game | open |
 | Knock a man down in a fist fight | His health bar stays on him | It hung 2 m above him, where his head had been. It sits 75 cm over him now | game | fixed |
-| Turn the view under the banyan with the trunk behind | The camera stays outside the trunk | Bark filled the screen for half a second | game | open |
-| Space to skip the last line of a scene, one press too many | Nothing odd | The hero leaps with arms and legs spread like a star | game | open |
+| Turn the view under the banyan with the trunk behind | The camera stays outside the trunk | Bark fills the screen for half a second. Seen three times in the starting square | game | open |
 | Walk into heaps of colour powder, cardboard boxes, a parked scooter | They are in the way or give way sensibly | The hero stands inside the heaps, kicks boxes up to chest height, and tips scooters that then lie half in the ground | game | open |
 | Hold W into the corner by Haldighati Dhaba | A sensible view | The view ends in a blank nook behind the shop front, with a smeared wall texture | game | open |
 | Stand with a wall behind and an awning above, turn the view | The hero stays in the picture | The hero leaves the picture and the view looks out from the shoulder | game | open |
@@ -1037,6 +1042,9 @@ Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one con
 | Continue after closing the browser | You carry on | Outside a mission you stand where you stopped, with your health and no stars. Inside the first mission you stand in its ring to start it over | game | fine |
 | F on a parked scooter while its owner watches | Theft with a reaction | A notice says someone is calling the police, then one star. A constable runs up, shouts "Haath upar!" and hits you with his stick | game | fine |
 | Ride the scooter into a house at 30 km/h | A crash you can read | The scooter tips over, the hero falls off and gets up. It lies dented by the door | game | fine |
+| Run into the two women at the dhaba counter | A clear view | A pillar 30 cm from the lens fills over half the screen, and the hero stands inside the women | game | open |
+| Continue in the first ring | Kaka stands there | He appears about 3 s after the picture does | game | open |
+| Walk into clay pots | They stay or break | They roll away like balls | game | open |
 | Ask a woman a question | She stays to answer | She walks on while her answer is still on the screen | game | open |
 | Read the prompt at the auto | The same name as the goal | The goal says "Kaka's auto" and the prompt says "Gangaur Auto" | game | open |
 
