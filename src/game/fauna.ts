@@ -317,6 +317,7 @@ export class Fauna {
     if (
       g.occupancy.blocked(px, pz) ||
       g.parkedAt(px, pz, 0.8) ||
+      g.crowd.space.taken(px, pz, 0.7) ||
       (FRUSTUM.containsPoint(P) && r < 80) ||
       g.solidAt(px, pz, P.y - 0.7)
     )
@@ -338,6 +339,7 @@ export class Fauna {
       const z = pz + Math.cos(a) * gap * (1 + i * 0.3)
       return g.occupancy.blocked(x, z) ||
         g.parkedAt(x, z, 0.8) ||
+        g.crowd.space.taken(x, z, 0.4) ||
         g.solidAt(x, z, g.ground.at(x, z))
         ? null
         : { x, z }

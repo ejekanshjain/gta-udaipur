@@ -676,6 +676,11 @@ export class Person {
     return this.tracks.some(t => t.action === a && !t.leaving)
   }
 
+  /** The looping action that goes on now, so that it can be taken up again after an interruption. */
+  get habit() {
+    return this.tracks.find(t => t.loop && !t.leaving) ?? null
+  }
+
   /** Whether they sit, squat, or lounge, so a gesture moves only the arms and the head. */
   get down() {
     return this.tracks.some(t => !t.leaving && !t.upper && LOW.has(t.action))

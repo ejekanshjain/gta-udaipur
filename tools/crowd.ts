@@ -71,6 +71,8 @@ function body(look: LookId, seed = Math.random()) {
     info,
     playing: (a: string) => playing.has(a),
     play: (a: string, o?: { loop?: boolean }) => void (o?.loop && playing.add(a)),
+    habit: null,
+    down: false,
     stop: (a?: string) => void (a ? playing.delete(a) : playing.clear()),
     recover: () => 1.5,
     stagger: () => 0.7,

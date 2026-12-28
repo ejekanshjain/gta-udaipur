@@ -685,7 +685,16 @@ export class Crowd {
     let seen = 0
     for (const n of this.all) {
       const d = n.pos.distanceTo(at)
-      if (d > range || !n.alive || n.team !== 'civilian' || n.keep || n.downFor > 0) continue
+      if (d > range || !n.alive || n.team !== 'civilian' || n.downFor > 0) continue
+      if (n.keep) {
+        if (range < 20) continue
+        if (!this.g.street.carts.some(c => c.n === n)) {
+          this.cringe(n, at)
+          continue
+        }
+        // Whoever pushes a cart lets go of it.
+        n.keep = false
+      }
       // Someone already in the fight doesn't scare.
       if (n.mood === 'hunt' && n.health > 22) continue
       // Nor does someone who wants their car back, unless there are guns or a blast.
@@ -706,6 +715,33 @@ export class Crowd {
       this.g.sound.play(near < 14 ? 'gasp' : 'shout', { at, gain: 0.4 })
     }
   }
+
+  /** Someone who stays at their post, such as a keeper or a vendor, ducks for a while and then goes on as before. */
+  private cringe(n: Npc, at: THREE.Vector3) {
+    const { person } = n
+    const { time, missions, talk } = this.g
+    if (missions.active || talk.partner === n || time < (this.cringed.get(n) ?? 0)) return
+    const back = 5 + Math.random() * 4
+    this.cringed.set(n, time + back + 1.5)
+    const from = at.clone()
+    const { habit } = person
+    const low = person.down || person.isChild || n.speed > 0.2
+    this.g.later(0.1 + Math.random() * 0.5, () => {
+      if (n.gone || !n.alive || n.downFor > 0) return
+      person.glance(from)
+      if (!low) person.play('duck', { onDone: () => person.play('cower') })
+    })
+    this.g.later(back, () => {
+      if (n.gone || !n.alive || n.downFor > 0) return
+      person.glance(null)
+      if (low) return
+      const on = () =>
+        habit && person.play(habit.action, { loop: true, upper: habit.upper, rate: habit.rate })
+      if (person.playing('cower')) person.play('unduck', { onDone: on })
+      else person.stop('duck')
+    })
+  }
+  private readonly cringed = new WeakMap<Npc, number>()
 
   private panic(n: Npc, from: THREE.Vector3, told = 0) {
     this.forgetPlans(n)

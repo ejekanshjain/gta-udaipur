@@ -26,6 +26,10 @@ export interface Cart {
   heading: number
   /** Women sell vegetables, and men cry out what they have. */
   voice: 'vegetableSeller' | 'hawker'
+  /** Metres it swings out into the road to get past a parked vehicle, and when to look again. */
+  out: number
+  outTo: number
+  lookAt: number
   /** How far the cart has toppled in radians, or null while it stands. */
   tip: number | null
 }
@@ -194,6 +198,9 @@ export class Street {
       at: new THREE.Vector3(),
       heading: n.heading,
       voice: sex === 'f' ? 'vegetableSeller' : 'hawker',
+      out: 0,
+      outTo: 0,
+      lookAt: 0,
       tip: null
     }
     this.g.talk.cast(n, c.voice)
@@ -207,7 +214,7 @@ export class Street {
   private lane(c: Cart, ahead: number) {
     const { world: w } = this.g
     w.along(c.edge, THREE.MathUtils.clamp(c.s + ahead * c.dir, 0, w.edgeLen[c.edge]), AT)
-    const off = (w.edgeWidth[c.edge] / 2 - 0.75) * c.dir
+    const off = (w.edgeWidth[c.edge] / 2 - 0.75 - c.out) * c.dir
     P.set(AT.x + AT.dz * off, 0, AT.z - AT.dx * off)
   }
 
@@ -231,6 +238,18 @@ export class Street {
     }
     c.s += c.dir * 0.85 * dt
     if (c.s < 6 || c.s > w.edgeLen[c.edge] - 6) c.dir = c.dir === 1 ? -1 : 1
+    if (this.g.time > c.lookAt) {
+      c.lookAt = this.g.time + 0.4
+      const { out } = c
+      c.out = 0
+      const shut = [1, 2.6, 4.2].some(ahead => {
+        this.lane(c, ahead)
+        return this.g.parkedAt(P.x, P.z, 0.55)
+      })
+      c.out = out
+      c.outTo = shut ? Math.min(2, w.edgeWidth[c.edge] / 2) : 0
+    }
+    c.out += (c.outTo - c.out) * Math.min(1, dt * 0.9)
     this.lane(c, 1.6)
     n.moveTo(P.x, P.z, 0.95, dt)
     const turn = n.heading - c.heading
@@ -269,6 +288,7 @@ export class Street {
         o =>
           o !== a &&
           fit(o) &&
+          !seen(o.v.position) &&
           Math.cos(o.heading - a.heading) > 0.9 &&
           o.v.position.distanceTo(a.v.position) < 9
       )
