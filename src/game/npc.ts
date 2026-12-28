@@ -181,6 +181,11 @@ export class Npc {
     return (this.mood === 'calm' || this.mood === 'flee') && !this.act && g.parkedAt(x, z, 0.2)
   }
 
+  /** Whether they stand inside something, because it was still on its way when they came. */
+  get trapped() {
+    return this.walled(this.pos.x, this.pos.z)
+  }
+
   /** Whether a step leads from the street through the wall of a house. Nothing ever excuses that. */
   private enters(x: number, z: number) {
     const { occupancy, ground } = this.g

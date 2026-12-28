@@ -1192,6 +1192,15 @@ export class Crowd {
   private stay(n: Npc, dt: number) {
     const { time } = this.g
     let p = this.places.get(n)
+    if (time > (this.checked.get(n) ?? 0)) {
+      // A stall that loads late can close round someone. They step out of it.
+      if (!n.keep && n.trapped) {
+        this.places.delete(n)
+        n.moveTo(n.pos.x + Math.sin(n.heading), n.pos.z + Math.cos(n.heading), 1, dt, true)
+        return
+      }
+      this.checked.set(n, time + 2 + Math.random())
+    }
     if (!p) {
       if (n.speed < 0.1) this.places.set(n, { x: n.pos.x, z: n.pos.z, h: n.heading, since: time })
       n.halt(dt)
@@ -1210,6 +1219,9 @@ export class Crowd {
     n.halt(dt)
     if (time - p.since < 0.1 || off < 0.5) n.turn(p.h, dt, 4)
   }
+
+  /** When to look again whether someone who stands about has room. */
+  private readonly checked = new WeakMap<Npc, number>()
 
   /** Puts something in the street that people stop to look at. */
   draw(at: THREE.Vector3, range: number, seconds: number) {
