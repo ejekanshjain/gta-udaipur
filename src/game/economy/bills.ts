@@ -6,7 +6,8 @@ export const hospitalBill = (cash: number) =>
 /** Bail grows with how wanted you were. */
 export const bailBill = (cash: number, stars: number) =>
   Math.min(
-    cash,
+    // Petty trouble leaves you something to start again with.
+    stars > 2 ? cash : Math.ceil(cash / 2),
     Math.round((300 * Math.max(1, stars) + Math.min(6000, cash * 0.05 * Math.max(1, stars))) / 10) *
       10
   )

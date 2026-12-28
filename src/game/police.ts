@@ -296,6 +296,14 @@ export class Police {
     yield* this.loose
   }
 
+  /** Whether police stand so close that nobody would believe they gave up. */
+  private beside() {
+    const p = this.g.player.pos
+    for (const u of this.units) if (u.driver.v.position.distanceTo(p) < 22) return true
+    for (const o of this.feet()) if (o.up && o.far < 22) return true
+    return false
+  }
+
   /** Whether any officer has eyes on the player. */
   private sees() {
     const p = this.g.player.pos
@@ -626,7 +634,7 @@ export class Police {
     }
     const evading = this.unseen > 2
     store.set({ evading })
-    if (this.unseen > SEARCH[this.stars] && !this.floor) {
+    if (this.unseen > SEARCH[this.stars] && !this.floor && !this.beside()) {
       this.heat = 0
       this.count()
       store.set({ evading: false })

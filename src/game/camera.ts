@@ -360,6 +360,15 @@ export class GameCamera {
     this.lift = this.swung = this.aside = 0
   }
 
+  /** Seconds in which the view still swings behind a vehicle that you have just got into. */
+  private boarded = 0
+
+  /** Call when the hero takes the wheel. You see where you go before you ride off. */
+  board() {
+    this.boarded = 1.4
+    this.idle = 1
+  }
+
   /** Swings the view softly to a heading, unless you look around yourself. */
   turnTo(yaw: number, dt: number) {
     if (this.idle > 0.4) this.yaw += wrap(yaw - this.yaw) * (1 - Math.exp(-dt * 3))
@@ -435,11 +444,12 @@ export class GameCamera {
       }
       this.backing = t.speed < -3 ? this.backing + dt : 0
       // Stuck or creeping in a lane, you still want to see past the bonnet, not the wall beside you.
-      if (this.idle >= 0.9 && (Math.abs(t.speed) > 1.2 || t.pedal)) {
+      this.boarded = this.idle < 0.9 ? 0 : Math.max(0, this.boarded - dt)
+      if (this.idle >= 0.9 && (Math.abs(t.speed) > 1.2 || t.pedal || this.boarded)) {
         // The view swings into the bend a little ahead of the bonnet, so you see where you go.
         const lead = t.speed > 0 ? THREE.MathUtils.clamp(this.turning * 0.42, -0.5, 0.5) : 0
         const want = this.backing > 1.2 ? t.heading + Math.PI : t.heading + lead
-        const pace = Math.min(5.5, (t.pedal ? 2 : 1.2) + Math.abs(t.speed) * 0.3)
+        const pace = this.boarded ? 6 : Math.min(5.5, (t.pedal ? 2 : 1.2) + Math.abs(t.speed) * 0.3)
         this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-dt * pace))
         this.pitch += (-0.13 + this.climb * 0.75 - this.pitch) * Math.min(1, dt * 1.2)
       }

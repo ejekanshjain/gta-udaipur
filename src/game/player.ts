@@ -1312,7 +1312,10 @@ export class Player {
     this.person.seatTime = 0.22
     this.g.settle(this.person, v, seat)
     v.openDoor(seat, false)
-    if (seat === 0) v.mode = 'driven'
+    if (seat === 0) {
+      v.mode = 'driven'
+      this.g.camera.board()
+    }
     const door = doorSound(v, false)
     if (door) this.g.sound.play(door, { at: v.position })
     this.wiring = v.locked && seat === 0 ? (v.spec.class === 'bike' ? 1 : 1.9) : 0

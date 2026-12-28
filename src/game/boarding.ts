@@ -272,6 +272,8 @@ export class Boarding {
       return null
     }
     if (this.phase === 'in') {
+      // The view is behind the vehicle by the time you can ride off.
+      g.camera.turnTo(v.heading, dt)
       if (this.victim) {
         if (this.hinged) {
           if (this.t > 0.2) {

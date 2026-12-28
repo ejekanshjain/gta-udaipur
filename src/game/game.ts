@@ -678,7 +678,7 @@ export class Game {
   vehicleNear(at: THREE.Vector3, range: number) {
     let best: { v: Vehicle; d: number } | null = null
     for (const v of this.fleet.all) {
-      if (v.dead || v.kind === 'airliner' || Math.abs(v.speed) > 8) continue
+      if (v.dead || v.kind === 'airliner' || Math.abs(v.speed) > 4) continue
       if (Math.abs(v.position.x - at.x) > 20 || Math.abs(v.position.z - at.z) > 20) continue
       const d = v.gap(at)
       // The vehicle a mission asks for wins over traffic that happens to pass.
