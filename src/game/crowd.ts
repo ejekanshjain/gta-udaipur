@@ -266,32 +266,43 @@ export class Crowd {
     }
     const { isChild } = n.person
     // Where the street is too narrow for two, a friend falls in behind.
-    if (!isChild && this.g.time > (k.lookAt ?? 0)) {
+    if (this.g.time > (k.lookAt ?? 0)) {
       k.lookAt = this.g.time + 0.4
-      const x = adult.pos.x + c * 0.95 + s * 0.8
-      const z = adult.pos.z - s * 0.95 + c * 0.8
+      const wide = isChild ? 0.6 : 0.95
+      const x = adult.pos.x + c * wide + s * 0.7
+      const z = adult.pos.z - s * wide + c * 0.7
       const tight =
         this.g.occupancy.blocked(x, z) ||
         this.g.solidAt(x, z, n.pos.y) ||
         this.g.parkedAt(x, z, 0.2)
-      k.off = tight ? 0 : 0.8
+      k.off = tight ? 0 : isChild ? 0.46 : 0.8
+      if (tight && isChild) this.letGo(n, adult)
     }
-    const side = isChild ? 0.46 : (k.off ?? 0.8)
+    const side = k.off ?? (isChild ? 0.46 : 0.8)
     const back = side ? 0 : 0.95
     const dx = adult.pos.x + c * side - s * back - n.pos.x
     const dz = adult.pos.z - s * side - c * back - n.pos.z
-    // How far they lag behind their place. A point well ahead of it keeps their way as straight as that of the other.
+    // How far they lag behind their place, and how far beside it they are. They make up for the first by their pace
+    // alone, so nobody turns round because the other fell behind.
     const lag = dx * s + dz * c
+    const aside = dx * c - dz * s
     const pace = adult.speed + THREE.MathUtils.clamp(lag * 1.2, -0.6, 0.8)
     if (pace < 0.25 && Math.hypot(dx, dz) < 0.5) {
       n.halt(dt)
       n.turn(adult.heading, dt, 3)
-    } else n.moveTo(n.pos.x + dx + s * 1.8, n.pos.z + dz + c * 1.8, Math.max(0.35, pace), dt, true)
+    } else
+      n.moveTo(
+        n.pos.x + c * aside + s * 1.8,
+        n.pos.z - s * aside + c * 1.8,
+        Math.max(0.35, pace),
+        dt,
+        true
+      )
     if (!isChild) {
       this.converse(n, adult, k)
       return true
     }
-    if (near > 0.95 || adult.pos.distanceTo(this.g.player.pos) > 30) this.letGo(n, adult)
+    if (near > 0.95 || !k.off || adult.pos.distanceTo(this.g.player.pos) > 30) this.letGo(n, adult)
     else {
       // The hands meet between the two, at the height of the child's shoulder.
       P.addVectors(n.pos, adult.pos).multiplyScalar(0.5)
@@ -335,16 +346,26 @@ export class Crowd {
         : Math.max(0.8, hw - 0.45)
   }
 
-  /** How far beside the middle of a street someone can walk at a place without brushing the houses. */
+  /**
+   * How far beside the middle of a street someone can walk at a place without brushing the houses. They keep as close
+   * to their usual line as walls, stalls, and parked vehicles let them, and cross over when that side is full.
+   */
   private room(e: number, s: number, side: number, wide = 1) {
-    const { world: w, occupancy } = this.g
+    const { world: w, occupancy, player } = this.g
     w.along(e, s, P2)
-    let off = this.offset(e) * wide
-    for (; off > 0.3; off -= 0.35) {
-      const o = (off + 0.4) * side
-      if (!occupancy.blocked(P2.x - P2.dz * o, P2.z + P2.dx * o)) break
+    const most = this.offset(e) * wide
+    const near = Math.hypot(P2.x - player.pos.x, P2.z - player.pos.z) < 45
+    const y = near ? this.g.ground.at(P2.x, P2.z) : 0
+    let open = 0
+    for (let off = most; off > -most; off -= 0.4) {
+      const o = (off + (off > 0 ? 0.35 : -0.35)) * side
+      if (occupancy.blocked(P2.x - P2.dz * o, P2.z + P2.dx * o)) continue
+      const x = P2.x - P2.dz * off * side
+      const z = P2.z + P2.dx * off * side
+      if (!near || !(this.g.parkedAt(x, z, 0.35) || this.g.solidAt(x, z, y))) return off * side
+      if (!open) open = off * side
     }
-    return Math.max(0, off) * side
+    return open
   }
 
   private spawn() {
@@ -501,6 +522,8 @@ export class Crowd {
         open = !g.occupancy.blocked(qx, qz) && !g.solidAt(qx, qz, g.surface(qx, qz))
       }
       if (!open) continue
+      P.set(x, g.surface(x, z) + 1, z)
+      if (!this.hidden && this.inView(P) && this.seen(P)) return null
       // Traffic and other people still have to get past.
       const r = g.world.nearestRoad(x, z, 9, e => g.world.edgeClass[e] <= ROAD.foot)
       if (!r || Math.hypot(r.x - x, r.z - z) > ring + 1) return { x, z }
@@ -787,7 +810,7 @@ export class Crowd {
     }
     w.along(k.edge, ahead, O)
     k.now ??= k.off ?? 0
-    k.now += ((k.off ?? 0) - k.now) * Math.min(1, dt * 2.5)
+    k.now += ((k.off ?? 0) - k.now) * Math.min(1, dt * 0.9)
     let off = k.now
     // A drunk weaves across half the pavement.
     if (n.person.gait === DRUNK) off += Math.sin(this.g.time * 0.8 + n.person.seed * 40) * 0.55
@@ -830,22 +853,22 @@ export class Crowd {
   }
 
   /** Steps out of the way of a driver who has waited for a moment. */
-  private clearWay(n: Npc, v: Vehicle, dt: number) {
-    if (n.mood !== 'calm' || n.act || n.keep) return false
+  private clearWay(n: Npc, v: Vehicle) {
+    if (n.mood !== 'calm' || n.act || n.keep) return
     const dx = n.pos.x - v.position.x
     const dz = n.pos.z - v.position.z
-    if (dx * dx + dz * dz > 36 || this.g.traffic.patience(v) < 1) return false
+    if (dx * dx + dz * dz > 36 || this.g.traffic.patience(v) < 1) return
     const s = Math.sin(v.heading)
     const c = Math.cos(v.heading)
     const f = dx * s + dz * c - v.spec.size.z / 2
     const side = -dx * c + dz * s
-    if (f < -0.3 || f > 2.6 || Math.abs(side) > v.spec.size.x / 2 + 0.45) return false
+    if (f < -0.3 || f > 2.6 || Math.abs(side) > v.spec.size.x / 2 + 0.45) return
     const way = side > 0 ? 1 : -1
-    this.places.delete(n)
-    n.moveTo(n.pos.x - c * way * 2, n.pos.z + s * way * 2, 1.2, dt)
+    this.aside.set(n, { until: this.g.time + 0.8, x: -c * way, z: s * way })
     n.person.glance(P.copy(v.position).setY(v.position.y + 1))
-    return true
   }
+  /** Who steps out of the way of a slow vehicle, until when, and which way. */
+  private readonly aside = new WeakMap<Npc, { until: number; x: number; z: number }>()
 
   /** Freezes or jumps clear of vehicles, and gets knocked down. Returns true while it moves the person. */
   private road(n: Npc, dt: number) {
@@ -856,7 +879,7 @@ export class Crowd {
       if (playing && v !== player.vehicle) continue
       const sp = Math.abs(v.speed)
       if (sp < 2.2) {
-        if (v.mode === 'rail' && this.clearWay(n, v, dt)) return true
+        if (v.mode === 'rail') this.clearWay(n, v)
         continue
       }
 
@@ -932,8 +955,8 @@ export class Crowd {
         // Someone in front of a vehicle that creeps along steps out of its way without a fuss.
         if (v === player.vehicle || f > hz + 3 || Math.abs(side) > hx + 0.15 || playing) continue
         const way = side > 0 ? 1 : -1
-        n.moveTo(n.pos.x - c * way * 2 + s * 0.6, n.pos.z + s * way * 2 + c * 0.6, 1.5, dt)
-        return true
+        this.aside.set(n, { until: time + 0.7, x: -c * way + s * 0.3, z: s * way + c * 0.3 })
+        continue
       }
       // People make up their mind once, so you can read them and hit those who freeze.
       let w = this.wits.get(n)
@@ -980,7 +1003,10 @@ export class Crowd {
       n.person.stop('startle', 0.3)
       w.shown = 0
     }
-    return false
+    const go = this.aside.get(n)
+    if (!go || time > go.until || n.mood !== 'calm') return false
+    n.moveTo(n.pos.x + go.x * 2, n.pos.z + go.z * 2, 1.4, dt)
+    return true
   }
 
   update(dt: number) {
@@ -1012,7 +1038,12 @@ export class Crowd {
         continue
       }
       if (n.downFor === 0 && n.alive) {
-        if (this.road(n, dt) || n.reel(dt)) {
+        if (this.road(n, dt)) {
+          this.settle(n)
+          n.update(dt)
+          continue
+        }
+        if (n.reel(dt)) {
           n.update(dt)
           continue
         }
@@ -1059,6 +1090,18 @@ export class Crowd {
       this.stallAt = time + 1
       this.stalls()
     }
+  }
+
+  /** Whoever had to make room for a vehicle goes on from there, instead of stepping back in front of the next one. */
+  private settle(n: Npc) {
+    this.places.delete(n)
+    const k = this.walks.get(n)
+    if (!k || k.with) return
+    const { world: w } = this.g
+    w.along(k.edge, THREE.MathUtils.clamp(k.s, 0, w.edgeLen[k.edge]), P2)
+    const dx = n.pos.x - P2.x
+    const dz = n.pos.z - P2.z
+    k.now = THREE.MathUtils.clamp(dz * P2.dx - dx * P2.dz, -9, 9)
   }
 
   /** Whoever stands about keeps their place. Pushed out of it, they step back once there is room. */

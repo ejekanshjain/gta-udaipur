@@ -323,8 +323,11 @@ export class Fauna {
       return
     const k = this.kindAt(w.coverAt(px, pz))
     if (this.loose.filter(q => q.kind === k).length >= (MOST[k] ?? 5)) return
+    // Beside a street they stand along it, so no cow has her head in a house.
+    const along = road ? Math.atan2(road.dx, road.dz) + (Math.random() < 0.5 ? Math.PI : 0) : 0
     const put = (x: number, z: number, young = false) => {
-      const b = this.voice(g.animals.create(k, x, z, Math.random() * 6.3, Math.random(), young))
+      const h = road ? along + (Math.random() - 0.5) * 0.7 : Math.random() * 6.3
+      const b = this.voice(g.animals.create(k, x, z, h, Math.random(), young))
       this.loose.push(b)
       return b
     }

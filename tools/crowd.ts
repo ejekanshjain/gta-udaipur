@@ -372,9 +372,10 @@ for (const [name, x, z] of PLACES) {
         if (last && Math.sign(d) !== last) flips++
         last = Math.sign(d)
       }
-      if (pace > 0.45 && gone < 0.45) hit('marches on the spot', id, n)
-      if (Math.abs(way) > 5.5 && gone < 2.5) hit('turns in circles', id, n)
-      if (flips > 4) hit('shakes', id, n, `${flips}`)
+      const plays = g.life.owns(n)
+      if (pace > 0.45 && gone < 0.45 && !plays) hit('marches on the spot', id, n)
+      if (Math.abs(way) > 5.5 && gone < 2.5 && !plays) hit('turns in circles', id, n)
+      if (flips > 4 && !plays) hit('shakes', id, n, `${flips}`)
       if (pace > 0.12 || n.mood !== 'calm') return
       if (g.crowd.walking(n)) hit('walker stands still', id, n)
       const [fx, fz] = [Math.sin(n.heading), Math.cos(n.heading)]

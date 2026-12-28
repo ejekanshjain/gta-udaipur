@@ -133,9 +133,13 @@ export class Npc {
     let least = 99
     let risk = 0
     let best = 0
+    // Whoever has time waits for a gap instead of turning back.
+    const most = mood === 'calm' ? 1.3 : 3
+    const steady = speed > 2.5 ? 0.9 : 0.5
     for (const a of TURNS) {
+      if (Math.abs(a) > most) break
       // Whoever has begun to pass on one side keeps to it.
-      let cost = Math.abs(a) + Math.abs(a - this.wall) * 0.5
+      let cost = Math.abs(a) + Math.abs(a - this.wall) * steady
       if (cost >= least) continue
       const s = Math.sin(want + a)
       const c = Math.cos(want + a)

@@ -258,7 +258,11 @@ export class Game {
       ground: (x, z) => this.surface(x, z),
       water: (x, z) =>
         this.world.shoreAt(x, z) < 0 ? this.world.waterLevel(x, z) : Number.NEGATIVE_INFINITY,
-      blocked: (x, z) => this.occupancy.blocked(x, z),
+      // Stalls, poles, and trees count too, as far off as anybody can tell.
+      blocked: (x, z) =>
+        this.occupancy.blocked(x, z) ||
+        (Math.hypot(x - this.player.pos.x, z - this.player.pos.z) < 45 &&
+          this.solidAt(x, z, this.ground.at(x, z))),
       parked: (x, z) => this.parkedAt(x, z, 0.35)
     })
     fleet.onExplode = (v, at) => {
