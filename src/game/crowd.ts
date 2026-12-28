@@ -1143,6 +1143,7 @@ export class Crowd {
     const dx = n.pos.x - P2.x
     const dz = n.pos.z - P2.z
     k.now = THREE.MathUtils.clamp(dz * P2.dx - dx * P2.dz, -9, 9)
+    k.s = THREE.MathUtils.clamp(k.s + dx * P2.dx + dz * P2.dz, 0, w.edgeLen[k.edge])
   }
 
   /** Whoever stands about keeps their place. Pushed out of it, they step back once there is room. */

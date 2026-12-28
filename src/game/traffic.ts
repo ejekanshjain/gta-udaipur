@@ -993,7 +993,7 @@ export class Traffic {
     } else {
       c.blocked = Math.max(0, c.blocked - 0.3)
       // Indian drivers hoot to say they are there, most of all when they pass someone.
-      if (Math.random() < (limit < c.cruise ? 0.012 : 0.004)) this.honk(c)
+      if (Math.random() < (limit < c.cruise ? 0.012 : 0.001)) this.honk(c)
     }
   }
 
@@ -1301,7 +1301,7 @@ export class Traffic {
           continue
         }
       } else {
-        if (time > c.stopAt) this.pullOver(c, d)
+        if (time > c.stopAt) this.pullOver(c)
         const night = this.g.night > 0.35
         c.v.lights = time < c.flash ? Math.floor(time * 7) % 2 === 0 : night
         if (time < c.angry && this.pursue(c, d)) {
@@ -1384,7 +1384,7 @@ export class Traffic {
   }
 
   /** Autos and buses stop wherever someone waves, with no warning. */
-  private pullOver(c: Car, d: number) {
+  private pullOver(c: Car) {
     const { time } = this.g
     const { kind } = c.v
     const picks = RICKSHAWS.has(kind) || kind === 'bus' || kind === 'minibus' || kind === 'tempo'
@@ -1400,16 +1400,13 @@ export class Traffic {
     this.g.later(c.halt - time, () => {
       c.v.indicator = 0
     })
-    // A passenger gets down and walks off. Close to you nobody should pop out of a seat.
-    if (!RICKSHAWS.has(kind) || c.riders.length < 2 || d < 16) return
+    // A passenger climbs out and walks off.
+    if (!RICKSHAWS.has(kind) || c.riders.length < 2) return
     this.g.later(2.5, () => {
-      const p = c.riders[c.riders.length - 1]
-      if (c.riders.length < 2 || c.v.mode !== 'rail' || c.speed > 1) return
-      const door = P.copy(c.v.spec.seats[1].door).applyQuaternion(c.v.quaternion).add(c.v.position)
-      this.g.crowd.add(new Npc(this.g, p.look, door.x, door.z, c.heading + 1.4, p.seed))
-      c.riders.pop()
+      if (c.riders.length < 2 || c.v.mode !== 'rail' || c.speed > 0.5) return
+      const p = c.riders.pop()
       c.crew.pop()
-      p.dispose()
+      if (p) this.g.crowd.stroll(this.g.owners.alight(p, c.v, Math.min(c.riders.length, 1)))
     })
   }
 
