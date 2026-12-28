@@ -41,7 +41,7 @@ export const shared = {
   /** The drifting cloud deck: its map, then x and z drift and the share of sky it covers. */
   uCloudMap: { value: cloudMap() as THREE.Texture },
   uCloud: { value: new THREE.Vector3() },
-  /** Metres from the camera to the vehicle it follows, or 0 on foot. Leaves in between open up. */
+  /** Metres from the camera to the hero or the vehicle it follows. Leaves and wood in between open up. */
   uSubject: { value: 0 },
   /** Mist that pools low: the height of its top in metres, its density, and 1 / its depth. */
   uMist: { value: new THREE.Vector3(0, 0, 0.1) },

@@ -1023,15 +1023,15 @@ Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one con
 | Walk along a shop front with an awning, turn the view | The hero stays in the picture | The view climbed over the awning and showed its cloth for 1.3 s. No view from above under a roof now | game | fixed |
 | Run into the corner of Haldighati Dhaba, under the end of its awning | The hero stays in the picture | The tin roof covered a third of the screen and the hero down to the chest for 3 s, while he stood stuck on a pillar. The view stands 40 cm to his right, where the awning has ended, so it saw no roof. It tests the line from his head to the lens against awnings now, and takes no view from above when a roof is over him. Replayed with the same keys: the view sits close behind his shoulder and shows the pillar | game | fixed |
 | Run under an awning along a lane | The hero stays in the picture | For half a second the awning hides him from the chest down | game | open |
-| Walk away from a pillar of the ghat arches | A steady view | The view jumps to straight above the hero for one moment and back | game | open |
+| Walk away from a pillar of the ghat arches | A steady view | The view jumped to straight above the hero for one moment. The view from above is gone: in tight spots it stays low and close behind the shoulder | game | fixed |
 | Find the ring again from 60 m away | You see where to go | Only the small map shows it. The ring has no mark you can see over the square, and the banyan hides it | game | open |
-| Skip the first scene with Space | You stand ready | One press too many makes the hero jump twice beside Kaka | game | open |
+| Skip the first scene with Space | You stand ready | One press too many made the hero jump beside Kaka. Space does nothing for 1 s after a scene now | game | fixed |
 | Pass a cart with an umbrella | The view stays clear | The umbrella fills the top half of the screen for a moment | game | open |
 | Knock a man down in a fist fight | His health bar stays on him | It hung 2 m above him, where his head had been. It sits 75 cm over him now | game | fixed |
-| Turn the view under the banyan with the trunk behind | The camera stays outside the trunk | Bark fills the screen for half a second. Seen three times in the starting square | game | open |
+| Turn the view round a tree with the trunk between lens and hero | The trunk stays out of the way | Bark filled the screen for half a second, three times in the starting square. Wood now opens up at the lens and on the line to the hero. Replayed at the tree on the ghat: you see the hero through the trunk | game | fixed |
 | Walk into heaps of colour powder, cardboard boxes, a parked scooter | They are in the way or give way sensibly | The hero stands inside the heaps, kicks boxes up to chest height, and tips scooters that then lie half in the ground | game | open |
 | Hold W into the corner by Haldighati Dhaba | A sensible view | The view ends in a blank nook behind the shop front, with a smeared wall texture | game | open |
-| Stand with a wall behind and an awning above, turn the view | The hero stays in the picture | The hero leaves the picture and the view looks out from the shoulder | game | open |
+| Stand with a wall behind, turn the view | The hero stays in the picture | The hero left the picture. The side view looks further round to him now. Not replayed after that change | game | open |
 | Drive Kaka's auto up the lane holding only W | It follows the lane | It does, at 30 km/h, and it feels right. Against a wall, shop boards fill half the screen | game | fine |
 | F on the camel in the square | Something happens | The keeper shouts, the camel kneels, throws you after 5 s, the keeper fights you, a constable jokes, one star. The best minute of the hour | game | fine |
 | Ride the camel | The view shows the ride | The view sits 8 m back behind a cart umbrella, with two heads at the bottom edge | game | open |
@@ -1045,6 +1045,8 @@ Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one con
 | Run into the two women at the dhaba counter | A clear view | A pillar 30 cm from the lens fills over half the screen, and the hero stands inside the women | game | open |
 | Continue in the first ring | Kaka stands there | He appears about 3 s after the picture does | game | open |
 | Walk into clay pots | They stay or break | They roll away like balls | game | open |
+| Run along the plinth of Haldighati Dhaba into its crates of colour powder | You step over or round them | The hero runs on the spot for 2.6 s. The crates are 50 cm tall and he steps up 42 cm | game | open |
+| Walk into the dark arch of the house on the ghat | You go in, or it looks closed | It looks open and is a wall | game | open |
 | Ask a woman a question | She stays to answer | She walks on while her answer is still on the screen | game | open |
 | Read the prompt at the auto | The same name as the goal | The goal says "Kaka's auto" and the prompt says "Gangaur Auto" | game | open |
 

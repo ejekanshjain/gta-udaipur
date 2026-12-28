@@ -1380,9 +1380,10 @@ export class Game {
     const eye = view.camera.position
     const lake = this.world.shoreAt(eye.x, eye.z) < 0 && this.world.waterLevel(eye.x, eye.z)
     view.sky.murk = lake !== false && eye.y < lake ? 1 : 0
-    shared.uSubject.value = player.inVehicle
-      ? Math.min(16, view.camera.position.distanceTo(player.pos) - 1)
-      : 0
+    shared.uSubject.value = Math.min(
+      16,
+      view.camera.position.distanceTo(player.pos) - (player.inVehicle ? 1 : 0.4)
+    )
     view.focus.set(
       view.camera.position.x * 0.4 + player.pos.x * 0.6,
       player.pos.y,

@@ -322,14 +322,17 @@ diffuseColor.rgb = mix(vec3(dot(leaf.rgb, vec3(0.3, 0.59, 0.11))), leaf.rgb, 0.8
 /**
  * Leaves right in front of the camera thin out, so a branch never blocks the view. They are gone over most of that
  * distance and speckled only in the last quarter, or half-open leaves lie like noise over the houses behind them.
- * Behind a lorry the camera stands far back, so leaves between it and the lorry open up as well.
+ * Behind a lorry the camera stands far back, so leaves between it and the lorry open up as well. A trunk or branch
+ * between the lens and the hero opens the same way, so no bark fills the picture.
  */
 const NEAR_FADE = /* glsl */ `
 vec3 toLeaf = vWorld - cameraPosition;
 float close = length(toLeaf);
 float ahead = dot(toLeaf, vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]));
 float open = mix(5.0, max(5.0, uSubject), smoothstep(0.82, 0.92, ahead / close));
-if (vLeaf.w > 0.2 && close < open && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(open * 0.72, open, close)) discard;`
+// Wood opens only right at the lens, and on the line to whoever the camera follows.
+if (vLeaf.w <= 0.2) open = max(0.9, uSubject * step(0.9, ahead / close));
+if (close < open && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(open * 0.72, open, close)) discard;`
 
 /** Pixels of one species in the sheet of distant trees. */
 const CARD = { w: 512, h: 640 }

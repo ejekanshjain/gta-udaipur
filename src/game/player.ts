@@ -82,6 +82,8 @@ export class Player {
   wiring = 0
   /** Locks movement during scripted moments. */
   frozen = false
+  /** When a scripted moment last held the hero. Space that skipped its last line must not make them jump. */
+  private heldAt = -9
   aiming = false
   /** Heading the body holds whatever the legs do, as with your back to a wall. */
   face: number | null = null
@@ -340,6 +342,7 @@ export class Player {
       this.g.riding.control(dt)
       return
     }
+    if (this.frozen) this.heldAt = this.g.time
     this.eager = !this.frozen && Math.hypot(input.moveX, input.moveY) > 0.4
     if (this.state === 'boarding') {
       // Letting go and pushing again calls off the walk to a door.
@@ -436,7 +439,7 @@ export class Player {
         return
       }
     }
-    const free = burden < 2 && !this.frozen && this.stunned <= 0
+    const free = burden < 2 && !this.frozen && this.stunned <= 0 && this.g.time - this.heldAt > 1
     if (free && input.hit('jump') && this.aiming && push > 0.3 && this.grounded) {
       // Aiming and jumping dives into a roll.
       this.rolling = 0.62
