@@ -67,6 +67,11 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 
 - Standing up from a crouch, one foot jumps about 30 cm in one frame. The cause is in the standing feet of `src/people/footwork.ts`. Turning round at a run still moves a toe 15 to 20 cm in one frame.
 - In a sprint the feet cover 85% of the ground the body does, so they slide a little.
+- On a keyboard nothing holds a steady jog: Shift builds into the sprint within 1.2 s, and the hero jogs only when out of breath. A stick jogs on a full push.
+- The hero's first step blends in from standing. A recorded start with a weight shift would read better, for a walk and for a run.
+- The hero's walk and run were chosen from the Rocketbox clips, the first Quaternius library, and 12 CMU captures. 100STYLE's neutral run and the second Quaternius library were not tried, because the raw downloads are gone.
+- `m_run_neutral` and `f_run_neutral` in `assets-src/people/clips` are no longer baked: everyone jogs as CMU subject 35 does. Delete them once nobody misses the old run.
+- Only one fleeing runner was filmed after the change to the crowd's run. Film a whole street in fright, from the side.
 - A test driver who crashes often shook off four stars in 2 of 8 tries by car and 1 of 4 by motorbike, and five stars in 2 of 8 by car and 0 of 4 by motorbike. Nobody has tried it by hand, and five stars by motorbike may still be too hard.
 
 ## Left for the Next Game Feel Round

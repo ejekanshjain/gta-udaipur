@@ -941,6 +941,9 @@ Played with real key events in the running game, one picture every 60 to 240 ms,
 | Sprint, release W, hold S | Brake, turn, run back | Two braking steps, the body turns, and the run starts again | game | fine |
 | Walk and look to the side | The head turns with the view | It looked ahead. Now it follows the view up to 70 degrees when nobody passes | game | fixed |
 | Walk and run as Meera | Her own brisk walk, the same jog | Filmed from behind in the lane | game | fine |
+| Walk and run up the slope of a lane | The same gait, feet on the ground | As it should, uphill and down | game | fine |
+| Walk up and down the steps at Jagdish Chowk, then run up | A foot on each tread | The hero climbs 0.7 m at a walk and 2.1 m at a run, with the level walk and run. No step-climbing motion is recorded | game | fine |
+| Hold a steady jog when out of breath | Arms close, an even stride | As it should, at 3.4 m/s | game | fine |
 
 ## Fooling About
 
