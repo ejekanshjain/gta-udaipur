@@ -1044,9 +1044,11 @@ Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one con
 | Ride the scooter into a house at 30 km/h | A crash you can read | The scooter tips over, the hero falls off and gets up. It lies dented by the door | game | fine |
 | Run into the two women at the dhaba counter | A clear view | A pillar 30 cm from the lens fills over half the screen, and the hero stands inside the women | game | open |
 | Continue in the first ring | Kaka stands there | He appears about 3 s after the picture does | game | open |
-| Walk into clay pots | They stay or break | They roll away like balls | game | open |
+| Walk into clay pots | They stay or break | They roll away like balls. A change that stops them and keeps kicked boxes on the ground is written and not checked by hand, so it is not in the game | game | open |
 | Run along the plinth of Haldighati Dhaba into its crates of colour powder | You step over or round them | The hero runs on the spot for 2.6 s. The crates are 50 cm tall and he steps up 42 cm | game | open |
 | Walk into the dark arch of the house on the ghat | You go in, or it looks closed | It looks open and is a wall | game | open |
+| Run into the pillar of the painting shop beside Haldighati Dhaba | A clear view | The lens sits inside the shop's goods. Jars and cloth fill the right half of the screen, smeared | game | open |
+| Stand beside the end of the dhaba's awning | A clear view | The hero shows, and the tin roof fills the left third of the screen in front of him | game | open |
 | Ask a woman a question | She stays to answer | She walks on while her answer is still on the screen | game | open |
 | Read the prompt at the auto | The same name as the goal | The goal says "Kaka's auto" and the prompt says "Gangaur Auto" | game | open |
 
