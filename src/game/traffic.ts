@@ -86,6 +86,9 @@ const B = new THREE.Vector3()
 const FRUSTUM = new THREE.Frustum()
 const PV = new THREE.Matrix4()
 
+/** Metres beside a vehicle that clear someone on foot, and how fast it passes them that close. */
+const BRUSH = 0.3
+const CREEP = 1.8
 /** Seconds that a driver waits for a gap. After that a knot has no way out, and they push through whatever is in the way. */
 const PATIENCE = 9
 /** Lines that drivers try as well once the street is barred. They lead over the kerb on either side. */
@@ -890,14 +893,15 @@ export class Traffic {
       if (Math.abs(n.pos.x - px) > reach || Math.abs(n.pos.z - pz) > reach) continue
       if (!n.alive || Math.abs(n.pos.y - P.y) > 3) continue
       see(n.pos.x, n.pos.z, 0.35, 0.35, 0, LIVING)
-      // Drivers also brake for whoever walks out in front of them, up to a second from now.
-      for (let t = 0; t < (n.speed > 0.4 ? 1.1 : 0.1); t += 0.5) {
+      // Drivers stop for whoever is in front of them, and slow down for whoever is about to be.
+      for (let t = 0; t < (n.speed > 0.4 && c.speed > 1.5 ? 0.9 : 0.1); t += 0.4) {
         const x = n.pos.x + Math.sin(n.heading) * n.speed * t - c.x
         const z = n.pos.z + Math.cos(n.heading) * n.speed * t - c.z
         const ahead = x * hs + z * hc - long / 2 - c.speed * t * 0.5
         if (ahead < -0.4 || ahead > 1 + c.speed * 1.2) continue
-        if (Math.abs(x * hc - z * hs) - wide / 2 > 0.28) continue
-        bumper = Math.min(bumper, ahead < 0.5 ? 0 : Math.max(1.2, Math.sqrt(8 * (ahead - 0.4))))
+        if (Math.abs(x * hc - z * hs) - wide / 2 > (t ? 0.1 : 0.24)) continue
+        const slow = Math.max(1.4, Math.sqrt(8 * Math.max(0, ahead - 0.4)))
+        bumper = Math.min(bumper, ahead < 0.45 && !t ? 0 : slow)
       }
     }
     const { blockers } = this
@@ -929,7 +933,9 @@ export class Traffic {
       if (SEEN[i + 5] & CROSSING && (bold || c.blocked > 2)) continue
       const raw = SEEN[i] - long / 2 - SEEN[i + 3]
       const their = SEEN[i + 4]
-      if (raw < 0.3) here = Math.min(here, their > 0.5 ? their * 0.7 : 0)
+      if (SEEN[i + 5] & LIVING && Math.abs(SEEN[i + 1] - c.shift) > wide / 2 + BRUSH)
+        here = Math.min(here, CREEP)
+      else if (raw < 0.3) here = Math.min(here, their > 0.5 ? their * 0.7 : 0)
       else here = Math.min(here, Math.max(1.3, Math.sqrt(Math.max(0, their) ** 2 + 6.4 * raw)))
     }
     // The last choice is to stay on the present line, which needs no gap in the mirrors.
@@ -955,7 +961,10 @@ export class Traffic {
         if (Math.abs(SEEN[i + 1] - k) > wide / 2 + r + pad) continue
         if (flags & CROSSING && (bold || c.blocked > 2)) continue
         const gap = Math.max(0, f - long / 2 - l - (two ? 0.7 : 1.3))
-        if (their < -0.8) {
+        // Past someone at the edge of the lane they creep, and do not wait.
+        if (flags & LIVING && Math.abs(SEEN[i + 1] - k) > wide / 2 + BRUSH)
+          v = Math.min(v, Math.max(CREEP, Math.sqrt(6.4 * gap)))
+        else if (their < -0.8) {
           // Both use up the gap. Nobody pulls out when it will close within three seconds.
           const closing = Math.max(0, c.speed) + 1.5 - their
           if (across && raw && !stay && gap < closing * 3) shut = true
