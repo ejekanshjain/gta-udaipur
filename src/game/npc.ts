@@ -250,11 +250,12 @@ export class Npc {
   /** Pushes someone aside, but never into a wall. */
   shove(dx: number, dz: number) {
     const { pos } = this
-    if (this.enters(pos.x + dx, pos.z + dz)) return
-    if (this.walled(pos.x + dx, pos.z + dz) && !this.walled(pos.x, pos.z)) return
+    if (this.enters(pos.x + dx, pos.z + dz)) return false
+    if (this.walled(pos.x + dx, pos.z + dz) && !this.walled(pos.x, pos.z)) return false
     pos.x += dx
     pos.z += dz
     this.blind = 0
+    return true
   }
 
   halt(dt: number) {

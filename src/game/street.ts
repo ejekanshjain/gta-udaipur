@@ -335,10 +335,16 @@ export class Street {
       return false
     }
     if (time < s.until) {
+      // They meet beside the vehicles, on the drivers' side, not halfway through a bonnet.
+      const [c] = s.cars
+      const out = Math.sign(c.v.spec.seats[0].door.x) * 0.7
+      const [mx, mz] = [out * Math.cos(c.v.heading), -out * Math.sin(c.v.heading)]
+      const [da, db] = s.cars.map(o => this.door(o).clone())
+      const [x, z] = [(da.x + db.x) / 2 + mx, (da.z + db.z) / 2 + mz]
       const gap = a.pos.distanceTo(b.pos)
       s.people.forEach((n, i) => {
         const o = s.people[1 - i]
-        if (gap > 1.15) n.moveTo(o.pos.x, o.pos.z, 1.5, dt)
+        if (gap > 1.15) n.moveTo(x, z, 1.5, dt)
         else {
           n.halt(dt)
           n.face(o.pos.x, o.pos.z, dt)

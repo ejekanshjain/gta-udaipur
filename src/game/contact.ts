@@ -126,8 +126,9 @@ export class Contacts {
       player.push(-ux * gap, -uz * gap)
       return
     }
-    n.shove(ux * gap * 0.7, uz * gap * 0.7)
-    player.push(-ux * gap * 0.3, -uz * gap * 0.3)
+    // Someone with a wall behind them cannot give way, so you stop.
+    const yields = n.shove(ux * gap * 0.7, uz * gap * 0.7) ? 0.3 : 1
+    player.push(-ux * gap * yields, -uz * gap * yields)
     if (closing < 1.2 || time < (this.bumped.get(n) ?? 0)) return
     this.bumped.set(n, time + 2.5)
     if (!this.g.talk.react(n, 'bumped', { stop: 1.6 })) this.g.talk.cry(n, 'gasp')
