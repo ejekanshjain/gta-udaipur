@@ -235,14 +235,23 @@ export class Crowd {
     n.person.play(what, { loop: true, upper: true })
   }
 
+  /** Whether a house, a stall, a pole, or a parked vehicle takes up a point. */
+  private shut(x: number, z: number) {
+    const { g } = this
+    return g.occupancy.blocked(x, z) || g.parkedAt(x, z, 0.2) || g.solidAt(x, z, g.surface(x, z))
+  }
+
   /** Puts someone at the left side of a walker: a child who holds their hand, or a friend. */
   private bring(n: Npc, k: Walk, looks: LookId[]) {
     if (!looks.length) return
     const other = this.spawnNpc(pick(looks, Math.random()), n.pos.x, n.pos.z, n.heading)
     const { isChild } = other.person
     const side = isChild ? 0.46 : 0.8
-    other.pos.x += Math.cos(n.heading) * side
-    other.pos.z -= Math.sin(n.heading) * side
+    const [s, c] = [Math.sin(n.heading), Math.cos(n.heading)]
+    const [x, z] = [n.pos.x + c * side, n.pos.z - s * side]
+    // Without room beside each other, one starts out behind.
+    const tight = this.shut(x, z)
+    other.pos.set(tight ? n.pos.x - s : x, n.pos.y, tight ? n.pos.z - c : z)
     this.manner(other)
     other.mate = n
     if (isChild) n.person.gait = WITH_CHILD
@@ -271,10 +280,7 @@ export class Crowd {
       const wide = isChild ? 0.6 : 0.95
       const x = adult.pos.x + c * wide + s * 0.7
       const z = adult.pos.z - s * wide + c * 0.7
-      const tight =
-        this.g.occupancy.blocked(x, z) ||
-        this.g.solidAt(x, z, n.pos.y) ||
-        this.g.parkedAt(x, z, 0.2)
+      const tight = this.shut(x, z)
       k.off = tight ? 0 : isChild ? 0.46 : 0.8
       if (tight && isChild) this.letGo(n, adult)
     }
@@ -390,8 +396,8 @@ export class Crowd {
       if (
         d < (this.hidden ? 5 : 14) ||
         (!this.hidden && d < 60 && this.inView(P) && this.seen(P)) ||
-        this.g.solidAt(P.x, P.z, P.y - 1) ||
-        this.g.occupancy.blocked(P.x, P.z)
+        this.shut(P.x, P.z) ||
+        this.space.taken(P.x, P.z, 0.35)
       )
         continue
       // By day the first tries look for a place in the open around you, not behind the houses.
@@ -469,7 +475,10 @@ export class Crowd {
     const want = this.target * this.density()
     this.vacant.clear()
     this.stalls()
-    for (let i = 0; i < 140 && this.all.length < want; i++) this.spawn()
+    for (let i = 0; i < 140 && this.all.length < want; i++) {
+      this.space.fill()
+      this.spawn()
+    }
     this.hidden = false
   }
 
@@ -487,6 +496,15 @@ export class Crowd {
       return
     }
     if (n.person.isChild) return
+    // Nobody stares at a wall when the street is behind them.
+    const open = [0, 0.8, -0.8, 1.6, -1.6, Math.PI].find(
+      a =>
+        !this.shut(
+          n.pos.x + Math.sin(n.heading + a) * 0.85,
+          n.pos.z + Math.cos(n.heading + a) * 0.85
+        )
+    )
+    n.heading += open ?? 0
     // Alone: on the phone, over a glass of tea, or down on the kerb.
     const old = this.areaKind(n.pos.x, n.pos.z) !== 'modern' && n.person.info.sex === 'm'
     const upper = r < 0.8 || !old
