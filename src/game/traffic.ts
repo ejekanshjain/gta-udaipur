@@ -1144,6 +1144,75 @@ export class Traffic {
     return true
   }
 
+  /** Drivers who got out after a crash to have a word with you, and until when. */
+  private readonly rows: { c: Car; n: Npc; until: number; back: boolean }[] = []
+
+  /** The driver of a car you ran into climbs out to look at the damage and to tell you what they think of it. */
+  private complain(c: Car) {
+    const { time } = this.g
+    const n = this.g.owners.alight(c.riders[0], c.v, 0)
+    n.mood = 'scripted'
+    c.riders.length = 0
+    c.hollow = true
+    c.v.engineOn = false
+    const until = time + 8 + Math.random() * 5
+    c.halt = until + 20
+    c.stopAt = c.halt + 30
+    this.rows.push({ c, n, until, back: false })
+    this.g.later(1.4, () => {
+      if (n.gone || n.mood !== 'scripted') return
+      n.person.play('argue', { loop: true, upper: true })
+      this.g.talk.react(n, 'rammed', { loud: 1.5 }) || this.g.talk.cry(n, 'gasp')
+    })
+  }
+
+  /** Runs those talks, until everybody is back at the wheel or has better things to do. */
+  private rowsOn(dt: number) {
+    const { player, time, crowd } = this.g
+    for (let i = this.rows.length - 1; i >= 0; i--) {
+      const row = this.rows[i]
+      const { c, n } = row
+      const mine = this.cars.includes(c) && c.v.mode === 'rail'
+      if (!mine || n.gone || !n.alive || n.downFor > 0 || n.mood !== 'scripted') {
+        this.rows.splice(i, 1)
+        n.person.stop('argue')
+        // Without a driver the car stays where it is. Whoever takes it has the owner after them.
+        if (mine) c.v.mode = 'rest'
+        if (n.mood !== 'scripted') continue
+        n.mood = 'calm'
+        if (player.vehicle === c.v) n.setMood('hunt')
+        else crowd.stroll(n)
+        continue
+      }
+      if (n.act) continue
+      const far = n.pos.distanceTo(player.pos)
+      if (!row.back && time < row.until && far < 16) {
+        // A few steps closer, but not into your arms.
+        if (far > 2.6 && n.pos.distanceTo(c.v.position) < 4.5)
+          n.moveTo(player.pos.x, player.pos.z, 1.5, dt)
+        else {
+          n.halt(dt)
+          n.face(player.pos.x, player.pos.z, dt)
+        }
+        n.person.glance(player.pos)
+        continue
+      }
+      if (!row.back) {
+        row.back = true
+        row.until = time + 9
+        n.person.stop('argue')
+        n.person.glance(null)
+      }
+      const door = P.copy(c.v.spec.seats[0].door).applyQuaternion(c.v.quaternion).add(c.v.position)
+      if (n.moveTo(door.x, door.z, 1.8, dt) > 0.7 && time < row.until) continue
+      crowd.drop(n)
+      c.hollow = false
+      c.v.engineOn = true
+      c.halt = time + 1.2
+      this.rows.splice(i, 1)
+    }
+  }
+
   /** Seconds the player has stood behind other traffic. */
   private waited = 0
 
@@ -1163,6 +1232,8 @@ export class Traffic {
     this.waited = 2
     const [s, k] = [Math.sin(v.heading), Math.cos(v.heading)]
     for (const c of this.cars) {
+      // Nobody sits in it to drive on.
+      if (c.hollow) continue
       const [dx, dz] = [c.v.position.x - v.position.x, c.v.position.z - v.position.z]
       const f = dx * s + dz * k
       if (f < -2 || f > 60 || Math.abs(dx * k - dz * s) > 7) continue
@@ -1298,7 +1369,10 @@ export class Traffic {
           else if (c.v.health < 0.3 || c.v.dead) this.abandon(c, true)
           else if (since > 1.5 && Math.abs(c.v.speed) < 0.5) {
             const near = d < 14 && this.g.police.stars === 0
-            if (near && hash(i, Math.floor(c.hitAt)) < 0.3) this.abandon(c, false, true)
+            const temper = hash(i, Math.floor(c.hitAt))
+            if (near && temper < 0.25) this.abandon(c, false, true)
+            else if (near && temper < 0.85 && c.riders.length === 1 && this.rejoin(c))
+              this.complain(c)
             else if (since > 6 || !this.rejoin(c)) this.abandon(c)
             else this.honk(c)
           }
@@ -1358,6 +1432,7 @@ export class Traffic {
     }
     this.reckless.update(this.cars)
     this.relieve(dt)
+    this.rowsOn(dt)
     this.wail()
     if (!this.enabled) return
     this.berths.update(false)
@@ -1636,6 +1711,7 @@ export class Traffic {
 
   /** Removes everything, for fast travel and restarts. */
   clear() {
+    this.rows.length = 0
     while (this.cars.length) this.drop(0)
     for (const v of this.parked.values()) this.g.fleet.remove(v)
     this.parked.clear()
