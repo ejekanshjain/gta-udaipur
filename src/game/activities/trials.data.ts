@@ -166,7 +166,7 @@ export const TRIAL_LIST: Activity[] = TRIALS.map(t => ({
             ['Nose down', 'Ctrl']
           ]
         : [
-            ['Sprint', 'Shift'],
+            ['Run, then sprint', 'Shift'],
             ['Jump or climb', 'Space'],
             ['Back to the last gate', 'R']
           ],

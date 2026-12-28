@@ -18,9 +18,15 @@ import { type HeroId, store } from './store'
 
 const RADIUS = 0.28
 const HALF = 0.58
-const WALK = 1.7
+/** Speeds on foot in m/s: with a weapon raised or sneaking, a brisk walk, a jog, and a sprint. */
+const AIMED = 1.7
+const WALK = 2
 const JOG = 3.7
 const SPRINT = 6.4
+/** Seconds a held run takes to build from a jog into a sprint. */
+const RUN_UP = 0.9
+/** The fastest the body turns on foot, in radians a second: right round takes a quarter of a second. */
+const TURN_RATE = 12
 
 const V = new THREE.Vector3()
 const M = new THREE.Matrix4()
@@ -115,6 +121,9 @@ export class Player {
   private wantX = 0
   private wantZ = 0
   private wantSpeed = 0
+  /** Seconds the run button has been held on the move, and whether the hero is out of breath and can only jog. */
+  private running = 0
+  private winded = false
   private jumpAt = -9
   /** A wall being climbed: the ledge, the way over it, and progress in seconds. over is the top of a wall to vault. */
   private readonly ledge = {
@@ -348,22 +357,29 @@ export class Player {
     this.wantX = s * my - c * mx
     this.wantZ = c * my + s * mx
     const { burden } = this.g.combat
-    const sprint =
-      input.held('sprint') && push > 0.5 && this.stamina > 0.02 && !this.aiming && burden < 2
+    // A key or a light push walks. The run button jogs at once and builds into a sprint while breath lasts.
+    const slow = this.aiming || this.g.combat.stealth.sneaking
+    const run = input.held('sprint') && push > 0.5 && !this.aiming && burden < 2
+    if (this.stamina <= 0.02) this.winded = true
+    else if (this.stamina > 0.3 || !run) this.winded = false
+    this.running = run && !this.winded ? this.running + dt : 0
+    const build = THREE.MathUtils.smoothstep(this.running, 0.1, RUN_UP)
+    const sprint = build > 0
     this.stamina = THREE.MathUtils.clamp(
       this.stamina + (sprint ? -dt / this.g.economy.wind : dt / 7),
       0,
       1
     )
-    this.wantSpeed =
-      push *
-      (this.aiming || this.g.combat.stealth.sneaking
-        ? WALK
-        : sprint
-          ? SPRINT
+    this.wantSpeed = slow
+      ? push * AIMED
+      : run
+        ? push * (JOG + (SPRINT - JOG) * build)
+        : !input.stick
+          ? WALK
           : push < 0.6
-            ? WALK
-            : JOG)
+            ? (WALK * push) / 0.6
+            : JOG * push
+    if (push < 0.01) this.wantSpeed = 0
     // A minigun turns a run into a trudge, and spinning barrels into a slow walk.
     if (burden && this.state === 'foot')
       this.wantSpeed = Math.min(
@@ -797,8 +813,15 @@ export class Player {
     const grip = this.grounded ? rate : this.state === 'swim' ? 2.6 : 1.6
     const k = 1 - Math.exp(-h * grip)
     if (!this.pivot(h, now) && !this.curve(h, now, k)) {
-      this.vel.x += (this.wantX * this.wantSpeed - this.vel.x) * k
-      this.vel.z += (this.wantZ * this.wantSpeed - this.vel.z) * k
+      let [x, z, go] = [this.wantX, this.wantZ, this.wantSpeed]
+      if (this.strolling) {
+        // A walker steps the way the body faces, so a turn is a short arc and the feet never slide sideways.
+        x = Math.sin(this.heading)
+        z = Math.cos(this.heading)
+        go *= Math.max(0, this.wantX * x + this.wantZ * z)
+      }
+      this.vel.x += (x * go - this.vel.x) * k
+      this.vel.z += (z * go - this.vel.z) * k
     }
     const water = this.g.world.waterLevel(this.pos.x, this.pos.z)
     const deep = this.g.world.shoreAt(this.pos.x, this.pos.z) < 0 && this.pos.y < water - 1.15
@@ -899,6 +922,20 @@ export class Player {
   private pivoting = 0
   private pivotTurn = 0
 
+  /** Whether the hero walks freely on the ground: no run, no raised weapon, and nothing else that sets the facing. */
+  private get strolling() {
+    return (
+      this.grounded &&
+      this.state === 'foot' &&
+      !this.aiming &&
+      !this.g.camera.first &&
+      this.face === null &&
+      this.rolling <= 0 &&
+      this.wantSpeed > 0.1 &&
+      this.wantSpeed <= 2.2
+    )
+  }
+
   /**
    * Turns a runner right round: the feet plant and brake, the body swings about, and the run starts again. Returns
    * true while it lasts.
@@ -950,7 +987,7 @@ export class Player {
     const to = Math.atan2(this.wantX, this.wantZ)
     const off = Math.atan2(Math.sin(to - at), Math.cos(to - at))
     if (Math.abs(off) > 2.3) return false
-    const most = (8 - 3 * THREE.MathUtils.clamp((now - JOG) / (SPRINT - JOG), 0, 1)) * h
+    const most = (6.5 - 3 * THREE.MathUtils.clamp((now - JOG) / (SPRINT - JOG), 0, 1)) * h
     const a = at + THREE.MathUtils.clamp(off, -most, most)
     const want = this.wantSpeed * (1 - 0.35 * Math.min(1, Math.abs(off) / 1.6))
     const v = now + (want - now) * k
@@ -1041,7 +1078,12 @@ export class Player {
             : Math.atan2(this.wantX, this.wantZ))
         const d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
         // In a turn right round the body holds its line while the feet brake, then swings about at a steady rate.
-        if (!turning) this.heading += d * Math.min(1, dt * (this.grounded ? 11 : 3))
+        if (!turning)
+          this.heading += THREE.MathUtils.clamp(
+            d * Math.min(1, dt * (this.grounded ? 11 : 3)),
+            -dt * TURN_RATE,
+            dt * TURN_RATE
+          )
         else if (this.pivoting < this.pivotTurn)
           this.heading += THREE.MathUtils.clamp(d, -dt * 14, dt * 14)
       }
@@ -1152,8 +1194,16 @@ export class Player {
       }
     }
     const n = this.noticed
-    if (!n) person.glance(null)
-    else if ('person' in n)
+    if (!n) {
+      // With nobody to watch, the head turns to where you look, as far as a neck goes.
+      const { yaw } = g.camera
+      const off = Math.atan2(Math.sin(yaw - this.heading), Math.cos(yaw - this.heading))
+      if (Math.abs(off) < 0.2 || Math.abs(off) > 2 || this.state !== 'foot') person.glance(null)
+      else
+        person.glance(
+          V.set(pos.x + Math.sin(yaw) * 8, pos.y + person.eyeHeight, pos.z + Math.cos(yaw) * 8)
+        )
+    } else if ('person' in n)
       person.glance(V.copy(n.person.position).setY(n.pos.y + n.person.eyeHeight))
     else person.glance(V.copy(n.position).setY(n.position.y + 1))
   }

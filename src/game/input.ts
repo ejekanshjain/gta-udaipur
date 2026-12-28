@@ -97,6 +97,8 @@ export class Input {
   /** Move stick: x right, y forward. */
   moveX = 0
   moveY = 0
+  /** Whether the stick gives the move, so its light push can walk and its full push jog. */
+  stick = false
   /** Analogue pedals, 0 to 1. */
   gas = 0
   brake = 0
@@ -217,6 +219,7 @@ export class Input {
     this.gas = on('KeyW', 'ArrowUp')
     this.brake = on('KeyS', 'ArrowDown')
     watchPad()
+    this.stick = false
     const pad = gamepad()
     if (!pad) return
     if (!this.active) {
@@ -231,6 +234,7 @@ export class Input {
     const x = dead(pad.axes[0])
     const y = dead(pad.axes[1])
     if (x || y) {
+      this.stick = true
       this.moveX = x
       this.moveY = -y
     }

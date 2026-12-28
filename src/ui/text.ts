@@ -161,9 +161,9 @@ export const CONTROLS: { group: string; rows: [action: string, key: string, pad:
   {
     group: 'On Foot',
     rows: [
-      ['Move', 'W A S D', 'LS'],
+      ['Walk', 'W A S D', 'LS'],
       ['Look', 'Mouse', 'RS'],
-      ['Sprint', 'Shift', 'A'],
+      ['Run, and keep holding to sprint', 'Shift', 'A'],
       ['Jump or climb', 'Space', 'X'],
       ['Get in or out', 'F', 'Y'],
       ['Talk or use', 'E', 'D-Right'],
