@@ -37,6 +37,8 @@ export class People {
   private readonly people: Person[] = []
   private readonly looks = new Map<LookId, Look>()
   private readonly host: Host
+  /** Every animation clip by name. */
+  readonly clips: Clips
   private frame = 0
   /** How far shadows reach. It shrinks in a crush so at most SHADOWS people cast one. */
   private reach = 20
@@ -45,6 +47,7 @@ export class People {
 
   private constructor(clips: Clips, index: Record<LookId, LookInfo>) {
     this.group.name = 'people'
+    this.clips = clips
     for (const [id, info] of Object.entries(index)) this.looks.set(id, new Look(id, info))
     this.crowd = Object.keys(index).filter(id => index[id].areas.length)
     for (const id in index) if (index[id].gear) this.looks.delete(id)

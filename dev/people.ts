@@ -170,13 +170,19 @@ if (view === 'gallery') {
         p.lookAt(
           new THREE.Vector3(...(q.get('target') ?? '').split(',').map(Number)).add(p.root.position)
         )
+      // A clip name shows that clip alone at its own pace, one cycle across the row.
+      const clip = people.clips.list[a]
+      const own = clip?.stride ? (clip.stride * clip.fps) / (clip.n - 1) : 0
+      if (own) p.gait = { walk: a, pace: own, run: a }
       const v = Number(
-        q.get('speed') ?? (a in ACTIONS ? 0 : { walk: 1.4, run: 3.1, sprint: 5.8, slow: 0.8 }[a])
+        q.get('speed') ??
+          (a in ACTIONS ? 0 : own || { walk: 1.4, run: 3.1, sprint: 5.8, slow: 0.8 }[a])
       )
-      p.locomote(v)
+      p.locomote(own ? v * 0.999 : v)
       p.detail(3)
       const start = a in ACTIONS ? 0.02 : 1.5
-      for (let t = 0; t <= start + (i / cols) * span; t += 1 / 60) p.animate(1 / 60)
+      const length = own && !q.has('span') ? (clip.n - 1) / clip.fps : span
+      for (let t = 0; t <= start + (i / cols) * length; t += 1 / 60) p.animate(1 / 60)
     }
   })
   orbit(new THREE.Vector3(0, 0.9, -(names.length - 1) * 1.1), cols * 1.15 + 2)

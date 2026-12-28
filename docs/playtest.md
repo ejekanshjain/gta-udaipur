@@ -932,6 +932,15 @@ Played with real key events in the running game, one picture every 60 to 240 ms,
 | Flee at four stars by car, before and after the change | One in three for a good driver | 0 of 6 got away. Now 2 of 8 by a test driver who crashes often | game, sped up | fixed |
 | Flee at five stars by car, before and after | The same | 0 of 6. Now 2 of 8 | game, sped up | fixed |
 | Drive through a roadblock at 59 km/h | There is a weak side | Jeeps closed the whole road. Now a light barrier stands in a gap, and it costs the car 1% | game | fixed |
+| Hold W for 3 s in a bazaar lane | A relaxed, brisk walk | The hero trotted at 3.7 m/s with elbows out. Now 2.0 m/s within 0.3 s, upright, with arms that swing loose | game | fixed |
+| Hold W, then add Shift | A jog that builds into a sprint | Shift jumped to the sprint. Now 3.1 m/s after 0.1 s, 5.2 after 0.7, and 6.3 after 1.2 | game | fixed |
+| Hold W and Shift for 20 s | You tire, jog, and sprint again | The sprint lasts 11 s. Then the hero jogs at 3.4 m/s for 2 s and sprints again | game | fine |
+| Jog and sprint seen from behind | Arms close to the body, pumping at speed | The old jog held both elbows 12 cm out. The recorded jog keeps them 2 cm out and turns hips against shoulders | game | fixed |
+| Walk, press S, then W again | A short turn, no slide sideways | The body swung round in 90 ms while it moved. Now it turns in a quarter second and steps where it faces | game | fixed |
+| Sprint and swing the view round | A leaning arc | The path bent at up to 5 radians a second. Now 3.5, with the lean it had | game | fixed |
+| Sprint, release W, hold S | Brake, turn, run back | Two braking steps, the body turns, and the run starts again | game | fine |
+| Walk and look to the side | The head turns with the view | It looked ahead. Now it follows the view up to 70 degrees when nobody passes | game | fixed |
+| Walk and run as Meera | Her own brisk walk, the same jog | Filmed from behind in the lane | game | fine |
 
 ## Fooling About
 

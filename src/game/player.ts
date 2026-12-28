@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Animal } from '../animals'
 import type { Action, Person } from '../people'
+import { HERO } from '../people/gaits'
 import type { Cause } from '../people/ragdoll'
 import type { Vehicle } from '../vehicles'
 import { lip } from '../vehicles/digger'
@@ -21,7 +22,7 @@ const HALF = 0.58
 /** Speeds on foot in m/s: with a weapon raised or sneaking, a brisk walk, a jog, and a sprint. */
 const AIMED = 1.7
 const WALK = 2
-const JOG = 3.7
+const JOG = 3.4
 const SPRINT = 6.4
 /** Seconds a held run takes to build from a jog into a sprint. */
 const RUN_UP = 0.9
@@ -173,6 +174,7 @@ export class Player {
   ) {
     this.hero = hero
     this.person = g.people.create(hero, 0.5)
+    this.person.gait = HERO[this.person.info.sex === 'f' ? 'f' : 'm']
     const w = g.physics.world
     this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
     this.collider = w.createCollider(
@@ -218,6 +220,7 @@ export class Player {
     if (hero === this.hero) return
     this.hero = hero
     this.person.look = hero
+    this.person.gait = HERO[this.person.info.sex === 'f' ? 'f' : 'm']
     this.g.economy?.dress()
     this.person.grow(this.g.cheats.size)
     this.g.combat.dress()

@@ -949,7 +949,9 @@ export class Person {
     const gap = this.wanted - this.speed
     // The first step from standing starts as a foot leaves the ground.
     if (this.speed === 0 && gap > 0.2)
-      this.phase = this.gait && (this.seed * 57) % 1 > 0.5 ? 0.54 : 0.04
+      this.phase =
+        (this.gait && (this.seed * 57) % 1 > 0.5 ? 0.54 : 0.04) +
+        (this.gait?.beat ? ((this.seed * 113) % 1) * 0.12 : 0)
     this.speed += clamp(gap, -dt * 14, dt * 9)
     if (Math.abs(this.speed) < 0.02 && this.wanted === 0) this.speed = 0
     this.locomotion(dt, e)
@@ -1142,7 +1144,7 @@ export class Person {
     const walk = list[gait?.walk ?? info.gait ?? `${s}_walk`]
     const slow = gait ? walk : list[`${s}_slow`]
     const run = list[gait?.run ?? `${s}_run`]
-    const sprint = list[`${s}_sprint`]
+    const sprint = list[gait?.sprint ?? `${s}_sprint`]
     const pace = (c: Clip) => ((c.stride ?? 1) * c.fps) / (c.n - 1)
     const idle = list[info.idle ?? (this.easy ? `${s}_idle2` : `${s}_idle`)]
     this.idleTime += dt
@@ -1175,7 +1177,7 @@ export class Person {
     this.crouching += clamp((this.crouch ? 1 : 0) - this.crouching, -dt * 4, dt * 4)
     const low = ease(this.crouching)
     const sneak = list.sneak
-    const rate = v / (stride * (1 - low) + CREEP * low)
+    const rate = (v * (gait?.beat ?? 1)) / (stride * (1 - low) + CREEP * low)
     // Side steps turn the legs towards the way of travel. Past a right angle they walk backwards instead.
     let side = Math.atan2(Math.sin(this.side), Math.cos(this.side))
     let back = this.speed < 0
@@ -1266,8 +1268,7 @@ export class Person {
     const c = this.halt
     const v = Math.min(Math.abs(this.wanted), 6.4)
     // Metres still to cover: the game slows a walker by 11 a second and a sprinter by 5.5.
-    const left =
-      Math.min(v, 1.7) / 11 + (v > 1.7 ? 0.855 * Math.log(11 / (11 - 1.17 * (v - 1.7))) : 0)
+    const left = Math.min(v, 2) / 11 + (v > 2 ? 0.8 * Math.log(11 / (11 - 1.25 * (v - 2))) : 0)
     if (left > 0.015 && this.haltAt < HALT_BRAKE)
       this.haltAt = Math.max(this.haltAt, HALT_BRAKE * (1 - left / HALT_REACH))
     else this.haltAt += dt * c.fps

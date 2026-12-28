@@ -6,7 +6,7 @@ import { BoxGeometry, Matrix3, Matrix4, Mesh, Vector3 } from 'three'
 import { ACTIONS, clipFor } from './actions'
 import { gripOf } from './arms'
 import { Clips, type Sex, unpack } from './clips'
-import { DRUNK, gaitOf, HURT_MAN, HURT_WOMAN, WET, WITH_CHILD } from './gaits'
+import { DRUNK, gaitOf, HERO, HURT_MAN, HURT_WOMAN, WET, WITH_CHILD } from './gaits'
 import { type LookInfo, recolour } from './look'
 import { type Host, Person } from './person'
 import { Ragdoll } from './ragdoll'
@@ -30,10 +30,11 @@ test('every way of walking has its clips, and each person keeps theirs', () => {
       const g = gaitOf(info, seed)
       expect(gaitOf(info, seed)).toEqual(g)
       seen.add(g.walk)
-      for (const c of [g.walk, g.run]) if (c) expect(clips.list[c]?.stride, c).toBeGreaterThan(0)
+      for (const c of [g.walk, g.run, g.sprint])
+        if (c) expect(clips.list[c]?.stride, c).toBeGreaterThan(0)
     }
   expect(seen.size).toBeGreaterThan(15)
-  for (const g of [DRUNK, WET, WITH_CHILD, HURT_MAN, HURT_WOMAN])
+  for (const g of [DRUNK, WET, WITH_CHILD, HURT_MAN, HURT_WOMAN, HERO.m, HERO.f])
     for (const c of [g.walk, g.run]) if (c) expect(clips.list[c]?.stride, c).toBeGreaterThan(0)
 })
 

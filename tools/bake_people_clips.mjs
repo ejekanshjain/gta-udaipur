@@ -214,7 +214,6 @@ for (const s of ['m', 'f']) {
   put(`${s}_wait`, thin(loop(r('idle_waiting_01'), 12), 2))
   put(`${s}_slow`, gait(r('walk_slow_01'), s))
   put(`${s}_walk`, gait(r('walk_neutral'), s))
-  put(`${s}_run`, gait(r('run_neutral'), s))
   put(`${s}_talk`, thin(loop(r('gestic_talk_neutral_01'), 11), 2))
   put(`${s}_talk2`, thin(loop(r('gestic_talk_excited_01'), 10), 2))
   put(`${s}_listen`, thin(loop(r('gestic_listen_neutral_01'), 8), 2))

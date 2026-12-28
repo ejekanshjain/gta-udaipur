@@ -8,7 +8,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 
 | Mechanic | Status | Area |
 | --- | --- | --- |
-| Walk, jog, sprint, stamina, crouch, jump, roll | done | animation |
+| Walk on W, jog on Shift that builds into a sprint, stamina, crouch, jump, roll | done | animation |
 | Climb, vault, mantle, ladders, roof to roof jumps | done | animation |
 | Swim, dive, underwater breath, climb out | done | animation |
 | Fall damage, ragdoll, get up, limp when hurt | done | animation |

@@ -122,23 +122,29 @@ export function street({ clips, put, read, make, at, loop, thin, gait, cut, auth
     ['rf_hurt', 'f_run_injured']
   ])
     put(name, gait(read(file), name.includes('f_') ? 'f' : 'm'))
-  // Running bent low with the arms over the head, as people do under fire.
-  put('r_duck', {
-    ...author(clips.m_run, 'm', g => {
-      pitch(g, BONE.Spine, 0.28)
-      pitch(g, BONE.Spine2, 0.2)
-      const e = BONE.Head * 3
-      const [x, y, z] = g.pos.subarray(e, e + 3)
-      for (const [s, k] of [
-        ['L', 1],
-        ['R', -1]
-      ]) {
-        g.reach(BONE[`${s}_UpperArm`], x + k * 0.08, y + 0.13, z - 0.02, k, 0.1, 0.8)
-        g.aimHand(s, [-k * 0.7, 0.2, -0.7], [0, -1, 0])
-      }
-    }),
-    stride: clips.m_run.stride
-  })
+  // Everyone jogs as CMU subject 35 does, with the arms close to the body. The library run holds its elbows out.
+  for (const s of ['m', 'f']) put(`${s}_run`, gait(close(read('s_jog')), s))
+  // Running bent low with the arms over the head, as people do under fire: at a jog, and flat out.
+  for (const [name, from] of [
+    ['r_duck', clips.m_run],
+    ['r_duck2', clips.m_sprint]
+  ])
+    put(name, {
+      ...author(from, 'm', g => {
+        pitch(g, BONE.Spine, 0.28)
+        pitch(g, BONE.Spine2, 0.2)
+        const e = BONE.Head * 3
+        const [x, y, z] = g.pos.subarray(e, e + 3)
+        for (const [s, k] of [
+          ['L', 1],
+          ['R', -1]
+        ]) {
+          g.reach(BONE[`${s}_UpperArm`], x + k * 0.08, y + 0.13, z - 0.02, k, 0.1, 0.8)
+          g.aimHand(s, [-k * 0.7, 0.2, -0.7], [0, -1, 0])
+        }
+      }),
+      stride: from.stride
+    })
 
   // Fear: a drop into a crouch with the arms over the head, two ways to stay there, and a tremble on the feet.
   const [d, e, f] = ['s_duck', 's_duck2', 's_fright'].map(read)

@@ -5,8 +5,18 @@ export interface Manner {
   walk: string
   pace: number
   run?: string
+  /** The clip at full speed, for a run that keeps its character when it turns into a sprint. */
+  sprint?: string
+  /** How much quicker than the clip they step, so that neighbours fall out of step. */
+  beat?: number
   /** The clip itself is bent with age, so the body gets no stoop on top. */
   bent?: boolean
+}
+
+/** The brisk walk of the heroes. They jog and sprint as everyone does. */
+export const HERO: Record<'m' | 'f', Manner> = {
+  m: { walk: 'w_brisk', pace: 2 },
+  f: { walk: 'wf_brisk', pace: 1.92 }
 }
 
 const MEN: [share: number, gait: Manner][] = [
@@ -67,5 +77,10 @@ export function gaitOf(info: LookInfo, seed: number): Manner {
   const run = men
     ? ['m_run', 'r_duck', 'r_wild'][Math.floor(seed * 977) % 3]
     : ['f_run', 'rf_fast'][Math.floor(seed * 977) % 2]
-  return own ? { walk: info.gait as string, pace: 0.9, run } : { ...found, run }
+  // Someone who ducks at a jog still ducks flat out.
+  const sprint = run === 'r_duck' ? 'r_duck2' : undefined
+  const beat = 0.96 + ((seed * 31.7) % 1) * 0.08
+  return own
+    ? { walk: info.gait as string, pace: 0.9, run, sprint, beat }
+    : { ...found, run, sprint, beat }
 }

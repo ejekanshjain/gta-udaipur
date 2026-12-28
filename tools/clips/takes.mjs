@@ -1,6 +1,6 @@
 /**
  * The recordings behind the street clips: file, first and last second, and how to cut them. walk picks one stride out of
- * a long walk. s_ names come from the CMU Graphics Lab, and w_ names from 100STYLE.
+ * a long walk or run. s_ names come from the CMU Graphics Lab, and w_ names from 100STYLE.
  */
 export const TAKES = {
   w_old: ['Old_FW', 6, 70, { walk: true }],
@@ -13,6 +13,7 @@ export const TAKES = {
   w_proud: ['Proud_FW', 6, 60, { walk: true }],
   w_low: ['Depressed_FW', 6, 70, { walk: true }],
   w_plain: ['Neutral_FW', 6, 60, { walk: true }],
+  s_jog: ['35_22', 0, 30, { walk: true }],
   w_child: ['23_08', 0, 2, { walk: true }],
   w_leg: ['91_24', 1, 30, { walk: true }],
   w_elder: ['137_33', 2, 30, { walk: true }],

@@ -241,14 +241,17 @@ function settle(c) {
 }
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
-/** Finds the steadiest single stride in a long walk: from one left heel strike to the next, straight ahead. */
-function stride(c) {
+/**
+ * Finds the steadiest single stride in a long walk: from one heel strike to the next of the same foot, straight ahead.
+ * Short takes may hold two strikes of the right foot only.
+ */
+function stride(c, foot = BONE.L_Foot) {
   const ahead = []
   const way = []
   const L = []
   for (let f = 0; f < c.frames; f++) {
     way.push(heading(c, f))
-    const l = [...RIG.pos.subarray(BONE.L_Foot * 3, BONE.L_Foot * 3 + 3)]
+    const l = [...RIG.pos.subarray(foot * 3, foot * 3 + 3)]
     L.push(l)
     ahead.push((l[0] - RIG.pos[0]) * Math.sin(way[f]) + (l[2] - RIG.pos[2]) * Math.cos(way[f]))
   }
@@ -278,6 +281,7 @@ function stride(c) {
     if (bad < best[0]) best = [bad, a, b]
   }
   console.log('   strides', hits.length, 'usual', usual, 'gap', best[0].toFixed(2))
+  if (hits.length < 2 && foot === BONE.L_Foot) return stride(c, BONE.R_Foot)
   return best
 }
 
