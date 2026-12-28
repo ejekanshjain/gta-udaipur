@@ -312,7 +312,8 @@ export class Debris {
         .setTranslation(x, y + tall + 0.02, z)
         .setRotation({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) })
         .setLinearDamping(0.15)
-        .setAngularDamping(0.5)
+        // A pot or a drum on its side comes to rest within a metre, instead of rolling on like a ball.
+        .setAngularDamping(k.half.length === 2 ? 4 : 0.5)
         .setSleeping(true)
     )
     const shape =
@@ -375,10 +376,11 @@ export class Debris {
     if (into < 0.4) return
     const v = t.body.linvel()
     const have = (v.x * dx + v.z * dz) / d
-    const add = into * (heavy ? 0.25 : 1.05) - have
+    // A foot pushes a box along the ground. It does not send it ahead faster than you walk, or into the air.
+    const add = into * (heavy ? 0.25 : 0.7) - have
     if (add <= 0) return
     const k = KINDS[t.kind].kg * add
-    t.body.applyImpulse({ x: (dx / d) * k, y: k * 0.12, z: (dz / d) * k }, true)
+    t.body.applyImpulse({ x: (dx / d) * k, y: 0, z: (dz / d) * k }, true)
   }
 
   update(dt: number) {
