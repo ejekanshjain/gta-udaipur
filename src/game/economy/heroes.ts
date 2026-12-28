@@ -39,8 +39,8 @@ const LIVES: Record<HeroId, readonly Scene[]> = {
       line: 'This carburettor has more moods than my aunt.'
     },
     {
-      x: -104,
-      z: -257,
+      x: -105.5,
+      z: -259.6,
       heading: 2.9,
       from: 6,
       to: 12,

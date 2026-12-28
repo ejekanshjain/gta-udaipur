@@ -7,6 +7,8 @@ export type Mood = 'calm' | 'flee' | 'cower' | 'hunt' | 'dead' | 'scripted'
 
 const V = new THREE.Vector3()
 const V2 = new THREE.Vector3()
+/** Turns to try when something stands in the way, the smallest first. */
+const DETOURS = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]
 
 /** One person in the world who isn't the player: a body with health, simple steering, and a mood. */
 export class Npc {
@@ -86,25 +88,9 @@ export class Npc {
       this.wallAt = this.g.time + 0.12 + this.person.seed * 0.05
       const reach = 0.7 + speed * 0.25
       this.wall = 0
-      if (
-        this.g.solidAt(
-          this.pos.x + Math.sin(want) * reach,
-          this.pos.z + Math.cos(want) * reach,
-          this.pos.y
-        )
-      ) {
-        for (const a of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9])
-          if (
-            !this.g.solidAt(
-              this.pos.x + Math.sin(want + a) * reach,
-              this.pos.z + Math.cos(want + a) * reach,
-              this.pos.y
-            )
-          ) {
-            this.wall = a
-            break
-          }
-      }
+      const { x: px, z: pz } = this.pos
+      const shut = (a: number) => this.barred(px + Math.sin(a) * reach, pz + Math.cos(a) * reach)
+      if (shut(want)) this.wall = DETOURS.find(a => !shut(want + a)) ?? 0
     }
     want += this.wall
     this.turn(want, dt, 9)
@@ -123,9 +109,38 @@ export class Npc {
     this.turn(Math.atan2(x - this.pos.x, z - this.pos.z), dt)
   }
 
+  /** Whether a wall, a house, or a parked vehicle takes up a point. Whoever has business with a vehicle may touch it. */
+  private barred(x: number, z: number) {
+    const { g, pos } = this
+    // Walls are hollow, so the outline of a house tells whether a point is indoors. Roofs and terraces are fine.
+    if (g.occupancy.blocked(x, z) && pos.y - g.ground.at(x, z) < 2.2) return true
+    const { x: px, z: pz } = g.player.pos
+    // Far from you nobody can tell whether someone brushes a stall.
+    if ((x - px) ** 2 + (z - pz) ** 2 > 1600) return false
+    if (g.solidAt(x, z, pos.y)) return true
+    return (this.mood === 'calm' || this.mood === 'flee') && !this.act && g.parkedAt(x, z, 0.15)
+  }
+
+  /** Takes a step. A wall stops it, and what is left of the step slides along. */
   private advance(dt: number) {
-    this.pos.x += Math.sin(this.heading) * this.speed * dt
-    this.pos.z += Math.cos(this.heading) * this.speed * dt
+    const { pos } = this
+    const x = pos.x + Math.sin(this.heading) * this.speed * dt
+    const z = pos.z + Math.cos(this.heading) * this.speed * dt
+    // Someone who is already inside, such as a man at the back of his shop, may walk out.
+    if (!this.barred(x, z) || this.barred(pos.x, pos.z)) {
+      pos.x = x
+      pos.z = z
+    } else if (!this.barred(x, pos.z)) pos.x = x
+    else if (!this.barred(pos.x, z)) pos.z = z
+    else this.speed *= Math.exp(-dt * 12)
+  }
+
+  /** Pushes someone aside, but never into a wall. */
+  shove(dx: number, dz: number) {
+    const { pos } = this
+    if (this.barred(pos.x + dx, pos.z + dz) && !this.barred(pos.x, pos.z)) return
+    pos.x += dx
+    pos.z += dz
   }
 
   halt(dt: number) {

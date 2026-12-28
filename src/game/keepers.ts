@@ -102,9 +102,9 @@ export const STANDS: readonly Stand[] = [
     label: 'Camel Rides'
   },
   { kind: 'horse', x: -552, z: -2322, heading: 1.1, keeper: 'kurta_1', label: 'Lake Horses' },
-  { kind: 'horse', x: 95, z: -340, heading: 0.4, keeper: 'retainer', label: 'Wedding Horses' },
-  { kind: 'horse', x: 92.4, z: -338.6, heading: 0.55, label: 'Wedding Horses' },
-  { kind: 'camel', x: -118, z: -424, heading: -1.2, keeper: 'turban_2', label: 'Camel Rides' }
+  { kind: 'horse', x: 94.6, z: -327, heading: 0.4, keeper: 'retainer', label: 'Wedding Horses' },
+  { kind: 'horse', x: 97.4, z: -326.2, heading: 0.55, label: 'Wedding Horses' },
+  { kind: 'camel', x: -115.1, z: -416.5, heading: -1.2, keeper: 'turban_2', label: 'Camel Rides' }
 ]
 
 const HEAR = 230

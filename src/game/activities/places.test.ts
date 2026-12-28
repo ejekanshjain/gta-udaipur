@@ -3,6 +3,7 @@ import { World } from '../../world/data'
 import { Occupancy } from '../../world/occupancy'
 import { SQUARES } from '../../world/squares'
 import { spot } from '../driver'
+import { STANDS } from '../keepers'
 import { STOPS } from '../missions/fares'
 import { drivable, Navigator } from '../roads'
 import { HOSPITAL_GATE } from './jobs'
@@ -99,4 +100,12 @@ test('nothing at a square stands in the road or in a wall', () => {
             bad.push(`${q.name} ${x},${z}`)
         }
   expect(bad).toEqual([])
+})
+
+test('animals to ride wait outside the houses', () => {
+  const o = new Occupancy(w)
+  const inside = STANDS.filter(s =>
+    [-1.2, 0, 1.2].some(d => o.blocked(s.x + d, s.z) || o.blocked(s.x, s.z + d))
+  )
+  expect(inside.map(s => s.label)).toEqual([])
 })
