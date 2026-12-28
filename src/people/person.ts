@@ -173,6 +173,10 @@ const REACH = 0.16
 /** A stop clip covers HALT_REACH metres evenly over its first HALT_BRAKE frames. Keep both equal to tools/clips/hero.mjs. */
 const HALT_REACH = 0.75
 const HALT_BRAKE = 24
+/** How long the push into a first step lasts, in seconds. */
+const SET_OFF = 0.3
+/** How hard the hero brakes from a run, in m/s2. Keep it equal to PULL_UP in src/game/player.ts. */
+const PULL_UP = 18
 /** Metres two steps cover in a crouch, and how much wider than in the clip the legs swing. */
 const CREEP = 1.2
 const SWING = 1.1
@@ -490,6 +494,9 @@ export class Person {
   private halt: Clip | null = null
   private haltAt = 0
   private haltMix = 0
+  private haltIn = 12
+  /** Seconds since the first step from standing. */
+  private setOff = 1
 
   /**
    * Sets the speed over the ground in m/s. Negative walks backwards. side is the angle from the way the body faces to
@@ -948,10 +955,12 @@ export class Person {
     // Sharp speed changes ease in over a few steps.
     const gap = this.wanted - this.speed
     // The first step from standing starts as a foot leaves the ground.
-    if (this.speed === 0 && gap > 0.2)
+    if (this.speed === 0 && gap > 0.2) {
       this.phase =
         (this.gait && (this.seed * 57) % 1 > 0.5 ? 0.54 : 0.04) +
         (this.gait?.beat ? ((this.seed * 113) % 1) * 0.12 : 0)
+      this.setOff = 0
+    }
     this.speed += clamp(gap, -dt * 14, dt * 9)
     if (Math.abs(this.speed) < 0.02 && this.wanted === 0) this.speed = 0
     this.locomotion(dt, e)
@@ -1264,17 +1273,19 @@ export class Person {
       const left = rig.pos[BONE.L_Foot * 3 + 2] > rig.pos[BONE.R_Foot * 3 + 2]
       this.halt = left ? clips.list.haltL : clips.list.haltR
       this.haltAt = this.haltMix = 0
+      // From a sprint the stop comes in over a braking step, so the lean never snaps upright.
+      this.haltIn = 12 - 7.5 * clamp((Math.abs(this.wanted) - 3.4) / 2.6, 0, 1)
     }
     const c = this.halt
     const v = Math.min(Math.abs(this.wanted), 6.4)
-    // Metres still to cover: the game slows a walker by 11 a second and a sprinter by 5.5.
-    const left = Math.min(v, 2) / 11 + (v > 2 ? 0.8 * Math.log(11 / (11 - 1.25 * (v - 2))) : 0)
+    // Metres still to cover: the game brakes a runner by PULL_UP down to 2 m/s, then eases the rest by 11 a second.
+    const left = Math.min(v, 2) / 11 + (v > 2 ? (v * v - 4) / (2 * PULL_UP) : 0)
     if (left > 0.015 && this.haltAt < HALT_BRAKE)
       this.haltAt = Math.max(this.haltAt, HALT_BRAKE * (1 - left / HALT_REACH))
     else this.haltAt += dt * c.fps
     // The last pose holds while the stop fades into standing.
     const out = !this.pullUp || this.haltAt >= c.n - 1
-    this.haltMix = clamp(this.haltMix + dt * (out ? (this.pullUp ? -3.3 : -10) : 12), 0, 1)
+    this.haltMix = clamp(this.haltMix + dt * (out ? (this.pullUp ? -3.3 : -10) : this.haltIn), 0, 1)
     if (out && this.haltMix === 0) {
       this.halt = null
       return
@@ -1350,13 +1361,21 @@ export class Person {
     // Braking sinks into the knees.
     const brake = speed > 0.4 ? clamp(-(m[4] * m[2] + m[5] * m[3]) / speed / 60, 0, 1) : 0
     rig.hips[1] -= brake * 0.05 + this.exert * 0.012 * (1 - clamp(v / 2, 0, 1))
-    const a = Math.hypot(tilt[0], tilt[1])
+    // The first step tips the body into its way and sinks onto the leg that pushes off. It peaks after 150 ms.
+    let tz = tilt[1]
+    if (this.setOff < SET_OFF) {
+      this.setOff += dt
+      const w = Math.sin(Math.PI * Math.min(1, this.setOff / SET_OFF))
+      tz += w * 0.07 * Math.sign(this.wanted)
+      rig.hips[1] -= w * 0.018
+    }
+    const a = Math.hypot(tilt[0], tz)
     if (a < 0.004) return
-    qaxis(Q, tilt[1] / a, 0, -tilt[0] / a, a)
+    qaxis(Q, tz / a, 0, -tilt[0] / a, a)
     qmul(rig.local, 0, Q, 0, rig.local, 0)
     const reach = Math.sin(a) * rig.hips[1]
     rig.hips[0] += (tilt[0] / a) * reach
-    rig.hips[2] += (tilt[1] / a) * reach
+    rig.hips[2] += (tz / a) * reach
     rig.hips[1] -= (1 - Math.cos(a)) * rig.hips[1]
   }
 

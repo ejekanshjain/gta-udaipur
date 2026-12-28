@@ -26,6 +26,8 @@ const JOG = 3.4
 const SPRINT = 6.4
 /** Seconds a held run takes to build from a jog into a sprint. */
 const RUN_UP = 0.9
+/** How hard a runner brakes once the keys are released, in m/s2. Keep it equal to PULL_UP in src/people/person.ts. */
+const PULL_UP = 18
 /** The fastest the body turns on foot, in radians a second: right round takes a quarter of a second. */
 const TURN_RATE = 12
 
@@ -815,7 +817,13 @@ export class Player {
         : 11
     const grip = this.grounded ? rate : this.state === 'swim' ? 2.6 : 1.6
     const k = 1 - Math.exp(-h * grip)
-    if (!this.pivot(h, now) && !this.curve(h, now, k)) {
+    if (this.wantSpeed === 0 && this.grounded && this.state === 'foot' && now > WALK) {
+      // A runner with no key held pulls up at a steady rate: two braking steps over 1.2 m from a sprint.
+      this.pivoting = 0
+      const keep = Math.max(WALK, now - h * PULL_UP) / now
+      this.vel.x *= keep
+      this.vel.z *= keep
+    } else if (!this.pivot(h, now) && !this.curve(h, now, k)) {
       let [x, z, go] = [this.wantX, this.wantZ, this.wantSpeed]
       if (this.strolling) {
         // A walker steps the way the body faces, so a turn is a short arc and the feet never slide sideways.

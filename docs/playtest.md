@@ -1003,7 +1003,8 @@ Measured in the running game at a 60 Hz cap on medium, with real mouse moves eve
 | Aim beside a bus, on every side of you | The view stays at the shoulder | As it should | game | fine |
 | Aim with your back flat against a wall | The hero stays in the picture | The aiming view is too close, and the hero leaves it until you let go | game | open |
 | Jog on open ground, release W | A braking step and a settle, feet that hold the ground | The recorded stop plays. Both feet hold within 2 cm for 0.7 s, then one shuffles 7 to 14 cm into the idle stance | game | open |
-| Sprint, release W and Shift | The same, over a longer distance | The lean snaps upright in one 60 ms frame, then the recorded settle plays. One run of two measured a 33 cm foot slide | game | open |
+| Sprint, release W and Shift | The same, over a longer distance | The lean snapped upright in one 60 ms frame. The hero now brakes over 1.16 m and comes upright across 300 ms. A new key after 120 ms gives 2.4 m/s within 150 ms | game | fixed |
+| Stand, then press W | A push into the first step | The body tips 4 degrees into its way and sinks 2 cm, with a peak after 150 ms. The key is not delayed | game | fine |
 | Release W at a jog, press W, S, or A 150 ms later | The stop breaks off and the hero moves | The stop is gone within 140 ms and the hero moves at 2.7 to 3 m/s | game | fine |
 
 ## Played by Hand, First Hour of a New Player
