@@ -840,8 +840,9 @@ export class Police {
       // A rider on an animal is harder to get hold of.
       this.cuffs += dt * (player.state === 'riding' ? 0.6 : 1)
     else {
-      this.cuffs = Math.max(0, this.cuffs - dt * 2)
-      if (!this.cuffs) this.hauled = false
+      // A blow or a raised weapon ends the surrender for a second, so the hands never go up between two punches.
+      this.cuffs = combat.busy || player.aiming ? -1 : Math.max(0, this.cuffs - dt * 2)
+      if (this.cuffs <= 0) this.hauled = false
     }
     if (!v && !down) {
       const up = player.person.playing('handsUp')

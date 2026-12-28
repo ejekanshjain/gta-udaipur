@@ -855,6 +855,8 @@ export class Game {
 
   /** After the Wasted or Busted card: hospital or police station, with a bill. */
   private async recoverFrom(kind: 'wasted' | 'busted') {
+    // Taken inside the click on Continue. Without it the mouse stays free and the first click in play is lost.
+    this.input.capture()
     const at = kind === 'wasted' ? HOSPITAL : STATION
     // You come out onto the edge of a street and look along it, so no wall stands in the way of the view.
     const w = this.world

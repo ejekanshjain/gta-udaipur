@@ -18,6 +18,18 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 
 ## Known Faults
 
+- Hand play of 28 December, driving, fights, and police (sheets in `claude-scratchpad/shots/hand2/`):
+  - Camera: after you get on a parked scooter or motorbike the view stays side-on, so the first second of **W** drives into the nearest shop (004, 017). Swing behind the vehicle before it moves, or while you mount.
+  - Camera: stopped against a shop front in a lane, the view sits inside an awning or a stall and hides the vehicle (004, 005, 006, 009). Out of a truck beside a fence it drops to the ground under the truck (031).
+  - Camera: in a fist fight the view ends on the hero's back at 40 percent of the screen with the other man out of the picture (010).
+  - A scooter reaches 29 km/h and a 350 cc motorbike 24 km/h one second after **W**. In the old city lanes that is a shop front before you can steer.
+  - A mini-truck that rubs the kerb of the mosque fence at Hathipol crawls at 9 to 22 km/h for 6 s with **W** held, then stops with its wheels spinning (030).
+  - A motorbike at 62 km/h into the Hathipol gate throws you off and costs 21 health of 100. You stand up after one second (018).
+  - Four punches floor a passer-by, the fourth is a stomp, and the hero then stands on the body. That is two stars and ₹75 (025).
+  - Three punches at a constable go from one star to three, where officers shoot on sight (021). On foot three constables keep your sprint speed, so you cannot shake them off (022).
+  - Bail takes all your money at one star: ₹250 of ₹250, then ₹75 of ₹75.
+  - The prompt offers **F** for a motorbike that rides past. Press it and nothing happens (015).
+  - Getting out of the mini-truck froze the picture twice for 367 ms (031).
 - Boarding the open jeep over its sill was filmed from the side only, not from the game camera.
 - Getting into vehicles, praying, pouring tea, squatting, sitting cross-legged, weighing, and hammering on the ground are still keyed by hand. No free recording of them was found. `tools/clips/takes.mjs` lists what is recorded.
 - The recordings hold no fingers, so hands in the recorded clips keep one loose pose.
