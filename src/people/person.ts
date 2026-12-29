@@ -166,13 +166,18 @@ const PAIRS = [
 export const LOD_CLOSE = 5.5
 /** Moves in the air, in water, or on a wall, where the feet do not look for the ground. */
 const AIRBORNE = new Set<Action>(
-  'jump fall climb vault ladder swim tread dive dodge roll'.split(' ') as Action[]
+  'fall climb vault ladder swim tread dive dodge roll'.split(' ') as Action[]
 )
 /** How far a planted foot may stay behind or ahead of its clip, in metres. */
 const REACH = 0.16
 /** A stop clip covers HALT_REACH metres evenly over its first HALT_BRAKE frames. Keep both equal to tools/clips/hero.mjs. */
 const HALT_REACH = 0.75
 const HALT_BRAKE = 24
+/** How fast a jump leaves the ground, in m/s. Keep it equal to LEAP in src/game/leap.ts. */
+const LEAP = 4.9
+/** Where in the step cycle a runner's foot leaves the ground, and the share of the cycle from there until the next foot bears weight. */
+const TOE_OFF = 0.33
+const STRIDE_OUT = 0.26
 /** How long the push into a first step lasts, in seconds. */
 const SET_OFF = 0.3
 /** How hard the hero brakes from a run, in m/s2. Keep it equal to PULL_UP in src/game/player.ts. */
@@ -192,6 +197,9 @@ const P = new THREE.Vector3()
 const TQ = new THREE.Quaternion()
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const ease = (t: number) => t * t * (3 - 2 * t)
+/** Rises from 0 at a to 1 at b and falls back to 0 at c. */
+const bump = (x: number, a: number, b: number, c: number) =>
+  x < b ? ease(clamp((x - a) / (b - a), 0, 1)) : 1 - ease(clamp((x - b) / (c - b), 0, 1))
 
 /** A skeleton whose matrices are written directly instead of being read from Object3D bones. */
 class DirectSkeleton extends THREE.Skeleton {
@@ -293,6 +301,25 @@ export class Person {
   private readonly kick = [0, 0]
   /** How far the knees give after a small landing, in metres, and its speed. */
   private readonly dip = [0, 0]
+  /** Whether the body is off the ground, since when, and whether a jump began it. */
+  private aloft = false
+  private airTime = 0
+  private leapt = false
+  /** How fast it rises in m/s, and the seconds until the feet touch again. */
+  private lift = 0
+  private left = 0
+  /** How far the flight has come, from 0 at the push off to 1 at the touch, and the weight of the pose in the air. */
+  private arc = 0
+  private flying = 0
+  /** How much of a running leap the flight is, from 0 for a jump from standing, and the step phase of the leading leg. */
+  private bound = 0
+  private lead = 0
+  /** Seconds since a jump from standing touched down, or -1, and the weight of its landing. */
+  private touching = -1
+  private touch = 0
+  private touchMix = 0
+  /** The pose before a jump, which fades out over the first tenth of a second. */
+  private readonly before = { local: new Float32Array(NB * 4), hips: [0, 0, 0], mix: 0 }
   /** Flinch angles forward and sideways, then their speeds. */
   private readonly flinch = [0, 0, 0, 0]
 
@@ -508,6 +535,41 @@ export class Person {
   }
 
   /**
+   * Tells the body that it is off the ground: how fast it rises in m/s, and the seconds until the feet touch again.
+   * leapt says that a jump began it, so the legs push off first. Call it every frame in the air, then land().
+   * The pose follows the flight, so a long or a short one looks right, up a slope or down.
+   */
+  fly(rise: number, left: number, leapt = false) {
+    if (!this.aloft) {
+      this.aloft = true
+      this.airTime = 0
+      this.leapt = leapt
+      this.arc = leapt ? 0 : 0.5
+      this.flying = leapt ? 1 : 0
+      this.bound = ease(clamp((Math.abs(this.speed) - 1.4) / 1.8, 0, 1))
+      // The leg that swings forward now leads through the air and lands first.
+      this.lead = (this.phase - TOE_OFF + 1.25) % 1 < 0.5 ? 0 : 0.5
+      this.touching = -1
+      this.before.local.set(this.rig.local)
+      for (let k = 0; k < 3; k++) this.before.hips[k] = this.rig.hips[k]
+      this.before.mix = leapt ? 1 : 0
+    }
+    this.lift = rise
+    this.left = left
+  }
+
+  /** Puts the feet back on the ground. The knees give by how fast the body came down. */
+  land() {
+    if (!this.aloft) return
+    this.aloft = false
+    const hard = clamp(-this.lift / LEAP, 0, 1.5)
+    // From standing the recorded landing plays. A runner runs on, and only the knees give.
+    this.touch = this.flying * (1 - this.bound) * Math.min(1, hard)
+    this.touching = this.touch > 0.05 ? 0 : -1
+    this.dip[1] += hard * this.flying * (2 + 1.2 * (1 - this.bound)) * (1 - this.touch)
+  }
+
+  /**
    * Pulls a hand or a foot to a point in the world, on top of whatever else plays. Feet take the point under the sole.
    * Pass null to let go. The pull eases in and out, and grip closes the fingers from 0 to 1.
    */
@@ -575,19 +637,10 @@ export class Person {
   ) {
     const info = ACTIONS[a]
     if (this.doll || (info.violent && this.isChild)) return
-    if (a === 'land' && !this.tracks.some(t => t.action === 'fall' && t.time > 2)) {
-      // A hop only dips the knees, so a runner keeps running.
-      this.stop('jump', 0.12)
-      this.stop('fall', 0.12)
-      this.dip[1] += this.speed > 1.5 ? 1.5 : 2.3
-      return
-    }
-    let pick = clipFor(
+    const pick = clipFor(
       info.clips[Math.floor(this.seed * 7 + this.life) % info.clips.length],
       this.asset.info.sex
     )
-    // Runners leap off whichever foot is down.
-    if (a === 'jump' && this.speed > 2) pick = this.phase < 0.5 ? 'leapR' : 'leapL'
     if (a === 'shoot') this.kick[1] += 1.1 * this.recoils
     if (a === 'hit') {
       // The blow whips the head and chest first, then the clip takes over.
@@ -969,6 +1022,7 @@ export class Person {
     this.speed += clamp(gap, -dt * 14, dt * 9)
     if (Math.abs(this.speed) < 0.02 && this.wanted === 0) this.speed = 0
     this.locomotion(dt, e)
+    this.soar(dt)
     this.square(dt)
     let speaks = 0
     for (let i = 0; i < this.tracks.length; i++) {
@@ -1013,7 +1067,12 @@ export class Person {
       this.rise.apply(rig, dt, e, this.scale, this.host.ground, this.host.clips, this.hipScale)
     const reeling = !up && this.reeling.active && this.reeling.tick(dt)
     if (reeling) this.reel(e)
+    if (this.before.mix > 0) {
+      mix(rig, this.before.local, this.before.hips, ease(this.before.mix))
+      this.before.mix = Math.max(0, this.before.mix - dt * 10)
+    }
     rig.fk()
+    if (this.flying > 0) this.tuck()
     if (this.seatMix > 0 && this.hands) this.steer(ease(this.seatMix))
     if (this.seatMix > 0) this.drive(dt, ease(this.seatMix), e)
     const bent = this.gait?.bent ? Math.min(1, Math.abs(this.speed) * 3) : 0
@@ -1200,7 +1259,9 @@ export class Person {
       back = !back
     }
     this.sidling += (side * clamp(v * 3, 0, 1) - this.sidling) * Math.min(1, dt * 10)
-    this.phase = (this.phase + dt * rate * (back ? -1 : 1) + 1) % 1
+    // In the air the legs stride out from the push off to the next footfall, so a runner lands in step.
+    if (this.aloft && this.leapt) this.phase = (this.lead + TOE_OFF + STRIDE_OUT * this.arc) % 1
+    else this.phase = (this.phase + dt * rate * (back ? -1 : 1) + 1) % 1
     if (a === idle) {
       const time = (this.idleTime * idle.fps) % (idle.n - 1)
       clips.sample(idle, time, rig.local, rig.hips, 1, false, this.hipScale)
@@ -1263,6 +1324,111 @@ export class Person {
       const [sn, cs] = [Math.sin(this.sidling), Math.cos(this.sidling)]
       rig.hips[0] = x * cs + z * sn
       rig.hips[2] = z * cs - x * sn
+    }
+  }
+
+  /**
+   * Poses a body in the air by how far its flight has come, and plays the landing of a jump from standing. The flight
+   * is measured against the time left until the feet touch, so the legs reach the ground as it arrives, on any slope.
+   */
+  private soar(dt: number) {
+    if (!this.aloft && this.flying === 0 && this.touching < 0) return
+    const { rig } = this
+    const { clips } = this.host
+    const { jump, touch } = clips.list
+    if (this.aloft) {
+      this.airTime += dt
+      // The share of the whole flight that lies behind. A step off an edge starts at the top of its arc.
+      const done = this.airTime / Math.max(0.05, this.airTime + this.left)
+      const to = this.leapt ? done : 0.5 + 0.5 * done
+      this.arc += (to - this.arc) * Math.min(1, dt * 20)
+      // Stepping off a kerb is no flight. The pose comes in as the fall gathers speed.
+      const want = this.leapt ? 1 : clamp((-this.lift - 0.8) / 2.2, 0, 1)
+      this.flying += clamp(want - this.flying, -dt * 8, dt * 8)
+    } else this.flying = Math.max(0, this.flying - dt * 8)
+    const w = ease(this.flying) * (1 - this.bound)
+    if (w > 0.001)
+      clips.sample(jump, this.arc * (jump.n - 1), rig.local, rig.hips, w, false, this.hipScale)
+    if (this.touching < 0) return
+    this.touching += dt
+    const end = (touch.n - 1) / touch.fps
+    // A step breaks the landing off at once.
+    const out = Math.abs(this.wanted) > 0.5 || this.touching > end - 0.15
+    this.touchMix = clamp(this.touchMix + dt * (out ? -7 : 14), 0, 1)
+    if (out && this.touchMix === 0) {
+      this.touching = -1
+      return
+    }
+    clips.sample(
+      touch,
+      Math.min(this.touching, end) * touch.fps,
+      rig.local,
+      rig.hips,
+      ease(this.touchMix) * this.touch,
+      false,
+      this.hipScale
+    )
+  }
+
+  /**
+   * Shapes the flight over its clips. Each part peaks at its own moment, so the body never holds one pose in the air.
+   * From standing the arms swing up with the push and both knees fold at the top. In a running leap the knee in front
+   * drives up, the heel behind comes up after it, and the arms lift for balance. All of it lets go on the way down.
+   */
+  private tuck() {
+    const { rig, arc } = this
+    const w = ease(this.flying)
+    const run = w * this.bound
+    const hop = w - run
+    if (hop > 0.01) {
+      const fold = hop * bump(arc, 0.1, 0.5, 0.92)
+      const swing = hop * bump(arc, -0.25, 0.3, 0.95)
+      for (const s of SIDES) {
+        const leg = BONE[`${s}_Thigh`]
+        // The right knee comes a little higher, as nobody jumps evenly.
+        const k = s === 'R' ? fold : fold * 0.85
+        qaxis(Q2, 1, 0, 0, -0.6 * k)
+        rig.turn(leg, Q2, 1, leg + 4)
+        qaxis(Q2, 1, 0, 0, 1.2 * k)
+        rig.turn(leg + 1, Q2, 1, leg + 4)
+        const arm = BONE[`${s}_UpperArm`]
+        qaxis(Q2, 1, 0, 0, -0.95 * swing)
+        rig.turn(arm, Q2, 1, arm + 13)
+        qaxis(Q2, 1, 0, 0, -0.55 * swing)
+        rig.turn(arm + 1, Q2, 1, arm + 13)
+      }
+    }
+    if (run < 0.01) return
+    const knee = run * bump(arc, 0, 0.35, 1.1)
+    // The leg that pushed off stretches out behind first, then folds and swings through all the way down, so it is
+    // ready for the next step as the other foot lands.
+    const kick = run * bump(arc, -0.1, 0.14, 0.5)
+    const heel = run * bump(arc, 0.2, 0.6, 1.5)
+    const through = run * clamp((arc - 0.2) / 0.8, 0, 1)
+    const float = run * bump(arc, 0, 0.45, 1)
+    const reach = run * bump(arc, 0.5, 1, 1.6)
+    const front = this.lead ? BONE.L_Thigh : BONE.R_Thigh
+    const back = this.lead ? BONE.R_Thigh : BONE.L_Thigh
+    qaxis(Q2, 1, 0, 0, -0.4 * knee)
+    rig.turn(front, Q2, 1, front + 4)
+    qaxis(Q2, 1, 0, 0, 0.7 * knee)
+    rig.turn(front + 1, Q2, 1, front + 4)
+    qaxis(Q2, 1, 0, 0, 0.45 * kick - 0.15 * heel - 1.05 * through)
+    rig.turn(back, Q2, 1, back + 4)
+    qaxis(Q2, 1, 0, 0, heel - 0.35 * kick)
+    rig.turn(back + 1, Q2, 1, back + 4)
+    // The trunk straightens out of its lean while it floats, and leans into the landing.
+    qaxis(Q2, 1, 0, 0, -0.14 * float + 0.1 * reach)
+    rig.turn(BONE.Spine1, Q2, 1, NB)
+    // The arms lift forward and out for balance, and sweep down behind the body as the feet reach for the ground.
+    for (const s of SIDES) {
+      const arm = BONE[`${s}_UpperArm`]
+      qaxis(Q2, 0, 0, 1, (s === 'L' ? 0.4 : -0.4) * float)
+      rig.turn(arm, Q2, 1, arm + 13)
+      qaxis(Q2, 1, 0, 0, -0.65 * float + 0.4 * reach)
+      rig.turn(arm, Q2, 1, arm + 13)
+      qaxis(Q2, 1, 0, 0, 0.3 * float + 0.25 * reach)
+      rig.turn(arm + 1, Q2, 1, arm + 13)
     }
   }
 
@@ -1418,7 +1584,7 @@ export class Person {
 
   /** Whether the person stands still on their own feet, so the feet stay put and step only when they must. */
   private get standing() {
-    return this.speed === 0 && this.crouching < 0.05 && this.afoot
+    return this.speed === 0 && this.crouching < 0.05 && this.afoot && !this.aloft
   }
 
   /** Whether the feet belong to the ground: not seated, not getting in or out, and not pulled somewhere. */
@@ -1563,7 +1729,8 @@ export class Person {
   private recoil(dt: number) {
     const { kick, dip, flinch, rig } = this
     const h = Math.min(dt, 0.033)
-    dip[1] += (-dip[0] * 190 - dip[1] * 21) * h
+    // The knees give for about 130 ms and take 300 ms more to come back up.
+    dip[1] += (-dip[0] * 80 - dip[1] * 13) * h
     dip[0] = Math.max(0, dip[0] + dip[1] * h)
     kick[1] += (-kick[0] * 420 - kick[1] * 30) * h
     kick[0] += kick[1] * h
@@ -1978,11 +2145,12 @@ export class Person {
   private stand(dt: number) {
     const { ground } = this.host
     if (!ground) return
-    for (const t of this.tracks)
-      if (!t.upper && AIRBORNE.has(t.action) && !t.leaving) {
-        this.steps[0].down = this.steps[1].down = false
-        return
-      }
+    let air = this.aloft
+    for (const t of this.tracks) if (!t.upper && AIRBORNE.has(t.action) && !t.leaving) air = true
+    if (air) {
+      this.steps[0].down = this.steps[1].down = false
+      return
+    }
     const { rig, plant, scale, steps } = this
     const { pos, rest } = rig
     const e = this.root.matrixWorld.elements
@@ -2584,7 +2752,7 @@ export class Person {
 
 const SIDES = ['L', 'R'] as const
 /** Actions that leave a weapon in both hands. */
-const ARMED = new Set<Action>(['aim', 'shoot', 'talk', 'land', 'jump', 'fall', 'hit', 'roll'])
+const ARMED = new Set<Action>(['aim', 'shoot', 'talk', 'land', 'fall', 'hit', 'roll'])
 const GAIT: Gait = { pace: 0, bob: 0, low: 0 }
 const LIMBS = ['handL', 'handR', 'footL', 'footR'] as const
 export type Limb = (typeof LIMBS)[number]

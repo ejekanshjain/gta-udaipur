@@ -113,16 +113,78 @@ test('every skin weight adds up to 255, or points would drift towards the feet',
   }
 })
 
+const rests = new Map<Sex, Rest>()
+/** A flat world for people who are never drawn. */
+const host = {
+  clips,
+  ragdolls: [],
+  headSize: 1,
+  ground: () => 0,
+  remove: () => {},
+  rest: (s: Sex) => rests.get(s) ?? rests.set(s, new Rest(clips.binds[s])).get(s),
+  look: (id: string) => ({ info: index[id], eyes: [], load: () => new Promise(() => {}) })
+} as unknown as Host
+
+test('a jump keeps moving in the air, reaches the ground as it lands, and gives in the knees', () => {
+  const [up, gravity, h] = [4.9, 13.5, 1 / 60]
+  for (const speed of [0, 6]) {
+    const p = new Person(host, 'veer', 0.5)
+    p.distance = 3
+    p.locomote(speed)
+    const { rig } = p as unknown as { rig: Rig }
+    const frame = (y: number) => {
+      p.root.position.z += speed * h
+      p.root.position.y = y
+      p.root.updateMatrixWorld(true)
+      p.animate(h)
+    }
+    // How far the lowest heel or toe is above where it stands on the ground.
+    const gap = () =>
+      Math.min(
+        ...['L_Toe0', 'R_Toe0', 'L_Foot', 'R_Foot'].map(
+          n => at(rig, n)[1] - rig.rest.pos[BONE[n] * 3 + 1]
+        )
+      )
+    // The lowest the hips come in an ordinary stride, or while standing.
+    let stood = 9
+    for (let i = 0; i < 90; i++) {
+      frame(0)
+      if (i > 45) stood = Math.min(stood, rig.hips[1])
+    }
+    let [y, vy] = [0, up]
+    let last: number[] = []
+    let [still, longest] = [0, 0]
+    for (let i = 0; y >= 0; i++) {
+      p.fly(vy, (vy + Math.sqrt(vy * vy + 2 * gravity * y)) / gravity, true)
+      frame(y)
+      // A pose that moves no joint by 2 cm in 67 ms stands still. Three of those in a row would be a frozen pose.
+      if (i % 4 === 0) {
+        const now = ['L_Foot', 'R_Foot', 'L_Calf', 'R_Calf', 'L_Hand', 'R_Hand'].flatMap(n =>
+          at(rig, n)
+        )
+        const moved = !last.length || Math.max(...now.map((v, k) => Math.abs(v - last[k]))) >= 0.02
+        still = moved ? 0 : still + 1
+        longest = Math.max(longest, still)
+        last = now
+      }
+      vy -= gravity * h
+      y += vy * h
+    }
+    expect(longest, `${speed} m/s frozen`).toBeLessThan(3)
+    expect(gap(), `${speed} m/s reach`).toBeLessThan(0.05)
+    p.land()
+    let low = stood
+    for (let i = 0; i < 45; i++) {
+      frame(0)
+      low = Math.min(low, rig.hips[1])
+    }
+    expect(stood - low, `${speed} m/s give`).toBeGreaterThan(speed ? 0.05 : 0.1)
+    expect(stood - low, `${speed} m/s give`).toBeLessThan(0.25)
+    expect(rig.hips[1], `${speed} m/s rise`).toBeGreaterThan(stood - 0.03)
+  }
+})
+
 test('planted feet stay put while the body walks and runs over them', () => {
-  const rests = new Map<Sex, Rest>()
-  const host = {
-    clips,
-    ragdolls: [],
-    ground: () => 0,
-    remove: () => {},
-    rest: (s: Sex) => rests.get(s) ?? rests.set(s, new Rest(clips.binds[s])).get(s),
-    look: (id: string) => ({ info: index[id], eyes: [], load: () => new Promise(() => {}) })
-  } as unknown as Host
   for (const speed of [1.4, 3.1, 5.8]) {
     const p = new Person(host, 'veer', 0.3)
     p.distance = 3

@@ -12,6 +12,7 @@ import type { CameraTarget } from './camera'
 import type { Game } from './game'
 import { padInUse, rumble } from './gamepad'
 import { type Ladder, OFF } from './ladders'
+import { airTime, canJump, GRAVITY, LEAP } from './leap'
 import { doorSound, fallSound, startSound, stepSound } from './noises'
 import type { Npc } from './npc'
 import { GROUP } from './physics'
@@ -108,8 +109,9 @@ export class Player {
   glide: THREE.Vector3 | null = null
   private grounded = true
   private airFrom = 0
-  /** Whether the hero left the ground by jumping. A jump keeps its own pose until it turns into a real drop. */
+  /** Whether the hero left the ground by jumping, and when the feet last stood on it. */
   private leapt = false
+  private stoodAt = 0
   private readonly last = new THREE.Vector3()
   readonly vel = new THREE.Vector3()
   private readonly body: RAPIER.RigidBody
@@ -852,17 +854,17 @@ export class Player {
       this.vy += (THREE.MathUtils.clamp(off * 4, -2, 1.9) - this.vy) * Math.min(1, h * 9)
       this.airFrom = this.pos.y
     } else {
-      if (this.grounded && this.g.time - this.jumpAt < 0.14) {
+      if (this.grounded) this.stoodAt = this.g.time
+      if (canJump(this.g.time, this.jumpAt, this.stoodAt, this.leapt)) {
         this.jumpAt = -9
-        this.vy = 4.9 * this.g.cheats.jump
+        this.vy = LEAP * this.g.cheats.jump
         this.grounded = false
         this.leapt = true
-        this.person.play('jump')
         this.g.sound.play('jump', { at: this.pos })
         this.g.talk.cry(this, 'effort', 0.35)
       }
       const last = this.vy
-      this.vy -= 13.5 * h * this.g.cheats.gravity
+      this.vy -= GRAVITY * h * this.g.cheats.gravity
       // The scream starts once it is clear that this is no jump.
       if (!this.glide && this.vy < -11 && last >= -11) this.g.talk.cry(this, 'plunge')
       if (this.vy < -45) this.vy = -45
@@ -913,6 +915,7 @@ export class Player {
     }
     if (this.grounded) {
       if (!was) this.land()
+      this.leapt = false
       this.airFrom = this.pos.y
       // A diver who touches the bed must be free to rise again.
       if (this.vy < 0) this.vy = this.state === 'swim' ? 0 : -1
@@ -1013,7 +1016,6 @@ export class Player {
   }
 
   private land() {
-    this.leapt = false
     const drop = this.airFrom - this.pos.y
     // A runner rolls out of a long drop, which takes half the harm out of it.
     const rolls =
@@ -1024,8 +1026,11 @@ export class Player {
       this.wantZ = this.vel.z / v
       this.roll()
     } else if (drop > 0.7) {
-      if (drop > 2) this.g.talk.cry(this, 'effort', 0.6)
-      this.person.play('land')
+      // A long drop ends in a deep crouch. A jump lands by itself.
+      if (drop > 2) {
+        this.g.talk.cry(this, 'effort', 0.6)
+        this.person.play('land')
+      }
       this.g.sound.play('land', { at: this.pos })
     }
     if (drop > 4.5 && !this.g.cheats.soft) {
@@ -1127,6 +1132,9 @@ export class Player {
         const off = Math.atan2(Math.sin(d), Math.cos(d))
         if (Math.abs(off) > 1) this.g.camera.yaw += off * Math.min(1, dt * 4)
       }
+      // A parachute, a ladder, a wall, and water each pose the body themselves.
+      if (this.grounded || this.state !== 'foot' || this.glide) p.land()
+      else p.fly(this.vy, this.fallTime, this.leapt)
       if (this.state === 'ladder') {
         p.locomote(0)
         p.play('ladder', { loop: true, rate: Math.min(3, Math.abs(this.vy) / 0.6) })
@@ -1140,15 +1148,14 @@ export class Player {
         if (p.playing('swim')) p.stop('swim')
         if (p.playing('tread')) p.stop('tread')
         if (p.playing('dive')) p.stop('dive')
-        // Stepping off an edge turns into a fall at once, so nobody drops in a standing pose.
-        const falling = this.airFrom - this.pos.y > 1.6 || this.vy < (this.leapt ? -5.6 : -3.2)
-        if (!this.grounded && falling && !p.playing('fall')) {
+        if (!this.grounded && !p.playing('fall') && !p.playing('dive')) {
           // Over deep water the hero goes in head first.
           const wet =
             this.g.world.shoreAt(this.pos.x, this.pos.z) < -1.5 &&
             Math.hypot(this.vel.x, this.vel.z) > 1
-          if (!wet) p.play('fall', { loop: true })
-          else if (!p.playing('dive')) p.play('dive')
+          if (wet && this.vy < (this.leapt ? -5.6 : -3.2)) p.play('dive')
+          // Only a long drop flails. A jump and a step off an edge pose by how they fly.
+          else if (!wet && this.vy < -7) p.play('fall', { loop: true })
         }
         if (this.grounded && p.playing('fall')) p.stop('fall')
         // While aiming, the legs step sideways and backwards under a chest that keeps its aim.
@@ -1168,6 +1175,20 @@ export class Player {
     }
     if (this.health > 0 && this.health < 45 && this.g.time - this.hurtAt > 7)
       this.health = Math.min(45, this.health + dt * 3)
+  }
+
+  /** Seconds until the feet touch the ground again, along the way the hero flies. */
+  private get fallTime() {
+    const { x, y, z } = this.pos
+    let t = 0
+    // The second pass looks at the ground where the first one says the hero comes down.
+    for (let i = 0; i < 2; i++)
+      t = airTime(
+        this.vy,
+        y - this.g.surface(x + this.vel.x * t, z + this.vel.z * t, y),
+        GRAVITY * this.g.cheats.gravity
+      )
+    return t
   }
 
   /** Metres that the hips of a fallen hero lie under a lake too deep to stand in, or a negative number. */

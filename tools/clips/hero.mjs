@@ -72,13 +72,6 @@ export function hero({ put, u, read, at, make, rig, nlerp, NB, clips }) {
     return { ...c, hips }
   }
 
-  /** Holds a clip over one spot at one hip height, for moves in the air that the game carries along its own arc. */
-  const air = (c, height) => {
-    const hips = c.hips.slice()
-    for (let f = 0; f < c.frames; f++) hips.set([0, height, 0], f * 3)
-    return { ...c, hips }
-  }
-
   /** Swaps left and right. Each bone takes the mirrored turn of its partner away from the bind pose. */
   const mirror = c => {
     const poses = []
@@ -273,24 +266,41 @@ export function hero({ put, u, read, at, make, rig, nlerp, NB, clips }) {
     once
   )
 
-  // CMU 127_25, 0.1 to 1.9 seconds: off the left foot at a run, both knees tuck, and the legs reach for the ground.
-  const leap = air(
-    warp(read('c_leap'), [
-      [0.43, 0],
-      [1.05, 0.62]
-    ]),
-    clips.leapR.hips[1]
-  )
-  put('leapR', leap, once)
-  put('leapL', mirror(leap), once)
+  /** Stands a clip on its lower toe in every frame, for a flight that the game carries along its own arc. */
+  const onToes = c => {
+    const hips = c.hips.slice()
+    const toe = rig('m', at(c, 0)).rest.pos
+    for (let f = 0; f < c.frames; f++) {
+      const p = rig('m', at(c, f)).pos
+      const low = Math.min(p[BONE.L_Toe0 * 3 + 1], p[BONE.R_Toe0 * 3 + 1])
+      hips.set([0, c.hips[f * 3 + 1] - low + toe[BONE.L_Toe0 * 3 + 1], 0], f * 3)
+    }
+    return { ...c, hips }
+  }
 
-  // The legs push off in the first two frames, then tuck and hold.
+  // CMU 16_03, 1.3 to 2.8 seconds: a jump straight up. The toes leave the ground after 0.22 seconds and touch it again
+  // after 0.8. src/people/person.ts picks the frame of `jump` by how far the flight has come, never by time: the knees
+  // and ankles push off over the first tenth, the legs hang and tuck a little at the top, and then reach down.
+  // `touch` is the landing, played by time: the knees give 18 cm over 0.13 seconds and the body rises again.
+  const hop = read('c_jump')
   put(
     'jump',
-    warp(u('Jump_Start'), [
-      [0.017, 0],
-      [0.65, 0.62]
-    ]),
+    onToes(
+      warp(hop, [
+        [0.15, 0],
+        [0.8, 0.65]
+      ])
+    ),
+    once
+  )
+  put(
+    'touch',
+    rooted(
+      warp(hop, [
+        [0.8, 0],
+        [1.32, 0.52]
+      ])
+    ),
     once
   )
   // In the air: arms out for balance, legs loose.

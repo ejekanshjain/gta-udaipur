@@ -3,7 +3,8 @@
  *
  * Usage: MOVES=runup,jstand bun tools/shoot.mjs tools/film.mjs
  * Each move becomes one row of claude-scratchpad/shots/film.jpg, one frame per STEP ms of game time (60 by default).
- * VIEW=back films from the player's side instead. Add a move at the end of this file. Without MOVES it films them all.
+ * VIEW=back films from the player's side instead, and N sets the frames in a row (14 by default). Add a move at the end
+ * of this file. Without MOVES it films them all.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
@@ -65,8 +66,9 @@ export default async ({ page, sleep, base }) => {
   const home = await page.evaluate(() => [game.player.pos.x, game.player.pos.z]),
     top = [home[0] + Math.sin(up) * 13, home[1] + Math.cos(up) * 13],
     k = page.keyboard,
-    step = Number(process.env.STEP ?? 60)
-  const film = async (name, from, h, keys, lead, jump, n = 14) => {
+    step = Number(process.env.STEP ?? 60),
+    n = Number(process.env.N ?? 14)
+  const film = async (name, from, h, keys, lead, jump) => {
     await page.evaluate(
       ({ from, h }) => {
         SLOW = 1
@@ -126,7 +128,7 @@ export default async ({ page, sleep, base }) => {
       '-i',
       `${dir}/${m}-*.jpg`,
       '-vf',
-      `crop=ih*0.62:ih,scale=184:-1,drawtext=text='${m}':x=4:y=4:fontcolor=yellow:fontsize=16,tile=14x1`,
+      `crop=ih*0.62:ih,scale=184:-1,drawtext=text='${m}':x=4:y=4:fontcolor=yellow:fontsize=16,tile=${n}x1`,
       '-frames:v',
       '1',
       `${dir}/${m}.png`
