@@ -36,11 +36,17 @@ interface Walk {
   /** The same, eased, so nobody zigzags along a row of houses. */
   now?: number
   lookAt?: number
+  /** Until when they stay on the line a vehicle pushed them to. */
+  keepAt?: number
+  /** When they may change to the other side of the street again. */
+  crossAt?: number
   /** Share of that distance they really keep. People who run spread over the whole street. */
   wide?: number
   /** Where they were at the last check of whether they get on, when that was, and how many checks found them held up. */
   px?: number
   pz?: number
+  pe?: number
+  ps?: number
   checkAt?: number
   held?: number
 }
@@ -810,24 +816,28 @@ export class Crowd {
     const { time } = this.g
     if (time < (k.checkAt ?? 0)) return
     const went = Math.hypot(n.pos.x - (k.px ?? 1e9), n.pos.z - (k.pz ?? 1e9))
+    // Someone who goes round in a loop before a parked cart covers ground, and still gets nowhere along the street.
+    const along = k.edge === k.pe ? Math.abs(k.s - (k.ps ?? 1e9)) : 1e9
     k.checkAt = time + 1.4
     k.px = n.pos.x
     k.pz = n.pos.z
-    if (went > k.pace * 0.45) {
+    k.ps = k.s
+    k.pe = k.edge
+    if (Math.min(went, along) > k.pace * 0.45) {
       k.held = 0
       return
     }
     k.held = (k.held ?? 0) + 1
-    if (k.held < 3 || k.with) return
+    if (k.held < 2 || k.with) return
     const { world: w } = this.g
-    if (k.held === 3) {
+    if (k.held === 2) {
       // The other way, on the other side of the street.
       k.node = other(w, k.edge, k.node)
       k.side = -k.side
       k.lookAt = 0
       return
     }
-    if (k.held < 5) return
+    if (k.held < 4) return
     this.walks.delete(n)
     n.person.play(n.person.seed % 1 < 0.5 ? 'text' : 'ponder', { loop: true, upper: true })
     this.g.later(6 + Math.random() * 8, () => {
@@ -863,11 +873,22 @@ export class Crowd {
     const ahead = THREE.MathUtils.clamp(k.s + on * lead, 0, w.edgeLen[k.edge])
     if (this.g.time > (k.lookAt ?? 0)) {
       k.lookAt = this.g.time + 0.3
-      k.off = this.room(k.edge, ahead, k.side, k.wide)
+      // They see a parked car early enough to pass it in one easy line.
+      const far = THREE.MathUtils.clamp(k.s + on * (lead + 2), 0, w.edgeLen[k.edge])
+      w.along(k.edge, ahead, O)
+      let off = this.room(k.edge, far, k.side, k.wide)
+      if (this.shut(O.x - O.dz * off, O.z + O.dx * off))
+        off = this.room(k.edge, ahead, k.side, k.wide)
+      // Whoever has crossed to the other side stays there for a while, or two parked carts would send them to and fro.
+      const cross = k.off !== undefined && Math.abs(off - k.off) > 1
+      if (!cross || this.g.time > (k.crossAt ?? 0)) {
+        if (cross) k.crossAt = this.g.time + 5
+        k.off = off
+      }
     }
     w.along(k.edge, ahead, O)
     k.now ??= k.off ?? 0
-    k.now += ((k.off ?? 0) - k.now) * Math.min(1, dt * 0.9)
+    if (this.g.time > (k.keepAt ?? 0)) k.now += ((k.off ?? 0) - k.now) * Math.min(1, dt * 1.6)
     let off = k.now
     // A drunk weaves across half the pavement.
     if (n.person.gait === DRUNK) off += Math.sin(this.g.time * 0.8 + n.person.seed * 40) * 0.55
@@ -921,7 +942,8 @@ export class Crowd {
     const side = -dx * c + dz * s
     if (f < -0.3 || f > 2.6 || Math.abs(side) > v.spec.size.x / 2 + 0.45) return
     const way = side > 0 ? 1 : -1
-    this.aside.set(n, { until: this.g.time + 0.8, x: -c * way, z: s * way })
+    const [ax, az] = [Math.sin(n.heading) * 0.6, Math.cos(n.heading) * 0.6]
+    this.aside.set(n, { until: this.g.time + 0.8, x: -c * way + ax, z: s * way + az })
     n.person.glance(P.copy(v.position).setY(v.position.y + 1))
   }
   /** Who steps out of the way of a slow vehicle, until when, and which way. */
@@ -1012,7 +1034,9 @@ export class Crowd {
         // Someone in front of a vehicle that creeps along steps out of its way without a fuss.
         if (v === player.vehicle || f > hz + 3 || Math.abs(side) > hx + 0.15 || playing) continue
         const way = side > 0 ? 1 : -1
-        this.aside.set(n, { until: time + 0.7, x: -c * way + s * 0.3, z: s * way + c * 0.3 })
+        // They keep walking while they drift to the edge, so nobody turns back and forth before each bumper.
+        const [ax, az] = [Math.sin(n.heading) * 0.8, Math.cos(n.heading) * 0.8]
+        this.aside.set(n, { until: time + 0.7, x: -c * way + ax, z: s * way + az })
         continue
       }
       // People make up their mind once, so you can read them and hit those who freeze.
@@ -1187,6 +1211,7 @@ export class Crowd {
     const dx = n.pos.x - P2.x
     const dz = n.pos.z - P2.z
     k.now = THREE.MathUtils.clamp(dz * P2.dx - dx * P2.dz, -9, 9)
+    k.keepAt = this.g.time + 3
     k.s = THREE.MathUtils.clamp(k.s + dx * P2.dx + dz * P2.dz, 0, w.edgeLen[k.edge])
   }
 

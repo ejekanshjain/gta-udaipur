@@ -191,7 +191,13 @@ for (const [name, x, z] of PLACES) {
     vehicle: null,
     health: 100,
     person: body('shirt_1'),
-    push() {}
+    push() {},
+    knock() {},
+    hurt() {
+      total['hero run over'] = (total['hero run over'] ?? 0) + 1
+      where['hero run over'] ??= []
+      where['hero run over'].push(name)
+    }
   }
   const quiet = new Proxy({}, { get: () => () => undefined })
   const g = {
@@ -310,6 +316,7 @@ for (const [name, x, z] of PLACES) {
   g.crowd.populate()
 
   const track = new Map<Npc, number[][]>()
+  const turned = new Map<Npc, { way: number; at: number[] }>()
   const said = new Map<string, number>()
   let phase = 'calm'
   const hit = (kind: string, id: number, n: Npc, note = '') => {
@@ -375,6 +382,14 @@ for (const [name, x, z] of PLACES) {
         last = Math.sign(d)
       }
       const plays = g.life.owns(n)
+      // Three turns right round within ten seconds is pacing. One is only a change of mind.
+      const t = turned.get(n) ?? { way: n.heading, at: [] }
+      turned.set(n, t)
+      if (Math.cos(n.heading - t.way) < -0.6 && pace > 0.3) {
+        t.way = n.heading
+        t.at = [...t.at.filter(a => g.time - a < 10), g.time]
+        if (t.at.length > 2 && !plays) hit('paces to and fro', id, n)
+      }
       if (pace > 0.45 && gone < 0.45 && !plays) hit('marches on the spot', id, n)
       if (Math.abs(way) > 5.5 && gone < 2.5 && !plays) hit('turns in circles', id, n)
       if (flips > 4 && !plays) hit('shakes', id, n, `${flips}`)

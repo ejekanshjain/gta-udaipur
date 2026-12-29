@@ -107,6 +107,10 @@ export class Npc {
       this.wallAt = this.g.time + (speed > 2.5 ? 0.24 : 0.14) + (this.person.seed % 1) * 0.05
       this.steer(want, Math.min(speed, d * 3), past ? 1e9 : x, z)
     }
+    if (past && speed <= 2.5 && this.wavers(want + this.wall)) {
+      this.halt(dt)
+      return d
+    }
     // Walkers bend their way gently. Only those who run change it at once.
     this.bend += (this.wall - this.bend) * Math.min(1, dt * (speed > 2.5 ? 9 : 5))
     this.turn(want + this.bend, dt, speed > 2.5 ? 7 : 5)
@@ -114,6 +118,20 @@ export class Npc {
     this.advance(dt)
     return d
   }
+
+  /** Whether a walker would turn right round again so soon after the last time. They wait a moment instead of pacing. */
+  private wavers(way: number) {
+    const { time } = this.g
+    const off = Math.abs(Math.atan2(Math.sin(way - this.heading), Math.cos(way - this.heading)))
+    if (off < 1) this.about = false
+    if (off < 2 || this.about) return false
+    if (time < this.aboutAt) return true
+    this.about = true
+    this.aboutAt = time + 4
+    return false
+  }
+  private about = false
+  private aboutAt = 0
 
   /** Picks the smallest turn that leads past walls and bodies, and slows down when none does. */
   private steer(want: number, speed: number, x: number, z: number) {
@@ -160,7 +178,8 @@ export class Npc {
     }
     this.wall = best
     if (risk > 0.35) this.ease = 1.25 - risk
-    if (least > 6) this.ease = Math.min(this.ease, 0.4)
+    // Shut in on every side, a walker stands and waits. Whoever runs squeezes through.
+    if (least > 6) this.ease = mood === 'calm' ? 0 : Math.min(this.ease, 0.4)
   }
 
   /** Turns smoothly towards a heading. */
