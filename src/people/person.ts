@@ -2205,7 +2205,13 @@ export class Person {
       const want = clamp(level - e[13], -0.4, 0.4) / scale
       plant[i] += (want - plant[i]) * Math.min(1, dt * (touch ? 22 : 13))
       s.tilt += (tilt * clamp(1 - rise * 9, 0, 1) - s.tilt) * Math.min(1, dt * 14)
-      low = Math.min(low, plant[i])
+      // The hips come down only as far as this leg needs to reach its foot. On a hill the leg behind stretches and
+      // the one in front bends, so a step up the street is no lunge.
+      const hip = (i ? BONE.R_Thigh : BONE.L_Thigh) * 3
+      const long = (span(pos, hip, hip + 3) + span(pos, hip + 3, hip + 6)) * 0.99
+      const flat = Math.hypot(pos[hip] - pos[foot], pos[hip + 2] - pos[foot + 2])
+      const reach = Math.sqrt(Math.max(0.01, long * long - flat * flat))
+      low = Math.min(low, pos[foot + 1] + plant[i] + reach - pos[hip + 1])
     }
     plant[2] += (low - plant[2]) * Math.min(1, dt * 12)
     if (own > 0.9) return
@@ -2778,6 +2784,9 @@ const AZ = new THREE.Vector3()
 const EMPTY = new THREE.BufferGeometry()
 const HIDDEN = new THREE.MeshBasicMaterial()
 const N = [0, 0, 0, 1]
+/** Distance between two joints, given where they start in the array. */
+const span = (p: ArrayLike<number>, a: number, b: number) =>
+  Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2])
 /** Conjugate of a stored quaternion, in a shared scratch array. */
 function NEG(a: Float32Array | number[], i: number) {
   N[0] = -a[i]
