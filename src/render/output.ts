@@ -215,7 +215,7 @@ export class Output {
         vec2 q = vUv / uUse - 0.5;
         c *= 1.0 - dot(q, q) * 0.24;
         c = mix(c, vec3(lum(c)) * vec3(1.0, 0.94, 0.88), uGrey);
-        c = mix(c, vec3(0.45, 0.0, 0.0), uRed * smoothstep(0.12, 0.5, dot(q, q) * 1.6));
+        c = mix(c, vec3(0.45, 0.0, 0.0), uRed * smoothstep(0.3, 0.8, dot(q, q) * 1.6));
         gl_FragColor = vec4(c, 1.0);
       }`,
       {
