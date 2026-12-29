@@ -116,7 +116,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 
 ## Hero Moves Still Drawn by Hand
 
-Punches, the hook, both kicks, bat and blade swings, both jumps, the fall, the overhand throw, and both get-ups play recorded motion now. Walking, running, crouching, rolling, landing, swimming, flinching, and the pistol did already. The rest is still posed by hand.
+Punches, the hook, both kicks, bat and blade swings, the jump from standing, the fall, the overhand throw, and both get-ups play recorded motion now. A jump follows its flight instead of a clock: the standing jump is CMU 16_03 read by the share of the flight behind it, and a running leap is the run cycle stretched from push-off to the next footfall, with knee, heel, and arms shaped in code. Walking, running, crouching, rolling, landing, swimming, flinching, and the pistol did already. The rest is still posed by hand.
 
 - Start, turn on the spot, and the pivot blend walk cycles in code. The hero's stop plays a recorded one (CMU 16_57) by the distance left, and the same take serves a walk, a jog, and a sprint. No recorded start exists: the free libraries hold none, and CMU walks begin mid-stride. CMU 16_33 is a slow walk to a stop, and CMU 69_16 to 69_19 turn on the spot. One foot still shuffles 7 to 14 cm when the stop fades into the idle stance.
 - Guard stance, block, stomp, grab, knee, and takedown. Next after hit reactions and the starts and stops, in that order.
@@ -127,6 +127,9 @@ Punches, the hook, both kicks, bat and blade swings, both jumps, the fall, the o
 
 Check these, which nobody has seen:
 
+- A drop of more than 2 m still ends in the old deep crouch clip. It was not filmed after the jump changed.
+- Jumps while carrying or aiming a weapon, in a crouch, and as Meera. Only Veer was filmed, unarmed.
+- Steps on a hill are as long as on the flat. Shorter steps need the feet to follow a quicker beat without sliding.
 - Get-ups on a slope and against a wall. The body now stands up 0.85 m behind where a face-down body lay.
 - The uppercut does not exist. The free boxing capture has one, but nobody cut it out.
 
