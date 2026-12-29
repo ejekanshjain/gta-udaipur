@@ -239,7 +239,7 @@ export class Player {
   /** Finds the closest open spot when a fall ends inside a wall. */
   private unwedge() {
     const { g, pos } = this
-    if (!g.solidAt(pos.x, pos.z, pos.y - 0.3)) return
+    if (!g.solidAt(pos.x, pos.z, pos.y - 0.3) && !this.indoors(pos.x, pos.z, pos.y)) return
     for (let r = 0.6; r < 6; r += 0.6)
       for (let a = 0; a < 6.28; a += 0.52) {
         const x = pos.x + Math.sin(a) * r
@@ -1538,9 +1538,15 @@ export class Player {
   }
   private thudAt = 0
 
+  /** Whether a point on the ground lies within the walls of a house. The solids are hollow, so nothing else tells. */
+  private indoors(x: number, z: number, y: number) {
+    return this.g.occupancy.blocked(x, z) && y - this.g.ground.at(x, z) < 2.2
+  }
+
   /** Whether a person fits at a point: no wall, and no vehicle other than v. */
   private fits(v: Vehicle, at: THREE.Vector3) {
-    if (this.g.solidAt(at.x, at.z, v.position.y)) return false
+    if (this.g.solidAt(at.x, at.z, v.position.y) || this.indoors(at.x, at.z, v.position.y))
+      return false
     for (const o of this.g.fleet.all) if (o !== v && !o.dead && o.gap(at) < 0.25) return false
     return true
   }

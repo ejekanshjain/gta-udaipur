@@ -143,6 +143,40 @@ function farCopy(
   }
 }
 
+/** How much of a house corner the solid leaves out, along each wall. */
+const EASE = 0.2
+
+/**
+ * An outline whose free corners are cut off a little, so whoever runs into the edge of a corner slips past it instead of
+ * running on the spot. taken tells where the house next door stands, because two walls in a row share no corner.
+ */
+export function eased(p: readonly Point[], taken: (x: number, z: number) => boolean): Point[] {
+  const out: Point[] = []
+  const area = p.reduce((t, a, i) => {
+    const b = p[(i + 1) % p.length]
+    return t + a[0] * b[1] - b[0] * a[1]
+  }, 0)
+  p.forEach((b, i) => {
+    const a = p[(i + p.length - 1) % p.length]
+    const c = p[(i + 1) % p.length]
+    const [ax, az] = [b[0] - a[0], b[1] - a[1]]
+    const [cx, cz] = [c[0] - b[0], c[1] - b[1]]
+    const [la, lc] = [Math.hypot(ax, az), Math.hypot(cx, cz)]
+    const turn = ((ax * cz - az * cx) / (la * lc)) * Math.sign(area)
+    const [ux, uz, vx, vz] = [ax / la, az / la, cx / lc, cz / lc]
+    if (
+      la < 1 ||
+      lc < 1 ||
+      turn < 0.6 ||
+      taken(b[0] + ux * 0.3 + vx * 0.3, b[1] + uz * 0.3 + vz * 0.3) ||
+      taken(b[0] - vx * 0.3 - ux * 0.3, b[1] - vz * 0.3 - uz * 0.3)
+    )
+      out.push(b)
+    else out.push([b[0] - ux * EASE, b[1] - uz * EASE], [b[0] + vx * EASE, b[1] + vz * EASE])
+  })
+  return out
+}
+
 export class Solid {
   readonly pos: number[] = []
   readonly index: number[] = []
@@ -343,7 +377,11 @@ export class Tiler {
       addBuilding(site, b)
       let low = 1e9
       for (const [x, z] of b.pts) low = Math.min(low, g(x, z))
-      solid.prism(b.pts, low - 1, baseHeight(b, g) + buildingHeight(b))
+      solid.prism(
+        eased(b.pts, (x, z) => this.built.blocked(x, z)),
+        low - 1,
+        baseHeight(b, g) + buildingHeight(b)
+      )
     }
     const within = (x: number, z: number) => x >= ox && x < ox + 256 && z >= oz && z < oz + 256
     this.street.dress({ m, solid, lamps, within }, ox, oz)

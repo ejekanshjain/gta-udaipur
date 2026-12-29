@@ -2,10 +2,13 @@ import type { Point } from '../data'
 import { L } from '../layers'
 import { GOLD, hex, MeshBuilder, type Rgb, shade } from '../mesh'
 import { noise } from '../rand'
-import { Solid } from '../tile'
+import { eased, Solid } from '../tile'
 
 export type V3 = [number, number, number]
 type Pair = readonly [number, number]
+
+/** Landmarks stand alone, so every corner of theirs is a free one. */
+const OPEN = () => false
 
 /** Shared stone, plaster, and metal colours, sampled from daylight photos of the city. */
 export const TONE = {
@@ -291,7 +294,7 @@ export class Kit {
   }
 
   private keep(p: readonly Point[], y0: number, y1: number, solid = true) {
-    if (solid) this.s.prism(p, y0, y1)
+    if (solid) this.s.prism(eased(p, OPEN), y0, y1)
     const xs = p.map(q => q[0])
     const zs = p.map(q => q[1])
     this.blocks.push({
@@ -1529,7 +1532,7 @@ export class Kit {
     const foot = grow(p, 0.22)
     this.m.prism(foot, y, y + plinth, L.WHITE, tone)
     this.m.cap(foot, y + plinth, L.MARBLE, tone)
-    if (opt.solid !== false) this.s.prism(foot, y, y + plinth)
+    if (opt.solid !== false) this.s.prism(eased(foot, OPEN), y, y + plinth)
     const b = y + plinth
     const t = Math.max(0.12, half * 0.09)
     for (let i = 0; i < n; i++) {
@@ -1600,7 +1603,7 @@ export class Kit {
   ) {
     this.m.prism(p, y0, y1, side, sideTone, 1 / 3)
     this.m.cap(p, y1, layer, tone, uv)
-    this.s.prism(p, y0, y1)
+    this.s.prism(eased(p, OPEN), y0, y1)
   }
 
   /** Steps that climb from offset o0 at y0 to offset o1 at y1. Collision is a smooth ramp. */
