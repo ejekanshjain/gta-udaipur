@@ -25,6 +25,8 @@ export type VehicleKind =
   | 'scorpio'
   | 'fortuner'
   | 'sports'
+  | 'muscle'
+  | 'tuner'
   | 'bus'
   | 'minibus'
   | 'truck'

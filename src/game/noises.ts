@@ -13,7 +13,7 @@ const JEEPS: VehicleKind[] = [
   'ambulance',
   'omni'
 ]
-const RICH: VehicleKind[] = ['fortuner', 'sports', 'sedan']
+const RICH: VehicleKind[] = ['fortuner', 'sports', 'muscle', 'tuner', 'sedan']
 const DIESELS: VehicleKind[] = [
   ...['bolero', 'police', 'thar', 'jeep', 'scorpio', 'fortuner', 'tempo', 'ambulance'],
   ...['ambassador', 'bus', 'minibus', 'truck', 'tanker', 'digger', 'tractor']

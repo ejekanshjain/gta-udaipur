@@ -400,6 +400,48 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 2.1,
     kick: 0.9
   }),
+  /** Heavy, with far more pull than its rear tyres can hold. */
+  muscle: tune({
+    bend: 15,
+    pull: 7.6,
+    power: 165,
+    brake: 9,
+    grip: 1.12,
+    loose: 0.42,
+    lock: 0.68,
+    spring: 1.6,
+    damp: 0.4,
+    mass: 0.46,
+    ahead: 0.08,
+    level: 0.8,
+    drive: 'rear',
+    slide: 0.36,
+    lean: 0.0044,
+    nod: 0.0052,
+    rock: 1.35,
+    kick: 1.5
+  }),
+  /** Light and quick to turn, with a tail that steps out on the handbrake and comes back. */
+  tuner: tune({
+    bend: 20,
+    pull: 7.4,
+    power: 172,
+    brake: 10.6,
+    grip: 1.3,
+    loose: 0.34,
+    lock: 0.72,
+    spring: 2.1,
+    damp: 0.48,
+    mass: 0.4,
+    level: 0.88,
+    drive: 'all',
+    gears: 6,
+    slide: 0.34,
+    lean: 0.0024,
+    nod: 0.0026,
+    rock: 1.9,
+    kick: 0.8
+  }),
   bus: tune({
     bend: 9.5,
     pull: 2.9,
@@ -851,6 +893,26 @@ const ROWS: Record<VehicleKind, Row> = {
     cabin(0.38, 0.08, 0.02),
     [[-0.38, 0.44, 0.45], 0.14]
   ],
+  muscle: [
+    'Sirohi V8',
+    'car',
+    [1.94, 1.36, 4.9],
+    1720,
+    235,
+    [6, 1.7],
+    cabin(0.36, 0.32, -0.12),
+    [[-0.36, 0.84, 0.32], 0.17]
+  ],
+  tuner: [
+    'Baaz Turbo',
+    'car',
+    [1.9, 1.32, 4.44],
+    1290,
+    248,
+    [5.6, 1.6],
+    cabin(0.35, 0.25, -0.08),
+    [[-0.35, 0.78, 0.36], 0.15]
+  ],
   bus: [
     'Rajasthan Transport',
     'heavy',
@@ -1229,6 +1291,18 @@ const PAINT: Partial<Record<VehicleKind, [number, number][]>> = {
     [0xd98a06, 2],
     [0x0f3f8f, 2],
     [0xe6e6e4, 1]
+  ],
+  muscle: [
+    [0x5e1420, 3],
+    [0xc58a16, 2],
+    [0x27503a, 2],
+    [0xe6dcc3, 1]
+  ],
+  tuner: [
+    [0x0f7f86, 3],
+    [0xd0256f, 2],
+    [0xeeeeea, 2],
+    [0x4a2a70, 1]
   ],
   minibus: [
     [0xd9651e, 4],

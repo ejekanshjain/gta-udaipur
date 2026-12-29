@@ -18,7 +18,9 @@ const LIDS: Record<string, [from: number, to: number, half: number]> = {
   thar: [0.75, 1.66, 0.55],
   scorpio: [1.1, 1.98, 0.6],
   fortuner: [0.98, 2.05, 0.65],
-  sports: [0.98, 1.88, 0.5]
+  sports: [0.98, 1.88, 0.5],
+  muscle: [0.98, 1.98, 0.66],
+  tuner: [1.08, 1.84, 0.6]
 }
 const FLOATS = ['position', 'uv', 'tint', 'normal'] as const
 

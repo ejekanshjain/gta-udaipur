@@ -245,6 +245,8 @@ describe('steering with keys', () => {
     ['thar', 5, 10, 22, 72],
     ['fortuner', 5, 9, 21, 65],
     ['sports', 5, 7, 14, 42],
+    ['muscle', 5, 10, 21, 66],
+    ['tuner', 5, 8, 16, 48],
     ['bus', 6.5, 14, 30, 0],
     ['truck', 6.5, 13, 27, 0],
     ['minibus', 6, 13, 28, 0],

@@ -681,14 +681,16 @@ export class Game {
       if (v.dead || v.kind === 'airliner' || Math.abs(v.speed) > 4) continue
       if (Math.abs(v.position.x - at.x) > 20 || Math.abs(v.position.z - at.z) > 20) continue
       const d = v.gap(at)
-      // The vehicle a mission asks for wins over traffic that happens to pass.
-      if (d < range - 1.6 && this.markers.wants(v.position)) return { v, d }
+      // The vehicle a mission asks for, or one you called, wins over traffic that happens to pass.
+      if (d < range - 1.6 && (v === this.cheats.called || this.markers.wants(v.position)))
+        return { v, d }
       if (d < range - 1.6 && (!best || d < best.d)) best = { v, d }
     }
     return best
   }
 
   onBoard(v: Vehicle) {
+    this.cheats.called = null
     this.engine?.e.stop()
     this.engine = null
     this.combat.seated()
@@ -1565,7 +1567,8 @@ export class Game {
       // The driver lifts off between gears.
       load: 'shift' in v.sim && v.sim.shift > 0 ? 0.05 : Math.abs(v.input.throttle),
       at: null,
-      gain: this.talk.shouted ? 0.6 : 1
+      gain: this.talk.shouted ? 0.6 : 1,
+      pitch: this.ambience.pitchOf(v.kind)
     })
   }
 

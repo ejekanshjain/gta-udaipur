@@ -187,6 +187,8 @@ export class Fleet {
     const age = hash(seed, 5, 23)
     const clean =
       kind === 'sports' ||
+      kind === 'muscle' ||
+      kind === 'tuner' ||
       kind === 'fortuner' ||
       kind === 'airliner' ||
       kind === 'plane' ||

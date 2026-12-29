@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { VehicleKind } from '../vehicles'
+import { SPECS, type Vehicle, type VehicleKind } from '../vehicles'
 import { byCode, byNumber, byPad, type Cheat, CodeBuffer, PADS } from './codes'
 import type { Game } from './game'
 import { gamepad } from './gamepad'
@@ -10,6 +10,15 @@ import { IDS, spec, type WeaponId } from './weapons/data'
 
 const VEHICLES: Record<string, VehicleKind> = {
   DHAANSU: 'sports',
+  GADGADAHAT: 'muscle',
+  SANSANI: 'tuner',
+  LAALBATTI: 'ambassador',
+  VIDHAYAK: 'fortuner',
+  BICHHU: 'scorpio',
+  DAROGA: 'police',
+  BACHAO: 'ambulance',
+  HORNPLEASE: 'truck',
+  KHUDAI: 'digger',
   JUNGLEE: 'thar',
   DUGDUG: 'bullet',
   OYEAUTO: 'auto',
@@ -57,6 +66,8 @@ export class Cheats {
   private reveal = false
   /** Whether a cheat helped with the mission or activity under way, which costs its record. */
   tainted = false
+  /** The vehicle you called last. Until you get in, it wins over traffic that stands closer. */
+  called: Vehicle | null = null
   private readonly buffer = new CodeBuffer()
   private readonly pressed: string[] = []
   private readonly down = new Set<number>()
@@ -248,9 +259,12 @@ export class Cheats {
     const { player, world } = g
     if (player.state !== 'foot' && player.state !== 'swim') return this.refuse('Get out first.')
     const boat = kind === 'speedBoat'
-    const far = kind === 'bus' || kind === 'plane' || kind === 'heli' ? 9 : 5
-    for (let r = far; r < (boat ? 60 : 24); r += 2.5)
+    const { size } = SPECS[kind]
+    for (let r = size.x / 2 + 1.8; r < (boat ? 60 : 24); r += 1)
       for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.1]) {
+        // It stands across your view, clear of you but close enough to get in without a step.
+        const room = [Math.cos(a) * r, Math.sin(a) * r].map(Math.abs)
+        if (!boat && Math.max(room[0] - size.x / 2, room[1] - size.z / 2) < 1.4) continue
         const h = player.heading + a
         const [x, z] = [player.pos.x + Math.sin(h) * r, player.pos.z + Math.cos(h) * r]
         const wet = world.shoreAt(x, z) < (boat ? -3 : 0)
@@ -262,6 +276,7 @@ export class Cheats {
         const v = g.fleet.spawn(kind, x, y + 0.4, z, player.heading + (boat ? 0 : Math.PI / 2))
         if (!v) return this.refuse('The street is full. Move on and try again.')
         g.traffic.loose.add(v)
+        this.called = v
         return 'Keys are inside. No questions.'
       }
     return this.refuse(boat ? 'Stand by a lake first.' : 'There is no room here.')
@@ -311,6 +326,7 @@ export class Cheats {
     }
     this.falling = false
     this.tainted = false
+    this.called = null
   }
 
   update(dt: number) {

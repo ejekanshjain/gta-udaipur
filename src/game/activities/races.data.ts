@@ -42,7 +42,9 @@ const CARS: VehicleKind[] = [
   'jeep',
   'scorpio',
   'fortuner',
-  'sports'
+  'sports',
+  'muscle',
+  'tuner'
 ]
 const BIKES: VehicleKind[] = ['bullet', 'commuter', 'scooter', 'escooter', 'oldScooter']
 

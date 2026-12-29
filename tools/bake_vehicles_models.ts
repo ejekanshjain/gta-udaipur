@@ -14,6 +14,7 @@ import {
   roofRack,
   wheelArch
 } from './bake_vehicles_code'
+import { buildMuscle, buildTuner } from './bake_vehicles_coupes'
 import type { Code } from './bake_vehicles_lib'
 import { type Build, LOOK, type Look } from './bake_vehicles_parts'
 
@@ -1312,6 +1313,20 @@ export const MODELS: Record<string, Model> = {
     },
     tris: [24000, 4000, 500],
     texture: 512
+  },
+  muscle: {
+    length: 4.9,
+    rules: [],
+    build: buildMuscle,
+    keepInside: /door/,
+    tris: [22000, 4400, 500]
+  },
+  tuner: {
+    length: 4.4,
+    rules: [],
+    build: buildTuner,
+    keepInside: /door/,
+    tris: [22000, 4400, 500]
   },
   bus: {
     source: 'citybus',

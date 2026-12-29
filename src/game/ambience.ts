@@ -14,6 +14,8 @@ const ENGINES: Partial<Record<VehicleKind, EngineKind>> = {
   erickshaw: 'electric',
   auto: 'auto',
   sports: 'sports',
+  muscle: 'sports',
+  tuner: 'sports',
   bus: 'heavy',
   minibus: 'diesel',
   truck: 'heavy',
@@ -35,6 +37,9 @@ const ENGINES: Partial<Record<VehicleKind, EngineKind>> = {
   plane: 'prop',
   heli: 'heli'
 }
+
+/** How deep an engine sounds next to others of its sort. */
+const PITCH: Partial<Record<VehicleKind, number>> = { muscle: 0.62, tuner: 1.12 }
 
 const TEMPLES: [number, number][] = [
   [26, -356],
@@ -65,6 +70,10 @@ export class Ambience {
 
   engineFor(k: VehicleKind): EngineKind {
     return ENGINES[k] ?? 'petrol'
+  }
+
+  pitchOf(k: VehicleKind) {
+    return PITCH[k] ?? 1
   }
 
   update(dt: number) {

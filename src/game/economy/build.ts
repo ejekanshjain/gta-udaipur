@@ -54,6 +54,8 @@ export const VALUE: Record<VehicleKind, number> = {
   bus: 42000,
   fortuner: 44000,
   sports: 95000,
+  muscle: 62000,
+  tuner: 58000,
   tourBoat: 20000,
   speedBoat: 34000,
   police: 0,

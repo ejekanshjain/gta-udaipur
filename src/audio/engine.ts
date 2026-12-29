@@ -29,6 +29,8 @@ export interface EngineState {
   load: number
   at: THREE.Vector3 | null
   gain?: number
+  /** Bends the whole note, below 1 for a bigger engine. */
+  pitch?: number
 }
 
 /**
@@ -125,7 +127,7 @@ export class Engine {
     this.place(o.at, near)
     if (this.panner && o.at) move(this.panner, o.at)
 
-    const f = (idle + (top - idle) * rpm) * this.spread
+    const f = (idle + (top - idle) * rpm) * this.spread * (o.pitch ?? 1)
     let i = 0
     while (i < loops.length - 2 && f > loops[i + 1][0]) i++
     const x = Math.min(
