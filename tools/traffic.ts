@@ -3,7 +3,7 @@
  * drive into each other.
  *
  * Usage: bun tools/traffic.ts [seconds]
- * It prints overlapping pairs at a time, how many touched, the share that moves, and the longest wait for each place.
+ * It prints overlapping pairs at a time, how many touched, how many ran into a cow, the share that moves, and the longest wait for each place.
  * JAM=1 parks a car across the road there.
  */
 import * as THREE from 'three'
@@ -84,7 +84,7 @@ function overlap(a: Stub, b: Stub) {
 }
 
 for (const [name, x, z] of PLACES) {
-  let [looks, pairs, touched, moving, worst] = [0, 0, 0, 0, 0]
+  let [looks, pairs, touched, moving, worst, hits] = [0, 0, 0, 0, 0, 0]
   for (dice of SEEDS) {
     const road = world.nearestRoad(x, z, 200, e => world.edgeClass[e] <= 5)
     if (!road) throw new Error(`No road near ${name}.`)
@@ -120,7 +120,9 @@ for (const [name, x, z] of PLACES) {
       },
       view: { camera, sky: { hour: 18 } },
       crowd: { all: [], areaKind: () => 'old' },
-      animals: { all: [] },
+      animals: {
+        all: [] as { position: THREE.Vector3; radius: number; heading: number; speed: number }[]
+      },
       people: {
         group: { children: { length: 999 } },
         crowdFor: () => ['a'],
@@ -139,11 +141,27 @@ for (const [name, x, z] of PLACES) {
       player.vehicle = g.fleet.spawn('hatch', road.x, y, road.z, Math.atan2(road.dx, road.dz) + 1.3)
       player.vehicle.mode = 'driven'
     }
+    // Cows stand in the lanes here, as they do in play.
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4
+      const hit = world.nearestRoad(
+        road.x + Math.sin(a) * 9 * i,
+        road.z + Math.cos(a) * 9 * i,
+        30,
+        e => world.edgeClass[e] <= 5
+      )
+      if (!hit) continue
+      const off = world.edgeWidth[hit.edge] / 2 - 0.9
+      const at = new THREE.Vector3(hit.x - hit.dz * off, 0, hit.z + hit.dx * off)
+      at.y = ground.at(at.x, at.z)
+      g.animals.all.push({ position: at, radius: 0.8, heading: i, speed: 0 })
+    }
     const traffic = new Traffic(g as unknown as Game)
     traffic.target = 42
     traffic.populate()
     const still = new Map<Vehicle, number>()
     let on = new Set<string>()
+    let gored = new Set<string>()
     for (let n = 0; n < seconds / H; n++) {
       g.time += H
       traffic.step(H / 2)
@@ -164,13 +182,29 @@ for (const [name, x, z] of PLACES) {
       near.forEach((a, i) => {
         for (const b of near.slice(i + 1)) if (overlap(a, b)) now.add(`${a.seed}:${b.seed}`)
       })
+      const cows = new Set<string>()
+      g.animals.all.forEach((a, i) => {
+        for (const b of near)
+          for (const k of [-0.7, 0, 0.7]) {
+            const x = a.position.x + Math.sin(a.heading) * k - b.position.x
+            const z = a.position.z + Math.cos(a.heading) * k - b.position.z
+            const [bs, bc] = [Math.sin(b.heading), Math.cos(b.heading)]
+            if (
+              Math.abs(x * bs + z * bc) < b.spec.size.z / 2 + 0.1 &&
+              Math.abs(x * bc - z * bs) < b.spec.size.x / 2 + 0.1
+            )
+              cows.add(`${i}:${b.seed}`)
+          }
+      })
+      for (const k of cows) if (!gored.has(k)) hits++
+      gored = cows
       pairs += now.size
       for (const k of now) if (!on.has(k)) touched++
       on = now
     }
   }
   console.log(
-    `${name.padEnd(14)} ${(pairs / looks).toFixed(2)} pairs at a time, ${(touched / SEEDS.length).toFixed(0)} touched, ` +
+    `${name.padEnd(14)} ${(pairs / looks).toFixed(2)} pairs at a time, ${(touched / SEEDS.length).toFixed(0)} touched, ${(hits / SEEDS.length).toFixed(0)} ran into a cow, ` +
       `${((moving / looks) * 100).toFixed(0)}% moving, longest wait ${worst.toFixed(0)} s`
   )
 }

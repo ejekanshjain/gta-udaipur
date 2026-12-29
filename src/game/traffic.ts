@@ -68,6 +68,8 @@ export interface Car {
   angry: number
   /** Forces its way out of a knot until this time. */
   bold: number
+  /** Until when they brush past an animal that will not move. */
+  grazes: number
   /** Keeps left for someone who hoots behind, until this time. */
   yields: number
   /** Pushes through whatever is in the way until this time. */
@@ -88,6 +90,8 @@ const PV = new THREE.Matrix4()
 
 /** Metres beside a vehicle that clear someone on foot, and how fast it passes them that close. */
 const BRUSH = 0.3
+/** Metres a second a driver edges sideways past another vehicle. */
+const EDGE = 0.7
 const CREEP = 1.8
 /** Seconds that a driver waits for a gap. After that a knot has no way out, and they push through whatever is in the way. */
 const PATIENCE = 9
@@ -629,6 +633,7 @@ export class Traffic {
         flash: 0,
         angry: 0,
         bold: 0,
+        grazes: 0,
         yields: 0,
         pushes: 0,
         barred: false,
@@ -800,6 +805,7 @@ export class Traffic {
     c.thinkAt = time + (far ? 0.28 : 0.13) + Math.random() * 0.07
     const reach = 9 + c.speed * 2.3
     if (c.blocked > 6) c.bold = time + 5
+    if (c.blocked > 3) c.grazes = time + 6
     if (c.blocked > PATIENCE) c.pushes = time + 7
     const bold = time < c.bold
     SEEN.length = 0
@@ -908,9 +914,29 @@ export class Traffic {
     for (let i = 0; i < blockers.length; i += 3)
       if (Math.abs(blockers[i] - px) < reach && Math.abs(blockers[i + 1] - pz) < reach)
         see(blockers[i], blockers[i + 1], blockers[i + 2], blockers[i + 2], 0, 0)
-    for (const a of animals.all)
-      if (Math.abs(a.position.x - px) < reach && Math.abs(a.position.z - pz) < reach)
-        see(a.position.x, a.position.z, a.radius, a.radius, 0, LIVING)
+    for (const a of animals.all) {
+      const { x, z } = a.position
+      if (Math.abs(x - px) > reach || Math.abs(z - pz) > reach) continue
+      if (a.radius < 0.5) {
+        see(x, z, a.radius, a.radius, 0, LIVING)
+        continue
+      }
+      // A cow is longer than it is wide, so drivers look at its head and its rump.
+      for (const k of [-0.75, 0.75]) {
+        const ax = x + Math.sin(a.heading) * a.radius * k
+        const az = z + Math.cos(a.heading) * a.radius * k
+        // Whoever has waited long enough brushes past its tail.
+        const wary = time < c.grazes ? 0.05 : a.radius * 0.6
+        const ahead = (ax - c.x) * hs + (az - c.z) * hc - long / 2
+        // Already beside it, they roll on. In front of it, they stop.
+        if (ahead < 0) continue
+        see(ax, az, wary, wary, 0, LIVING)
+        const beside = Math.abs((ax - c.x) * hc - (az - c.z) * hs) - wide / 2
+        if (ahead > 1 + c.speed * 1.2 || beside > wary) continue
+        const gap = ahead - wary - 0.3
+        bumper = Math.min(bumper, gap < 0.1 ? 0 : Math.max(1.2, Math.sqrt(8 * gap)))
+      }
+    }
 
     for (const o of this.g.street.carts) see(o.at.x, o.at.z, 0.6, 1.2, 0, 0)
 
@@ -1061,6 +1087,13 @@ export class Traffic {
       if (ahead < -v.spec.size.z || ahead > 4.5 || dx * s + dz * k < 0) continue
       if (Math.abs(dx * k - dz * s) > (c.v.spec.size.x + v.spec.size.z) / 2 + 1) continue
       if (v.mode !== 'rail' || this.waits.get(v)?.barred) return true
+    }
+    for (const a of this.g.animals.all) {
+      if (a.radius < 0.5 || a.speed > 0.5) continue
+      const [dx, dz] = [a.position.x - c.x, a.position.z - c.z]
+      const ahead = dx * s + dz * k - c.v.spec.size.z / 2 - a.radius
+      if (ahead < -1 || ahead > 3) continue
+      if (Math.abs(dx * k - dz * s) < c.v.spec.size.x / 2 + a.radius) return true
     }
     return false
   }
@@ -1322,6 +1355,25 @@ export class Traffic {
       c.speed += THREE.MathUtils.clamp(want - c.speed, -rate * h, rate * h)
       c.v.braking = want < c.speed - 0.4
       this.steer(c, h)
+      if (c.speed > 0.2 && room < 99) this.edge(c, h)
+    }
+  }
+
+  /** Whoever rolls along with another vehicle at the bumper edges aside, so the two pass each other with a hand's breadth. */
+  private edge(c: Car, h: number) {
+    const [s, k] = [Math.sin(c.heading), Math.cos(c.heading)]
+    for (const v of this.g.fleet.all) {
+      if (v === c.v || v.position.distanceToSquared(c.v.position) > 110) continue
+      if (Math.abs(v.position.y - c.y) > 3 || !(meets(c, v, 0) || meets(c, v, 1))) continue
+      const left = (v.position.x - c.x) * k - (v.position.z - c.z) * s > 0 ? 1 : -1
+      const go = left * EDGE * h
+      const out = left * (c.v.spec.size.x / 2 + 0.1)
+      const [x, z] = [c.x - k * go, c.z + s * go]
+      if (this.g.occupancy.blocked(x - k * out, z + s * out)) return
+      c.x = x
+      c.z = z
+      c.shift += go
+      return
     }
   }
 
