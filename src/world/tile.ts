@@ -185,16 +185,48 @@ export class Solid {
   /** A box. Steps, piles of goods, chairs, and posts that reach into a road stay passable, so nothing there stops a vehicle. */
   box(x: number, y: number, z: number, hx: number, h: number, hz: number, dx: number, dz: number) {
     if (this.onRoad(x, z, hx, hz, dx, dz)) return
-    this.prism(
-      [
-        [x - dx * hx + dz * hz, z - dz * hx - dx * hz],
-        [x + dx * hx + dz * hz, z + dz * hx - dx * hz],
-        [x + dx * hx - dz * hz, z + dz * hx + dx * hz],
-        [x - dx * hx - dz * hz, z - dz * hx + dx * hz]
-      ],
-      y,
-      y + h
-    )
+    const at = (u: number, v: number): Point => [x + dx * u + dz * v, z + dz * u - dx * v]
+    const thin = Math.min(hx, hz)
+    // Whatever stands along a house front ends in a point, so someone who runs into its end slides past.
+    // Square things and posts lose their corners for the same reason.
+    if (thin > 1.2) this.prism([at(-hx, hz), at(hx, hz), at(hx, -hz), at(-hx, -hz)], y, y + h)
+    else {
+      const cut = thin * 0.6
+      const nose = Math.min(thin, 0.5)
+      const long = Math.max(hx, hz) > thin * 1.5
+      this.prism(
+        !long
+          ? [
+              at(-hx + cut, hz),
+              at(hx - cut, hz),
+              at(hx, hz - cut),
+              at(hx, -hz + cut),
+              at(hx - cut, -hz),
+              at(-hx + cut, -hz),
+              at(-hx, -hz + cut),
+              at(-hx, hz - cut)
+            ]
+          : hx > hz
+            ? [
+                at(-hx + nose, hz),
+                at(hx - nose, hz),
+                at(hx, 0),
+                at(hx - nose, -hz),
+                at(-hx + nose, -hz),
+                at(-hx, 0)
+              ]
+            : [
+                at(0, hz),
+                at(hx, hz - nose),
+                at(hx, -hz + nose),
+                at(0, -hz),
+                at(-hx, -hz + nose),
+                at(-hx, hz - nose)
+              ],
+        y,
+        y + h
+      )
+    }
   }
 
   build(): Collision {
