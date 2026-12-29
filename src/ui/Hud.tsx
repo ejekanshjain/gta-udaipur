@@ -538,6 +538,94 @@ function Prompt() {
   )
 }
 
+/** How far the goal on the map is. A wrong turn shows as a number that grows. */
+function distance() {
+  const s = store.state
+  for (const b of s.blips) {
+    if (b.id !== 'goal') continue
+    const d = Math.hypot(b.x - s.me.x, b.z - s.me.z)
+    if (d < 100) return `${Math.round(d / 5) * 5} m`
+    return d < 995 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`
+  }
+  return ''
+}
+
+const AIM = { x: 0, z: 0 }
+
+/**
+ * Sets AIM to the point the mark leads to: 40 m along the route while the goal is far, since a straight line to it
+ * runs through houses. Close to the goal, or without a route, AIM is the goal itself.
+ */
+function aim(gx: number, gz: number) {
+  const { me, route: r } = store.state
+  AIM.x = gx
+  AIM.z = gz
+  if (!r || r.length < 4 || Math.hypot(gx - me.x, gz - me.z) < 60) return
+  // The route starts within 25 m of you, so the stretch you are on is among its first.
+  const last = Math.min(r.length - 3, 48)
+  let near = Infinity
+  let from = 0
+  let part = 0
+  for (let i = 0; i < last; i += 2) {
+    const dx = r[i + 2] - r[i]
+    const dz = r[i + 3] - r[i + 1]
+    const l = dx * dx + dz * dz
+    const t = l ? Math.max(0, Math.min(1, ((me.x - r[i]) * dx + (me.z - r[i + 1]) * dz) / l)) : 0
+    const d = (r[i] + dx * t - me.x) ** 2 + (r[i + 1] + dz * t - me.z) ** 2
+    if (d < near) {
+      near = d
+      from = i
+      part = t
+    }
+  }
+  let left = 40
+  for (let i = from; i < r.length - 3; i += 2) {
+    const dx = r[i + 2] - r[i]
+    const dz = r[i + 3] - r[i + 1]
+    const l = Math.hypot(dx, dz)
+    const t = i === from ? part : 0
+    if (l * (1 - t) >= left) {
+      AIM.x = r[i] + dx * (t + left / l)
+      AIM.z = r[i + 1] + dz * (t + left / l)
+      return
+    }
+    left -= l * (1 - t)
+  }
+}
+
+/**
+ * A mark on the top edge that slides to where the way to the goal leads, with the distance under it. At either end
+ * the way is beside or behind you.
+ */
+function Bearing() {
+  const on = useGame(s => s.blips.some(b => b.id === 'goal'))
+  const mark = useRef<HTMLDivElement>(null)
+  useFrame(() => {
+    const s = store.state
+    if (!mark.current) return
+    for (const b of s.blips) {
+      if (b.id !== 'goal') continue
+      aim(b.x, b.z)
+      // The view's angle grows to the left, so the mark moves the other way.
+      const a = Math.atan2(AIM.x - s.me.x, AIM.z - s.me.z) - Math.PI + s.view
+      const side = -Math.atan2(Math.sin(a), Math.cos(a)) / 0.9
+      mark.current.style.transform = `translateX(${(Math.max(-1, Math.min(1, side)) * 15).toFixed(2)}rem)`
+      mark.current.style.opacity = Math.abs(side) > 1 ? '0.6' : '1'
+    }
+  })
+  if (!on) return null
+  return (
+    <div className="absolute top-[0.9rem] left-1/2">
+      <div ref={mark}>
+        <div className="flex -translate-x-1/2 flex-col items-center gap-1.5">
+          <span className="bg-haldi size-[0.62rem] rotate-45 shadow-[0_0_0_0.14rem_var(--color-raat)]" />
+          <Live className="inked figures text-[0.9rem] leading-none" read={distance} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** What to do now. It steps back once you have had time to read it. */
 function Objective() {
   const text = useGame(s => s.objective)
@@ -952,6 +1040,7 @@ export function Hud() {
       <Scope />
       <Crosshair />
       <TopLeft />
+      <Bearing />
       <TopRight />
       <Minimap />
       <Vitals />

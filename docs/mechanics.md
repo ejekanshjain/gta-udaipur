@@ -143,6 +143,7 @@ Status: `none`, `basic` (works but thin), `done`, `played`.
 | Mechanic | Status | Area |
 | --- | --- | --- |
 | Missions with varied goals, checkpoints, medals, replay | done | missions |
+| A mark on the top edge that leads along the road to the goal, with the distance | done | missions |
 | Big robberies with planning, crew choice, and two approaches | done | missions |
 | Choices that change a later mission | done | missions |
 | Friends to spend time with | basic | missions |

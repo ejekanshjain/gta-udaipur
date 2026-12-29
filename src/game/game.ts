@@ -804,6 +804,11 @@ export class Game {
     n.person.root.rotation.set(0, n.heading, 0)
   }
 
+  /** Takes a goal off the map, unless something else has set its own since. */
+  dropGoal(goal: Goal) {
+    if (this.goal === goal) this.setGoal(null)
+  }
+
   /** Sets the map goal and its driving route. */
   setGoal(goal: Goal | null) {
     this.goal = goal

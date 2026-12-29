@@ -43,6 +43,7 @@ const SHOPS: { id: string; name: string; kind: Blip['kind']; x: number; z: numbe
 const REPLAY = 0.2
 /** What a new player reads before the first mission. */
 const FIRST = `Meet ${STORY[0].giver} at the yellow marker`
+const START = { x: STORY[0].x, z: STORY[0].z, label: STORY[0].giver, kind: 'mission' as const }
 
 const reach = (a: THREE.Vector3, x: number, z: number) => Math.hypot(a.x - x, a.z - z)
 
@@ -207,9 +208,15 @@ export class Missions {
       this.arrow()
       this.arrow = null
     }
+    // The mark on the top edge and the line on the map lead there too.
+    if (want === this.led) return
+    this.led = want
+    if (want) this.g.setGoal(START)
+    else this.g.dropGoal(START)
   }
 
   private arrow: (() => void) | null = null
+  private led = false
 
   /** Lights the start markers of open missions. */
   refresh(): Promise<unknown> {
