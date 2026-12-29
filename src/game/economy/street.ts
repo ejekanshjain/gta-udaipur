@@ -347,7 +347,9 @@ export class Street {
           'bad'
         )
       } else {
-        g.police.reset()
+        // The officers walk off instead of vanishing, and your hands come down. It is no escape to boast of.
+        g.police.set(0)
+        g.police.escaped = false
         g.notify('Matter Settled', 'He counts it twice and forgets your face.', 'good')
       }
       return true
