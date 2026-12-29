@@ -44,7 +44,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - For the hero's movement: low steps between 0.42 and 0.55 m, such as string beds, benches, and shop ledges, stop him. A knee-high thing should be climbed without a jump.
 - Drivers in a knot at Delhi Gate still wait up to 24 s, and rarely longer when a cow stands in the lane. `bun tools/traffic.ts` counts them. Buses and lorries never turn round behind a car left across the street. `JAM=1 bun tools/traffic.ts` shows it.
 - Vehicles in traffic still touch: 0.12 pairs at a time over five places, down from 0.22.
-- Of people who run from danger, about 18 in a round of `bun tools/crowd.ts` still turn right round three times within ten seconds. Calm walkers do so 4 times in a round, down from 14.
+- Of people who run from danger, about 18 in a round of `bun tools/crowd.ts` still turn right round three times within ten seconds. Calm walkers do so 4 to 6 times in a round, down from 14.
 - Getting out of a vehicle with the police after you once showed a pause of 480 to 700 ms, with the main thread idle and another browser on the graphics card. A run on its own showed at most 117 ms, when a group of seven people appeared. Measure it again alone.
 - The scrap yard, the garage, and the tow yard say nothing until you stand inside the shed. From the street, no prompt tells you to drive in.
 - Boarding the open jeep over its sill was filmed from the side only, not from the game camera.
