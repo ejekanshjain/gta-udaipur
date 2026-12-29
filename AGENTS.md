@@ -14,6 +14,7 @@ bun run test
 bun run check       # Biome lint and format. Run it on files you touch.
 bun run build
 bun tools/shoot.mjs my_script.mjs   # headless screenshots on the real GPU
+W=900 H=720 bun tools/shoot.mjs tools/film.mjs   # films the hero from the side in true slow motion, one row per move
 bun tools/traffic.ts                # counts traffic that drives into itself, without a browser
 bun tools/crowd.ts                  # counts people who walk through things, march on the spot, or shake, without a browser
 ```
