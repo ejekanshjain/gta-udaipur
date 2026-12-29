@@ -230,7 +230,7 @@ export function buildRoom(home: Home, y: number, city: THREE.Material) {
   return {
     y,
     group,
-    solid: { pos: new Float32Array(solid.pos), index: new Uint32Array(solid.index) },
+    solid: solid.build(),
     channel: () => {
       channel = (channel + 1) % (CHANNELS + 1)
       next = 0

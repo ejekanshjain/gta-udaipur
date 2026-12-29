@@ -78,6 +78,7 @@ export class Gear {
     const tint = { value: new THREE.Matrix3() }
     const m = new THREE.MeshStandardMaterial({ map, roughness: 0.85, side: THREE.DoubleSide })
     patch(m, 'gear', {
+      open: 'body',
       fill: true,
       uniforms: { tMask: { value: mask }, uCloth: tint },
       vertexHead: 'attribute float ao; varying float vAo;',

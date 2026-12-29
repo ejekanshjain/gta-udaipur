@@ -64,7 +64,7 @@ export const MOUNTS: Record<Ridable, Mount> = {
     wind: 9,
     body: [0.55, 0.36, 0.95],
     ends: [1.35, 1.2],
-    view: [4.4, 0.75]
+    view: [3.6, 0.75]
   },
   buffalo: {
     name: 'Kajri the Buffalo',
@@ -88,7 +88,7 @@ export const MOUNTS: Record<Ridable, Mount> = {
     wind: 12,
     body: [0.6, 0.38, 0.92],
     ends: [1.65, 1.05],
-    view: [4.5, 0.75]
+    view: [3.7, 0.75]
   },
   horse: {
     name: 'Badal the Marwari Horse',
@@ -112,7 +112,7 @@ export const MOUNTS: Record<Ridable, Mount> = {
     wind: 16,
     body: [0.55, 0.33, 1.05],
     ends: [1.3, 1],
-    view: [4.6, 0.8]
+    view: [3.8, 0.8]
   },
   camel: {
     name: 'Raju the Camel',
@@ -136,7 +136,7 @@ export const MOUNTS: Record<Ridable, Mount> = {
     wind: 20,
     body: [0.65, 0.36, 1.5],
     ends: [1.6, 1.35],
-    view: [5.8, 0.9]
+    view: [4.4, 0.9]
   },
   elephant: {
     name: 'Moti the Elephant',
@@ -160,6 +160,6 @@ export const MOUNTS: Record<Ridable, Mount> = {
     wind: 14,
     body: [1.05, 0.62, 1.6],
     ends: [1.85, 2.2],
-    view: [8, 1]
+    view: [5.6, 1]
   }
 }

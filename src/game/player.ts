@@ -169,7 +169,11 @@ export class Player {
     eye: new THREE.Vector3(),
     up: null,
     rough: 0,
-    dive: 0
+    dive: 0,
+    girth: 0.4,
+    air: false,
+    face: 0,
+    foe: null
   }
   private readonly cabinUp = new THREE.Vector3()
 
@@ -294,6 +298,9 @@ export class Player {
       t.height = v.spec.camera.height
       t.speed = v.speed
       t.pedal = Math.abs(v.input.throttle) > 0.1
+      t.girth = v.spec.size.x / 2
+      t.air = false
+      t.foe = null
       t.lean = v.spec.class === 'bike' ? 0 : v.roll
       t.nod = v.nod
       t.rough = 0
@@ -312,6 +319,10 @@ export class Player {
     t.z = p.z
     t.heading = null
     t.up = null
+    t.girth = 0.4
+    t.air = !this.grounded && this.state === 'foot'
+    t.face = this.heading
+    t.foe = this.g.combat.melee.rival
     t.climb = t.lean = t.nod = t.rough = 0
     t.pedal = false
     t.distance = this.carried?.distance ?? (this.glide ? 10 : 3.5)

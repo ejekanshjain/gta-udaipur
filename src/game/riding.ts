@@ -1321,6 +1321,10 @@ export class Riding {
     // Once the hero is up, the view comes round behind them without a key.
     t.pedal = this.phase === 'ride' && (this.want !== 0 || this.t < 2)
     t.rough = 0
+    t.girth = this.pose ? this.spec.body[1] + 0.35 : 0.4
+    t.air = false
+    t.face = this.heading
+    t.foe = null
     t.lean = this.phase === 'ride' ? clamp(-this.turning * this.speed * 0.006, -0.08, 0.08) : 0
     return t
   }

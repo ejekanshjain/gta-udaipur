@@ -268,7 +268,7 @@ let paint: THREE.MeshStandardMaterial | null = null
 export function cartMaterial() {
   if (!paint) {
     paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
-    patch(paint, 'cart')
+    patch(paint, 'cart', { open: 'thing' })
   }
   return paint
 }
@@ -288,7 +288,7 @@ export class Ropes {
 
   constructor() {
     const m = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 1 })
-    patch(m, 'rope')
+    patch(m, 'rope', { open: 'thing' })
     this.mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), m, MOST)
     this.mesh.frustumCulled = false
     this.mesh.count = 0

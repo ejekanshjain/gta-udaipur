@@ -63,7 +63,7 @@ export class Ladders {
 
   constructor(private readonly g: Game) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })
-    patch(m, 'street')
+    patch(m, 'street', { open: 'thing' })
     this.mesh = new THREE.InstancedMesh(segment(), m, SEGMENTS)
     this.mesh.count = 0
     this.mesh.frustumCulled = false

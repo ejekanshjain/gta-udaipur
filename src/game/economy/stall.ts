@@ -66,6 +66,7 @@ export function hangSign(name: string, hindi: string, paint: string, wide: numbe
   const map = board(name, hindi, paint)
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.6 })
   patch(material, 'shop-board', {
+    open: 'thing',
     emissive: 'totalEmissiveRadiance += diffuseColor.rgb * uNight * 0.5;'
   })
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide * 0.175), material)
@@ -163,6 +164,8 @@ export function buildStall(shop: Shop, y: number, city: THREE.Material) {
     solid.box(ux, y - 0.4, uz, 0.06, 3, DEPTH / 2, s.dx, s.dz)
   }
 
+  // Posts and roofs open up in front of the lens, as they do along the street.
+  solid.soften(m, () => y)
   return finish(shop, m, solid, city, y + 2.96, HALF * 2 + 0.1)
 }
 
@@ -349,6 +352,8 @@ export function buildShed(
     for (let k = 0; k < n; k++) m.lathe(x, y + k * 0.2, z, tyre, 14, L.PAINT, [34, 34, 36])
     solid.box(x, y, z, 0.33, n * 0.2, 0.33, s.dx, s.dz)
   }
+  // Posts and roofs open up in front of the lens, as they do along the street.
+  solid.soften(m, () => y)
   return finish(shop, m, solid, city, y + 4.55, half * 1.7)
 }
 
@@ -372,7 +377,7 @@ function finish(
   group.add(body, sign.mesh)
   return {
     group,
-    solid: { pos: new Float32Array(solid.pos), index: new Uint32Array(solid.index) },
+    solid: solid.build(),
     dispose() {
       body.geometry.dispose()
       sign.dispose()

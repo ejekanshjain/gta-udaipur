@@ -73,7 +73,9 @@ export const PARK_STRIDE = 5
 export interface Collision {
   pos: Float32Array
   index: Uint32Array
-  /** Where the shapes begin in index that stop nothing but the camera, such as awnings. */
+  /** Where the small shapes begin in index: posts, goods, and trunks, which stop bodies but never the camera. */
+  smalls?: number
+  /** Where the shapes begin that stop nobody: awnings and balconies, which only a rider up on an animal steers clear of. */
   shades?: number
 }
 
@@ -177,10 +179,82 @@ export function eased(p: readonly Point[], taken: (x: number, z: number) => bool
   return out
 }
 
+/**
+ * Whether a shape of this size stops the camera as a house does: a kiosk or a pier, a wall or a fence, a plinth or a
+ * flight of steps. Anything smaller stops bodies only, and the picture opens it up in front of the lens.
+ */
+const stops = (hx: number, h: number, hz: number) => {
+  const least = Math.min(hx, hz)
+  const most = Math.max(hx, hz)
+  return (
+    (h >= 2.2 && least >= 0.45) ||
+    (h >= 1.5 && most >= 1.5) ||
+    (h < 1.5 && most >= 1.2 && least >= 0.3)
+  )
+}
+
+/** Metres around a large shape that still count as part of it. The camera keeps this far from walls. */
+const SKIN = 0.3
+const CELL = 16
+
+/** Squared distance from a point to a triangle, each as x, y, z. */
+function toTriangle(p: readonly number[], a: number[], b: number[], c: number[]) {
+  const sub = (u: readonly number[], v: readonly number[]) => [
+    u[0] - v[0],
+    u[1] - v[1],
+    u[2] - v[2]
+  ]
+  const dot = (u: number[], v: number[]) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
+  const ab = sub(b, a)
+  const ac = sub(c, a)
+  const ap = sub(p, a)
+  const d1 = dot(ab, ap)
+  const d2 = dot(ac, ap)
+  let v = 0
+  let w = 0
+  if (d1 <= 0 && d2 <= 0) v = w = 0
+  else {
+    const bp = sub(p, b)
+    const d3 = dot(ab, bp)
+    const d4 = dot(ac, bp)
+    const cp = sub(p, c)
+    const d5 = dot(ab, cp)
+    const d6 = dot(ac, cp)
+    const vc = d1 * d4 - d3 * d2
+    const vb = d5 * d2 - d1 * d6
+    const va = d3 * d6 - d5 * d4
+    if (d3 >= 0 && d4 <= d3) [v, w] = [1, 0]
+    else if (d6 >= 0 && d5 <= d6) [v, w] = [0, 1]
+    else if (vc <= 0 && d1 >= 0 && d3 <= 0) [v, w] = [d1 / (d1 - d3), 0]
+    else if (vb <= 0 && d2 >= 0 && d6 <= 0) [v, w] = [0, d2 / (d2 - d6)]
+    else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+      w = (d4 - d3) / (d4 - d3 + (d5 - d6))
+      v = 1 - w
+    } else {
+      const k = 1 / (va + vb + vc)
+      v = vb * k
+      w = vc * k
+    }
+  }
+  const q = [
+    ap[0] - ab[0] * v - ac[0] * w,
+    ap[1] - ab[1] * v - ac[1] * w,
+    ap[2] - ab[2] * v - ac[2] * w
+  ]
+  return dot(q, q)
+}
+
+/** Collects simplified shapes for physics, and knows which of them are large enough to stop the camera. */
 export class Solid {
   readonly pos: number[] = []
   readonly index: number[] = []
+  private readonly small: number[] = []
   private readonly shades: (readonly number[])[] = []
+  /** Large upright shapes: outline, height range, and bounds in x and z. */
+  private readonly blocks: { p: readonly Point[]; y0: number; y1: number; b: number[] }[] = []
+  /** Large flat shapes, as four corners each. */
+  private readonly slabs: number[][][] = []
+  private cells: Map<number, { blocks: number[]; slabs: number[] }> | null = null
 
   /** gap gives the metres from a point to the edge of the nearest road, below 0 on it. */
   constructor(private readonly gap?: (x: number, z: number) => number) {}
@@ -194,36 +268,68 @@ export class Solid {
     return false
   }
 
-  quad(a: number[], b: number[], c: number[], d: number[]) {
+  private face(to: number[], a: number[], b: number[], c: number[], d: number[]) {
     const i = this.pos.length / 3
     this.pos.push(...a, ...b, ...c, ...d)
-    this.index.push(i, i + 1, i + 2, i, i + 2, i + 3)
+    to.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
 
-  /** A cloth or tin roof over the pavement. You walk under it, and the camera stays out of it. */
+  /** A deck, a ramp, or a parapet. */
+  quad(a: number[], b: number[], c: number[], d: number[]) {
+    this.face(this.index, a, b, c, d)
+    this.slabs.push([a, b, c, d])
+    this.cells = null
+  }
+
+  /** A cloth or tin roof over the pavement, or a balcony. You walk under it, and the picture opens it up for the camera. */
   shade(...corners: (readonly number[])[]) {
     this.shades.push(...corners)
   }
 
-  prism(p: readonly Point[], y0: number, y1: number) {
+  /** An upright shape on an outline. small leaves the camera free to pass, whatever its size. */
+  prism(p: readonly Point[], y0: number, y1: number, small = false) {
+    const b = [1e9, 1e9, -1e9, -1e9]
+    for (const [x, z] of p) {
+      b[0] = Math.min(b[0], x)
+      b[1] = Math.min(b[1], z)
+      b[2] = Math.max(b[2], x)
+      b[3] = Math.max(b[3], z)
+    }
+    const to =
+      small || !stops((b[2] - b[0]) / 2, y1 - y0, (b[3] - b[1]) / 2) ? this.small : this.index
     for (let i = 0; i < p.length; i++) {
       const a = p[i]
-      const b = p[(i + 1) % p.length]
-      this.quad([b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]])
+      const c = p[(i + 1) % p.length]
+      this.face(to, [c[0], y0, c[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [c[0], y1, c[1]])
     }
     const s = this.pos.length / 3
     for (const [x, z] of p) this.pos.push(x, y1, z)
-    for (const [a, b, c] of triangulate(p)) this.index.push(s + a, s + c, s + b)
+    for (const [i, j, k] of triangulate(p)) to.push(s + i, s + k, s + j)
+    if (to === this.small) return
+    this.blocks.push({ p, y0, y1, b })
+    this.cells = null
   }
 
   /** A box. Steps, piles of goods, chairs, and posts that reach into a road stay passable, so nothing there stops a vehicle. */
-  box(x: number, y: number, z: number, hx: number, h: number, hz: number, dx: number, dz: number) {
+  box(
+    x: number,
+    y: number,
+    z: number,
+    hx: number,
+    h: number,
+    hz: number,
+    dx: number,
+    dz: number,
+    small = false
+  ) {
     if (this.onRoad(x, z, hx, hz, dx, dz)) return
     const at = (u: number, v: number): Point => [x + dx * u + dz * v, z + dz * u - dx * v]
     const thin = Math.min(hx, hz)
     // Whatever stands along a house front ends in a point, so someone who runs into its end slides past.
     // Square things and posts lose their corners for the same reason.
-    if (thin > 1.2) this.prism([at(-hx, hz), at(hx, hz), at(hx, -hz), at(-hx, -hz)], y, y + h)
+    // The outline of a turned box has wider bounds than the box itself, so its own size decides.
+    const lets = small || !stops(hx, h, hz)
+    if (thin > 1.2) this.prism([at(-hx, hz), at(hx, hz), at(hx, -hz), at(-hx, -hz)], y, y + h, lets)
     else {
       const cut = thin * 0.6
       const nose = Math.min(thin, 0.5)
@@ -258,19 +364,90 @@ export class Solid {
                 at(-hx, hz - nose)
               ],
         y,
-        y + h
+        y + h,
+        lets
       )
     }
   }
 
-  build(): Collision {
-    const shades = this.index.length
-    for (let i = 0; i < this.shades.length; i += 4) {
-      const at = this.pos.length / 3
-      for (const p of this.shades.slice(i, i + 4)) this.pos.push(...p)
-      this.index.push(at, at + 1, at + 2, at, at + 2, at + 3)
+  private sort() {
+    const cells = new Map<number, { blocks: number[]; slabs: number[] }>()
+    const put = (kind: 'blocks' | 'slabs', i: number, b: number[]) => {
+      for (let cx = Math.floor((b[0] - SKIN) / CELL); cx <= Math.floor((b[2] + SKIN) / CELL); cx++)
+        for (
+          let cz = Math.floor((b[1] - SKIN) / CELL);
+          cz <= Math.floor((b[3] + SKIN) / CELL);
+          cz++
+        ) {
+          const k = cx * 65536 + cz
+          let c = cells.get(k)
+          if (!c) {
+            c = { blocks: [], slabs: [] }
+            cells.set(k, c)
+          }
+          c[kind].push(i)
+        }
     }
-    return { pos: new Float32Array(this.pos), index: new Uint32Array(this.index), shades }
+    for (const [i, s] of this.blocks.entries()) put('blocks', i, s.b)
+    for (const [i, q] of this.slabs.entries())
+      put('slabs', i, [
+        Math.min(...q.map(c => c[0])),
+        Math.min(...q.map(c => c[2])),
+        Math.max(...q.map(c => c[0])),
+        Math.max(...q.map(c => c[2]))
+      ])
+    return cells
+  }
+
+  /** Marks what a mesh draws clear of the ground and of every large shape, so the picture can open it up in front of the lens. */
+  soften(m: MeshBuilder, ground: (x: number, z: number) => number) {
+    m.soften((x, y, z) => y < ground(x, z) + SKIN || this.holds(x, y, z))
+  }
+
+  /** Whether a point lies in or right on a shape that stops the camera. */
+  private holds(x: number, y: number, z: number) {
+    this.cells ??= this.sort()
+    const c = this.cells.get(Math.floor(x / CELL) * 65536 + Math.floor(z / CELL))
+    if (!c) return false
+    for (const i of c.blocks) {
+      const { p, y0, y1, b } = this.blocks[i]
+      if (y > y1 + SKIN || y < y0 - SKIN) continue
+      if (x < b[0] - SKIN || z < b[1] - SKIN || x > b[2] + SKIN || z > b[3] + SKIN) continue
+      let inside = false
+      for (let j = 0, k = p.length - 1; j < p.length; k = j++) {
+        const [ax, az] = p[j]
+        const [bx, bz] = p[k]
+        if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside
+        const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1
+        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2))
+        if ((x - ax - (bx - ax) * t) ** 2 + (z - az - (bz - az) * t) ** 2 < SKIN * SKIN) return true
+      }
+      if (inside) return true
+    }
+    const at = [x, y, z]
+    for (const i of c.slabs) {
+      const [q0, q1, q2, q3] = this.slabs[i]
+      if (toTriangle(at, q0, q1, q2) < SKIN * SKIN || toTriangle(at, q0, q2, q3) < SKIN * SKIN)
+        return true
+    }
+    return false
+  }
+
+  build(): Collision {
+    const pos = [...this.pos]
+    const index = [...this.index, ...this.small]
+    const shades = index.length
+    for (let i = 0; i < this.shades.length; i += 4) {
+      const s = pos.length / 3
+      for (const p of this.shades.slice(i, i + 4)) pos.push(...p)
+      index.push(s, s + 1, s + 2, s, s + 2, s + 3)
+    }
+    return {
+      pos: new Float32Array(pos),
+      index: new Uint32Array(index),
+      smalls: this.index.length,
+      shades
+    }
   }
 }
 
@@ -396,8 +573,10 @@ export class Tiler {
       const k = trees[i]
       if (k === TREE.bush || k === TREE.flower || k === TREE.dry) continue
       const s = trees[i + 4]
-      solid.box(trees[i + 1], trees[i + 2] - 0.5, trees[i + 3], 0.22 * s, 4, 0.22 * s, 1, 0)
+      solid.box(trees[i + 1], trees[i + 2] - 0.5, trees[i + 3], 0.22 * s, 4, 0.22 * s, 1, 0, true)
     }
+    // Whatever stands free of the houses and off the ground opens up in front of the lens.
+    solid.soften(m, (x, z) => sample(grid, SIDE, (x - ox) / STEP, (z - oz) / STEP))
     // The ground comes after the houses that hide it.
     m.seed = 0
     this.roads(m, ox, oz, 256, grid, SIDE, 1, solid)

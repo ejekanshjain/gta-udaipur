@@ -262,7 +262,7 @@ export class Site {
       map.needsUpdate = true
     })
     const material = new THREE.MeshStandardMaterial({ map, roughness: 0.8 })
-    patch(material, 'hoarding')
+    patch(material, 'hoarding', { open: 'thing' })
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 6.4), material)
     m.position.set(SITE.x + 20.4, gy + 3.9, SITE.z + 9)
     m.castShadow = true

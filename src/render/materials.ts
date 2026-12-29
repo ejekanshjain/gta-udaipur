@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { L } from '../world/layers'
-import type { MeshData } from '../world/mesh'
+import { type MeshData, SOFT } from '../world/mesh'
 import type { Atlas } from './atlas'
 import { patch, shared } from './shared'
 
@@ -32,9 +32,12 @@ float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.3
 /** Widens wires, waves flags, and hands the tint and layer on. */
 const CITY_VERTEX = /* glsl */ `
       vTint = tint; vTile = uv; vMeta = meta;
-      if (meta.w > 0.5) {
+      // The last value holds the thickness of a wire, and ${SOFT} more for what may open up in front of the lens.
+      vMeta.w = step(${SOFT}.0 - 0.5, meta.w);
+      float wire = meta.w - vMeta.w * ${SOFT}.0;
+      if (wire > 0.5) {
         // A wire thinner than a pixel breaks into dots that crawl. Keep it a pixel wide, and paler for being thinner.
-        float r = meta.w / 1000.0;
+        float r = wire / 1000.0;
         vec3 eye = cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz;
         float least = 0.55 * uPixel * length(eye);
         float wide = max(least, r);
@@ -49,10 +52,6 @@ const CITY_VERTEX = /* glsl */ `
         if (least > r) {
           vTint.rgb = mix(vTint.rgb, vec3(0.72), 0.5 * (1.0 - r / least));
         }
-      }
-      if (abs(meta.x - ${L.GOODS}.0) < 0.5 && transformed.y > cameraPosition.y - 0.9) {
-        // Cloth that hangs before a shop lifts like a curtain while the lens passes, or it would fill the picture.
-        transformed.y += 1.7 * smoothstep(1.3, 0.75, length(transformed.xz - cameraPosition.xz));
       }
       if (meta.z > 0.5) {
         float w = meta.z / 255.0;
@@ -151,6 +150,8 @@ export function cityMaterial(
       ${PERTURB}
       ${detail ? RELIEF : ''}`,
     map: /* glsl */ `
+      // A pole, an awning, or a pile of goods never blocks the view. A triangle that starts on a wall stays whole near it.
+      if (vMeta.w > 0.3 && opened(lensGap(vWorld, 0.8, uOpen.w, uOpenEnd.x))) discard;
       float layer = floor(vMeta.x + 0.5);
       vec2 tile = vTile;
       vec2 gx = dFdx(vTile), gy = dFdy(vTile);
@@ -207,9 +208,26 @@ export function cityDepthMaterial() {
   m.onBeforeCompile = s => {
     s.uniforms.uTime = shared.uTime
     s.uniforms.uPixel = shared.uPixel
+    s.uniforms.uOpen = shared.uOpen
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime;\n${VERT_HEAD}`)
-      .replace('#include <project_vertex>', `${CITY_VERTEX}\n#include <project_vertex>`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nuniform float uTime;\nuniform vec4 uOpen;\n${VERT_HEAD}`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `${CITY_VERTEX}
+        #include <project_vertex>
+        // What may open up in front of the lens must hide nothing here, or the picture keeps holes where it has opened.
+        // So it goes to the far end of the depth range, anywhere near the line from the lens to the hero.
+        if (vMeta.w > 0.5 && length(mvPosition.xyz) < distance(uOpen.xyz, cameraPosition) + 6.0) {
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+            gl_Position.z = 0.0;
+          #else
+            gl_Position.z = gl_Position.w;
+          #endif
+        }`
+      )
   }
   m.customProgramCacheKey = () => 'city-depth'
   return m

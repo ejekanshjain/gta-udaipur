@@ -294,6 +294,7 @@ export function buildLandmarks(t: Tiler): LandmarkData[] {
     build(coarse, t)
     const full = new Kit(x, z, g, 0, coarse.blocks)
     build(full, t)
+    full.s.soften(full.m, g)
     return {
       name,
       x,

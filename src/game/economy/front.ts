@@ -139,7 +139,7 @@ export function buildFront(
   return {
     y,
     group,
-    solid: { pos: new Float32Array(solid.pos), index: new Uint32Array(solid.index) },
+    solid: solid.build(),
     dispose: () => {
       body.geometry.dispose()
       sign.dispose()

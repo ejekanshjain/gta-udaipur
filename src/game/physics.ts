@@ -4,23 +4,26 @@ import type { Collision } from '../world/tile'
 /** Collision groups. The high 16 bits are what a shape is, and the low 16 bits are what it touches. */
 const bits = (is: number, hits: number) => (is << 16) | hits
 export const GROUP = {
-  world: bits(0x0001, 0xffff),
+  /** The ground, houses, and walls. They stop everything, the camera included. */
+  world: bits(0x0041, 0xffff),
+  /** Posts, goods, trunks, and other small things of the street. They stop bodies and bullets, but never the camera. */
+  small: bits(0x0001, 0xffff),
   vehicle: bits(0x0002, 0xffff),
   person: bits(0x0004, 0x0003),
   ragdoll: bits(0x0008, 0x0003),
   prop: bits(0x0010, 0xffff),
-  /** Awnings and other thin roofs, which only the camera's rays see. */
+  /** Awnings and balconies. They stop nobody, and only a rider's rays see them. */
   shade: bits(0x0020, 0x8000),
-  /** For ray casts that should only see the ground, buildings, and bridges. */
+  /** For ray casts that should only see the ground, buildings, bridges, and what stands in the street. */
   rayWorld: bits(0xffff, 0x0001),
   /** For taking cover: buildings and vehicles. */
   rayCover: bits(0xffff, 0x0003),
-  /** For the camera: buildings and awnings. */
-  rayCamera: bits(0xffff, 0x0021),
-  /** For the camera: awnings only. */
+  /** For a rider up on an animal: awnings and balconies only. */
   rayShade: bits(0xffff, 0x0020),
+  /** For the camera: the ground, houses, and walls. */
+  rayCamera: bits(0xffff, 0x0040),
   /** What the view keeps clear of while you aim: the same, and vehicles. */
-  rayAim: bits(0xffff, 0x0023),
+  rayAim: bits(0xffff, 0x0042),
   /** For the camera: vehicles only. */
   rayVehicle: bits(0xffff, 0x0002),
   /** For bullets: buildings, vehicles, and props. People are tested separately. */
@@ -68,8 +71,10 @@ export class Physics {
       this.growing.set(key, g)
     }
     const shades = c.shades ?? c.index.length
-    const thin = g.at >= shades
-    const end = Math.min(g.at + PIECE, thin ? c.index.length : shades)
+    const smalls = c.smalls ?? shades
+    const stop = g.at >= shades ? c.index.length : g.at >= smalls ? shades : smalls
+    const group = g.at >= shades ? GROUP.shade : g.at >= smalls ? GROUP.small : GROUP.world
+    const end = Math.min(g.at + PIECE, stop)
     const part = c.index.subarray(g.at, end)
     let low = part[0]
     let high = low
@@ -84,7 +89,7 @@ export class Physics {
       )
         .setFriction(0.9)
         .setRestitution(0.05)
-        .setCollisionGroups(thin ? GROUP.shade : GROUP.world),
+        .setCollisionGroups(group),
       g.body
     )
     g.at = end

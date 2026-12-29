@@ -117,7 +117,7 @@ export class Street {
 
   constructor(private readonly g: Game) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })
-    patch(m, 'street')
+    patch(m, 'street', { open: 'thing' })
     this.mesh = new THREE.InstancedMesh(cartShape(), m, CARTS)
     this.garland = new THREE.InstancedMesh(garlandShape(), m, 4)
     for (const i of [this.mesh, this.garland]) {

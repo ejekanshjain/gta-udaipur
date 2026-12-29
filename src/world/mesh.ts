@@ -8,7 +8,10 @@ export interface MeshData {
   uv: Float32Array
   /** sRGB tint in rgb, ambient shade in a. */
   tint: Uint8Array
-  /** Texture layer, glow seed, wind sway, and half the thickness of a wire or thin bar in mm. Terrain stores four material weights here instead. */
+  /**
+   * Texture layer, glow seed, wind sway, and half the thickness of a wire or thin bar in mm, plus SOFT for what may
+   * open up in front of the lens. Terrain stores four material weights here instead.
+   */
   meta: Uint8Array
   index: Uint32Array
   /** The same index in 16 bits, when a worker has packed a small mesh. */
@@ -26,6 +29,9 @@ export interface MeshData {
   /** Indices of each patch that hold its large triangles. The rest are details too small to see from afar. */
   core?: Uint32Array
 }
+
+/** Added to the last value of meta for a vertex that stands free of the ground and of every house. */
+export const SOFT = 128
 
 export type Rgb = readonly [number, number, number]
 
@@ -565,6 +571,14 @@ export class MeshBuilder {
       this.tri(s + i, s + j, s + 4 + i)
       this.tri(s + j, s + 4 + j, s + 4 + i)
     }
+  }
+
+  /** Marks every vertex so far that hard does not claim, by its place in the world. */
+  soften(hard: (x: number, y: number, z: number) => boolean) {
+    const { pos, meta } = this
+    for (let i = 0; i < this.n; i++)
+      if (!hard(pos[i * 3] + this.ox, pos[i * 3 + 1], pos[i * 3 + 2] + this.oz))
+        meta[i * 4 + 3] |= SOFT
   }
 
   build(): MeshData {

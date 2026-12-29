@@ -17,6 +17,7 @@ bun tools/shoot.mjs my_script.mjs   # headless screenshots on the real GPU
 W=900 H=720 bun tools/shoot.mjs tools/film.mjs   # films the hero from the side in true slow motion, one row per move
 bun tools/traffic.ts                # counts traffic that drives into itself, without a browser
 bun tools/crowd.ts                  # counts people who walk through things, march on the spot, or shake, without a browser
+bun tools/view.mjs --label name     # walks and drives the worst lanes with real keys and counts when the camera hides the hero, sits in something, or jumps
 ```
 
 Look at your work. After any visual change, take screenshots with `tools/shoot.mjs` and view them. Fix what looks wrong before you call it done.
@@ -53,6 +54,7 @@ Judge motion in strips, not single shots. Slow the game down, take a frame every
 - An object's forward axis is +z at rotation 0. Heading h means forward = (sin h, 0, cos h).
 - Everything static in the city draws with one material. `MeshBuilder` vertices carry a texture layer from `src/world/layers.ts` and an sRGB tint. Add layers in `tools/bake_textures.py`, never by hand.
 - Dynamic meshes that should react to street lamps and haze must pass their material through `patch()` in `src/render/shared.ts`.
+- Only the ground, houses, and walls stop the camera. `Solid` in `src/world/tile.ts` sorts every collision shape by size: a small one stops bodies but not the camera. Whatever a tile or a landmark draws clear of the large shapes is marked soft, and the picture opens it up within 0.8 m of the lens and on the line to the hero. Give a new street prop `open: 'thing'` in `patch()` for the same.
 
 ## Performance Budget
 

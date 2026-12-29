@@ -330,9 +330,8 @@ vec3 toLeaf = vWorld - cameraPosition;
 float close = length(toLeaf);
 float ahead = dot(toLeaf, vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]));
 float open = mix(5.0, max(5.0, uSubject), smoothstep(0.82, 0.92, ahead / close));
-// Wood opens only right at the lens, and on the line to whoever the camera follows.
-if (vLeaf.w <= 0.2) open = max(0.9, uSubject * step(0.9, ahead / close));
-if (close < open && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(open * 0.72, open, close)) discard;`
+// Wood opens as the things of the street do: right at the lens, and on the line to whoever the camera follows.
+if (vLeaf.w <= 0.2 ? opened(lensGap(vWorld, 0.8, uOpen.w, uOpenEnd.x)) : close < open && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(open * 0.72, open, close)) discard;`
 
 /** Pixels of one species in the sheet of distant trees. */
 const CARD = { w: 512, h: 640 }

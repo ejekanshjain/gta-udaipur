@@ -260,7 +260,7 @@ export function prop(k: PropKind): THREE.Object3D {
       roughness: 0.75,
       side: THREE.DoubleSide
     })
-    patch(paint, 'street-prop')
+    patch(paint, 'street-prop', { open: 'thing' })
   }
   const m = new THREE.Mesh(shape(k, MAKE[k]), paint)
   m.name = k

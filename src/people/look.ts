@@ -200,6 +200,7 @@ export class Look {
     const light = this.info.areas.length ? 0.82 + 0.08 * (key & 3) : 1
     const henna = this.id.startsWith('meera')
     patch(m, `person${this.normal ? 'N' : ''}${henna ? 'M' : ''}`, {
+      open: 'body',
       fill: true,
       uniforms: {
         uMehndi: this.mehndi,
@@ -346,6 +347,7 @@ function hairMaterial(map: THREE.Texture, strands: THREE.Texture, lid: { value: 
     side: THREE.DoubleSide
   })
   patch(m, 'person-hair', {
+    open: 'body',
     fill: true,
     uniforms: { tStrands: { value: strands }, uLid: lid },
     vertexHead:

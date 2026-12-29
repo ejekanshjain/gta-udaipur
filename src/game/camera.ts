@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { shared } from '../render/shared'
 import { rumble } from './gamepad'
 import type { Input } from './input'
 import { GROUP, type Physics } from './physics'
@@ -11,9 +12,15 @@ const SEEN = new THREE.Vector3()
 const RIGHT = new THREE.Vector3()
 const SPOT = { x: 0, y: 0, z: 0 }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-/** The ways round the hero that a view against a wall tries, nearest first, in radians. */
-const ASIDE = [-0.9, 0.9, -1.2, 1.2, -1.5, 1.5]
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
+/** Metres the lens keeps from houses, walls, and the ground. */
+const SKIN = 0.32
+/** Rays to either side of the line behind the hero, in radians. They feel a corner coming before it cuts that line. */
+const FEELERS = [-0.6, -0.3, 0.3, 0.6]
+/** Where the edges of the lens are, as metres to the right and up from its middle. */
+const EDGES = [0.28, 0, -0.28, 0, 0, 0.22, 0, -0.22]
+/** The ways the lens is pushed off a wall or the ground: to the right and up. */
+const SIDES = [1, 0, -1, 0, 0, -1]
 
 export interface CameraTarget {
   /** Point to orbit, in world space. */
@@ -40,6 +47,14 @@ export interface CameraTarget {
   rough: number
   /** Metres that a diver is below the surface of a lake. 0 for everybody else. */
   dive: number
+  /** Half the width of the hero, the vehicle, or the animal. The line of sight to them stays free this far around. */
+  girth: number
+  /** True while the hero is off the ground on foot. The view holds its height through a jump. */
+  air: boolean
+  /** Which way the hero faces on foot. */
+  face: number
+  /** Whoever the hero trades blows with, who stays in the picture too. */
+  foe: { x: number; z: number } | null
 }
 
 /** Third-person camera: orbit, over-the-shoulder aim, chase, and wall avoidance. */
@@ -74,14 +89,24 @@ export class GameCamera {
   private facing: number | null = null
   private bump = 0
   private readonly at = new THREE.Vector3()
+  /** How fast the followed height changes, and the height a jump started from. */
+  private rising = 0
+  private floor = 0
   private back = 0
   private idle = 0
-  /** The vehicle's heading a frame ago, how fast it turns in radians a second, and seconds spent reversing. */
+  /** The vehicle's heading a frame ago, and how fast it turns in radians a second. */
   private course: number | null = null
   private turning = 0
-  private backing = 0
   private shake = 0
-  private reach = 5
+  /** The most metres from the hero to the lens that a wall behind them allows, and seconds since that wall let go. */
+  private reach = 99
+  private freed = 0
+  /** Metres that corners beside the line of sight take off, or -1 before the first look. */
+  private pinch = -1
+  /** How fast the view turns, in radians a second. */
+  private spin = 0
+  /** Metres from the hero to the lens right now. */
+  private lens = 3.5
   /** A fixed film shot that replaces the follow camera: where it stands and what it frames. */
   shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null
   private readonly look = new THREE.Vector3()
@@ -89,9 +114,20 @@ export class GameCamera {
   private readonly mark = new THREE.Vector3()
   private filming: object | null = null
   private lift = 0
-  /** How far round the hero the view must stand where there is no room behind, and how far it does, in radians. */
-  private aside = 0
-  private swung = 0
+  /** Which shoulder the view looks over, 1 or -1, and where it is on the way there. */
+  private hand = 1
+  private handed = 1
+  /** 1 on foot and 0 at the wheel, eased, so the shoulder view never pops in. */
+  private afoot = 1
+  /** 0 in the open to 1 with a wall right behind the hero. */
+  private tight = 0
+  /** Metres the view rises over a vehicle with a wall behind it. */
+  private rise = 0
+  /** The slope the hero walks on along the view, as a tilt of the view in radians. */
+  private tilt = 0
+  /** Seconds in which the view still comes round behind a hero who has just left a vehicle. */
+  private settling = 0
+  private readonly was = new THREE.Vector3()
   private readonly ball = new RAPIER.Ball(0.35)
   private readonly bead = new RAPIER.Ball(0.12)
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
@@ -128,6 +164,7 @@ export class GameCamera {
     c.position.lerp(EYE, k)
     this.look.lerp(s.look, k)
     c.lookAt(this.look)
+    this.opening(this.look.x, this.look.y, this.look.z, 0.4, 0.5)
     if (Math.abs(c.fov - s.fov) > 0.1) {
       c.fov = s.fov
       c.updateProjectionMatrix()
@@ -213,6 +250,7 @@ export class GameCamera {
     }
     s.fresh = false
     this.yaw = h
+    this.opening(t.x, t.y + 0.5, t.z, t.girth + 0.3, t.girth * 2.4 + 0.3)
   }
   private readonly swing = new THREE.Vector3()
 
@@ -230,7 +268,23 @@ export class GameCamera {
     this.shake = Math.min(1.4, this.shake + v)
   }
 
-  /** Looks past the other shoulder while a wall takes the room on the usual side. */
+  /**
+   * Tells the picture who the camera follows, so the small things of the street open up on the line to them:
+   * a point, the metres around it that stay free, and the metres in front of it where the opening ends.
+   */
+  private opening(x: number, y: number, z: number, wide: number, stop: number) {
+    const far = Math.max(0.01, this.camera.position.distanceTo(SEEN.set(x, y, z)))
+    shared.uOpen.value.set(x, y, z, wide)
+    // People stop opening sooner than things, or the hero would open up with them.
+    // Through the hero's own eyes nothing opens: their hands and the dashboard belong in the picture.
+    shared.uOpenEnd.value.set(
+      Math.max(0, 1 - stop / far),
+      Math.max(0, 1 - (stop + 0.45) / far),
+      this.first ? 1e-4 : 1
+    )
+  }
+
+  /** The side to aim past while a wall takes the room at the usual shoulder. */
   private swapped = false
   private shoulder(t: CameraTarget, aiming: boolean) {
     const { side } = this.sights
@@ -250,7 +304,10 @@ export class GameCamera {
     return this.swapped ? -side : side
   }
 
-  /** Metres to the nearest wall along a line, or reach when there is none. */
+  /**
+   * Metres to the nearest house, wall, or patch of ground along a line, or reach when there is none. Posts, awnings,
+   * goods, people, and animals never count: the picture opens them up instead.
+   */
   private feel(
     x: number,
     y: number,
@@ -281,36 +338,17 @@ export class GameCamera {
     return hit?.timeOfImpact ?? reach
   }
 
-  /** Metres of free space behind the hero for a view that looks along a heading. */
-  private open(yaw: number, height: number) {
-    const { x, y, z } = this.at
-    return this.feel(x, y + height, z, -Math.sin(yaw), 0, -Math.cos(yaw), 3, null)
-  }
-
-  /** The view from the hero's side, for a hero with their back to a wall. yaw is where it would look with room behind. */
-  private beside(dt: number, t: CameraTarget, yaw: number) {
-    const a = yaw + this.swung
-    const room = Math.min(2.5, Math.max(0.2, this.open(a, t.height) - 0.35))
-    this.reach = Math.min(this.reach + (room - this.reach) * Math.min(1, dt * 12), room)
-    EYE.set(
-      this.at.x - Math.sin(a) * this.reach,
-      this.at.y + t.height + 0.1,
-      this.at.z - Math.cos(a) * this.reach
-    )
-    // Keep the lens off the wall that the hero leans on.
-    const wall = this.feel(EYE.x, EYE.y, EYE.z, -Math.sin(yaw), 0, -Math.cos(yaw), 0.3, null)
-    EYE.x += Math.sin(yaw) * (0.3 - wall)
-    EYE.z += Math.cos(yaw) * (0.3 - wall)
-    // It looks most of the way round to the hero, or they would stand cut off at the edge of the picture.
-    const look = yaw + this.swung * 0.8
-    const cp = Math.cos(this.pitch)
-    this.camera.position.copy(EYE)
-    this.camera.lookAt(
-      EYE.x + Math.sin(look) * cp * 10,
-      EYE.y + Math.sin(this.pitch) * 10,
-      EYE.z + Math.cos(look) * cp * 10
-    )
-    this.widen(dt, 62)
+  /** The same towards a point. */
+  private reachTo(
+    x: number,
+    y: number,
+    z: number,
+    to: THREE.Vector3,
+    ignore: RAPIER.RigidBody | null
+  ) {
+    const l = Math.hypot(to.x - x, to.y - y, to.z - z)
+    if (l < 1e-3) return 0
+    return this.feel(x, y, z, (to.x - x) / l, (to.y - y) / l, (to.z - z) / l, l, ignore) / l
   }
 
   /** Finds the spot under the crosshair before the camera moves. */
@@ -319,7 +357,7 @@ export class GameCamera {
     const p = this.camera.position
     const f = this.forward
     // Start past the hero, whose own back is no target.
-    const from = this.reach + 0.4
+    const from = this.lens + 0.4
     ray.origin.x = p.x + f.x * from
     ray.origin.y = p.y + f.y * from
     ray.origin.z = p.z + f.z * from
@@ -352,12 +390,19 @@ export class GameCamera {
 
   snap(t: CameraTarget) {
     this.at.set(t.x, t.y, t.z)
+    this.was.copy(this.at)
+    this.floor = t.y
     if (t.heading !== null) this.yaw = t.heading
     this.pitch = -0.1
     this.trail = t.speed
     // Start at full length. A wall behind the hero still pulls the view in at once.
     this.reach = 99
-    this.lift = this.swung = this.aside = 0
+    this.pinch = -1
+    this.spin = 0
+    this.freed = 9
+    this.lift = this.rise = this.tilt = this.rising = this.tight = this.settling = 0
+    this.hand = this.handed = 1
+    this.afoot = t.heading === null ? 1 : 0
   }
 
   /** Seconds in which the view still swings behind a vehicle that you have just got into. */
@@ -375,11 +420,53 @@ export class GameCamera {
   }
 
   get forward() {
+    const pitch = this.pitch + this.tilt
     return V.set(
-      Math.sin(this.yaw) * Math.cos(this.pitch),
-      Math.sin(this.pitch),
-      Math.cos(this.yaw) * Math.cos(this.pitch)
+      Math.sin(this.yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      Math.cos(this.yaw) * Math.cos(pitch)
     )
+  }
+
+  /**
+   * Follows the hero's height softly: steps and kerbs do not bob the picture, and a jump leaves it where it is
+   * until the hero lands or falls well below where they took off.
+   */
+  private level(dt: number, t: CameraTarget) {
+    const foot = t.heading === null
+    let to = t.y
+    if (foot && t.air) to = Math.min(t.y + 0.5, Math.max(this.floor, t.y - 1.3))
+    else this.floor = t.y
+    // A spring without overshoot. It settles in about a quarter of a second on foot, sooner at the wheel.
+    const w = 2 / (foot ? (t.air ? 0.22 : 0.16) : 0.1)
+    const x = w * dt
+    const k = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+    const off = this.at.y - to
+    const push = (this.rising + w * off) * dt
+    this.rising = (this.rising - w * push) * k
+    this.at.y = to + (off + push) * k
+    // The picture never loses the hero, however fast they fall or climb.
+    this.at.y = THREE.MathUtils.clamp(this.at.y, t.y - 1.6, t.y + 1.6)
+  }
+
+  /** Looks a little up a slope that the hero climbs and down one that they descend, along the view. */
+  private slope(dt: number, t: CameraTarget, aiming: boolean) {
+    const dx = t.x - this.was.x
+    const dz = t.z - this.was.z
+    const dy = t.y - this.was.y
+    this.was.set(t.x, t.y, t.z)
+    const along = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)
+    const flat = Math.hypot(dx, dz)
+    // A raised gun keeps the tilt the view had, so the crosshair does not drift off its mark.
+    if (aiming) {
+      this.pitch += this.tilt
+      this.tilt = 0
+    }
+    let to = 0
+    // Only a walk along the view counts, on the ground, at a pace a slope can explain.
+    if (t.heading === null && !t.air && !aiming && flat > dt * 0.8 && Math.abs(dy) < flat)
+      to = THREE.MathUtils.clamp(Math.atan2(dy, flat) * 0.55 * (along / flat), -0.16, 0.16)
+    this.tilt += (to - this.tilt) * Math.min(1, dt * (flat > dt * 0.8 ? 1.6 : 0.6))
   }
 
   update(
@@ -400,6 +487,7 @@ export class GameCamera {
       return
     }
     this.cinema = false
+    const foot = t.heading === null
     // Raising a gun moves the camera to the shoulder. Hold the crosshair on the same spot, so the view does not swing.
     const shoulder = this.shoulder(t, aiming)
     const moving =
@@ -433,25 +521,46 @@ export class GameCamera {
     this.idle = Math.abs(dx) + Math.abs(dy) > 0.004 ? 0 : this.idle + dt
     this.aim += ((aiming ? 1 : 0) - this.aim) * (1 - Math.exp(-dt * 24))
     this.aimed = aiming ? 0 : this.aimed + dt
-    if (t.heading === null) this.course = null
-    else {
-      const spun = this.course === null ? 0 : wrap(t.heading - this.course)
-      this.course = t.heading
+    if (foot) {
+      // Out of a vehicle, the view comes round to where the hero looks and levels out, unless you take it yourself.
+      if (this.course !== null) this.settling = 1.1
+      this.course = null
+      this.settling = this.idle < 0.3 || aiming ? 0 : Math.max(0, this.settling - dt)
+      if (this.settling > 0) {
+        const ease = 1 - Math.exp(-dt * 3.2)
+        this.yaw += wrap(t.face - this.yaw) * ease
+        this.pitch += (-0.12 - this.pitch) * ease
+      }
+      // Whoever you fight stays in the picture: the view follows them round once they near its edge.
+      if (t.foe && !aiming && this.idle > 0.5) {
+        const off = wrap(Math.atan2(t.foe.x - t.x, t.foe.z - t.z) - this.yaw)
+        const past = Math.abs(off) - 0.42
+        if (past > 0) this.yaw += Math.sign(off) * past * (1 - Math.exp(-dt * 3.5))
+      }
+      // Someone who lies on the street is seen from above, not from the level of their shoes.
+      if (t.height < 0.9 && this.idle > 0.5)
+        this.pitch += Math.min(0, -0.42 - this.pitch) * Math.min(1, dt * 2)
+    } else {
+      const heading = t.heading as number
+      const spun = this.course === null ? 0 : wrap(heading - this.course)
+      this.course = heading
+      this.settling = 0
       if (Math.abs(spun) < 0.4) {
         this.turning += (spun / Math.max(dt, 1e-3) - this.turning) * Math.min(1, dt * 12)
         // While you look around, the view still turns with the vehicle.
         if (this.idle < 0.9 && !this.first) this.yaw += spun
       }
-      this.backing = t.speed < -3 ? this.backing + dt : 0
       // Stuck or creeping in a lane, you still want to see past the bonnet, not the wall beside you.
       this.boarded = this.idle < 0.9 ? 0 : Math.max(0, this.boarded - dt)
       if (this.idle >= 0.9 && (Math.abs(t.speed) > 1.2 || t.pedal || this.boarded)) {
-        // The view swings into the bend a little ahead of the bonnet, so you see where you go.
+        // The view swings into the bend a little ahead of the bonnet, so you see where you go. In reverse it stays
+        // behind the vehicle: a view that turns round swaps left and right under your hands.
         const lead = t.speed > 0 ? THREE.MathUtils.clamp(this.turning * 0.42, -0.5, 0.5) : 0
-        const want = this.backing > 1.2 ? t.heading + Math.PI : t.heading + lead
         const pace = this.boarded ? 6 : Math.min(5.5, (t.pedal ? 2 : 1.2) + Math.abs(t.speed) * 0.3)
-        this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-dt * pace))
-        this.pitch += (-0.13 + this.climb * 0.75 - this.pitch) * Math.min(1, dt * 1.2)
+        this.yaw += wrap(heading + lead - this.yaw) * (1 - Math.exp(-dt * pace))
+        // A vehicle that hangs on a kerb or lies on its side must not point the view at the sky.
+        const level = THREE.MathUtils.clamp(-0.13 + this.climb * 0.75, -0.4, 0.12)
+        this.pitch += (level - this.pitch) * Math.min(1, dt * 1.2)
       }
     }
     this.climb += (t.climb - this.climb) * Math.min(1, dt * 3)
@@ -460,110 +569,132 @@ export class GameCamera {
     const follow = 1 - Math.exp(-dt * (22 + Math.abs(t.speed) * 30))
     this.at.x += (t.x - this.at.x) * follow
     this.at.z += (t.z - this.at.z) * follow
-    this.at.y += (t.y - this.at.y) * (1 - Math.exp(-dt * 10))
+    this.level(dt, t)
+    this.slope(dt, t, aiming)
 
     if (this.first) {
       this.inside(dt, t, s.shake)
+      this.opening(t.eye.x, t.eye.y, t.eye.z, 0.3, 0)
       return
     }
     this.facing = null
     const yaw = this.yaw + this.back * Math.PI
-    const cp = Math.cos(this.pitch)
+    const pitch = this.pitch + this.tilt
+    const cp = Math.cos(pitch)
     const fx = Math.sin(yaw) * cp
-    const fy = Math.sin(this.pitch)
+    const fy = Math.sin(pitch)
     const fz = Math.cos(yaw) * cp
     RIGHT.set(-Math.cos(yaw), 0, Math.sin(yaw))
     // The view swings a little to the outside of a bend, and hangs back when you pull away.
     // A crash stops the vehicle at once, but the view closes in softly.
+    // An animal is followed from closer than a car, so it pulls less far ahead.
     const hang = THREE.MathUtils.clamp(
       Math.sign(t.speed) * (t.speed - this.trail) * 0.32,
       -0.9,
-      1.6
+      Math.min(1.6, t.distance * 0.22)
     )
     // The vehicle leaves the view behind at once, so you see the throttle bite.
     this.hang += (hang - this.hang) * Math.min(1, dt * (hang > this.hang ? 12 : 5))
-    this.sway += ((t.heading === null ? 0 : t.lean) - this.sway) * Math.min(1, dt * 4)
+    this.sway += ((foot ? 0 : t.lean) - this.sway) * Math.min(1, dt * 4)
+    this.afoot += ((foot ? 1 : 0) - this.afoot) * Math.min(1, dt * 5)
     const far =
       t.distance * this.zoom * (1 - this.aim) +
       this.now.back * this.aim +
       Math.min(1.6, Math.abs(t.speed) * 0.035) +
       this.hang
-    let side = 0.42 * (1 - this.aim) * (t.distance < 5 ? 1 : 0) + this.now.side * this.aim
+    const y = this.at.y + t.height
+    // With a wall close behind, the view looks over the shoulder on the open side.
+    if (foot && !aiming) {
+      const l = this.feel(this.at.x, y, this.at.z, -RIGHT.x, 0, -RIGHT.z, 1.4, null)
+      const r = this.feel(this.at.x, y, this.at.z, RIGHT.x, 0, RIGHT.z, 1.4, null)
+      const mine = this.hand > 0 ? r : l
+      const other = this.hand > 0 ? l : r
+      // It changes sides only in a tight spot and for clearly more room, so it never flickers along a row of shops.
+      if (this.tight > 0.3 && mine < 0.75 && other > mine + 0.35) this.hand = -this.hand
+      else if (this.hand < 0 && r > 1.1 && this.tight < 0.2) this.hand = 1
+    } else this.hand = 1
+    this.handed += (this.hand - this.handed) * Math.min(1, dt * 7)
+    let side =
+      (0.42 + 0.14 * this.tight) * (1 - this.aim) * this.afoot * this.handed +
+      this.now.side * this.aim
     side += this.sway * 5
-    if (t.heading === null && side) {
+    if (foot && side) {
       // A wall beside the hero must not swallow the camera, which stands off to one side.
       const way = Math.sign(side)
-      const { ray } = this
-      ray.origin.x = this.at.x
-      ray.origin.y = this.at.y + t.height
-      ray.origin.z = this.at.z
-      ray.dir.x = RIGHT.x * way
-      ray.dir.y = 0
-      ray.dir.z = RIGHT.z * way
-      const solid = this.aimed ? GROUP.rayWorld : GROUP.rayAim
-      const wall = this.physics.world.castRay(ray, 1.2, true, undefined, solid)
-      if (wall) side = way * Math.min(Math.abs(side), Math.max(0, wall.timeOfImpact - 0.28))
+      const wall = this.feel(this.at.x, y, this.at.z, RIGHT.x * way, 0, RIGHT.z * way, 1.2, null)
+      side = way * Math.min(Math.abs(side), Math.max(0, wall - SKIN))
     }
-    const up = t.height + 0.12 * this.aim
+    // At head height when it comes close, so the view looks past the hero's ear and not into their back.
+    const up = t.height + 0.12 * Math.max(this.aim, this.tight * this.afoot)
     const ox = this.at.x + RIGHT.x * side
     const oy = this.at.y + up
     const oz = this.at.z + RIGHT.z * side
 
-    // Pull in front of walls. At least two rays must hit, so lamp posts and wires never make the view jump.
-    const away = far + 0.35
-    const mid = this.feel(ox, oy, oz, -fx, -fy, -fz, away, ignore)
-    // The outer rays start on this side of any wall beside the hero, or they would miss it from behind.
-    const right = Math.min(0.3, this.feel(ox, oy, oz, RIGHT.x, 0, RIGHT.z, 0.36, ignore) - 0.06)
-    const left = Math.min(0.3, this.feel(ox, oy, oz, -RIGHT.x, 0, -RIGHT.z, 0.36, ignore) - 0.06)
-    const a = this.feel(ox + RIGHT.x * right, oy, oz + RIGHT.z * right, -fx, -fy, -fz, away, ignore)
-    const b = this.feel(ox - RIGHT.x * left, oy, oz - RIGHT.z * left, -fx, -fy, -fz, away, ignore)
-    // The view stands off to one side, so an awning that ends at the hero's shoulder leaves those rays free and still hides them.
-    // Only an awning on the line from their head to the lens counts, so no lamp post makes the view jump.
-    let cover = away
-    if (t.heading === null && side) {
-      const { ray } = this
-      ray.origin.x = this.at.x
-      ray.origin.y = oy
-      ray.origin.z = this.at.z
-      const dx = RIGHT.x * side - fx * away
-      const dy = -fy * away
-      const dz = RIGHT.z * side - fz * away
-      const len = Math.hypot(dx, dy, dz)
-      ray.dir.x = dx / len
-      ray.dir.y = dy / len
-      ray.dir.z = dz / len
-      const hit = this.physics.world.castRay(ray, len, true, undefined, GROUP.rayShade)
-      if (hit) cover = Math.min(hit.timeOfImpact, away - 0.01)
+    // Houses, walls, and the ground stop the lens at once. Five lines to where it would stand keep its edges out too.
+    const away = far + SKIN
+    EYE.set(ox - fx * away, oy - fy * away, oz - fz * away)
+    let part = this.reachTo(ox, oy, oz, EYE, ignore)
+    for (let i = 0; i < EDGES.length; i += 2) {
+      const a = EDGES[i]
+      SEEN.set(EYE.x + RIGHT.x * a, EYE.y + EDGES[i + 1], EYE.z + RIGHT.z * a)
+      part = Math.min(part, this.reachTo(ox, oy, oz, SEEN, ignore))
     }
-    const hits = +(mid < away) + +(a < away) + +(b < away) + (cover < away ? 2 : 0)
-    const wall = Math.min(mid, a, b, cover)
-    const room = hits > 1 ? Math.max(wall - 0.3, Math.min(0.2, wall * 0.6)) : far
-    // With a wall close behind, the view stays low and closes in on the shoulder. It never climbs over the hero's head.
-    const tight = room < 1.3 && this.aim < 0.05 && this.pitch < 0.25
-    if (t.heading === null) {
-      // Flat against a wall the view slides round to the hero's side, and looks past them into the open.
-      if (!tight) this.aside = 0
-      else if (!this.aside || this.open(yaw + this.aside, t.height) < 1.5) {
-        this.aside = 0
-        for (const w of ASIDE) {
-          if (this.open(yaw + w, t.height) < 2.2) continue
-          this.aside = w
-          break
-        }
-      }
-      this.swung += (this.aside - this.swung) * Math.min(1, dt * (this.aside ? 12 : 5))
-      if (Math.abs(this.swung) > 0.02 && !aiming) {
-        this.beside(dt, t, yaw)
-        return
+    const limit = part < 1 ? Math.max(0.25, part * away - SKIN) : 99
+    // In at once, and out softly after a short wait, so it does not pump in and out along a row of shops.
+    if (limit <= this.reach) {
+      this.reach = limit
+      this.freed = 0
+    } else {
+      this.freed += dt
+      if (this.freed > 0.35 || this.aimed < 0.5) {
+        const out = 1 - Math.exp(-dt * (this.aimed < 0.5 ? 14 : 3.2))
+        this.reach = Math.min(this.reach, far)
+        this.reach += (Math.min(limit, far + 0.3) - this.reach) * out
+        if (this.reach >= far) this.reach = 99
       }
     }
-    // It stops at a wall at once, and eases back out.
-    this.reach = Math.min(
-      this.reach +
-        (Math.min(room, far) - this.reach) * Math.min(1, dt * (this.aimed < 0.5 ? 14 : 4)),
-      room
-    )
-    EYE.set(ox - fx * this.reach, oy - fy * this.reach, oz - fz * this.reach)
+    // A corner beside that line pulls the view in softly before it cuts the line, so the picture does not jump there.
+    let pinch = 0
+    for (const a of FEELERS) {
+      const bx = -Math.sin(yaw + a) * cp
+      const bz = -Math.cos(yaw + a) * cp
+      const hit = this.feel(ox, oy, oz, bx, -fy, bz, away, ignore)
+      if (hit < away) pinch = Math.max(pinch, (far - hit) * (1 - Math.abs(a) / 0.75))
+    }
+    // A view that turns meets a corner sooner, so it also feels where it will stand in a sixth of a second.
+    this.spin += (wrap(this.yaw - yaw0) / Math.max(dt, 1e-3) - this.spin) * Math.min(1, dt * 14)
+    const lead = THREE.MathUtils.clamp(this.spin * 0.16, -0.9, 0.9)
+    if (Math.abs(lead) > 0.05) {
+      const bx = -Math.sin(yaw + lead) * cp
+      const bz = -Math.cos(yaw + lead) * cp
+      pinch = Math.max(pinch, (far - this.feel(ox, oy, oz, bx, -fy, bz, away, ignore)) * 0.85)
+    }
+    const quick = pinch > this.pinch ? 7 + Math.min(10, Math.abs(this.spin) * 3) : 2.2
+    this.pinch =
+      this.pinch < 0 ? pinch : this.pinch + (pinch - this.pinch) * (1 - Math.exp(-dt * quick))
+    const reach = Math.max(0.25, Math.min(far - this.pinch, this.reach))
+    this.lens = reach
+    const tight = foot ? 1 - THREE.MathUtils.smoothstep(reach, 0.8, 1.7) : 0
+    this.tight += (tight - this.tight) * Math.min(1, dt * (tight > this.tight ? 12 : 3))
+    EYE.set(ox - fx * reach, oy - fy * reach, oz - fz * reach)
+    // A vehicle with a wall behind it is seen from above its roof, not from inside its boot.
+    let rise = 0
+    if (!foot) {
+      rise = THREE.MathUtils.clamp(1 - reach / Math.max(1, far), 0, 1) * Math.min(1.6, far * 0.3)
+      rise = Math.min(rise, this.feel(EYE.x, EYE.y, EYE.z, 0, 1, 0, rise + SKIN, ignore) - SKIN)
+    }
+    this.rise += (Math.max(0, rise) - this.rise) * Math.min(1, dt * 6)
+    EYE.y += this.rise
+    // Keep the lens off a wall beside it and off the ground below it.
+    for (let i = 0; i < SIDES.length; i += 2) {
+      const a = SIDES[i]
+      const b = SIDES[i + 1]
+      const gap = this.feel(EYE.x, EYE.y, EYE.z, RIGHT.x * a, b, RIGHT.z * a, SKIN, ignore)
+      if (gap >= SKIN) continue
+      EYE.x -= RIGHT.x * a * (SKIN - gap)
+      EYE.y -= b * (SKIN - gap)
+      EYE.z -= RIGHT.z * a * (SKIN - gap)
+    }
     // Rise over a bus or car that drives where the camera is, instead of looking out from inside it.
     let over = 0
     for (; over < 3.6; over += 0.4) {
@@ -602,22 +733,25 @@ export class GameCamera {
       s.shake *
       (THREE.MathUtils.clamp((pace - 25) / 45, 0, 1) * 0.022 +
         t.rough * Math.min(1, pace / 14) * 0.02)
-    if (hum > 0 && t.heading !== null) {
+    if (hum > 0 && !foot) {
       this.bump += dt * 60
       EYE.y += Math.sin(this.bump * 0.83) * Math.sin(this.bump * 0.31) * hum
     }
     c.position.copy(EYE)
     const to = this.back ? null : this.forward
+    // The hero or the vehicle stays in the picture while the view is held up over a roof or a lake.
+    const held = this.lift + this.rise + wade
     c.lookAt(
       EYE.x + (to?.x ?? fx) * 10,
-      // The hero stays in the picture while the lake holds the view up.
-      EYE.y + (to?.y ?? fy) * 10 - this.lift * 1.6 - (wade * 10) / Math.max(1.2, this.reach),
+      EYE.y + (to?.y ?? fy) * 10 - (held * 10) / Math.max(2, reach + 1),
       EYE.z + (to?.z ?? fz) * 10
     )
     const tilt = this.roll + this.sway * 0.32
     if (tilt) c.rotateZ(tilt)
     if (t.nod) c.rotateX(t.nod * 0.22 * s.shake)
     this.widen(dt, 62 - this.aim * (62 - this.now.fov) + Math.min(20, Math.abs(t.speed) * 0.42))
+    if (foot) this.opening(t.x, t.y + t.height * 0.72, t.z, t.girth + 0.05, t.girth + 0.05)
+    else this.opening(t.x, t.y + 0.5, t.z, t.girth + 0.3, t.girth * 2.4 + 0.3)
   }
 
   private widen(dt: number, fov: number) {

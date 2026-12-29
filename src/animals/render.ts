@@ -135,6 +135,7 @@ export function skinMaterials(texture: THREE.Texture, look: THREE.Vector4, cards
   })
   if (cards) m.defines = { ...m.defines, CARDS: '' }
   patch(m, `animal${cards ? '-cards' : ''}`, {
+    open: 'body',
     uniforms,
     vertexHead: `attribute vec4 aInk;\n${SKIN}\n${HEAD}`,
     fragmentHead: FRAG,

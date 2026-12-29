@@ -51,6 +51,13 @@ export class Melee {
     return !!this.grip?.choke
   }
 
+  /** Whoever you trade blows with right now. The camera keeps them in the picture. */
+  get rival() {
+    const { time } = this.g
+    const n = this.coming?.n ?? this.grip?.n ?? (time - this.struckAt < 2.4 ? this.foe : null)
+    return n?.alive ? n.pos : null
+  }
+
   /** Fists up after a blow, and while you block. */
   get squared() {
     const { player, time } = this.g

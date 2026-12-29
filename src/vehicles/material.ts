@@ -254,6 +254,7 @@ export function fleetMaterials(lib: Library, state: THREE.DataTexture) {
       metalness: 1
     })
     patch(m, glass ? 'fleet-glass' : 'fleet-solid', {
+      open: 'vehicle',
       uniforms,
       vertexHead: VERTEX_HEAD,
       fragmentHead: FRAGMENT_HEAD,

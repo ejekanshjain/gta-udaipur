@@ -550,10 +550,7 @@ export class Street {
     const group = new THREE.Group()
     group.add(body, glow, sign.mesh)
     g.view.scene.add(group)
-    g.physics.addStatic(a.id, {
-      pos: new Float32Array(solid.pos),
-      index: new Uint32Array(solid.index)
-    })
+    g.physics.addStatic(a.id, solid.build())
     this.atms.set(a.id, {
       id: a.id,
       group,

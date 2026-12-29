@@ -41,8 +41,15 @@ export const shared = {
   /** The drifting cloud deck: its map, then x and z drift and the share of sky it covers. */
   uCloudMap: { value: cloudMap() as THREE.Texture },
   uCloud: { value: new THREE.Vector3() },
-  /** Metres from the camera to the hero or the vehicle it follows. Leaves and wood in between open up. */
+  /** Metres from the camera to the hero or the vehicle it follows. Leaves in between open up. */
   uSubject: { value: 0 },
+  /** Who the camera follows, and the metres around them that small things of the street leave free on the line from the lens. */
+  uOpen: { value: new THREE.Vector4(0, -1e4, 0, 0.45) },
+  /**
+   * How far along that line things open up, 0 to 1: first for the street, then for people, who stop sooner so the
+   * hero stays whole. The last value scales every opening, and is almost 0 while you look through the hero's eyes.
+   */
+  uOpenEnd: { value: new THREE.Vector3(0, 0, 1) },
   /** Mist that pools low: the height of its top in metres, its density, and 1 / its depth. */
   uMist: { value: new THREE.Vector3(0, 0, 0.1) },
   /** Cached sun shadows of the city: a sharp map around the player and a coarse one for the district. */
@@ -96,6 +103,22 @@ float cityShadow(vec3 p, vec3 n, float taps) {
   return mix(s, far, smoothstep(0.44, 0.5, edge));
 }`
 
+/**
+ * GLSL that opens small things up in front of the camera. lensGap is below 1 for a point close to the lens or on the
+ * line to whoever the camera follows: near and wide are the metres that open at the two ends of that line. opened
+ * speckles the last quarter away, so the edge is soft and nothing lies half-open over the picture.
+ */
+export const OPEN_GLSL = /* glsl */ `
+uniform vec4 uOpen; uniform vec3 uOpenEnd;
+float lensGap(vec3 p, float near, float wide, float end) {
+  vec3 a = p - cameraPosition, b = uOpen.xyz - cameraPosition;
+  float t = clamp(dot(a, b) / dot(b, b), 0.0, end);
+  return length(a - b * t) / (mix(near, wide, t) * uOpenEnd.z);
+}
+bool opened(float gap) {
+  return gap < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.75, 1.0, gap);
+}`
+
 /** The three.js sun loop, with the cached city shadow multiplied into the sunlight. */
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   'getDirectionalLightInfo( directionalLight, directLight );',
@@ -142,6 +165,12 @@ vec3 haze(vec3 c, vec3 toPoint, float dist, float density) {
 
 type Shader = THREE.WebGLProgramParametersWithUniforms
 
+const OPENS = {
+  thing: 'lensGap(vWorld, 0.8, uOpen.w, uOpenEnd.x)',
+  body: 'lensGap(vWorld, 0.5, 0.35, uOpenEnd.y)',
+  vehicle: 'length(vWorld - cameraPosition) / (0.6 * uOpenEnd.z)'
+}
+
 /** Adds haze, lamp light, and any extra code to a built-in three.js material. */
 export function patch(
   m: THREE.Material,
@@ -162,6 +191,11 @@ export function patch(
     rough?: boolean
     /** Takes the soft fill for people and what they carry. */
     fill?: boolean
+    /**
+     * Opens up in front of the lens: a thing of the street does so on the whole line to the hero, a body only short
+     * of them and closer to the lens, and a vehicle only right at the lens.
+     */
+    open?: 'thing' | 'body' | 'vehicle'
   } = {}
 ) {
   m.onBeforeCompile = (s: Shader) => {
@@ -192,9 +226,13 @@ export function patch(
         ${SKY_GLSL}
         ${HAZE_GLSL}
         ${SHADOW_GLSL}
-        ${CLOUD_GLSL}`
+        ${CLOUD_GLSL}
+        ${OPEN_GLSL}`
       )
-      .replace('void main() {', `${extra.fragmentHead ?? ''}\nvoid main() {`)
+      .replace(
+        'void main() {',
+        `${extra.fragmentHead ?? ''}\nvoid main() {${extra.open ? `\nif (opened(${OPENS[extra.open]})) discard;` : ''}`
+      )
       .replace('#include <map_fragment>', extra.map ?? '#include <map_fragment>')
       .replace('#include <normal_fragment_maps>', extra.normal ?? '#include <normal_fragment_maps>')
       .replace(

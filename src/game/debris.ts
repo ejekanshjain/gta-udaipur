@@ -229,7 +229,7 @@ export class Debris {
       roughness: 0.72,
       metalness: 0.04
     })
-    patch(m, 'debris')
+    patch(m, 'debris', { open: 'thing' })
     this.meshes = KINDS.map(k => {
       const geo = mergeGeometries(k.parts)
       geo.computeVertexNormals()
