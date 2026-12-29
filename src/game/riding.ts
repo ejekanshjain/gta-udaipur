@@ -32,6 +32,14 @@ const DROP = 1.7
 
 type Phase = 'walk' | 'kneel' | 'up' | 'rise' | 'ride' | 'fold' | 'down'
 
+/** Where a rider feels for awnings: angles from straight ahead, and how far. */
+const SHUN = [
+  [Math.PI / 2, 0.75],
+  [-Math.PI / 2, 0.75],
+  [0.5, 1.9],
+  [-0.5, 1.9]
+] as const
+
 /** Riding for the hero: climbing on, steering, staying on, and getting off. */
 export class Riding {
   /** The animal under the hero, or the one they are climbing on or off. */
@@ -611,6 +619,7 @@ export class Riding {
       this.pos.z += m.z
       this.feel(1, size)
       this.feel(-1, size)
+      if (this.phase === 'ride') this.shun(size)
     }
     const f = spec.body[0] * size
     this.front = this.floor(this.pos.x + s * f, this.pos.z + c * f)
@@ -697,6 +706,30 @@ export class Riding {
           ? -Math.sign(this.hand)
           : this.roomier()
     if (turn) this.guide = turn * (0.8 + 1.6 * into)
+  }
+
+  /** Steers clear of awnings, which hang at the height of whoever sits up here. A person on foot walks under them. */
+  private shun(size: number) {
+    const { ray, physics } = this.g
+    const seat = this.pos.y + this.spec.seat.at[1] * size
+    ray.origin.x = this.pos.x
+    ray.origin.z = this.pos.z
+    ray.dir.y = 0
+    for (const up of [0.15, 0.6, 1.05])
+      for (const [turn, reach] of SHUN) {
+        const a = this.heading + turn
+        ray.origin.y = seat + up
+        ray.dir.x = Math.sin(a)
+        ray.dir.z = Math.cos(a)
+        const hit = physics.world.castRay(ray, reach, true, undefined, GROUP.rayShade)
+        if (!hit) continue
+        // Away from it, to the side only, so nobody is held up by a piece of cloth.
+        const side = Math.sign(turn)
+        const push = Math.min(0.06, (reach - hit.timeOfImpact) * 0.25)
+        this.pos.x -= Math.cos(this.heading) * side * push
+        this.pos.z += Math.sin(this.heading) * side * push
+        if (reach > 1) this.guide = -side * 0.9
+      }
   }
 
   /** Looks for a floor it can step onto a little to the left and right. Returns the turning speed towards it, or 0. */

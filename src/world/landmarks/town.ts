@@ -1541,10 +1541,13 @@ export function gangaurChowk(k: Kit) {
       L.PAINT,
       hex(tone)
     )
+    // Tall enough that nobody steps up into the flowers.
+    k.s.box(x, y, z, 0.32, 0.65, 0.32, 1, 0)
   }
   // Tea at the corner of the footpath, and a fruit cart on the lane side.
   teaStall(k.m, { x: -102.4, y: k.g(-102.4, -407.6), z: -407.6, dx: 0, dz: 1 }, r, k.s)
   cart(k.m, { x: -113.4, y: k.g(-113.4, -414.4), z: -414.4, dx: 1, dz: 0 }, r)
+  k.s.box(-113.4, k.g(-113.4, -414.4), -414.4, 0.98, 1, 0.55, 1, 0)
   // The haveli's garden wall closes the gap to the shops. Two fishing boats lie upturned against it.
   const wall = new Line(-125.6, -397.4, -116, -397.4)
   const w0 = k.low([wall.flat(0), wall.flat(wall.len)]) - 0.6

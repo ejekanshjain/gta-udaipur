@@ -4,6 +4,8 @@ import type { Game } from './game'
 import type { Npc } from './npc'
 
 const BODY = 0.3
+/** How far from the hips of someone on the ground you stand. */
+const LYING = 0.5
 const F = new THREE.Vector3()
 /** Where a point lies inside a vehicle's outline, and the shortest way out. */
 const OUT = { x: 0, z: 0 }
@@ -53,6 +55,7 @@ export class Contacts {
     const all = crowd.all
     for (let i = 0; i < all.length; i++) {
       const n = all[i]
+      if (foot && (n.downFor > 0 || !n.alive)) this.over(n)
       if (n.downFor > 0 || !n.alive || this.g.seats.has(n)) continue
       if (foot) this.meet(n)
       if (n.mood === 'scripted') continue
@@ -138,6 +141,18 @@ export class Contacts {
       this.g.camera.jolt(0.14)
       player.vel.multiplyScalar(0.45)
     } else n.person.play('hit', { upper: true })
+  }
+
+  /** Eases you off someone who lies on the ground, so you stand beside them and not in their chest. */
+  private over(n: Npc) {
+    const { player } = this.g
+    const at = n.person.position
+    const dx = player.pos.x - at.x
+    const dz = player.pos.z - at.z
+    const d = Math.hypot(dx, dz)
+    if (d > LYING || d < 0.01 || Math.abs(at.y - player.pos.y) > 0.9) return
+    const k = ((LYING - d) * 0.14) / d
+    player.push(dx * k, dz * k)
   }
 
   /** Keeps passers-by from standing in front of the lens. */

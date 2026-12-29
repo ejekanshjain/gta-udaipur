@@ -526,7 +526,21 @@ export class Crowd {
               : r < 0.9
                 ? 'squat'
                 : 'sitKnees'
-    n.person.play(what, { loop: true, upper })
+    // People sit down against a house, never out in the lane.
+    if (!upper && !this.lean(n)) n.person.play('chai', { loop: true, upper: true })
+    else n.person.play(what, { loop: true, upper })
+  }
+
+  /** Moves someone back against the wall behind them. Returns false when there is none within a few steps. */
+  private lean(n: Npc) {
+    const [s, c] = [Math.sin(n.heading), Math.cos(n.heading)]
+    for (let d = 0.3; d < 2.4; d += 0.15) {
+      if (!this.shut(n.pos.x - s * d, n.pos.z - c * d)) continue
+      n.pos.x -= s * (d - 0.4)
+      n.pos.z -= c * (d - 0.4)
+      return true
+    }
+    return false
   }
 
   /**

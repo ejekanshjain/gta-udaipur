@@ -942,8 +942,11 @@ function doorstep(c: BuildContext, s: Shape, f: Front, bay: number[], old: boole
         planter(m, x, y, z, r)
       }
     else if (roll < 0.23) seats(m, spotOn(f, mid, y), w * 0.4, r, solid)
-    else if (roll < 0.38) wares(m, spotOn(f, mid, y), w * 0.25, depth, 3, r)
-    else if (roll < 0.45 && depth > 1) charpai(m, spotOn(f, mid, y, 0.55), r, solid)
+    else if (roll < 0.38) {
+      wares(m, spotOn(f, mid, y), w * 0.25, depth, 3, r)
+      const [bx, bz] = on(f, mid, depth / 2)
+      solid.box(bx, y, bz, w * 0.25, 0.6, depth / 2, f.dx, f.dz)
+    } else if (roll < 0.45 && depth > 1) charpai(m, spotOn(f, mid, y, 0.55), r, solid)
     else if (roll < 0.65 && blank) bills(m, on(f, k * w, 0), on(f, (k + 1) * w, 0), s.y + 0.9, r, 4)
   }
   if (r() < 0.45) meters(m, spotOn(f, 0.3 + r() * 0.3, s.y), s.y + s.fh + 0.4, r)
