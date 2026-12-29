@@ -37,20 +37,16 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
   - Camera: after you get on a parked scooter or motorbike the view stays side-on, so the first second of **W** drives into the nearest shop (004, 017). Swing behind the vehicle before it moves, or while you mount.
   - Camera: stopped against a shop front in a lane, the view sits inside an awning or a stall and hides the vehicle (004, 005, 006, 009). Out of a truck beside a fence it drops to the ground under the truck (031).
   - Camera: in a fist fight the view ends on the hero's back at 40 percent of the screen with the other man out of the picture (010).
-  - A scooter reaches 29 km/h and a 350 cc motorbike 24 km/h one second after **W**. In the old city lanes that is a shop front before you can steer.
-  - A mini-truck that rubs the kerb of the mosque fence at Hathipol crawls at 9 to 22 km/h for 6 s with **W** held, then stops with its wheels spinning (030).
-  - A motorbike at 62 km/h into the Hathipol gate throws you off and costs 21 health of 100. You stand up after one second (018).
-  - Four punches floor a passer-by, the fourth is a stomp, and the hero then stands on the body. That is two stars and ₹75 (025).
-  - Three punches at a constable go from one star to three, where officers shoot on sight (021). On foot three constables keep your sprint speed, so you cannot shake them off (022).
-  - Bail takes all your money at one star: ₹250 of ₹250, then ₹75 of ₹75.
-  - The prompt offers **F** for a motorbike that rides past. Press it and nothing happens (015).
-  - Getting out of the mini-truck froze the picture twice for 367 ms (031).
-  - On foot beside the mosque fence south-west of Hathipol, at about (349, -1148), **W** and **Shift** move the hero 0 cm for 6 s. The street ahead looks free. **S**, **A**, **D**, and a jump free him (032, 033, 037).
   - Camera: after you get out of a vehicle beside that fence the view drops to the ground and looks up, and it stays there in the open square (031 to 044). On Continue at that spot the fence fills half the screen (045, 046).
-  - "The rascal got away" and "You Lost Them" come while a constable and a jeep stand 5 to 8 m away in plain view (038, 039). A constable ignores punches thrown at the air 3 m behind him (040, 041).
-  - Standing still for 3 s beside a constable is an arrest, also when you only stopped to look round (012).
   - Not seen in play yet: the hands stay down for one second after a blow at an officer. Before, they went up between every two punches (021).
   - After Continue on a busy computer the title menu showed again for about 3 s between the loading card and play (045).
+- For the hero's movement: along shop fronts and at house corners he can still run on the spot when he meets a flat edge head-on while the ground 0.65 m beside him is free. The shapes of goods, benches, posts, and free house corners now end in points, which took this from 494 to 281 of 12,900 test runs. The rest needs a step aside in the movement code: when a step is blocked square on, try 0.3 to 0.6 m to the open side.
+- For the hero's movement: low steps between 0.42 and 0.55 m, such as string beds, benches, and shop ledges, stop him. A knee-high thing should be climbed without a jump.
+- Drivers in a knot at Delhi Gate still wait up to 24 s, and rarely longer when a cow stands in the lane. `bun tools/traffic.ts` counts them. Buses and lorries never turn round behind a car left across the street. `JAM=1 bun tools/traffic.ts` shows it.
+- Vehicles in traffic still touch: 0.12 pairs at a time over five places, down from 0.22.
+- Of people who run from danger, about 18 in a round of `bun tools/crowd.ts` still turn right round three times within ten seconds. Calm walkers do so 4 times in a round, down from 14.
+- Getting out of a vehicle with the police after you once showed a pause of 480 to 700 ms, with the main thread idle and another browser on the graphics card. A run on its own showed at most 117 ms, when a group of seven people appeared. Measure it again alone.
+- The scrap yard, the garage, and the tow yard say nothing until you stand inside the shed. From the street, no prompt tells you to drive in.
 - Boarding the open jeep over its sill was filmed from the side only, not from the game camera.
 - Getting into vehicles, praying, pouring tea, squatting, sitting cross-legged, weighing, and hammering on the ground are still keyed by hand. No free recording of them was found. `tools/clips/takes.mjs` lists what is recorded.
 - The recordings hold no fingers, so hands in the recorded clips keep one loose pose.
@@ -88,9 +84,7 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Nobody has filmed a jump over a wide gap between two roofs.
 - The two-minute look at the crowd covered 35 s, and hands were not judged up close.
 
-- Buses and lorries never turn round behind a car left across the street. Knots at the junctions of Delhi Gate hold some drivers for up to 24 s, with or without that car. `JAM=1 bun tools/traffic.ts` shows it.
 - Aim with your back flat against a wall: the hero leaves the picture until you let go. Repeat: walk into a house front, turn round, and hold the right mouse button.
-- A rider on a camel passes through the awnings of shops. Repeat: ride along the shops near 80, -315.
 - Stand close beside a bus without aiming: the view sits over its roof or behind it, and seats hide the hero. Aiming is fixed. Treating parked buses as walls for the view would fix it, but passing traffic must not pull the view about.
 - When a bus or a lorry stands against a wall on its door side, the view passes through its ceiling while the hero gets out.
 - One street east of Swaroop Sagar, near -90, -1435, falls 40 m in 100 along 60 m since the lake lies at its true level. Every kind of vehicle climbs it from a standstill now.
@@ -107,8 +101,6 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 - Someone who cowers instead of fleeing stands upright for the first 1.5 s and looks calm. Seen at the foot of the Jagdish Chowk steps, near x 56, z -360.
 - The film helper's slow motion does not hold, because the game sets its time scale every frame. The locomotion strips are 100 to 250 ms apart, not 60 ms.
 - A test driver who crashes often shook off four stars in 2 of 8 tries by car and 1 of 4 by motorbike, and five stars in 2 of 8 by car and 0 of 4 by motorbike. Nobody has tried it by hand, and five stars by motorbike may still be too hard.
-- People who are in each other's way in a narrow lane still pace a few steps to and fro, about once a minute in each busy street.
-- Some two-wheelers in traffic still touch each other at Jagdish Chowk and in Bada Bazaar.
 
 ## Left for the Next Game Feel Round
 

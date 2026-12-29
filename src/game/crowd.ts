@@ -20,6 +20,9 @@ import { other } from './roads'
 import { Space } from './space'
 import type { Casting } from './talk/talk'
 
+/** Metres a second that a walker shifts sideways to let a vehicle by. */
+const SIDESTEP = 1.2
+
 /** Pavement walk along a street. */
 interface Walk {
   edge: number
@@ -956,8 +959,7 @@ export class Crowd {
     const side = -dx * c + dz * s
     if (f < -0.3 || f > 2.6 || Math.abs(side) > v.spec.size.x / 2 + 0.45) return
     const way = side > 0 ? 1 : -1
-    const [ax, az] = [Math.sin(n.heading) * 0.6, Math.cos(n.heading) * 0.6]
-    this.aside.set(n, { until: this.g.time + 0.8, x: -c * way + ax, z: s * way + az })
+    this.aside.set(n, { until: this.g.time + 0.8, x: -c * way, z: s * way })
     n.person.glance(P.copy(v.position).setY(v.position.y + 1))
   }
   /** Who steps out of the way of a slow vehicle, until when, and which way. */
@@ -1048,9 +1050,7 @@ export class Crowd {
         // Someone in front of a vehicle that creeps along steps out of its way without a fuss.
         if (v === player.vehicle || f > hz + 3 || Math.abs(side) > hx + 0.15 || playing) continue
         const way = side > 0 ? 1 : -1
-        // They keep walking while they drift to the edge, so nobody turns back and forth before each bumper.
-        const [ax, az] = [Math.sin(n.heading) * 0.8, Math.cos(n.heading) * 0.8]
-        this.aside.set(n, { until: time + 0.7, x: -c * way + ax, z: s * way + az })
+        this.aside.set(n, { until: time + 0.7, x: -c * way, z: s * way })
         continue
       }
       // People make up their mind once, so you can read them and hit those who freeze.
@@ -1104,6 +1104,12 @@ export class Crowd {
     }
     const go = this.aside.get(n)
     if (!go || time > go.until || n.mood !== 'calm') return false
+    if (this.walks.has(n)) {
+      // They step sideways and walk on, so nobody turns back and forth before each bumper.
+      n.shove(go.x * dt * SIDESTEP, go.z * dt * SIDESTEP)
+      this.settle(n)
+      return false
+    }
     n.moveTo(n.pos.x + go.x * 2, n.pos.z + go.z * 2, 1.7, dt)
     return true
   }
