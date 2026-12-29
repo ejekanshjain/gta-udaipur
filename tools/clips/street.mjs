@@ -5,7 +5,20 @@
 import { qmul } from '../../src/people/rig.ts'
 import { BONE, NB } from '../bake_people_lib.mjs'
 
-export function street({ clips, put, read, make, at, loop, thin, gait, cut, author, pitch }) {
+export function street({
+  clips,
+  put,
+  read,
+  make,
+  at,
+  loop,
+  thin,
+  gait,
+  cut,
+  author,
+  pitch,
+  carried
+}) {
   const once = { loop: false }
 
   /** Spreads the gap between the end and the start of a cycle over all its frames, so it repeats without a jump. */
@@ -123,7 +136,8 @@ export function street({ clips, put, read, make, at, loop, thin, gait, cut, auth
   ])
     put(name, gait(read(file), name.includes('f_') ? 'f' : 'm'))
   // Everyone jogs as CMU subject 35 does, with the arms close to the body. The library run holds its elbows out.
-  for (const s of ['m', 'f']) put(`${s}_run`, gait(close(read('s_jog')), s))
+  // The recording leans 11 degrees, which is a lot for a jog. 5 leaves room for the lean that speed adds in the game.
+  for (const s of ['m', 'f']) put(`${s}_run`, carried(gait(close(read('s_jog')), s), s, 0.09, 0.24))
   // Running bent low with the arms over the head, as people do under fire: at a jog, and flat out.
   for (const [name, from] of [
     ['r_duck', clips.m_run],

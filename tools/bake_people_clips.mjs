@@ -202,6 +202,49 @@ const hold = (c, frame, frames, fps = 10) =>
     fps
   )
 
+/**
+ * Carries a runner upright: turns the back until the trunk leans by `lean` radians on average and the head sits `head`
+ * radians ahead of the neck, and lifts the hips by `rise` metres over feet that stay where they were.
+ */
+function carried(c, sex, lean, head, rise = 0) {
+  const mean = (c, angle) => {
+    let sum = 0
+    for (let f = 0; f < c.frames; f++) sum += angle(rig(sex, at(c, f)).pos)
+    return sum / c.frames
+  }
+  const slant = (a, b) => p => Math.atan2(p[b * 3 + 2] - p[a * 3 + 2], p[b * 3 + 1] - p[a * 3 + 1])
+  let out = c
+  if (rise)
+    out = author(out, sex, g => {
+      const legs = ['L', 'R'].map(s => {
+        const top = BONE[`${s}_Thigh`]
+        const [hip, knee, foot] = [0, 1, 2].map(i => [
+          ...g.pos.subarray((top + i) * 3, (top + i) * 3 + 3)
+        ])
+        const bend = knee.map((v, k) => v - (hip[k] + foot[k]) / 2)
+        return { top, bend, foot, turn: [...g.rot.subarray((top + 2) * 4, (top + 2) * 4 + 4)] }
+      })
+      g.hips[1] += rise
+      g.fk()
+      for (const { top, bend, foot, turn } of legs) {
+        g.reach(top, ...foot, ...bend)
+        g.rot.set(turn, (top + 2) * 4)
+        g.relocal(top + 2)
+        g.fk(top + 2, top + 4)
+      }
+    })
+  // Turning the back moves the neck less than the same turn at the hips would, so it takes a few passes.
+  for (let i = 0; i < 3; i++) {
+    const by = lean - mean(out, slant(BONE.Pelvis, BONE.Neck))
+    out = author(out, sex, g => {
+      pitch(g, BONE.Spine, by * 0.5)
+      pitch(g, BONE.Spine1, by * 0.5)
+    })
+  }
+  const up = head - mean(out, slant(BONE.Neck, BONE.Head))
+  return author(out, sex, g => pitch(g, BONE.Neck, up))
+}
+
 const clips = {}
 const put = (name, c, o = {}) => {
   clips[name] = { loop: true, ...c, ...o }
@@ -222,7 +265,8 @@ for (const s of ['m', 'f']) {
   put(`${s}_clap`, loop(r('claphands_01'), 3))
   put(`${s}_dance`, thin(loop(r('dancing_neutral'), 10), 2))
   put(`${s}_sit`, thin(loop(r('sit_chair_idle_neutral_01'), 8), 3))
-  put(`${s}_sprint`, gait(read('m_run_fast_01'), s))
+  // The library sprint runs with low hips and a hanging head.
+  put(`${s}_sprint`, carried(gait(read('m_run_fast_01'), s), s, 0.14, 0.26, 0.04))
 }
 const m = n => read(`m_${n}`)
 const u = n => untwist(read(`u_${n}`))
@@ -1052,7 +1096,7 @@ put(
 
 // The hero's moves live in their own file and replace clips of the same name above.
 hero({ put, u, read, at, make, rig, nlerp, NB, clips })
-street({ clips, put, read, make, at, loop, thin, gait, cut, author, pitch })
+street({ clips, put, read, make, at, loop, thin, gait, cut, author, pitch, carried })
 
 const meta = {}
 const rot = []

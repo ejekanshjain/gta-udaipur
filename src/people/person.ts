@@ -1506,16 +1506,16 @@ export class Person {
     let ax = (m[4] * e[0] + m[5] * e[2]) * 0.02
     let az = (m[4] * e[8] + m[5] * e[10]) * 0.02
     const push = Math.hypot(ax, az)
-    if (push > 0.2) {
-      ax *= 0.2 / push
-      az *= 0.2 / push
+    if (push > 0.12) {
+      ax *= 0.12 / push
+      az *= 0.12 / push
     }
     const vx = m[2] * e[0] + m[3] * e[2]
     const vz = m[2] * e[8] + m[3] * e[10]
     const speed = Math.hypot(vx, vz)
     if (speed > 0.3) {
-      // Runners lean into their run, and everyone leans into a hill.
-      let lean = 0.011 * speed + 0.075 * ease(clamp((speed - 4.4) / 1.8, 0, 1))
+      // Runners lean into their run, and everyone leans into a hill. The run clips bring 5 to 8 degrees themselves.
+      let lean = 0.011 * speed
       const { ground } = this.host
       if (ground && this.distance < 14) {
         const [nx, nz] = [m[2] / speed, m[3] / speed]
