@@ -341,10 +341,8 @@ export const STORY: MissionDef[] = [
         }
       )
       g.traffic.enabled = true
-      await m.say('Meera', 'You are late.')
-      await m.say('Veer', 'You are early. Where to?')
-      await m.say('Meera', 'Hathi Pol. And if a white Durbar shows up behind us, drive faster.')
       const from = { x: auto.position.x, z: auto.position.z }
+      // The goal shows as she sits down. They talk while you drive.
       const drive = m.meanwhile(
         m.goTo(407, -1166, {
           radius: 11,
@@ -354,6 +352,9 @@ export const STORY: MissionDef[] = [
           label: 'Hathi Pol'
         })
       )
+      await m.say('Meera', 'You are late.')
+      await m.say('Veer', 'You are early. Where to?')
+      await m.say('Meera', 'Hathi Pol. And if a white Durbar shows up behind us, drive faster.')
       await m.until(() => dist(auto.position, from) > 110)
       const back = m.behind(auto, 75)
       const goons = m.vehicle('fortuner', back.x, back.z, back.heading, { color: 0xf4f4f2 })
@@ -369,6 +370,7 @@ export const STORY: MissionDef[] = [
         d.gap = Math.abs(auto.speed) < 2 ? 12 : m.clock % 14 < 3 ? 2 : 8
       })
       const lost = m.track(goons, 'enemy', 'Durbar')
+      g.notify('White Durbar', 'It rams you from behind. Hold {C} to look back.', 'bad')
       g.sound.tension(2)
       await m.say('Meera', 'White Durbar. What did I say?')
       await m.say('Veer', 'You said faster. Hold the bar.')

@@ -630,6 +630,7 @@ export class Script {
     const far = Math.hypot(g.player.pos.x - x, g.player.pos.z - z)
     let out: (() => void) | null = null
     let warned = false
+    let rolling = false
     try {
       await this.until(() => {
         if (o.cancel?.()) return true
@@ -650,9 +651,14 @@ export class Script {
           warned = true
           if (d > far * 1.4 + 1200) this.lose('You went too far away.')
         } else warned = false
-        if (Math.hypot(p.pos.x - x, p.pos.z - z) > r + (p.inVehicle ? 1.5 : 0)) return false
-        if (o.vehicle && p.vehicle !== o.vehicle) return false
-        return !o.stop || (p.inVehicle ? Math.abs(p.vehicle?.speed ?? 0) < 1.5 : true)
+        const here = d <= r + (p.inVehicle ? 1.5 : 0) && (!o.vehicle || p.vehicle === o.vehicle)
+        const fast = !!o.stop && p.inVehicle && Math.abs(p.vehicle?.speed ?? 0) >= 2.5
+        // Driving through the ring does not count, so the goal says what does.
+        if ((here && fast) !== rolling && !out) {
+          rolling = !rolling
+          this.objective(rolling ? 'Stop here' : (o.text ?? ''))
+        }
+        return here && !fast
       })
     } finally {
       ;(out as (() => void) | null)?.()
