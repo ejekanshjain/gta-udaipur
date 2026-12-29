@@ -114,11 +114,14 @@ export class Officer {
     n.person.guard = d < 6 && !this.g.police.arresting
     // Officers keep pace with a runner. Each one can sprint for a while and then needs to catch their breath.
     const run = inside ? 0 : player.speed
-    const hurry = d > 6 || run > 2.5
-    const pace = hurry ? (this.winded ? 4.8 : 6.6) : 3.2
-    this.breath = Math.min(5.5, this.breath + (hurry && !this.winded ? -dt : dt))
+    // Someone who stands still at one star gives nobody a reason to run.
+    const calm = o.stars < 2 && run < 0.8 && d < 14
+    const hurry = !calm && (d > 6 || run > 2.5)
+    const pace = hurry ? (this.winded ? 3.9 : 6.6) : calm ? 2 : 3.2
+    // The second wind comes slowly, so a runner who paces their own breath pulls away.
+    this.breath = Math.min(4, this.breath + (hurry && !this.winded ? -dt : dt * 0.45))
     if (this.breath < 0) this.winded = true
-    else if (this.breath > 5) this.winded = false
+    else if (this.breath > 3.4) this.winded = false
     if (left > 0.45 && !(front && d < ring + 0.35)) n.moveTo(x, z, pace, dt)
     else {
       n.halt(dt)

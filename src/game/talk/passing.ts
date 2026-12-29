@@ -132,7 +132,16 @@ export class Passing {
           if (v.position.distanceTo(p) < 30) at = v.position
     if (!at) return
     this.lawAt = g.time + 9 + Math.random() * 7
-    g.talk.tell('beatConstable', 'chase', at, true, 1.5)
+    const say = g.player.inVehicle
+      ? g.police.stars >= 4 && Math.random() < 0.4
+        ? 'roadblock'
+        : Math.random() < 0.3
+          ? 'pursuit'
+          : 'chase'
+      : g.police.watching
+        ? 'chase'
+        : 'search'
+    g.talk.tell('beatConstable', say, at, true, 1.5)
   }
 
   /** An auto driver stuck behind your standing vehicle asks for room. */

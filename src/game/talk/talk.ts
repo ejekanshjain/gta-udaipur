@@ -485,6 +485,11 @@ export class Talk {
     return true
   }
 
+  /** Keeps someone on the spot, facing you, for a few seconds. */
+  hold(n: Npc, seconds: number) {
+    this.stops.set(n, Math.max(this.stops.get(n) ?? 0, this.g.time + seconds))
+  }
+
   private may(s: Speaker) {
     const { time } = this.g
     while (this.shouts.length && time - this.shouts[0] > 4) this.shouts.shift()

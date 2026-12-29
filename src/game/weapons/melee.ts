@@ -141,10 +141,16 @@ export class Melee {
         return
       }
       if (!t?.alive || t.downFor > 0 || player.state !== 'foot') {
-        if (!t) this.things(w.range)
+        if (!t) {
+          this.things(w.range)
+          this.g.police.swung()
+        }
         return
       }
-      if (t.pos.distanceTo(player.pos) > w.range + 0.45) return
+      if (t.pos.distanceTo(player.pos) > w.range + 0.45) {
+        this.g.police.swung()
+        return
+      }
       F.copy(t.pos).sub(player.pos).setY(0).normalize()
       const power = bare ? (last ? 0.9 : 0.4) : 0.8
       this.land(
@@ -199,7 +205,7 @@ export class Melee {
       this.g.fleet.effects.puff('dust', P.x, P.y, P.z, 0.1, 0, 0.7, 0, 1.1)
     combat.marked(t)
     if (id !== 'fists' || last) player.vel.multiplyScalar(0.4)
-    this.g.police.crime(t.team === 'police' ? 'hitCop' : t.alive ? 'assault' : 'murder', t.pos)
+    this.g.police.struck(t)
   }
 
   /** With nobody in reach, a swing can still smash a vehicle's window or dent it. */
@@ -262,7 +268,7 @@ export class Melee {
       this.g.hitStop(0.12)
       this.g.camera.jolt(0.3)
       combat.marked(n)
-      this.g.police.crime(n.team === 'police' ? 'hitCop' : 'assault', n.pos)
+      this.g.police.struck(n)
     })
     return true
   }
@@ -322,7 +328,7 @@ export class Melee {
     n.person.stop()
     n.person.guard = false
     sound.play('grab', { at: player.pos })
-    this.g.police.crime(n.team === 'police' ? 'hitCop' : 'assault', n.pos)
+    this.g.police.struck(n)
     return true
   }
 
@@ -445,7 +451,7 @@ export class Melee {
       this.g.hitStop(0.05)
       this.g.fleet.effects.puff('dust', at.x, at.y + 0.1, at.z, 0.4, 0, 0.4, 0, 0.8)
       combat.marked(n)
-      this.g.police.crime(n.team === 'police' ? 'hitCop' : n.alive ? 'assault' : 'murder', n.pos)
+      this.g.police.struck(n)
     })
   }
 

@@ -20,6 +20,7 @@ export type Crime =
   | 'gunfire'
   | 'murder'
   | 'hitCop'
+  | 'punchCop'
   | 'scripted'
 
 /** What an officer carries. Constables bring revolvers and old bolt rifles, and the special force brings automatics. */
@@ -38,7 +39,8 @@ const HEAT: Record<Crime, number> = {
   runOver: 18,
   gunfire: 9,
   murder: 34,
-  hitCop: 38,
+  hitCop: 46,
+  punchCop: 10,
   scripted: 0
 }
 const STARS = [14, 45, 95, 170, 280]
@@ -50,11 +52,16 @@ const SEARCH = [9, 16, 23, 30, 28, 30]
 /** Seconds the helicopter stays over you before it turns back for fuel, and seconds until it returns. */
 const FUEL = 32
 const REFUEL = 34
-const SHOUTS = [
-  'Ruko! Police!',
-  'Haath upar! Stay where you are!',
-  'Bhaagna mat! You’re surrounded!'
-]
+/** Seconds an officer waits beside you, from the call to stop until the cuffs. */
+const GIVE_UP = 5
+/** The part of those seconds after which your hands go up. */
+const HANDS = 2.6
+/** Seconds the officer takes to put the cuffs on. */
+const CUFFING = 1.6
+/** How near an officer on the beat notices blows at the air, how many he puts up with, and for how long he remembers. */
+const NOTICE = 8
+const NERVE = 3
+const REMEMBERS = 10
 
 interface Unit {
   driver: Driver
@@ -118,6 +125,7 @@ export function whyDead(harm: Harm, stars: number) {
   }
 }
 
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const P = new THREE.Vector3()
 const Q = new THREE.Vector3()
 const M = new THREE.Matrix4()
@@ -189,11 +197,11 @@ export class Police {
     const watched = this.beat.some(
       o => o.up && o.n.pos.distanceTo(at) < 48 && this.g.clearView(o.n.pos, at)
     )
-    const loud = c === 'murder' || c === 'hitCop' || c === 'gunfire'
+    const loud = c === 'murder' || c === 'hitCop' || c === 'punchCop' || c === 'gunfire'
     if (watched || loud || this.stars || this.sees()) {
       this.add(c)
-      // A constable who sees it happen steps in at once.
-      if (watched) this.first()
+      // A constable who sees it happen, or feels it, steps in at once.
+      if (watched || c === 'punchCop') this.first()
       return
     }
     const place = this.g.player.pos.clone()
@@ -208,14 +216,50 @@ export class Police {
   }
 
   private add(c: Crime) {
-    // Fists and sticks alone never bring the jeeps: a street fight stays at one star.
-    const top =
-      c === 'assault' && !this.g.combat.dangerous ? Math.max(this.heat, STARS[1] - 1) : 330
+    // Fists and sticks alone never bring the jeeps: a street fight stays at one star. Bare hands on an officer end at
+    // two, because at three they shoot.
+    const cap =
+      c === 'punchCop'
+        ? STARS[2] - 1
+        : c === 'assault' && !this.g.combat.dangerous
+          ? STARS[1] - 1
+          : 330
+    const top = Math.max(this.heat, cap)
     this.heat = Math.min(top, this.heat + HEAT[c] * (this.stars ? 0.7 : 1))
     this.unseen = 0
     this.spotted()
     this.count()
   }
+
+  /** Reports a blow at someone. A bare hand on an officer weighs less than a weapon, unless it kills. */
+  struck(n: Npc) {
+    const cop = n.team === 'police'
+    const bare = this.g.combat.current === 'fists'
+    this.crime(!n.alive ? 'murder' : !cop ? 'assault' : bare ? 'punchCop' : 'hitCop', n.pos)
+  }
+
+  /** A swing that met nobody. An officer on the beat close by turns round and warns you, then loses patience. */
+  swung() {
+    const { player, time, talk } = this.g
+    if (!this.enabled || this.g.safe || this.stars) return
+    const o = this.beat.find(k => k.up && k.far < NOTICE && this.g.clearView(k.n.pos, player.pos))
+    if (!o) return
+    if (time - this.warnedAt > REMEMBERS) this.swings = 0
+    this.warnedAt = time
+    this.swings++
+    o.n.setMood('calm')
+    if (this.swings === 1) {
+      if (!talk.react(o.n, 'insult', { main: true, loud: 1.4, stop: 4 })) talk.hold(o.n, 4)
+      o.n.person.play('argue', { upper: true })
+    } else talk.hold(o.n, 4)
+    if (this.swings > NERVE) {
+      this.swings = 0
+      this.add('assault')
+      this.first()
+    }
+  }
+  private warnedAt = -99
+  private swings = 0
 
   /** Lights the first star. */
   private first() {
@@ -344,12 +388,15 @@ export class Police {
         : 'An officer has your door. Hold {W} to drive off'
     if (!this.arresting)
       return this.g.time < this.grabAt - 4.8 ? 'An officer has hold of you. Keep running' : ''
-    if (this.g.player.inVehicle) return 'Keep still to give up, or drive off'
-    return this.g.economy.street.offer() || 'Keep still to give up, or run to escape'
+    if (this.cuffing) return ''
+    const left = Math.max(1, Math.ceil(GIVE_UP - this.cuffs))
+    if (this.g.player.inVehicle) return `Drive off, or keep still to give up: ${left}`
+    if (this.g.player.state === 'down') return 'An officer has you on the ground'
+    return this.g.economy.street.offer() || `Walk off, or keep still to give up: ${left}`
   }
 
   get arresting() {
-    return this.cuffs > 0.35
+    return this.cuffs > 0.2 || !!this.cuffing
   }
 
   /** A jeep on the road at a point, facing the player or across the road. */
@@ -657,7 +704,7 @@ export class Police {
     orders.of = feet.length
     const busy = new Set<Officer>()
     for (const u of this.units) this.drive(u, orders, busy, dt)
-    const hand = this.haul(feet, dt)
+    const hand = this.shackle(dt) ?? this.haul(feet, dt)
     if (hand) busy.add(hand)
     feet.forEach((o, i) => {
       orders.slot = i
@@ -669,14 +716,7 @@ export class Police {
     this.g.sound.siren(!!lead, lead ? lead.driver.v.position : null)
     if (seen && time > this.shoutAt && feet.length && feet[0].far < 16 && !this.g.missions.active) {
       this.shoutAt = time + 9 + Math.random() * 5
-      // Words without a recording still show as a subtitle.
-      if (!this.g.talk.react(feet[0].n, 'chase', { main: true, loud: 1.5 })) {
-        const text = SHOUTS[Math.floor(Math.random() * SHOUTS.length)]
-        store.set({ subtitle: { who: 'Constable', text } })
-        this.g.later(2.6, () => {
-          if (store.state.subtitle?.text === text) store.set({ subtitle: null })
-        })
-      }
+      this.g.talk.react(feet[0].n, 'chase', { main: true, loud: 1.5 })
     }
   }
 
@@ -852,15 +892,18 @@ export class Police {
       this.cuffs = combat.busy || player.aiming ? -1 : Math.max(0, this.cuffs - dt * 2)
       if (this.cuffs <= 0) this.hauled = false
     }
+    if (held && this.cuffs > 0 && !this.called) {
+      this.called = true
+      if (feet[0]) this.g.talk.react(feet[0].n, 'arrest', { main: true, loud: 1.4 })
+    } else if (this.cuffs <= 0) this.called = false
     if (!v && !down) {
       const up = player.person.playing('handsUp')
-      if (this.arresting && !up) player.person.play('handsUp', { loop: true, upper: true })
-      else if (!this.arresting && up) player.person.stop('handsUp')
+      const give = this.cuffs > HANDS
+      if (give && !up) player.person.play('handsUp', { loop: true, upper: true })
+      else if (!give && up) player.person.stop('handsUp')
     }
-    if (this.cuffs > 2.8 && player.state !== 'dead') {
+    if (this.cuffs > GIVE_UP && player.state !== 'dead') {
       this.cuffs = 0
-      // The officer beside you snaps the cuffs on.
-      feet.find(o => o.far < reach)?.n.person.play('cuff')
       this.caught = this.hauled
         ? 'You stopped, and an officer pulled you out.'
         : down
@@ -869,9 +912,55 @@ export class Police {
             ? 'A police boat came alongside while you stood still.'
             : 'You kept still next to an officer.'
       this.hauled = false
-      this.g.busted()
+      const o = feet.find(k => k.far < reach + 0.6)
+      if (o && player.state === 'foot') this.cuff(o)
+      else this.g.busted()
     }
   }
+
+  /** An officer steps behind you and puts the cuffs on. From here on there is no way out. */
+  private cuff(o: Officer) {
+    const { player, sound } = this.g
+    this.cuffing = { o, left: CUFFING, on: false }
+    player.frozen = true
+    player.vel.set(0, 0, 0)
+    player.person.stop('handsUp')
+    player.person.play('cuffed', { loop: true })
+    sound.play('grab', { at: player.pos })
+  }
+
+  /** Runs while the cuffs go on. Returns the officer who does it, or null. */
+  private shackle(dt: number) {
+    const c = this.cuffing
+    if (!c) return null
+    const { player } = this.g
+    const { n } = c.o
+    // Close enough to reach the wrists, on the side the officer came from.
+    const dx = n.pos.x - player.pos.x
+    const dz = n.pos.z - player.pos.z
+    const d = Math.hypot(dx, dz) || 1
+    const k = Math.min(1, dt * 5) * (0.62 / d - 1)
+    n.pos.x += dx * k
+    n.pos.z += dz * k
+    const away = Math.atan2(-dx, -dz)
+    player.heading += wrap(away - player.heading) * Math.min(1, dt * 7)
+    n.halt(dt)
+    n.face(player.pos.x, player.pos.z, dt)
+    n.person.guard = false
+    if (!c.on) {
+      c.on = true
+      n.person.play('cuff')
+    }
+    c.left -= dt
+    if (c.left <= 0) {
+      this.cuffing = null
+      this.g.busted()
+    }
+    return c.o
+  }
+  private cuffing: { o: Officer; left: number; on: boolean } | null = null
+  /** Whether an officer told you to give up in this arrest. */
+  private called = false
 
   /**
    * The nearest officer walks up to the driver's door of a stopped vehicle, opens it, and pulls you out. Driving off
@@ -915,8 +1004,8 @@ export class Police {
       this.grip = 0
       player.hauled(o.n.pos)
       this.hauled = true
-      // From here on you lie at their feet, so the cuffs come quickly.
-      this.cuffs = 1.4
+      // From here on you lie at their feet, so the cuffs come sooner.
+      this.cuffs = GIVE_UP - 2
     }
     return o
   }
@@ -1199,6 +1288,7 @@ export class Police {
     this.floor = 0
     this.unseen = 0
     this.cuffs = 0
+    this.cuffing = null
     this.grip = 0
     for (const u of this.units) this.scrap(u)
     this.units = []
