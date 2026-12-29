@@ -1051,6 +1051,18 @@ Played with `tools/hand.mjs`: real keys and mouse moves at normal speed, one con
 | Stand beside the end of the dhaba's awning | A clear view | The hero shows, and the tin roof fills the left third of the screen in front of him | game | open |
 | Ask a woman a question | She stays to answer | She walks on while her answer is still on the screen | game | open |
 | Read the prompt at the auto | The same name as the goal | The goal says "Kaka's auto" and the prompt says "Gangaur Auto" | game | open |
+| New Game, find Kaka with no help | You know which way to turn | The game opens facing away from him. 17 to 23 s and four looks round. A mark on the top edge now slides to the side the goal lies on and shows the metres. 8 s | game | fixed |
+| Stand at the edge of Kaka's ring | The mark says how far it still is | It read "0 m" from 5 m away, and **E** did nothing. Below 100 m it counts in steps of 5 now | game | fixed |
+| Drive through the Jagdish Chowk ring at 33 km/h | The game says what it wants | Nothing happened, and I had to guess that it wants a stop. The goal reads "Stop here" while you roll through, and under 9 km/h counts as stopped | game | fixed |
+| Meera gets in at Jagdish Chowk | You know where to drive at once | 14 s of talk with no goal on screen. The goal and 870 m show as she sits down, and the talk runs while you drive | game | fixed |
+| The white Durbar rams the auto | You know you are chased and by whom | It comes from behind, so I never saw it in a whole drive. A notice names it and offers **C** to look back | game | fixed |
+| Follow the mark through Mewar Square | It leads along the road | It pointed straight through a corner kiosk for 55 s of play. It follows the road 40 m ahead now. Not played again yet | code | fixed |
+| Health below 30 in the auto | You see the road | The whole picture turned red with no word why. Only the rim reddens now. Not played again yet | code | fixed |
+| Touch a shop step with the auto | It bounces off or climbs | The driven wheels spin with smoke at 0 to 5 km/h, and 0.4 s of steering turns it 5 degrees. 11 times in one drive | game | open |
+| Drive up the lane past Aravalli Travels | The auto climbs it | 0 km/h with **W** held on a slope of 16 in 100 where a wall leans in, three times in two runs | game | open |
+| Reverse the auto out of a shop front | It backs away at once | 0.7 s of **S** moves it half a metre | game | open |
+| Drive beside a wall or under an awning | The auto stays in the picture | The view sat inside awnings, signs, and walls on 12 sheets, and twice lost the auto | game | open |
+| Khamma Ghani from New Game to the pass card | One sitting | Three starts, none finished: lost 1.3 km away, then the server stopped, then the browser's time ran out 830 m from Hathi Pol | game | open |
 
 ## A Crowd That Behaves
 

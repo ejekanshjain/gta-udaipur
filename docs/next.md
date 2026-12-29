@@ -18,6 +18,21 @@ Where work stopped on 25 December 2026, in the order it matters to a player. [pl
 
 ## Known Faults
 
+- Hand play of 29 December, Khamma Ghani three times from **New Game** (sheets in `claude-scratchpad/shots/hand3/`). Nobody has finished a mission by hand yet. The furthest point is 40 m into the chase:
+  - Vehicles: an auto that touches a shop step spins its driven wheels with smoke and stays at 0 to 5 km/h. From there 0.4 s of steering turns it about 5 degrees, so the next **W** drives into the same step (133 to 138, 147, 155, 159, 168, 170, 171). This ended more of my time than everything else together.
+  - Stuck: at Aravalli Travels in the lane from Gangaur Ghat, about (-52, -428), the lane climbs 16 in 100 and a wall leans in from the left. The auto stays at 0 km/h with **W** held, three times in two runs (017, 018, 101 to 112). Reverse frees it.
+  - Stuck: the lane into Jagdish Chowk hugs two house corners that stop the auto dead at 20 to 45 km/h (176, 177, 179). The pink house at the Bada Bazaar fork does the same at 49 km/h (191).
+  - Vehicles: 0.7 s of **S** moves a stopped auto half a metre. Every way out of a shop front needs 1 to 1.5 s.
+  - Vehicles: bumps at 30 to 45 km/h in the auto took the driver from 100 health to about 25 within one drive (047 to 067).
+  - Camera: beside a wall or shop front the view goes inside awnings, signs, and walls, or sits on the auto's roof (100, 103, 113, 141, 157 to 159, 162, 166, 168, 186, 188). In 157 and 186 the auto is out of the picture.
+  - Camera: from behind and above, an auto with its nose in a shop looks as if it faces up the lane (138, 142). I pressed **W** four times on that belief.
+  - Camera: Kaka's close-up in the opening scene is one still shot for about 17 s (010).
+  - Crowd: on the left of the lane to Kaka's auto the handcart seller still blocks the way. **W** and **Shift** moved the hero 0 cm for 2.5 s (012). The right side is free (129, 130).
+  - World: the same dozen shop names stand in every lane, and Money Exchange with Fresh Fruit Point stands in two squares 200 m apart. Signs do not help you find your way.
+  - Crowd: a tourist, a man, and a constable walk up to a stuck auto and stand round it in silence (151).
+  - On a busy computer the first key after each pause is lost to a freeze of 1 to 4 s. Not a fault of the game, but it makes hand play in lanes three times as long.
+  - Not seen in play yet: the mark on the top edge follows the road 40 m ahead, the red rim at low health leaves the middle of the picture clear, and the mark counts in steps of 5 m below 100 m.
+  - Open, mine: the goal line is empty for about 3 s while Meera walks to the auto (184). Control hints are remembered per computer, so a second **New Game** never shows how to walk (093).
 - Hand play of 28 December, driving, fights, and police (sheets in `claude-scratchpad/shots/hand2/`):
   - Camera: after you get on a parked scooter or motorbike the view stays side-on, so the first second of **W** drives into the nearest shop (004, 017). Swing behind the vehicle before it moves, or while you mount.
   - Camera: stopped against a shop front in a lane, the view sits inside an awning or a stall and hides the vehicle (004, 005, 006, 009). Out of a truck beside a fence it drops to the ground under the truck (031).
