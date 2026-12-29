@@ -298,6 +298,8 @@ export class Talk {
     const s = this.of(n)
     const t = s ? this.say(s, situation, main, loud) : 0
     if (!t) return 0
+    // Nobody walks off while you still read their words.
+    if (main && n.mood === 'calm' && !n.act) this.hold(n, t + 0.4)
     // Whoever crouches or runs in fear only shouts.
     if (n.mood === 'cower' || n.mood === 'flee') return t
     const a = GESTURE[situation] ?? 'talk'
@@ -344,7 +346,8 @@ export class Talk {
   private show(line: Line, seconds: number) {
     if (store.state.subtitle && store.state.subtitle !== this.subtitle) return
     this.subtitle = { who: '', text: line.text, en: line.en === line.text ? '' : line.en }
-    this.subtitleEnd = this.g.time + seconds + 0.4
+    // Some recordings end in a laugh or a breath. The words leave once anybody has read them.
+    this.subtitleEnd = this.g.time + Math.min(seconds + 0.4, 1.8 + line.en.length * 0.06)
     store.set({ subtitle: this.subtitle })
   }
 

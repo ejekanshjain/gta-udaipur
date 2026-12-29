@@ -85,7 +85,7 @@ export class Markers {
     }
   }
 
-  /** Keeps an arrow and a blip on a moving point. Returns a function that removes them. */
+  /** Keeps an arrow and a blip on a moving point. Without a label there is no blip. Returns a function that removes them. */
   follow(at: THREE.Vector3, kind: Blip['kind'], label: string, through = false) {
     const c = new THREE.Color(COLORS[kind] ?? '#ffc93c').multiplyScalar(1.8)
     const arrow = new THREE.Mesh(this.cone, new THREE.MeshBasicMaterial({ color: c, fog: false }))
@@ -117,7 +117,7 @@ export class Markers {
     for (const f of this.follows) {
       // Small up close and still easy to spot from afar. In a fight the health bars take over.
       const d = eye.distanceTo(f.at)
-      const far = f.kind === 'objective' ? THREE.MathUtils.clamp(d / 8, 0.7, 9) : 0
+      const far = f.kind === 'objective' || !f.label ? THREE.MathUtils.clamp(d / 8, 0.7, 9) : 0
       f.arrow.scale.setScalar(Math.max(far, THREE.MathUtils.clamp(d / 24, 0.45, 2.2)))
       f.arrow.visible = f.kind !== 'enemy' || d > 12
       // A large arrow far away hangs higher, so its tip still ends above the roof of a bus.
@@ -128,7 +128,8 @@ export class Markers {
   }
 
   *blips(): Iterable<Blip> {
-    for (const f of this.follows)
+    for (const f of this.follows) {
+      if (!f.label) continue
       yield {
         id: f.id,
         x: f.at.x,
@@ -137,6 +138,7 @@ export class Markers {
         label: f.label,
         pinned: f.kind !== 'enemy'
       }
+    }
   }
 
   clear() {

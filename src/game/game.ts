@@ -1040,8 +1040,10 @@ export class Game {
     await this.travel(at.x, at.z, at.heading)
     this.filled = 0
     if (save) this.settleIn(save)
+    // Whoever waits by a marker close by stands there when the picture opens.
+    await this.missions.refresh()
+    this.missions.attend()
     this.resume()
-    this.missions.refresh()
   }
 
   /** Goes back to play from any card or menu. */
@@ -1700,7 +1702,7 @@ export class Game {
         near &&
         ((this.stats.boarded ?? 0) < 5 || this.markers.wants(near.v.position))
       )
-        text = `Press {F} to ${near.v.spec.class === 'bike' ? 'ride' : 'get in'} the ${near.v.spec.name}`
+        text = `Press {F} to ${this.named(near.v)}`
     } else if (player.wiring > 0 && player.inVehicle) text = 'Hot-wiring the engine…'
     else if (player.inVehicle) text = this.activities.prompt() || this.missions.prompt()
     else if (player.state === 'riding') text = this.riding.prompt()
@@ -1709,6 +1711,14 @@ export class Game {
     const law = this.police.prompt
     if (law) text = law
     store.set({ prompt: text || this.hints.text() })
+  }
+
+  /** What **F** does with a vehicle. The one a mission waits for keeps the words of the goal. */
+  private named(v: Vehicle) {
+    const { objective } = store.state
+    if (this.markers.wants(v.position) && /^(Get|Take) /.test(objective))
+      return objective[0].toLowerCase() + objective.slice(1)
+    return `${v.spec.class === 'bike' ? 'ride' : 'get in'} the ${v.spec.name}`
   }
 
   /** Counts frames for the frame rate readout. */

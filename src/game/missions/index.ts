@@ -1,4 +1,4 @@
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import { shared } from '../../render/shared'
 import type { Vehicle, VehicleKind } from '../../vehicles'
 import { clearSky } from '../clock'
@@ -192,13 +192,30 @@ export class Missions {
     const now = store.state.objective
     if (want && !now) store.set({ objective: FIRST })
     else if (!want && now === FIRST) store.set({ objective: '' })
+    // The ring hides behind carts and trees, so an arrow hangs over it. Next to it, the ring speaks for itself.
+    const { x, z } = STORY[0]
+    const p = this.g.player.pos
+    const show = want && Math.hypot(p.x - x, p.z - z) > 7
+    if (show && !this.arrow)
+      this.arrow = this.g.markers.follow(
+        new THREE.Vector3(x, this.g.surface(x, z) + 0.4, z),
+        'mission',
+        '',
+        true
+      )
+    else if (!show && this.arrow) {
+      this.arrow()
+      this.arrow = null
+    }
   }
 
+  private arrow: (() => void) | null = null
+
   /** Lights the start markers of open missions. */
-  refresh() {
+  refresh(): Promise<unknown> {
     this.publish()
     // Whoever opens a mission must stand there in its first shot.
-    void this.g.people.preload(['retainer', 'meera', 'veer'])
+    const ready = this.g.people.preload(['retainer', 'meera', 'veer'])
     for (const m of STORY) {
       const on = this.open(m) && !this.active
       const off = this.lights.get(m.id)
@@ -212,6 +229,7 @@ export class Missions {
         this.lights.delete(m.id)
       }
     }
+    return ready
   }
 
   /** Sends away whoever waits by a marker. The mission brings its own cast. */
@@ -296,32 +314,34 @@ export class Missions {
   }
   private readonly heard = new Set<string>()
 
+  /** Puts whoever waits by the nearest marker in their place. The game calls it once before the picture opens. */
+  attend() {
+    const { g } = this
+    this.nearAt = g.time + 0.5
+    const { x, z } = g.player.pos
+    for (const m of STORY)
+      if (this.lights.has(m.id) && Math.hypot(m.x - x, m.z - z) < 90) this.listen(m)
+    const m = STORY.find(m => m.waits && this.lights.has(m.id) && Math.hypot(m.x - x, m.z - z) < 70)
+    if (this.waiter?.id !== m?.id) this.dismiss()
+    if (m?.waits && !this.waiter) {
+      let [look, wx, wz] = m.waits
+      // With the camera on their side of the marker, their back would fill the picture. They take the far side.
+      const eye = g.view.camera.position
+      if (Math.hypot(eye.x - wx, eye.z - wz) < Math.hypot(eye.x - m.x, eye.z - m.z))
+        [wx, wz] = [2 * m.x - wx, 2 * m.z - wz]
+      // They look to the marker, where you will come to stand.
+      const n = g.crowd.spawnNpc(look, wx, wz, Math.atan2(m.x - wx, m.z - wz))
+      n.keep = true
+      n.mood = 'scripted'
+      n.team = 'friend'
+      this.waiter = { id: m.id, n }
+    }
+  }
+
   update(dt: number) {
     const { g } = this
     this.active?.script.update(dt)
-    if (g.time > this.nearAt) {
-      this.nearAt = g.time + 0.5
-      const { x, z } = g.player.pos
-      for (const m of STORY)
-        if (this.lights.has(m.id) && Math.hypot(m.x - x, m.z - z) < 90) this.listen(m)
-      const m = STORY.find(
-        m => m.waits && this.lights.has(m.id) && Math.hypot(m.x - x, m.z - z) < 70
-      )
-      if (this.waiter?.id !== m?.id) this.dismiss()
-      if (m?.waits && !this.waiter) {
-        let [look, wx, wz] = m.waits
-        // With the camera on their side of the marker, their back would fill the picture. They take the far side.
-        const eye = g.view.camera.position
-        if (Math.hypot(eye.x - wx, eye.z - wz) < Math.hypot(eye.x - m.x, eye.z - m.z))
-          [wx, wz] = [2 * m.x - wx, 2 * m.z - wz]
-        // They look to the marker, where you will come to stand.
-        const n = g.crowd.spawnNpc(look, wx, wz, Math.atan2(m.x - wx, m.z - wz))
-        n.keep = true
-        n.mood = 'scripted'
-        n.team = 'friend'
-        this.waiter = { id: m.id, n }
-      }
-    }
+    if (g.time > this.nearAt) this.attend()
     this.site.update(dt)
     this.light(dt)
     if (this.busy) return
