@@ -73,3 +73,11 @@ test('the nearest road matches a search through every segment', () => {
     expect(hit?.d ?? range).toBeCloseTo(brute(x, z, range), 2)
   }
 })
+
+test('the route line starts beside you and never doubles back to the node behind', () => {
+  // A spot on Jagdish Temple Road, 31 m past the junction it is nearest to, on the way to Hathi Pol.
+  const r = nav.line(75.8, -393.6, 407, -1166) as Float32Array
+  expect(Math.hypot(r[2] - 75.8, r[3] + 393.6)).toBeLessThan(4)
+  const left = (i: number) => Math.hypot(r[i] - 407, r[i + 1] + 1166)
+  expect(left(4)).toBeLessThan(left(2))
+})

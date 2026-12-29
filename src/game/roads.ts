@@ -125,7 +125,7 @@ export class Navigator {
     const g = this.nodeNear(x1, z1, 1200)
     const p = this.path(s, g) ?? this.path(s, g, false)
     if (!p) return null
-    const out: number[] = [x0, z0]
+    const out: number[] = []
     let n = s
     for (const e of p) {
       const a = w.edgeStart[e]
@@ -134,6 +134,30 @@ export class Navigator {
       else for (let i = b - 1; i >= a; i--) out.push(w.pts[i * 2], w.pts[i * 2 + 1])
       n = other(w, e, n)
     }
+    // The nearest node may lie behind you on the route's first road. The line starts beside you instead of doubling back.
+    const first = p.length ? w.edgeStart[p[0] + 1] - w.edgeStart[p[0]] : 0
+    let best = 15 * 15
+    let cut = -1
+    let px = 0
+    let pz = 0
+    for (let i = 0; i < first - 1; i++) {
+      const ax = out[i * 2]
+      const az = out[i * 2 + 1]
+      const dx = out[i * 2 + 2] - ax
+      const dz = out[i * 2 + 3] - az
+      const t = Math.max(
+        0,
+        Math.min(1, ((x0 - ax) * dx + (z0 - az) * dz) / (dx * dx + dz * dz || 1e-9))
+      )
+      const d = (ax + dx * t - x0) ** 2 + (az + dz * t - z0) ** 2
+      if (d >= best) continue
+      best = d
+      cut = i
+      px = ax + dx * t
+      pz = az + dz * t
+    }
+    if (cut >= 0) out.splice(0, (cut + 1) * 2, px, pz)
+    out.unshift(x0, z0)
     out.push(x1, z1)
     return new Float32Array(out)
   }
