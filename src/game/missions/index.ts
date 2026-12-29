@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { shared } from '../../render/shared'
 import type { Vehicle, VehicleKind } from '../../vehicles'
 import { clearSky } from '../clock'
-import type { Game } from '../game'
+import type { Game, Goal } from '../game'
 import type { Npc } from '../npc'
 import { fields } from '../save'
 import { type Blip, type Message, store } from '../store'
@@ -43,7 +43,6 @@ const SHOPS: { id: string; name: string; kind: Blip['kind']; x: number; z: numbe
 const REPLAY = 0.2
 /** What a new player reads before the first mission. */
 const FIRST = `Meet ${STORY[0].giver} at the yellow marker`
-const START = { x: STORY[0].x, z: STORY[0].z, label: STORY[0].giver, kind: 'mission' as const }
 
 const reach = (a: THREE.Vector3, x: number, z: number) => Math.hypot(a.x - x, a.z - z)
 
@@ -187,36 +186,43 @@ export class Missions {
     })
   }
 
-  /** Until the story has begun, free roam says where it begins. */
+  /** Between missions, free roam says where the story goes on: the first open mission in story order. */
   nudge() {
-    const want = !this.active && !this.busy && !this.done.size && !this.g.activities.busy
+    const free = !this.active && !this.busy && !this.g.activities.busy && !store.state.waypoint
+    const m = free ? (STORY.find(q => this.open(q)) ?? null) : null
+    const text = !m ? '' : m === STORY[0] ? FIRST : `Next: ${m.title}`
     const now = store.state.objective
-    if (want && !now) store.set({ objective: FIRST })
-    else if (!want && now === FIRST) store.set({ objective: '' })
+    if (text && !now) store.set({ objective: text })
+    else if (now === this.said && now !== text) store.set({ objective: text })
+    this.said = text
     // The ring hides behind carts and trees, so an arrow hangs over it. Next to it, the ring speaks for itself.
-    const { x, z } = STORY[0]
     const p = this.g.player.pos
-    const show = want && Math.hypot(p.x - x, p.z - z) > 7
-    if (show && !this.arrow)
-      this.arrow = this.g.markers.follow(
-        new THREE.Vector3(x, this.g.surface(x, z) + 0.4, z),
-        'mission',
-        '',
-        true
-      )
-    else if (!show && this.arrow) {
-      this.arrow()
-      this.arrow = null
+    const show = m && Math.hypot(p.x - m.x, p.z - m.z) > 7 ? m : null
+    if (show !== this.arrowed) {
+      this.arrow?.()
+      this.arrow = show
+        ? this.g.markers.follow(
+            new THREE.Vector3(show.x, this.g.surface(show.x, show.z) + 0.4, show.z),
+            'mission',
+            '',
+            true
+          )
+        : null
+      this.arrowed = show
     }
     // The mark on the top edge and the line on the map lead there too.
-    if (want === this.led) return
-    this.led = want
-    if (want) this.g.setGoal(START)
-    else this.g.dropGoal(START)
+    if (m === this.led) return
+    if (this.lead) this.g.dropGoal(this.lead)
+    this.led = m
+    this.lead = m ? { x: m.x, z: m.z, label: m.giver, kind: 'mission' } : null
+    if (this.lead) this.g.setGoal(this.lead)
   }
 
   private arrow: (() => void) | null = null
-  private led = false
+  private arrowed: MissionDef | null = null
+  private led: MissionDef | null = null
+  private lead: Goal | null = null
+  private said = ''
 
   /** Lights the start markers of open missions. */
   refresh(): Promise<unknown> {
