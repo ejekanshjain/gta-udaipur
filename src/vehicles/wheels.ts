@@ -257,6 +257,7 @@ export class Wheels implements Drive {
     const pull =
       (this.shift > 0 ? 0.25 : 1) *
       this.vigour *
+      this.gentle(speed, drive) *
       Math.min(t.pull, (t.power * (1 + boost * 0.5)) / Math.max(1, Math.abs(speed))) *
       // A dropped clutch hits harder than a steady pull.
       (1 + (drive > 0 ? t.kick * Math.max(0, 1 - Math.abs(speed) / 9) : 0))
@@ -421,6 +422,17 @@ export class Wheels implements Drive {
     this.settle(h, idle)
   }
 
+  /** Share of the pull that a light machine gives now. Two-wheelers and rickshaws build up over the first 45 km/h. */
+  protected gentle(speed: number, drive: number) {
+    const { ease } = this.tuning
+    if (ease === 1 || drive <= 0) return 1
+    const hill = share(this.frame.f.y * 6)
+    const pace = Math.abs(speed)
+    // The first step comes at full strength, so the key answers at once.
+    const first = share((2.2 - pace) / 1.4)
+    return Math.min(1, ease + (1 - ease) * Math.max(hill, first, share(pace / 11 - 0.2)))
+  }
+
   /** Extra push along the nose in the first moments of a pull, which fades out by walking speed. */
   protected shove(drive: number, speed: number, h: number) {
     const { f, mass } = this.frame
@@ -563,6 +575,7 @@ export class Bike extends Wheels {
     const pull =
       (this.shift > 0 ? 0.25 : 1) *
       this.vigour *
+      this.gentle(speed, drive) *
       Math.min(
         t.pull * (1 + boost * 0.3),
         (t.power * (1 + boost * 0.4)) / Math.max(1, Math.abs(speed))

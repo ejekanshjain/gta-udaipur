@@ -444,6 +444,23 @@ describe('mishaps', () => {
     }
   })
 
+  test('a house corner that catches the end of the bumper turns the vehicle aside', () => {
+    for (const kind of ['hatch', 'tempo', 'bus', 'auto'] as const) {
+      const { v, press, world } = keys(kind, 35)
+      const side = v.position.x - SPECS[kind].size.x / 2
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(2, 2, 20)
+          .setTranslation(side - 2 + 0.12, 2, v.position.z + 28)
+          .setCollisionGroups(GROUP.world)
+      )
+      let least = 99
+      press(3, 0, () => {
+        least = Math.min(least, v.speed)
+      })
+      expect(least * 3.6).toBeGreaterThan(20)
+    }
+  })
+
   test('a car floats for a moment, then drowns and sinks', () => {
     const { v, run } = whole('hatch', 5.5, { water: 6 })
     run(3, 1)

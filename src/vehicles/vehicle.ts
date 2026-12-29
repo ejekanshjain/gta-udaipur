@@ -12,6 +12,26 @@ import { Bike, REST_LEAN, Wheels } from './wheels'
 /** Off-roaders, which clear steps that stop a low car. */
 const TALL = new Set<VehicleKind>(['thar', 'jeep', 'scorpio', 'fortuner', 'bolero', 'police'])
 
+/**
+ * A box with rounded edges whose four upright corners are cut off, so a pole or a house corner that catches the end of
+ * the bumper turns the vehicle aside instead of stopping it dead.
+ */
+function bevelled(half: number[], r: number) {
+  const [x, y, z] = [half[0] - r, half[1] - r, half[2] - r]
+  const cut = x * BEVEL
+  const long = Math.min(cut * 2.1, z * 0.3)
+  const points: number[] = []
+  for (const sy of [-y, y])
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) points.push(sx * (x - cut), sy, sz * z, sx * x, sy, sz * (z - long))
+  return (
+    RAPIER.ColliderDesc.roundConvexHull(new Float32Array(points), r) ??
+    RAPIER.ColliderDesc.roundCuboid(x, y, z, r)
+  )
+}
+/** Share of half the bumper that is cut off at each end. */
+const BEVEL = 0.28
+
 /** Half sizes and centres of the boxes that stand in for each shape. */
 type Shape = [half: [number, number, number], at: [number, number, number]]
 
@@ -355,7 +375,7 @@ export class Vehicle {
               z: 0,
               w: Math.SQRT1_2
             })
-          : RAPIER.ColliderDesc.roundCuboid(half[0] - r, half[1] - r, half[2] - r, r)
+          : bevelled(half, r)
         )
           .setTranslation(at[0], at[1], at[2])
           .setDensity(0)
@@ -975,7 +995,7 @@ export class Vehicle {
     if (hit > 2.6 && Math.abs(drop) < hit * 0.93) {
       this.dent(V, Math.min(0.32, 0.03 + (hit - 2.6) * 0.017))
       this.shake(V, hit)
-      const tough = { heavy: 100, bike: 60, car: 80, boat: 56, air: 24 }[this.spec.class]
+      const tough = { heavy: 80, bike: 45, car: 56, boat: 56, air: 24 }[this.spec.class]
       const harm = ((hit - 2.6) / tough) ** 1.15
       // A bump dents parked vehicles and two-wheelers, but only fire or bullets blow them up.
       const spare = this.state === 'rest' || this.dazed || this.spec.class === 'bike'

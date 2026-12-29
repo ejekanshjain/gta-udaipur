@@ -1045,7 +1045,7 @@ export class Player {
       this.down += dt
       this.pos.copy(p.position)
       // You are up again as soon as the body lies still, and sooner still when you push to move.
-      const wait = this.eager ? 0.55 : 1.1
+      const wait = Math.max(this.dazed, this.eager ? 0.55 : 1.1)
       const hull = this.bailed
       if (
         this.health > 0 &&
@@ -1057,6 +1057,7 @@ export class Player {
         p.recover(3)
         this.place(this.pos.x, this.pos.z, this.heading, this.pos.y - 0.9)
       } else if (this.health > 0 && ((p.resting && this.down > wait) || this.down > 6)) {
+        this.dazed = 0
         this.unwedge()
         this.stand(
           this.pos.x,
@@ -1703,6 +1704,9 @@ export class Player {
     this.g.sound.play(fallSound(this.g, this.pos.x, this.pos.z), { at: this.pos })
     this.g.talk.cry(this, (velocity ?? this.vel).length() > 9 ? 'plunge' : 'hit')
   }
+
+  /** Seconds a hard crash keeps the hero on the ground, however hard you push to get up. */
+  dazed = 0
 
   /** What hurt the hero last, for the card that explains a death. */
   harm: Harm = 'fall'

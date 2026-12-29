@@ -26,6 +26,8 @@ export interface Tuning {
   slide: number
   /** Sideways acceleration at full steering in m/s². It sets the tightest bend at every speed. */
   bend: number
+  /** Share of its pull a light machine gives as it moves off. The rest comes in by 45 km/h, and a hill gets all of it. */
+  ease: number
   /** Extra pull when the clutch drops. Enough of it spins the tyres. */
   kick: number
   /** Lean in radians where a hidden hand starts to hold the vehicle up. */
@@ -56,6 +58,7 @@ const tune = (t: Partial<Tuning>): Tuning => {
     gears: 5,
     slide: 0.42,
     bend: 15,
+    ease: 1,
     kick: 0.5,
     tip: 0.16,
     lean: 0.0048,
@@ -69,6 +72,7 @@ const tune = (t: Partial<Tuning>): Tuning => {
 
 export const TUNING: Record<VehicleKind, Tuning> = {
   bullet: tune({
+    ease: 0.48,
     bend: 14,
     pull: 5.2,
     power: 72,
@@ -81,6 +85,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.5
   }),
   commuter: tune({
+    ease: 0.46,
     bend: 14.5,
     pull: 3.9,
     power: 42,
@@ -94,6 +99,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.6
   }),
   scooter: tune({
+    ease: 0.34,
     bend: 14,
     pull: 3.7,
     power: 38,
@@ -107,6 +113,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.75
   }),
   escooter: tune({
+    ease: 0.42,
     bend: 14,
     pull: 4.4,
     power: 40,
@@ -120,6 +127,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.7
   }),
   oldScooter: tune({
+    ease: 0.45,
     bend: 13,
     pull: 3.2,
     power: 31,
@@ -133,6 +141,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     rock: 1.6
   }),
   auto: tune({
+    ease: 0.46,
     bend: 9.2,
     pull: 3.3,
     power: 26,
@@ -153,6 +162,7 @@ export const TUNING: Record<VehicleKind, Tuning> = {
     tip: 0.1
   }),
   erickshaw: tune({
+    ease: 0.7,
     bend: 7.6,
     pull: 2.6,
     power: 13,

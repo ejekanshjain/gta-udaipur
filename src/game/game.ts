@@ -712,9 +712,11 @@ export class Game {
         this.talk.witness(v.position, null, 'crash')
         this.talk.commentary.say('crash')
       }
+      // Harm grows with the square of the blow, as the energy does. No single crash kills someone in full health.
+      const open = v.spec.class === 'bike'
       if (k > 0.45)
         this.player.hurt(
-          k * (v.spec.class === 'bike' ? 26 : 12) * this.economy.brace(v),
+          Math.min(open ? 84 : 46, force * force * (open ? 0.135 : 0.065)) * this.economy.brace(v),
           null,
           'crash'
         )
@@ -728,7 +730,10 @@ export class Game {
         // The rider keeps the speed that the crash took from the bike.
         vel.addScaledVector(push.clone().setY(0).normalize(), Math.min(force, 16) * 0.6)
         this.player.exit(true)
-        if (this.player.health > 0) this.player.knock(push, vel, { spill: v.body.handle })
+        if (this.player.health > 0) {
+          this.player.knock(push, vel, { spill: v.body.handle })
+          this.player.dazed = Math.min(3.6, 0.9 + force * 0.13)
+        }
       }
     }
     if (v.spec.class !== 'boat') this.sound.radio(this.sound.stations[this.station]?.id ?? null)
