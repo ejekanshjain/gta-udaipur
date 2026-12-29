@@ -78,6 +78,10 @@ export interface Car {
   barred: boolean
   /** Rolls back until this time, to make room for a way round. */
   backs: number
+  /** Whom this driver waits for now. */
+  after: Vehicle | null
+  /** Goes first out of a ring of drivers who wait for each other, until this time. */
+  first: number
 }
 
 const M = new THREE.Matrix4()
@@ -95,6 +99,10 @@ const EDGE = 0.7
 const CREEP = 1.8
 /** Seconds that a driver waits for a gap. After that a knot has no way out, and they push through whatever is in the way. */
 const PATIENCE = 9
+/** Seconds of waiting after which a driver looks whether everybody waits for everybody else. */
+const RING = 1.4
+/** Metres that a stop for a passenger keeps from the end of a street. */
+const CLEAR = 22
 /** Lines that drivers try as well once the street is barred. They lead over the kerb on either side. */
 const AROUND = [-1.6, -2.5, 4.2, 5]
 
@@ -342,6 +350,8 @@ const LINES = {
 }
 /** What a driver sees ahead: distance, sideways place, half width, half length, speed along the lane, and flags. */
 const SEEN: number[] = []
+/** The vehicle behind each entry of that list, or null for anything else. */
+const WHO: (Vehicle | null)[] = []
 const CROSSING = 1
 const LIVING = 2
 
@@ -634,6 +644,8 @@ export class Traffic {
         angry: 0,
         bold: 0,
         grazes: 0,
+        after: null,
+        first: 0,
         yields: 0,
         pushes: 0,
         barred: false,
@@ -808,19 +820,30 @@ export class Traffic {
     if (c.blocked > 3) c.grazes = time + 6
     if (c.blocked > PATIENCE) c.pushes = time + 7
     const bold = time < c.bold
-    SEEN.length = 0
+    SEEN.length = WHO.length = 0
+    const first = time < c.first
     // It stays barred until the driver really gets away.
     c.barred = this.bars(c) || (c.barred && c.blocked > 0.5)
     this.sample(c, c.s, P, FWD)
     const [px, pz, sx, sz] = [P.x, P.z, FWD.x, FWD.z]
-    const see = (x: number, z: number, r: number, l: number, speed: number, flags: number) => {
+    const see = (
+      x: number,
+      z: number,
+      r: number,
+      l: number,
+      speed: number,
+      flags: number,
+      who: Vehicle | null = null
+    ) => {
       const [dx, dz] = [x - px, z - pz]
       if (dx * dx + dz * dz > (reach + l) ** 2) return
       const f = dx * sx + dz * sz
       if (f < 0) return
       this.sample(c, c.s + f, S, FWD)
       const side = (z - S.z) * FWD.x - (x - S.x) * FWD.z
-      if (Math.abs(side) < 6) SEEN.push(f, side, r, l, speed, flags)
+      if (Math.abs(side) >= 6) return
+      SEEN.push(f, side, r, l, speed, flags)
+      WHO.push(who)
     }
     for (const v of this.g.fleet.all) {
       if (v === me) continue
@@ -841,11 +864,13 @@ export class Traffic {
         // The one that was made first goes first when two wait for each other.
         Math.abs(v.speed) < 1.2 &&
           v.mode === 'rail' &&
-          (bold ? v.seed > me.seed || c.blocked > 22 : along < 0.93 && v.seed > me.seed) &&
+          (first ||
+            (bold ? v.seed > me.seed || c.blocked > 22 : along < 0.93 && v.seed > me.seed)) &&
           // They squeeze past only where they fit. After a long wait nobody can see a way out, so they push through.
           (time < c.pushes || !meets(c, v, 1) || meets(c, v, 0))
           ? CROSSING
-          : 0
+          : 0,
+        v
       )
     }
     // Nobody on the road minds a player who flies over it or stands on a roof.
@@ -956,7 +981,7 @@ export class Traffic {
     let here = 99
     for (let i = 0; i < SEEN.length; i += 6) {
       if (Math.abs(SEEN[i + 1] - c.shift) > wide / 2 + SEEN[i + 2] + 0.05) continue
-      if (SEEN[i + 5] & CROSSING && (bold || c.blocked > 2)) continue
+      if (SEEN[i + 5] & CROSSING && (first || bold || c.blocked > 2)) continue
       const raw = SEEN[i] - long / 2 - SEEN[i + 3]
       const their = SEEN[i + 4]
       if (SEEN[i + 5] & LIVING && Math.abs(SEEN[i + 1] - c.shift) > wide / 2 + BRUSH)
@@ -985,7 +1010,7 @@ export class Traffic {
         const their = SEEN[i + 4]
         const flags = SEEN[i + 5]
         if (Math.abs(SEEN[i + 1] - k) > wide / 2 + r + pad) continue
-        if (flags & CROSSING && (bold || c.blocked > 2)) continue
+        if (flags & CROSSING && (first || bold || c.blocked > 2)) continue
         const gap = Math.max(0, f - long / 2 - l - (two ? 0.7 : 1.3))
         // Past someone at the edge of the lane they creep, and do not wait.
         if (flags & LIVING && Math.abs(SEEN[i + 1] - k) > wide / 2 + BRUSH)
@@ -1015,8 +1040,10 @@ export class Traffic {
     if (stopped || dodging) to = Math.max(-c.half[1] - c.off[1] + wide / 2, -1.5)
     c.shiftTo = to
     c.limit = limit
+    c.after = limit < 1 && !stopped ? this.holder(c) : null
     if (limit < 1 && !stopped) {
       c.blocked += c.thinkAt - time
+      if (c.blocked > RING) this.untie(c)
       if (c.blocked > 1.2 && Math.random() < 0.05) this.honk(c)
       if (c.barred && c.blocked > 2 && time > c.backs + 2.5) {
         // Hoot, roll back, and try the ways round. Whoever still finds none turns back.
@@ -1029,6 +1056,61 @@ export class Traffic {
       c.blocked = Math.max(0, c.blocked - 0.3)
       // Indian drivers hoot to say they are there, most of all when they pass someone.
       if (Math.random() < (limit < c.cruise ? 0.012 : 0.001)) this.honk(c)
+    }
+  }
+
+  /** The vehicle that holds a driver up: the first one the bumper would reach, or else the closest one in the lane. */
+  private holder(c: Car) {
+    let best: Vehicle | null = null
+    let near = 3
+    for (const v of this.g.fleet.all) {
+      if (v === c.v || v.position.distanceToSquared(c.v.position) > 150) continue
+      for (let on = 0; on < near; on += 0.5)
+        if (meets(c, v, on)) {
+          near = on
+          best = v
+        }
+    }
+    if (best) return best
+    let gap = 1e9
+    for (let i = 0; i < WHO.length; i++) {
+      const raw = SEEN[i * 6] - SEEN[i * 6 + 3]
+      if (
+        !WHO[i] ||
+        raw > gap ||
+        Math.abs(SEEN[i * 6 + 1] - c.shift) > c.v.spec.size.x / 2 + SEEN[i * 6 + 2] + 0.3
+      )
+        continue
+      gap = raw
+      best = WHO[i]
+    }
+    return best
+  }
+
+  /**
+   * Follows who waits for whom. In a ring nobody would ever move, so the driver who was made first goes. Whoever stands
+   * at the kerb at the head of a queue drives on.
+   */
+  private untie(c: Car) {
+    const { time } = this.g
+    let lead = c
+    let at: Car | undefined = c
+    for (let i = 0; i < 14; i++) {
+      at = at.after ? this.waits.get(at.after) : undefined
+      if (!at) return
+      if (time < at.halt) {
+        at.halt = Math.min(at.halt, time + 1)
+        at.stopAt = time + 20
+        return
+      }
+      if (at === c) {
+        if (lead !== c) return
+        c.first = time + 4
+        // No room to go first: they squeeze through.
+        if (c.blocked > RING * 2.5) c.pushes = time + 4
+        return
+      }
+      if (at.v.seed < lead.v.seed) lead = at
     }
   }
 
@@ -1519,6 +1601,18 @@ export class Traffic {
     return busy * hub * rush(this.g.view.sky.hour) * this.share
   }
 
+  /** Whether a junction lies close by, where a stop would hold up every street. */
+  private crossing(c: Car) {
+    const { world: w } = this.g
+    for (const n of [w.edgeA[c.edge], w.edgeB[c.edge]])
+      if (
+        Math.hypot(w.nodes[n * 2] - c.x, w.nodes[n * 2 + 1] - c.z) < CLEAR &&
+        w.edgesAt(n).filter(e => w.edgeWidth[e] >= 3.5).length > 2
+      )
+        return true
+    return false
+  }
+
   /** Autos and buses stop wherever someone waves, with no warning. */
   private pullOver(c: Car) {
     const { time } = this.g
@@ -1527,7 +1621,7 @@ export class Traffic {
     c.stopAt = time + (picks ? 25 + Math.random() * 60 : 60 + Math.random() * 160)
     if (!picks && Math.random() < 0.75) return
     // Not in the middle of a junction.
-    if (this.bend(c) < 50 || c.blocked > 0.5) {
+    if (this.bend(c) < 50 || c.blocked > 0.5 || this.crossing(c)) {
       c.stopAt = time + 2
       return
     }
