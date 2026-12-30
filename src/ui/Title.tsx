@@ -2,9 +2,10 @@
  * The title screen, with the menu on the left edge. A picture of the palace fills the rest. After a game, the live city
  * does.
  */
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { file } from '../file'
 import { store, useGame } from '../game/store'
+import { download, install, offline } from '../offline'
 import CREDITS from './credits.json'
 import { Cap } from './Keys'
 import { Logo } from './Logo'
@@ -13,7 +14,72 @@ import { BigButton, Controls } from './Pause'
 import { Settings } from './Settings'
 import { Frieze } from './Skyline'
 
-type Page = 'Settings' | 'Controls' | 'Credits' | 'New Game'
+type Page = 'Settings' | 'Controls' | 'Credits' | 'New Game' | 'Download Game'
+
+const useOffline = () => useSyncExternalStore(offline.subscribe, offline.get)
+const mb = (bytes: number) => Math.round(bytes / 1e6)
+
+/** Keeps the game on this computer, and puts it on the desktop where the browser can. */
+function Download() {
+  const { at, done, total, failed, install: offer } = useOffline()
+  const percent = total ? Math.floor((done / total) * 100) : 0
+  return (
+    <div className="grid h-full place-content-center justify-items-center text-center">
+      <h3 className="font-sign text-[3.6rem] leading-none">
+        {at === 'busy'
+          ? 'Packing Your Bags…'
+          : at === 'ready'
+            ? 'Ready to Play Offline'
+            : at === 'old'
+              ? 'A New Version Is Out'
+              : 'Play Without Internet'}
+      </h3>
+      <p className="mt-4 max-w-[34rem] text-[1.35rem] leading-snug">
+        {at === 'busy'
+          ? 'Keep this page open. You can play in the meantime.'
+          : at === 'ready'
+            ? 'The whole city is on this computer. Open this page again any time, with or without internet.'
+            : at === 'old'
+              ? 'Only the changed files download. Your saved game stays.'
+              : `Download the whole city once, ${mb(total)} MB, and play it anywhere. Your saved game stays.`}
+      </p>
+      {at === 'busy' && (
+        <div className="mt-7 w-[34rem] max-w-[80vw]">
+          <div
+            className="bg-raat h-[1.1rem]"
+            role="progressbar"
+            aria-label="Download"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="leheriya h-full" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="figures mt-2 text-[1.2rem]">
+            {mb(done)} of {mb(total)} MB
+          </p>
+        </div>
+      )}
+      {failed && (
+        <p role="alert" className="text-haldi mt-4 max-w-[34rem] text-[1.2rem]">
+          {failed}
+        </p>
+      )}
+      <div className="mt-7 flex gap-4">
+        {(at === 'none' || at === 'old') && (
+          <BigButton start onClick={() => void download()}>
+            {at === 'old' ? 'Update Game' : 'Download'}
+          </BigButton>
+        )}
+        {at === 'ready' && offer && (
+          <BigButton start onClick={() => void install()}>
+            Add to Desktop
+          </BigButton>
+        )}
+      </div>
+    </div>
+  )
+}
 
 function Credits() {
   return (
@@ -62,6 +128,7 @@ function Sheet({ page, close }: { page: Page; close: () => void }) {
         {page === 'Settings' && <Settings />}
         {page === 'Controls' && <Controls />}
         {page === 'Credits' && <Credits />}
+        {page === 'Download Game' && <Download />}
         {page === 'New Game' && (
           <div className="grid h-full place-content-center justify-items-center text-center">
             <h3 className="font-sign text-[3.6rem] leading-none">Start From the Beginning?</h3>
@@ -96,6 +163,7 @@ function Sheet({ page, close }: { page: Page; close: () => void }) {
 export function Title() {
   const hasSave = useGame(s => s.hasSave)
   const city = useGame(s => s.city)
+  const { at } = useOffline()
   const [page, setPage] = useState<Page | null>(null)
   const root = useMenu<HTMLDivElement>(() => false)
   const items: [string, () => void][] = [
@@ -104,10 +172,17 @@ export function Title() {
     ['Controls', () => setPage('Controls')],
     ['Credits', () => setPage('Credits')]
   ]
+  if (at !== 'off')
+    items.splice(1, 0, [
+      { none: 'Download Game', busy: 'Downloading…', ready: 'Offline Game', old: 'Update Game' }[
+        at
+      ],
+      () => setPage('Download Game')
+    ])
   if (hasSave) items.unshift(['Continue', () => store.send({ do: 'start', fresh: false })])
   return (
     <>
-      <div ref={root} className="absolute inset-0">
+      <div ref={root} data-title="" className="absolute inset-0">
         {!city && (
           <img
             src={file('ui/title.webp')}

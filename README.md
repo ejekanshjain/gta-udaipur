@@ -45,6 +45,12 @@ This is a fan project. It is not affiliated with or endorsed by Rockstar Games o
 
 PS5, PS4, and Xbox controllers work too, with vibration, aim assist, and matching button symbols. Connect one by USB or Bluetooth and press any button. **Controls** in the pause menu lists every button.
 
+## Play Offline
+
+Open **Download Game** on the title screen. It saves the whole game, 156 MB, in your browser, and from then on the game starts and plays without internet. In Chrome and Edge, **Add to Desktop** gives it an icon and a window of its own. Your saves stay, and an update downloads only the files that changed.
+
+The site must use HTTPS, or `localhost`, because browsers allow offline pages nowhere else. The button appears only in a build, not on the dev server.
+
 ## Run It Locally
 
 You need [Bun](https://bun.sh/) and a recent desktop browser. Chrome and Edge run it best.
@@ -57,7 +63,7 @@ bun run dev
 Open the address that Vite prints. Other scripts:
 
 ```sh
-bun run build      # production build in dist/, to serve from any folder of a site
+bun run build      # production build in dist/, to serve from any folder of a site, with the list of files to download
 bun run test       # map, navigation, mission, and system tests
 bun run typecheck
 bun run check      # Biome lint and format

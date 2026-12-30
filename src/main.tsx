@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { file } from './file'
 import { loadSave, loadSettings, storeSettings } from './game/save'
 import { loadFailed, store } from './game/store'
+import { checkOffline } from './offline'
 import { App } from './ui/App'
 import { setWorld } from './ui/worldMap'
 
@@ -41,6 +42,7 @@ async function load() {
 // The menu needs nothing but its own page. About 60 MB of city wait until you choose to play.
 store.set({ settings: loadSettings(), hasSave: !!loadSave(), screen: 'title' })
 level()
+void checkOffline()
 store.send = c => {
   if (c.do === 'settings') {
     store.set({ settings: c.settings })
