@@ -5,7 +5,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { file } from '../file'
 import { store, useGame } from '../game/store'
-import { download, install, offline } from '../offline'
+import { download, install, installSteps, offline } from '../offline'
 import CREDITS from './credits.json'
 import { Cap } from './Keys'
 import { Logo } from './Logo'
@@ -19,9 +19,50 @@ type Page = 'Settings' | 'Controls' | 'Credits' | 'New Game' | 'Download Game'
 const useOffline = () => useSyncExternalStore(offline.subscribe, offline.get)
 const mb = (bytes: number) => Math.round(bytes / 1e6)
 
+/** The way to an icon on the desktop: a button where the browser has one, or else the steps by hand. */
+function Steps({ offer }: { offer: boolean }) {
+  const steps = offer
+    ? [
+        'Press **Add to Desktop** below.',
+        'Press **Install** in the box that your browser opens.',
+        'Start the game from its icon on your desktop or in your app menu.'
+      ]
+    : installSteps()
+  return (
+    <section>
+      <h4 className="font-sign text-haldi text-[1.7rem] leading-none">Put It on Your Desktop</h4>
+      <ol className="mt-4 mb-6 grid max-w-[36rem] gap-2.5 text-left text-[1.25rem] leading-snug">
+        {steps.map((s, i) => (
+          <li key={s} className="flex gap-3">
+            <span className="figures bg-raat text-haldi grid size-[1.9rem] shrink-0 place-content-center font-extrabold">
+              {i + 1}
+            </span>
+            <span>
+              {s.split('**').map((t, k) =>
+                k % 2 ? (
+                  <b key={t} className="text-haldi font-extrabold">
+                    {t}
+                  </b>
+                ) : (
+                  t
+                )
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {offer && (
+        <BigButton start onClick={() => void install()}>
+          Add to Desktop
+        </BigButton>
+      )}
+    </section>
+  )
+}
+
 /** Keeps the game on this computer, and puts it on the desktop where the browser can. */
 function Download() {
-  const { at, done, total, failed, install: offer } = useOffline()
+  const { at, done, total, failed, install: offer, installed } = useOffline()
   const percent = total ? Math.floor((done / total) * 100) : 0
   return (
     <div className="grid h-full place-content-center justify-items-center text-center">
@@ -71,12 +112,13 @@ function Download() {
             {at === 'old' ? 'Update Game' : 'Download'}
           </BigButton>
         )}
-        {at === 'ready' && offer && (
-          <BigButton start onClick={() => void install()}>
-            Add to Desktop
-          </BigButton>
-        )}
       </div>
+      {at === 'ready' && !installed && <Steps offer={!!offer} />}
+      {at === 'ready' && installed && (
+        <p className="text-haldi text-[1.2rem]">
+          Start it from its icon on your desktop or in your app menu.
+        </p>
+      )}
     </div>
   )
 }

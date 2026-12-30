@@ -18,6 +18,8 @@ export interface Offline {
   failed?: string
   /** The browser offers to put the game on the desktop. */
   install?: boolean
+  /** The player has put it there, just now or before. */
+  installed?: boolean
 }
 
 const PREFIX = 'udaipur-'
@@ -25,7 +27,13 @@ const LIST = 'offline.json'
 /** Downloads that run at once. */
 const LANES = 6
 
-let state: Offline = { at: 'off', done: 0, total: 0 }
+let state: Offline = {
+  at: 'off',
+  done: 0,
+  total: 0,
+  // True in the game's own window.
+  installed: matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
+}
 let latest: List | null = null
 const listeners = new Set<() => void>()
 const set = (s: Partial<Offline>) => {
@@ -142,7 +150,7 @@ window.addEventListener('beforeinstallprompt', e => {
   prompt = e as InstallPrompt
   set({ install: true })
 })
-window.addEventListener('appinstalled', () => set({ install: false }))
+window.addEventListener('appinstalled', () => set({ install: false, installed: true }))
 
 /** Asks the browser to put the game on the desktop with a window of its own. */
 export async function install() {
@@ -150,4 +158,33 @@ export async function install() {
   prompt = null
   set({ install: false })
   await p?.prompt()
+}
+
+/** How to put the game on the desktop by hand, in the browser that shows this page. **Bold** marks what to press. */
+export function installSteps(agent = navigator.userAgent, brave = 'brave' in navigator) {
+  if (/Edg\//.test(agent))
+    return [
+      'Open the **⋯** menu at the top right of Edge.',
+      'Choose **More Tools**, then **Apps**, then **Install This Site as an App**.',
+      'Press **Install**, and tick **Create Desktop Shortcut** when Edge asks.'
+    ]
+  if (/Chrome\//.test(agent))
+    return [
+      `Open the **⋮** menu at the top right of ${brave ? 'Brave' : 'your browser'}.`,
+      `Choose **${brave ? 'Save and Share' : 'Cast, Save, and Share'}**, then **Install**.`,
+      'Press **Install** again. The icon appears on your desktop or in your app menu.'
+    ]
+  if (/Firefox\//.test(agent))
+    return [
+      'Make the Firefox window smaller, so you can see your desktop.',
+      'Drag the **padlock** beside the address onto the desktop.',
+      'Open that shortcut in Firefox. Other browsers do not have your download.'
+    ]
+  if (/Safari\//.test(agent))
+    return [
+      'Open the **File** menu and choose **Add to Dock**.',
+      'Press **Add**, then open the game from the Dock.',
+      'Download the game once more there. Safari keeps that window and its saves apart.'
+    ]
+  return ['Bookmark this page, and open the bookmark whenever you want to play.']
 }

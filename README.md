@@ -47,7 +47,7 @@ PS5, PS4, and Xbox controllers work too, with vibration, aim assist, and matchin
 
 ## Play Offline
 
-Open **Download Game** on the title screen. It saves the whole game, 156 MB, in your browser, and from then on the game starts and plays without internet. In Chrome and Edge, **Add to Desktop** gives it an icon and a window of its own. Your saves stay, and an update downloads only the files that changed.
+Open **Download Game** on the title screen. It saves the whole game, 156 MB, in your browser, and from then on the game starts and plays without internet. Afterwards the page shows the steps to put it on the desktop in your browser. In Chrome and Edge, **Add to Desktop** does it for you. Your saves stay, and an update downloads only the files that changed.
 
 The site must use HTTPS, or `localhost`, because browsers allow offline pages nowhere else. The button appears only in a build, not on the dev server.
 
