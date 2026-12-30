@@ -57,6 +57,9 @@ type Test = () => boolean
 
 const EYES = new THREE.Vector3()
 const FACE = new THREE.Vector3()
+/** Seconds that a talking face fills the picture before it cuts to the listener, and the height of the listener's eyes. */
+const HOLD = 4.2
+const EYE = 1.62
 /** Seconds the title card covers the picture. Conversations open on a wide shot until then. */
 const TITLE = 4.2
 
@@ -428,6 +431,12 @@ export class Script {
     if (film) p.frozen = true
     const until = this.clock + (long === null ? 1.4 + text.length * 0.048 : long + 0.25)
     const from = this.clock + 0.35
+    // Several lines in a row are one speech, and the picture must not stand still through it.
+    if (this.face !== who) this.faceAt = this.clock
+    this.face = who
+    let cutAt = Math.max(this.clock + 0.3, this.faceAt + HOLD)
+    let away = false
+    let seen = this.clock
     try {
       await this.until(() => {
         if (film && other) {
@@ -459,7 +468,20 @@ export class Script {
           if (wide && this.clock > TITLE) {
             wide = false
             close()
+            cutAt = this.clock + HOLD
           }
+          if (!wide && this.clock > cutAt) {
+            // A long line cuts to whoever listens, and back.
+            away = !away && until - this.clock > 1.5
+            if (away) this.frame(speaker ? p.pos : other.pos, speaker ? other.pos : p.pos, EYE)
+            else close()
+            cutAt = this.clock + (away ? 1.9 : HOLD)
+            this.faceAt = this.clock
+          }
+          // The lens creeps closer, so a shot is never a still picture.
+          const { shot } = g.camera
+          if (shot && !wide) shot.fov = Math.max(27, shot.fov - (this.clock - seen) * 0.55)
+          seen = this.clock
         }
         return (
           this.clock >= until || (this.clock > from && (g.input.hit('use') || g.input.hit('jump')))
@@ -547,6 +569,10 @@ export class Script {
     if (key) missions.choices.set(key, pick)
     return pick
   }
+
+  /** Whose face fills the picture, and since when. */
+  private face = ''
+  private faceAt = 0
 
   private get fighting() {
     const { gang } = this.g

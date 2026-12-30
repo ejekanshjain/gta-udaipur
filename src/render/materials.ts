@@ -69,7 +69,7 @@ const WET = /* glsl */ `
         // Blurred copies of two ground textures give soft puddle shapes over about a fifth of the ground.
         float dip = texture(uAlbedo, vec3(vWorld.xz / 13.0, ${L.GRASS}.0), 3.0).g * 0.6 + texture(uAlbedo, vec3(vWorld.xz / 3.7, ${L.DIRT}.0), 3.0).g * 0.4;
         float pool = smoothstep(0.24, 0.212, dip) * uWet;
-        diffuseColor.rgb *= mix(1.0, mix(0.66, 0.4, pool), uWet * max(flatness, 0.3));
+        diffuseColor.rgb *= mix(1.0, mix(0.66 - 0.2 * uNight, 0.4 - 0.14 * uNight, pool), uWet * max(flatness, 0.3));
         gloss = max(gloss, flatness * uWet * (0.22 + 0.7 * pool));
         if (pool > 0.05 && flatness > 0.5) {
           vec2 cell = floor(vWorld.xz * 3.0), f = fract(vWorld.xz * 3.0) - 0.5;
@@ -79,13 +79,18 @@ const WET = /* glsl */ `
         }
         if (uNight > 0.01 && flatness > 0.5) {
           // Street lamps hang about 5.5 m up, so follow the mirrored view ray to that height and read the lamp map there.
+          // A wet road is rough, so each lamp smears into a streak towards you.
           vec3 look = normalize(vWorld - cameraPosition);
-          vec2 at = (vWorld.xz + ripple.xz * 6.0 + look.xz / max(-look.y, 0.07) * 5.5 - uLampRect.xy) * uLampRect.z;
+          vec2 slope = look.xz / max(-look.y, 0.07) + ripple.xz * 1.1;
+          vec2 at = (vWorld.xz + slope * 5.5 - uLampRect.xy) * uLampRect.z;
           if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)))) {
+            vec2 side = normalize(vec2(-look.z, look.x)) * 3.0 * uLampRect.z;
             vec3 lamp = texture2D(uLamps, at).rgb;
-            // Where several lamps overlap, the mirror image stays below white.
-            vec3 hot = lamp * lamp * lamp;
-            totalEmissiveRadiance += hot / (1.0 + 0.9 * max(hot.r, hot.g)) * gloss * pow(1.0 + look.y, 2.0) * 1.3 * uNight;
+            // Shops light the whole street, so only what stands out from the light on both sides is a bulb.
+            float bulb = smoothstep(0.0, 0.24, lamp.r - 0.5 * (texture2D(uLamps, at + side).r + texture2D(uLamps, at - side).r));
+            // Grit breaks the streak up, so it is never a clean band.
+            float grit = smoothstep(0.1, 0.45, texture(uAlbedo, vec3(vWorld.xz / 1.9, ${L.DIRT}.0), 1.0).g);
+            totalEmissiveRadiance += lamp / max(max(lamp.r, lamp.g), 0.05) * bulb * (0.34 * grit + 0.55 * pool) * flatness * uWet * pow(1.0 + look.y, 2.0) * uNight;
           }
         }
       }`

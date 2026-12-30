@@ -6,8 +6,8 @@ const BOX = new THREE.Vector3(26, 16, 26)
 
 const VERT = /* glsl */ `
 attribute float side;
-uniform float uTime, uFall; uniform vec3 uBox; uniform vec3 uCam; uniform vec2 uWind;
-varying float vA;
+uniform float uTime, uFall, uNight, uLampBase; uniform vec3 uBox, uCam, uLampRect; uniform vec2 uWind; uniform sampler2D uLamps;
+varying float vA; varying vec3 vGlow;
 void main() {
   vec3 fall = normalize(vec3(uWind.x, -1.0, uWind.y));
   // Every drop lives in a box that wraps around the camera.
@@ -17,16 +17,23 @@ void main() {
   vec3 view = (p - uCam) / d0;
   vec3 across = normalize(cross(fall, view));
   float top = uv.y;
-  p += fall * (0.5 - top) * 0.5 + across * side * (0.0012 + d0 * 0.00035);
+  p += fall * (0.5 - top) * 0.5 + across * side * (0.0012 + d0 * 0.0007);
   float d = distance(p, uCam);
   vA = uFall * smoothstep(1.2, 3.5, d) * smoothstep(13.0, 6.0, d) * (0.35 + 0.65 * top) * step(fract(position.z * 57.0), uFall);
+  // At night a drop shows where it falls through the light of a lamp, and hardly anywhere else.
+  vGlow = vec3(0.0);
+  if (vA > 0.0 && uNight > 0.01) {
+    vec4 lamp = textureLod(uLamps, (p.xz - uLampRect.xy) * uLampRect.z, 0.0);
+    float high = p.y - uLampBase - lamp.a / max(lamp.r + lamp.g + lamp.b, 0.01);
+    vGlow = lamp.rgb * lamp.rgb * smoothstep(1.5, -0.5, high) * uNight;
+  }
   // A drop that would be invisible leaves the screen, so it costs no pixels.
   gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`
 
 const FRAG = /* glsl */ `
-uniform vec3 uHaze; varying float vA;
-void main() { gl_FragColor = vec4(uHaze * 1.9 + 0.025, vA * 0.3); }`
+uniform vec3 uHaze; varying float vA; varying vec3 vGlow;
+void main() { gl_FragColor = vec4(uHaze * 1.9 + 0.025 + vGlow * 0.5, vA * (0.17 + 0.12 * min(vGlow.r, 1.0))); }`
 
 /** Falling rain around the camera, drawn as thin streaks in one call. */
 export class Rain {
@@ -64,6 +71,10 @@ export class Rain {
         uniforms: {
           uTime: shared.uTime,
           uHaze: shared.uHaze,
+          uNight: shared.uNight,
+          uLamps: shared.uLamps,
+          uLampRect: shared.uLampRect,
+          uLampBase: shared.uLampBase,
           uFall: this.fall,
           uCam: this.cam,
           uBox: { value: BOX },

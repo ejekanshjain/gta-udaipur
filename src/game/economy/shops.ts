@@ -167,9 +167,27 @@ export class Shops {
     )
   }
 
+  /** Points a driver who rolls past to a shed they can drive into. */
+  private passing() {
+    const p = this.g.player
+    if (!p.inVehicle || !p.vehicle || Math.abs(p.vehicle.speed) > 9 || this.g.missions.active)
+      return ''
+    for (const { shop, y } of this.open.values()) {
+      if (!DRIVE_IN.has(shop.kind) || Math.abs(p.pos.y - y) > 3) continue
+      if (Math.hypot(shop.x - p.pos.x, shop.z - p.pos.z) > 20) continue
+      const why = {
+        garage: 'work on this vehicle',
+        scrap: 'sell this vehicle',
+        tow: 'collect a towed one'
+      }
+      return `Drive into ${shop.name} to ${why[shop.kind as keyof typeof why]}`
+    }
+    return ''
+  }
+
   prompt() {
     const o = this.here()
-    if (!o) return ''
+    if (!o) return this.passing()
     if (o.shop.kind === 'garage') {
       if (this.closed(o)) return `Nobody is working at ${o.shop.name}`
       if (!this.g.player.inVehicle) return 'Drive a vehicle in and they will work on it'

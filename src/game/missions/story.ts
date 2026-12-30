@@ -327,6 +327,7 @@ export const STORY: MissionDef[] = [
             kind: 'friend'
           })
           girl.person.play('wave')
+          m.objective('Wait for Meera to sit down')
           await m.wait(1)
           m.seat(girl, auto, 1)
           g.sound.play('doorClose', { at: auto.position })
