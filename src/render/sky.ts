@@ -327,6 +327,12 @@ export class Sky {
       .lerp(TMP.setRGB(0.24, 0.27, 0.38), this.town)
       .lerp(TMP.setRGB(0.34, 0.31, 0.3), wet)
     this.glow.groundColor.setRGB(0.17, 0.13, 0.09)
+    // By day sunlit walls and dust throw a warm light back into the shade, or it would be as blue as the sky above it.
+    if (sunny > 0) {
+      this.glow.intensity += sunny * (1 - this.dust * 0.6) * 2
+      this.glow.color.lerp(TMP.setRGB(1, 0.84, 0.66), sunny)
+      this.glow.groundColor.lerp(TMP.setRGB(1, 0.8, 0.58), sunny)
+    }
     const now = shared.uTime.value
     const dt = Math.min(0.1, Math.max(0, now - this.driftAt))
     this.driftAt = now
